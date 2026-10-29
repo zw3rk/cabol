@@ -1891,1930 +1891,6 @@ let reject_r1_ledger_fallback ctx id =
           read the ledger (transaction, redeemer or script info)."
          id)
 
-(** Transform an identifier to its CPS term AND the kind of the
-    binding the read uses — ONE DERIVATION (R5 round-5, round 9: the
-    match is on the shared [resolve_operand_decl] value, which is
-    [D_bare] of [resolve_bare_decl] for identifiers): every branch
-    computes the kind from the same resolution value it builds the
-    term from. Element-position callers
-    ([transform_operand]'s [OpIdentifier]/[OpQualified]/
-    [OpQualifiedMulti] arms) decide CBL-62 from the returned kind, so
-    no second classification pass can miss a binding form:
-    - [R_override]: the kind recorded with the override when installed
-      (iteration binders hold [K_element]; accumulators, caches and
-      function parameters hold the shadowed binding's kind).
-    - [R_redefines]: the base's kind when the window covers the whole
-      field (the term IS the base term — a full-width alias of a
-      table reads the table); [K_element] when
-      [generate_numeric_extraction] narrows the value.
-    - [R_script_param]: [K_unknown] (never refuses).
-    - [R_linkage]: the kind of the resolved chain (exploded roots are
-      tables).
-    - [R_select]: [K_element] — every SELECT form binds one scalar.
-    - [R_ws]: the kind of the binding [lookup_var] returns, exempting
-      the arm TLet's scalar shadow exactly when the read uses it.
-    - [R_unknown]: [K_unknown] (never refuses).
-    Multiply-bound names return [K_unknown] with the same term (the
-    single-binding filter). *)
-let rec transform_identifier ctx id =
-  require_scriptinfo_name_purpose ctx id;
-  let term, kind =
-    match
-      resolve_operand_decl ctx (Cabol_common.Ast.OpIdentifier id)
-    with
-    | D_bare rd -> (
-        match rd with
-          | R_override (local, kind) -> (mk_var local, kind)
-          | R_redefines redef_info ->
-              let base_term, base_kind =
-                transform_identifier ctx redef_info.base_field
-              in
-              if redefines_window_is_whole redef_info then
-                (base_term, base_kind)
-              else
-                ( generate_numeric_extraction base_term
-                    (redefines_base_total_len redef_info)
-                    redef_info.offset redef_info.length,
-                  K_element )
-          | R_script_param name ->
-              (* SCRIPT-PARAMETERS binders (CBL-41): the reference IS the
-                 leading lambda binder — its raw Plutus Data value was applied
-                 at compile time from the deployment sidecar (SUB-PARAM-1), so
-                 there is no ctx path to select. Resolution is case-insensitive
-                 to the declared binder name; the parse refuses any collision
-                 with LINKAGE/WS names, so this branch cannot shadow field
-                 resolution of an existing form. *)
-              (mk_var name, K_unknown)
-          | R_linkage result ->
-              r1_reject_linkage_read ctx id;
-              ( field_access_from_result ctx result,
-                kind_of_linkage_result ctx id result )
-          | R_select _ ->
-              (* SELECT wrappers sit inside the WS TLets, so the read binds
-                 the scalar the SELECT clause bound — [lookup_var] is the
-                 identity fallback through the lowering, hence the spelling
-                 the read carries. Same term the old WS fallthrough built. *)
-              (mk_var (lookup_var ctx id), K_element)
-          | R_ws chain ->
-              reject_r1_ledger_fallback ctx id;
-              (mk_var (lookup_var ctx id), kind_of_ws_chain ctx id chain)
-          | R_unknown ->
-              reject_r1_ledger_fallback ctx id;
-              (mk_var (lookup_var ctx id), K_unknown)
-      )
-    | D_linkage_qual _ | D_ws_qual _ | D_fault_field_not_found _
-    | D_fault_unresolved _ ->
-        (* Impossible: [OpIdentifier] always resolves [D_bare]. *)
-        reject_r1_ledger_fallback ctx id;
-        (mk_var (lookup_var ctx id), K_unknown)
-  in
-  (term, filter_cbl62_kind ctx id kind)
-
-
-(** Transform operand to CPS term.
-
-    [~whole] marks a whole-value read (see [whole_reason]); [None]
-    (the default) is an element read, and an unsubscripted table-field
-    reference there is a located compile error. [~loc] carries the
-    reference's own span when the caller has one (an expression span
-    or a recorded operand span); element-position refusals report it,
-    falling back to the enclosing statement span. Every other caller
-    takes the default element read at the statement span. *)
-and transform_operand ?(whole = None) ?loc ctx op =
-  (* CBL-62 locations (round-3 finding 7): an explicit caller span
-     wins; otherwise the operand's own recorded span (which also
-     covers operands on continuation lines); otherwise the enclosing
-     statement span. Term construction never reads [loc]. *)
-  let loc =
-    match loc with
-    | Some _ -> loc
-    | None -> resolve_operand_loc ctx op
-  in
-  match op with
-  | OpIdentifier id ->
-      (* CBL-62: an unsubscripted table-field reference at an element-value
-         position is a located compile error, decided from the kind
-         the call that produced the term returns. Subscripted reads
-         ([OpArrayAccess]/[OpQualifiedArray]) and the bespoke
-         whole-table positions above never pass through this arm. *)
-      let term, kind = transform_identifier ctx id in
-      (if whole = None then refuse_returned_kind ctx ?loc id kind);
-      term
-  | OpLiteral s ->
-      (* CABOL alphanumeric literals ("hello", etc.) map to UPLC
-         bytestrings. STRING / UNSTRING and other byte-oriented
-         operations expect a bytestring on the operand side, and the
-         legacy VString path was the source of "Expected bytestring
-         constant" type mismatches at runtime. *)
-      mk_value (VByteString (Bytes.of_string s))
-  | OpInteger n -> mk_value (VInt n)
-  | OpBool b -> mk_value (VBool b)
-  | OpArrayAccess (arr, indices) -> (
-      (* MAP-OF dispatch (#163): if [arr] was declared with a
-         MAP-OF KEY-TYPE TO VALUE-TYPE clause, the parenthesised
-         indices are a KEY lookup, not OCCURS positional access.
-         Emit a fix-combinator walker that scans the map's
-         entries, returning the matching value (or runtime error
-         on a missing key). Key lifting and value unwrap are
-         driven by the declared key/value types. *)
-      match List.assoc_opt arr ctx.map_fields with
-      | Some md ->
-          let key_op = match indices with
-            | [k] -> k
-            | _ ->
-                Error.raise (UnsupportedPattern
-                  "MAP-OF lookup currently requires exactly one \
-                   key argument")
-          in
-          let map_term = fst (transform_identifier ctx arr) in
-          let raw_key  = transform_operand ctx key_op in
-          (* Lift the key operand to Data. Skip the lift if the
-             operand is already-Data (LINKAGE field, CURRENT-*,
-             data-bound name); the same already_data check used by
-             lift_operand_to_data, repeated here because that
-             function is defined later in this file and the let-rec
-             chain doesn't include it. *)
-          let key_already_data =
-            match key_op with
-            | Cabol_common.Ast.OpIdentifier id ->
-                id = "CURRENT-POLICY-ID"
-                || id = "CURRENT-SPENDING-UTXO"
-                || id = "CURRENT-CERTIFICATE"
-                || id = "CURRENT-STAKE-CRED"
-                || id = "CURRENT-VOTER"
-                || id = "CURRENT-PROPOSAL"
-                || Utils.is_data_bound id
-                || List.mem id ctx.select_utxo_names
-                || List.mem id ctx.select_script_names
-                || List.mem id ctx.linkage_param_names
-                || Field_resolver.find_field_hierarchical
-                     ctx.linkage_records ctx.linkage_param_names id <> None
-                   && not (is_value_override ctx id)
-            | Cabol_common.Ast.OpQualified (field, record) ->
-                Field_resolver.resolve_qualified_field
-                  ctx.linkage_records ctx.linkage_param_names field [record]
-                <> None
-            | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
-                Field_resolver.resolve_qualified_field
-                  ctx.linkage_records ctx.linkage_param_names field records
-                <> None
-            | Cabol_common.Ast.OpArrayAccess _ -> true
-            | _ -> false
-          in
-          let key_data =
-            if key_already_data then raw_key
-            else
-              let lift_op = match md.key_type with
-                | MapBytestring -> PBData
-                | MapInteger -> PIData
-                | MapData -> PBData  (* unreachable for well-typed *)
-              in
-              let lifted = fresh_var "mapk" in
-              bind_primop lift_op [raw_key] lifted (TVar lifted)
-          in
-          let walker_fn = fresh_var "map_walker" in
-          let entries_var = fresh_var "map_entries" in
-          let lst_param = fresh_var "mw_lst" in
-          let key_param = fresh_var "mw_key" in
-          let k_null = fresh_cont "mw_null" in
-          let null_result = fresh_var "mw_null_r" in
-          let k_head = fresh_cont "mw_head" in
-          let k_eq   = fresh_cont "mw_eq"   in
-          let k_tail = fresh_cont "mw_tail" in
-          let k_kdata = fresh_cont "mw_kd" in
-          let k_vdata = fresh_cont "mw_vd" in
-          let is_null = fresh_var "mw_isnull" in
-          let head_val = fresh_var "mw_head" in
-          let entry_k = fresh_var "mw_ek" in
-          let entry_v = fresh_var "mw_ev" in
-          let is_eq = fresh_var "mw_iseq" in
-          let tail_val = fresh_var "mw_tail" in
-          (* DEF-B-09: freshen the self binder and the zero constant
-             binder — literal names are capturable by user variables. *)
-          let self_v = fresh_var "self" in
-          let zero_v = fresh_var "zero" in
-          let check_body =
-            TLetCont (k_null, [null_result], TVar null_result,
-              TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
-                TIf (
-                  TLet (zero_v, mk_value (VInt 0),
-                    TPrimApp (PEq, [TVar is_null; TVar zero_v], k_null)),
-                  TError "MAP key not found",
-                  TLetCont (k_head, [head_val],
-                    TLetCont (k_kdata, [entry_k],
-                      TLetCont (k_eq, [is_eq],
-                        TIf (TVar is_eq,
-                          TLetCont (k_vdata, [entry_v],
-                            TVar entry_v,
-                            TPrimApp (PSndPair, [TVar head_val], k_vdata)),
-                          TLetCont (k_tail, [tail_val],
-                            TApp (TVar walker_fn,
-                              [TVar tail_val; TVar key_param]),
-                            TPrimApp (PTailList, [TVar lst_param], k_tail))),
-                        TPrimApp (PEqualsData,
-                          [TVar entry_k; TVar key_param], k_eq)),
-                      TPrimApp (PFstPair, [TVar head_val], k_kdata)),
-                    TPrimApp (PHeadList, [TVar lst_param], k_head)))))
-          in
-          let walker_fix =
-            TApp (mk_value (VBuiltin "fix"), [
-              TApp (mk_value (VBuiltin "lambda"), [
-                TVar self_v;
-                TApp (mk_value (VBuiltin "lambda"), [
-                  TVar lst_param;
-                  TApp (mk_value (VBuiltin "lambda"), [
-                    TVar key_param;
-                    TLet (walker_fn, TVar self_v, check_body)])])])])
-          in
-          (* The walker returns the matching SndPair as raw Data.
-             Consumers (CondCompare, COMPUTE, MOVE) already apply
-             the right unwrap via is_linkage_field_expr — which
-             returns true for any AEOperand(OpArrayAccess) and
-             routes through maybe_unwrap_int / maybe_unwrap_bs.
-             Trying to unwrap here too would double-unwrap. *)
-          let _ = md.value_type in
-          bind_primop PUnMapData [map_term] entries_var (
-            TLet (walker_fn, walker_fix,
-              TApp (TApp (TVar walker_fn, [TVar entries_var]),
-                            [key_data])))
-      | None ->
-      match Field_resolver.find_occurs_parent
-              ctx.linkage_records ctx.linkage_param_names arr with
-      | Some occurs_info ->
-          (* Sub-field of OCCURS group: split access at group boundary.
-             1. Access the group (single-level TSelect via codegen FIELD-INDEX)
-             2. Index the list (OCCURS array access with COBOL 1-based indexing)
-             3. Destructure element to extract sub-field (UnConstrData chain,
-                or UnMapData for Map-typed groups like MINT). *)
-          let group_term =
-            field_access_from_result ctx occurs_info.group_result in
-          let sub_pos = occurs_info.sub_field_position in
-          (* The group's COBOL name lives at the end of field_path. *)
-          let group_name =
-            let path = occurs_info.group_result.field_path in
-            match List.rev path with
-            | last :: _ -> last
-            | [] -> arr
-          in
-          let shape = classify_occurs_group ctx group_name in
-          (* Walk through [cobol_idx] tail-list applications, then yield
-             the head element to the [on_head] continuation. *)
-          let walk_to_head cobol_idx list_term on_head =
-            let rec apply_tails n term =
-              if n <= 0 then
-                let k = fresh_cont "head" in
-                let elem = fresh_var "elem" in
-                TLetCont (k, [elem], on_head elem,
-                  TPrimApp (PHeadList, [term], k))
-              else
-                let k = fresh_cont "tail" in
-                let tail_result = fresh_var "tail" in
-                TLetCont (k, [tail_result],
-                  apply_tails (n - 1) (TVar tail_result),
-                  TPrimApp (PTailList, [term], k))
-            in
-            apply_tails cobol_idx list_term
-          in
-          (* Destructure an OCCURS-list element via UnConstrData →
-             SndPair → access at [sub_pos]. *)
-          let constr_subfield elem =
-            let pair_var = fresh_var "epair" in
-            let fields_var = fresh_var "efields" in
-            let result_var = fresh_var "subfield" in
-            bind_primop PUnConstrData [TVar elem] pair_var
-              (bind_primop PSndPair [TVar pair_var] fields_var
-                (let rec access_at list_v pos result body =
-                   if pos = 0 then
-                     bind_primop PHeadList [TVar list_v] result body
-                   else
-                     let tl = fresh_var "tl" in
-                     bind_primop PTailList [TVar list_v] tl
-                       (access_at tl (pos - 1) result body)
-                 in
-                 access_at fields_var sub_pos result_var (TVar result_var)))
-          in
-          (* Flat Map K V destructuring. The OCCURS element is a
-             Pair Data Data:
-               sub_pos 0 = key   = fstPair
-               sub_pos 1 = value = sndPair
-             For now we only support these two positions. *)
-          let map_subfield entry =
-            let result_var = fresh_var "mapsub" in
-            if sub_pos = 0 then
-              bind_primop PFstPair [TVar entry] result_var (TVar result_var)
-            else
-              bind_primop PSndPair [TVar entry] result_var (TVar result_var)
-          in
-          (* Nested Map K (Map K' V): the OCCURS group is a 2-level
-             flattened (outer_key, inner_key, inner_value) view, e.g.
-             MINT = Value = Map CurrencySymbol (Map TokenName Integer):
-               sub_pos 0 = outer key (POLICY-ID)
-                         = fstPair entry
-               sub_pos 1 = inner key (ASSET-NAME)
-                         = fstPair (headList (unMapData (sndPair entry)))
-               sub_pos 2 = inner value (QUANTITY)
-                         = sndPair (headList (unMapData (sndPair entry)))
-             Higher [sub_pos] is unsupported and falls through to
-             [constr_subfield] for diagnostics. *)
-          let nested_map_subfield entry =
-            let res = fresh_var "nmapsub" in
-            if sub_pos = 0 then
-              bind_primop PFstPair [TVar entry] res (TVar res)
-            else
-              let inner_data = fresh_var "inner_map" in
-              let inner_entries = fresh_var "inner_entries" in
-              let inner_head = fresh_var "inner_head" in
-              bind_primop PSndPair [TVar entry] inner_data
-                (bind_primop PUnMapData [TVar inner_data] inner_entries
-                  (bind_primop PHeadList [TVar inner_entries] inner_head
-                    (let pick =
-                       if sub_pos = 1 then PFstPair
-                       else PSndPair
-                     in
-                     bind_primop pick [TVar inner_head] res (TVar res))))
-          in
-          (* Pick the per-element destructuring strategy based on the
-             group's shape. *)
-          let destructure_element elem =
-            match shape with
-            | OccursList -> constr_subfield elem
-            | OccursMap -> map_subfield elem
-            | OccursMap2 -> nested_map_subfield elem
-          in
-          (* For Map groups the outer list to index over is the entries
-             of [unMapData group]; for Constr-list groups it's the
-             group term itself. Wrap [list_term] so the apply_tails
-             walk reaches the right element source. *)
-          let wrap_list_source list_term k =
-            match shape with
-            | OccursList ->
-                (* DEF-B-04: the group access chain yields the OCCURS
-                   list as Plutus [List Data] (a datum field or txInfo
-                   field); headList/tailList need the UPLC list, so
-                   unwrap once here — same convention as the flat-array
-                   path's PUnListData wrap for LINKAGE arrays. *)
-                let entries = fresh_var "grp_unlist" in
-                bind_primop PUnListData [list_term] entries (k (TVar entries))
-            | OccursMap | OccursMap2 ->
-                let entries = fresh_var "mentries" in
-                bind_primop PUnMapData [list_term] entries (k (TVar entries))
-          in
-          let generate_indexed_subfield list_term idx =
-            wrap_list_source list_term (fun source ->
-              match idx with
-              | OpInteger n ->
-                  if n < 1 then
-                    Error.raise (UnsupportedPattern
-                      (Printf.sprintf
-                         "OCCURS-group subfield index %d is not 1-based" n));
-                  (* COBOL 1-based → 0-based: subtract 1 *)
-                  walk_to_head (n - 1) source destructure_element
-              | _ ->
-                  (* DEF-B-04 / D-7: dynamic COBOL 1-based index. This
-                     path used to fall back to the head element silently.
-                     Emit the same fix-combinator walker the flat-array
-                     path uses: walk the list while decrementing a
-                     0-based counter, destructuring the head element when
-                     the counter reaches 0. Same overrun contract as the
-                     flat path — headList/tailList on an exhausted list
-                     fault at runtime. *)
-                  let idx_term = transform_operand ctx idx in
-                  (* A LINKAGE index operand arrives as Data [I n]; the
-                     walker's counter math needs the raw integer. *)
-                  let idx_is_data =
-                    match idx with
-                    | OpIdentifier id ->
-                        (not (List.mem_assoc id ctx.local_overrides))
-                        && Field_resolver.find_field_hierarchical
-                             ctx.linkage_records ctx.linkage_param_names id
-                           <> None
-                    | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
-                    | OpArrayAccess _ -> true
-                    | OpLiteral _ | OpInteger _ | OpBool _
-                    | OpFunctionCall _ -> false
-                  in
-                  let bind_idx body =
-                    if idx_is_data then
-                      let raw = fresh_var "fnd_idxraw" in
-                      let unwrapped = fresh_var "fnd_idxint" in
-                      TLet (raw, idx_term,
-                        bind_primop PUnIData [TVar raw] unwrapped
-                          (body (TVar unwrapped)))
-                    else body idx_term
-                  in
-                  let find_fn = fresh_var "grp_find" in
-                  let self = fresh_var "self" in
-                  let lst_param = fresh_var "fnd_lst" in
-                  let idx_param = fresh_var "fnd_idx" in
-                  let zero_check = fresh_var "fnd_iz" in
-                  let tail_var = fresh_var "fnd_t" in
-                  let dec_var = fresh_var "fnd_dec" in
-                  let one_var = fresh_var "fnd_one" in
-                  let head_var = fresh_var "fnd_h" in
-                  let zero_v = fresh_var "zero" in
-                  let zero_branch =
-                    bind_primop PHeadList [TVar lst_param] head_var
-                      (destructure_element head_var)
-                  in
-                  let recurse_branch =
-                    bind_primop PTailList [TVar lst_param] tail_var
-                      (TLet (one_var, mk_value (VInt 1),
-                        bind_primop PSub [TVar idx_param; TVar one_var]
-                          dec_var
-                          (TApp (TVar self, [TVar tail_var; TVar dec_var]))))
-                  in
-                  let body_term =
-                    TLet (zero_v, mk_value (VInt 0),
-                      let k_eq = fresh_cont "fnd_iz" in
-                      TLetCont (k_eq, [zero_check],
-                        TIf (TVar zero_check, zero_branch, recurse_branch),
-                        TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
-                  in
-                  let zero_based_idx = fresh_var "fnd_zi" in
-                  let cobol_one = fresh_var "fnd_cobol_one" in
-                  bind_idx (fun idx_term ->
-                    TLet (find_fn,
-                      TApp (mk_value (VBuiltin "fix"), [
-                        TApp (mk_value (VBuiltin "lambda"), [
-                          TVar self;
-                          TApp (mk_value (VBuiltin "lambda"), [
-                            TVar lst_param;
-                            TApp (mk_value (VBuiltin "lambda"), [
-                              TVar idx_param;
-                              body_term])])])]),
-                      TLet (cobol_one, mk_value (VInt 1),
-                        let k_sub = fresh_cont "fnd_zi" in
-                        TLetCont (k_sub, [zero_based_idx],
-                          TApp (TApp (TVar find_fn, [source]),
-                            [TVar zero_based_idx]),
-                          TPrimApp (PSub, [idx_term; TVar cobol_one],
-                            k_sub))))))
-          in
-          (match indices with
-           | [idx] -> generate_indexed_subfield group_term idx
-           | _ ->
-               List.fold_left
-                 (fun acc_term idx -> generate_indexed_subfield acc_term idx)
-                 group_term indices)
-      | None ->
-          (* Not inside an OCCURS group: flat-array element access.
-             COBOL arr(N) is 1-based, mapping to UPLC list index N-1.
-             The OCCURS-subfield path already does this conversion; the
-             flat path used to apply N tail-list calls directly, which
-             made arr(1) resolve to UPLC index 1. The corresponding
-             ListUpdate write path consumes the same N, so this fix
-             realigns both read and write to the COBOL convention. *)
-          (* For LINKAGE OCCURS leaves (e.g. `05 PKH PIC X(28) OCCURS 3`
-             where PKH is itself the OCCURS array, no inner sub-fields)
-             [transform_identifier] returns the Data field access chain
-             — a Plutus [List Data]. tailList/headList operate on UPLC
-             lists, not on Data, so wrap with UnListData first. WS
-             arrays are already UPLC List Data via build_data_list_init,
-             so the fallback uses the bare term. *)
-          let arr_raw = fst (transform_identifier ctx arr) in
-          let arr_is_linkage =
-            Field_resolver.find_field_hierarchical
-              ctx.linkage_records ctx.linkage_param_names arr <> None
-          in
-          let arr_term =
-            if arr_is_linkage then
-              let unwrapped = fresh_var "arr_unlist" in
-              bind_primop PUnListData [arr_raw] unwrapped (TVar unwrapped)
-            else
-              arr_raw
-          in
-          let generate_list_access list_term idx =
-            match idx with
-            | OpInteger n ->
-                if n < 1 then
-                  Error.raise (UnsupportedPattern
-                    (Printf.sprintf
-                       "Array index %d is not 1-based" n));
-                let cobol_idx = n - 1 in
-                let rec apply_tails n term =
-                  if n <= 0 then
-                    let k = fresh_cont "head" in
-                    let result = fresh_var "elem" in
-                    TLetCont (k, [result], TVar result,
-                      TPrimApp (PHeadList, [term], k))
-                  else
-                    let k = fresh_cont "tail" in
-                    let tail_result = fresh_var "tail" in
-                    TLetCont (k, [tail_result],
-                      apply_tails (n - 1) (TVar tail_result),
-                      TPrimApp (PTailList, [term], k))
-                in
-                apply_tails cobol_idx list_term
-            | _ ->
-                (* Dynamic (non-literal) COBOL 1-based index. Mirrors
-                   ListUpdate.update_at_dynamic_index: emit a fix that
-                   walks the list while decrementing a 0-based counter,
-                   returning [headList lst] when the counter reaches 0,
-                   otherwise recursing on [tailList lst].
-
-                   The COBOL 1-based → 0-based conversion happens once
-                   outside the loop; the recursive body is purely
-                   0-indexed. *)
-                let idx_term = transform_operand ctx idx in
-                (* DEF-B-04: a LINKAGE index operand arrives as Data
-                   [I n]; the walker's counter math needs the raw
-                   integer (same treatment as the OCCURS-group walker). *)
-                let idx_is_data =
-                  match idx with
-                  | OpIdentifier id ->
-                      (not (List.mem_assoc id ctx.local_overrides))
-                      && Field_resolver.find_field_hierarchical
-                           ctx.linkage_records ctx.linkage_param_names id
-                         <> None
-                  | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
-                  | OpArrayAccess _ -> true
-                  | OpLiteral _ | OpInteger _ | OpBool _
-                  | OpFunctionCall _ -> false
-                in
-                let bind_idx body =
-                  if idx_is_data then
-                    let raw = fresh_var "fnd_idxraw" in
-                    let unwrapped = fresh_var "fnd_idxint" in
-                    TLet (raw, idx_term,
-                      bind_primop PUnIData [TVar raw] unwrapped
-                        (body (TVar unwrapped)))
-                  else body idx_term
-                in
-                let find_fn = fresh_var "idx_find" in
-                (* DEF-B-09: freshen the self binder. *)
-                let self = fresh_var "self" in
-                let lst_param = fresh_var "fnd_lst" in
-                let idx_param = fresh_var "fnd_idx" in
-                let zero_check = fresh_var "fnd_iz" in
-                let tail_var = fresh_var "fnd_t" in
-                let dec_var = fresh_var "fnd_dec" in
-                let one_var = fresh_var "fnd_one" in
-                let head_var = fresh_var "fnd_h" in
-                let zero_branch =
-                  bind_primop PHeadList [TVar lst_param] head_var
-                    (TVar head_var)
-                in
-                let recurse_branch =
-                  bind_primop PTailList [TVar lst_param] tail_var
-                    (TLet (one_var, mk_value (VInt 1),
-                      bind_primop PSub [TVar idx_param; TVar one_var] dec_var
-                        (TApp (TApp (TVar self, [TVar tail_var]),
-                          [TVar dec_var]))))
-                in
-                let zero_v = fresh_var "zero" in
-                let body_term =
-                  TLet (zero_v, mk_value (VInt 0),
-                    let k_eq = fresh_cont "fnd_iz" in
-                    TLetCont (k_eq, [zero_check],
-                      TIf (TVar zero_check, zero_branch, recurse_branch),
-                      TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
-                in
-                let zero_based_idx = fresh_var "fnd_zi" in
-                let cobol_one = fresh_var "fnd_cobol_one" in
-                bind_idx (fun idx_term ->
-                  TLet (find_fn,
-                    TApp (mk_value (VBuiltin "fix"), [
-                      TApp (mk_value (VBuiltin "lambda"), [
-                        TVar self;
-                        TApp (mk_value (VBuiltin "lambda"), [
-                          TVar lst_param;
-                          TApp (mk_value (VBuiltin "lambda"), [
-                            TVar idx_param;
-                            body_term])])])]),
-                    TLet (cobol_one, mk_value (VInt 1),
-                      let k_sub = fresh_cont "fnd_zi" in
-                      TLetCont (k_sub, [zero_based_idx],
-                        TApp (TApp (TVar find_fn, [list_term]),
-                          [TVar zero_based_idx]),
-                        TPrimApp (PSub, [idx_term; TVar cobol_one],
-                          k_sub)))))
-          in
-          match indices with
-          | [idx] -> generate_list_access arr_term idx
-          | _ ->
-              List.fold_left
-                (fun acc_term idx -> generate_list_access acc_term idx)
-                arr_term indices)
-  | OpQualified (field, record) -> (
-      (* The shared operand resolution: the term, the CBL-62 kind
-         and the classifiers all see the same declaration. *)
-      match resolve_operand_decl ctx op with
-      | D_linkage_qual result ->
-          r1_reject_linkage_read ctx (field ^ " OF " ^ record);
-          (* CBL-62: an unsubscripted LINKAGE table-field read is
-             refused here too, decided from the kind of the same
-             resolution the read uses (an unsubscripted LINKAGE table
-             read is CBL-62; CBL-57 covers writes only). *)
-          (if whole = None then
-            refuse_returned_kind ctx ?loc field
-              (kind_of_linkage_result ctx field result));
-          field_access_from_result ctx result
-      | D_ws_qual chain ->
-          (* [D_ws_qual]: [record] is a WS level-01 group whose
-             subordinates include [field]; resolve via the qualified
-             binding emitted by [Transform_perf.build_var_init_list],
-             which distinguishes same-named subordinates across
-             distinct groups. The kind comes from the same chain the
-             read binds (B4: consumed from the shared resolution,
-             never re-derived). *)
-          let term, kind =
-            ( mk_var (Transform_perf.qualified_field_name record field),
-              (if is_cbl62_exempt ctx field then K_unknown
-               else kind_of_mark (classify_chain chain)) )
-          in
-          (if whole = None then
-            refuse_returned_kind ctx ?loc field kind);
-          term
-      | D_fault_field_not_found what ->
-          (* DEF-B-12: the record exists but has no such field — a
-             located diagnostic instead of a confusing downstream
-             free-variable failure. *)
-          let term, kind = (field_not_found_located what, K_unknown) in
-          (if whole = None then
-            refuse_returned_kind ctx ?loc field kind);
-          term
-      | D_fault_unresolved what ->
-          (* C-1: [record] is a LINKAGE item below the 01 level and
-             no declaration of [field] sits under it. Falling back
-             to the bare name would read some other declaration. *)
-          let term, kind = (qualification_unresolved what, K_unknown) in
-          (if whole = None then
-            refuse_returned_kind ctx ?loc field kind);
-          term
-      | D_bare _ ->
-          (* Otherwise fall back to the bare identifier: the
-             qualifier-dropping read binds the bare declaration. *)
-          let term, kind = transform_identifier ctx field in
-          (if whole = None then
-            refuse_returned_kind ctx ?loc field kind);
-          term)
-  | OpQualifiedMulti (field, records) -> (
-      (* The shared operand resolution: the term, the CBL-62 kind
-         and the classifiers all see the same declaration. *)
-      match resolve_operand_decl ctx op with
-      | D_linkage_qual result ->
-          r1_reject_linkage_read ctx
-            (field ^ " OF " ^ String.concat " OF " records);
-          (* CBL-62: decided from the kind of the same RESOLVED LINKAGE
-             declaration the read uses, on every branch including
-             LINKAGE. *)
-          (if whole = None then
-            refuse_returned_kind ctx ?loc field
-              (kind_of_linkage_result ctx field result));
-          field_access_from_result ctx result
-      | D_fault_unresolved what ->
-          (* The read falls back to the bare identifier for a
-             non-LINKAGE multi-qualification only when no linkage
-             guard fires; the guard fault raises here. *)
-          qualification_unresolved what
-      | D_ws_qual _ | D_fault_field_not_found _ | D_bare _ ->
-          (* CBL-62: the read below falls back to the bare identifier
-             for a non-LINKAGE multi-qualification (multi-level
-             qualification emits no qualified binding), so the term
-             call returns the kind the check consumes. *)
-          let term, kind = transform_identifier ctx field in
-          (if whole = None then
-            refuse_returned_kind ctx ?loc field kind);
-          term)
-  | OpQualifiedArray (field, record, indices) -> (
-      (* DEF-B-05: this read used to emit [TPrimApp (PListNth, [list;
-         idx], fresh_cont "array") with the continuation never bound —
-         the CPS validator rejected every program using it — with the
-         args swapped against the codegen's [index; list] order, and the
-         COBOL 1-based index passed to the 0-based walk (so ARR(0) sent
-         the O2 array-access pass into unbounded [generate_access
-         (idx-1)] recursion). Mirror the flat-array read path instead:
-         1-based literal/dynamic indexing over the unwrapped list. *)
-      let arr_raw =
-        TSelect (fst (transform_identifier ctx record), field)
-      in
-      let arr_is_linkage =
-        Field_resolver.find_field_hierarchical
-          ctx.linkage_records ctx.linkage_param_names record <> None
-      in
-      let field_term =
-        if arr_is_linkage then
-          let unwrapped = fresh_var "arr_unlist" in
-          bind_primop PUnListData [arr_raw] unwrapped (TVar unwrapped)
-        else
-          arr_raw
-      in
-      let one_index () acc_term =
-        let k = fresh_cont "head" in
-        let result = fresh_var "elem" in
-        TLetCont (k, [result], TVar result,
-          TPrimApp (PHeadList, [acc_term], k))
-      in
-      let literal_index n acc_term =
-        if n < 1 then
-          Error.raise (UnsupportedPattern
-            (Printf.sprintf
-               "Qualified array index %d is not 1-based (in %s OF %s)"
-               n field record));
-        let rec apply_tails m term =
-          if m <= 0 then one_index () term
-          else
-            let k = fresh_cont "tail" in
-            let tail_result = fresh_var "tail" in
-            TLetCont (k, [tail_result],
-              apply_tails (m - 1) (TVar tail_result),
-              TPrimApp (PTailList, [term], k))
-        in
-        apply_tails (n - 1) acc_term
-      in
-      let dynamic_index idx acc_term =
-        let idx_term = transform_operand ctx idx in
-        (* LINKAGE index operands arrive as Data [I n] — unwrap before
-           the walker's counter math (same as the other dynamic walks). *)
-        let idx_is_data =
-          match idx with
-          | OpIdentifier id ->
-              (not (List.mem_assoc id ctx.local_overrides))
-              && Field_resolver.find_field_hierarchical
-                   ctx.linkage_records ctx.linkage_param_names id <> None
-          | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
-          | OpArrayAccess _ -> true
-          | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ -> false
-        in
-        let bind_idx body =
-          if idx_is_data then
-            let raw = fresh_var "qa_idxraw" in
-            let unwrapped = fresh_var "qa_idxint" in
-            TLet (raw, idx_term,
-              bind_primop PUnIData [TVar raw] unwrapped (body (TVar unwrapped)))
-          else body idx_term
-        in
-        let find_fn = fresh_var "qa_find" in
-        let self = fresh_var "self" in
-        let lst_param = fresh_var "qa_lst" in
-        let idx_param = fresh_var "qa_idx" in
-        let zero_check = fresh_var "qa_iz" in
-        let tail_var = fresh_var "qa_t" in
-        let dec_var = fresh_var "qa_dec" in
-        let one_var = fresh_var "qa_one" in
-        let head_var = fresh_var "qa_h" in
-        let zero_v = fresh_var "zero" in
-        let zero_branch =
-          bind_primop PHeadList [TVar lst_param] head_var (TVar head_var)
-        in
-        let recurse_branch =
-          bind_primop PTailList [TVar lst_param] tail_var
-            (TLet (one_var, mk_value (VInt 1),
-              bind_primop PSub [TVar idx_param; TVar one_var] dec_var
-                (TApp (TVar self, [TVar tail_var; TVar dec_var]))))
-        in
-        let body_term =
-          TLet (zero_v, mk_value (VInt 0),
-            let k_eq = fresh_cont "qa_iz" in
-            TLetCont (k_eq, [zero_check],
-              TIf (TVar zero_check, zero_branch, recurse_branch),
-              TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
-        in
-        let zero_based_idx = fresh_var "qa_zi" in
-        let cobol_one = fresh_var "qa_cobol_one" in
-        bind_idx (fun idx_term ->
-          TLet (find_fn,
-            TApp (mk_value (VBuiltin "fix"), [
-              TApp (mk_value (VBuiltin "lambda"), [
-                TVar self;
-                TApp (mk_value (VBuiltin "lambda"), [
-                  TVar lst_param;
-                  TApp (mk_value (VBuiltin "lambda"), [
-                    TVar idx_param;
-                    body_term])])])]),
-            TLet (cobol_one, mk_value (VInt 1),
-              let k_sub = fresh_cont "qa_zi" in
-              TLetCont (k_sub, [zero_based_idx],
-                TApp (TApp (TVar find_fn, [acc_term]), [TVar zero_based_idx]),
-                TPrimApp (PSub, [idx_term; TVar cobol_one], k_sub)))))
-      in
-      let access idx acc_term =
-        match idx with
-        | OpInteger n -> literal_index n acc_term
-        | _ -> dynamic_index idx acc_term
-      in
-      match indices with
-      | [idx] -> access idx field_term
-      | _ -> List.fold_left (fun acc_term idx -> access idx acc_term)
-               field_term indices)
-  | OpFunctionCall (fname, args) ->
-      (* FUNCTION fname(args) — pure-value operand form. COBOL's
-         intrinsic-function shape, complementary to CALL (which
-         models statement-level subroutines). The dispatch is
-         case-insensitive and shares the underlying primop set
-         with the CALL dispatch in [Transform.transform_call_stmt],
-         so the same builtins are reachable through both surfaces.
-
-         Each branch wraps the [TPrimApp] in an identity continuation
-         so the resulting CPS is closed under the cont-binding
-         invariant.
-
-         CBL-62 (checked by default): whole-table parameters (see
-         [Cabol_validation.Type_checker.function_list_positions] —
-         NULL-LIST/HEAD-LIST/TAIL-LIST, CONSTR-DATA fields, and the
-         any-Data positions SERIALISE-DATA, EQ-DATA, LIST-DATA items)
-         opt out: an unsubscripted table field there reads the whole
-         table as one Data list, exactly as at base. List-consuming
-         positions opt out with [List_param]; any-Data positions with
-         [Data_any]. Every other parameter expects one value and keeps
-         the element check — the same classification the CALL USING
-         surface uses for the same builtin parameter. *)
-      let whole =
-        match
-          Cabol_validation.Type_checker.function_list_positions fname
-            (List.length args)
-        with
-        | None -> []
-        | Some ps -> ps
-      in
-      let any_data =
-        Cabol_validation.Type_checker.function_any_data_positions fname
-          (List.length args)
-      in
-      let arg_terms =
-        List.mapi
-          (fun i op ->
-            transform_operand
-              ~whole:
-                (if List.mem i whole then
-                   Some
-                     (if List.mem i any_data then Data_any fname
-                      else List_param fname)
-                 else None)
-              ctx op)
-          args
-      in
-      (* Auto-unwrap Data-carrying operands before native primops.
-         A LINKAGE PIC X field reaches [transform_operand] as a
-         [TSelect] chain producing a [Data] value (B bytes); a
-         native primop like [PSha256] / [PVerifyEd25519Signature] /
-         [PIntegerToByteString] expects raw [ByteString] /
-         [Integer]. Without an unwrap the primop fails at runtime
-         with "Expected bytestring constant" / "Expected integer
-         constant".
-         For each arg whose source is a LINKAGE leaf, bind the
-         data value to a fresh var and apply [PUnBData] (PIC X/A)
-         or [PUnIData] (PIC 9/S/V) before passing the unwrapped
-         value to the primop. OCCURS element reads
-         ([OpArrayAccess] / [OpQualifiedArray]) take the same path:
-         every array is a [List Data] (LINKAGE lists arrive as such;
-         WS arrays are built as such by [build_data_list_init]), so
-         each element is Data regardless of WS/LINKAGE origin — the
-         same rule as [is_linkage_field_expr] — and the element kind
-         is the array's declared PIC — the same rule as
-         [is_bytestring_expr]. Non-array, non-LINKAGE args pass
-         through — WS scalars are already native and literals are
-         already constants. Special handlers below
-         (VALUE-OF-OUTPUT-ASSET, VALUE-PAID-TO-PUBKEY, …) bypass
-         this since they call [lift_operand_to_data] themselves to
-         keep the Data shape they need. *)
-      let prepare_native_args body_fn =
-        let pic_is_alphanumeric pic =
-          String.contains pic 'X' || String.contains pic 'A'
-        in
-        let rec go args raws acc = match args, raws with
-          | [], [] -> body_fn (List.rev acc)
-          | op :: rest_args, raw :: rest_raws ->
-              let is_linkage = match op with
-                | OpIdentifier id ->
-                    Field_resolver.find_field_hierarchical
-                      ctx.linkage_records ctx.linkage_param_names id <> None
-                    && not (is_value_override ctx id)
-                | OpQualified (field, record) ->
-                    Field_resolver.resolve_qualified_field
-                      ctx.linkage_records ctx.linkage_param_names
-                      field [record] <> None
-                | OpQualifiedMulti (field, records) ->
-                    Field_resolver.resolve_qualified_field
-                      ctx.linkage_records ctx.linkage_param_names
-                      field records <> None
-                (* OCCURS element reads yield Data regardless of
-                   WS/LINKAGE origin — the same rule as
-                   [is_linkage_field_expr], extended to the qualified
-                   form, which reads through the same
-                   headList/tailList Data path. *)
-                | OpArrayAccess _ | OpQualifiedArray _ -> true
-                | _ -> false
-              in
-              if not is_linkage then
-                (match raw with
-                 | TVar _ -> go rest_args rest_raws (raw :: acc)
-                 | _ ->
-                     let v = fresh_var "fnarg" in
-                     TLet (v, raw, go rest_args rest_raws (TVar v :: acc)))
-              else
-                let bs = match op with
-                  | OpIdentifier id ->
-                      (match find_pic ctx id with
-                       | Some pic -> pic_is_alphanumeric pic
-                       | None -> false)
-                  | OpQualified (field, _) ->
-                      (match find_pic ctx field with
-                       | Some pic -> pic_is_alphanumeric pic
-                       | None -> false)
-                  | OpQualifiedMulti (field, _) ->
-                      (match find_pic ctx field with
-                       | Some pic -> pic_is_alphanumeric pic
-                       | None -> false)
-                  (* The element kind is the array's declared PIC —
-                     the shared [array_elem_unwrap_primop] decision
-                     (which reads the array name for [OpArrayAccess]
-                     and the field name for [OpQualifiedArray],
-                     matching [operand_type] in validation), including
-                     its integer fallback for a missing PIC. *)
-                  | OpArrayAccess _ as arr_op ->
-                      (match array_elem_unwrap_primop ctx arr_op with
-                       | Some PUnBData -> true
-                       | _ -> false)
-                  | OpQualifiedArray _ as arr_op ->
-                      (match array_elem_unwrap_primop ctx arr_op with
-                       | Some PUnBData -> true
-                       | _ -> false)
-                  | _ -> false
-                in
-                let primop = if bs then PUnBData else PUnIData in
-                let unwrapped = fresh_var "fnarg_uw" in
-                bind_primop primop [raw] unwrapped
-                  (go rest_args rest_raws (TVar unwrapped :: acc))
-          | _ -> body_fn (List.rev acc) (* length mismatch — caller checks *)
-        in
-        go args arg_terms []
-      in
-      let primop_term primop kname expected_arity =
-        if List.length arg_terms <> expected_arity then
-          Error.raise (UnsupportedPattern
-            (Printf.sprintf "FUNCTION %s expects %d argument(s)"
-               fname expected_arity))
-        else
-          prepare_native_args (fun unwrapped_terms ->
-            let k = fresh_cont kname in
-            let r = fresh_var (kname ^ "_result") in
-            TLetCont (k, [r], TVar r,
-              TPrimApp (primop, unwrapped_terms, k)))
-      in
-      let unary_fn op kname  = primop_term op kname 1 in
-      let binary_fn op kname = primop_term op kname 2 in
-      let ternary_fn op kname = primop_term op kname 3 in
-      let lift_data_arg ?(whole = None) op =
-        (* CBL-62: [lift_data_arg] call sites are KData FUNCTION
-           positions. Whole-table positions (HEAD-LIST/TAIL-LIST/
-           NULL-LIST via [with_unlisted_data], CONSTR-DATA fields, and
-           the any-Data positions SERIALISE-DATA, EQ-DATA, LIST-DATA
-           items) pass [~whole] explicitly; every other call site
-           (UN-I/UN-B-DATA, COUNT-SIGNATURES signers, value-lookup
-           hashes/policies/names) takes the default element read — one
-           Data value, never a whole list. A whole-table WORKING-STORAGE
-           read yields a UPLC [list data] ([whole_read_is_ws_list]),
-           so it is wrapped with [listData]; LINKAGE whole reads are
-           already Data; scalar operands keep the lift exactly as at
-           base. *)
-        let raw = transform_operand ~whole ctx op in
-        let already_data =
-          match op with
-          | Cabol_common.Ast.OpIdentifier id ->
-              id = "CURRENT-POLICY-ID"
-              || id = "CURRENT-SPENDING-UTXO"
-              || id = "CURRENT-CERTIFICATE"
-              || id = "CURRENT-STAKE-CRED"
-              || id = "CURRENT-VOTER"
-              || id = "CURRENT-PROPOSAL"
-              || Utils.is_data_bound id
-              || List.mem id ctx.select_utxo_names
-              || List.mem id ctx.select_script_names
-              || Field_resolver.find_field_hierarchical
-                   ctx.linkage_records ctx.linkage_param_names id <> None
-                 && not (is_value_override ctx id)
-          | Cabol_common.Ast.OpQualified (field, record) ->
-              Field_resolver.resolve_qualified_field
-                ctx.linkage_records ctx.linkage_param_names field [record] <> None
-          | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
-              Field_resolver.resolve_qualified_field
-                ctx.linkage_records ctx.linkage_param_names field records <> None
-          | Cabol_common.Ast.OpArrayAccess (_, _)
-          | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
-          | _ -> false
-        in
-        if already_data then raw
-        else if whole <> None && whole_read_is_ws_list ctx op then
-          (* A whole-table WORKING-STORAGE read: the term is a UPLC
-             [list data], so it takes [listData] (one Data list), not
-             the scalar lift. *)
-          let listed = fresh_var "whole_list" in
-          bind_primop PListData [raw] listed (TVar listed)
-        else
-          let is_bytestring =
-            match op with
-            | Cabol_common.Ast.OpLiteral _ -> true
-            | Cabol_common.Ast.OpIdentifier id ->
-                (match find_pic ctx id with
-                 | Some pic -> String.contains pic 'X'
-                            || String.contains pic 'A'
-                 | None -> false)
-            | Cabol_common.Ast.OpQualified (field, _) ->
-                (match find_pic ctx field with
-                 | Some pic -> String.contains pic 'X'
-                            || String.contains pic 'A'
-                 | None -> false)
-            | Cabol_common.Ast.OpQualifiedMulti (field, _) ->
-                (match find_pic ctx field with
-                 | Some pic -> String.contains pic 'X'
-                            || String.contains pic 'A'
-                 | None -> false)
-            | Cabol_common.Ast.OpFunctionCall (fname, _) ->
-                (* A nested call with a definite bytestring result
-                   (SHA-256, APPEND-BYTES, SERIALISE-DATA, ...) lowers
-                   to a raw UPLC bytestring exactly like a string
-                   literal, so it takes BData; any other call result
-                   keeps IData (integers must keep it). *)
-                (match
-                   Cabol_validation.Type_checker.function_result_kind
-                     (Cabol_validation.Type_checker.normalise_function_name
-                        fname)
-                 with
-                | Cabol_validation.Type_checker.RBytes -> true
-                | _ -> false)
-            | _ -> false
-          in
-          let primop =
-            if is_bytestring then PBData else PIData
-          in
-          let lifted = fresh_var "lift" in
-          bind_primop primop [raw] lifted (TVar lifted)
-      in
-      let build_data_list ?(whole = None) args body_with_list =
-        let unit_var = fresh_var "list_data_unit" in
-        let nil_list = fresh_var "list_data_nil" in
-        let rec cons_chain vars acc =
-          match vars with
-          | [] -> body_with_list acc
-          | v :: rest ->
-              let next = fresh_var "list_data_cons" in
-              bind_primop PMkCons [TVar v; TVar acc] next
-                (cons_chain rest next)
-        in
-        let build_from_vars vars =
-          TLet (unit_var, mk_value VUnit,
-            bind_primop PMkNilData [TVar unit_var] nil_list
-              (cons_chain (List.rev vars) nil_list))
-        in
-        let rec lift_all remaining acc =
-          match remaining with
-          | [] -> build_from_vars (List.rev acc)
-          | op :: rest ->
-              let item = fresh_var "list_data_item" in
-              TLet (item, lift_data_arg ~whole op,
-                lift_all rest (item :: acc))
-        in
-        lift_all args []
-      in
-      let with_unlisted_data label data_op body_with_list =
-        let data = fresh_var (label ^ "_data") in
-        let list = fresh_var (label ^ "_list") in
-        let k_unlist = fresh_cont (label ^ "_unlist") in
-        TLet (data, lift_data_arg ~whole:(Some (List_param label)) data_op,
-          TLetCont (k_unlist, [list],
-            body_with_list list,
-            TPrimApp (PUnListData, [TVar data], k_unlist)))
-      in
-      let expect_args label expected body =
-        if List.length args = expected then body ()
-        else
-          Error.raise (UnsupportedPattern
-            (Printf.sprintf "FUNCTION %s expects %d argument(s)"
-               label expected))
-      in
-      (* M59: the inner arg-shape matches under [expect_args] are
-         guaranteed by the arity check just performed; if one ever sees
-         a different shape, report a typed internal error naming the
-         FUNCTION instead of an opaque [assert false] abort. *)
-      let invariant_arg_shape label =
-        Error.raise (Internal_invariant
-          (Printf.sprintf
-             "FUNCTION %s: argument shape does not match the arity \
-              just checked by expect_args" label))
-      in
-      (* OCCURS elements at typed positions unwrap with the shared
-         [array_elem_unwrap_primop] decision — the SAME rule as
-         [prepare_native_args] above, including its integer fallback
-         for a missing PIC. Non-array operands pass through
-         unchanged. *)
-      let unwrap_array_arg_by_pic op raw =
-        match array_elem_unwrap_primop ctx op with
-        | None -> raw
-        | Some primop ->
-            let raw_var = fresh_var "fnarg_arr_data" in
-            let unwrapped = fresh_var "fnarg_arr" in
-            TLet (raw_var, raw,
-              bind_primop primop [TVar raw_var] unwrapped
-                (TVar unwrapped))
-      in
-      let unwrap_integer_arg_if_linkage op raw =
-        match op with
-        | Cabol_common.Ast.OpArrayAccess _
-        | Cabol_common.Ast.OpQualifiedArray _ ->
-            unwrap_array_arg_by_pic op raw
-        | _ ->
-            let needs_unwrap =
-              match op with
-              | Cabol_common.Ast.OpIdentifier id ->
-                  Field_resolver.find_field_hierarchical
-                    ctx.linkage_records ctx.linkage_param_names id <> None
-                  && not (is_value_override ctx id)
-              | Cabol_common.Ast.OpQualified (field, record) ->
-                  Field_resolver.resolve_qualified_field
-                    ctx.linkage_records ctx.linkage_param_names field [record]
-                  <> None
-              | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
-                  Field_resolver.resolve_qualified_field
-                    ctx.linkage_records ctx.linkage_param_names field records
-                  <> None
-              | _ -> false
-            in
-            if not needs_unwrap then raw
-            else
-              let raw_var = fresh_var "fnarg_int_data" in
-              let unwrapped = fresh_var "fnarg_int" in
-              TLet (raw_var, raw,
-                bind_primop PUnIData [TVar raw_var] unwrapped
-                  (TVar unwrapped))
-      in
-      (* G-B gap-closure (WO-GB-cabol, CC-0100 unlock): the
-         BYTESTRING-AND/OR/XOR spellings are the policy-grade bitwise
-         surface. UPLC's byteStringAnd/Or/Xor zero-pads the SHORTER
-         operand when lengths differ (per the extend-to-left flag);
-         CABOL must never silently pad a policy computation, so these
-         spellings enforce equal operand lengths:
-           - compile-time located diagnostic when both byte operands
-             are literals of different lengths;
-           - a runtime length guard that errors the script (UPLC
-             [Error] term, fail-closed) for non-literal operands.
-         The legacy AND/OR/XOR-BYTESTRING spellings keep their exact
-         raw lowering (flag passed straight to UPLC) because the
-         blaster theorem corpus pins it. *)
-      let gb_bitwise_length_guard ~label op flag_t a_t b_t =
-        let a = fresh_var "gbbw_a" in
-        let b = fresh_var "gbbw_b" in
-        let len_a = fresh_var "gbbw_len_a" in
-        let len_b = fresh_var "gbbw_len_b" in
-        let same = fresh_var "gbbw_same" in
-        let k_len_a = fresh_cont "gbbw_kla" in
-        let k_len_b = fresh_cont "gbbw_klb" in
-        let k_same = fresh_cont "gbbw_ksame" in
-        let k = fresh_cont "gbbw_k" in
-        let r = fresh_var "gbbw_result" in
-        (* Continuation scoping: in TLetCont (k, vars, body, rest) the
-           [vars] bind inside [body] (what runs when k is invoked) and
-           [rest] is the term that eventually jumps into k. So each
-           length computation nests the NEXT step inside the previous
-           continuation's body, and the triggering primop app sits in
-           the [rest] position where its operands are in scope. *)
-        TLet (a, a_t,
-          TLet (b, b_t,
-            TLetCont (k_len_a, [len_a],
-              TLetCont (k_len_b, [len_b],
-                TLetCont (k_same, [same],
-                  TIf (TVar same,
-                    TLetCont (k, [r], TVar r,
-                      TPrimApp (op, [flag_t; TVar a; TVar b], k)),
-                    mk_error
-                      (label ^ ": operand length mismatch — bitwise \
-                                operands must be equal length; CABOL \
-                                never pads (this spelling refuses the \
-                                UPLC zero-extension)")),
-                  TPrimApp (PEq, [TVar len_a; TVar len_b], k_same)),
-                TPrimApp (PLengthOfByteString, [TVar b], k_len_b)),
-              TPrimApp (PLengthOfByteString, [TVar a], k_len_a))))
-      in
-      let gb_fail_closed_bitwise ~label op =
-        (* Unreachable through [Transform.transform_program]: the
-           [Type_checker.check_program] guard in
-           [transform_program_with_locations] refuses a wrong-arity
-           builtin call first (TYPE007, at the call's own span, with
-           this same parameter description carried in the builtin
-           table). Kept, not deleted: this is the fail-closed backstop
-           for any lowering that bypasses the guard. No such caller
-           exists today — [transform_program_unlocked] is called only
-           by the guarded [transform_program_with_locations], is
-           absent from [transform.mli], and this FUNCTION-lowering
-           entry is not exported from [transform_expr.mli] — but a
-           future in-library caller lowering without the guard still
-           gets a located refusal instead of a raw primop arity
-           failure. *)
-        if List.length args <> 3 then
-          Error.raise_located !Utils.current_stmt_loc
-            (Printf.sprintf
-               "%s expects 3 arguments (extend-to-left flag, left \
-                bytestring, right bytestring)" label)
-        else
-          match args with
-          | [_flag_op; left_op; right_op] ->
-              let literal_len = function
-                | OpLiteral s -> Some (String.length s)
-                | _ -> None
-              in
-              (match literal_len left_op, literal_len right_op with
-               | Some ll, Some rl when ll <> rl ->
-                   Error.raise_located !Utils.current_stmt_loc
-                     (Printf.sprintf
-                        "%s: operand length mismatch (%d vs %d bytes) — \
-                         bitwise operands must be equal length; CABOL \
-                         never pads or truncates" label ll rl)
-               | _ ->
-                   prepare_native_args (function
-                     | [flag_t; a_t; b_t] ->
-                         gb_bitwise_length_guard ~label op flag_t a_t b_t
-                     | _ -> invariant_arg_shape label))
-          | _ -> invariant_arg_shape label
-      in
-      (* G-B: integerToByteString (FUNCTION INTEGER-TO-BYTESTRING)
-         honest failure modes, per the Plutus builtins spec
-         (CIP-121): the UPLC machine ERRORS the script when the width
-         is negative, the value is negative, or the value does not fit
-         in [width] bytes — it never returns a padded or empty
-         stand-in. On-chain that is already fail-closed; when width
-         and value are both literals, reject at compile time with a
-         located diagnostic instead of emitting a validator that can
-         only fail on-chain. *)
-      let gb_check_i2bs_literals () =
-        match args with
-        | [_flag; OpInteger width; OpInteger value] ->
-            if width < 0 then
-              Error.raise_located !Utils.current_stmt_loc
-                (Printf.sprintf
-                   "FUNCTION INTEGER-TO-BYTESTRING: negative width %d — \
-                    UPLC integerToByteString fails the script; width \
-                    must be >= 0" width)
-            else if value < 0 then
-              Error.raise_located !Utils.current_stmt_loc
-                (Printf.sprintf
-                   "FUNCTION INTEGER-TO-BYTESTRING: negative value %d — \
-                    UPLC integerToByteString fails the script; only \
-                    non-negative values encode" value)
-            else if
-              (* value must fit in width bytes: value < 2^(8*width).
-                 [OpInteger] is an OCaml int, so once 8*width exceeds
-                 the word width every non-negative int fits. *)
-              width <= 7 && value >= (1 lsl (8 * width))
-            then
-              Error.raise_located !Utils.current_stmt_loc
-                (Printf.sprintf
-                   "FUNCTION INTEGER-TO-BYTESTRING: value %d does not \
-                    fit in width %d (%d byte(s)) — UPLC \
-                    integerToByteString fails the script; raise the \
-                    width" value width width)
-            else ()
-        | _ -> ()
-      in
-      let fn_upper = String.uppercase_ascii fname in
-      (match fn_upper with
-       (* Cryptographic hashes. *)
-       | "SHA-256" | "SHA2-256" | "SHA_256" | "SHA2_256"
-       | "SHA256"
-                              -> unary_fn PSha256       "sha256"
-       | "SHA3-256" | "SHA3_256"
-                              -> unary_fn PSha3_256     "sha3_256"
-       | "BLAKE2B-256" | "BLAKE2B_256"
-                              -> unary_fn PBlake2b_256  "blake2b_256"
-       | "BLAKE2B-224" | "BLAKE2B_224"
-                              -> unary_fn PBlake2b_224  "blake2b_224"
-       | "KECCAK-256" | "KECCAK_256"
-                              -> unary_fn PKeccak_256   "keccak_256"
-       (* Signature verification. *)
-       | "VERIFY-ED25519" | "VERIFY_ED25519"
-       | "VERIFY-ED25519-SIGNATURE" | "VERIFY_ED25519_SIGNATURE"
-                              -> ternary_fn PVerifyEd25519Signature
-                                            "verify_ed25519"
-       | "VERIFY-ECDSA-SECP256K1-SIGNATURE"
-       | "VERIFY_ECDSA_SECP256K1_SIGNATURE"
-                              -> ternary_fn PVerifyEcdsaSecp256k1Signature
-                                            "verify_ecdsa_secp256k1"
-       | "VERIFY-SCHNORR-SECP256K1-SIGNATURE"
-       | "VERIFY_SCHNORR_SECP256K1_SIGNATURE"
-                              -> ternary_fn PVerifySchnorrSecp256k1Signature
-                                            "verify_schnorr_secp256k1"
-       (* Bytestring queries / primitives. *)
-       | "APPEND-BYTESTRING" | "APPEND_BYTESTRING"
-       | "APPEND-BYTES" | "APPEND_BYTES"
-                              -> binary_fn PAppendByteString  "append_bs"
-       | "SLICE-BYTESTRING" | "SLICE_BYTESTRING"
-       | "SLICE-BYTES" | "SLICE_BYTES"
-                              -> ternary_fn PSliceByteString  "slice_bs"
-       | "LENGTH-BYTESTRING" | "LENGTH_BYTESTRING"
-       | "LENGTH-BYTES" | "LENGTH_BYTES"
-                              -> unary_fn PLengthOfByteString "length_bs"
-       | "EQ-BYTESTRING" | "EQ_BYTESTRING"
-       | "EQUALS-BYTESTRING" | "EQUALS_BYTESTRING"
-       | "EQ-BYTES" | "EQ_BYTES"
-       | "EQUALS-BYTES" | "EQUALS_BYTES"
-                              -> binary_fn PEqualsByteString  "eq_bs"
-       | "LT-BYTESTRING" | "LT_BYTESTRING"
-       | "LESS-THAN-BYTESTRING" | "LESS_THAN_BYTESTRING"
-       | "LT-BYTES" | "LT_BYTES"
-       | "LESS-THAN-BYTES" | "LESS_THAN_BYTES"
-                              -> binary_fn PLessThanByteString "lt_bs"
-       | "LE-BYTESTRING" | "LE_BYTESTRING"
-       | "LESS-THAN-EQUALS-BYTESTRING"
-       | "LESS_THAN_EQUALS_BYTESTRING"
-       | "LESS-THAN-OR-EQUAL-BYTESTRING"
-       | "LESS_THAN_OR_EQUAL_BYTESTRING"
-       | "LESS-THAN-EQUAL-BYTESTRING"
-       | "LESS_THAN_EQUAL_BYTESTRING"
-       | "LE-BYTES" | "LE_BYTES"
-       | "LESS-THAN-EQUALS-BYTES"
-       | "LESS_THAN_EQUALS_BYTES"
-       | "LESS-THAN-OR-EQUAL-BYTES"
-       | "LESS_THAN_OR_EQUAL_BYTES"
-       | "LESS-THAN-EQUAL-BYTES"
-       | "LESS_THAN_EQUAL_BYTES"
-                              -> binary_fn PLessThanEqualsByteString "le_bs"
-       | "CONS-BYTESTRING" | "CONS_BYTESTRING"
-       | "CONS-BYTES" | "CONS_BYTES"
-                              -> binary_fn PConsByteString    "cons_bs"
-       | "INDEX-BYTESTRING" | "INDEX_BYTESTRING"
-       | "INDEX-BYTES" | "INDEX_BYTES"
-                              -> binary_fn PIndexByteString   "index_bs"
-       (* Bitwise ByteString — all take a Bool first arg. *)
-       | "AND-BYTESTRING" | "AND_BYTESTRING"
-       | "AND-BYTES" | "AND_BYTES"
-                              -> ternary_fn PAndByteString    "and_bs"
-       | "OR-BYTESTRING" | "OR_BYTESTRING"
-       | "OR-BYTES" | "OR_BYTES"
-                              -> ternary_fn POrByteString     "or_bs"
-       | "XOR-BYTESTRING" | "XOR_BYTESTRING"
-       | "XOR-BYTES" | "XOR_BYTES"
-                              -> ternary_fn PXorByteString    "xor_bs"
-       | "COMPLEMENT-BYTESTRING" | "COMPLEMENT_BYTESTRING"
-       | "COMPLEMENT-BYTES" | "COMPLEMENT_BYTES"
-                              -> unary_fn PComplementByteString "compl_bs"
-       | "SHIFT-BYTESTRING" | "SHIFT_BYTESTRING"
-       | "SHIFT-BYTES" | "SHIFT_BYTES"
-                              -> binary_fn PShiftByteString   "shift_bs"
-       | "ROTATE-BYTESTRING" | "ROTATE_BYTESTRING"
-       | "ROTATE-BYTES" | "ROTATE_BYTES"
-                              -> binary_fn PRotateByteString  "rotate_bs"
-       | "TEST-BIT-BYTESTRING" | "TEST_BIT_BYTESTRING"
-       | "TEST-BIT-BYTES" | "TEST_BIT_BYTES"
-                              -> binary_fn PTestBitByteString "testbit_bs"
-       | "WRITE-BIT-BYTESTRING" | "WRITE_BIT_BYTESTRING"
-       | "WRITE-BIT-BYTES" | "WRITE_BIT_BYTES"
-                              -> ternary_fn PWriteBitByteString "writebit_bs"
-       | "REPLICATE-BYTE" | "REPLICATE_BYTE"
-                              -> binary_fn PReplicateByte     "replicate_byte"
-       (* G-B gap-closure (WO-GB-cabol, CC-0100): policy-grade
-          fail-closed bitwise spellings — equal-length operands are
-          enforced (compile-time on literals, runtime guard otherwise);
-          see gb_fail_closed_bitwise above. *)
-       | "BYTESTRING-AND" | "BYTESTRING_AND"
-                              -> gb_fail_closed_bitwise
-                                   ~label:"FUNCTION BYTESTRING-AND"
-                                   PAndByteString
-       | "BYTESTRING-OR" | "BYTESTRING_OR"
-                              -> gb_fail_closed_bitwise
-                                   ~label:"FUNCTION BYTESTRING-OR"
-                                   POrByteString
-       | "BYTESTRING-XOR" | "BYTESTRING_XOR"
-                              -> gb_fail_closed_bitwise
-                                   ~label:"FUNCTION BYTESTRING-XOR"
-                                   PXorByteString
-       (* ByteString <-> Integer conversion (Bool flag arg). *)
-       | "INTEGER-TO-BYTESTRING" | "INTEGER_TO_BYTESTRING"
-       | "INTEGER-TO-BYTES" | "INTEGER_TO_BYTES" ->
-           gb_check_i2bs_literals ();
-           ternary_fn PIntegerToByteString "i2bs"
-       | "BYTESTRING-TO-INTEGER" | "BYTESTRING_TO_INTEGER"
-       | "BYTES-TO-INTEGER" | "BYTES_TO_INTEGER"
-                              -> binary_fn PByteStringToInteger  "bs2i"
-       | "ADD-INTEGER" | "ADD_INTEGER"
-                              -> binary_fn PAdd "add_integer"
-       | "SUBTRACT-INTEGER" | "SUBTRACT_INTEGER"
-                              -> binary_fn PSub "subtract_integer"
-       | "MULTIPLY-INTEGER" | "MULTIPLY_INTEGER"
-                              -> binary_fn PMul "multiply_integer"
-       | "DIVIDE-INTEGER" | "DIVIDE_INTEGER"
-                              -> binary_fn PDiv "divide_integer"
-       | "QUOTIENT-INTEGER" | "QUOTIENT_INTEGER"
-                              -> binary_fn PQuotient "quotient_integer"
-       | "REMAINDER-INTEGER" | "REMAINDER_INTEGER"
-                              -> binary_fn PRemainder "remainder_integer"
-       | "MOD-INTEGER" | "MOD_INTEGER"
-                              -> binary_fn PMod "mod_integer"
-       | "EQ-INTEGER" | "EQ_INTEGER"
-       | "EQUALS-INTEGER" | "EQUALS_INTEGER"
-                              -> binary_fn PEq "eq_integer"
-       | "LT-INTEGER" | "LT_INTEGER"
-       | "LESS-THAN-INTEGER" | "LESS_THAN_INTEGER"
-                              -> binary_fn PLt "lt_integer"
-       | "LE-INTEGER" | "LE_INTEGER"
-       | "LESS-THAN-EQUALS-INTEGER"
-       | "LESS_THAN_EQUALS_INTEGER"
-       | "LESS-THAN-OR-EQUAL-INTEGER"
-       | "LESS_THAN_OR_EQUAL_INTEGER"
-       | "LESS-THAN-EQUAL-INTEGER"
-       | "LESS_THAN_EQUAL_INTEGER"
-                              -> binary_fn PLte "le_integer"
-       | "EQ-DATA" | "EQ_DATA"
-       | "EQUALS-DATA" | "EQUALS_DATA"
-       | "DATA-EQUALS" | "DATA_EQUALS" ->
-           expect_args "EQUALS-DATA" 2 (fun () ->
-             match args with
-             | [left_op; right_op] ->
-                 let left = fresh_var "eq_data_left" in
-                 let right = fresh_var "eq_data_right" in
-                 let k = fresh_cont "eq_data" in
-                 let r = fresh_var "eq_data_result" in
-                 TLet (left,
-                   lift_data_arg ~whole:(Some (Data_any "EQUALS-DATA"))
-                     left_op,
-                   TLet (right,
-                     lift_data_arg ~whole:(Some (Data_any "EQUALS-DATA"))
-                       right_op,
-                     TLetCont (k, [r], TVar r,
-                       TPrimApp (PEqualsData, [TVar left; TVar right], k))))
-             | _ -> invariant_arg_shape "EQUALS-DATA")
-       | "I-DATA" | "I_DATA"
-                              -> unary_fn PIData "i_data"
-       | "B-DATA" | "B_DATA"
-                              -> unary_fn PBData "b_data"
-       | "LIST-DATA" | "LIST_DATA" ->
-           build_data_list ~whole:(Some (Data_any "LIST-DATA")) args
-             (fun list_var ->
-             let k = fresh_cont "list_data" in
-             let r = fresh_var "list_data_result" in
-             TLetCont (k, [r], TVar r,
-               TPrimApp (PListData, [TVar list_var], k)))
-       | "CONSTR-DATA" | "CONSTR_DATA" ->
-           expect_args "CONSTR-DATA" 2 (fun () ->
-             match args with
-             | [tag_op; fields_op] ->
-                 let fields_data = fresh_var "constr_data_fields_data" in
-                 let fields = fresh_var "constr_data_fields" in
-                 let k_unlist = fresh_cont "constr_data_unlist" in
-                 let k_constr = fresh_cont "constr_data" in
-                 let r = fresh_var "constr_data_result" in
-                 (* G4 single-binding rule (R9 F1 audit): the tag
-                    unwrap is NEW in this lane — base used
-                    [unwrap_array_arg_by_pic] here — so a
-                    multiply-bound tag name takes the BASE code of
-                    this site, verbatim, while a single-binding name
-                    takes the new integer rule. *)
-                 let tag_unwrap =
-                   let exempt =
-                     match tag_op with
-                     | Cabol_common.Ast.OpIdentifier id ->
-                         is_cbl62_exempt ctx id
-                     | Cabol_common.Ast.OpQualified (field, _)
-                     | Cabol_common.Ast.OpQualifiedMulti (field, _) ->
-                         is_cbl62_exempt ctx field
-                     | Cabol_common.Ast.OpArrayAccess (arr, _) ->
-                         is_cbl62_exempt ctx arr
-                     | Cabol_common.Ast.OpQualifiedArray (field, _, _) ->
-                         is_cbl62_exempt ctx field
-                     | _ -> false
-                   in
-                   if exempt then unwrap_array_arg_by_pic
-                   else unwrap_integer_arg_if_linkage
-                 in
-                 TLet (fields_data,
-                   lift_data_arg ~whole:(Some (List_param "CONSTR-DATA"))
-                     fields_op,
-                   TLetCont (k_constr, [r], TVar r,
-                     TLetCont (k_unlist, [fields],
-                       (* The tag shares the integer-position
-                          helper (DEBT-CBL-DATA-ARRAY-REMAINDER G4):
-                          array tags unwrap with the element PIC's
-                          primop (the same [unwrap_array_arg_by_pic]
-                          rule as before), and a single-binding
-                          LINKAGE scalar tag — raw Data [I n] from
-                          the script context — unwraps with
-                          [PUnIData]. A multiply-bound tag keeps the
-                          base raw lowering ([tag_unwrap] above). WS
-                          scalars and literals stay raw (native). *)
-                       TPrimApp (PConstrData,
-                         [tag_unwrap tag_op
-                            (transform_operand ctx tag_op);
-                          TVar fields],
-                         k_constr),
-                       TPrimApp (PUnListData, [TVar fields_data], k_unlist))))
-             | _ -> invariant_arg_shape "CONSTR-DATA")
-       | "HEAD-LIST" | "HEAD_LIST" ->
-           expect_args "HEAD-LIST" 1 (fun () ->
-             match args with
-             | [data_op] ->
-                 with_unlisted_data "head_list" data_op (fun list ->
-                   let k = fresh_cont "head_list" in
-                   let r = fresh_var "head_list_result" in
-                   TLetCont (k, [r], TVar r,
-                     TPrimApp (PHeadList, [TVar list], k)))
-             | _ -> invariant_arg_shape "HEAD-LIST")
-       | "TAIL-LIST" | "TAIL_LIST" ->
-           expect_args "TAIL-LIST" 1 (fun () ->
-             match args with
-             | [data_op] ->
-                 with_unlisted_data "tail_list" data_op (fun list ->
-                   let k_tail = fresh_cont "tail_list" in
-                   let k_data = fresh_cont "tail_list_data" in
-                   let tail = fresh_var "tail_list_result" in
-                   let data = fresh_var "tail_list_data_result" in
-                   TLetCont (k_data, [data], TVar data,
-                     TLetCont (k_tail, [tail],
-                       TPrimApp (PListData, [TVar tail], k_data),
-                       TPrimApp (PTailList, [TVar list], k_tail))))
-             | _ -> invariant_arg_shape "TAIL-LIST")
-       | "NULL-LIST" | "NULL_LIST" ->
-           expect_args "NULL-LIST" 1 (fun () ->
-             match args with
-             | [data_op] ->
-                 with_unlisted_data "null_list" data_op (fun list ->
-                   let k = fresh_cont "null_list" in
-                   let r = fresh_var "null_list_result" in
-                   TLetCont (k, [r], TVar r,
-                     TPrimApp (PNullList, [TVar list], k)))
-             | _ -> invariant_arg_shape "NULL-LIST")
-       | "UN-I-DATA" | "UN_I_DATA" ->
-           expect_args "UN-I-DATA" 1 (fun () ->
-             match args with
-             | [data_op] ->
-                 let k = fresh_cont "un_i_data" in
-                 let r = fresh_var "un_i_data_result" in
-                 TLetCont (k, [r], TVar r,
-                   TPrimApp (PUnIData, [lift_data_arg data_op], k))
-             | _ -> invariant_arg_shape "UN-I-DATA")
-       | "UN-B-DATA" | "UN_B_DATA" ->
-           expect_args "UN-B-DATA" 1 (fun () ->
-             match args with
-             | [data_op] ->
-                 let k = fresh_cont "un_b_data" in
-                 let r = fresh_var "un_b_data_result" in
-                 TLetCont (k, [r], TVar r,
-                   TPrimApp (PUnBData, [lift_data_arg data_op], k))
-             | _ -> invariant_arg_shape "UN-B-DATA")
-       | "SERIALISE-DATA" | "SERIALISE_DATA"
-       | "SERIALIZE-DATA" | "SERIALIZE_DATA" ->
-           expect_args "SERIALISE-DATA" 1 (fun () ->
-             match args with
-             | [data_op] ->
-                 let k = fresh_cont "serialise_data" in
-                 let r = fresh_var "serialise_data_result" in
-                 TLetCont (k, [r], TVar r,
-                   TPrimApp
-                     ( PSerialiseData,
-                       [ lift_data_arg
-                           ~whole:(Some (Data_any "SERIALISE-DATA"))
-                           data_op ],
-                       k ))
-             | _ -> invariant_arg_shape "SERIALISE-DATA")
-       (* BLS12-381 — full set; arity from uplc_ast comments. *)
-       | "BLS12-381-G1-ADD" | "BLS12_381_G1_ADD"
-                              -> binary_fn PBls12_381_G1_add  "bls_g1_add"
-       | "BLS12-381-G1-NEG" | "BLS12_381_G1_NEG"
-                              -> unary_fn PBls12_381_G1_neg   "bls_g1_neg"
-       | "BLS12-381-G1-SCALARMUL" | "BLS12_381_G1_SCALARMUL"
-                              -> binary_fn PBls12_381_G1_scalarMul "bls_g1_sm"
-       | "BLS12-381-G1-EQUAL" | "BLS12_381_G1_EQUAL"
-                              -> binary_fn PBls12_381_G1_equal     "bls_g1_eq"
-       | "BLS12-381-G1-HASHTOGROUP" | "BLS12_381_G1_HASHTOGROUP"
-                              -> binary_fn PBls12_381_G1_hashToGroup "bls_g1_h2g"
-       | "BLS12-381-G1-COMPRESS" | "BLS12_381_G1_COMPRESS"
-                              -> unary_fn PBls12_381_G1_compress    "bls_g1_cp"
-       | "BLS12-381-G1-UNCOMPRESS" | "BLS12_381_G1_UNCOMPRESS"
-                              -> unary_fn PBls12_381_G1_uncompress  "bls_g1_unc"
-       | "BLS12-381-G2-ADD" | "BLS12_381_G2_ADD"
-                              -> binary_fn PBls12_381_G2_add  "bls_g2_add"
-       | "BLS12-381-G2-NEG" | "BLS12_381_G2_NEG"
-                              -> unary_fn PBls12_381_G2_neg   "bls_g2_neg"
-       | "BLS12-381-G2-SCALARMUL" | "BLS12_381_G2_SCALARMUL"
-                              -> binary_fn PBls12_381_G2_scalarMul "bls_g2_sm"
-       | "BLS12-381-G2-EQUAL" | "BLS12_381_G2_EQUAL"
-                              -> binary_fn PBls12_381_G2_equal     "bls_g2_eq"
-       | "BLS12-381-G2-HASHTOGROUP" | "BLS12_381_G2_HASHTOGROUP"
-                              -> binary_fn PBls12_381_G2_hashToGroup "bls_g2_h2g"
-       | "BLS12-381-G2-COMPRESS" | "BLS12_381_G2_COMPRESS"
-                              -> unary_fn PBls12_381_G2_compress    "bls_g2_cp"
-       | "BLS12-381-G2-UNCOMPRESS" | "BLS12_381_G2_UNCOMPRESS"
-                              -> unary_fn PBls12_381_G2_uncompress  "bls_g2_unc"
-       | "BLS12-381-MILLERLOOP" | "BLS12_381_MILLERLOOP"
-                              -> binary_fn PBls12_381_millerLoop    "bls_ml"
-       | "BLS12-381-MULMLRESULT" | "BLS12_381_MULMLRESULT"
-                              -> binary_fn PBls12_381_mulMlResult   "bls_mml"
-       | "BLS12-381-FINALVERIFY" | "BLS12_381_FINALVERIFY"
-                              -> binary_fn PBls12_381_finalVerify   "bls_fv"
-       | "VALUE-PAID-TO-PUBKEY" | "VALUE_PAID_TO_PUBKEY" ->
-           expect_args "VALUE-PAID-TO-PUBKEY" 3 (fun () ->
-             match args with
-             | [pkh_op; policy_op; name_op] ->
-                 Transform_v3_helpers.value_paid_to_pubkey_lookup ctx
-                   ~pkh_data_term:(lift_data_arg pkh_op)
-                   ~policy_data_term:(lift_data_arg policy_op)
-                   ~name_data_term:(lift_data_arg name_op)
-             | _ -> invariant_arg_shape "VALUE-PAID-TO-PUBKEY")
-       | "COUNT-SIGNATURES-IN" | "COUNT_SIGNATURES_IN" ->
-           let rec pairs_of_args = function
-             | [] -> []
-             | present :: signer :: rest ->
-                 (present, signer) :: pairs_of_args rest
-             | _ ->
-                 Error.raise (UnsupportedPattern
-                   "FUNCTION COUNT-SIGNATURES-IN expects an even \
-                    number of arguments: present-flag/signer pairs")
-           in
-           if args = [] then
-             Error.raise (UnsupportedPattern
-               "FUNCTION COUNT-SIGNATURES-IN expects at least one \
-                present-flag/signer pair")
-           else
-             let pairs =
-               pairs_of_args args
-               |> List.map (fun (present_op, signer_op) ->
-                    (unwrap_integer_arg_if_linkage present_op
-                       (transform_operand ctx present_op),
-                     lift_data_arg signer_op))
-             in
-             Transform_v3_helpers.count_signatures_in_lookup ctx pairs
-       | "VALUE-SPENT-OF-ASSET" | "VALUE_SPENT_OF_ASSET" ->
-           expect_args "VALUE-SPENT-OF-ASSET" 2 (fun () ->
-             match args with
-             | [policy_op; name_op] ->
-                 Transform_v3_helpers.value_spent_of_asset_lookup ctx
-                   ~policy_data_term:(lift_data_arg policy_op)
-                   ~name_data_term:(lift_data_arg name_op)
-             | _ -> invariant_arg_shape "VALUE-SPENT-OF-ASSET")
-       | "COUNT-TX-INPUTS-AT-SCRIPT" | "COUNT_TX_INPUTS_AT_SCRIPT" ->
-           expect_args "COUNT-TX-INPUTS-AT-SCRIPT" 1 (fun () ->
-             match args with
-             | [hash_op] ->
-                 Transform_v3_helpers.count_inputs_at_script_lookup ctx
-                   ~hash_data_term:(lift_data_arg hash_op)
-             | _ -> invariant_arg_shape "COUNT-TX-INPUTS-AT-SCRIPT")
-       | "COUNT-TX-OUTPUTS-AT-SCRIPT" | "COUNT_TX_OUTPUTS_AT_SCRIPT" ->
-           expect_args "COUNT-TX-OUTPUTS-AT-SCRIPT" 1 (fun () ->
-             match args with
-             | [hash_op] ->
-                 Transform_v3_helpers.count_outputs_at_script_lookup ctx
-                   ~hash_data_term:(lift_data_arg hash_op)
-             | _ -> invariant_arg_shape "COUNT-TX-OUTPUTS-AT-SCRIPT")
-       | "SUM-INPUT-VALUE-AT-SCRIPT" | "SUM_INPUT_VALUE_AT_SCRIPT" ->
-           expect_args "SUM-INPUT-VALUE-AT-SCRIPT" 3 (fun () ->
-             match args with
-             | [hash_op; policy_op; name_op] ->
-                 let hash_data_term = lift_data_arg hash_op in
-                 let policy_data_term = lift_data_arg policy_op in
-                 let name_data_term = lift_data_arg name_op in
-                 (match
-                    ( is_empty_literal_operand policy_op,
-                      is_empty_literal_operand name_op,
-                      Transform_v3_helpers.txinfo_occurs_bound
-                        ctx.linkage_records
-                        Cabol_common.Plutus_v3.TxInfo.inputs )
-                  with
-                  | true, true, Some limit ->
-                      Transform_v3_helpers
-                        .bounded_sum_input_lovelace_at_script_lookup ctx
-                        ~hash_data_term limit
-                  | _, _, Some limit ->
-                      Transform_v3_helpers
-                        .bounded_sum_input_value_at_script_lookup ctx
-                        ~hash_data_term ~policy_data_term ~name_data_term
-                        limit
-                  | _ ->
-                      Transform_v3_helpers.sum_input_value_at_script_lookup ctx
-                        ~hash_data_term ~policy_data_term ~name_data_term)
-             | _ -> invariant_arg_shape "SUM-INPUT-VALUE-AT-SCRIPT")
-       | "SUM-OUTPUT-VALUE-AT-SCRIPT" | "SUM_OUTPUT_VALUE_AT_SCRIPT" ->
-           expect_args "SUM-OUTPUT-VALUE-AT-SCRIPT" 3 (fun () ->
-             match args with
-             | [hash_op; policy_op; name_op] ->
-                 let hash_data_term = lift_data_arg hash_op in
-                 let policy_data_term = lift_data_arg policy_op in
-                 let name_data_term = lift_data_arg name_op in
-                 (match
-                    ( is_empty_literal_operand policy_op,
-                      is_empty_literal_operand name_op,
-                      Transform_v3_helpers.txinfo_occurs_bound
-                        ctx.linkage_records
-                        Cabol_common.Plutus_v3.TxInfo.outputs )
-                  with
-                  | true, true, Some limit ->
-                      Transform_v3_helpers
-                        .bounded_sum_output_lovelace_at_script_lookup ctx
-                        ~hash_data_term limit
-                  | _, _, Some limit ->
-                      Transform_v3_helpers
-                        .bounded_sum_output_value_at_script_lookup ctx
-                        ~hash_data_term ~policy_data_term ~name_data_term
-                        limit
-                  | _ ->
-                      Transform_v3_helpers.sum_output_value_at_script_lookup ctx
-                        ~hash_data_term ~policy_data_term ~name_data_term)
-             | _ -> invariant_arg_shape "SUM-OUTPUT-VALUE-AT-SCRIPT")
-       | "SUM-OUTPUT-VALUE-AT-ADDRESS" | "SUM_OUTPUT_VALUE_AT_ADDRESS" ->
-           expect_args "SUM-OUTPUT-VALUE-AT-ADDRESS" 3 (fun () ->
-             match args with
-             | [address_op; policy_op; name_op] ->
-                 let address_data_term = lift_data_arg address_op in
-                 let policy_data_term = lift_data_arg policy_op in
-                 let name_data_term = lift_data_arg name_op in
-                 (match
-                    ( is_empty_literal_operand policy_op,
-                      is_empty_literal_operand name_op,
-                      Transform_v3_helpers.txinfo_occurs_bound
-                        ctx.linkage_records
-                        Cabol_common.Plutus_v3.TxInfo.outputs )
-                  with
-                  | true, true, Some limit ->
-                      Transform_v3_helpers
-                        .bounded_sum_output_lovelace_at_address_lookup ctx
-                        ~address_data_term limit
-                  | true, true, None ->
-                      Transform_v3_helpers
-                        .sum_output_lovelace_at_address_lookup ctx
-                        ~address_data_term
-                  | _, _, Some limit ->
-                      Transform_v3_helpers
-                        .bounded_sum_output_value_at_address_lookup ctx
-                        ~address_data_term ~policy_data_term ~name_data_term
-                        limit
-                  | _ ->
-                      Transform_v3_helpers.sum_output_value_at_address_lookup
-                        ctx ~address_data_term ~policy_data_term
-                        ~name_data_term)
-             | _ -> invariant_arg_shape "SUM-OUTPUT-VALUE-AT-ADDRESS")
-       | "SUM-INPUT-VALUE-AT-ADDRESS" | "SUM_INPUT_VALUE_AT_ADDRESS" ->
-           expect_args "SUM-INPUT-VALUE-AT-ADDRESS" 3 (fun () ->
-             match args with
-             | [address_op; policy_op; name_op] ->
-                 Transform_v3_helpers.sum_input_value_at_address_lookup ctx
-                   ~address_data_term:(lift_data_arg address_op)
-                   ~policy_data_term:(lift_data_arg policy_op)
-                   ~name_data_term:(lift_data_arg name_op)
-             | _ -> invariant_arg_shape "SUM-INPUT-VALUE-AT-ADDRESS")
-       | "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
-       | "COUNT_TX_OUTPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST" ->
-           expect_args
-             "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
-             2
-             (fun () ->
-               match args with
-               | [address_op; minimum_op] ->
-                   Transform_v3_helpers.count_outputs_at_address_lovelace_at_least_lookup
-                     ctx
-                     ~address_data_term:(lift_data_arg address_op)
-                     ~minimum_term:
-                       (unwrap_integer_arg_if_linkage minimum_op
-                          (transform_operand ctx minimum_op))
-               | _ -> invariant_arg_shape "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST")
-       | "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
-       | "COUNT_TX_INPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST" ->
-           expect_args
-             "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
-             2
-             (fun () ->
-               match args with
-               | [address_op; minimum_op] ->
-                   Transform_v3_helpers.count_inputs_at_address_lovelace_at_least_lookup
-                     ctx
-                     ~address_data_term:(lift_data_arg address_op)
-                     ~minimum_term:
-                       (unwrap_integer_arg_if_linkage minimum_op
-                          (transform_operand ctx minimum_op))
-               | _ -> invariant_arg_shape "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST")
-       | "TX-VALID-FROM" | "TX_VALID_FROM" ->
-           expect_args "TX-VALID-FROM" 0 (fun () ->
-             Transform_v3_helpers.valid_from_lookup ctx)
-       | "TX-VALID-TO" | "TX_VALID_TO" ->
-           expect_args "TX-VALID-TO" 0 (fun () ->
-             Transform_v3_helpers.valid_to_lookup ctx)
-       | "VALUE-OF-OUTPUT-ASSET" | "VALUE_OF_OUTPUT_ASSET" ->
-           (* outputs[N].value lookup. N must be a literal integer.
-              Operands are bytestring-shaped keys; if they're
-              already-Data sources (LINKAGE field, SELECT binding,
-              CURRENT-POLICY-ID, OCCURS element) pass through
-              unchanged, otherwise PBData-wrap. *)
-           let lift op =
-             (* CBL-62: policy/name are one-Data-value positions (the
-                lookup consumes one Data each) — the default element
-                read, shared with the CALL USING surface. *)
-             let raw = transform_operand ctx op in
-             let already_data =
-               match op with
-               | Cabol_common.Ast.OpIdentifier id ->
-                   id = "CURRENT-POLICY-ID"
-                   || id = "CURRENT-SPENDING-UTXO"
-                   || List.mem id ctx.select_utxo_names
-                   || List.mem id ctx.select_script_names
-                   || Field_resolver.find_field_hierarchical
-                        ctx.linkage_records ctx.linkage_param_names id <> None
-                     && not (is_value_override ctx id)
-               | Cabol_common.Ast.OpArrayAccess (_, _)
-               | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
-               | _ -> false
-             in
-             if already_data then raw
-             else
-               let lifted = fresh_var "lift" in
-               bind_primop PBData [raw] lifted (TVar lifted)
-           in
-           (match args with
-            | [Cabol_common.Ast.OpInteger n; policy_op; name_op] ->
-                if is_empty_literal_operand policy_op
-                   && is_empty_literal_operand name_op then
-                  Transform_v3_helpers.output_lovelace_value_at_index_lookup
-                    ctx n
-                else
-                  Transform_v3_helpers.output_asset_value_at_index_lookup ctx n
-                    ~policy_data_term:(lift policy_op)
-                    ~name_data_term:(lift name_op)
-            | _ ->
-                Error.raise (UnsupportedPattern
-                  "FUNCTION VALUE-OF-OUTPUT-ASSET expects \
-                   (integer-literal, policy, name)"))
-       | "VALUE-OF-INPUT-ASSET" | "VALUE_OF_INPUT_ASSET" ->
-           (* inputs[N].value lookup. N must be a literal integer.
-              Policy/name operands that are already Data (LINKAGE
-              field, SELECT binding, CURRENT-POLICY-ID, OCCURS
-              element) pass through unchanged, otherwise
-              PBData-wrap. *)
-           let lift op =
-             (* CBL-62: policy/name are one-Data-value positions (the
-                lookup consumes one Data each) — the default element
-                read, shared with the CALL USING surface. *)
-             let raw = transform_operand ctx op in
-             let already_data =
-               match op with
-               | Cabol_common.Ast.OpIdentifier id ->
-                   id = "CURRENT-POLICY-ID"
-                   || id = "CURRENT-SPENDING-UTXO"
-                   || List.mem id ctx.select_utxo_names
-                   || List.mem id ctx.select_script_names
-                   || Field_resolver.find_field_hierarchical
-                        ctx.linkage_records ctx.linkage_param_names id <> None
-                     && not (is_value_override ctx id)
-               | Cabol_common.Ast.OpArrayAccess (_, _)
-               | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
-               | _ -> false
-             in
-             if already_data then raw
-             else
-               let lifted = fresh_var "lift" in
-               bind_primop PBData [raw] lifted (TVar lifted)
-           in
-           (match args with
-            | [Cabol_common.Ast.OpInteger n; policy_op; name_op] ->
-                if is_empty_literal_operand policy_op
-                   && is_empty_literal_operand name_op then
-                  Transform_v3_helpers.input_lovelace_value_at_index_lookup
-                    ctx n
-                else
-                  Transform_v3_helpers.input_asset_value_at_index_lookup ctx n
-                    ~policy_data_term:(lift policy_op)
-                    ~name_data_term:(lift name_op)
-            | _ ->
-                Error.raise (UnsupportedPattern
-                  "FUNCTION VALUE-OF-INPUT-ASSET expects \
-                   (integer-literal, policy, name)"))
-       | "VALUE-OF-MINT-ASSET" | "VALUE_OF_MINT_ASSET" ->
-           (* Minted-value lookup. Policy/name operands that are
-              already Data (LINKAGE field, SELECT binding,
-              CURRENT-POLICY-ID, OCCURS element) pass through
-              unchanged, otherwise PBData-wrap. *)
-           let lift op =
-             (* CBL-62: policy/name are one-Data-value positions (the
-                lookup consumes one Data each) — the default element
-                read, shared with the CALL USING surface. *)
-             let raw = transform_operand ctx op in
-             let already_data =
-               match op with
-               | Cabol_common.Ast.OpIdentifier id ->
-                   id = "CURRENT-POLICY-ID"
-                   || id = "CURRENT-SPENDING-UTXO"
-                   || List.mem id ctx.select_utxo_names
-                   || List.mem id ctx.select_script_names
-                   || Field_resolver.find_field_hierarchical
-                        ctx.linkage_records ctx.linkage_param_names id <> None
-                     && not (is_value_override ctx id)
-               | Cabol_common.Ast.OpArrayAccess (_, _)
-               | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
-               | _ -> false
-             in
-             if already_data then raw
-             else
-               let lifted = fresh_var "lift" in
-               bind_primop PBData [raw] lifted (TVar lifted)
-           in
-           (match args with
-            | [policy_op; name_op] ->
-                Transform_v3_helpers.mint_asset_value_lookup ctx
-                  ~policy_data_term:(lift policy_op)
-                  ~name_data_term:(lift name_op)
-            | _ ->
-                Error.raise (UnsupportedPattern
-                  "FUNCTION VALUE-OF-MINT-ASSET expects (policy, name)"))
-       | _ ->
-           (* Unknown function name — fall back to a runtime
-              dispatch on a VBuiltin. Codegen will fail loudly if
-              this leaks through, which is preferable to silently
-              producing wrong output. *)
-           TApp (mk_value (VBuiltin fname), arg_terms))
-
 (** Transform arithmetic operator to CPS primop *)
 let transform_arith_op = function
   | Add -> PAdd
@@ -3901,80 +1977,6 @@ let maybe_unwrap_bs needs_unwrap var_name body =
 
 (** True when [id] is registered as a REDEFINES of some base field. *)
 let is_redefines_field ctx id = List.mem_assoc id ctx.redefines
-
-(** DEF-B-03: numeric REDEFINES write path. Reads of a REDEFINES field
-    always extract from the base, so a plain TLet rebinding of the
-    shadow name would be invisible to every later read. Writes instead
-    splice the value into the base field's digits:
-      base' = high*10^q + value*10^p + low
-    where p digits sit strictly right of the window and q at-or-right
-    (left-anchored window of [length] digits at [offset] in a
-    total_len-digit base). Returns None when [id] is not a REDEFINES
-    field; numeric only — the extraction read path is numeric too. *)
-let redefines_splice_write ctx id value_term =
-  match List.assoc_opt id ctx.redefines with
-  | None -> None
-  | Some (base_field, info) ->
-      let total_len = redefines_base_total_len info in
-      let p = max 0 (total_len - info.offset - info.length) in
-      let q = max 0 (total_len - info.offset) in
-      let bind op args var body =
-        let k = fresh_cont "rw" in
-        TLetCont (k, [var], body, TPrimApp (op, args, k))
-      in
-      let base = fst (transform_identifier ctx base_field) in
-      let base_var = fresh_var "rw_base" in
-      let bind_base body =
-        TLet (base_var, base, body)
-      in
-      let base' = TVar base_var in
-      let low_digits k =
-        (* base mod 10^p = base - (base/10^p)*10^p; [k] receives the
-           variable holding the low digits. *)
-        let lp = fresh_var "rw_lp" in
-        let lows = fresh_var "rw_lows" in
-        let low = fresh_var "rw_low" in
-        bind PDiv [base'; mk_value (VInt (pow10 p))] lp
-          (bind PMul [TVar lp; mk_value (VInt (pow10 p))] lows
-            (bind PSub [base'; TVar lows] low (k low)))
-      in
-      if p = 0 && q = 0 then
-        (* the window is the whole base field *)
-        Some (TLet (base_field, value_term, mk_value VUnit))
-      else if q = 0 then
-        (* left-anchored window, digits remain to the right *)
-        let shifted = fresh_var "rw_shifted" in
-        let sum = fresh_var "rw_sum" in
-        Some (bind_base
-          (bind PMul [value_term; mk_value (VInt (pow10 p))] shifted
-            (low_digits (fun low ->
-               bind PAdd [TVar shifted; TVar low] sum
-                 (TLet (base_field, TVar sum, mk_value VUnit))))))
-      else begin
-        let high = fresh_var "rw_high" in
-        let scaled = fresh_var "rw_scaled" in
-        let shifted = fresh_var "rw_shifted" in
-        let s1 = fresh_var "rw_s1" in
-        let sum = fresh_var "rw_sum" in
-        let p_shift body =
-          if p = 0 then body
-          else
-            bind PMul [value_term; mk_value (VInt (pow10 p))] shifted body
-        in
-        let p_addend = if p = 0 then value_term else TVar shifted in
-        Some (bind_base
-          (p_shift
-            (bind PDiv [base'; mk_value (VInt (pow10 q))] high
-              (bind PMul [TVar high; mk_value (VInt (pow10 q))] scaled
-                (bind PAdd [TVar scaled; p_addend] s1
-                  (if p = 0 then
-                     (* s1 is already the complete new base *)
-                     TLet (base_field, TVar s1, mk_value VUnit)
-                   else
-                     low_digits (fun low ->
-                       bind PAdd [TVar s1; TVar low] sum
-                         (TLet (base_field, TVar sum, mk_value VUnit)))))))))
-      end
 
 (** CBL-57 (user decision 2026-10-24): ONE RESOLUTION for write
     targets, shared by every write-lowering site.
@@ -7567,93 +5569,6 @@ let check_move_literal_width ctx src dest =
         | _ -> ())
     | _ -> ()
 
-(** Lift a CABOL operand into a Plutus [Data] value, deciding the
-    correct wrapping based on what the operand is. Used by the
-    Value-Map lookup callers (CALL and FUNCTION surfaces) where
-    the pair keys are Data-typed and operands must match.
-
-    Three classes of operand:
-    - Already-Data sources: level-01 LINKAGE records, LINKAGE
-      fields/sub-fields, SELECT UTXO-REFERENCE bindings,
-      SELECT SCRIPT-HASH bindings,
-      CURRENT-POLICY-ID (the minting policy's own currency symbol,
-      bound by the preamble to a [B hash] Data). Pass through
-      unchanged.
-    - Bytestring sources: PIC X identifiers and string literals.
-      Wrap with [PBData] to form [B bytes].
-    - Integer sources: PIC 9 / S9 identifiers, integer literals.
-      Wrap with [PIData] to form [I n].
-
-    [~whole] marks a whole-value read (see [whole_reason]); [None]
-    (the default) is an element read. CALL-subsurface builders whose
-    parameter accepts ANY Data value (data-equals) pass [Data_any];
-    every other caller keeps the element check. A whole-table
-    WORKING-STORAGE read yields a UPLC [list data]
-    ([whole_read_is_ws_list]), so it is wrapped with [listData];
-    LINKAGE whole reads are already Data; scalar operands keep the
-    lift exactly as at base. *)
-let lift_operand_to_data ?(whole = None) ctx op =
-  let op_node =
-    Cabol_common.Ast.{
-      loc = { filename = ""; line_start = 0; col_start = 0;
-              line_end = 0; col_end = 0 };
-      node = AEOperand op
-    }
-  in
-  let raw = transform_operand ~whole ctx op in
-  let already_data =
-    match op with
-    | Cabol_common.Ast.OpIdentifier id ->
-        (* Preamble-bound Data names from V3 ScriptInfo destructuring.
-           CURRENT-POLICY-ID (Minting), CURRENT-CERTIFICATE
-           (Certifying), CURRENT-STAKE-CRED (Rewarding), CURRENT-VOTER
-           (Voting), CURRENT-PROPOSAL (Proposing) all hold raw Data
-           Constr or Data Bytestring values. CURRENT-CERT-INDEX and
-           CURRENT-PROPOSAL-INDEX are bound as already-unwrapped raw
-           integers (the preamble applies UnIData), so they are NOT
-           in this list. *)
-        id = "CURRENT-POLICY-ID"
-        || id = "CURRENT-SPENDING-UTXO"
-        || id = "CURRENT-CERTIFICATE"
-        || id = "CURRENT-STAKE-CRED"
-        || id = "CURRENT-VOTER"
-        || id = "CURRENT-PROPOSAL"
-        || Utils.is_data_bound id
-        || List.mem id ctx.select_utxo_names
-        || List.mem id ctx.select_script_names
-        || Field_resolver.find_field_hierarchical
-             ctx.linkage_records ctx.linkage_param_names id <> None
-           && not (is_value_override ctx id)
-    | Cabol_common.Ast.OpQualified (field, record) ->
-        Field_resolver.resolve_qualified_field
-          ctx.linkage_records ctx.linkage_param_names field [record] <> None
-    | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
-        Field_resolver.resolve_qualified_field
-          ctx.linkage_records ctx.linkage_param_names field records <> None
-    | Cabol_common.Ast.OpArrayAccess (_, _) ->
-        (* Array element reads via OpArrayAccess yield Data values
-           regardless of LINKAGE / WS origin — LINKAGE OCCURS lists
-           are List Data already, and WS OCCURS arrays are
-           initialized as List Data by build_data_list_init. *)
-        true
-    | Cabol_common.Ast.OpQualifiedArray (_, _, _) ->
-        true
-    | _ -> false
-  in
-  if already_data then raw
-  else if whole <> None && whole_read_is_ws_list ctx op then
-    (* A whole-table WORKING-STORAGE read: the term is a UPLC
-       [list data], so it takes [listData] (one Data list), not the
-       scalar lift. *)
-    let listed = fresh_var "whole_list" in
-    bind_primop PListData [raw] listed (TVar listed)
-  else
-    let bs = is_bytestring_expr ctx op_node in
-    let primop = if bs then PBData else PIData in
-    let lifted = fresh_var "lift" in
-    bind_primop primop [raw] lifted (TVar lifted)
-
-
 (** Lane 37 round 8 (controller decision 2a), round 11: pre-pass
     observation point — resolve each requested name with the real
     pre-pass context (after the fixpoint) and print. Called once per
@@ -7814,6 +5729,2091 @@ let lower_length_of ctx expr kind ws_desc read_scalar list_name =
          TLetCont (k, [len_result], TVar len_result,
            Transform_v3_helpers.with_iter_list ctx list_name (fun list_var ->
              TPrimApp (PListLength, [TVar list_var], k))))
+
+(** Transform an identifier to its CPS term AND the kind of the
+    binding the read uses — ONE DERIVATION (R5 round-5, round 9: the
+    match is on the shared [resolve_operand_decl] value, which is
+    [D_bare] of [resolve_bare_decl] for identifiers): every branch
+    computes the kind from the same resolution value it builds the
+    term from. Element-position callers
+    ([transform_operand]'s [OpIdentifier]/[OpQualified]/
+    [OpQualifiedMulti] arms) decide CBL-62 from the returned kind, so
+    no second classification pass can miss a binding form:
+    - [R_override]: the kind recorded with the override when installed
+      (iteration binders hold [K_element]; accumulators, caches and
+      function parameters hold the shadowed binding's kind).
+    - [R_redefines]: the base's kind when the window covers the whole
+      field (the term IS the base term — a full-width alias of a
+      table reads the table); [K_element] when
+      [generate_numeric_extraction] narrows the value.
+    - [R_script_param]: [K_unknown] (never refuses).
+    - [R_linkage]: the kind of the resolved chain (exploded roots are
+      tables).
+    - [R_select]: [K_element] — every SELECT form binds one scalar.
+    - [R_ws]: the kind of the binding [lookup_var] returns, exempting
+      the arm TLet's scalar shadow exactly when the read uses it.
+    - [R_unknown]: [K_unknown] (never refuses).
+    Multiply-bound names return [K_unknown] with the same term (the
+    single-binding filter). *)
+let rec transform_identifier ctx id =
+  require_scriptinfo_name_purpose ctx id;
+  let term, kind =
+    match
+      resolve_operand_decl ctx (Cabol_common.Ast.OpIdentifier id)
+    with
+    | D_bare rd -> (
+        match rd with
+          | R_override (local, kind) -> (mk_var local, kind)
+          | R_redefines redef_info ->
+              let base_term, base_kind =
+                transform_identifier ctx redef_info.base_field
+              in
+              if redefines_window_is_whole redef_info then
+                (base_term, base_kind)
+              else
+                ( generate_numeric_extraction base_term
+                    (redefines_base_total_len redef_info)
+                    redef_info.offset redef_info.length,
+                  K_element )
+          | R_script_param name ->
+              (* SCRIPT-PARAMETERS binders (CBL-41): the reference IS the
+                 leading lambda binder — its raw Plutus Data value was applied
+                 at compile time from the deployment sidecar (SUB-PARAM-1), so
+                 there is no ctx path to select. Resolution is case-insensitive
+                 to the declared binder name; the parse refuses any collision
+                 with LINKAGE/WS names, so this branch cannot shadow field
+                 resolution of an existing form. *)
+              (mk_var name, K_unknown)
+          | R_linkage result ->
+              r1_reject_linkage_read ctx id;
+              ( field_access_from_result ctx result,
+                kind_of_linkage_result ctx id result )
+          | R_select _ ->
+              (* SELECT wrappers sit inside the WS TLets, so the read binds
+                 the scalar the SELECT clause bound — [lookup_var] is the
+                 identity fallback through the lowering, hence the spelling
+                 the read carries. Same term the old WS fallthrough built. *)
+              (mk_var (lookup_var ctx id), K_element)
+          | R_ws chain ->
+              reject_r1_ledger_fallback ctx id;
+              (mk_var (lookup_var ctx id), kind_of_ws_chain ctx id chain)
+          | R_unknown ->
+              reject_r1_ledger_fallback ctx id;
+              (mk_var (lookup_var ctx id), K_unknown)
+      )
+    | D_linkage_qual _ | D_ws_qual _ | D_fault_field_not_found _
+    | D_fault_unresolved _ ->
+        (* Impossible: [OpIdentifier] always resolves [D_bare]. *)
+        reject_r1_ledger_fallback ctx id;
+        (mk_var (lookup_var ctx id), K_unknown)
+  in
+  (term, filter_cbl62_kind ctx id kind)
+
+
+(** Transform operand to CPS term.
+
+    [~whole] marks a whole-value read (see [whole_reason]); [None]
+    (the default) is an element read, and an unsubscripted table-field
+    reference there is a located compile error. [~loc] carries the
+    reference's own span when the caller has one (an expression span
+    or a recorded operand span); element-position refusals report it,
+    falling back to the enclosing statement span. Every other caller
+    takes the default element read at the statement span. *)
+and transform_operand ?(whole = None) ?loc ctx op =
+  (* CBL-62 locations (round-3 finding 7): an explicit caller span
+     wins; otherwise the operand's own recorded span (which also
+     covers operands on continuation lines); otherwise the enclosing
+     statement span. Term construction never reads [loc]. *)
+  let loc =
+    match loc with
+    | Some _ -> loc
+    | None -> resolve_operand_loc ctx op
+  in
+  match op with
+  | OpIdentifier id ->
+      (* CBL-62: an unsubscripted table-field reference at an element-value
+         position is a located compile error, decided from the kind
+         the call that produced the term returns. Subscripted reads
+         ([OpArrayAccess]/[OpQualifiedArray]) and the bespoke
+         whole-table positions above never pass through this arm. *)
+      let term, kind = transform_identifier ctx id in
+      (if whole = None then refuse_returned_kind ctx ?loc id kind);
+      term
+  | OpLiteral s ->
+      (* CABOL alphanumeric literals ("hello", etc.) map to UPLC
+         bytestrings. STRING / UNSTRING and other byte-oriented
+         operations expect a bytestring on the operand side, and the
+         legacy VString path was the source of "Expected bytestring
+         constant" type mismatches at runtime. *)
+      mk_value (VByteString (Bytes.of_string s))
+  | OpInteger n -> mk_value (VInt n)
+  | OpBool b -> mk_value (VBool b)
+  | OpArrayAccess (arr, indices) -> (
+      (* MAP-OF dispatch (#163): if [arr] was declared with a
+         MAP-OF KEY-TYPE TO VALUE-TYPE clause, the parenthesised
+         indices are a KEY lookup, not OCCURS positional access.
+         Emit a fix-combinator walker that scans the map's
+         entries, returning the matching value (or runtime error
+         on a missing key). Key lifting and value unwrap are
+         driven by the declared key/value types. *)
+      match List.assoc_opt arr ctx.map_fields with
+      | Some md ->
+          let key_op = match indices with
+            | [k] -> k
+            | _ ->
+                Error.raise (UnsupportedPattern
+                  "MAP-OF lookup currently requires exactly one \
+                   key argument")
+          in
+          let map_term = fst (transform_identifier ctx arr) in
+          let raw_key  = transform_operand ctx key_op in
+          (* Lift the key operand to Data. Skip the lift if the
+             operand is already-Data (LINKAGE field, CURRENT-*,
+             data-bound name); the same already_data check used by
+             lift_operand_to_data, repeated here because that
+             function is defined later in this file and the let-rec
+             chain doesn't include it. *)
+          let key_already_data =
+            match key_op with
+            | Cabol_common.Ast.OpIdentifier id ->
+                id = "CURRENT-POLICY-ID"
+                || id = "CURRENT-SPENDING-UTXO"
+                || id = "CURRENT-CERTIFICATE"
+                || id = "CURRENT-STAKE-CRED"
+                || id = "CURRENT-VOTER"
+                || id = "CURRENT-PROPOSAL"
+                || Utils.is_data_bound id
+                || List.mem id ctx.select_utxo_names
+                || List.mem id ctx.select_script_names
+                || List.mem id ctx.linkage_param_names
+                || Field_resolver.find_field_hierarchical
+                     ctx.linkage_records ctx.linkage_param_names id <> None
+                   && not (is_value_override ctx id)
+            | Cabol_common.Ast.OpQualified (field, record) ->
+                Field_resolver.resolve_qualified_field
+                  ctx.linkage_records ctx.linkage_param_names field [record]
+                <> None
+            | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
+                Field_resolver.resolve_qualified_field
+                  ctx.linkage_records ctx.linkage_param_names field records
+                <> None
+            | Cabol_common.Ast.OpArrayAccess _ -> true
+            | _ -> false
+          in
+          let key_data =
+            if key_already_data then raw_key
+            else
+              let lift_op = match md.key_type with
+                | MapBytestring -> PBData
+                | MapInteger -> PIData
+                | MapData -> PBData  (* unreachable for well-typed *)
+              in
+              let lifted = fresh_var "mapk" in
+              bind_primop lift_op [raw_key] lifted (TVar lifted)
+          in
+          let walker_fn = fresh_var "map_walker" in
+          let entries_var = fresh_var "map_entries" in
+          let lst_param = fresh_var "mw_lst" in
+          let key_param = fresh_var "mw_key" in
+          let k_null = fresh_cont "mw_null" in
+          let null_result = fresh_var "mw_null_r" in
+          let k_head = fresh_cont "mw_head" in
+          let k_eq   = fresh_cont "mw_eq"   in
+          let k_tail = fresh_cont "mw_tail" in
+          let k_kdata = fresh_cont "mw_kd" in
+          let k_vdata = fresh_cont "mw_vd" in
+          let is_null = fresh_var "mw_isnull" in
+          let head_val = fresh_var "mw_head" in
+          let entry_k = fresh_var "mw_ek" in
+          let entry_v = fresh_var "mw_ev" in
+          let is_eq = fresh_var "mw_iseq" in
+          let tail_val = fresh_var "mw_tail" in
+          (* DEF-B-09: freshen the self binder and the zero constant
+             binder — literal names are capturable by user variables. *)
+          let self_v = fresh_var "self" in
+          let zero_v = fresh_var "zero" in
+          let check_body =
+            TLetCont (k_null, [null_result], TVar null_result,
+              TLet (is_null, TPrimApp (PListLength, [TVar lst_param], k_null),
+                TIf (
+                  TLet (zero_v, mk_value (VInt 0),
+                    TPrimApp (PEq, [TVar is_null; TVar zero_v], k_null)),
+                  TError "MAP key not found",
+                  TLetCont (k_head, [head_val],
+                    TLetCont (k_kdata, [entry_k],
+                      TLetCont (k_eq, [is_eq],
+                        TIf (TVar is_eq,
+                          TLetCont (k_vdata, [entry_v],
+                            TVar entry_v,
+                            TPrimApp (PSndPair, [TVar head_val], k_vdata)),
+                          TLetCont (k_tail, [tail_val],
+                            TApp (TVar walker_fn,
+                              [TVar tail_val; TVar key_param]),
+                            TPrimApp (PTailList, [TVar lst_param], k_tail))),
+                        TPrimApp (PEqualsData,
+                          [TVar entry_k; TVar key_param], k_eq)),
+                      TPrimApp (PFstPair, [TVar head_val], k_kdata)),
+                    TPrimApp (PHeadList, [TVar lst_param], k_head)))))
+          in
+          let walker_fix =
+            TApp (mk_value (VBuiltin "fix"), [
+              TApp (mk_value (VBuiltin "lambda"), [
+                TVar self_v;
+                TApp (mk_value (VBuiltin "lambda"), [
+                  TVar lst_param;
+                  TApp (mk_value (VBuiltin "lambda"), [
+                    TVar key_param;
+                    TLet (walker_fn, TVar self_v, check_body)])])])])
+          in
+          (* The walker returns the matching SndPair as raw Data.
+             Consumers (CondCompare, COMPUTE, MOVE) already apply
+             the right unwrap via is_linkage_field_expr — which
+             returns true for any AEOperand(OpArrayAccess) and
+             routes through maybe_unwrap_int / maybe_unwrap_bs.
+             Trying to unwrap here too would double-unwrap. *)
+          let _ = md.value_type in
+          bind_primop PUnMapData [map_term] entries_var (
+            TLet (walker_fn, walker_fix,
+              TApp (TApp (TVar walker_fn, [TVar entries_var]),
+                            [key_data])))
+      | None ->
+      match Field_resolver.find_occurs_parent
+              ctx.linkage_records ctx.linkage_param_names arr with
+      | Some occurs_info ->
+          (* Sub-field of OCCURS group: split access at group boundary.
+             1. Access the group (single-level TSelect via codegen FIELD-INDEX)
+             2. Index the list (OCCURS array access with COBOL 1-based indexing)
+             3. Destructure element to extract sub-field (UnConstrData chain,
+                or UnMapData for Map-typed groups like MINT). *)
+          let group_term =
+            field_access_from_result ctx occurs_info.group_result in
+          let sub_pos = occurs_info.sub_field_position in
+          (* The group's COBOL name lives at the end of field_path. *)
+          let group_name =
+            let path = occurs_info.group_result.field_path in
+            match List.rev path with
+            | last :: _ -> last
+            | [] -> arr
+          in
+          let shape = classify_occurs_group ctx group_name in
+          (* Walk through [cobol_idx] tail-list applications, then yield
+             the head element to the [on_head] continuation. *)
+          let walk_to_head cobol_idx list_term on_head =
+            let rec apply_tails n term =
+              if n <= 0 then
+                let k = fresh_cont "head" in
+                let elem = fresh_var "elem" in
+                TLetCont (k, [elem], on_head elem,
+                  TPrimApp (PHeadList, [term], k))
+              else
+                let k = fresh_cont "tail" in
+                let tail_result = fresh_var "tail" in
+                TLetCont (k, [tail_result],
+                  apply_tails (n - 1) (TVar tail_result),
+                  TPrimApp (PTailList, [term], k))
+            in
+            apply_tails cobol_idx list_term
+          in
+          (* Destructure an OCCURS-list element via UnConstrData →
+             SndPair → access at [sub_pos]. *)
+          let constr_subfield elem =
+            let pair_var = fresh_var "epair" in
+            let fields_var = fresh_var "efields" in
+            let result_var = fresh_var "subfield" in
+            bind_primop PUnConstrData [TVar elem] pair_var
+              (bind_primop PSndPair [TVar pair_var] fields_var
+                (let rec access_at list_v pos result body =
+                   if pos = 0 then
+                     bind_primop PHeadList [TVar list_v] result body
+                   else
+                     let tl = fresh_var "tl" in
+                     bind_primop PTailList [TVar list_v] tl
+                       (access_at tl (pos - 1) result body)
+                 in
+                 access_at fields_var sub_pos result_var (TVar result_var)))
+          in
+          (* Flat Map K V destructuring. The OCCURS element is a
+             Pair Data Data:
+               sub_pos 0 = key   = fstPair
+               sub_pos 1 = value = sndPair
+             For now we only support these two positions. *)
+          let map_subfield entry =
+            let result_var = fresh_var "mapsub" in
+            if sub_pos = 0 then
+              bind_primop PFstPair [TVar entry] result_var (TVar result_var)
+            else
+              bind_primop PSndPair [TVar entry] result_var (TVar result_var)
+          in
+          (* Nested Map K (Map K' V): the OCCURS group is a 2-level
+             flattened (outer_key, inner_key, inner_value) view, e.g.
+             MINT = Value = Map CurrencySymbol (Map TokenName Integer):
+               sub_pos 0 = outer key (POLICY-ID)
+                         = fstPair entry
+               sub_pos 1 = inner key (ASSET-NAME)
+                         = fstPair (headList (unMapData (sndPair entry)))
+               sub_pos 2 = inner value (QUANTITY)
+                         = sndPair (headList (unMapData (sndPair entry)))
+             Higher [sub_pos] is unsupported and falls through to
+             [constr_subfield] for diagnostics. *)
+          let nested_map_subfield entry =
+            let res = fresh_var "nmapsub" in
+            if sub_pos = 0 then
+              bind_primop PFstPair [TVar entry] res (TVar res)
+            else
+              let inner_data = fresh_var "inner_map" in
+              let inner_entries = fresh_var "inner_entries" in
+              let inner_head = fresh_var "inner_head" in
+              bind_primop PSndPair [TVar entry] inner_data
+                (bind_primop PUnMapData [TVar inner_data] inner_entries
+                  (bind_primop PHeadList [TVar inner_entries] inner_head
+                    (let pick =
+                       if sub_pos = 1 then PFstPair
+                       else PSndPair
+                     in
+                     bind_primop pick [TVar inner_head] res (TVar res))))
+          in
+          (* Pick the per-element destructuring strategy based on the
+             group's shape. *)
+          let destructure_element elem =
+            match shape with
+            | OccursList -> constr_subfield elem
+            | OccursMap -> map_subfield elem
+            | OccursMap2 -> nested_map_subfield elem
+          in
+          (* For Map groups the outer list to index over is the entries
+             of [unMapData group]; for Constr-list groups it's the
+             group term itself. Wrap [list_term] so the apply_tails
+             walk reaches the right element source. *)
+          let wrap_list_source list_term k =
+            match shape with
+            | OccursList ->
+                (* DEF-B-04: the group access chain yields the OCCURS
+                   list as Plutus [List Data] (a datum field or txInfo
+                   field); headList/tailList need the UPLC list, so
+                   unwrap once here — same convention as the flat-array
+                   path's PUnListData wrap for LINKAGE arrays. *)
+                let entries = fresh_var "grp_unlist" in
+                bind_primop PUnListData [list_term] entries (k (TVar entries))
+            | OccursMap | OccursMap2 ->
+                let entries = fresh_var "mentries" in
+                bind_primop PUnMapData [list_term] entries (k (TVar entries))
+          in
+          let generate_indexed_subfield list_term idx =
+            wrap_list_source list_term (fun source ->
+              match idx with
+              | OpInteger n ->
+                  if n < 1 then
+                    Error.raise (UnsupportedPattern
+                      (Printf.sprintf
+                         "OCCURS-group subfield index %d is not 1-based" n));
+                  (* COBOL 1-based → 0-based: subtract 1 *)
+                  walk_to_head (n - 1) source destructure_element
+              | _ ->
+                  (* DEF-B-04 / D-7: dynamic COBOL 1-based index. This
+                     path used to fall back to the head element silently.
+                     Emit the same fix-combinator walker the flat-array
+                     path uses: walk the list while decrementing a
+                     0-based counter, destructuring the head element when
+                     the counter reaches 0. Same overrun contract as the
+                     flat path — headList/tailList on an exhausted list
+                     fault at runtime. *)
+                  let idx_term = transform_operand ctx idx in
+                  (* A LINKAGE index operand arrives as Data [I n]; the
+                     walker's counter math needs the raw integer. *)
+                  let idx_is_data =
+                    match idx with
+                    | OpIdentifier id ->
+                        (not (List.mem_assoc id ctx.local_overrides))
+                        && Field_resolver.find_field_hierarchical
+                             ctx.linkage_records ctx.linkage_param_names id
+                           <> None
+                    | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
+                    | OpArrayAccess _ -> true
+                    | OpLiteral _ | OpInteger _ | OpBool _
+                    | OpFunctionCall _ -> false
+                  in
+                  let bind_idx body =
+                    if idx_is_data then
+                      let raw = fresh_var "fnd_idxraw" in
+                      let unwrapped = fresh_var "fnd_idxint" in
+                      TLet (raw, idx_term,
+                        bind_primop PUnIData [TVar raw] unwrapped
+                          (body (TVar unwrapped)))
+                    else body idx_term
+                  in
+                  let find_fn = fresh_var "grp_find" in
+                  let self = fresh_var "self" in
+                  let lst_param = fresh_var "fnd_lst" in
+                  let idx_param = fresh_var "fnd_idx" in
+                  let zero_check = fresh_var "fnd_iz" in
+                  let tail_var = fresh_var "fnd_t" in
+                  let dec_var = fresh_var "fnd_dec" in
+                  let one_var = fresh_var "fnd_one" in
+                  let head_var = fresh_var "fnd_h" in
+                  let zero_v = fresh_var "zero" in
+                  let zero_branch =
+                    bind_primop PHeadList [TVar lst_param] head_var
+                      (destructure_element head_var)
+                  in
+                  let recurse_branch =
+                    bind_primop PTailList [TVar lst_param] tail_var
+                      (TLet (one_var, mk_value (VInt 1),
+                        bind_primop PSub [TVar idx_param; TVar one_var]
+                          dec_var
+                          (TApp (TVar self, [TVar tail_var; TVar dec_var]))))
+                  in
+                  let body_term =
+                    TLet (zero_v, mk_value (VInt 0),
+                      let k_eq = fresh_cont "fnd_iz" in
+                      TLetCont (k_eq, [zero_check],
+                        TIf (TVar zero_check, zero_branch, recurse_branch),
+                        TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
+                  in
+                  let zero_based_idx = fresh_var "fnd_zi" in
+                  let cobol_one = fresh_var "fnd_cobol_one" in
+                  bind_idx (fun idx_term ->
+                    TLet (find_fn,
+                      TApp (mk_value (VBuiltin "fix"), [
+                        TApp (mk_value (VBuiltin "lambda"), [
+                          TVar self;
+                          TApp (mk_value (VBuiltin "lambda"), [
+                            TVar lst_param;
+                            TApp (mk_value (VBuiltin "lambda"), [
+                              TVar idx_param;
+                              body_term])])])]),
+                      TLet (cobol_one, mk_value (VInt 1),
+                        let k_sub = fresh_cont "fnd_zi" in
+                        TLetCont (k_sub, [zero_based_idx],
+                          TApp (TApp (TVar find_fn, [source]),
+                            [TVar zero_based_idx]),
+                          TPrimApp (PSub, [idx_term; TVar cobol_one],
+                            k_sub))))))
+          in
+          (match indices with
+           | [idx] -> generate_indexed_subfield group_term idx
+           | _ ->
+               List.fold_left
+                 (fun acc_term idx -> generate_indexed_subfield acc_term idx)
+                 group_term indices)
+      | None ->
+          (* Not inside an OCCURS group: flat-array element access.
+             COBOL arr(N) is 1-based, mapping to UPLC list index N-1.
+             The OCCURS-subfield path already does this conversion; the
+             flat path used to apply N tail-list calls directly, which
+             made arr(1) resolve to UPLC index 1. The corresponding
+             ListUpdate write path consumes the same N, so this fix
+             realigns both read and write to the COBOL convention. *)
+          (* For LINKAGE OCCURS leaves (e.g. `05 PKH PIC X(28) OCCURS 3`
+             where PKH is itself the OCCURS array, no inner sub-fields)
+             [transform_identifier] returns the Data field access chain
+             — a Plutus [List Data]. tailList/headList operate on UPLC
+             lists, not on Data, so wrap with UnListData first. WS
+             arrays are already UPLC List Data via build_data_list_init,
+             so the fallback uses the bare term. *)
+          let arr_raw = fst (transform_identifier ctx arr) in
+          let arr_is_linkage =
+            Field_resolver.find_field_hierarchical
+              ctx.linkage_records ctx.linkage_param_names arr <> None
+          in
+          let arr_term =
+            if arr_is_linkage then
+              let unwrapped = fresh_var "arr_unlist" in
+              bind_primop PUnListData [arr_raw] unwrapped (TVar unwrapped)
+            else
+              arr_raw
+          in
+          let generate_list_access list_term idx =
+            match idx with
+            | OpInteger n ->
+                if n < 1 then
+                  Error.raise (UnsupportedPattern
+                    (Printf.sprintf
+                       "Array index %d is not 1-based" n));
+                let cobol_idx = n - 1 in
+                let rec apply_tails n term =
+                  if n <= 0 then
+                    let k = fresh_cont "head" in
+                    let result = fresh_var "elem" in
+                    TLetCont (k, [result], TVar result,
+                      TPrimApp (PHeadList, [term], k))
+                  else
+                    let k = fresh_cont "tail" in
+                    let tail_result = fresh_var "tail" in
+                    TLetCont (k, [tail_result],
+                      apply_tails (n - 1) (TVar tail_result),
+                      TPrimApp (PTailList, [term], k))
+                in
+                apply_tails cobol_idx list_term
+            | _ ->
+                (* Dynamic (non-literal) COBOL 1-based index. Mirrors
+                   ListUpdate.update_at_dynamic_index: emit a fix that
+                   walks the list while decrementing a 0-based counter,
+                   returning [headList lst] when the counter reaches 0,
+                   otherwise recursing on [tailList lst].
+
+                   The COBOL 1-based → 0-based conversion happens once
+                   outside the loop; the recursive body is purely
+                   0-indexed. *)
+                let idx_term = transform_operand ctx idx in
+                (* DEF-B-04: a LINKAGE index operand arrives as Data
+                   [I n]; the walker's counter math needs the raw
+                   integer (same treatment as the OCCURS-group walker). *)
+                let idx_is_data =
+                  match idx with
+                  | OpIdentifier id ->
+                      (not (List.mem_assoc id ctx.local_overrides))
+                      && Field_resolver.find_field_hierarchical
+                           ctx.linkage_records ctx.linkage_param_names id
+                         <> None
+                  | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
+                  | OpArrayAccess _ -> true
+                  | OpLiteral _ | OpInteger _ | OpBool _
+                  | OpFunctionCall _ -> false
+                in
+                let bind_idx body =
+                  if idx_is_data then
+                    let raw = fresh_var "fnd_idxraw" in
+                    let unwrapped = fresh_var "fnd_idxint" in
+                    TLet (raw, idx_term,
+                      bind_primop PUnIData [TVar raw] unwrapped
+                        (body (TVar unwrapped)))
+                  else body idx_term
+                in
+                let find_fn = fresh_var "idx_find" in
+                (* DEF-B-09: freshen the self binder. *)
+                let self = fresh_var "self" in
+                let lst_param = fresh_var "fnd_lst" in
+                let idx_param = fresh_var "fnd_idx" in
+                let zero_check = fresh_var "fnd_iz" in
+                let tail_var = fresh_var "fnd_t" in
+                let dec_var = fresh_var "fnd_dec" in
+                let one_var = fresh_var "fnd_one" in
+                let head_var = fresh_var "fnd_h" in
+                let zero_branch =
+                  bind_primop PHeadList [TVar lst_param] head_var
+                    (TVar head_var)
+                in
+                let recurse_branch =
+                  bind_primop PTailList [TVar lst_param] tail_var
+                    (TLet (one_var, mk_value (VInt 1),
+                      bind_primop PSub [TVar idx_param; TVar one_var] dec_var
+                        (TApp (TApp (TVar self, [TVar tail_var]),
+                          [TVar dec_var]))))
+                in
+                let zero_v = fresh_var "zero" in
+                let body_term =
+                  TLet (zero_v, mk_value (VInt 0),
+                    let k_eq = fresh_cont "fnd_iz" in
+                    TLetCont (k_eq, [zero_check],
+                      TIf (TVar zero_check, zero_branch, recurse_branch),
+                      TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
+                in
+                let zero_based_idx = fresh_var "fnd_zi" in
+                let cobol_one = fresh_var "fnd_cobol_one" in
+                bind_idx (fun idx_term ->
+                  TLet (find_fn,
+                    TApp (mk_value (VBuiltin "fix"), [
+                      TApp (mk_value (VBuiltin "lambda"), [
+                        TVar self;
+                        TApp (mk_value (VBuiltin "lambda"), [
+                          TVar lst_param;
+                          TApp (mk_value (VBuiltin "lambda"), [
+                            TVar idx_param;
+                            body_term])])])]),
+                    TLet (cobol_one, mk_value (VInt 1),
+                      let k_sub = fresh_cont "fnd_zi" in
+                      TLetCont (k_sub, [zero_based_idx],
+                        TApp (TApp (TVar find_fn, [list_term]),
+                          [TVar zero_based_idx]),
+                        TPrimApp (PSub, [idx_term; TVar cobol_one],
+                          k_sub)))))
+          in
+          match indices with
+          | [idx] -> generate_list_access arr_term idx
+          | _ ->
+              List.fold_left
+                (fun acc_term idx -> generate_list_access acc_term idx)
+                arr_term indices)
+  | OpQualified (field, record) -> (
+      (* The shared operand resolution: the term, the CBL-62 kind
+         and the classifiers all see the same declaration. *)
+      match resolve_operand_decl ctx op with
+      | D_linkage_qual result ->
+          r1_reject_linkage_read ctx (field ^ " OF " ^ record);
+          (* CBL-62: an unsubscripted LINKAGE table-field read is
+             refused here too, decided from the kind of the same
+             resolution the read uses (an unsubscripted LINKAGE table
+             read is CBL-62; CBL-57 covers writes only). *)
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field
+              (kind_of_linkage_result ctx field result));
+          field_access_from_result ctx result
+      | D_ws_qual chain ->
+          (* [D_ws_qual]: [record] is a WS level-01 group whose
+             subordinates include [field]; resolve via the qualified
+             binding emitted by [Transform_perf.build_var_init_list],
+             which distinguishes same-named subordinates across
+             distinct groups. The kind comes from the same chain the
+             read binds (B4: consumed from the shared resolution,
+             never re-derived). *)
+          let term, kind =
+            ( mk_var (Transform_perf.qualified_field_name record field),
+              (if is_cbl62_exempt ctx field then K_unknown
+               else kind_of_mark (classify_chain chain)) )
+          in
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field kind);
+          term
+      | D_fault_field_not_found what ->
+          (* DEF-B-12: the record exists but has no such field — a
+             located diagnostic instead of a confusing downstream
+             free-variable failure. *)
+          let term, kind = (field_not_found_located what, K_unknown) in
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field kind);
+          term
+      | D_fault_unresolved what ->
+          (* C-1: [record] is a LINKAGE item below the 01 level and
+             no declaration of [field] sits under it. Falling back
+             to the bare name would read some other declaration. *)
+          let term, kind = (qualification_unresolved what, K_unknown) in
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field kind);
+          term
+      | D_bare _ ->
+          (* Otherwise fall back to the bare identifier: the
+             qualifier-dropping read binds the bare declaration. *)
+          let term, kind = transform_identifier ctx field in
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field kind);
+          term)
+  | OpQualifiedMulti (field, records) -> (
+      (* The shared operand resolution: the term, the CBL-62 kind
+         and the classifiers all see the same declaration. *)
+      match resolve_operand_decl ctx op with
+      | D_linkage_qual result ->
+          r1_reject_linkage_read ctx
+            (field ^ " OF " ^ String.concat " OF " records);
+          (* CBL-62: decided from the kind of the same RESOLVED LINKAGE
+             declaration the read uses, on every branch including
+             LINKAGE. *)
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field
+              (kind_of_linkage_result ctx field result));
+          field_access_from_result ctx result
+      | D_fault_unresolved what ->
+          (* The read falls back to the bare identifier for a
+             non-LINKAGE multi-qualification only when no linkage
+             guard fires; the guard fault raises here. *)
+          qualification_unresolved what
+      | D_ws_qual _ | D_fault_field_not_found _ | D_bare _ ->
+          (* CBL-62: the read below falls back to the bare identifier
+             for a non-LINKAGE multi-qualification (multi-level
+             qualification emits no qualified binding), so the term
+             call returns the kind the check consumes. *)
+          let term, kind = transform_identifier ctx field in
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field kind);
+          term)
+  | OpQualifiedArray (field, record, indices) -> (
+      (* DEF-B-05: this read used to emit [TPrimApp (PListNth, [list;
+         idx], fresh_cont "array") with the continuation never bound —
+         the CPS validator rejected every program using it — with the
+         args swapped against the codegen's [index; list] order, and the
+         COBOL 1-based index passed to the 0-based walk (so ARR(0) sent
+         the O2 array-access pass into unbounded [generate_access
+         (idx-1)] recursion). Mirror the flat-array read path instead:
+         1-based literal/dynamic indexing over the unwrapped list. *)
+      let arr_raw =
+        TSelect (fst (transform_identifier ctx record), field)
+      in
+      let arr_is_linkage =
+        Field_resolver.find_field_hierarchical
+          ctx.linkage_records ctx.linkage_param_names record <> None
+      in
+      let field_term =
+        if arr_is_linkage then
+          let unwrapped = fresh_var "arr_unlist" in
+          bind_primop PUnListData [arr_raw] unwrapped (TVar unwrapped)
+        else
+          arr_raw
+      in
+      let one_index () acc_term =
+        let k = fresh_cont "head" in
+        let result = fresh_var "elem" in
+        TLetCont (k, [result], TVar result,
+          TPrimApp (PHeadList, [acc_term], k))
+      in
+      let literal_index n acc_term =
+        if n < 1 then
+          Error.raise (UnsupportedPattern
+            (Printf.sprintf
+               "Qualified array index %d is not 1-based (in %s OF %s)"
+               n field record));
+        let rec apply_tails m term =
+          if m <= 0 then one_index () term
+          else
+            let k = fresh_cont "tail" in
+            let tail_result = fresh_var "tail" in
+            TLetCont (k, [tail_result],
+              apply_tails (m - 1) (TVar tail_result),
+              TPrimApp (PTailList, [term], k))
+        in
+        apply_tails (n - 1) acc_term
+      in
+      let dynamic_index idx acc_term =
+        let idx_term = transform_operand ctx idx in
+        (* LINKAGE index operands arrive as Data [I n] — unwrap before
+           the walker's counter math (same as the other dynamic walks). *)
+        let idx_is_data =
+          match idx with
+          | OpIdentifier id ->
+              (not (List.mem_assoc id ctx.local_overrides))
+              && Field_resolver.find_field_hierarchical
+                   ctx.linkage_records ctx.linkage_param_names id <> None
+          | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
+          | OpArrayAccess _ -> true
+          | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ -> false
+        in
+        let bind_idx body =
+          if idx_is_data then
+            let raw = fresh_var "qa_idxraw" in
+            let unwrapped = fresh_var "qa_idxint" in
+            TLet (raw, idx_term,
+              bind_primop PUnIData [TVar raw] unwrapped (body (TVar unwrapped)))
+          else body idx_term
+        in
+        let find_fn = fresh_var "qa_find" in
+        let self = fresh_var "self" in
+        let lst_param = fresh_var "qa_lst" in
+        let idx_param = fresh_var "qa_idx" in
+        let zero_check = fresh_var "qa_iz" in
+        let tail_var = fresh_var "qa_t" in
+        let dec_var = fresh_var "qa_dec" in
+        let one_var = fresh_var "qa_one" in
+        let head_var = fresh_var "qa_h" in
+        let zero_v = fresh_var "zero" in
+        let zero_branch =
+          bind_primop PHeadList [TVar lst_param] head_var (TVar head_var)
+        in
+        let recurse_branch =
+          bind_primop PTailList [TVar lst_param] tail_var
+            (TLet (one_var, mk_value (VInt 1),
+              bind_primop PSub [TVar idx_param; TVar one_var] dec_var
+                (TApp (TVar self, [TVar tail_var; TVar dec_var]))))
+        in
+        let body_term =
+          TLet (zero_v, mk_value (VInt 0),
+            let k_eq = fresh_cont "qa_iz" in
+            TLetCont (k_eq, [zero_check],
+              TIf (TVar zero_check, zero_branch, recurse_branch),
+              TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
+        in
+        let zero_based_idx = fresh_var "qa_zi" in
+        let cobol_one = fresh_var "qa_cobol_one" in
+        bind_idx (fun idx_term ->
+          TLet (find_fn,
+            TApp (mk_value (VBuiltin "fix"), [
+              TApp (mk_value (VBuiltin "lambda"), [
+                TVar self;
+                TApp (mk_value (VBuiltin "lambda"), [
+                  TVar lst_param;
+                  TApp (mk_value (VBuiltin "lambda"), [
+                    TVar idx_param;
+                    body_term])])])]),
+            TLet (cobol_one, mk_value (VInt 1),
+              let k_sub = fresh_cont "qa_zi" in
+              TLetCont (k_sub, [zero_based_idx],
+                TApp (TApp (TVar find_fn, [acc_term]), [TVar zero_based_idx]),
+                TPrimApp (PSub, [idx_term; TVar cobol_one], k_sub)))))
+      in
+      let access idx acc_term =
+        match idx with
+        | OpInteger n -> literal_index n acc_term
+        | _ -> dynamic_index idx acc_term
+      in
+      match indices with
+      | [idx] -> access idx field_term
+      | _ -> List.fold_left (fun acc_term idx -> access idx acc_term)
+               field_term indices)
+  | OpFunctionCall (fname, args) ->
+      (* FUNCTION fname(args) — pure-value operand form. COBOL's
+         intrinsic-function shape, complementary to CALL (which
+         models statement-level subroutines). The dispatch is
+         case-insensitive and shares the underlying primop set
+         with the CALL dispatch in [Transform.transform_call_stmt],
+         so the same builtins are reachable through both surfaces.
+
+         Each branch wraps the [TPrimApp] in an identity continuation
+         so the resulting CPS is closed under the cont-binding
+         invariant.
+
+         CBL-62 (checked by default): whole-table parameters (see
+         [Cabol_validation.Type_checker.function_list_positions] —
+         NULL-LIST/HEAD-LIST/TAIL-LIST, CONSTR-DATA fields, and the
+         any-Data positions SERIALISE-DATA, EQ-DATA, LIST-DATA items)
+         opt out: an unsubscripted table field there reads the whole
+         table as one Data list, exactly as at base. List-consuming
+         positions opt out with [List_param]; any-Data positions with
+         [Data_any]. Every other parameter expects one value and keeps
+         the element check — the same classification the CALL USING
+         surface uses for the same builtin parameter. *)
+      let whole =
+        match
+          Cabol_validation.Type_checker.function_list_positions fname
+            (List.length args)
+        with
+        | None -> []
+        | Some ps -> ps
+      in
+      let any_data =
+        Cabol_validation.Type_checker.function_any_data_positions fname
+          (List.length args)
+      in
+      let arg_terms =
+        List.mapi
+          (fun i op ->
+            transform_operand
+              ~whole:
+                (if List.mem i whole then
+                   Some
+                     (if List.mem i any_data then Data_any fname
+                      else List_param fname)
+                 else None)
+              ctx op)
+          args
+      in
+      (* Auto-unwrap Data-carrying operands before native primops.
+         A LINKAGE PIC X field reaches [transform_operand] as a
+         [TSelect] chain producing a [Data] value (B bytes); a
+         native primop like [PSha256] / [PVerifyEd25519Signature] /
+         [PIntegerToByteString] expects raw [ByteString] /
+         [Integer]. Without an unwrap the primop fails at runtime
+         with "Expected bytestring constant" / "Expected integer
+         constant".
+         For each arg whose source is a LINKAGE leaf, bind the
+         data value to a fresh var and apply [PUnBData] (PIC X/A)
+         or [PUnIData] (PIC 9/S/V) before passing the unwrapped
+         value to the primop. OCCURS element reads
+         ([OpArrayAccess] / [OpQualifiedArray]) take the same path:
+         every array is a [List Data] (LINKAGE lists arrive as such;
+         WS arrays are built as such by [build_data_list_init]), so
+         each element is Data regardless of WS/LINKAGE origin — the
+         same rule as [is_linkage_field_expr] — and the element kind
+         is the array's declared PIC — the same rule as
+         [is_bytestring_expr]. Non-array, non-LINKAGE args pass
+         through — WS scalars are already native and literals are
+         already constants. Special handlers below
+         (VALUE-OF-OUTPUT-ASSET, VALUE-PAID-TO-PUBKEY, …) bypass
+         this since they call [lift_operand_to_data] themselves to
+         keep the Data shape they need. *)
+      let prepare_native_args body_fn =
+        let pic_is_alphanumeric pic =
+          String.contains pic 'X' || String.contains pic 'A'
+        in
+        let rec go args raws acc = match args, raws with
+          | [], [] -> body_fn (List.rev acc)
+          | op :: rest_args, raw :: rest_raws ->
+              let is_linkage = match op with
+                | OpIdentifier id ->
+                    Field_resolver.find_field_hierarchical
+                      ctx.linkage_records ctx.linkage_param_names id <> None
+                    && not (is_value_override ctx id)
+                | OpQualified (field, record) ->
+                    Field_resolver.resolve_qualified_field
+                      ctx.linkage_records ctx.linkage_param_names
+                      field [record] <> None
+                | OpQualifiedMulti (field, records) ->
+                    Field_resolver.resolve_qualified_field
+                      ctx.linkage_records ctx.linkage_param_names
+                      field records <> None
+                (* OCCURS element reads yield Data regardless of
+                   WS/LINKAGE origin — the same rule as
+                   [is_linkage_field_expr], extended to the qualified
+                   form, which reads through the same
+                   headList/tailList Data path. *)
+                | OpArrayAccess _ | OpQualifiedArray _ -> true
+                | _ -> false
+              in
+              if not is_linkage then
+                (match raw with
+                 | TVar _ -> go rest_args rest_raws (raw :: acc)
+                 | _ ->
+                     let v = fresh_var "fnarg" in
+                     TLet (v, raw, go rest_args rest_raws (TVar v :: acc)))
+              else
+                let bs = match op with
+                  | OpIdentifier id ->
+                      (match find_pic ctx id with
+                       | Some pic -> pic_is_alphanumeric pic
+                       | None -> false)
+                  | OpQualified (field, _) ->
+                      (match find_pic ctx field with
+                       | Some pic -> pic_is_alphanumeric pic
+                       | None -> false)
+                  | OpQualifiedMulti (field, _) ->
+                      (match find_pic ctx field with
+                       | Some pic -> pic_is_alphanumeric pic
+                       | None -> false)
+                  (* The element kind is the array's declared PIC —
+                     the shared [array_elem_unwrap_primop] decision
+                     (which reads the array name for [OpArrayAccess]
+                     and the field name for [OpQualifiedArray],
+                     matching [operand_type] in validation), including
+                     its integer fallback for a missing PIC. *)
+                  | OpArrayAccess _ as arr_op ->
+                      (match array_elem_unwrap_primop ctx arr_op with
+                       | Some PUnBData -> true
+                       | _ -> false)
+                  | OpQualifiedArray _ as arr_op ->
+                      (match array_elem_unwrap_primop ctx arr_op with
+                       | Some PUnBData -> true
+                       | _ -> false)
+                  | _ -> false
+                in
+                let primop = if bs then PUnBData else PUnIData in
+                let unwrapped = fresh_var "fnarg_uw" in
+                bind_primop primop [raw] unwrapped
+                  (go rest_args rest_raws (TVar unwrapped :: acc))
+          | _ -> body_fn (List.rev acc) (* length mismatch — caller checks *)
+        in
+        go args arg_terms []
+      in
+      let primop_term primop kname expected_arity =
+        if List.length arg_terms <> expected_arity then
+          Error.raise (UnsupportedPattern
+            (Printf.sprintf "FUNCTION %s expects %d argument(s)"
+               fname expected_arity))
+        else
+          prepare_native_args (fun unwrapped_terms ->
+            let k = fresh_cont kname in
+            let r = fresh_var (kname ^ "_result") in
+            TLetCont (k, [r], TVar r,
+              TPrimApp (primop, unwrapped_terms, k)))
+      in
+      let unary_fn op kname  = primop_term op kname 1 in
+      let binary_fn op kname = primop_term op kname 2 in
+      let ternary_fn op kname = primop_term op kname 3 in
+      let lift_data_arg ?(whole = None) op =
+        (* CBL-62: [lift_data_arg] call sites are KData FUNCTION
+           positions. Whole-table positions (HEAD-LIST/TAIL-LIST/
+           NULL-LIST via [with_unlisted_data], CONSTR-DATA fields, and
+           the any-Data positions SERIALISE-DATA, EQ-DATA, LIST-DATA
+           items) pass [~whole] explicitly; every other call site
+           (UN-I/UN-B-DATA, COUNT-SIGNATURES signers, value-lookup
+           hashes/policies/names) takes the default element read — one
+           Data value, never a whole list. A whole-table WORKING-STORAGE
+           read yields a UPLC [list data] ([whole_read_is_ws_list]),
+           so it is wrapped with [listData]; LINKAGE whole reads are
+           already Data; scalar operands keep the lift exactly as at
+           base. *)
+        let raw = transform_operand ~whole ctx op in
+        let already_data =
+          match op with
+          | Cabol_common.Ast.OpIdentifier id ->
+              id = "CURRENT-POLICY-ID"
+              || id = "CURRENT-SPENDING-UTXO"
+              || id = "CURRENT-CERTIFICATE"
+              || id = "CURRENT-STAKE-CRED"
+              || id = "CURRENT-VOTER"
+              || id = "CURRENT-PROPOSAL"
+              || Utils.is_data_bound id
+              || List.mem id ctx.select_utxo_names
+              || List.mem id ctx.select_script_names
+              || Field_resolver.find_field_hierarchical
+                   ctx.linkage_records ctx.linkage_param_names id <> None
+                 && not (is_value_override ctx id)
+          | Cabol_common.Ast.OpQualified (field, record) ->
+              Field_resolver.resolve_qualified_field
+                ctx.linkage_records ctx.linkage_param_names field [record] <> None
+          | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
+              Field_resolver.resolve_qualified_field
+                ctx.linkage_records ctx.linkage_param_names field records <> None
+          | Cabol_common.Ast.OpArrayAccess (_, _)
+          | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
+          | _ -> false
+        in
+        if already_data then raw
+        else if whole <> None && whole_read_is_ws_list ctx op then
+          (* A whole-table WORKING-STORAGE read: the term is a UPLC
+             [list data], so it takes [listData] (one Data list), not
+             the scalar lift. *)
+          let listed = fresh_var "whole_list" in
+          bind_primop PListData [raw] listed (TVar listed)
+        else
+          let is_bytestring =
+            match op with
+            | Cabol_common.Ast.OpLiteral _ -> true
+            | Cabol_common.Ast.OpIdentifier id ->
+                (match find_pic ctx id with
+                 | Some pic -> String.contains pic 'X'
+                            || String.contains pic 'A'
+                 | None -> false)
+            | Cabol_common.Ast.OpQualified (field, _) ->
+                (match find_pic ctx field with
+                 | Some pic -> String.contains pic 'X'
+                            || String.contains pic 'A'
+                 | None -> false)
+            | Cabol_common.Ast.OpQualifiedMulti (field, _) ->
+                (match find_pic ctx field with
+                 | Some pic -> String.contains pic 'X'
+                            || String.contains pic 'A'
+                 | None -> false)
+            | Cabol_common.Ast.OpFunctionCall (fname, _) ->
+                (* A nested call with a definite bytestring result
+                   (SHA-256, APPEND-BYTES, SERIALISE-DATA, ...) lowers
+                   to a raw UPLC bytestring exactly like a string
+                   literal, so it takes BData; any other call result
+                   keeps IData (integers must keep it). *)
+                (match
+                   Cabol_validation.Type_checker.function_result_kind
+                     (Cabol_validation.Type_checker.normalise_function_name
+                        fname)
+                 with
+                | Cabol_validation.Type_checker.RBytes -> true
+                | _ -> false)
+            | _ -> false
+          in
+          let primop =
+            if is_bytestring then PBData else PIData
+          in
+          let lifted = fresh_var "lift" in
+          bind_primop primop [raw] lifted (TVar lifted)
+      in
+      let build_data_list ?(whole = None) args body_with_list =
+        let unit_var = fresh_var "list_data_unit" in
+        let nil_list = fresh_var "list_data_nil" in
+        let rec cons_chain vars acc =
+          match vars with
+          | [] -> body_with_list acc
+          | v :: rest ->
+              let next = fresh_var "list_data_cons" in
+              bind_primop PMkCons [TVar v; TVar acc] next
+                (cons_chain rest next)
+        in
+        let build_from_vars vars =
+          TLet (unit_var, mk_value VUnit,
+            bind_primop PMkNilData [TVar unit_var] nil_list
+              (cons_chain (List.rev vars) nil_list))
+        in
+        let rec lift_all remaining acc =
+          match remaining with
+          | [] -> build_from_vars (List.rev acc)
+          | op :: rest ->
+              let item = fresh_var "list_data_item" in
+              TLet (item, lift_data_arg ~whole op,
+                lift_all rest (item :: acc))
+        in
+        lift_all args []
+      in
+      let with_unlisted_data label data_op body_with_list =
+        let data = fresh_var (label ^ "_data") in
+        let list = fresh_var (label ^ "_list") in
+        let k_unlist = fresh_cont (label ^ "_unlist") in
+        TLet (data, lift_data_arg ~whole:(Some (List_param label)) data_op,
+          TLetCont (k_unlist, [list],
+            body_with_list list,
+            TPrimApp (PUnListData, [TVar data], k_unlist)))
+      in
+      let expect_args label expected body =
+        if List.length args = expected then body ()
+        else
+          Error.raise (UnsupportedPattern
+            (Printf.sprintf "FUNCTION %s expects %d argument(s)"
+               label expected))
+      in
+      (* M59: the inner arg-shape matches under [expect_args] are
+         guaranteed by the arity check just performed; if one ever sees
+         a different shape, report a typed internal error naming the
+         FUNCTION instead of an opaque [assert false] abort. *)
+      let invariant_arg_shape label =
+        Error.raise (Internal_invariant
+          (Printf.sprintf
+             "FUNCTION %s: argument shape does not match the arity \
+              just checked by expect_args" label))
+      in
+      (* OCCURS elements at typed positions unwrap with the shared
+         [array_elem_unwrap_primop] decision — the SAME rule as
+         [prepare_native_args] above, including its integer fallback
+         for a missing PIC. Non-array operands pass through
+         unchanged. *)
+      let unwrap_array_arg_by_pic op raw =
+        match array_elem_unwrap_primop ctx op with
+        | None -> raw
+        | Some primop ->
+            let raw_var = fresh_var "fnarg_arr_data" in
+            let unwrapped = fresh_var "fnarg_arr" in
+            TLet (raw_var, raw,
+              bind_primop primop [TVar raw_var] unwrapped
+                (TVar unwrapped))
+      in
+      let unwrap_integer_arg_if_linkage op raw =
+        match op with
+        | Cabol_common.Ast.OpArrayAccess _
+        | Cabol_common.Ast.OpQualifiedArray _ ->
+            unwrap_array_arg_by_pic op raw
+        | _ ->
+            let needs_unwrap =
+              match op with
+              | Cabol_common.Ast.OpIdentifier id ->
+                  Field_resolver.find_field_hierarchical
+                    ctx.linkage_records ctx.linkage_param_names id <> None
+                  && not (is_value_override ctx id)
+              | Cabol_common.Ast.OpQualified (field, record) ->
+                  Field_resolver.resolve_qualified_field
+                    ctx.linkage_records ctx.linkage_param_names field [record]
+                  <> None
+              | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
+                  Field_resolver.resolve_qualified_field
+                    ctx.linkage_records ctx.linkage_param_names field records
+                  <> None
+              | _ -> false
+            in
+            if not needs_unwrap then raw
+            else
+              let raw_var = fresh_var "fnarg_int_data" in
+              let unwrapped = fresh_var "fnarg_int" in
+              TLet (raw_var, raw,
+                bind_primop PUnIData [TVar raw_var] unwrapped
+                  (TVar unwrapped))
+      in
+      (* G-B gap-closure (WO-GB-cabol, CC-0100 unlock): the
+         BYTESTRING-AND/OR/XOR spellings are the policy-grade bitwise
+         surface. UPLC's byteStringAnd/Or/Xor zero-pads the SHORTER
+         operand when lengths differ (per the extend-to-left flag);
+         CABOL must never silently pad a policy computation, so these
+         spellings enforce equal operand lengths:
+           - compile-time located diagnostic when both byte operands
+             are literals of different lengths;
+           - a runtime length guard that errors the script (UPLC
+             [Error] term, fail-closed) for non-literal operands.
+         The legacy AND/OR/XOR-BYTESTRING spellings keep their exact
+         raw lowering (flag passed straight to UPLC) because the
+         blaster theorem corpus pins it. *)
+      let gb_bitwise_length_guard ~label op flag_t a_t b_t =
+        let a = fresh_var "gbbw_a" in
+        let b = fresh_var "gbbw_b" in
+        let len_a = fresh_var "gbbw_len_a" in
+        let len_b = fresh_var "gbbw_len_b" in
+        let same = fresh_var "gbbw_same" in
+        let k_len_a = fresh_cont "gbbw_kla" in
+        let k_len_b = fresh_cont "gbbw_klb" in
+        let k_same = fresh_cont "gbbw_ksame" in
+        let k = fresh_cont "gbbw_k" in
+        let r = fresh_var "gbbw_result" in
+        (* Continuation scoping: in TLetCont (k, vars, body, rest) the
+           [vars] bind inside [body] (what runs when k is invoked) and
+           [rest] is the term that eventually jumps into k. So each
+           length computation nests the NEXT step inside the previous
+           continuation's body, and the triggering primop app sits in
+           the [rest] position where its operands are in scope. *)
+        TLet (a, a_t,
+          TLet (b, b_t,
+            TLetCont (k_len_a, [len_a],
+              TLetCont (k_len_b, [len_b],
+                TLetCont (k_same, [same],
+                  TIf (TVar same,
+                    TLetCont (k, [r], TVar r,
+                      TPrimApp (op, [flag_t; TVar a; TVar b], k)),
+                    mk_error
+                      (label ^ ": operand length mismatch — bitwise \
+                                operands must be equal length; CABOL \
+                                never pads (this spelling refuses the \
+                                UPLC zero-extension)")),
+                  TPrimApp (PEq, [TVar len_a; TVar len_b], k_same)),
+                TPrimApp (PLengthOfByteString, [TVar b], k_len_b)),
+              TPrimApp (PLengthOfByteString, [TVar a], k_len_a))))
+      in
+      let gb_fail_closed_bitwise ~label op =
+        (* Unreachable through [Transform.transform_program]: the
+           [Type_checker.check_program] guard in
+           [transform_program_with_locations] refuses a wrong-arity
+           builtin call first (TYPE007, at the call's own span, with
+           this same parameter description carried in the builtin
+           table). Kept, not deleted: this is the fail-closed backstop
+           for any lowering that bypasses the guard. No such caller
+           exists today — [transform_program_unlocked] is called only
+           by the guarded [transform_program_with_locations], is
+           absent from [transform.mli], and this FUNCTION-lowering
+           entry is not exported from [transform_expr.mli] — but a
+           future in-library caller lowering without the guard still
+           gets a located refusal instead of a raw primop arity
+           failure. *)
+        if List.length args <> 3 then
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "%s expects 3 arguments (extend-to-left flag, left \
+                bytestring, right bytestring)" label)
+        else
+          match args with
+          | [_flag_op; left_op; right_op] ->
+              let literal_len = function
+                | OpLiteral s -> Some (String.length s)
+                | _ -> None
+              in
+              (match literal_len left_op, literal_len right_op with
+               | Some ll, Some rl when ll <> rl ->
+                   Error.raise_located !Utils.current_stmt_loc
+                     (Printf.sprintf
+                        "%s: operand length mismatch (%d vs %d bytes) — \
+                         bitwise operands must be equal length; CABOL \
+                         never pads or truncates" label ll rl)
+               | _ ->
+                   prepare_native_args (function
+                     | [flag_t; a_t; b_t] ->
+                         gb_bitwise_length_guard ~label op flag_t a_t b_t
+                     | _ -> invariant_arg_shape label))
+          | _ -> invariant_arg_shape label
+      in
+      (* G-B: integerToByteString (FUNCTION INTEGER-TO-BYTESTRING)
+         honest failure modes, per the Plutus builtins spec
+         (CIP-121): the UPLC machine ERRORS the script when the width
+         is negative, the value is negative, or the value does not fit
+         in [width] bytes — it never returns a padded or empty
+         stand-in. On-chain that is already fail-closed; when width
+         and value are both literals, reject at compile time with a
+         located diagnostic instead of emitting a validator that can
+         only fail on-chain. *)
+      let gb_check_i2bs_literals () =
+        match args with
+        | [_flag; OpInteger width; OpInteger value] ->
+            if width < 0 then
+              Error.raise_located !Utils.current_stmt_loc
+                (Printf.sprintf
+                   "FUNCTION INTEGER-TO-BYTESTRING: negative width %d — \
+                    UPLC integerToByteString fails the script; width \
+                    must be >= 0" width)
+            else if value < 0 then
+              Error.raise_located !Utils.current_stmt_loc
+                (Printf.sprintf
+                   "FUNCTION INTEGER-TO-BYTESTRING: negative value %d — \
+                    UPLC integerToByteString fails the script; only \
+                    non-negative values encode" value)
+            else if
+              (* value must fit in width bytes: value < 2^(8*width).
+                 [OpInteger] is an OCaml int, so once 8*width exceeds
+                 the word width every non-negative int fits. *)
+              width <= 7 && value >= (1 lsl (8 * width))
+            then
+              Error.raise_located !Utils.current_stmt_loc
+                (Printf.sprintf
+                   "FUNCTION INTEGER-TO-BYTESTRING: value %d does not \
+                    fit in width %d (%d byte(s)) — UPLC \
+                    integerToByteString fails the script; raise the \
+                    width" value width width)
+            else ()
+        | _ -> ()
+      in
+      let fn_upper = String.uppercase_ascii fname in
+      (match fn_upper with
+       (* Cryptographic hashes. *)
+       | "SHA-256" | "SHA2-256" | "SHA_256" | "SHA2_256"
+       | "SHA256"
+                              -> unary_fn PSha256       "sha256"
+       | "SHA3-256" | "SHA3_256"
+                              -> unary_fn PSha3_256     "sha3_256"
+       | "BLAKE2B-256" | "BLAKE2B_256"
+                              -> unary_fn PBlake2b_256  "blake2b_256"
+       | "BLAKE2B-224" | "BLAKE2B_224"
+                              -> unary_fn PBlake2b_224  "blake2b_224"
+       | "KECCAK-256" | "KECCAK_256"
+                              -> unary_fn PKeccak_256   "keccak_256"
+       (* Signature verification. *)
+       | "VERIFY-ED25519" | "VERIFY_ED25519"
+       | "VERIFY-ED25519-SIGNATURE" | "VERIFY_ED25519_SIGNATURE"
+                              -> ternary_fn PVerifyEd25519Signature
+                                            "verify_ed25519"
+       | "VERIFY-ECDSA-SECP256K1-SIGNATURE"
+       | "VERIFY_ECDSA_SECP256K1_SIGNATURE"
+                              -> ternary_fn PVerifyEcdsaSecp256k1Signature
+                                            "verify_ecdsa_secp256k1"
+       | "VERIFY-SCHNORR-SECP256K1-SIGNATURE"
+       | "VERIFY_SCHNORR_SECP256K1_SIGNATURE"
+                              -> ternary_fn PVerifySchnorrSecp256k1Signature
+                                            "verify_schnorr_secp256k1"
+       (* Bytestring queries / primitives. *)
+       | "APPEND-BYTESTRING" | "APPEND_BYTESTRING"
+       | "APPEND-BYTES" | "APPEND_BYTES"
+                              -> binary_fn PAppendByteString  "append_bs"
+       | "SLICE-BYTESTRING" | "SLICE_BYTESTRING"
+       | "SLICE-BYTES" | "SLICE_BYTES"
+                              -> ternary_fn PSliceByteString  "slice_bs"
+       | "LENGTH-BYTESTRING" | "LENGTH_BYTESTRING"
+       | "LENGTH-BYTES" | "LENGTH_BYTES"
+                              -> unary_fn PLengthOfByteString "length_bs"
+       | "EQ-BYTESTRING" | "EQ_BYTESTRING"
+       | "EQUALS-BYTESTRING" | "EQUALS_BYTESTRING"
+       | "EQ-BYTES" | "EQ_BYTES"
+       | "EQUALS-BYTES" | "EQUALS_BYTES"
+                              -> binary_fn PEqualsByteString  "eq_bs"
+       | "LT-BYTESTRING" | "LT_BYTESTRING"
+       | "LESS-THAN-BYTESTRING" | "LESS_THAN_BYTESTRING"
+       | "LT-BYTES" | "LT_BYTES"
+       | "LESS-THAN-BYTES" | "LESS_THAN_BYTES"
+                              -> binary_fn PLessThanByteString "lt_bs"
+       | "LE-BYTESTRING" | "LE_BYTESTRING"
+       | "LESS-THAN-EQUALS-BYTESTRING"
+       | "LESS_THAN_EQUALS_BYTESTRING"
+       | "LESS-THAN-OR-EQUAL-BYTESTRING"
+       | "LESS_THAN_OR_EQUAL_BYTESTRING"
+       | "LESS-THAN-EQUAL-BYTESTRING"
+       | "LESS_THAN_EQUAL_BYTESTRING"
+       | "LE-BYTES" | "LE_BYTES"
+       | "LESS-THAN-EQUALS-BYTES"
+       | "LESS_THAN_EQUALS_BYTES"
+       | "LESS-THAN-OR-EQUAL-BYTES"
+       | "LESS_THAN_OR_EQUAL_BYTES"
+       | "LESS-THAN-EQUAL-BYTES"
+       | "LESS_THAN_EQUAL_BYTES"
+                              -> binary_fn PLessThanEqualsByteString "le_bs"
+       | "CONS-BYTESTRING" | "CONS_BYTESTRING"
+       | "CONS-BYTES" | "CONS_BYTES"
+                              -> binary_fn PConsByteString    "cons_bs"
+       | "INDEX-BYTESTRING" | "INDEX_BYTESTRING"
+       | "INDEX-BYTES" | "INDEX_BYTES"
+                              -> binary_fn PIndexByteString   "index_bs"
+       (* Bitwise ByteString — all take a Bool first arg. *)
+       | "AND-BYTESTRING" | "AND_BYTESTRING"
+       | "AND-BYTES" | "AND_BYTES"
+                              -> ternary_fn PAndByteString    "and_bs"
+       | "OR-BYTESTRING" | "OR_BYTESTRING"
+       | "OR-BYTES" | "OR_BYTES"
+                              -> ternary_fn POrByteString     "or_bs"
+       | "XOR-BYTESTRING" | "XOR_BYTESTRING"
+       | "XOR-BYTES" | "XOR_BYTES"
+                              -> ternary_fn PXorByteString    "xor_bs"
+       | "COMPLEMENT-BYTESTRING" | "COMPLEMENT_BYTESTRING"
+       | "COMPLEMENT-BYTES" | "COMPLEMENT_BYTES"
+                              -> unary_fn PComplementByteString "compl_bs"
+       | "SHIFT-BYTESTRING" | "SHIFT_BYTESTRING"
+       | "SHIFT-BYTES" | "SHIFT_BYTES"
+                              -> binary_fn PShiftByteString   "shift_bs"
+       | "ROTATE-BYTESTRING" | "ROTATE_BYTESTRING"
+       | "ROTATE-BYTES" | "ROTATE_BYTES"
+                              -> binary_fn PRotateByteString  "rotate_bs"
+       | "TEST-BIT-BYTESTRING" | "TEST_BIT_BYTESTRING"
+       | "TEST-BIT-BYTES" | "TEST_BIT_BYTES"
+                              -> binary_fn PTestBitByteString "testbit_bs"
+       | "WRITE-BIT-BYTESTRING" | "WRITE_BIT_BYTESTRING"
+       | "WRITE-BIT-BYTES" | "WRITE_BIT_BYTES"
+                              -> ternary_fn PWriteBitByteString "writebit_bs"
+       | "REPLICATE-BYTE" | "REPLICATE_BYTE"
+                              -> binary_fn PReplicateByte     "replicate_byte"
+       (* G-B gap-closure (WO-GB-cabol, CC-0100): policy-grade
+          fail-closed bitwise spellings — equal-length operands are
+          enforced (compile-time on literals, runtime guard otherwise);
+          see gb_fail_closed_bitwise above. *)
+       | "BYTESTRING-AND" | "BYTESTRING_AND"
+                              -> gb_fail_closed_bitwise
+                                   ~label:"FUNCTION BYTESTRING-AND"
+                                   PAndByteString
+       | "BYTESTRING-OR" | "BYTESTRING_OR"
+                              -> gb_fail_closed_bitwise
+                                   ~label:"FUNCTION BYTESTRING-OR"
+                                   POrByteString
+       | "BYTESTRING-XOR" | "BYTESTRING_XOR"
+                              -> gb_fail_closed_bitwise
+                                   ~label:"FUNCTION BYTESTRING-XOR"
+                                   PXorByteString
+       (* ByteString <-> Integer conversion (Bool flag arg). *)
+       | "INTEGER-TO-BYTESTRING" | "INTEGER_TO_BYTESTRING"
+       | "INTEGER-TO-BYTES" | "INTEGER_TO_BYTES" ->
+           gb_check_i2bs_literals ();
+           ternary_fn PIntegerToByteString "i2bs"
+       | "BYTESTRING-TO-INTEGER" | "BYTESTRING_TO_INTEGER"
+       | "BYTES-TO-INTEGER" | "BYTES_TO_INTEGER"
+                              -> binary_fn PByteStringToInteger  "bs2i"
+       | "ADD-INTEGER" | "ADD_INTEGER"
+                              -> binary_fn PAdd "add_integer"
+       | "SUBTRACT-INTEGER" | "SUBTRACT_INTEGER"
+                              -> binary_fn PSub "subtract_integer"
+       | "MULTIPLY-INTEGER" | "MULTIPLY_INTEGER"
+                              -> binary_fn PMul "multiply_integer"
+       | "DIVIDE-INTEGER" | "DIVIDE_INTEGER"
+                              -> binary_fn PDiv "divide_integer"
+       | "QUOTIENT-INTEGER" | "QUOTIENT_INTEGER"
+                              -> binary_fn PQuotient "quotient_integer"
+       | "REMAINDER-INTEGER" | "REMAINDER_INTEGER"
+                              -> binary_fn PRemainder "remainder_integer"
+       | "MOD-INTEGER" | "MOD_INTEGER"
+                              -> binary_fn PMod "mod_integer"
+       | "EQ-INTEGER" | "EQ_INTEGER"
+       | "EQUALS-INTEGER" | "EQUALS_INTEGER"
+                              -> binary_fn PEq "eq_integer"
+       | "LT-INTEGER" | "LT_INTEGER"
+       | "LESS-THAN-INTEGER" | "LESS_THAN_INTEGER"
+                              -> binary_fn PLt "lt_integer"
+       | "LE-INTEGER" | "LE_INTEGER"
+       | "LESS-THAN-EQUALS-INTEGER"
+       | "LESS_THAN_EQUALS_INTEGER"
+       | "LESS-THAN-OR-EQUAL-INTEGER"
+       | "LESS_THAN_OR_EQUAL_INTEGER"
+       | "LESS-THAN-EQUAL-INTEGER"
+       | "LESS_THAN_EQUAL_INTEGER"
+                              -> binary_fn PLte "le_integer"
+       | "EQ-DATA" | "EQ_DATA"
+       | "EQUALS-DATA" | "EQUALS_DATA"
+       | "DATA-EQUALS" | "DATA_EQUALS" ->
+           expect_args "EQUALS-DATA" 2 (fun () ->
+             match args with
+             | [left_op; right_op] ->
+                 let left = fresh_var "eq_data_left" in
+                 let right = fresh_var "eq_data_right" in
+                 let k = fresh_cont "eq_data" in
+                 let r = fresh_var "eq_data_result" in
+                 TLet (left,
+                   lift_data_arg ~whole:(Some (Data_any "EQUALS-DATA"))
+                     left_op,
+                   TLet (right,
+                     lift_data_arg ~whole:(Some (Data_any "EQUALS-DATA"))
+                       right_op,
+                     TLetCont (k, [r], TVar r,
+                       TPrimApp (PEqualsData, [TVar left; TVar right], k))))
+             | _ -> invariant_arg_shape "EQUALS-DATA")
+       | "I-DATA" | "I_DATA"
+                              -> unary_fn PIData "i_data"
+       | "B-DATA" | "B_DATA"
+                              -> unary_fn PBData "b_data"
+       | "LIST-DATA" | "LIST_DATA" ->
+           build_data_list ~whole:(Some (Data_any "LIST-DATA")) args
+             (fun list_var ->
+             let k = fresh_cont "list_data" in
+             let r = fresh_var "list_data_result" in
+             TLetCont (k, [r], TVar r,
+               TPrimApp (PListData, [TVar list_var], k)))
+       | "CONSTR-DATA" | "CONSTR_DATA" ->
+           expect_args "CONSTR-DATA" 2 (fun () ->
+             match args with
+             | [tag_op; fields_op] ->
+                 let fields_data = fresh_var "constr_data_fields_data" in
+                 let fields = fresh_var "constr_data_fields" in
+                 let k_unlist = fresh_cont "constr_data_unlist" in
+                 let k_constr = fresh_cont "constr_data" in
+                 let r = fresh_var "constr_data_result" in
+                 (* G4 single-binding rule (R9 F1 audit): the tag
+                    unwrap is NEW in this lane — base used
+                    [unwrap_array_arg_by_pic] here — so a
+                    multiply-bound tag name takes the BASE code of
+                    this site, verbatim, while a single-binding name
+                    takes the new integer rule. *)
+                 let tag_unwrap =
+                   let exempt =
+                     match tag_op with
+                     | Cabol_common.Ast.OpIdentifier id ->
+                         is_cbl62_exempt ctx id
+                     | Cabol_common.Ast.OpQualified (field, _)
+                     | Cabol_common.Ast.OpQualifiedMulti (field, _) ->
+                         is_cbl62_exempt ctx field
+                     | Cabol_common.Ast.OpArrayAccess (arr, _) ->
+                         is_cbl62_exempt ctx arr
+                     | Cabol_common.Ast.OpQualifiedArray (field, _, _) ->
+                         is_cbl62_exempt ctx field
+                     | _ -> false
+                   in
+                   if exempt then unwrap_array_arg_by_pic
+                   else unwrap_integer_arg_if_linkage
+                 in
+                 TLet (fields_data,
+                   lift_data_arg ~whole:(Some (List_param "CONSTR-DATA"))
+                     fields_op,
+                   TLetCont (k_constr, [r], TVar r,
+                     TLetCont (k_unlist, [fields],
+                       (* The tag shares the integer-position
+                          helper (DEBT-CBL-DATA-ARRAY-REMAINDER G4):
+                          array tags unwrap with the element PIC's
+                          primop (the same [unwrap_array_arg_by_pic]
+                          rule as before), and a single-binding
+                          LINKAGE scalar tag — raw Data [I n] from
+                          the script context — unwraps with
+                          [PUnIData]. A multiply-bound tag keeps the
+                          base raw lowering ([tag_unwrap] above). WS
+                          scalars and literals stay raw (native). *)
+                       TPrimApp (PConstrData,
+                         [tag_unwrap tag_op
+                            (transform_operand ctx tag_op);
+                          TVar fields],
+                         k_constr),
+                       TPrimApp (PUnListData, [TVar fields_data], k_unlist))))
+             | _ -> invariant_arg_shape "CONSTR-DATA")
+       | "HEAD-LIST" | "HEAD_LIST" ->
+           expect_args "HEAD-LIST" 1 (fun () ->
+             match args with
+             | [data_op] ->
+                 with_unlisted_data "head_list" data_op (fun list ->
+                   let k = fresh_cont "head_list" in
+                   let r = fresh_var "head_list_result" in
+                   TLetCont (k, [r], TVar r,
+                     TPrimApp (PHeadList, [TVar list], k)))
+             | _ -> invariant_arg_shape "HEAD-LIST")
+       | "TAIL-LIST" | "TAIL_LIST" ->
+           expect_args "TAIL-LIST" 1 (fun () ->
+             match args with
+             | [data_op] ->
+                 with_unlisted_data "tail_list" data_op (fun list ->
+                   let k_tail = fresh_cont "tail_list" in
+                   let k_data = fresh_cont "tail_list_data" in
+                   let tail = fresh_var "tail_list_result" in
+                   let data = fresh_var "tail_list_data_result" in
+                   TLetCont (k_data, [data], TVar data,
+                     TLetCont (k_tail, [tail],
+                       TPrimApp (PListData, [TVar tail], k_data),
+                       TPrimApp (PTailList, [TVar list], k_tail))))
+             | _ -> invariant_arg_shape "TAIL-LIST")
+       | "NULL-LIST" | "NULL_LIST" ->
+           expect_args "NULL-LIST" 1 (fun () ->
+             match args with
+             | [data_op] ->
+                 with_unlisted_data "null_list" data_op (fun list ->
+                   let k = fresh_cont "null_list" in
+                   let r = fresh_var "null_list_result" in
+                   TLetCont (k, [r], TVar r,
+                     TPrimApp (PNullList, [TVar list], k)))
+             | _ -> invariant_arg_shape "NULL-LIST")
+       | "UN-I-DATA" | "UN_I_DATA" ->
+           expect_args "UN-I-DATA" 1 (fun () ->
+             match args with
+             | [data_op] ->
+                 let k = fresh_cont "un_i_data" in
+                 let r = fresh_var "un_i_data_result" in
+                 TLetCont (k, [r], TVar r,
+                   TPrimApp (PUnIData, [lift_data_arg data_op], k))
+             | _ -> invariant_arg_shape "UN-I-DATA")
+       | "UN-B-DATA" | "UN_B_DATA" ->
+           expect_args "UN-B-DATA" 1 (fun () ->
+             match args with
+             | [data_op] ->
+                 let k = fresh_cont "un_b_data" in
+                 let r = fresh_var "un_b_data_result" in
+                 TLetCont (k, [r], TVar r,
+                   TPrimApp (PUnBData, [lift_data_arg data_op], k))
+             | _ -> invariant_arg_shape "UN-B-DATA")
+       | "SERIALISE-DATA" | "SERIALISE_DATA"
+       | "SERIALIZE-DATA" | "SERIALIZE_DATA" ->
+           expect_args "SERIALISE-DATA" 1 (fun () ->
+             match args with
+             | [data_op] ->
+                 let k = fresh_cont "serialise_data" in
+                 let r = fresh_var "serialise_data_result" in
+                 TLetCont (k, [r], TVar r,
+                   TPrimApp
+                     ( PSerialiseData,
+                       [ lift_data_arg
+                           ~whole:(Some (Data_any "SERIALISE-DATA"))
+                           data_op ],
+                       k ))
+             | _ -> invariant_arg_shape "SERIALISE-DATA")
+       (* BLS12-381 — full set; arity from uplc_ast comments. *)
+       | "BLS12-381-G1-ADD" | "BLS12_381_G1_ADD"
+                              -> binary_fn PBls12_381_G1_add  "bls_g1_add"
+       | "BLS12-381-G1-NEG" | "BLS12_381_G1_NEG"
+                              -> unary_fn PBls12_381_G1_neg   "bls_g1_neg"
+       | "BLS12-381-G1-SCALARMUL" | "BLS12_381_G1_SCALARMUL"
+                              -> binary_fn PBls12_381_G1_scalarMul "bls_g1_sm"
+       | "BLS12-381-G1-EQUAL" | "BLS12_381_G1_EQUAL"
+                              -> binary_fn PBls12_381_G1_equal     "bls_g1_eq"
+       | "BLS12-381-G1-HASHTOGROUP" | "BLS12_381_G1_HASHTOGROUP"
+                              -> binary_fn PBls12_381_G1_hashToGroup "bls_g1_h2g"
+       | "BLS12-381-G1-COMPRESS" | "BLS12_381_G1_COMPRESS"
+                              -> unary_fn PBls12_381_G1_compress    "bls_g1_cp"
+       | "BLS12-381-G1-UNCOMPRESS" | "BLS12_381_G1_UNCOMPRESS"
+                              -> unary_fn PBls12_381_G1_uncompress  "bls_g1_unc"
+       | "BLS12-381-G2-ADD" | "BLS12_381_G2_ADD"
+                              -> binary_fn PBls12_381_G2_add  "bls_g2_add"
+       | "BLS12-381-G2-NEG" | "BLS12_381_G2_NEG"
+                              -> unary_fn PBls12_381_G2_neg   "bls_g2_neg"
+       | "BLS12-381-G2-SCALARMUL" | "BLS12_381_G2_SCALARMUL"
+                              -> binary_fn PBls12_381_G2_scalarMul "bls_g2_sm"
+       | "BLS12-381-G2-EQUAL" | "BLS12_381_G2_EQUAL"
+                              -> binary_fn PBls12_381_G2_equal     "bls_g2_eq"
+       | "BLS12-381-G2-HASHTOGROUP" | "BLS12_381_G2_HASHTOGROUP"
+                              -> binary_fn PBls12_381_G2_hashToGroup "bls_g2_h2g"
+       | "BLS12-381-G2-COMPRESS" | "BLS12_381_G2_COMPRESS"
+                              -> unary_fn PBls12_381_G2_compress    "bls_g2_cp"
+       | "BLS12-381-G2-UNCOMPRESS" | "BLS12_381_G2_UNCOMPRESS"
+                              -> unary_fn PBls12_381_G2_uncompress  "bls_g2_unc"
+       | "BLS12-381-MILLERLOOP" | "BLS12_381_MILLERLOOP"
+                              -> binary_fn PBls12_381_millerLoop    "bls_ml"
+       | "BLS12-381-MULMLRESULT" | "BLS12_381_MULMLRESULT"
+                              -> binary_fn PBls12_381_mulMlResult   "bls_mml"
+       | "BLS12-381-FINALVERIFY" | "BLS12_381_FINALVERIFY"
+                              -> binary_fn PBls12_381_finalVerify   "bls_fv"
+       | "VALUE-PAID-TO-PUBKEY" | "VALUE_PAID_TO_PUBKEY" ->
+           expect_args "VALUE-PAID-TO-PUBKEY" 3 (fun () ->
+             match args with
+             | [pkh_op; policy_op; name_op] ->
+                 Transform_v3_helpers.value_paid_to_pubkey_lookup ctx
+                   ~pkh_data_term:(lift_data_arg pkh_op)
+                   ~policy_data_term:(lift_data_arg policy_op)
+                   ~name_data_term:(lift_data_arg name_op)
+             | _ -> invariant_arg_shape "VALUE-PAID-TO-PUBKEY")
+       | "COUNT-SIGNATURES-IN" | "COUNT_SIGNATURES_IN" ->
+           let rec pairs_of_args = function
+             | [] -> []
+             | present :: signer :: rest ->
+                 (present, signer) :: pairs_of_args rest
+             | _ ->
+                 Error.raise (UnsupportedPattern
+                   "FUNCTION COUNT-SIGNATURES-IN expects an even \
+                    number of arguments: present-flag/signer pairs")
+           in
+           if args = [] then
+             Error.raise (UnsupportedPattern
+               "FUNCTION COUNT-SIGNATURES-IN expects at least one \
+                present-flag/signer pair")
+           else
+             let pairs =
+               pairs_of_args args
+               |> List.map (fun (present_op, signer_op) ->
+                    (unwrap_integer_arg_if_linkage present_op
+                       (transform_operand ctx present_op),
+                     lift_data_arg signer_op))
+             in
+             Transform_v3_helpers.count_signatures_in_lookup ctx pairs
+       | "VALUE-SPENT-OF-ASSET" | "VALUE_SPENT_OF_ASSET" ->
+           expect_args "VALUE-SPENT-OF-ASSET" 2 (fun () ->
+             match args with
+             | [policy_op; name_op] ->
+                 Transform_v3_helpers.value_spent_of_asset_lookup ctx
+                   ~policy_data_term:(lift_data_arg policy_op)
+                   ~name_data_term:(lift_data_arg name_op)
+             | _ -> invariant_arg_shape "VALUE-SPENT-OF-ASSET")
+       | "COUNT-TX-INPUTS-AT-SCRIPT" | "COUNT_TX_INPUTS_AT_SCRIPT" ->
+           expect_args "COUNT-TX-INPUTS-AT-SCRIPT" 1 (fun () ->
+             match args with
+             | [hash_op] ->
+                 Transform_v3_helpers.count_inputs_at_script_lookup ctx
+                   ~hash_data_term:(lift_data_arg hash_op)
+             | _ -> invariant_arg_shape "COUNT-TX-INPUTS-AT-SCRIPT")
+       | "COUNT-TX-OUTPUTS-AT-SCRIPT" | "COUNT_TX_OUTPUTS_AT_SCRIPT" ->
+           expect_args "COUNT-TX-OUTPUTS-AT-SCRIPT" 1 (fun () ->
+             match args with
+             | [hash_op] ->
+                 Transform_v3_helpers.count_outputs_at_script_lookup ctx
+                   ~hash_data_term:(lift_data_arg hash_op)
+             | _ -> invariant_arg_shape "COUNT-TX-OUTPUTS-AT-SCRIPT")
+       | "SUM-INPUT-VALUE-AT-SCRIPT" | "SUM_INPUT_VALUE_AT_SCRIPT" ->
+           expect_args "SUM-INPUT-VALUE-AT-SCRIPT" 3 (fun () ->
+             match args with
+             | [hash_op; policy_op; name_op] ->
+                 let hash_data_term = lift_data_arg hash_op in
+                 let policy_data_term = lift_data_arg policy_op in
+                 let name_data_term = lift_data_arg name_op in
+                 (match
+                    ( is_empty_literal_operand policy_op,
+                      is_empty_literal_operand name_op,
+                      Transform_v3_helpers.txinfo_occurs_bound
+                        ctx.linkage_records
+                        Cabol_common.Plutus_v3.TxInfo.inputs )
+                  with
+                  | true, true, Some limit ->
+                      Transform_v3_helpers
+                        .bounded_sum_input_lovelace_at_script_lookup ctx
+                        ~hash_data_term limit
+                  | _, _, Some limit ->
+                      Transform_v3_helpers
+                        .bounded_sum_input_value_at_script_lookup ctx
+                        ~hash_data_term ~policy_data_term ~name_data_term
+                        limit
+                  | _ ->
+                      Transform_v3_helpers.sum_input_value_at_script_lookup ctx
+                        ~hash_data_term ~policy_data_term ~name_data_term)
+             | _ -> invariant_arg_shape "SUM-INPUT-VALUE-AT-SCRIPT")
+       | "SUM-OUTPUT-VALUE-AT-SCRIPT" | "SUM_OUTPUT_VALUE_AT_SCRIPT" ->
+           expect_args "SUM-OUTPUT-VALUE-AT-SCRIPT" 3 (fun () ->
+             match args with
+             | [hash_op; policy_op; name_op] ->
+                 let hash_data_term = lift_data_arg hash_op in
+                 let policy_data_term = lift_data_arg policy_op in
+                 let name_data_term = lift_data_arg name_op in
+                 (match
+                    ( is_empty_literal_operand policy_op,
+                      is_empty_literal_operand name_op,
+                      Transform_v3_helpers.txinfo_occurs_bound
+                        ctx.linkage_records
+                        Cabol_common.Plutus_v3.TxInfo.outputs )
+                  with
+                  | true, true, Some limit ->
+                      Transform_v3_helpers
+                        .bounded_sum_output_lovelace_at_script_lookup ctx
+                        ~hash_data_term limit
+                  | _, _, Some limit ->
+                      Transform_v3_helpers
+                        .bounded_sum_output_value_at_script_lookup ctx
+                        ~hash_data_term ~policy_data_term ~name_data_term
+                        limit
+                  | _ ->
+                      Transform_v3_helpers.sum_output_value_at_script_lookup ctx
+                        ~hash_data_term ~policy_data_term ~name_data_term)
+             | _ -> invariant_arg_shape "SUM-OUTPUT-VALUE-AT-SCRIPT")
+       | "SUM-OUTPUT-VALUE-AT-ADDRESS" | "SUM_OUTPUT_VALUE_AT_ADDRESS" ->
+           expect_args "SUM-OUTPUT-VALUE-AT-ADDRESS" 3 (fun () ->
+             match args with
+             | [address_op; policy_op; name_op] ->
+                 let address_data_term = lift_data_arg address_op in
+                 let policy_data_term = lift_data_arg policy_op in
+                 let name_data_term = lift_data_arg name_op in
+                 (match
+                    ( is_empty_literal_operand policy_op,
+                      is_empty_literal_operand name_op,
+                      Transform_v3_helpers.txinfo_occurs_bound
+                        ctx.linkage_records
+                        Cabol_common.Plutus_v3.TxInfo.outputs )
+                  with
+                  | true, true, Some limit ->
+                      Transform_v3_helpers
+                        .bounded_sum_output_lovelace_at_address_lookup ctx
+                        ~address_data_term limit
+                  | true, true, None ->
+                      Transform_v3_helpers
+                        .sum_output_lovelace_at_address_lookup ctx
+                        ~address_data_term
+                  | _, _, Some limit ->
+                      Transform_v3_helpers
+                        .bounded_sum_output_value_at_address_lookup ctx
+                        ~address_data_term ~policy_data_term ~name_data_term
+                        limit
+                  | _ ->
+                      Transform_v3_helpers.sum_output_value_at_address_lookup
+                        ctx ~address_data_term ~policy_data_term
+                        ~name_data_term)
+             | _ -> invariant_arg_shape "SUM-OUTPUT-VALUE-AT-ADDRESS")
+       | "SUM-INPUT-VALUE-AT-ADDRESS" | "SUM_INPUT_VALUE_AT_ADDRESS" ->
+           expect_args "SUM-INPUT-VALUE-AT-ADDRESS" 3 (fun () ->
+             match args with
+             | [address_op; policy_op; name_op] ->
+                 Transform_v3_helpers.sum_input_value_at_address_lookup ctx
+                   ~address_data_term:(lift_data_arg address_op)
+                   ~policy_data_term:(lift_data_arg policy_op)
+                   ~name_data_term:(lift_data_arg name_op)
+             | _ -> invariant_arg_shape "SUM-INPUT-VALUE-AT-ADDRESS")
+       | "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
+       | "COUNT_TX_OUTPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST" ->
+           expect_args
+             "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
+             2
+             (fun () ->
+               match args with
+               | [address_op; minimum_op] ->
+                   Transform_v3_helpers.count_outputs_at_address_lovelace_at_least_lookup
+                     ctx
+                     ~address_data_term:(lift_data_arg address_op)
+                     ~minimum_term:
+                       (unwrap_integer_arg_if_linkage minimum_op
+                          (transform_operand ctx minimum_op))
+               | _ -> invariant_arg_shape "COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST")
+       | "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
+       | "COUNT_TX_INPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST" ->
+           expect_args
+             "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
+             2
+             (fun () ->
+               match args with
+               | [address_op; minimum_op] ->
+                   Transform_v3_helpers.count_inputs_at_address_lovelace_at_least_lookup
+                     ctx
+                     ~address_data_term:(lift_data_arg address_op)
+                     ~minimum_term:
+                       (unwrap_integer_arg_if_linkage minimum_op
+                          (transform_operand ctx minimum_op))
+               | _ -> invariant_arg_shape "COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST")
+       | "TX-VALID-FROM" | "TX_VALID_FROM" ->
+           expect_args "TX-VALID-FROM" 0 (fun () ->
+             Transform_v3_helpers.valid_from_lookup ctx)
+       | "TX-VALID-TO" | "TX_VALID_TO" ->
+           expect_args "TX-VALID-TO" 0 (fun () ->
+             Transform_v3_helpers.valid_to_lookup ctx)
+       | "VALUE-OF-OUTPUT-ASSET" | "VALUE_OF_OUTPUT_ASSET" ->
+           (* outputs[N].value lookup. N must be a literal integer.
+              Operands are bytestring-shaped keys; if they're
+              already-Data sources (LINKAGE field, SELECT binding,
+              CURRENT-POLICY-ID, OCCURS element) pass through
+              unchanged, otherwise PBData-wrap. *)
+           let lift op =
+             (* CBL-62: policy/name are one-Data-value positions (the
+                lookup consumes one Data each) — the default element
+                read, shared with the CALL USING surface. *)
+             let raw = transform_operand ctx op in
+             let already_data =
+               match op with
+               | Cabol_common.Ast.OpIdentifier id ->
+                   id = "CURRENT-POLICY-ID"
+                   || id = "CURRENT-SPENDING-UTXO"
+                   || List.mem id ctx.select_utxo_names
+                   || List.mem id ctx.select_script_names
+                   || Field_resolver.find_field_hierarchical
+                        ctx.linkage_records ctx.linkage_param_names id <> None
+                     && not (is_value_override ctx id)
+               | Cabol_common.Ast.OpArrayAccess (_, _)
+               | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
+               | _ -> false
+             in
+             if already_data then raw
+             else
+               let lifted = fresh_var "lift" in
+               bind_primop PBData [raw] lifted (TVar lifted)
+           in
+           (match args with
+            | [Cabol_common.Ast.OpInteger n; policy_op; name_op] ->
+                if is_empty_literal_operand policy_op
+                   && is_empty_literal_operand name_op then
+                  Transform_v3_helpers.output_lovelace_value_at_index_lookup
+                    ctx n
+                else
+                  Transform_v3_helpers.output_asset_value_at_index_lookup ctx n
+                    ~policy_data_term:(lift policy_op)
+                    ~name_data_term:(lift name_op)
+            | _ ->
+                Error.raise (UnsupportedPattern
+                  "FUNCTION VALUE-OF-OUTPUT-ASSET expects \
+                   (integer-literal, policy, name)"))
+       | "VALUE-OF-INPUT-ASSET" | "VALUE_OF_INPUT_ASSET" ->
+           (* inputs[N].value lookup. N must be a literal integer.
+              Policy/name operands that are already Data (LINKAGE
+              field, SELECT binding, CURRENT-POLICY-ID, OCCURS
+              element) pass through unchanged, otherwise
+              PBData-wrap. *)
+           let lift op =
+             (* CBL-62: policy/name are one-Data-value positions (the
+                lookup consumes one Data each) — the default element
+                read, shared with the CALL USING surface. *)
+             let raw = transform_operand ctx op in
+             let already_data =
+               match op with
+               | Cabol_common.Ast.OpIdentifier id ->
+                   id = "CURRENT-POLICY-ID"
+                   || id = "CURRENT-SPENDING-UTXO"
+                   || List.mem id ctx.select_utxo_names
+                   || List.mem id ctx.select_script_names
+                   || Field_resolver.find_field_hierarchical
+                        ctx.linkage_records ctx.linkage_param_names id <> None
+                     && not (is_value_override ctx id)
+               | Cabol_common.Ast.OpArrayAccess (_, _)
+               | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
+               | _ -> false
+             in
+             if already_data then raw
+             else
+               let lifted = fresh_var "lift" in
+               bind_primop PBData [raw] lifted (TVar lifted)
+           in
+           (match args with
+            | [Cabol_common.Ast.OpInteger n; policy_op; name_op] ->
+                if is_empty_literal_operand policy_op
+                   && is_empty_literal_operand name_op then
+                  Transform_v3_helpers.input_lovelace_value_at_index_lookup
+                    ctx n
+                else
+                  Transform_v3_helpers.input_asset_value_at_index_lookup ctx n
+                    ~policy_data_term:(lift policy_op)
+                    ~name_data_term:(lift name_op)
+            | _ ->
+                Error.raise (UnsupportedPattern
+                  "FUNCTION VALUE-OF-INPUT-ASSET expects \
+                   (integer-literal, policy, name)"))
+       | "VALUE-OF-MINT-ASSET" | "VALUE_OF_MINT_ASSET" ->
+           (* Minted-value lookup. Policy/name operands that are
+              already Data (LINKAGE field, SELECT binding,
+              CURRENT-POLICY-ID, OCCURS element) pass through
+              unchanged, otherwise PBData-wrap. *)
+           let lift op =
+             (* CBL-62: policy/name are one-Data-value positions (the
+                lookup consumes one Data each) — the default element
+                read, shared with the CALL USING surface. *)
+             let raw = transform_operand ctx op in
+             let already_data =
+               match op with
+               | Cabol_common.Ast.OpIdentifier id ->
+                   id = "CURRENT-POLICY-ID"
+                   || id = "CURRENT-SPENDING-UTXO"
+                   || List.mem id ctx.select_utxo_names
+                   || List.mem id ctx.select_script_names
+                   || Field_resolver.find_field_hierarchical
+                        ctx.linkage_records ctx.linkage_param_names id <> None
+                     && not (is_value_override ctx id)
+               | Cabol_common.Ast.OpArrayAccess (_, _)
+               | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
+               | _ -> false
+             in
+             if already_data then raw
+             else
+               let lifted = fresh_var "lift" in
+               bind_primop PBData [raw] lifted (TVar lifted)
+           in
+           (match args with
+            | [policy_op; name_op] ->
+                Transform_v3_helpers.mint_asset_value_lookup ctx
+                  ~policy_data_term:(lift policy_op)
+                  ~name_data_term:(lift name_op)
+            | _ ->
+                Error.raise (UnsupportedPattern
+                  "FUNCTION VALUE-OF-MINT-ASSET expects (policy, name)"))
+       | _ ->
+           (* Unknown function name — fall back to a runtime
+              dispatch on a VBuiltin. Codegen will fail loudly if
+              this leaks through, which is preferable to silently
+              producing wrong output. *)
+           TApp (mk_value (VBuiltin fname), arg_terms))
+
+(** DEF-B-03: numeric REDEFINES write path. Reads of a REDEFINES field
+    always extract from the base, so a plain TLet rebinding of the
+    shadow name would be invisible to every later read. Writes instead
+    splice the value into the base field's digits:
+      base' = high*10^q + value*10^p + low
+    where p digits sit strictly right of the window and q at-or-right
+    (left-anchored window of [length] digits at [offset] in a
+    total_len-digit base). Returns None when [id] is not a REDEFINES
+    field; numeric only — the extraction read path is numeric too. *)
+let redefines_splice_write ctx id value_term =
+  match List.assoc_opt id ctx.redefines with
+  | None -> None
+  | Some (base_field, info) ->
+      let total_len = redefines_base_total_len info in
+      let p = max 0 (total_len - info.offset - info.length) in
+      let q = max 0 (total_len - info.offset) in
+      let bind op args var body =
+        let k = fresh_cont "rw" in
+        TLetCont (k, [var], body, TPrimApp (op, args, k))
+      in
+      let base = fst (transform_identifier ctx base_field) in
+      let base_var = fresh_var "rw_base" in
+      let bind_base body =
+        TLet (base_var, base, body)
+      in
+      let base' = TVar base_var in
+      let low_digits k =
+        (* base mod 10^p = base - (base/10^p)*10^p; [k] receives the
+           variable holding the low digits. *)
+        let lp = fresh_var "rw_lp" in
+        let lows = fresh_var "rw_lows" in
+        let low = fresh_var "rw_low" in
+        bind PDiv [base'; mk_value (VInt (pow10 p))] lp
+          (bind PMul [TVar lp; mk_value (VInt (pow10 p))] lows
+            (bind PSub [base'; TVar lows] low (k low)))
+      in
+      if p = 0 && q = 0 then
+        (* the window is the whole base field *)
+        Some (TLet (base_field, value_term, mk_value VUnit))
+      else if q = 0 then
+        (* left-anchored window, digits remain to the right *)
+        let shifted = fresh_var "rw_shifted" in
+        let sum = fresh_var "rw_sum" in
+        Some (bind_base
+          (bind PMul [value_term; mk_value (VInt (pow10 p))] shifted
+            (low_digits (fun low ->
+               bind PAdd [TVar shifted; TVar low] sum
+                 (TLet (base_field, TVar sum, mk_value VUnit))))))
+      else begin
+        let high = fresh_var "rw_high" in
+        let scaled = fresh_var "rw_scaled" in
+        let shifted = fresh_var "rw_shifted" in
+        let s1 = fresh_var "rw_s1" in
+        let sum = fresh_var "rw_sum" in
+        let p_shift body =
+          if p = 0 then body
+          else
+            bind PMul [value_term; mk_value (VInt (pow10 p))] shifted body
+        in
+        let p_addend = if p = 0 then value_term else TVar shifted in
+        Some (bind_base
+          (p_shift
+            (bind PDiv [base'; mk_value (VInt (pow10 q))] high
+              (bind PMul [TVar high; mk_value (VInt (pow10 q))] scaled
+                (bind PAdd [TVar scaled; p_addend] s1
+                  (if p = 0 then
+                     (* s1 is already the complete new base *)
+                     TLet (base_field, TVar s1, mk_value VUnit)
+                   else
+                     low_digits (fun low ->
+                       bind PAdd [TVar s1; TVar low] sum
+                         (TLet (base_field, TVar sum, mk_value VUnit)))))))))
+      end
+
+(** Lift a CABOL operand into a Plutus [Data] value, deciding the
+    correct wrapping based on what the operand is. Used by the
+    Value-Map lookup callers (CALL and FUNCTION surfaces) where
+    the pair keys are Data-typed and operands must match.
+
+    Three classes of operand:
+    - Already-Data sources: level-01 LINKAGE records, LINKAGE
+      fields/sub-fields, SELECT UTXO-REFERENCE bindings,
+      SELECT SCRIPT-HASH bindings,
+      CURRENT-POLICY-ID (the minting policy's own currency symbol,
+      bound by the preamble to a [B hash] Data). Pass through
+      unchanged.
+    - Bytestring sources: PIC X identifiers and string literals.
+      Wrap with [PBData] to form [B bytes].
+    - Integer sources: PIC 9 / S9 identifiers, integer literals.
+      Wrap with [PIData] to form [I n].
+
+    [~whole] marks a whole-value read (see [whole_reason]); [None]
+    (the default) is an element read. CALL-subsurface builders whose
+    parameter accepts ANY Data value (data-equals) pass [Data_any];
+    every other caller keeps the element check. A whole-table
+    WORKING-STORAGE read yields a UPLC [list data]
+    ([whole_read_is_ws_list]), so it is wrapped with [listData];
+    LINKAGE whole reads are already Data; scalar operands keep the
+    lift exactly as at base. *)
+let lift_operand_to_data ?(whole = None) ctx op =
+  let op_node =
+    Cabol_common.Ast.{
+      loc = { filename = ""; line_start = 0; col_start = 0;
+              line_end = 0; col_end = 0 };
+      node = AEOperand op
+    }
+  in
+  let raw = transform_operand ~whole ctx op in
+  let already_data =
+    match op with
+    | Cabol_common.Ast.OpIdentifier id ->
+        (* Preamble-bound Data names from V3 ScriptInfo destructuring.
+           CURRENT-POLICY-ID (Minting), CURRENT-CERTIFICATE
+           (Certifying), CURRENT-STAKE-CRED (Rewarding), CURRENT-VOTER
+           (Voting), CURRENT-PROPOSAL (Proposing) all hold raw Data
+           Constr or Data Bytestring values. CURRENT-CERT-INDEX and
+           CURRENT-PROPOSAL-INDEX are bound as already-unwrapped raw
+           integers (the preamble applies UnIData), so they are NOT
+           in this list. *)
+        id = "CURRENT-POLICY-ID"
+        || id = "CURRENT-SPENDING-UTXO"
+        || id = "CURRENT-CERTIFICATE"
+        || id = "CURRENT-STAKE-CRED"
+        || id = "CURRENT-VOTER"
+        || id = "CURRENT-PROPOSAL"
+        || Utils.is_data_bound id
+        || List.mem id ctx.select_utxo_names
+        || List.mem id ctx.select_script_names
+        || Field_resolver.find_field_hierarchical
+             ctx.linkage_records ctx.linkage_param_names id <> None
+           && not (is_value_override ctx id)
+    | Cabol_common.Ast.OpQualified (field, record) ->
+        Field_resolver.resolve_qualified_field
+          ctx.linkage_records ctx.linkage_param_names field [record] <> None
+    | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
+        Field_resolver.resolve_qualified_field
+          ctx.linkage_records ctx.linkage_param_names field records <> None
+    | Cabol_common.Ast.OpArrayAccess (_, _) ->
+        (* Array element reads via OpArrayAccess yield Data values
+           regardless of LINKAGE / WS origin — LINKAGE OCCURS lists
+           are List Data already, and WS OCCURS arrays are
+           initialized as List Data by build_data_list_init. *)
+        true
+    | Cabol_common.Ast.OpQualifiedArray (_, _, _) ->
+        true
+    | _ -> false
+  in
+  if already_data then raw
+  else if whole <> None && whole_read_is_ws_list ctx op then
+    (* A whole-table WORKING-STORAGE read: the term is a UPLC
+       [list data], so it takes [listData] (one Data list), not the
+       scalar lift. *)
+    let listed = fresh_var "whole_list" in
+    bind_primop PListData [raw] listed (TVar listed)
+  else
+    let bs = is_bytestring_expr ctx op_node in
+    let primop = if bs then PBData else PIData in
+    let lifted = fresh_var "lift" in
+    bind_primop primop [raw] lifted (TVar lifted)
+
 
 (** Transform arithmetic expression.
     LINKAGE datum fields are Data in V3 — automatically applies UnIData
