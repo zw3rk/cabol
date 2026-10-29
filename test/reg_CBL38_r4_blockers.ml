@@ -160,8 +160,10 @@ let assert_same_outcome ~label source =
            ^ " BASE=" ^ out_b))
     [ "o1"; "o0" ]
 
-(** HEAD compiles, BASE refuses with [code] (landed defect correction). *)
-let assert_head_compiles_base_refuses ~label ~code source =
+(** HEAD compiles, BASE refuses with [code] (landed defect correction).
+    Currently unused (the x2-pol cell now refuses on HEAD); kept for the
+    next defect-correction cell. *)
+let _assert_head_compiles_base_refuses ~label ~code source =
   List.iter
     (fun opt ->
       let rc_h, out_h, _ = compile_with head_exe ~source ~opt ~hook:None in
@@ -250,18 +252,37 @@ let t_x2_utxo_set _ =
     source;
   assert_same_outcome ~label:"x2-uset" source
 
-(* MINTING policy-write defect correction: MOVE Int to CURRENT-POLICY-ID
-   drops Bytes to Unknown, so the later numeric comparison is lenient.
-   HEAD compiles; BASE refuses with CBL-67 (landed defect corrected;
-   L37F compiles and runs). *)
+(* MINTING policy-write, R5 Z4 correction: the comparison unwraps by
+   name, so it ignores the MOVE's TLet and still sees the built-in
+   binding — HEAD restores BASE's CBL-67 (L38R4 compiles). The hook
+   still shows the shared write-aware answer (Unknown). The R4 claim
+   that L37F runs this program was wrong: pluc exits 6 (Type mismatch:
+   Expected data constant) on L37F, MAIN and HEAD at every setting. *)
 let t_x2_policy_write _ =
   let source =
     cardano_minting ~contract:"R4-X2POL" ~ws:ws_items
       ~stmts:
         "           MOVE 1 TO CURRENT-POLICY-ID.\n           IF CURRENT-POLICY-ID = 1 ACCEPT ELSE REJECT END-IF.\n"
   in
-  assert_hook ~label:"x2-pol" ~name:"CURRENT-POLICY-ID" ~kind:"Unknown" source;
-  assert_head_compiles_base_refuses ~label:"x2-pol" ~code:"[CBL-67]" source
+  assert_hook ~label:"x2-pol" ~name:"CURRENT-POLICY-ID" ~kind:"Unknown"
+    source;
+  assert_head_refuses ~label:"x2-pol" ~code:"[CBL-67]"
+    ~message:"cannot compare CURRENT-POLICY-ID with numeric literal 1"
+    source;
+  assert_head_refuses ~label:"x2-pol-hint" ~code:"[CBL-67]"
+    ~message:"hint: compare two numerics or two alphanumerics" source;
+  (* BASE refuses identically (restored parity). *)
+  List.iter
+    (fun opt ->
+      let rc_b, out_b, _ = compile_with base_exe ~source ~opt ~hook:None in
+      assert_equal ~printer:string_of_int 1 rc_b
+        ~msg:("x2-pol-base@" ^ opt ^ ": BASE rc");
+      assert_bool
+        ("x2-pol-base@" ^ opt ^ ": BASE CBL-67 in " ^ out_b)
+        (contains "[CBL-67]" out_b
+        && contains "cannot compare CURRENT-POLICY-ID with numeric literal 1"
+             out_b))
+    [ "o1"; "o0" ]
 
 (* ------------------------------------------------------------------ *)
 (* X3: bare FUNCTION call positions (missing call span never silences). *)

@@ -979,6 +979,22 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+; Lane 38 round 5 (Z1-Z4): reviewer-R2 blocker cells for the SEARCH
+; index write, the PERFORM/rest boundary, source-order flush and the
+; ignoring-read builtin view. Both exes supplied by the lane runner
+; (CABOL_REVIEW_CLI=HEAD, CABOL_L38_BASE=BASE).
+(test
+ (name reg_CBL38_r5_blockers)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL38_r5_blockers)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; Lane 38 round 4 (X1-X4): blocker cells for SET fallback, written
 ; built-ins, bare call positions and masking. Both exes supplied by
 ; the lane runner (CABOL_REVIEW_CLI=HEAD, CABOL_L38_BASE=BASE).
