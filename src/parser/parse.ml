@@ -459,8 +459,9 @@ let format_error (err : parse_error) : string =
 let print_error (err : parse_error) : unit =
   (match err.diagnostic_code with
    | Some code ->
+       (* D4: the printed column is 1-based; [err.column] stays 0-based. *)
        Printf.eprintf "error: [%s] %s:%d:%d\n%!" code err.filename err.line
-         err.column
+         (err.column + 1)
    | None -> ());
   let error_info =
     Error_report.

@@ -647,9 +647,12 @@ let row_f3_loop_ssrc =
     base = BaseFault "Type mismatch: Expected bytestring constant";
     head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseFault Type mismatch: Expected list constant *)
+(* Lane 36 round 4: A is X(6) holding "abcdef" so the looped MOVE
+   literal is exact-width (lane-36 CBL-68); the tracked length stays
+   6 and the base pin below was re-verified with R13. *)
 let row_f3_picx_acc_len =
   { name = "f3-picx-acc-len";
-    ws = "       01 A PIC X(3) VALUE \"abc\".\n       01 J PIC 9 VALUE 0.\n       01 L PIC 9(3) VALUE 0.\n";
+    ws = "       01 A PIC X(6) VALUE \"abcdef\".\n       01 J PIC 9 VALUE 0.\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1\n               MOVE \"abcdef\" TO A\n           END-PERFORM.\n           COMPUTE L = LENGTH OF A.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
     head = Value "(con integer 6)" }
@@ -1333,19 +1336,25 @@ let row_m_picx_usrc =
     base = BaseValue "bytestring #41";
     head = Value "(con bytestring #41)" }
 (* base: BaseValue bytestring #594553 *)
+(* Lane 36 round 4: OUT is X(3) so the "YES" MOVE is exact-width
+   (lane-36 CBL-68); the returned value stays "YES" and the base pin
+   below was re-verified with R13. *)
 let row_nm_88_int =
   { name = "nm-88-int";
-    ws = "       01 N PIC 9 VALUE 1.\n          88 MATCHED VALUE 1.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    ws = "       01 N PIC 9 VALUE 1.\n          88 MATCHED VALUE 1.\n       01 OUT PIC X(3) VALUE \"---\".\n";
     stmts = "           IF MATCHED MOVE \"YES\" TO OUT END-IF.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #594553";
     head = Value "(con bytestring #594553)" }
 (* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
+(* Lane 36 round 4: OUT is X(3) so the (skipped) "YES" MOVE is
+   exact-width (lane-36 CBL-68); the untouched OUT stays "---" on
+   both compilers (base and head pins re-verified). *)
 let row_nm_88_picx =
   { name = "nm-88-picx";
-    ws = "       01 N PIC X VALUE \"1\".\n          88 MATCHED VALUE \"a\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    ws = "       01 N PIC X VALUE \"1\".\n          88 MATCHED VALUE \"a\".\n       01 OUT PIC X(3) VALUE \"---\".\n";
     stmts = "           IF MATCHED MOVE \"YES\" TO OUT END-IF.\n           GOBACK RETURNING OUT.";
-    base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    base = BaseValue "bytestring #2d2d2d";
+    head = Value "(con bytestring #2d2d2d)" }
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_nm_int =
   { name = "nm-int";
@@ -2113,10 +2122,13 @@ let row_d7_f2_comment_misloc =
 
 (* An all-digit 88 string value stays legal (base compares it as the
    integer): both return YES. base: BaseValue bytestring #594553. *)
+(* Lane 36 round 4: OUT is X(3) so the "YES" MOVE is exact-width
+   (lane-36 CBL-68); the returned value stays "YES" and the base pin
+   below was re-verified with R13. *)
 let row_d7_f2_88_alldigit =
   { name = "d7-f2-88-alldigit";
     ws =
-      "       01 N PIC 9 VALUE 1.\n          88 MATCHED VALUE \"1\".\n       01 OUT PIC X(6) VALUE \"------\".\n";
+      "       01 N PIC 9 VALUE 1.\n          88 MATCHED VALUE \"1\".\n       01 OUT PIC X(3) VALUE \"---\".\n";
     stmts =
       "           IF MATCHED MOVE \"YES\" TO OUT END-IF.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #594553";
@@ -3340,7 +3352,17 @@ let drow_r8_link_X3_bytes_compare =
       "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
     ddatum = datum_input_n_bytes;
     dbase = BaseFault "Type mismatch: Expected bytestring constant";
-    dhead = EvalFault "Type mismatch: Expected bytestring constant" }
+    (* Lane 36 round 4: the linkage X(3) read is proven `Bytes, so
+       CBL-67 refuses the comparison with the KInt literal (a base
+       fault becomes a decided refusal; the linkage-kind answer is
+       lane-37-r6-sensitive, see the round-4 report). *)
+    dhead =
+      Cbl
+        ( "CBL-67",
+          22,
+          14,
+          "cannot compare INPUT-N with numeric literal 42\nhint: compare \
+           two numerics or two alphanumerics" ) }
 
 (* Round-8 D5 r5 reviewer input link-X3-bytes-return.cabol.
    base: BaseValue "data (B #412c42)". *)
@@ -3379,7 +3401,16 @@ let drow_r8_link_X3_int_compare =
       "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
     ddatum = datum_input_n_42;
     dbase = BaseFault "Type mismatch: unBData((I 42)) failed: expected B (bytestring), got major type 0 (integer)";
-    dhead = EvalFault "Type mismatch: unBData((I 42)) failed: expected B (bytestring), got major type 0 (integer)" }
+    (* Lane 36 round 4: same proven-`Bytes linkage read vs KInt
+       literal CBL-67 as r8-link-X3-bytes-compare (decided refusal;
+       lane-37-r6-sensitive). *)
+    dhead =
+      Cbl
+        ( "CBL-67",
+          22,
+          14,
+          "cannot compare INPUT-N with numeric literal 42\nhint: compare \
+           two numerics or two alphanumerics" ) }
 
 (* Round-8 D5 r5 reviewer input link-X3-int-return.cabol.
    base: BaseValue "data (I 42)". *)
@@ -3418,7 +3449,16 @@ let drow_r8_link_X3_list_compare =
       "           IF INPUT-N = 42 GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF.\n";
     ddatum = datum_input_n_list;
     dbase = BaseFault "Type mismatch: unBData((List [I 1, I 2])) failed: expected B (bytestring), got major type 4 (array)";
-    dhead = EvalFault "Type mismatch: unBData((List [I 1, I 2])) failed: expected B (bytestring), got major type 4 (array)" }
+    (* Lane 36 round 4: same proven-`Bytes linkage read vs KInt
+       literal CBL-67 as r8-link-X3-bytes-compare (decided refusal;
+       lane-37-r6-sensitive). *)
+    dhead =
+      Cbl
+        ( "CBL-67",
+          22,
+          14,
+          "cannot compare INPUT-N with numeric literal 42\nhint: compare \
+           two numerics or two alphanumerics" ) }
 
 (* Round-8 D5 r5 reviewer input link-X3-list-return.cabol.
    base: BaseValue "data (List [I 1, I 2])". *)

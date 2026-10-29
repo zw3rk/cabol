@@ -106,19 +106,20 @@ let test_read_line_basic _ =
   assert_bool "does not show line 1" (not (contains out "first"));
   assert_bool "does not show line 3" (not (contains out "third"));
   (* Past the edges the renderer falls back to the single basic line. *)
+  (* D4 (user decision 2026-10-27): printed columns are 1-based. *)
   assert_equal
-    (Printf.sprintf "%s:4:0: X" path)
+    (Printf.sprintf "%s:4:1: X" path)
     (render path 4 0 "X");
-  assert_equal (Printf.sprintf "%s:0:0: X" path) (render path 0 0 "X");
+  assert_equal (Printf.sprintf "%s:0:1: X" path) (render path 0 0 "X");
   Sys.remove path
 
 let test_read_line_missing_and_dir _ =
   (* A missing file renders the single basic line, never raises. *)
   let missing = Filename.concat tmp (unique "reg-error-no-such-file") in
-  assert_equal (missing ^ ":3:0: X") (render missing 3 0 "X");
+  assert_equal (missing ^ ":3:1: X") (render missing 3 0 "X");
   (* A directory: open succeeds, the read fails — still the single
      basic line, never a raise. *)
-  assert_equal (tmp ^ ":3:0: X") (render tmp 3 0 "X")
+  assert_equal (tmp ^ ":3:1: X") (render tmp 3 0 "X")
 
 (* ---- fd neutrality (ERROR-1/2/3) ---- *)
 

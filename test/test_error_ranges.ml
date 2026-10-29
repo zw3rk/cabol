@@ -38,7 +38,8 @@ let test_header_source_and_caret_on_multi_line_file _ =
       (error_info path 2 4 "Syntax error")
   in
   assert_bool "header must name file, line and column"
-    (contains rendered (Filename.basename path ^ ":2:4: Syntax error"));
+    (* D4 (user decision 2026-10-27): printed columns are 1-based. *)
+    (contains rendered (Filename.basename path ^ ":2:5: Syntax error"));
   assert_bool "the failing source line (line 2) must be shown"
     (contains rendered "   2 | second line here\n");
   assert_bool "other lines must not be shown"
@@ -53,7 +54,7 @@ let test_missing_file_renders_single_line _ =
     Error_report.format_error_with_context
       (error_info "no-such-file.cabol" 10 15 "Syntax error")
   in
-  assert_equal ~printer:(fun s -> s) "no-such-file.cabol:10:15: Syntax error"
+  assert_equal ~printer:(fun s -> s) "no-such-file.cabol:10:16: Syntax error"
     rendered
 
 let test_syntax_error_help _ =
@@ -122,7 +123,7 @@ let check_buffer_diagnostic label filename =
       assert_equal ~printer:string_of_int
         ~msg:(label ^ ": exactly one header")
         1
-        (count_occurrences rendered (filename ^ ":3:5: Syntax error"));
+        (count_occurrences rendered (filename ^ ":3:6: Syntax error"));
       assert_equal ~printer:string_of_int
         ~msg:(label ^ ": exactly one supplied source line")
         1

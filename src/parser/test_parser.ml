@@ -35,16 +35,17 @@ let test_parser filename =
           program.procedure.node.paragraphs
       with
       | Lexer.LexError (msg, pos) ->
+          (* D4: printed columns are 1-based. *)
           Printf.eprintf "%s:%d:%d: Lexical error: %s\n" pos.Lexing.pos_fname
             pos.Lexing.pos_lnum
-            (pos.Lexing.pos_cnum - pos.Lexing.pos_bol)
+            (pos.Lexing.pos_cnum - pos.Lexing.pos_bol + 1)
             msg;
           exit 1
       | Parser.Error ->
           let pos = lexbuf.Lexing.lex_curr_p in
           Printf.eprintf "%s:%d:%d: Parse error\n" pos.Lexing.pos_fname
             pos.Lexing.pos_lnum
-            (pos.Lexing.pos_cnum - pos.Lexing.pos_bol);
+            (pos.Lexing.pos_cnum - pos.Lexing.pos_bol + 1);
           exit 1
       | e ->
           Printf.eprintf "Unexpected error: %s\n" (Printexc.to_string e);

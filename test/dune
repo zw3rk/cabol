@@ -764,6 +764,151 @@
  (libraries cabol.parser cabol.common cabol.validation ounit2)
  (modules reg_C12_pic_sanity))
 
+; Lane 36 (user decision 2026-10-27): CBL-66 non-Bool conditions,
+; CBL-67 mixed comparisons, CBL-68 MOVE literal widths. Transform,
+; CLI (real executable), LSP, and Midnight-parity routes; fully
+; inline sources, no fixture deps.
+(test
+ (name reg_CBL66_condition_bool)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL66_condition_bool)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+(test
+ (name reg_CBL67_mixed_comparison)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL67_mixed_comparison)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+(test
+ (name reg_CBL68_move_literal_width)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL68_move_literal_width)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Lane 36 R6 (F3 homonym cells): same-named items, REDEFINES aliases,
+; group-REDEFINES leaves and MAP/loop binders shadowing CBL-66/67/68
+; operands, bare and qualified. HEAD vs MAIN (CABOL_MATRIX_BASE) compile
+; rc / diagnostic / UPLC at -O1 and default; fails closed without either.
+(test
+ (name reg_CBL66_67_68_homonyms)
+ (libraries ounit2 unix)
+ (modules reg_CBL66_67_68_homonyms)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
+
+; Lane 36 R7 (M1/M2/M3 cells): condition-name CBL-67 in every condition
+; position, CBL-68 after CBL-62 for table destinations, CBL-68 on
+; subscripted element destinations. HEAD vs L37F (CABOL_LANE37_F)
+; compile rc / diagnostic / UPLC at -O1 and default; fails closed
+; without either.
+(test
+ (name reg_CBL66_67_68_r7)
+ (libraries ounit2 unix)
+ (modules reg_CBL66_67_68_r7)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
+
+; Lane 36 R8 (N1/N2/N3 cells): CBL-68 after every destination
+; subscript check (table, call, qualified, LINKAGE indices), the
+; REDEFINES record's own OCCURS fact for alias/leaf destinations,
+; and the one-classifier CURRENT-POLICY-ID / minting-payload kinds
+; with hook==check agreement. HEAD vs L37F (CABOL_LANE37_F) compile
+; rc / diagnostic / UPLC at -O1 and default; fails closed without
+; either.
+(test
+ (name reg_CBL66_67_68_r8)
+ (libraries ounit2 unix)
+ (modules reg_CBL66_67_68_r8)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv CABOL_DEBUG_OPERAND_KIND CURRENT-POLICY-ID,DATUM
+     (run %{test}))))))
+
+; Lane 36 R9 (P1 cells): CBL-68 after the destination's own lowering
+; (reviewer r4 blocker: nested-FUNCTION table index, 0 index, SPENDING
+; CURRENT-POLICY-ID index, nested table index) with exact-width
+; compile controls. HEAD vs L37F (CABOL_LANE37_F) compile rc /
+; diagnostic / UPLC at -O1 and default; fails closed without either.
+(test
+ (name reg_CBL66_67_68_r9)
+ (libraries ounit2 unix)
+ (modules reg_CBL66_67_68_r9)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv CABOL_DEBUG_OPERAND_KIND CURRENT-POLICY-ID,DATUM
+     (run %{test}))))))
+
+; Lane 36 R10 (Q1 cells): CBL-68 as the last step of a MOVE's lowering
+; (reviewer r5 blocker: scalar-arm check after bind_src, [idx]-arm
+; check after the ListUpdate term; qualified arms keep round-7 order)
+; with exact-width compile controls. HEAD vs L37F (CABOL_LANE37_F)
+; compile rc / diagnostic / UPLC at -O1 and default; fails closed
+; without either.
+(test
+ (name reg_CBL66_67_68_r10)
+ (libraries ounit2 unix)
+ (modules reg_CBL66_67_68_r10)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv CABOL_DEBUG_OPERAND_KIND CURRENT-POLICY-ID,DATUM
+     (run %{test}))))))
+
+; Lane 36 R4 (controller decisions fecheck-r4 2/3/4): reviewer F1/F2/F3
+; inputs decided on the merged lane-37 classifier. Every case is
+; required and pins code+location (refusals) or lowering (base
+; behavior). Fully inline sources, no fixture deps.
+(test
+ (name reg_CBL66_67_lane37_deferred)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps ounit2)
+ (modules reg_CBL66_67_lane37_deferred)
+ (action
+  (chdir %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; Lane 36 R4 (controller decision fecheck-r4 6): CBL-66/67/68 never
+; preempt a CBL-62 (lane 29) or CBL-69..73/CBL-76 (lane 37) refusal on
+; the same operand. Fully inline sources, no fixture deps.
+(test
+ (name reg_CBL66_67_68_precedence)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps ounit2)
+ (modules reg_CBL66_67_68_precedence)
+ (action
+  (chdir %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; DEF-C-06/C-08/C-09: COPY failures are located Error results, never
 ; raises; dotted copybook names expand cleanly.
 (test

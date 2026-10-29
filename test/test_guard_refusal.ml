@@ -84,7 +84,8 @@ let test_source_origin _ =
     (fun path ->
       let code, stderr = run_cli [| cabol_exe; "compile"; path |] in
       assert_bool "refused" (code <> 0);
-      assert_bool "location" (contains stderr (path ^ ":7:7"));
+      (* D4 (lane 36 R3): the directive starts in column 8 (1-based). *)
+      assert_bool "location" (contains stderr (path ^ ":7:8"));
       assert_bool "code" (contains stderr "CABOL-CHECK-ROUTE");
       assert_bool "route" (contains stderr "midnight");
       assert_bool "class" (contains stderr "purpose");

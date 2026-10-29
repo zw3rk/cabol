@@ -1634,7 +1634,8 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
             | Some fused_condition ->
                 let check =
                   Utils.with_stmt_loc producer_stmt.loc (fun () ->
-                    Transform_expr.transform_condition ctx fused_condition)
+                    Transform_expr.transform_condition ~position:"IF" ctx
+                      fused_condition)
                 in
                 let rest_term = rest_thunk ctx in
                 Some (TIf (check, TError (reject_message reason), rest_term))
@@ -2017,14 +2018,17 @@ and transform_stmt_body ctx stmt =
       match reject_guard_success_condition condition with
       | Some success_condition ->
           let test =
-            Transform_expr.transform_condition ctx success_condition
+            Transform_expr.transform_condition ~position:"IF" ctx
+              success_condition
           in
           TIf (test, mk_value VUnit, TError (reject_message reason))
       | None ->
-          let test = Transform_expr.transform_condition ctx condition in
+          let test =
+            Transform_expr.transform_condition ~position:"IF" ctx condition
+          in
           TIf (test, TError (reject_message reason), mk_value VUnit))
   | IfStmt { condition; then_stmts; else_stmts } ->
-      let test = Transform_expr.transform_condition ctx condition in
+      let test = Transform_expr.transform_condition ~position:"IF" ctx condition in
       let then_branch = transform_stmts ctx then_stmts in
       let else_branch =
         match else_stmts with
@@ -2046,6 +2050,13 @@ and transform_stmt_body ctx stmt =
        | OpArrayAccess (arr, _) ->
            Transform_expr.check_plain_write_target ctx ~target:0 arr
        | _ -> ());
+      (* M2 (lane 36 R7): CBL-68 runs per destination arm, after
+         that destination's higher-precedence refusals — CBL-61
+         (program-level clash check, before lowering), CBL-57 (above),
+         then the CBL-62 binding-kind and group checks in the
+         unsubscripted arm — so a table destination reports CBL-62,
+         never CBL-68. A literal source never triggers the source
+         checks, so no source/destination order changes. *)
       (* CBL-62: the source operand carries its own span, so an
          unsubscripted table field there is located at the reference. *)
       let src_term = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
@@ -2209,15 +2220,48 @@ and transform_stmt_body ctx stmt =
            Transform_expr.refuse_group_operand ctx
              ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
              id;
-           bind_src id
+           (* CBL-68 (user decision 2026-10-27, enforced lane 36 R2,
+              lane 36 R7 M2; Q1 lane 36 R10, reviewer r5 blocker): the
+              LAST step of this MOVE's lowering. [bind_src] lowers the
+              destination's own write (via [bind_scalar] into
+              [redefines_splice_write], which lowers the REDEFINES base
+              through [transform_identifier] and can raise), so the
+              check runs after the arm's complete term is built. *)
+           let t = bind_src id in
+           Transform_expr.check_move_literal_width ctx src dest;
+           t
        | OpArrayAccess (arr, indices) ->
+           (* CBL-68 (M3): the written element's declaration, after
+              the CBL-57 destination check above (a LINKAGE table
+              still reports CBL-57 first). *)
+           (* P1 (lane 36 R9, reviewer r4 blocker): no mirror of the
+              lowering's subscript checks. CBL-68 runs after the
+              destination's own lowering has actually lowered the
+              array and subscript terms in the [idx] branch below, so
+              every error that lowering raises for this destination
+              comes first by construction (CBL-62 on an unsubscripted
+              table index, the FUNCTION-argument checks on a call
+              index, the 1-based literal refusal, the SCRIPT-PURPOSE
+              gate on an index operand - all raised by
+              [transform_operand] through the same classifications it
+              consumes). A LINKAGE scalar index passes through to the
+              width check (read position, no CBL-57 there). The
+              multi-dimensional branch keeps L37F's UnsupportedPattern
+              with no CBL-68 before it. Qualified subscripted
+              destinations keep the write arm's order (the write stays
+              unimplemented without lowering any subscript).
+              Q1 (lane 36 R10, reviewer r5 blocker): in the [idx]
+              branch the check is now the LAST step — after the arm's
+              complete ListUpdate term is built. *)
            (* DEBT-CBL-DATA-ARRAY-REMAINDER G3: the stored element keeps
               the destination array's kind — a bytestring scalar moved
               into a PIC X/A array wraps with [bData], not [iData]
               (the [ListUpdate] default, kept for integer arrays). The
               wrap primop is the wrap-side sibling of the shared
               element decision, so reads and writes cannot drift
-              apart. *)
+              apart. Term-free ([array_elem_wrap_primop] never raises),
+              so computing it before the lowering does not affect
+              precedence. *)
            let wrap_data =
              (* Multiply-bound arrays keep the base [iData] default via
                 the shared helper's single-binding rule. *)
@@ -2231,22 +2275,36 @@ and transform_stmt_body ctx stmt =
                   fst (Transform_expr.transform_identifier ctx arr)
                 in
                 let idx_term = Transform_expr.transform_operand ctx idx in
-                (match idx with
-                 | OpInteger n ->
-                     ListUpdate.update_at_index ~wrap_data arr_term n
-                       src_term arr (mk_value VUnit)
-                 | _ ->
-                     ListUpdate.update_at_dynamic_index ~wrap_data arr_term
-                       idx_term src_term arr (mk_value VUnit))
+                (* Q1 (lane 36 R10): CBL-68 is the LAST step — after the
+                   arm's complete ListUpdate term is built. *)
+                let t =
+                  (match idx with
+                   | OpInteger n ->
+                       ListUpdate.update_at_index ~wrap_data arr_term n
+                         src_term arr (mk_value VUnit)
+                   | _ ->
+                       ListUpdate.update_at_dynamic_index ~wrap_data arr_term
+                         idx_term src_term arr (mk_value VUnit))
+                in
+                Transform_expr.check_move_literal_width ctx src dest;
+                t
             | _ ->
                 Error.raise (UnsupportedPattern "Multi-dimensional array assignment not yet implemented"))
        | OpQualified (field, record) ->
+           (* CBL-68 consults the qualified read resolution first, as
+              before (R7 M2/M3: unchanged — the write itself stays
+              unimplemented). *)
+           Transform_expr.check_move_literal_width ctx src dest;
            if String.contains record '(' then
              Error.raise (UnsupportedPattern
                (Printf.sprintf "Field access on array elements (like %s OF %s) is not yet supported. Consider using a temporary variable." field record))
            else
              Error.raise (UnsupportedPattern "Qualified field assignment in MOVE not yet implemented")
        | OpQualifiedArray (_field, _arr, _indices) ->
+           (* CBL-68 consults the qualified read resolution first, as
+              before (R7 M2/M3: unchanged — the write itself stays
+              unimplemented and still refuses). *)
+           Transform_expr.check_move_literal_width ctx src dest;
            Error.raise (UnsupportedPattern "Qualified array field assignment in MOVE not yet implemented")
        | _ ->
            Error.raise (UnsupportedPattern "Invalid destination in MOVE statement"))
@@ -4354,7 +4412,10 @@ and transform_search_unrolled ctx table_name varying when_clauses at_end =
     let rec test_clauses = function
       | [] -> continue
       | (cond, stmts) :: rest ->
-          let cond_term = Transform_expr.transform_condition body_ctx cond in
+          let cond_term =
+            Transform_expr.transform_condition ~position:"SEARCH WHEN"
+              body_ctx cond
+          in
           let then_branch = transform_stmts body_ctx stmts in
           TIf (cond_term, then_branch, test_clauses rest)
     in
@@ -7050,31 +7111,10 @@ and transform_move_corresponding ctx src_record dest_record =
     PIC to match the literal (PIC X(N) where N == literal length)
     or use VALUE SPACES / VALUE "" to defer initialization. *)
 let check_pic_value_mismatch =
-  let pic_width (entry : data_entry node) name pic =
-    let re = Str.regexp "^\\([X9]\\)(\\([0-9]+\\))$" in
-    if Str.string_match re pic 0 then
-      (* CU-130 same-class guard (residual-closure R1, 2026-10-07): the
-         picture repetition count is an integer spelled in the source,
-         and a run beyond the 63-bit bound used to die in an uncaught
-         [int_of_string] Failure — the same defect class as the CU-130
-         literal crash. Located refusal instead, on the same symmetric
-         +/- (2^62-1) bound the lexer enforces for integer literals
-         (src/parser/lexer.mll). *)
-      match int_of_string_opt (Str.matched_group 2 pic) with
-      | Some w -> w
-      | None ->
-          Error.raise_located (Some entry.loc)
-            (Printf.sprintf
-               "%s declared as PIC %s: picture repetition count is out \
-                of range (integer literals are bounded by \
-                +/- (2^62-1) = 4611686018427387903 on the 63-bit \
-                integer path); use a count inside that range"
-               name pic)
-    else
-      let n = String.fold_left
-        (fun acc c -> if c = 'X' || c = '9' then acc + 1 else acc)
-        0 pic
-      in max 1 n
+  (* CBL-68 (lane 36): the width rule lives in Transform_expr
+     (shared with the MOVE-literal check); the VALUE path calls it. *)
+  let pic_width entry name pic =
+    Transform_expr.pic_display_width name pic entry.loc
   in
   let rec check entries =
     List.iter (fun (entry : data_entry node) ->
@@ -7088,6 +7128,8 @@ let check_pic_value_mismatch =
                 if w <> n then
                   Error.raise (UnsupportedPattern
                     (Printf.sprintf
+                       (* D4 (user decision 2026-10-27): printed column
+                          is 1-based; the stored loc stays 0-based. *)
                        "%s:%d:%d: %s declared as PIC %s (%d bytes) \
                         but VALUE literal is %d bytes — UPLC will \
                         store %d bytes regardless of the PIC width. \
@@ -7095,7 +7137,7 @@ let check_pic_value_mismatch =
                         (PIC X(%d)) or use VALUE SPACES / VALUE \"\" \
                         to defer initialization."
                        entry.loc.filename entry.loc.line_start
-                       entry.loc.col_start
+                       (entry.loc.col_start + 1)
                        d.name pic w n n n))
             | _ -> ());
            check d.subordinates

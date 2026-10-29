@@ -71,9 +71,10 @@ let test_source_location_beats_command_line _ =
       src P.Fault_guards "b.cabol" 10 4 ]
   in
   let policy = P.merge ~cli ~source in
+  (* D4 (lane 36 R3): stored columns are 0-based, printed 1-based. *)
   assert_equal
-    [ "warning: check class fault-guards is off (b.cabol:10:4)";
-      "warning: check class purpose is off (b.cabol:9:2)" ]
+    [ "warning: check class fault-guards is off (b.cabol:10:5)";
+      "warning: check class purpose is off (b.cabol:9:3)" ]
     (P.warning_lines policy)
 
 let test_command_line_origin _ =
@@ -161,9 +162,10 @@ let test_refusal _ =
     P.merge ~cli:P.empty_cli
       ~source:[ src P.Ledger_context "a.karda" 2 1 ]
   in
+  (* D4 (lane 36 R3): the stored column 1 is 0-based, printed 1-based. *)
   assert_equal
     (Some
-       "route canonical refuses unchecked check classes: ledger-context (a.karda:2:1)")
+       "route canonical refuses unchecked check classes: ledger-context (a.karda:2:2)")
     (P.refusal ~route:"canonical" policy)
 
 let suite =

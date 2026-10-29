@@ -57,7 +57,8 @@ let test_column_zero_caret_at_first_column _ =
          "CONFIGURATION SECTION requires COMPILER-TARGET.")
   in
   assert_bool "expected the basic message line"
-    (contains rendered (Filename.basename path ^ ":1:0: CONFIGURATION"));
+    (* D4 (user decision 2026-10-27): printed columns are 1-based. *)
+    (contains rendered (Filename.basename path ^ ":1:1: CONFIGURATION"));
   assert_bool
     (Printf.sprintf
        "expected caret under column 0 (no crash on column 0), got:\n%s" rendered)

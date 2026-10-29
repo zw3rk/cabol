@@ -1589,12 +1589,15 @@ let parse_check_pragma (line : Syntax.logical_line) =
       | Some spelling -> (
           match klass_of_check_name spelling with
           | Some klass ->
+              (* D4 (lane 36 R3): the pragma span column is 1-based
+                 ([make_span] stores [first + 1]); the shared directive
+                 stores it 0-based. *)
               Ok
                 {
                   Cabol_common.Check_policy.klass;
                   file = pragma.span.start.filename;
                   line = pragma.span.start.line;
-                  column = pragma.span.start.column;
+                  column = pragma.span.start.column - 1;
                 }
           | None ->
               error_at at malformed

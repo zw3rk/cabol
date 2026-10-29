@@ -7,6 +7,8 @@ type field_info = {
   length : int;
   level : int;
   redefines : string option;
+  occurs : int option;
+  occurs_dynamic : bool;
 }
 val pic_length : string -> int
 val level_to_int : Cabol_common.Ast.level_number -> int

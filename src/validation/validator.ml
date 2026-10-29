@@ -793,8 +793,10 @@ let format_validation_error err =
     | Info -> "INFO"
   in
   let loc = err.location in
+  (* D4 (user decision 2026-10-27): printed column is 1-based. *)
   Printf.sprintf "%s:%d:%d: %s[%s]: %s"
-    loc.filename loc.line_start loc.col_start
+    loc.filename loc.line_start
+    (loc.col_start + 1)
     severity_str err.code err.message
 
 (** Print validation results *)
