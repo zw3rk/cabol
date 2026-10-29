@@ -464,13 +464,13 @@ let test_bytes_datum_replacement_use _ =
   let filename = "../../examples/complex/hydra_channel.cabol" in
   let source = read filename |> Str.global_replace
     (Str.regexp "MOVE NEW-DIGEST[ ]+TO WS-NEW-DIGEST")
-    "MOVE \"stamp\" TO WS-NEW-DIGEST" in
+    "MOVE \"stampCCCCCCCCCCCCCCCCCCCCCCCCCCC\" TO WS-NEW-DIGEST" in
   List.iter (fun pretty ->
     let ast,text,mappings = compile ~pretty "bytes-datum.cabol" source in
     let use = List.find_map (fun (s : A.statement A.node) -> match s.node with
       | A.AssertStmt (A.AssertOutputDatumFrom _) -> Some s.loc
       | _ -> None) (statements ast) |> Option.get in
-    let operand = Str.regexp "(builtin bData)[ \n]+\\((con bytestring #7374616d70)\\)" in
+    let operand = Str.regexp "(builtin bData)[ \n]+\\((con bytestring #7374616d70434343434343434343434343434343434343434343434343434343)\\)" in
     let rec check start count =
       match (try Some (Str.search_forward operand text start) with Not_found -> None) with
       | None -> assert_equal ~msg:"two inlined byte-string field replacements" 2 count
