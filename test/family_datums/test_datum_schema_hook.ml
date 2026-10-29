@@ -232,14 +232,14 @@ let test_non_family_unknown_call_located _ =
      "Unknown function" compile-time refusal, now with the CALL
      statement's file/line/column like every transform-running
      subcommand reports. Exact message equality on the full located
-     rendering (the artifact's CALL sits at line 25, column 8), not a
-     substring: any renumbering of the position or rewording fails
-     here. *)
+     rendering (the artifact's CALL sits at line 25, printed column 9
+     under D4 1-based columns), not a substring: any renumbering of
+     the position or rewording fails here. *)
   match transform_error_text (artifact "        CALL \"frobnicate-xyz\" RETURNING WS-TAG.") with
   | None -> assert_failure "expected the Unknown function error"
   | Some msg ->
       assert_equal ~msg:"non-family CALL refusal: exact located rendering"
-        "datum_schema_hook.cabol:25:8: Invalid CALL usage: Unknown \
+        "datum_schema_hook.cabol:25:9: Invalid CALL usage: Unknown \
          function: frobnicate-xyz"
         msg
 

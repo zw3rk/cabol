@@ -525,7 +525,7 @@ let suite =
              redefines_window_source fault_context (fun c ->
                expect_cbl57_refusal c
                  ~item:"CORRUPT-DIGIT redefines LINKAGE item TX-INFO"
-                 ~loc:"indirect_txinfo.cabol:21:21");
+                 ~loc:"indirect_txinfo.cabol:21:22");
            (* The preamble datum shadows the root: the entry range is
               never read. The inline datum is too short for field 7. *)
            test_scenario ~scenario:"payload-root" payload_source
@@ -549,22 +549,22 @@ let suite =
              (script_context_redeemer 2000 (i 0))
              (fun c ->
                expect_cbl57_refusal c ~item:"TX-INFO is a LINKAGE item"
-                 ~loc:"indirect_txinfo.cabol:20:32");
+                 ~loc:"indirect_txinfo.cabol:20:33");
            test_scenario ~scenario:"branch-taken-late" branch_then_source
              (script_context_redeemer 2000 (txinfo 4000))
              (fun c ->
                expect_cbl57_refusal c ~item:"TX-INFO is a LINKAGE item"
-                 ~loc:"indirect_txinfo.cabol:20:32");
+                 ~loc:"indirect_txinfo.cabol:20:33");
            test_scenario ~scenario:"evaluate-taken-int" ordinary_evaluate_source
              (script_context_redeemer 2000 (i 0))
              (fun c ->
                expect_cbl57_refusal c ~item:"TX-INFO is a LINKAGE item"
-                 ~loc:"indirect_txinfo.cabol:19:52");
+                 ~loc:"indirect_txinfo.cabol:19:53");
            test_scenario ~scenario:"evaluate-taken-late" ordinary_evaluate_source
              (script_context_redeemer 2000 (txinfo 4000))
              (fun c ->
                expect_cbl57_refusal c ~item:"TX-INFO is a LINKAGE item"
-                 ~loc:"indirect_txinfo.cabol:19:52");
+                 ~loc:"indirect_txinfo.cabol:19:53");
            (* Round 3 name capture: a WS expiry whose spelling collides
               with the generated decode temporaries keeps denoting the
               integer, with sharing on and with sharing disabled. *)
