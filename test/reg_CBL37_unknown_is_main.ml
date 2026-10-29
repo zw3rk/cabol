@@ -620,6 +620,19 @@ let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
         (h_rc <> 0);
       assert_equal ~msg:(Printf.sprintf "%s: code" tag)
         ("[" ^ code ^ "]") (diag_code h_ref);
+      (* X6 (lane 38 R4, nonblocking): the W2 re-pins assert the exact
+         message and span, not only the code. *)
+      (if c.cname = "sh-arith-g" then
+         assert_equal ~msg:"sh-arith-g: exact refusal"
+           "17:24: error: [CBL-75] arithmetic operand is a bytestring (X \
+            (PIC X(8))); COMPUTE needs numbers"
+           h_ref
+       else if c.cname = "asB-arith-NG" then
+         assert_equal ~msg:"asB-arith-NG: exact refusal"
+           "17:24: error: [CBL-75] arithmetic operand is a bytestring (N \
+            (PIC X(3))); COMPUTE needs numbers"
+           h_ref
+       else ());
       (* Lane-37 CBL-69..73 fire where MAIN compiles. *)
       assert_equal ~msg:(tag ^ " MAIN compiles") 0 m_rc
   | RefuseBoth code ->

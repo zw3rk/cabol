@@ -979,6 +979,21 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+; Lane 38 round 4 (X1-X4): blocker cells for SET fallback, written
+; built-ins, bare call positions and masking. Both exes supplied by
+; the lane runner (CABOL_REVIEW_CLI=HEAD, CABOL_L38_BASE=BASE).
+(test
+ (name reg_CBL38_r4_blockers)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL38_r4_blockers)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; DEF-C-06/C-08/C-09: COPY failures are located Error results, never
 ; raises; dotted copybook names expand cleanly.
 (test
