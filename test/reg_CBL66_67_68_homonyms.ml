@@ -134,6 +134,9 @@ type expectation =
   | HeadRefuseMainUnsupported of { code : string; message : string }
   | Identical
   | BothUnsupported
+  | HeadCBL77MainCompiles of { message : string }
+  (** Lane 39 (CBL-77, user decision 2026-10-30): the cell's bare
+      reference is CBL-77 on HEAD while MAIN compiles as before. *)
 
 type cell = {
   cname : string;
@@ -311,10 +314,6 @@ let m67_NofG_alpha =
   "16:26: error: [CBL-67] cannot compare numeric N (PIC S9(3)) with \
    alphanumeric literal \"A\""
 
-let m67_HG_bareN_alpha =
-  "16:21: error: [CBL-67] cannot compare numeric N (PIC S9(3)) with \
-   alphanumeric literal \"A\""
-
 let m67_alias_NofH_num =
   "17:15: error: [CBL-67] cannot compare alphanumeric N (PIC X(3)) with \
    numeric literal 5"
@@ -339,21 +338,34 @@ let m68_X1_NofG =
   "16:21: error: [CBL-68] literal is 3 bytes but N is PIC X(1); use a \
    1-byte literal or PIC X(3)"
 
-let m68_bareN_short =
-  "16:19: error: [CBL-68] literal is 1 bytes but N is PIC X(3); use a \
-   3-byte literal or PIC X(1)"
-
-let m68_alias_mid_short =
-  "16:19: error: [CBL-68] literal is 1 bytes but N is PIC X(3); use a \
-   3-byte literal or PIC X(1)"
-
 let m68_grpleaf_X1 =
   "17:21: error: [CBL-68] literal is 3 bytes but N is PIC X(1); use a \
    1-byte literal or PIC X(3)"
 
-let m68_grpleaf_X3 =
-  "17:19: error: [CBL-68] literal is 1 bytes but N is PIC X(3); use a \
-   3-byte literal or PIC X(1)"
+(* Lane-39 CBL-77 pins (user decision 2026-10-30): bare references
+   refuse with the approved shape; candidates render in declaration
+   order with the shortest unique OF-suffix. *)
+let m77_GH_bareN = "16:15: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it"
+let m77_HG_bareN = "16:15: error: [CBL-77] N is ambiguous (N OF H, N OF G); qualify it"
+let m77_alias_bareN = "17:15: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it"
+let m77_aliasTop_bareN = "16:15: error: [CBL-77] N is ambiguous (N OF G, N); qualify it"
+let m77_grpleaf_bareN = "18:15: error: [CBL-77] N is ambiguous (N, N OF GRP, N OF H); qualify it"
+let m77_h68_grp_bareN = "16:24: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it"
+let m77_h68_grp_bareN_exact = "16:26: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it"
+let m77_h68_alias_mid = "16:24: error: [CBL-77] N is ambiguous (N, N OF H); qualify it"
+let m77_h68_alias_mid_exact = "16:26: error: [CBL-77] N is ambiguous (N, N OF H); qualify it"
+let m77_h68_grpleaf_X1 = "17:26: error: [CBL-77] N is ambiguous (N OF GRP, N OF H); qualify it"
+let m77_h68_grpleaf_X3 = "17:24: error: [CBL-77] N is ambiguous (N OF GRP, N OF H); qualify it"
+let m77_h68_aliasTop_exact = "16:26: error: [CBL-77] N is ambiguous (N OF H, N); qualify it"
+let m67_grpleaf_NofH =
+  "18:15: error: [CBL-67] cannot compare alphanumeric N (PIC X(3)) with \
+   numeric literal 5"
+let m67_grpleaf_NofGRP =
+  "18:28: error: [CBL-67] cannot compare numeric N (PIC 9(2)) with \
+   alphanumeric literal \"A\""
+let m66_grpleaf_NofGRP =
+  "18:15: error: [CBL-66] IF condition must be a condition (comparison, \
+   condition name, Bool function); got an integer expression"
 
 let cells =
   [
@@ -379,32 +391,36 @@ let cells =
       ws = w_GH;
       linkage = "";
       body = if67 "N" "5";
-      expect = HeadRefuses { code = "CBL-67"; message = m67_NofH_num };
-      rule = "bare N reads H.N (Bytes, last); decided CBL-67";
+      expect = HeadCBL77MainCompiles { message = m77_GH_bareN };
+      rule =
+        "lane 39: bare N is CBL-77 (G.N, H.N); MAIN compiles (no lane-36 checks)";
     };
     {
       cname = "h67-grp-HG-bareN-alpha";
       ws = w_HG;
       linkage = "";
       body = if67 "N" "\"A\"";
-      expect = HeadRefuses { code = "CBL-67"; message = m67_HG_bareN_alpha };
-      rule = "bare N reads G.N (S9, last); decided CBL-67";
+      expect = HeadCBL77MainCompiles { message = m77_HG_bareN };
+      rule =
+        "lane 39: bare N is CBL-77 (H.N, G.N); MAIN compiles (no lane-36 checks)";
     };
     {
       cname = "h67-grp-HG-bareN-num";
       ws = w_HG;
       linkage = "";
       body = if67 "N" "5";
-      expect = Identical;
-      rule = "bare N reads G.N (Int) vs 5; no mismatch on either";
+      expect = HeadCBL77MainCompiles { message = m77_HG_bareN };
+      rule =
+        "lane 39: bare N is CBL-77 (H.N, G.N); MAIN compiles (no lane-36 checks)";
     };
     {
       cname = "h67-grp-bareN-samekind";
       ws = w_GH;
       linkage = "";
       body = if67 "N" "\"A\"";
-      expect = Identical;
-      rule = "bare N reads H.N (Bytes, hook) vs alpha; no mismatch";
+      expect = HeadCBL77MainCompiles { message = m77_GH_bareN };
+      rule =
+        "lane 39: bare N is CBL-77 (G.N, H.N); MAIN compiles (no lane-36 checks)";
     };
     (* CBL-67: REDEFINES alias shadowing. *)
     {
@@ -429,8 +445,9 @@ let cells =
       ws = w_ALIAS;
       linkage = "";
       body = if67 "N" "\"A\"";
-      expect = Identical;
-      rule = "bare N reads H.N (Bytes, hook) vs alpha; no mismatch";
+      expect = HeadCBL77MainCompiles { message = m77_alias_bareN };
+      rule =
+        "lane 39: bare N is CBL-77 (G alias, H.N); MAIN compiles (no lane-36 checks)";
     };
     {
       cname = "h67-aliasTop-NofG";
@@ -445,8 +462,9 @@ let cells =
       ws = w_ATOP;
       linkage = "";
       body = if67 "N" "\"A\"";
-      expect = Identical;
-      rule = "bare N hooks Unknown; lenient on both";
+      expect = HeadCBL77MainCompiles { message = m77_aliasTop_bareN };
+      rule =
+        "lane 39: bare N is CBL-77 (G alias, top N); MAIN compiles (no lane-36 checks)";
     };
     (* CBL-67: group-REDEFINES leaf and binders. *)
     {
@@ -454,24 +472,28 @@ let cells =
       ws = w_GRP9;
       linkage = "";
       body = if67 "N OF GRP" "\"A\"";
-      expect = Identical;
-      rule = "N OF GRP hooks Unknown; lenient on both";
+      expect = HeadRefuses { code = "CBL-67"; message = m67_grpleaf_NofGRP };
+      rule =
+        "lane 39/A3: the classifier reads the qualified GRP leaf (the \
+         RAW alias, 9(2)); decided CBL-67";
     };
     {
       cname = "h67-grpLeaf-NofH";
       ws = w_GRP9;
       linkage = "";
       body = if67 "N OF H" "5";
-      expect = Identical;
-      rule = "N OF H hooks Unknown (S9/leaf/X triple); lenient on both";
+      expect = HeadRefuses { code = "CBL-67"; message = m67_grpleaf_NofH };
+      rule =
+        "lane 39/A3: the classifier reads qualified H.N (Bytes); decided CBL-67";
     };
     {
       cname = "h67-grpLeaf-bareN";
       ws = w_GRP9;
       linkage = "";
       body = if67 "N" "\"A\"";
-      expect = Identical;
-      rule = "bare N hooks Unknown (triple); lenient on both";
+      expect = HeadCBL77MainCompiles { message = m77_grpleaf_bareN };
+      rule =
+        "lane 39: bare N is CBL-77 (top N, GRP leaf, H.N); MAIN compiles (no lane-36 checks)";
     };
     {
       cname = "h67-mapK";
@@ -511,24 +533,28 @@ let cells =
       ws = w_GH;
       linkage = "";
       body = if66 "N";
-      expect = HeadRefuses { code = "CBL-66"; message = m66_NofH };
-      rule = "bare N reads H.N (Bytes, last); decided CBL-66";
+      expect = HeadCBL77MainCompiles { message = m77_GH_bareN };
+      rule =
+        "lane 39: bare N is CBL-77 (G.N, H.N); MAIN compiles (no lane-36 checks)";
     };
     {
       cname = "h66-aliasTop-bareN";
       ws = w_ATOP;
       linkage = "";
       body = if66 "N";
-      expect = Identical;
-      rule = "bare N hooks Unknown; lenient on both";
+      expect = HeadCBL77MainCompiles { message = m77_aliasTop_bareN };
+      rule =
+        "lane 39: bare N is CBL-77 (G alias, top N); MAIN compiles (no lane-36 checks)";
     };
     {
       cname = "h66-grpLeaf-NofGRP";
       ws = w_GRP9;
       linkage = "";
       body = if66 "N OF GRP";
-      expect = Identical;
-      rule = "N OF GRP hooks Unknown; lenient on both";
+      expect = HeadRefuses { code = "CBL-66"; message = m66_grpleaf_NofGRP };
+      rule =
+        "lane 39/A3: the classifier reads the qualified GRP leaf (the \
+         RAW alias, integer); decided CBL-66";
     };
     {
       cname = "h66-mapK";
@@ -580,57 +606,54 @@ let cells =
       ws = w_X13;
       linkage = "";
       body = mv "A" "N";
-      expect = HeadRefuses { code = "CBL-68"; message = m68_bareN_short };
-      rule = "bare N writes H.N (X(3), last); decided CBL-68";
+      expect = HeadCBL77MainCompiles { message = m77_h68_grp_bareN };
+      rule =
+        "lane 39: bare N is CBL-77 (G.N, H.N); MAIN compiles (no lane-36 checks)";
     };
     {
       cname = "h68-grp-bareN-exact";
       ws = w_X13;
       linkage = "";
       body = mv "ABC" "N";
-      expect = Identical;
-      rule = "bare N writes H.N (X(3)); exact width on both";
+      expect = HeadCBL77MainCompiles { message = m77_h68_grp_bareN_exact };
+      rule =
+        "lane 39: bare N is CBL-77 (G.N, H.N); MAIN compiles (no lane-36 checks)";
     };
     {
       cname = "h68-alias-mid-short";
       ws = w_AMID;
       linkage = "";
       body = mv "A" "N";
-      expect =
-        HeadRefuses { code = "CBL-68"; message = m68_alias_mid_short };
+      expect = HeadCBL77MainCompiles { message = m77_h68_alias_mid };
       rule =
-        "bare N writes the middle alias (X(3), lowering record); decided \
-         CBL-68; round-5 judges the later X(1) homonym and compiles";
+        "lane 39: bare N is CBL-77 (alias, H.N); MAIN compiles (no lane-36 checks)";
     };
     {
       cname = "h68-alias-mid-exact";
       ws = w_AMID;
       linkage = "";
       body = mv "ABC" "N";
-      expect = Identical;
+      expect = HeadCBL77MainCompiles { message = m77_h68_alias_mid_exact };
       rule =
-        "bare N writes the middle alias (X(3)); exact width on both; \
-         round-5 refuses on the later X(1) homonym";
+        "lane 39: bare N is CBL-77 (alias, H.N); MAIN compiles (no lane-36 checks)";
     };
     {
       cname = "h68-grpLeaf-bare-X1";
       ws = w_GLATE;
       linkage = "";
       body = mv "ABC" "N";
-      expect = HeadRefuses { code = "CBL-68"; message = m68_grpleaf_X1 };
+      expect = HeadCBL77MainCompiles { message = m77_h68_grpleaf_X1 };
       rule =
-        "bare N writes the group leaf (X(1), K1 record); decided CBL-68; \
-         round-5 judges the later X(3) homonym and compiles";
+        "lane 39: bare N is CBL-77 (GRP leaf, H.N); MAIN compiles (no lane-36 checks)";
     };
     {
       cname = "h68-grpLeaf-bare-X3";
       ws = w_GLATE2;
       linkage = "";
       body = mv "A" "N";
-      expect = HeadRefuses { code = "CBL-68"; message = m68_grpleaf_X3 };
+      expect = HeadCBL77MainCompiles { message = m77_h68_grpleaf_X3 };
       rule =
-        "bare N writes the group leaf (X(3), K1 record); decided CBL-68; \
-         round-5 judges the later X(1) homonym and compiles";
+        "lane 39: bare N is CBL-77 (GRP leaf, H.N); MAIN compiles (no lane-36 checks)";
     };
     {
       cname = "h68-grpLeaf-NofGRP";
@@ -655,8 +678,9 @@ let cells =
       ws = w_ALIAS_X1;
       linkage = "";
       body = mv "ABC" "N";
-      expect = Identical;
-      rule = "bare N writes the top alias (X(3)); exact width on both";
+      expect = HeadCBL77MainCompiles { message = m77_h68_aliasTop_exact };
+      rule =
+        "lane 39: bare N is CBL-77 (H.N, top N); MAIN compiles (no lane-36 checks)";
     };
   ]
 
@@ -714,7 +738,16 @@ let run_cell (c : cell) _ =
           unlink_quiet h_uplc;
           unlink_quiet m_uplc;
           assert_equal ~msg:(tag ^ ": refusal") (refusal_text m_out)
-            (refusal_text h_out)))
+            (refusal_text h_out)
+      | HeadCBL77MainCompiles { message } ->
+          assert_bool (tag ^ ": HEAD compiles, want CBL-77") (h_rc <> 0);
+          assert_equal ~msg:(tag ^ ": code") "[CBL-77]"
+            (diag_code (refusal_text h_out));
+          assert_equal ~msg:(tag ^ ": message") message
+            (refusal_text h_out);
+          assert_equal ~msg:(tag ^ ": MAIN refuses") 0 m_rc;
+          unlink_quiet h_uplc;
+          unlink_quiet m_uplc))
     [ "o1"; "default" ]
 
 let test_counts _ =

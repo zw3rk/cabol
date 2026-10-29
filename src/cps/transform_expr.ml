@@ -5711,12 +5711,53 @@ let lane37_record_of_name ctx name =
   | Some record -> Some (String.uppercase_ascii record)
   | None -> None
 
+(** Lane 39 (CBL-77/A3): true iff the description [d] is itself a
+    REDEFINES alias — either carrying its own REDEFINES clause or
+    sitting under a group REDEFINES (whose elementary subordinates
+    the map registers, DEF-B-03). Name-sharing alone is not aliasing:
+    an item that merely shares its spelling with an unrelated
+    redefines entry keeps its own storage key, so the classifier
+    reads the qualified declaration (a qualified read of the item
+    proves from its own storage, never the hijacked base's bucket).
+    Physical identity ([==]) against the declared trees — never a
+    name scan. *)
+let desc_is_redefines_alias ctx (d : data_description) =
+  d.redefines <> None
+  ||
+  let rec subtree_contains g d =
+    List.exists
+      (fun entry ->
+        match entry.node with
+        | DataDescription s -> s == d || subtree_contains s d
+        | ConditionName _ -> false)
+      g.subordinates
+  in
+  let rec under entries =
+    List.exists
+      (fun entry ->
+        match entry.node with
+        | DataDescription g ->
+            (g.redefines <> None && subtree_contains g d)
+            || under g.subordinates
+        | ConditionName _ -> false)
+      entries
+  in
+  under ctx.working_storage_entries
+  || under
+       (List.concat_map
+          (fun (_, _, entries) -> entries)
+          ctx.linkage_records)
+
 (** The storage key of the description [d] whose immediate parent
     record is [record] ([None] when unknown — then scanned by
     identity). *)
 let lane37_key_of_desc ctx record_opt (d : data_description) =
   let upper_name = String.uppercase_ascii d.name in
-  match List.assoc_opt d.name ctx.redefines with
+  match
+    (if desc_is_redefines_alias ctx d then
+       List.assoc_opt d.name ctx.redefines
+     else None)
+  with
   | Some _ ->
       (* A REDEFINES alias: the ultimate base's key. The base
          record is whatever the base's own binding uses (top-level
