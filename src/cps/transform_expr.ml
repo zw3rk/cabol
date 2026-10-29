@@ -5812,6 +5812,27 @@ let check_cbl74_function_args ctx call_op =
             List.iteri check_arg args)
     | _ -> ()
 
+(** Lane 38 R7 (review R4 blocker 1): true iff [op] names a Minting
+    built-in (CURRENT-POLICY-ID or a minting payload symbol) shadowed
+    by a statement write ([lane38_builtin_dropped]) — the one shape
+    whose lowering read ignores the write (the name-based Data
+    unwraps in [transform_arith_expr] and the COMPUTE arm unwrap
+    assume the built-in binding). Same three conditions as the
+    built-in leg of [operand_runtime_kind], so the two cannot drift
+    apart. *)
+let lane38_dropped_mint_builtin ctx op =
+  (match ctx.script_purpose with
+  | Named Minting -> true
+  | _ -> false)
+  &&
+  match op with
+  | Cabol_common.Ast.OpIdentifier id
+    when id = "CURRENT-POLICY-ID" || is_minting_payload_symbol ctx id ->
+      List.exists
+        (fun d -> String.uppercase_ascii d = String.uppercase_ascii id)
+        ctx.lane38_builtin_dropped
+  | _ -> false
+
 (** CBL-75 (user decision 2026-10-27): an arithmetic operand with a
     definite non-numeric kind is a compile error on the Cardano
     target. The check fires for direct Boolean literals and FUNCTION
@@ -5823,8 +5844,8 @@ let check_cbl74_function_args ctx call_op =
     alphanumeric picture. Numerics, LINKAGE/DATA items decoded at run
     time, table elements, unknown names and numeric FUNCTION results
     stay lenient. Named kinds come ONLY from the shared classifier
-    ([lane38_operand_info] at the arithmetic read site), so the hook
-    agrees with every refusal.
+    ([lane38_operand_info] at the read site the lowering performs),
+    so the hook agrees with every refusal.
     Located at the offending operand's own span (X5: the operand span,
     never the call span). R1: recorded, not raised — the final phase
     raises the first recorded refusal only after the whole lowering
@@ -5832,14 +5853,17 @@ let check_cbl74_function_args ctx call_op =
     operand's term is built (the AEBinary arm lowers both sides first;
     ADD/SUBTRACT check after the statement body is built), so every
     error the lowering raises for that operand fires first. No-op when
-    CBL-57 is inactive. *)
-let check_cbl75_arith_operand ctx ~statement ~loc op =
+    CBL-57 is inactive.
+    Lane 38 R7: [site] is the site of the READ THE LOWERING PERFORMS
+    on this path (required, no default — every call site states it).
+    Direct-operand reads through [transform_operand] (ADD/SUBTRACT
+    sources) see the written value, so they pass [`Other]; reads that
+    unwrap by name as Data (AEBinary sides, the COMPUTE bare-operand
+    unwrap of a dropped built-in) ignore the write, so they pass
+    [`Arith]. *)
+let check_cbl75_arith_operand ctx ~statement ~site ~loc op =
   if ctx.cbl57_active then (
-    (* R2: the arithmetic read site. The lowering's own arithmetic
-       read ignores statement writes to CURRENT-POLICY-ID / minting
-       payloads (Bytes); the classifier answers that here, so the
-       hook prints it and this check cannot disagree with it. *)
-    let info = lane38_operand_info ~site:`Arith ctx op in
+    let info = lane38_operand_info ~site ctx op in
     match info.kind with
     | KBytes | KBool as kind ->
         let kind_word = match kind with KBytes -> "bytestring" | _ -> "Bool" in
@@ -5863,12 +5887,17 @@ let check_cbl75_arith_operand ctx ~statement ~loc op =
 
 (** CBL-75 helper: check both direct operands of one [AEBinary] node.
     Nested binary sides lower through [transform_arith_expr], which
-    checks their own operands, so only [AEOperand] sides can fire. *)
+    checks their own operands, so only [AEOperand] sides can fire.
+    Lane 38 R7: AEBinary sides read through [transform_arith_expr],
+    whose name-based Data unwrap ignores statement writes to the
+    Minting built-ins (BASE faults `Expected data constant`), so the
+    site is [`Arith]. *)
 let check_cbl75_arith_sides ctx ~statement left right =
   let one side =
     match side.node with
     | Cabol_common.Ast.AEOperand op ->
-        check_cbl75_arith_operand ctx ~statement ~loc:side.loc op
+        check_cbl75_arith_operand ctx ~statement ~site:`Arith ~loc:side.loc
+          op
     | _ -> ()
   in
   one left;

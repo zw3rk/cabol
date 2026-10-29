@@ -2390,12 +2390,14 @@ and transform_stmt_body ctx stmt =
         | _ ->
             Error.raise (UnsupportedPattern "Complex destination in ADD not yet implemented")
       in
-      (* CBL-75 (lane 38): the ADD source is an arithmetic operand. The
-         statement body above lowers the destination (CBL-57, CBL-62,
-         purpose gates) and the source term, so every error the
-         lowering raises for them fires before this check. *)
+      (* CBL-75 (lane 38, R7): the ADD source is an arithmetic
+         operand. The statement body above lowers the destination
+         (CBL-57, CBL-62, purpose gates) and the source term, so every
+         error the lowering raises for them fires before this check.
+         The source reads through [transform_operand], which sees the
+         written value, so the check classifies at [`Other]. *)
       Transform_expr.check_cbl75_arith_operand ctx ~statement:"ADD"
-        ~loc:src.loc src.node;
+        ~site:`Other ~loc:src.loc src.node;
       (* UPLC has unbounded integers — ON SIZE ERROR can never trigger natively.
          We compile the normal path and the NOT ON SIZE ERROR handler. *)
       wrap_size_error_handlers ctx add_body not_on_size_error on_size_error
@@ -2468,12 +2470,14 @@ and transform_stmt_body ctx stmt =
         | _ ->
             Error.raise (UnsupportedPattern "Complex destination in SUBTRACT not yet implemented")
       in
-      (* CBL-75 (lane 38): the SUBTRACT source is an arithmetic
+      (* CBL-75 (lane 38, R7): the SUBTRACT source is an arithmetic
          operand. The statement body above lowers the destination
          (CBL-57, CBL-62, purpose gates) and the source term, so every
-         error the lowering raises for them fires before this check. *)
+         error the lowering raises for them fires before this check.
+         The source reads through [transform_operand], which sees the
+         written value, so the check classifies at [`Other]. *)
       Transform_expr.check_cbl75_arith_operand ctx ~statement:"SUBTRACT"
-        ~loc:src.loc src.node;
+        ~site:`Other ~loc:src.loc src.node;
       wrap_size_error_handlers ctx sub_body not_on_size_error on_size_error
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
       (* CBL-57: refuse every target before lowering (write_spans
@@ -2533,6 +2537,22 @@ and transform_stmt_body ctx stmt =
                 (TVar unwrapped))
         | _ -> raw_term
       in
+      (* CBL-75 (lane 38, R7): a bare dropped Minting built-in operand
+         reads through the unwrap above, which assumes the built-in
+         binding and ignores the statement write (BASE faults
+         `Expected data constant`), so the check classifies at
+         [`Arith] — the same site as the AEBinary sides. Any other
+         bare operand reads through [transform_operand], which sees
+         the write (a bare COMPUTE source is a value copy BASE runs),
+         so no check fires there. Located at the operand's own span;
+         the expression term above is already built, so lowering
+         errors fire first. *)
+      (match expr.node with
+      | Cabol_common.Ast.AEOperand op
+        when Transform_expr.lane38_dropped_mint_builtin ctx op ->
+          Transform_expr.check_cbl75_arith_operand ctx ~statement:"COMPUTE"
+            ~site:`Arith ~loc:expr.loc op
+      | _ -> ());
       let chain =
         List.fold_right
           (fun extra acc -> TLet (extra, TVar dest, acc))
