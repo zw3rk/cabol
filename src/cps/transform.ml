@@ -4448,19 +4448,16 @@ and transform_set_stmt ctx = function
             | None -> var_name
             | Some chain -> (
                 match (chain, List.rev chain) with
-                | top :: _, last :: _ ->
-                    (* D1 (lane 39 round 4): a singly-declared parent
-                       keeps the historical merge-key write,
-                       byte-identically — the identity write applies
-                       only where the parent name is declared more than
-                       once. *)
-                    if
-                      Transform_expr.cbl77_single_data_declaration ctx
-                        last.name
+                | _ :: _, last :: _ ->
+                    (* E1: singly-declared WS parents keep the historical
+                       merge-key write (D1); multiply-declared parents
+                       write their per-declaration storage
+                       ([ws_binding_of_chain]), so SET hits exactly the
+                       88's own parent. WS multiplicity (not total) decides,
+                       matching the TLet bindings. *)
+                    if not (Transform_expr.ws_name_is_multi ctx last.name)
                     then var_name
-                    else
-                      Transform_perf.qualified_field_name top.name
-                        last.name
+                    else Transform_expr.ws_binding_of_chain ctx chain
                 | _ -> var_name)
           in
           TLet (write_name, value_term, mk_value VUnit)

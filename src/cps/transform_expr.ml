@@ -4119,6 +4119,109 @@ let ws_chain_last chain =
   | last :: _ -> Some last
   | [] -> None
 
+(** Lane 39 E1: true iff [name] names more than one WS DataDescription
+    (case-insensitive, all depths) — the storage-collision condition.
+    LINKAGE names live in field selection, never in these TLets, so only
+    WS multiplicity decides the binding. *)
+let ws_name_is_multi ctx name =
+  let want = String.uppercase_ascii name in
+  let count = ref 0 in
+  let rec scan entries =
+    List.iter
+      (fun (entry : data_entry node) ->
+        match entry.node with
+        | DataDescription d ->
+            if String.uppercase_ascii d.name = want then incr count;
+            scan d.subordinates
+        | ConditionName _ -> ())
+      entries
+  in
+  scan ctx.working_storage_entries;
+  !count > 1
+
+(** Lane 39 E1: the TLet binding a WS chain read/write uses. Singly-
+    declared WS names keep the historical top binding
+    ([top_q_leaf]) byte-identically (D1); multiply-declared names use
+    the full declaration path ([G_q_A_q_N] for G.A.N), which
+    [build_var_init_list] binds with the declaration's own initial
+    value. For depth-2 chains the full path equals the top binding, so
+    both spellings coincide. Same-full duplicates (including top-level
+    01 duplicates) use a per-occurrence suffix ([FULL_dK]), mirroring
+    [build_var_init_list]. *)
+let ws_full_occurrence ctx (chain : data_description list) =
+  match List.rev chain with
+  | [] -> ("", 0, 0)
+  | last :: _ ->
+      let full_here =
+        String.concat "_q_"
+          (List.map (fun (d : data_description) -> d.name) chain)
+      in
+      let full_k = String.uppercase_ascii full_here in
+      let count = ref 0 in
+      let occ = ref 0 in
+      let seen = ref 0 in
+      let rec scan path entries =
+        List.iter
+          (fun (entry : data_entry node) ->
+            match entry.node with
+            | DataDescription d ->
+                let full =
+                  Transform_perf.full_qualified_name path d.name
+                in
+                if String.uppercase_ascii full = full_k then (
+                  incr seen;
+                  if d == last then occ := !seen);
+                if String.uppercase_ascii d.name
+                   = String.uppercase_ascii last.name
+                   && Transform_perf.full_qualified_name path d.name
+                      |> String.uppercase_ascii = full_k
+                then () (* counted above *);
+                scan (path @ [ d.name ]) d.subordinates
+            | ConditionName _ -> ())
+          entries
+      in
+      scan [] ctx.working_storage_entries;
+      (* [full] count: rescan for total (same walk, separate counter for
+         clarity — programs are small). *)
+      let total = ref 0 in
+      let rec scan_total path entries =
+        List.iter
+          (fun (entry : data_entry node) ->
+            match entry.node with
+            | DataDescription d ->
+                let full =
+                  Transform_perf.full_qualified_name path d.name
+                in
+                if String.uppercase_ascii full = full_k then incr total;
+                scan_total (path @ [ d.name ]) d.subordinates
+            | ConditionName _ -> ())
+          entries
+      in
+      scan_total [] ctx.working_storage_entries;
+      ignore count;
+      (full_here, !total, !occ)
+
+let ws_binding_of_chain ctx (chain : data_description list) =
+  match chain with
+  | [] -> ""
+  | top :: _ -> (
+      match List.rev chain with
+      | [] -> ""
+      | last :: _ ->
+          if not (ws_name_is_multi ctx last.name) then (
+            match chain with
+            | [_] -> last.name
+            | _ -> Transform_perf.qualified_field_name top.name last.name)
+          else
+            let full_here, full_count, occ = ws_full_occurrence ctx chain in
+            if List.length chain = 1 then
+              (* Top-level: FULL equals bare, which collides — always
+                 suffix per occurrence. *)
+              full_here ^ "_d" ^ string_of_int (max 1 occ)
+            else if full_count > 1 then
+              full_here ^ "_d" ^ string_of_int (max 1 occ)
+            else full_here)
+
 (** The table a WS declaration chain LENGTH measures: the nearest
     OCCURS (or OCCURS DYNAMIC) ancestor-or-self from the item
     upward, else the item itself. A table column has no OCCURS of
@@ -8044,30 +8147,14 @@ and transform_operand ?(whole = None) ?loc ctx op =
               (kind_of_linkage_result ctx field result));
           field_access_from_result ctx result
       | D_ws_qual chain ->
-          (* [D_ws_qual]: the chain the C1 rule resolves (the unique
-             declaration whose ancestors contain the qualifiers). The
-             read binds the top's qualified binding
-             ([Transform_perf.build_var_init_list] emits [top_q_field]
-             for every item at depth >= 2 under a top-level group):
-             for a top-anchored reference the top is the authored
-             qualifier; for a middle qualifier the top is the matching
-             declaration's outermost group (correct when that top holds
-             a single matching item, which all round-3 cells satisfy;
-             the top-multiple narrowing edge needs middle bindings and
-             is reported as a gap). The kind comes from the same chain
-             the read binds (B4). Singly-declared names never reach
-             this arm with a differing chain: [resolve_operand_decl]
-             keeps the pre-round-3 resolution for them (D1). *)
-          let top_name, leaf_name =
-            match chain with
-            | top :: _ -> (
-                match List.rev chain with
-                | last :: _ -> (top.name, last.name)
-                | [] -> (record, field))
-            | [] -> (record, field)
-          in
+          (* E1: the chain the C1 rule resolves. The read binds the
+             per-declaration storage ([ws_binding_of_chain]): the
+             historical top binding for singly-declared names (D1),
+             the full declaration path for multiply-declared names
+             (each G.A.N/G.B.N owns its TLet). The kind comes from the
+             same chain the read binds (B4). *)
           let term, kind =
-            ( mk_var (Transform_perf.qualified_field_name top_name leaf_name),
+            ( mk_var (ws_binding_of_chain ctx chain),
               (if is_cbl62_exempt ctx field then K_unknown
                else kind_of_mark (classify_chain chain)) )
           in
@@ -8117,22 +8204,11 @@ and transform_operand ?(whole = None) ?loc ctx op =
              guard fires; the guard fault raises here. *)
           qualification_unresolved what
       | D_ws_qual chain ->
-          (* C1 multi-qualified WS read (e.g. [N OF A OF G]): the unique
+          (* E1 multi-qualified WS read (e.g. [N OF A OF G]): the unique
              declaration whose ancestors contain the qualifiers. Binds
-             the top's qualified binding (same top rule as the single
-             arm above). Singly-declared names never reach this arm:
-             [resolve_operand_decl] keeps the pre-round-3 resolution
-             for them (D1). *)
-          let top_name, leaf_name =
-            match chain with
-            | top :: _ -> (
-                match List.rev chain with
-                | last :: _ -> (top.name, last.name)
-                | [] -> (field, field))
-            | [] -> (field, field)
-          in
+             the per-declaration storage ([ws_binding_of_chain]). *)
           let term, kind =
-            ( mk_var (Transform_perf.qualified_field_name top_name leaf_name),
+            ( mk_var (ws_binding_of_chain ctx chain),
               (if is_cbl62_exempt ctx field then K_unknown
                else kind_of_mark (classify_chain chain)) )
           in
@@ -10068,12 +10144,12 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
             base2_parent_read ()
         | Some chain -> (
             match (List.hd chain, List.rev chain) with
-            | top, last :: _ -> (
+            | _top, last :: _ -> (
                 let parent_spelling = last.name in
-                if cbl77_single_data_declaration ctx parent_spelling then
-                  (* D1: singly-declared parent — the round-3 identity
-                     read applies only where the parent name is declared
-                     more than once. *)
+                if not (ws_name_is_multi ctx parent_spelling) then
+                  (* D1: singly-declared WS parent keeps the pre-round-3
+                     merge lookup byte-identically (WS multiplicity
+                     decides, matching the TLet bindings). *)
                   base2_parent_read ()
                 else if pattern_reads_scalar_shadow ctx parent_spelling then
                   let term, kind =
@@ -10096,23 +10172,10 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
                       refuse_returned_kind ctx ?loc parent_spelling kind;
                       term
                   | _ ->
-                      if List.length chain = 1 then
-                        (* Top-level parent: no <top>_q_ binding is
-                           emitted for 01 items, so the identity read
-                           above would reference a free variable.
-                           Fall back to the pre-C2 bare path (check +
-                           bare read): unique names read the only
-                           binding, duplicated top-level names keep
-                           the fail-closed CBL-77 (same gap as a
-                           shadowed REDEFINES base — no binding holds
-                           it). *)
-                        checked_term parent_spelling
-                      else
-                        let term =
-                          mk_var
-                            (Transform_perf.qualified_field_name top.name
-                               last.name)
-                        in
+                      (* E1: per-declaration storage covers top-level
+                         duplicates too (FULL_dK bindings), so even a
+                         length-1 chain reads its own parent. *)
+                      let term = mk_var (ws_binding_of_chain ctx chain) in
                         let kind =
                           if is_cbl62_exempt ctx parent_spelling then
                             K_unknown

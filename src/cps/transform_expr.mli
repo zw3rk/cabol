@@ -37,6 +37,18 @@ val is_redefines_field : Transform_context.context -> string -> bool
     declaration carries [name] (case-insensitive, 88s excluded). *)
 val cbl77_single_data_declaration : Transform_context.context -> string -> bool
 
+(** Lane 39 E1: true iff [name] names more than one WS DataDescription
+    (case-insensitive, all depths). LINKAGE lives in field selection,
+    never in these TLets, so only WS multiplicity decides the binding. *)
+val ws_name_is_multi : Transform_context.context -> string -> bool
+
+(** Lane 39 E1: the TLet binding a WS chain read/write uses (D1 for
+    singly-declared names, full path or per-occurrence suffix for
+    multiply-declared names). *)
+val ws_binding_of_chain :
+  Transform_context.context ->
+  Cabol_common.Ast.data_description list -> string
+
 (** DEF-B-03: write path for numeric REDEFINES — splice [value_term]
     into the base field's digits; [None] when the target is not a
     REDEFINES field. *)

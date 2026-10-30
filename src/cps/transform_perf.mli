@@ -20,5 +20,9 @@ val build_var_init_list :
     [_q_] survives and produces a valid identifier. *)
 val qualified_field_name : string -> string -> string
 
+(** Lane 39 E1: full declaration-path binding ([G;A;N] -> [G_q_A_q_N]).
+    For depth-2 items this equals [qualified_field_name]. *)
+val full_qualified_name : string list -> string -> string
+
 (** Efficient field position assignment *)
 val assign_field_positions : data_entry node list -> (string * int) list
