@@ -10,6 +10,9 @@ val bind_primop :
   Cps_ast.var -> Cps_ast.term -> Cps_ast.term
 val mk_var : Cps_ast.var -> Cps_ast.term
 val mk_value : Cps_ast.value -> Cps_ast.term
+(* Lane 38 R6 R1: statement-list lowering. No per-statement boundary:
+   lane-38 checks record during lowering and the final raise is at the
+   end of [Transform.transform_program_unlocked]. *)
 type transform_stmts_fn =
     Transform_context.context ->
     Cabol_common.Ast.statement Cabol_common.Ast.node list ->
@@ -48,6 +51,7 @@ val body_has_exit_perform :
   Cabol_common.Ast.statement Cabol_common.Ast.node list -> bool
 val collect_body_mutations :
   ?condition_values:(string * (string * string) list) list ->
+  ?set_parent:(string -> string) ->
   Cabol_common.Ast.statement Cabol_common.Ast.node list -> String.t list
 val transform_perform_thru :
   Transform_context.context ->

@@ -185,7 +185,7 @@ let hint_data =
    homonym declares the opposite kind (PIC S9); the binder wins. *)
 let t_map_key _ =
   assert_cbl67_refused_at ~label:"c67-map-key" ~needle:"K = 1"
-    ~message:("cannot compare alphanumeric K with numeric literal 1" ^ hint_generic)
+    ~message:("cannot compare K with numeric literal 1" ^ hint_generic)
     (map_program ~contract:"C67-MAP-KEY" ~ws:ws_bytes_homonyms
        ~map_line:"M MAP-OF BYTESTRING TO BYTESTRING" ~key_var:"K"
        ~value_var:"V" ~map_name:"M" "K = 1")
@@ -193,7 +193,7 @@ let t_map_key _ =
 (* Round-5 T3 flip 2: MAP value binder (BYTESTRING) against 1. *)
 let t_map_value _ =
   assert_cbl67_refused_at ~label:"c67-map-value" ~needle:"V = 1"
-    ~message:("cannot compare alphanumeric V with numeric literal 1" ^ hint_generic)
+    ~message:("cannot compare V with numeric literal 1" ^ hint_generic)
     (map_program ~contract:"C67-MAP-VALUE" ~ws:ws_bytes_homonyms
        ~map_line:"M MAP-OF BYTESTRING TO BYTESTRING" ~key_var:"K"
        ~value_var:"V" ~map_name:"M" "V = 1")
@@ -228,7 +228,7 @@ let t_mapint_value_alpha _ =
   assert_cbl67_refused_at ~label:"c67-mapint-value" ~needle:"= \"a\""
     ~needle_offset:4
     ~message:
-      ("cannot compare numeric VI with alphanumeric literal \"a\"" ^ hint_generic)
+      ("cannot compare VI with alphanumeric literal \"a\"" ^ hint_generic)
     (map_program ~contract:"C67-MAPINT" ~ws:ws_int_homonyms
        ~map_line:"MI MAP-OF INTEGER TO INTEGER" ~key_var:"KI"
        ~value_var:"VI" ~map_name:"MI" "VI = \"a\"")
@@ -238,7 +238,7 @@ let t_mapint_key_alpha _ =
   assert_cbl67_refused_at ~label:"c67-mapint-key" ~needle:"= \"a\""
     ~needle_offset:4
     ~message:
-      ("cannot compare numeric KI with alphanumeric literal \"a\"" ^ hint_generic)
+      ("cannot compare KI with alphanumeric literal \"a\"" ^ hint_generic)
     (map_program ~contract:"C67-MAPINT-K" ~ws:ws_int_homonyms
        ~map_line:"MI MAP-OF INTEGER TO INTEGER" ~key_var:"KI"
        ~value_var:"VI" ~map_name:"MI" "KI = \"a\"")
@@ -256,7 +256,7 @@ let t_mapdata_value _ =
 let t_binder_shadows_ws_data _ =
   assert_cbl67_refused_at ~label:"c67-shadow" ~needle:"WS-DATA = 1"
     ~message:
-      ("cannot compare alphanumeric WS-DATA with numeric literal 1" ^ hint_generic)
+      ("cannot compare WS-DATA with numeric literal 1" ^ hint_generic)
     (map_program ~contract:"C67-SHADOW" ~ws:ws_shadow_data_binder
        ~map_line:"M MAP-OF BYTESTRING TO BYTESTRING" ~key_var:"WS-DATA"
        ~value_var:"V" ~map_name:"M" "WS-DATA = 1")
@@ -388,7 +388,7 @@ let t_cli_map _ =
   assert_cli_refused_every_level ~label:"c67-cli-map" ~hook_name:"K"
     ~hook_kind:"Bytes" ~needle:"K = 1"
     ~message:
-      ("cannot compare alphanumeric K with numeric literal 1" ^ hint_generic)
+      ("cannot compare K with numeric literal 1" ^ hint_generic)
     (map_program ~contract:"C67-CLI-MAP" ~ws:ws_bytes_homonyms
        ~map_line:"M MAP-OF BYTESTRING TO BYTESTRING" ~key_var:"K"
        ~value_var:"V" ~map_name:"M" "K = 1")
@@ -413,7 +413,7 @@ let t_cli_mapint _ =
   assert_cli_refused_every_level ~label:"c67-cli-mapint" ~hook_name:"KI"
     ~hook_kind:"Int" ~needle:"= \"a\"" ~needle_offset:4
     ~message:
-      ("cannot compare numeric KI with alphanumeric literal \"a\"" ^ hint_generic)
+      ("cannot compare KI with alphanumeric literal \"a\"" ^ hint_generic)
     (map_program ~contract:"C67-CLI-MI" ~ws:ws_int_homonyms
        ~map_line:"MI MAP-OF INTEGER TO INTEGER" ~key_var:"KI"
        ~value_var:"VI" ~map_name:"MI" "KI = \"a\"")

@@ -67,6 +67,125 @@ type binding_kind =
     OCCURS DYNAMIC), [K_element] for a scalar read, [K_unknown] when
     the binding denotes no declared item. [K_unknown] never refuses. *)
 
+(** CBL-77 (lane 39, user decision 2026-10-30): one denotable DATA
+    DIVISION declaration. [c77_path] runs outermost-first (the
+    top-level group or LINKAGE record first); [c77_parent] is the
+    innermost enclosing item. Collected once per program from the
+    declared sections — before [Linkage_role.explode_field_roots]
+    prepends its synthetic datum/redeemer role records (same storage
+    under a second path, never a second declaration) — so the
+    reference pre-pass and the lowering seam share one candidacy. *)
+type cbl77_decl = {
+  c77_spelling : string;
+  c77_ws : bool;
+  c77_path : string list;
+  c77_parent : string option;
+  c77_cond : bool;
+  c77_loc : Cabol_common.Ast.loc;
+  c77_alias : bool;
+  c77_group_leaf : bool;
+}
+
+(** Case-insensitive DATA DIVISION name equality (DEF-B-10; COBOL
+    names are case-insensitive). *)
+let cbl77_same_ident a b =
+  String.uppercase_ascii a = String.uppercase_ascii b
+
+(** Collect every denotable declaration, in declaration order
+    (WORKING-STORAGE pre-order, then LINKAGE records in order, each
+    record name before its entries pre-order — the same WS-then-
+    LINKAGE order CBL-61 reports). FILLER (any case) is excluded (A2);
+    REDEFINES aliases and group-REDEFINES leaves are ordinary
+    [DataDescription] entries so they are collected like any other
+    item; LINKAGE 01 record names count as data names (a bare record
+    name reads the whole record, [linkage_result_chain]). LEDGER-
+    and WITNESS-STORAGE are excluded: the lowering never reads them,
+    so their declarations can never be denoted. *)
+let cbl77_collect_decls ws_entries linkage_records =
+  (* [under_redef] is true inside a redefining entry: any ancestor
+     carries REDEFINES (the structural form of
+     [desc_is_redefines_alias] without the own clause). *)
+  let rec walk ws under_redef path parent acc entries =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription desc ->
+            let alias = desc.redefines <> None in
+            let acc =
+              if cbl77_same_ident desc.name "FILLER" then acc
+              else
+                {
+                  c77_spelling = desc.name;
+                  c77_ws = ws;
+                  c77_path = path;
+                  c77_parent = parent;
+                  c77_cond = false;
+                  c77_loc = entry.loc;
+                  c77_alias = alias;
+                  c77_group_leaf = under_redef;
+                }
+                :: acc
+            in
+            walk ws
+              (under_redef || alias)
+              (path @ [ desc.name ])
+              (Some desc.name) acc desc.subordinates
+        | ConditionName cn ->
+            {
+              c77_spelling = cn.cn_name;
+              c77_ws = ws;
+              c77_path = path;
+              c77_parent = parent;
+              c77_cond = true;
+              c77_loc = entry.loc;
+              c77_alias = false;
+              c77_group_leaf = under_redef;
+            }
+            :: acc)
+      acc entries
+  in
+  let ws = walk true false [] None [] ws_entries in
+  let all =
+    List.fold_left
+      (fun acc (rname, rloc, entries) ->
+        let acc =
+          if cbl77_same_ident rname "FILLER" then acc
+          else
+            {
+              c77_spelling = rname;
+              c77_ws = false;
+              c77_path = [];
+              c77_parent = None;
+              c77_cond = false;
+              c77_loc = rloc;
+              c77_alias = false;
+              c77_group_leaf = false;
+            }
+            :: acc
+        in
+        walk false false [ rname ] (Some rname) acc entries)
+      ws linkage_records
+  in
+  List.rev all
+
+(** G1 (user decision 2026-10-30 "Restrict WS duplicates"): the
+    01 (or 77) record a WS declaration belongs to — its outermost
+    ancestor, or its own spelling for a top-level 01/77. Two
+    declarations share a record iff these match case-insensitively.
+    Uppercase form. *)
+let cbl77_record_key d =
+  match d.c77_path with
+  | [] -> String.uppercase_ascii d.c77_spelling
+  | top :: _ -> String.uppercase_ascii top
+
+(** The display name of the record [d] belongs to: the declared
+    spelling of its outermost ancestor (the 01/77's own spelling for
+    a top-level item). *)
+let cbl77_record_display d =
+  match d.c77_path with
+  | [] -> d.c77_spelling
+  | top :: _ -> top
+
 (** Transformation context passed through all CPS transforms *)
 type context = {
   vars : (identifier * var) list;
@@ -107,6 +226,12 @@ type context = {
   (** Paragraph names in declaration order — needed for PERFORM THRU *)
   working_storage_entries : data_entry node list;
   (** Raw WORKING-STORAGE data entries — needed for MOVE CORRESPONDING *)
+  cbl77_decls : cbl77_decl list;
+  (** CBL-77 candidacy snapshot: every denotable DATA DIVISION
+      declaration ([cbl77_collect_decls] over the declared sections),
+      taken before [Linkage_role.explode_field_roots] prepends its
+      synthetic role records. The reference pre-pass and the lowering
+      seam consult this — never the exploded records. *)
   select_utxo_names : string list;
   (** Identifiers bound by SELECT ... ASSIGN TO UTXO-REFERENCE.
       Values bound to these names are TxOutRef Data constants —
@@ -238,6 +363,13 @@ type context = {
       refusal looks the written operand's location up here first, by
       physical identity of the innermost statement node, so identical
       locations from different COPY-expansions cannot collide. *)
+  function_call_spans : (operand * loc) list;
+  (** Source spans of FUNCTION-call operands
+      ([program.function_call_spans], filled by the parser). The CBL-74
+      FUNCTION-argument check resolves the offending call's span from
+      this carrier by physical identity of the call operand; a call
+      with no entry (a parser desugar that builds a fresh call, such as
+      word-form MOD) keeps today's behavior. *)
   read_operand_spans : (Cabol_common.Ast.operand * Cabol_common.Ast.loc) list;
   (** Read-operand locations ([program.read_operand_spans], filled by
       the parser): one (operand, span) pair per identifier-carrying
@@ -303,6 +435,20 @@ type context = {
   (** Uppercase names bound more than once in the program (CBL-62
       single-binding rule, user decision 2026-10-27). Computed once per
       program; default []. *)
+  lane38_builtin_dropped : string list;
+  (** Lane 38 R4 X2: uppercase built-in names whose built-in proof is
+      dropped by procedure writes (MOVE, SET, COMPUTE, ...). A built-in
+      name that any statement writes gets the written kind only where
+      X1 would keep it, else Unknown. Computed once per program in
+      [collect_lane37_storage_kinds]; the classifier consults it. *)
+  lane37_written_keys : string list;
+  (** Lane 34 round 8: every storage key targeted by at least one
+      procedure write, from the same write walk the lane-37 fixpoint
+      consumes ([Transform_expr.collect_lane37_storage_kinds] third
+      return). A scalar WS USAGE DATA item whose key is listed holds
+      a written value, so the lane-34 Data fact does not apply (the
+      write analysis, which never proves usage-DATA storage,
+      answers); an unlisted item holds its initial Data term. *)
 }
 
 (** Empty context for initialization *)
@@ -321,6 +467,7 @@ let empty_context =
     redefines = [];
     paragraph_names = [];
     working_storage_entries = [];
+    cbl77_decls = [];
     select_utxo_names = [];
     select_script_names = [];
     local_overrides = [];
@@ -344,6 +491,7 @@ let empty_context =
     cbl57_active = false;
     cbl57_spans = [];
     cbl57_span_stmts = [];
+    function_call_spans = [];
     read_operand_spans = [];
     read_qual_chains = [];
     iteration_binders = [];
@@ -352,6 +500,8 @@ let empty_context =
     lane37_kinds = [];
     pattern_binders = [];
     cbl62_multiply_bound = [];
+    lane38_builtin_dropped = [];
+    lane37_written_keys = [];
   }
 
 (** {2 LINKAGE ScriptContext pieces}

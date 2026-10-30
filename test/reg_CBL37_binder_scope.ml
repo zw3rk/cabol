@@ -210,6 +210,40 @@ let check_agree name ~ws ~linkage ~body ~datum _ =
       | _ -> ())
     [ `O1; `Default ]
 
+(** Lane 39 (CBL-77, user decision 2026-10-30): HEAD refuses the
+    bare duplicate reference with the exact [msg] line (matched past
+    the temporary path), while the pre-39 base compiles as before. *)
+let check_head_cbl77 name ~ws ~linkage ~body ~msg _ =
+  require_base ();
+  let source = prog ~id:"SCOPE" ~ws ~linkage body in
+  let contains needle hay =
+    let n = String.length needle in
+    let h = String.length hay in
+    let rec go i =
+      if i + n > h then false
+      else if String.sub hay i n = needle then true
+      else go (i + 1)
+    in
+    go 0
+  in
+  List.iter
+    (fun level ->
+      let label =
+        Printf.sprintf "%s-%s" name
+          (match level with `O1 -> "o1" | `Default -> "o3")
+      in
+      let brc, _, _ = compile_with base_exe ~label ~source level in
+      let hrc, hout, _ = compile_with head_exe ~label ~source level in
+      assert_equal ~msg:(label ^ ": base compile rc") ~printer:string_of_int
+        0 brc;
+      assert_bool
+        (Printf.sprintf "%s: HEAD compiles, want CBL-77" label)
+        (hrc <> 0);
+      assert_bool
+        (Printf.sprintf "%s: HEAD output lacks %S, got:\n%s" label msg hout)
+        (contains msg hout))
+    [ `O1; `Default ]
+
 (** Assert the exact HEAD eval value at both levels, and the exact
     base outcome (a fault message or a compile error): the binder
     IS observed (decided digits) or both sides fault. *)
@@ -428,16 +462,32 @@ let varying_cases =
           ^ ss "N")
          ~datum:unused_datum_arg
          ~head_value:"(con bytestring #303032" ~base_desc:"Expected bytestring";
-    (* A qualified read inside the loop body is never the counter:
-       K OF G reads the group's own item at both sides. *)
+    (* Lane 39 re-pin: the loop counter itself is a bare duplicate
+       reference (top-level K and G.K) at a write position (A1 lists
+       PERFORM VARYING), so HEAD refuses CBL-77 at the counter — the
+       base compiles the ambiguous counter as before. *)
     "varying-qualified"
-    >:: check_agree "varying-qualified"
+    >:: check_head_cbl77 "varying-qualified"
          ~ws:
            ("       01 K PIC 9(3) VALUE 0.\n       01 M PIC X(3) VALUE \"---\".\n       01 G.\n          05 K PIC X(3) VALUE \"A,B\".\n"
            ^ ws_out)
          ~linkage:""
          ~body:
            ("           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 1\n               MOVE K OF G TO M\n           END-PERFORM.\n"
+          ^ ss "M")
+         ~msg:"16:28: error: [CBL-77] K is ambiguous (K, K OF G); qualify it";
+    (* Lane-39 disambiguated variant: the counter is a single-decl
+       name, so the original purpose holds — a qualified read inside
+       the loop body is never the counter: K OF G reads the group's
+       own item at both sides. *)
+    "varying-qualified-ctr"
+    >:: check_agree "varying-qualified-ctr"
+         ~ws:
+           ("       01 CTR PIC 9(3) VALUE 0.\n       01 K PIC 9(3) VALUE 0.\n       01 M PIC X(3) VALUE \"---\".\n       01 G.\n          05 K PIC X(3) VALUE \"A,B\".\n"
+           ^ ws_out)
+         ~linkage:""
+         ~body:
+           ("           PERFORM VARYING CTR FROM 1 BY 1 UNTIL CTR > 1\n               MOVE K OF G TO M\n           END-PERFORM.\n"
           ^ ss "M")
          ~datum:unused_datum_arg;
   ]

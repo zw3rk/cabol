@@ -194,6 +194,55 @@ let assert_cbl61_refused_at ~needle ~name ~ws_marker ~lk_marker source =
     actual_message
     ~msg:(Printf.sprintf "%s: error message" needle)
 
+(* Lane 39: lower [source] and return the first CBL-77 refusal. A
+   bare WS/LINKAGE duplicate reference refuses CBL-77 (decision A4)
+   before the CBL-61 program-level check. *)
+let lower_cbl77_refusal ~needle source =
+  let program = parse_source ~filename:(needle ^ ".cabal") source in
+  (match validate_source ~filename:(needle ^ ".cabal") source with
+  | Cabol_validation.Validator.Valid -> ()
+  | Cabol_validation.Validator.Invalid errors ->
+      assert_failure
+        (Printf.sprintf "%s: expected clean validation before lowering, got: %s"
+           needle
+           (String.concat "; "
+              (List.map Cabol_validation.Validator.format_validation_error
+                 errors))));
+  match
+    (try
+       let _ = Cabol_cps.Transform.transform_program program in
+       None
+     with Cabol_cps.Transform_error.Error
+            (Cabol_cps.Transform_error.AmbiguousName (loc, message)) ->
+       Some (loc, message)
+          | Cabol_cps.Transform_error.Error err ->
+            assert_failure
+              (Printf.sprintf "%s: expected CBL-77 refusal, got: %s" needle
+                 (Cabol_cps.Transform_error.to_string err)))
+  with
+  | None ->
+      assert_failure
+        (Printf.sprintf "%s: expected CBL-77 refusal, the program lowered" needle)
+  | Some refusal -> refusal
+
+(* Lane 39: the program must be refused with CBL-77 naming the
+   reference ([ref_marker], ending at the referenced name). A bare
+   WS/LINKAGE duplicate reference precedes the CBL-61 check. *)
+let assert_cbl77_refused_at ~needle ~ref_marker ~message source =
+  let ref_idx =
+    index_after source 0 ref_marker + String.length ref_marker - 1
+  in
+  let expected_line, expected_col = line_col_of source ref_idx in
+  let (loc, actual_message) = lower_cbl77_refusal ~needle source in
+  assert_equal ~printer:string_of_int expected_line
+    loc.Cabol_common.Ast.line_start
+    ~msg:(Printf.sprintf "%s: error line" needle);
+  assert_equal ~printer:string_of_int expected_col
+    loc.Cabol_common.Ast.col_start
+    ~msg:(Printf.sprintf "%s: error column" needle);
+  assert_equal message actual_message
+    ~msg:(Printf.sprintf "%s: error message" needle)
+
 (* Lower [source] through the real pipeline and return the first
    CBL-57 refusal: validation must be clean first (the refusal lives
    in the transform now, and validation runs first in every
@@ -380,9 +429,14 @@ let assert_compiles_as_base source_name =
    refused at the later (LINKAGE) declaration — before any CBL-57
    refusal of that name. The r2/r3 "compiles as at base" expectation is
    superseded by the user decision; the fixtures stay verbatim. *)
+(* Lane 39: the VARYING counter N is a declared write to a
+   WS/LINKAGE duplicate — CBL-77 (decision A4) precedes CBL-61. The
+   unreferenced-clash CBL-61 coverage lives on in the sibling cells
+   and the order61 twins. *)
 let t_false_shadow _ =
-  assert_cbl61_refused_at ~needle:"false_shadow" ~name:"N" ~ws_marker:"01 N"
-    ~lk_marker:"15 N" (read_fixture "false_shadow.cabal")
+  assert_cbl77_refused_at ~needle:"false_shadow" ~ref_marker:"VARYING N"
+    ~message:"N is ambiguous (N, N OF INPUT-DATA); qualify it"
+    (read_fixture "false_shadow.cabal")
 
 (* false_corresponding declares N twice in WORKING-STORAGE (the
    SRC-GROUP and DST-GROUP subordinates): finding R5-1 groups the two
@@ -453,15 +507,49 @@ let t_false_corresponding _ =
    with a default compile alongside). *)
 let t_corresponding_no_match _ = assert_compiles_as_base "corresponding_no_match"
 
+(* Lane 39: the INSPECT tally N is a declared read of a WS/LINKAGE
+   duplicate — CBL-77 precedes CBL-61. *)
 let t_inspect_ws_shadow _ =
-  assert_cbl61_refused_at ~needle:"inspect_ws_shadow" ~name:"N"
-    ~ws_marker:"01 N" ~lk_marker:"15 N"
+  assert_cbl77_refused_at ~needle:"inspect_ws_shadow"
+    ~ref_marker:"TALLYING N"
+    ~message:"N is ambiguous (N, N OF INPUT-DATA); qualify it"
     (read_fixture "inspect_ws_shadow.cabal")
 
+(* Lane 39: the INSPECT subject S is a declared read of a WS/LINKAGE
+   duplicate — CBL-77 precedes CBL-61. *)
 let t_inspect_replace_ws_shadow _ =
-  assert_cbl61_refused_at ~needle:"inspect_replace_ws_shadow" ~name:"S"
-    ~ws_marker:"01 S" ~lk_marker:"15 S"
+  assert_cbl77_refused_at ~needle:"inspect_replace_ws_shadow"
+    ~ref_marker:"INSPECT S"
+    ~message:"S is ambiguous (S, S OF INPUT-DATA); qualify it"
     (read_fixture "inspect_replace_ws_shadow.cabal")
+
+(* Lane 39 round 3 (C4 twins): the grammar has no qualified form
+   for a PERFORM VARYING counter or an INSPECT subject/tally (all
+   three fail to parse when qualified), so a duplicate-named item in
+   those positions is always CBL-77. The twin keeps the same
+   WS/LINKAGE declaration clash with an ACCEPT body — no bare
+   duplicate reference remains, so CBL-77 stays silent and the
+   unchanged program-level CBL-61 check reports the clash, the old
+   round-2 expectation (same pattern as the cbl62-ruleorder61-q
+   twin). *)
+let accept_body source =
+  let m = index_after source 0 "MAIN.\n" + String.length "MAIN.\n" in
+  String.sub source 0 m ^ "    ACCEPT.\nEND CONTRACT PROBE.\n"
+
+let t_false_shadow_noref _ =
+  assert_cbl61_refused_at ~needle:"false_shadow_noref" ~name:"N"
+    ~ws_marker:"01 N" ~lk_marker:"15 N"
+    (accept_body (read_fixture "false_shadow.cabal"))
+
+let t_inspect_ws_shadow_noref _ =
+  assert_cbl61_refused_at ~needle:"inspect_ws_shadow_noref" ~name:"N"
+    ~ws_marker:"01 N" ~lk_marker:"15 N"
+    (accept_body (read_fixture "inspect_ws_shadow.cabal"))
+
+let t_inspect_replace_ws_shadow_noref _ =
+  assert_cbl61_refused_at ~needle:"inspect_replace_ws_shadow_noref"
+    ~name:"S" ~ws_marker:"01 S" ~lk_marker:"15 S"
+    (accept_body (read_fixture "inspect_replace_ws_shadow.cabal"))
 
 let t_search_local _ = assert_compiles_as_base "search_local"
 
@@ -570,6 +658,11 @@ let suite =
     "inspect_ws_shadow refused as CBL-61" >:: t_inspect_ws_shadow;
     "inspect_replace_ws_shadow refused as CBL-61"
     >:: t_inspect_replace_ws_shadow;
+    "false_shadow without reference keeps CBL-61" >:: t_false_shadow_noref;
+    "inspect_ws_shadow without reference keeps CBL-61"
+    >:: t_inspect_ws_shadow_noref;
+    "inspect_replace_ws_shadow without reference keeps CBL-61"
+    >:: t_inspect_replace_ws_shadow_noref;
     "search_local compiles as at base" >:: t_search_local;
     "search_local_write refused as CBL-61" >:: t_search_local_write;
     "map_local compiles as at base" >:: t_map_local;

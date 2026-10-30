@@ -449,7 +449,9 @@ hint: compare with 5, or use a PIC X item
 ```
 
 instead. The diagnostic is located at the comparison's offending
-operand span. A condition name is an implicit comparison of its parent
+operand span. Such comparisons used to compile and reject at run
+time. Comparisons of two numerics and of two alphanumerics still
+compile. A condition name is an implicit comparison of its parent
 with its `VALUE`, refused the same way at every condition position
 (`IF`, `PERFORM UNTIL`, `EVALUATE WHEN`, `NOT`/`AND`/`OR`):
 
@@ -468,7 +470,53 @@ hint: use 88 MATCHED VALUE "1", or a PIC 9 parent
 
 instead, located at the condition-name reference. Such comparisons used
 to compile and reject at run time. Comparisons of two numerics and of
-two alphanumerics still compile.
+two alphanumerics still compile. `Bool` and UTXO
+references are definite kinds of their own: a `Bool` compared with a
+number, or a UTXO reference compared with a non-UTXO value, is
+refused at every comparison position —
+
+```cobol
+           IF FUNCTION EQUALS-BYTES("a", "a") = 1
+```
+
+fails with
+
+```
+prog.cabol:15:15: error: [CBL-67] cannot compare Bool FUNCTION EQUALS-BYTES("a", "a") with numeric 1
+hint: write IF FUNCTION EQUALS-BYTES("a", "a")
+```
+
+and
+
+```cobol
+       01 WS-N PIC 9(4).
+           IF WS-N > TRUE
+```
+
+fails with
+
+```
+prog.cabol:15:22: error: [CBL-67] cannot compare numeric WS-N (PIC 9(4)) with Bool TRUE
+hint: compare two numbers or two Bools
+```
+
+and
+
+```cobol
+           IF CURRENT-SPENDING-UTXO = 1
+```
+
+fails with
+
+```
+prog.cabol:15:15: error: [CBL-67] cannot compare a UTXO reference CURRENT-SPENDING-UTXO with numeric 1
+hint: compare two UTXO references or two non-UTXO values
+```
+
+instead. Operands denoting run-time `Data` (LINKAGE/DATA items,
+table elements) stay lenient, and `Bool` `FUNCTION`s compared with
+`TRUE`/`FALSE` as today, condition names, `UTXO = UTXO` and
+`numeric = numeric` still compile.
 
 A proven Data operand compares with neither side either: a `MAP-OF ...
 TO DATA` iteration binder, a `SELECT`-bound name (every `SELECT` form
@@ -488,8 +536,9 @@ prog.cabol:14:15: error: [CBL-67] cannot compare Data item WS-DATA with numeric 
 hint: compare a PIC 9 or PIC X item, or use FUNCTION EQUALS-DATA
 ```
 
-Data compared with Data still compiles. Under `COMPILER-TARGET.
-MIDNIGHT-ZKIR-V1` the rule does not apply. Register entry: CBL-67 in
+Data compared with Data still compiles. Under
+`COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
+apply. Register entry: CBL-67 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## MOVE literals must match the PIC width (CBL-68)
@@ -519,6 +568,82 @@ checked. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
 apply. Register entry: CBL-68 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## Ambiguous data names are refused (CBL-77)
+
+On the Cardano target, a bare (unqualified) reference to a data name
+with more than one `DATA DIVISION` declaration it could denote is a
+compile error at the reference — at every read and write position
+(conditions, `MOVE` source/destination, arithmetic, `FUNCTION`
+arguments, `STRING`/`UNSTRING`, `SET`, `SEARCH`, `PERFORM VARYING`,
+`CALL USING`, `GOBACK RETURNING`, `LENGTH OF`, subscripts, 88
+condition names declared under two parents, `REDEFINES` aliases
+sharing a name with another item, group-`REDEFINES` leaves, `WS` vs
+`LINKAGE` duplicates):
+
+```cobol
+       01 H.
+       05 N PIC X(3) VALUE "ABC".
+       01 G.
+       05 N PIC S9(3) VALUE -5.
+           IF N = 5 ...
+```
+
+fails with, for example
+
+```
+prog.cabol:14:15: error: [CBL-77] N is ambiguous (N OF H, N OF G); qualify it
+```
+
+instead of compiling `equalsByteString (con integer -5)` (the value
+of `G.N`, the operator of `H.N`), which faults every transaction
+with `Type mismatch: Expected bytestring constant`. The candidates
+are listed in declaration order, each as the shortest
+`OF`-qualification that names exactly that candidate; uniqueness is
+judged with the name class's own equality, so data-name candidates
+that differ only by case still render qualified (`N OF G, n OF H`,
+because data names resolve case-insensitively), while 88 candidates
+keep case-sensitive uniqueness like their resolution. A qualified
+reference still matching more than one declaration (e.g. `N OF G`
+where `G` holds two `N` at different depths) is refused the same
+way. A qualified reference matching exactly one declaration
+compiles, and everything on that reference — the value read, the
+comparison/arithmetic operator dispatch, the later diagnostic
+checks — reads that same declaration. A data name may be declared
+more than once in `WORKING-STORAGE` only in different `01` (or
+`77`) records, and only for plain items. Declaring it twice inside
+one `01` record is a compile error at the second declaration (also
+`CBL-77`, before every reference check):
+
+```cobol
+       01 G.
+       05 A.
+       10 N PIC 9.
+       05 B.
+       10 N PIC 9.
+```
+
+fails with, for example
+
+```
+prog.cabol:9:15: error: [CBL-77] N is declared twice in record G (N OF A, N OF B); rename one
+```
+
+The same holds when a duplicated `WORKING-STORAGE` name is a
+`REDEFINES` alias or a group-`REDEFINES` leaf (the other declaration
+may be anywhere in `WORKING-STORAGE`), e.g. `N is a REDEFINES item
+and is also declared as N OF H; rename one`. By contrast `01 G`
+and `01 H` each holding a plain `N` stays allowed: `IF N OF G = 5`
+compiles and reads `G.N`, while bare `N` is still `CBL-77`.
+`LINKAGE` duplicates are not restricted. Not ambiguous: a name declared
+once; a reference bound to a non-`DATA` local that shadows `WS`
+names (loop binders, `SELECT`-bound names, `SCRIPT-PARAMETERS`,
+function value parameters); built-in names with exactly one `WS`
+homonym; `FILLER`; paragraph and section names. CBL-77 comes before
+every other check on the same reference. Under
+`COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not apply.
+Register entry: CBL-77 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 `LENGTH OF` a `PIC X` scalar is its run-time byte length
 (`lengthOfByteString` of the value it holds now): with
 `01 WS-NAME PIC X(5) VALUE "ABCDE".`,
@@ -536,6 +661,81 @@ prog.cabol:16:30: error: [CBL-71] LENGTH OF a group item is not defined in CABOL
 ```
 
 Register entries: CBL-69, CBL-70, CBL-71, CBL-72, CBL-73, CBL-76 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## FUNCTION argument kinds (CBL-74)
+
+On the Cardano target, every `FUNCTION` with typed (bytestring,
+integer, Boolean) parameters checks each argument position, in both
+directions — a `PIC 9` item where a bytestring is expected, a `PIC X`
+item where an integer is expected:
+
+```cobol
+       01 WS-N PIC 9(4).
+           MOVE FUNCTION LENGTH-BYTESTRING(WS-N) TO WS-N.
+```
+
+fails with, for example
+
+```
+prog.cabol:15:44: error: [CBL-74] LENGTH-BYTESTRING expects a bytestring; WS-N is numeric (PIC 9(4))
+```
+
+instead. The diagnostic is located at the offending argument's own
+span (the `WS-N` argument above starts at column 44, not the call at
+column 17) and names the argument with its picture. Such calls used
+to compile and reject at run time. A `CBL-74` refusal is reported after
+all other compile errors: when the program has any other compile error, that
+error is reported first, and the `CBL-74` error appears after it is
+fixed. Only definite mismatches refuse: LINKAGE/DATA
+items decoded at run time, table elements, undeclared names and
+`Data`/unknown-kind call results keep today's behavior, as do
+`KData`, `KIntLit`, `G1`/`G2` and Miller positions. A named `PIC X`
+item where a bytestring is expected still compiles, as does a named
+`PIC 9` item where an integer is expected. Under
+`COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not apply.
+Register entry: CBL-74 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## Arithmetic operands must be numbers (CBL-75)
+
+On the Cardano target, every arithmetic position — `COMPUTE`,
+`ADD`, `SUBTRACT`, `MULTIPLY` and `DIVIDE` (the `*`/`/` operators),
+nested expressions — checks each direct operand at every
+optimization level:
+
+```cobol
+           COMPUTE WS-N = FUNCTION APPEND-BYTESTRING("a", "b") + 1.
+```
+
+fails with, for example
+
+```
+prog.cabol:15:27: error: [CBL-75] arithmetic operand is a bytestring (FUNCTION APPEND-BYTESTRING result); COMPUTE needs numbers
+```
+
+and
+
+```cobol
+           COMPUTE WS-N = TRUE + 1.
+```
+
+fails with
+
+```
+prog.cabol:15:27: error: [CBL-75] arithmetic operand is a Bool (TRUE); COMPUTE needs numbers
+```
+
+instead. The diagnostic is located at the operand's own span and
+names the enclosing statement. Such additions used to compile and
+reject at run time (`-O0` faults; `-O3` accepts only because the dead
+store is removed). A `CBL-75` refusal is reported after all other
+compile errors: when the program has any other compile error, that
+error is reported first, and the `CBL-75` error appears after it is
+fixed. Numerics, LINKAGE/DATA items decoded at run time,
+table elements, unknown names and numeric `FUNCTION` results keep
+today's behavior. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule
+does not apply. Register entry: CBL-75 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Subcommands

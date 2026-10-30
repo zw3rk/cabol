@@ -51,6 +51,44 @@ type binding_kind =
     OCCURS DYNAMIC), [K_element] for a scalar read, [K_unknown] when
     the binding denotes no declared item. [K_unknown] never refuses. *)
 
+(** CBL-77 (lane 39, user decision 2026-10-30): one denotable DATA
+    DIVISION declaration. [c77_path] runs outermost-first (the
+    top-level group or LINKAGE record first); [c77_parent] is the
+    innermost enclosing item. *)
+type cbl77_decl = {
+  c77_spelling : string;
+  c77_ws : bool;
+  c77_path : string list;
+  c77_parent : string option;
+  c77_cond : bool;
+  c77_loc : Cabol_common.Ast.loc;
+  (** The declaration entry's span (same convention as CBL-61). G1
+      (user decision 2026-10-30 "Restrict WS duplicates") reports the
+      declaration rule at the second declaration's span. *)
+  c77_alias : bool;
+  (** True when the item carries its own REDEFINES clause. *)
+  c77_group_leaf : bool;
+  (** True when the item sits strictly under a redefining entry (an
+      ancestor carries REDEFINES). Together with [c77_alias] this is
+      the structural form of [desc_is_redefines_alias]. *)
+}
+
+(** G1 (user decision 2026-10-30 "Restrict WS duplicates"): the 01
+    (or 77) record a WS declaration belongs to, uppercase (its own
+    spelling for a top-level 01/77). *)
+val cbl77_record_key : cbl77_decl -> string
+
+(** The display spelling of the record a declaration belongs to. *)
+val cbl77_record_display : cbl77_decl -> string
+
+(** Collect every denotable declaration, in declaration order
+    (WORKING-STORAGE pre-order, then LINKAGE records in order).
+    FILLER is excluded; LEDGER- and WITNESS-STORAGE are excluded. *)
+val cbl77_collect_decls :
+  Cabol_common.Ast.data_entry Cabol_common.Ast.node list ->
+  (string * Cabol_common.Ast.loc * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
+  cbl77_decl list
+
 type context = {
   vars : (Cabol_common.Ast.identifier * Cps_ast.var) list;
   linkage_fields : (string * (Cabol_common.Ast.identifier * int) list) list;
@@ -78,6 +116,9 @@ type context = {
   paragraph_names : string list;
   working_storage_entries :
     Cabol_common.Ast.data_entry Cabol_common.Ast.node list;
+  cbl77_decls : cbl77_decl list;
+      (** CBL-77 candidacy snapshot: every denotable DATA DIVISION
+          declaration, taken before the linkage role explosion. *)
   select_utxo_names : string list;
   select_script_names : string list;
   local_overrides :
@@ -119,6 +160,9 @@ type context = {
   cbl57_span_stmts : Cabol_common.Ast.write_span_stmts;
       (** Written-operand locations by statement node
           ([program.write_span_stmts], filled by the parser). *)
+  function_call_spans : (Cabol_common.Ast.operand * Cabol_common.Ast.loc) list;
+      (** Source spans of FUNCTION-call operands
+          ([program.function_call_spans], filled by the parser). *)
   read_operand_spans : (Cabol_common.Ast.operand * Cabol_common.Ast.loc) list;
       (** Read-operand locations ([program.read_operand_spans], filled
           by the parser). See the [.ml] comment. *)
@@ -160,6 +204,13 @@ type context = {
           once per program by [Transform.transform_program_unlocked];
           default [] so hand-built contexts keep their previous
           behaviour. *)
+  lane38_builtin_dropped : string list;
+      (** Lane 38 R4 X2: uppercase built-in names whose built-in proof is
+          dropped by procedure writes. See the [.ml] comment. *)
+  lane37_written_keys : string list;
+      (** Lane 34 round 8: every storage key targeted by at least one
+          procedure write, from the same write walk the lane-37
+          fixpoint consumes. See the [.ml] comment. *)
 }
 val empty_context : context
 val lookup_var :

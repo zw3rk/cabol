@@ -33,12 +33,28 @@ val generate_numeric_extraction :
 (** True when the identifier is registered as a REDEFINES of a base. *)
 val is_redefines_field : Transform_context.context -> string -> bool
 
+(** CBL-77/A3: the picture of the declaration the shared resolution
+    finds for [op] — the ONE picture every operator/kind dispatch on
+    a name reads. *)
+val cbl77_dispatch_pic :
+  Transform_context.context ->
+  Cabol_common.Ast.operand -> Cabol_common.Ast.picture_string option
+
+(** D1 (lane 39 round 4): true when exactly one denotable DATA DIVISION
+    declaration carries [name] (case-insensitive, 88s excluded). *)
+val cbl77_single_data_declaration : Transform_context.context -> string -> bool
+
 (** DEF-B-03: write path for numeric REDEFINES — splice [value_term]
     into the base field's digits; [None] when the target is not a
     REDEFINES field. *)
 val redefines_splice_write :
   Transform_context.context ->
   string -> Cps_ast.term -> Cps_ast.term option
+
+(** G3.3: the TLet name a [SetCondition id] write targets (bare
+    merge-key binding for singly-declared parents, qualified top
+    binding otherwise) — the loop accumulator threads this. *)
+val set_condition_write_name : Transform_context.context -> string -> string
 
 (** CBL-57 (user decision 2026-10-24): ONE RESOLUTION for write
     targets, shared by every write-lowering site.
@@ -83,6 +99,15 @@ val check_write_target :
 val check_plain_write_target :
   Transform_context.context -> target:int -> string -> unit
 
+(** For a qualified write destination: refuse when the qualifiers
+    resolve to LINKAGE storage (CBL-57, like a bare LINKAGE write),
+    before the transform's unimplemented-qualified-write Unsupported
+    (which stays for WORKING-STORAGE qualified writes). No-op when
+    CBL-57 is inactive. *)
+val check_qualified_write_target :
+  Transform_context.context ->
+  target:int -> string -> string list -> unit
+
 (** The SET lowering writes the 88 condition's parent flag; refuse with
     the SET message form when that parent classifies as LINKAGE
     storage. No-op when CBL-57 is inactive. *)
@@ -107,6 +132,33 @@ val refuse_linkage_write_at :
   Transform_context.context ->
   target:int -> written:string -> linkage:string -> unit
 
+(** H2/H4: ONE shared MOVE CORRESPONDING group lookup + leaf pairing
+    for the lowering, the proof collector and every other
+    CORRESPONDING consumer. *)
+type corr_group =
+  | Corr_ws of string * Cabol_common.Ast.data_entry Cabol_common.Ast.node list
+  | Corr_linkage of Cabol_common.Ast.data_entry Cabol_common.Ast.node list
+
+val corr_find_group :
+  Transform_context.context -> string -> corr_group option
+
+val corr_group_subs :
+  corr_group -> Cabol_common.Ast.data_entry Cabol_common.Ast.node list
+
+val corr_group_top : corr_group -> string option
+
+val corr_leaf_paths :
+  Cabol_common.Ast.data_entry Cabol_common.Ast.node list ->
+  (string * string list) list
+
+val corr_match_pairs :
+  (string * string list) list ->
+  (string * string list) list ->
+  ((string * string list) * (string * string list)) list
+
+val corr_storage_binding :
+  string option -> string -> string -> string
+
 (** CBL-61 (user decision 2026-10-25): refuse a data name declared in
     both WORKING-STORAGE and LINKAGE, reported at the later
     declaration and naming both. Runs on declarations, before
@@ -127,16 +179,56 @@ val check_cbl76_numeric_values :
   Cabol_common.Ast.data_division Cabol_common.Ast.node ->
   unit
 
+(** CBL-77 (user decision 2026-10-30, "Refuse ambiguous names"):
+    refuse a bare data-name reference with more than one DATA
+    DIVISION declaration it could denote, or a qualified reference
+    still matching more than one declaration, located at the
+    reference. No-op when CBL-57 is inactive (non-Cardano target). *)
+val check_cbl77_bare :
+  Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc ->
+  string ->
+  unit
+
+(** CBL-77 for a whole operand (bare, qualified, array, FUNCTION
+    arguments — the FUNCTION name itself is never a data
+    reference). *)
+val check_cbl77_operand :
+  Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc ->
+  Cabol_common.Ast.operand ->
+  unit
+
+(** CBL-77 for an 88 condition-name reference ([cond] with its parent
+    [var_name], empty for a bare reference). *)
+val check_cbl77_cond :
+  Transform_context.context ->
+  ?loc:Cabol_common.Ast.loc ->
+  string ->
+  string ->
+  unit
+
+(** CBL-77 reference pre-pass: walk every PROCEDURE DIVISION
+    statement in source order with lowering binder scopes, refusing
+    the first ambiguous reference. Runs before the CBL-61
+    declaration check, so an ambiguous reference reports CBL-77,
+    never CBL-61. No-op when CBL-57 is inactive. *)
+val check_cbl77_program :
+  Transform_context.context -> Cabol_common.Ast.program -> unit
+
 (** Lane 37 round 7 (controller decision 1): the write-path
     greatest fixpoint over [paragraphs] and [entry_sentences]
     (flow-insensitive). Returns storage key to proven
-    representation proofs. Pure: reads declarations from
+    representation proofs plus X2 built-in dropped names (uppercase)
+    plus every targeted storage key (lane 34 round 8: written keys
+    for the WS-USAGE-DATA gate). Pure: reads declarations from
     [context], writes nothing. *)
 val collect_lane37_storage_kinds :
   Transform_context.context ->
   Cabol_common.Ast.paragraph Cabol_common.Ast.node list ->
   Cabol_common.Ast.sentence list list ->
-  (string * [ `Int | `Bytes | `Bool | `List ] list) list
+  (string * [ `Int | `Bytes | `Bool | `List ] list) list * string list
+  * string list
 
 val find_pic :
   Transform_context.context ->
@@ -300,6 +392,13 @@ val lane37_source_needs_unwrap :
     [Transform.transform_program]; stderr only, never the term. *)
 val lane37_debug_emit_prepass : Transform_context.context -> unit
 
+(** Lane 38 R6 R2: the read site a [operand_runtime_kind] answer is
+    for. Comparison and arithmetic reads of CURRENT-POLICY-ID and the
+    minting payload symbols ignore statement writes in the lowering
+    ([`Bytes]); every other read ([`Other], the default) sees the
+    write (the shared write-aware answer). *)
+type operand_read_site = [ `Compare | `Arith | `Other ]
+
 (** Lane 37 round 8 (controller decision 2), round 9 (controller
     decision 2): ONE entry point to the run-time classifier for
     lanes 36/38 (and lane 37 itself). Built on the shared
@@ -368,11 +467,20 @@ val lane37_debug_emit_prepass : Transform_context.context -> unit
     Target-independent (a representation truth, not a refusal);
     callers keep their own target gating. See the implementation
     for the [CABOL_DEBUG_OPERAND_KIND] debug hook, which prints
-    the answer resolved in the real lowering context. *)
+    the answer resolved in the real lowering context. [`Utxo]
+    (lane 38): the Spending ScriptInfo UTXO reference
+    (CURRENT-SPENDING-UTXO), read exactly where the lowering binds
+    it. [`Data] (lane 34 round 6): a MAP-OF DATA iteration binder,
+    a SELECT-bound name, or a scalar WS USAGE DATA item no procedure
+    write targets (an unwritten item holds its initial Data term).
+    Every existing consumer keeps its outcome: equality tests
+    against [`Int] are unaffected, and lane 36's checks never see
+    it (the txoutref pre-leg) or stay silent on it. *)
 val operand_runtime_kind :
+  ?site:operand_read_site ->
   Transform_context.context ->
   Cabol_common.Ast.operand ->
-  [ `Int | `Bytes | `Bool | `List | `Data | `Unknown ]
+  [ `Int | `Bytes | `Bool | `List | `Data | `Utxo | `Unknown ]
 
 (** Lane 37 round 4: true iff the description's bound value is a
     UPLC integer (mirror of [Transform_perf.scalar_default]). *)
@@ -396,6 +504,14 @@ type table_mark = string * int option
     classifies them again. *)
 val binding_kind_of :
   Transform_context.context -> string -> Transform_context.binding_kind
+
+(** H3: the CBL-62 kind of the 88's OWN WS parent chain (by identity)
+    — the twin of [binding_kind_of]'s [R_ws] arm for an explicitly
+    supplied chain. *)
+val set_condition_parent_kind :
+  Transform_context.context ->
+  Cabol_common.Ast.data_description list ->
+  Transform_context.binding_kind
 
 (** The kind of a LINKAGE resolution — the same resolution the read
     uses (exploded roots classify as tables). *)
@@ -503,6 +619,7 @@ val find_datum_description :
    * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
   string -> Cabol_common.Ast.data_description option
 val transform_identifier :
+  ?skip_cbl77:bool ->
   Transform_context.context ->
   Cabol_common.Ast.identifier ->
   Cps_ast.term * Transform_context.binding_kind
@@ -546,7 +663,23 @@ val lift_operand_to_data :
   ?whole:whole_reason option ->
   Transform_context.context ->
   Cabol_common.Ast.operand -> Cps_ast.term
+
+(** Lane 38 (user decision 2026-10-27): refuse an arithmetic operand
+    with a definite non-numeric kind at its own span. [statement]
+    names the enclosing statement (COMPUTE, ADD, SUBTRACT) for the
+    diagnostic. [site] is the site of the read the lowering performs
+    on this path (required, no default): direct-operand reads through
+    [transform_operand] pass [`Other] (they see the written value);
+    reads that unwrap by name as Data pass [`Arith]. No-op when CBL-57
+    is inactive. *)
+val check_cbl75_arith_operand :
+  Transform_context.context ->
+  statement:string ->
+  site:operand_read_site ->
+  loc:Cabol_common.Ast.loc -> Cabol_common.Ast.operand -> unit
+
 val transform_arith_expr :
+  ?statement:string ->
   Transform_context.context ->
   Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
   Cps_ast.term
