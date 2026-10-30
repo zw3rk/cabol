@@ -941,6 +941,54 @@ let ws_qualified_multi_chain ctx field records =
   | last :: _ -> Some last
   | [] -> None
 
+(** D1 (lane 39 round 4): pre-round-3 WORKING-STORAGE single-qualifier
+    gate and chain, kept verbatim for singly-declared names (whose
+    term, kind and proof key must equal the pre-round-3 ones). A
+    top-level group [record] with a direct subordinate [field]: only
+    then does the read bind [record_q_field]; otherwise it falls back
+    to the bare identifier (and so does classification). Copied from
+    the pre-round-3 [ws_qualifier_gate]/[ws_qualified_chain]; the C1
+    rule above replaces them for multiply-declared names only. *)
+let ws_qualifier_gate_base2 ctx record field =
+  List.exists
+    (fun (entry : data_entry node) ->
+      match entry.node with
+      | DataDescription d when same_ident d.name record ->
+          List.exists
+            (fun (sub : data_entry node) ->
+              match sub.node with
+              | DataDescription s -> same_ident s.name field
+              | ConditionName _ -> false)
+            d.subordinates
+      | _ -> false)
+    ctx.working_storage_entries
+
+let ws_qualified_chain_base2 ctx record field =
+  if not (ws_qualifier_gate_base2 ctx record field) then None
+  else
+    let rec scan_top acc = function
+      | [] -> acc
+      | entry :: rest -> (
+          match entry.node with
+          | DataDescription desc when same_ident desc.name record ->
+              scan_top (scan_sub acc desc.subordinates [ desc ]) rest
+          | _ -> scan_top acc rest)
+    and scan_sub acc entries ancestors =
+      List.fold_left
+        (fun acc entry ->
+          match entry.node with
+          | DataDescription desc ->
+              let acc =
+                if same_ident desc.name field then
+                  Some (List.rev (desc :: ancestors))
+                else acc
+              in
+              scan_sub acc desc.subordinates (desc :: ancestors)
+          | ConditionName _ -> acc)
+        acc entries
+    in
+    scan_top None ctx.working_storage_entries
+
 (** Entries of the LINKAGE record named [record_name]. *)
 let linkage_entries_of_record ctx record_name =
   List.find_map
@@ -1180,6 +1228,31 @@ type operand_decl =
 let resolve_operand_decl ctx op =
   match op with
   | Cabol_common.Ast.OpIdentifier id -> D_bare (resolve_bare_decl ctx id)
+  | Cabol_common.Ast.OpQualified (field, record)
+    when cbl77_single_data_declaration ctx field -> (
+      (* D1 (lane 39 round 4): a singly-declared name keeps the
+         pre-round-3 resolution verbatim — gate, chain, LINKAGE
+         faults and bare fallback — so its term, kind and proof key
+         equal the pre-round-3 ones. The C1 rule below applies only
+         where the name is declared more than once. *)
+      match
+        Field_resolver.resolve_qualified_field ctx.linkage_records
+          ctx.linkage_param_names field [ record ]
+      with
+      | Some result -> D_linkage_qual result
+      | None -> (
+          match ws_qualified_chain_base2 ctx record field with
+          | Some chain -> D_ws_qual chain
+          | None ->
+              if
+                Field_resolver.base_record_exists ctx.linkage_records
+                  ctx.linkage_param_names record
+              then D_fault_field_not_found (field ^ " OF " ^ record)
+              else if
+                Field_resolver.linkage_name_exists ctx.linkage_records
+                  ctx.linkage_param_names record
+              then D_fault_unresolved (field ^ " OF " ^ record)
+              else D_bare (resolve_bare_decl ctx field)))
   | Cabol_common.Ast.OpQualified (field, record) -> (
       match
         Field_resolver.resolve_qualified_field ctx.linkage_records
@@ -1199,6 +1272,30 @@ let resolve_operand_decl ctx op =
                   ctx.linkage_param_names record
               then D_fault_unresolved (field ^ " OF " ^ record)
               else D_bare (resolve_bare_decl ctx field)))
+  | Cabol_common.Ast.OpQualifiedMulti (field, records)
+    when cbl77_single_data_declaration ctx field -> (
+      (* D1 (lane 39 round 4): a singly-declared name keeps the
+         pre-round-3 resolution verbatim (LINKAGE attempt, faults,
+         bare fallback — multi-qualification never produced a
+         qualified chain), so its term, kind and proof key equal the
+         pre-round-3 ones. *)
+      match
+        Field_resolver.resolve_qualified_field ctx.linkage_records
+          ctx.linkage_param_names field records
+      with
+      | Some result -> D_linkage_qual result
+      | None ->
+          if
+            List.exists
+              (Field_resolver.linkage_name_exists ctx.linkage_records
+                 ctx.linkage_param_names)
+              records
+            && Field_resolver.linkage_name_exists ctx.linkage_records
+                 ctx.linkage_param_names field
+          then
+            D_fault_unresolved
+              (field ^ " OF " ^ String.concat " OF " records)
+          else D_bare (resolve_bare_decl ctx field))
   | Cabol_common.Ast.OpQualifiedMulti (field, records) -> (
       match
         Field_resolver.resolve_qualified_field ctx.linkage_records
@@ -4054,19 +4151,7 @@ let lane37_key_of_decl ctx op decl =
         | None -> None)
   in
   match decl with
-  | D_bare (R_ws chain) -> chain_key None chain
-  | D_ws_qual chain -> (
-      match ws_chain_last chain with
-      | Some last when cbl77_single_data_declaration ctx last.name ->
-          (* D1 (lane 39 round 4): a singly-declared item keeps the
-             pre-round-3 (top-qualified) proof key, byte-identically —
-             [f8951625c]'s bare-style key applies only where the name
-             is declared more than once. *)
-          (match (nearest_occurs_desc chain, chain) with
-          | Some t, _ -> Some (lane37_key_of_desc ctx None t)
-          | None, top :: _ -> Some (ws_key (Some top.name) last)
-          | None, [] -> None)
-      | _ -> chain_key None chain)
+  | D_bare (R_ws chain) | D_ws_qual chain -> chain_key None chain
   | D_bare (R_redefines info) ->
       Some (lane37_alias_key ctx info.Redefines_types.base_field)
   | D_bare (R_override _) -> (
@@ -5998,26 +6083,17 @@ let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
           (* F1: lane 29's exemption case answers Unknown. *)
           if lane37_exempt_occurs_read ctx op decl then `Unknown
           else chain_kind None chain
-      | D_ws_qual chain -> (
-          match ws_chain_last chain with
-          | Some last when cbl77_single_data_declaration ctx last.name ->
-              (* D1 (lane 39 round 4): a singly-declared item keeps the
-                 pre-round-3 (top-qualified) kind, byte-identically —
-                 [f8951625c]'s bare-style kind applies only where the
-                 name is declared more than once. *)
-              if lane37_exempt_occurs_read ctx op decl then `Unknown
-              else (
-                match chain with
-                | top :: _ -> chain_kind (Some top.name) chain
-                | [] -> `Unknown)
-          | _ ->
-              (* F1: lane 29's exemption case answers Unknown. The proof
-                 key is the bare-style (immediate-parent) key, exactly as
-                 for D_bare R_ws — the write-side fixpoint records proofs
-                 under that key, so a qualified read of the same
-                 declaration looks up the same key at any depth. *)
-              if lane37_exempt_occurs_read ctx op decl then `Unknown
-              else chain_kind None chain)
+      | D_ws_qual chain ->
+          (* F1: lane 29's exemption case answers Unknown. The proof
+             key is the bare-style (immediate-parent) key, exactly as
+             for D_bare R_ws — the write-side fixpoint records proofs
+             under that key, so a qualified read of the same
+             declaration looks up the same key at any depth.
+             Singly-declared names keep the pre-round-3 resolution in
+             [resolve_operand_decl] (D1), so this arm only sees
+             multiply-declared names. *)
+          if lane37_exempt_occurs_read ctx op decl then `Unknown
+          else chain_kind None chain
       | D_bare (R_redefines info) -> (
           (* J1: the hook judges the lowering's own alias record
              ([lowered_alias_synth_desc]), never a name scan — the
@@ -7979,20 +8055,16 @@ and transform_operand ?(whole = None) ?loc ctx op =
              a single matching item, which all round-3 cells satisfy;
              the top-multiple narrowing edge needs middle bindings and
              is reported as a gap). The kind comes from the same chain
-             the read binds (B4).
-             D1 (lane 39 round 4): a singly-declared item keeps the
-             pre-round-3 term (the authored qualifier binding),
-             byte-identically — the top binding applies only where the
-             name is declared more than once. *)
+             the read binds (B4). Singly-declared names never reach
+             this arm with a differing chain: [resolve_operand_decl]
+             keeps the pre-round-3 resolution for them (D1). *)
           let top_name, leaf_name =
-            if cbl77_single_data_declaration ctx field then (record, field)
-            else
-              match chain with
-              | top :: _ -> (
-                  match List.rev chain with
-                  | last :: _ -> (top.name, last.name)
-                  | [] -> (record, field))
-              | [] -> (record, field)
+            match chain with
+            | top :: _ -> (
+                match List.rev chain with
+                | last :: _ -> (top.name, last.name)
+                | [] -> (record, field))
+            | [] -> (record, field)
           in
           let term, kind =
             ( mk_var (Transform_perf.qualified_field_name top_name leaf_name),
@@ -8045,36 +8117,28 @@ and transform_operand ?(whole = None) ?loc ctx op =
              guard fires; the guard fault raises here. *)
           qualification_unresolved what
       | D_ws_qual chain ->
-          if cbl77_single_data_declaration ctx field then (
-            (* D1 (lane 39 round 4): a singly-declared item keeps the
-               pre-round-3 bare fallback, byte-identically — the C1
-               top binding applies only where the name is declared
-               more than once. *)
-            let term, kind = transform_identifier ctx field in
-            (if whole = None then
-              refuse_returned_kind ctx ?loc field kind);
-            term)
-          else (
-            (* C1 multi-qualified WS read (e.g. [N OF A OF G]): the unique
-               declaration whose ancestors contain the qualifiers. Binds
-               the top's qualified binding (same top rule as the single
-               arm above). *)
-            let top_name, leaf_name =
-              match chain with
-              | top :: _ -> (
-                  match List.rev chain with
-                  | last :: _ -> (top.name, last.name)
-                  | [] -> (field, field))
-              | [] -> (field, field)
-            in
-            let term, kind =
-              ( mk_var (Transform_perf.qualified_field_name top_name leaf_name),
-                (if is_cbl62_exempt ctx field then K_unknown
-                 else kind_of_mark (classify_chain chain)) )
-            in
-            (if whole = None then
-              refuse_returned_kind ctx ?loc field kind);
-            term)
+          (* C1 multi-qualified WS read (e.g. [N OF A OF G]): the unique
+             declaration whose ancestors contain the qualifiers. Binds
+             the top's qualified binding (same top rule as the single
+             arm above). Singly-declared names never reach this arm:
+             [resolve_operand_decl] keeps the pre-round-3 resolution
+             for them (D1). *)
+          let top_name, leaf_name =
+            match chain with
+            | top :: _ -> (
+                match List.rev chain with
+                | last :: _ -> (top.name, last.name)
+                | [] -> (field, field))
+            | [] -> (field, field)
+          in
+          let term, kind =
+            ( mk_var (Transform_perf.qualified_field_name top_name leaf_name),
+              (if is_cbl62_exempt ctx field then K_unknown
+               else kind_of_mark (classify_chain chain)) )
+          in
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field kind);
+          term
       | D_fault_field_not_found _ | D_bare _ ->
           (* CBL-62: the read below falls back to the bare identifier
              for a non-matching multi-qualification, so the term
