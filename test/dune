@@ -531,6 +531,22 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; Lane 39: dedicated CBL-77 evidence suite. Refusal cells run
+; in-process; accept/qualified cells shell to CABOL_REVIEW_CLI and
+; pluc; the base vector needs CABOL_MATRIX_BASE (read-only base exe).
+; Without it the base-compare check reports SKIPPED, never a pass.
+(test
+ (name reg_CBL77_ambiguous_names)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_CBL77_ambiguous_names)
+ (deps ../src/cabol.exe)
+ (package cabol)
+ (action
+  (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
 ; CBL-62 step 5: generated operand matrix. Every statement form in
 ; src/parser/parser.mly that takes an identifier operand, crossed with
 ; every table shape; unsubscripted refuses at the slot, subscripted

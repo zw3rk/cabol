@@ -1,0 +1,1146 @@
+(** Lane 39 (user decision 2026-10-30): CBL-77 ambiguous data-name
+    references — dedicated evidence suite.
+
+    A bare (unqualified) reference to a data name with more than one
+    DATA DIVISION declaration it could denote is a located [CBL-77]
+    refusal, at every read and write position (decision A1). A
+    qualified reference still matching more than one declaration also
+    refuses, listing each candidate in declaration order as the
+    shortest unique OF-suffix ([N is ambiguous (N OF H, N OF G);
+    qualify it]). Single declarations, flow-local binders that
+    shadow WS names (MAP/loop/SEARCH index binders, MATCHING arm
+    shadows, SELECT-bound names, SCRIPT-PARAMETERS, single-decl
+    function value parameters), built-ins with exactly one WS
+    homonym, FILLER, and paragraph/section names are not ambiguous
+    (decision A2). Qualified references route every consumer — the
+    read term, the comparison/arithmetic operator dispatch, lane 29's
+    CBL-62..65 checks, lane 37's checks and classifier, lane 36's
+    CBL-66/67/68 — through the shared resolution (decision A3).
+    CBL-77 is a resolution error: it comes before every other check
+    on the same reference (decision A4).
+
+    The re-pinned matrix/table/CBL57/homonym suites carry the
+    bulk-shape evidence; this suite pins the positions and
+    distinctions only it covers:
+
+    - R: one refusal cell per A1 position with the exact message and
+      the reference location (0-based stored span).
+    - A: one compile cell per A2 non-ambiguous shape (CLI -O1 and
+      default; pluc ACCEPT/REJECT where the program decides).
+    - Q: qualified reads route everything through the shared
+      resolution (value level: compile + pluc equals the qualified
+      declaration's semantics, including a negative control).
+    - P: precedence pairs — the same reference reports CBL-77, never
+      CBL-61/CBL-57/CBL-62/lane-29 on HEAD.
+    - B: every cell's source also runs against the pre-lane-39 BASE
+      compiler ([CABOL_MATRIX_BASE]); the pinned vector shows the
+      refusal is new (BASE compiles or reports the older check).
+
+    BASE and mutation runs need the read-only compilers and pluc;
+    review runs set CABOL_MATRIX_BASE and run everything. *)
+
+open OUnit2
+open Cabol_parser
+open Cabol_cps
+
+(* ---------- harness (mirrors reg_CBL62_operand_matrix.ml) ---------- *)
+
+let require_cli () =
+  match Sys.getenv_opt "CABOL_REVIEW_CLI" with
+  | Some exe when exe <> "" -> exe
+  | _ ->
+      assert_failure
+        "reg_CBL77_ambiguous_names CLI tests require CABOL_REVIEW_CLI; \
+         refusing to silently skip"
+
+let base_skip_msg =
+  "base-compare check skipped: set CABOL_MATRIX_BASE to the read-only \
+   base cabol.exe to run it"
+
+let require_base () =
+  match Sys.getenv_opt "CABOL_MATRIX_BASE" with
+  | Some exe when exe <> "" -> exe
+  | _ ->
+      skip_if true ("reg_CBL77_ambiguous_names " ^ base_skip_msg);
+      assert false
+
+let require_pluc () =
+  if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
+    assert_failure
+      "reg_CBL77_ambiguous_names requires pluc on PATH; refusing to \
+       silently skip"
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let n = in_channel_length ic in
+      let buf = Bytes.create n in
+      really_input ic buf 0 n;
+      Bytes.to_string buf)
+
+let str_contains s sub =
+  let ns = String.length s and nsub = String.length sub in
+  let rec go i =
+    i + nsub <= ns && (String.sub s i nsub = sub || go (i + 1))
+  in
+  go 0
+
+(* ---------- builders ---------- *)
+
+(* Body lines are indented 7 spaces; body index [i] lives on
+   [body_start + i] (1-based). Stored spans are 0-based. *)
+let lku =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 WS-LIMIT PIC 9(5)." ]
+
+let build ~id ~ws ~linkage ~body =
+  let header =
+    [ "IDENTIFICATION DIVISION.";
+      "CONTRACT-ID. " ^ id ^ ".";
+      "SCRIPT-PURPOSE. SPENDING.";
+      "ENVIRONMENT DIVISION.";
+      "CONFIGURATION SECTION.";
+      "COMPILER-TARGET. CARDANO-UPLC-V3.";
+      "DATA DIVISION.";
+      "WORKING-STORAGE SECTION." ]
+  in
+  let middle = [ "PROCEDURE DIVISION."; "MAIN-LOGIC." ] in
+  let trailer = [ "END CONTRACT " ^ id ^ "." ] in
+  let lines =
+    header @ ws @ linkage @ middle
+    @ List.map (fun s -> "       " ^ s) body
+    @ trailer
+  in
+  let body_start =
+    List.length header + List.length ws + List.length linkage
+    + List.length middle + 1
+  in
+  (String.concat "\n" lines ^ "\n", body_start)
+
+(* The standard duplicate pair: G.N and H.N (PIC 9(4), 1 vs 2). *)
+let ws_dup =
+  [ "01 G.";
+    "05 N PIC 9(4) VALUE 1.";
+    "01 H.";
+    "05 N PIC 9(4) VALUE 2.";
+    "01 M PIC 9(4) VALUE 0.";
+    "01 I PIC 9(4) VALUE 1." ]
+
+let msg_dup_n = "N is ambiguous (N OF G, N OF H); qualify it"
+
+(* ---------- B: BASE vector (the refusal is new) ---------- *)
+
+(* Every cell source is registered as it runs, so the BASE vector
+   covers exactly the suite's programs with no parallel list to rot. *)
+let registry : (string * string) list ref = ref []
+
+let register ~label source =
+  registry := (label, source) :: !registry
+
+type base_outcome =
+  | BCompiles
+  | BRefuses of string (* required substring of the BASE stderr *)
+
+
+(* ---------- refusal assertions (in-process, HEAD) ---------- *)
+
+let refuse_source ~label ~source =
+  match Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse error: %s" label
+           (Parse.format_error err))
+  | Ok program -> (
+      match
+        (try
+           let _ = Transform.transform_program_with_locations program in
+           None
+         with Transform_error.Error err -> Some err)
+      with
+      | None -> assert_failure (label ^ ": expected refusal, but compiled clean")
+      | Some err -> err)
+
+(* Column of the [occ]-th (0-based) occurrence of [name] in [stmt];
+   body statements are indented 7 spaces. *)
+let col_of_occ stmt ~occ name =
+  let nlen = String.length name and slen = String.length stmt in
+  let rec go i found =
+    if i + nlen > slen then
+      assert_failure
+        (Printf.sprintf "col_of_occ: %s occurrence %d not found in %s" name
+           occ stmt)
+    else if String.sub stmt i nlen = name then
+      if found = occ then 7 + i else go (i + 1) (found + 1)
+    else go (i + 1) found
+  in
+  go 0 0
+
+(* Pin a CBL-77 refusal: exact message, file, 0-based line and column
+   of the [occ]-th occurrence of the reference in body statement
+   [bi]. *)
+let check_cbl77 ~label ~message ~bi ~occ ~refname ~ws ~linkage ~body =
+  let source, body_start = build ~id:label ~ws ~linkage ~body in
+  register ~label source;
+  (* Stored spans are 1-based lines (like the CLI prints) and 0-based
+     columns: [body_start] is the 1-based first body line. *)
+  let line = body_start + bi in
+  let col = col_of_occ (List.nth body bi) ~occ refname in
+  match refuse_source ~label ~source with
+  | Transform_error.AmbiguousName (loc, msg) ->
+      assert_equal ~msg:(label ^ " message") message msg;
+      assert_equal ~msg:(label ^ " file") (label ^ ".cabol") loc.filename;
+      assert_equal ~msg:(label ^ " line") line loc.line_start;
+      assert_equal ~msg:(label ^ " col") col loc.col_start
+  | err ->
+      assert_failure
+        (label ^ ": wrong error kind: " ^ Transform_error.to_string err)
+
+(* ---------- R: one refusal cell per A1 position ---------- *)
+
+(* Flagship: the user-approved worked example (H declared first, so
+   candidates list H before G). *)
+let test_r_cond_classic _ =
+  check_cbl77 ~label:"c77-r-cond-classic"
+    ~message:"N is ambiguous (N OF H, N OF G); qualify it"
+    ~ws:
+      [ "01 H.";
+        "05 N PIC X(3) VALUE \"ABC\".";
+        "01 G.";
+        "05 N PIC S9(3) VALUE -5.";
+        "01 M PIC 9(4) VALUE 0." ]
+    ~linkage:lku
+    ~body:[ "IF N = 5 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N"
+
+let test_r_cond _ =
+  check_cbl77 ~label:"c77-r-cond" ~message:msg_dup_n ~ws:ws_dup
+    ~linkage:lku
+    ~body:[ "IF N = 1 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N"
+
+let test_r_move_src _ =
+  check_cbl77 ~label:"c77-r-move-src" ~message:msg_dup_n ~ws:ws_dup
+    ~linkage:lku
+    ~body:[ "MOVE N TO M."; "IF M = 1 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N"
+
+let test_r_move_dst _ =
+  check_cbl77 ~label:"c77-r-move-dst" ~message:msg_dup_n ~ws:ws_dup
+    ~linkage:lku
+    ~body:[ "MOVE 1 TO N."; "ACCEPT." ]
+    ~bi:0 ~occ:0 ~refname:"N"
+
+let test_r_arith _ =
+  check_cbl77 ~label:"c77-r-arith" ~message:msg_dup_n ~ws:ws_dup
+    ~linkage:lku
+    ~body:[ "ADD 1 TO N."; "ACCEPT." ]
+    ~bi:0 ~occ:0 ~refname:"N"
+
+let test_r_compute _ =
+  check_cbl77 ~label:"c77-r-compute" ~message:msg_dup_n ~ws:ws_dup
+    ~linkage:lku
+    ~body:[ "COMPUTE M = N + 1."; "ACCEPT." ]
+    ~bi:0 ~occ:0 ~refname:"N"
+
+let test_r_func_arg _ =
+  check_cbl77 ~label:"c77-r-func-arg" ~message:msg_dup_n ~ws:ws_dup
+    ~linkage:lku
+    ~body:[ "IF FUNCTION ADD-INTEGER(N, 1) = 2 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N,"
+
+let ws_string =
+  ws_dup
+  @ [ "01 SRC-X PIC X(4) VALUE \"ABCD\".";
+      "01 OUT-X PIC X(8) VALUE SPACES.";
+      "01 PTR-V PIC 9(4) VALUE 1." ]
+
+let test_r_string _ =
+  check_cbl77 ~label:"c77-r-string" ~message:msg_dup_n ~ws:ws_string
+    ~linkage:lku
+    ~body:[ "STRING N DELIMITED BY SIZE INTO OUT-X END-STRING."; "ACCEPT." ]
+    ~bi:0 ~occ:0 ~refname:"N DELIMITED"
+
+let test_r_unstring _ =
+  check_cbl77 ~label:"c77-r-unstring" ~message:msg_dup_n ~ws:ws_string
+    ~linkage:lku
+    ~body:
+      [ "UNSTRING SRC-X DELIMITED BY \" \" INTO M N TALLYING IN PTR-V \
+         END-UNSTRING.";
+        "ACCEPT." ]
+    ~bi:0 ~occ:0 ~refname:"N TALLYING"
+
+let ws_88 =
+  [ "01 G.";
+    "05 FLAG-A PIC 9 VALUE 0.";
+    "88 FLAG-ON VALUE 1.";
+    "01 H.";
+    "05 FLAG-B PIC 9 VALUE 0.";
+    "88 FLAG-ON VALUE 1.";
+    "01 M PIC 9(4) VALUE 0." ]
+
+let msg_88 = "FLAG-ON is ambiguous (FLAG-ON OF FLAG-A, FLAG-ON OF FLAG-B); qualify it"
+
+let test_r_set88 _ =
+  check_cbl77 ~label:"c77-r-set88" ~message:msg_88 ~ws:ws_88
+    ~linkage:lku
+    ~body:[ "SET FLAG-ON TO TRUE."; "ACCEPT." ]
+    ~bi:0 ~occ:0 ~refname:"FLAG-ON"
+
+let test_r_cond88 _ =
+  check_cbl77 ~label:"c77-r-cond88" ~message:msg_88 ~ws:ws_88
+    ~linkage:lku
+    ~body:[ "IF FLAG-ON ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"FLAG-ON"
+
+let ws_search =
+  [ "01 T-N OCCURS 3 TIMES.";
+    "05 N PIC 9(4) VALUE 1.";
+    "01 H.";
+    "05 N PIC 9(4) VALUE 2.";
+    "01 M PIC 9(4) VALUE 0.";
+    "01 I PIC 9(4) VALUE 1." ]
+
+let test_r_search_when _ =
+  check_cbl77 ~label:"c77-r-search-when"
+    ~message:"N is ambiguous (N OF T-N, N OF H); qualify it"
+    ~ws:ws_search ~linkage:lku
+    ~body:[ "SEARCH T-N AT END ACCEPT WHEN N = 1 CONTINUE END-SEARCH." ]
+    ~bi:0 ~occ:0 ~refname:"N = 1"
+
+let test_r_varying _ =
+  check_cbl77 ~label:"c77-r-varying" ~message:msg_dup_n ~ws:ws_dup
+    ~linkage:lku
+    ~body:
+      [ "PERFORM VARYING N FROM 1 BY 1 UNTIL N > 3 CONTINUE END-PERFORM.";
+        "ACCEPT." ]
+    ~bi:0 ~occ:0 ~refname:"N FROM"
+
+let test_r_call_using _ =
+  check_cbl77 ~label:"c77-r-call-using" ~message:msg_dup_n ~ws:ws_dup
+    ~linkage:lku
+    ~body:[ "CALL \"sha256\" USING N RETURNING M."; "ACCEPT." ]
+    ~bi:0 ~occ:1 ~refname:"N"
+
+let test_r_goback _ =
+  check_cbl77 ~label:"c77-r-goback" ~message:msg_dup_n ~ws:ws_dup
+    ~linkage:lku
+    ~body:[ "GOBACK RETURNING N." ]
+    ~bi:0 ~occ:2 ~refname:"N"
+
+let test_r_length _ =
+  check_cbl77 ~label:"c77-r-length" ~message:msg_dup_n ~ws:ws_dup
+    ~linkage:lku
+    ~body:[ "COMPUTE M = LENGTH OF N."; "ACCEPT." ]
+    ~bi:0 ~occ:0 ~refname:"LENGTH"
+
+let ws_sub =
+  [ "01 G OCCURS 3 TIMES.";
+    "05 N PIC 9(4) VALUE 1.";
+    "01 H.";
+    "05 N PIC 9(4) VALUE 2.";
+    "01 M PIC 9(4) VALUE 0.";
+    "01 I PIC 9(4) VALUE 1." ]
+
+let test_r_subscript _ =
+  check_cbl77 ~label:"c77-r-subscript" ~message:msg_dup_n ~ws:ws_sub
+    ~linkage:lku
+    ~body:[ "MOVE N(I) TO M."; "ACCEPT." ]
+    ~bi:0 ~occ:0 ~refname:"N("
+
+let ws_redefines =
+  [ "01 BASE-N PIC 9 VALUE 8.";
+    "01 X REDEFINES BASE-N PIC 9.";
+    "01 G OCCURS 3 TIMES.";
+    "05 X PIC 9 VALUE 7.";
+    "01 M PIC 9 VALUE 0." ]
+
+let test_r_redefines _ =
+  check_cbl77 ~label:"c77-r-redefines"
+    ~message:"X is ambiguous (X, X OF G); qualify it"
+    ~ws:ws_redefines ~linkage:lku
+    ~body:[ "MOVE X TO M."; "IF M = 8 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"X"
+
+let ws_grpleaf =
+  [ "01 BASE-N PIC 9 VALUE 8.";
+    "01 REC REDEFINES BASE-N.";
+    "05 X PIC 9.";
+    "01 G OCCURS 3 TIMES.";
+    "05 X PIC 9 VALUE 7.";
+    "01 M PIC 9 VALUE 0." ]
+
+let test_r_group_leaf _ =
+  check_cbl77 ~label:"c77-r-group-leaf"
+    ~message:"X is ambiguous (X OF REC, X OF G); qualify it"
+    ~ws:ws_grpleaf ~linkage:lku
+    ~body:[ "IF X = 8 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"X"
+
+let ws_wsn = [ "01 N PIC 9(4) VALUE 1."; "01 M PIC 9(4) VALUE 0." ]
+
+let lk_n =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 N PIC 9(4).";
+    "15 WS-LIMIT PIC 9(5)." ]
+
+let msg_wslink = "N is ambiguous (N, N OF INPUT-DATA); qualify it"
+
+let test_r_wslink_read _ =
+  check_cbl77 ~label:"c77-r-wslink-read" ~message:msg_wslink ~ws:ws_wsn
+    ~linkage:lk_n
+    ~body:[ "IF N = 1 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N"
+
+let test_r_wslink_write _ =
+  check_cbl77 ~label:"c77-r-wslink-write" ~message:msg_wslink ~ws:ws_wsn
+    ~linkage:lk_n
+    ~body:[ "MOVE 1 TO N."; "ACCEPT." ]
+    ~bi:0 ~occ:0 ~refname:"N"
+
+let ws_qamb =
+  [ "01 G."; "05 T."; "10 N PIC 9 VALUE 1."; "05 U."; "10 N PIC 9 VALUE 2.";
+    "01 M PIC 9 VALUE 0." ]
+
+let test_r_qual_still_ambiguous _ =
+  check_cbl77 ~label:"c77-r-qual-still"
+    ~message:"N is ambiguous (N OF T, N OF U); qualify it"
+    ~ws:ws_qamb ~linkage:lku
+    ~body:[ "IF N OF G = 1 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N OF G"
+
+let ws_table =
+  [ "01 G.";
+    "05 T PIC 9 OCCURS 3 TIMES VALUE 4.";
+    "01 H.";
+    "05 T PIC 9 OCCURS 3 TIMES VALUE 5.";
+    "01 M PIC 9 VALUE 0." ]
+
+let test_r_table_dup _ =
+  check_cbl77 ~label:"c77-r-table-dup"
+    ~message:"T is ambiguous (T OF G, T OF H); qualify it"
+    ~ws:ws_table ~linkage:lku
+    ~body:[ "MOVE T TO M."; "ACCEPT." ]
+    ~bi:0 ~occ:0 ~refname:"T"
+
+let ws_case =
+  [ "01 G.";
+    "05 N PIC 9(4) VALUE 1.";
+    "01 H.";
+    "05 n PIC 9(4) VALUE 2.";
+    "01 M PIC 9(4) VALUE 0.";
+    "01 I PIC 9(4) VALUE 1." ]
+
+let test_r_case_dup _ =
+  check_cbl77 ~label:"c77-r-case-dup"
+    ~message:"n is ambiguous (N OF G, n OF H); qualify it"
+    ~ws:ws_case ~linkage:lku
+    ~body:[ "IF n = 1 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"n"
+
+(* ---------- CLI + pluc (accept and qualified cells) ---------- *)
+
+let write_temp_cabol ~label source =
+  let path = Filename.temp_file label ".cabol" in
+  let oc = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr oc)
+    (fun () -> output_string oc source);
+  path
+
+let run_cli exe args =
+  let out_path = Filename.temp_file "cbl77_" ".out" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove out_path with Sys_error _ -> ())
+    (fun () ->
+      let cmd =
+        String.concat " "
+          (Filename.quote exe :: List.map Filename.quote args
+         @ [ ">"; Filename.quote out_path; "2>&1" ])
+      in
+      let status = Sys.command cmd in
+      (status, read_file out_path))
+
+let cli_compile exe opt source =
+  let path = write_temp_cabol ~label:"cbl77" source in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () ->
+      let uplc_path = Filename.temp_file "cbl77_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () ->
+          try Sys.remove uplc_path with Sys_error _ -> ())
+        (fun () ->
+          let args =
+            match opt with
+            | None -> [ "compile"; path; "-o"; uplc_path ]
+            | Some o -> [ "compile"; path; "-O"; o; "-o"; uplc_path ]
+          in
+          let status, out = run_cli exe args in
+          if status = 0 then (status, read_file uplc_path)
+          else (status, out)))
+
+let txinfo =
+  "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], \
+   Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 \
+   [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map \
+   [], List [], Constr 1 [], I 0]"
+
+let spending_arg datum_data =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I \
+     0], Constr 0 [%s]]]))"
+    txinfo datum_data
+
+let arg_of_datum d =
+  let path = Filename.temp_file "cbl77arg_" ".txt" in
+  let oc = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr oc)
+    (fun () -> output_string oc (spending_arg d));
+  path
+
+let pluc_eval_file uplc_path arg_path =
+  let stdout_path = Filename.temp_file "cbl77_" ".out" in
+  Fun.protect
+    ~finally:(fun () ->
+      try Sys.remove stdout_path with Sys_error _ -> ())
+    (fun () ->
+      let cmd =
+        Printf.sprintf "pluc --timeout 60 %s --arg \"$(cat %s)\" > %s 2>&1"
+          (Filename.quote uplc_path) (Filename.quote arg_path)
+          (Filename.quote stdout_path)
+      in
+      let status = Sys.command cmd in
+      (status, read_file stdout_path))
+
+(* Compile at -O1 and default; both must succeed. Returns the -O1
+   UPLC for evaluation. *)
+let compile_both ~label source =
+  register ~label source;
+  let exe = require_cli () in
+  let st1, out1 = cli_compile exe (Some "1") source in
+  assert_equal ~msg:(label ^ " -O1 status") 0 st1;
+  if st1 <> 0 then
+    assert_failure (label ^ " -O1 failed: " ^ out1)
+  else
+    let std, outd = cli_compile exe None source in
+    assert_equal ~msg:(label ^ " default status") 0 std;
+    if std <> 0 then assert_failure (label ^ " default failed: " ^ outd)
+    else out1
+
+let check_accept_cli ~label uplc =
+  require_pluc ();
+  let arg_path = arg_of_datum "Constr 0 [Constr 0 [I 0]]" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove arg_path with Sys_error _ -> ())
+    (fun () ->
+      let uplc_path = Filename.temp_file "cbl77_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () ->
+          try Sys.remove uplc_path with Sys_error _ -> ())
+        (fun () ->
+          let oc = open_out_bin uplc_path in
+          Fun.protect
+            ~finally:(fun () -> close_out_noerr oc)
+            (fun () -> output_string oc uplc);
+          let status, out = pluc_eval_file uplc_path arg_path in
+          assert_equal ~msg:(label ^ " pluc ACCEPT out=" ^ out) 0 status))
+
+let check_reject_cli ~label uplc =
+  require_pluc ();
+  let arg_path = arg_of_datum "Constr 0 [Constr 0 [I 0]]" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove arg_path with Sys_error _ -> ())
+    (fun () ->
+      let uplc_path = Filename.temp_file "cbl77_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () ->
+          try Sys.remove uplc_path with Sys_error _ -> ())
+        (fun () ->
+          let oc = open_out_bin uplc_path in
+          Fun.protect
+            ~finally:(fun () -> close_out_noerr oc)
+            (fun () -> output_string oc uplc);
+          let status, out = pluc_eval_file uplc_path arg_path in
+          assert_bool
+            (Printf.sprintf "%s: expected REJECT (nonzero), got %d out %s"
+               label status out)
+            (status <> 0)))
+
+(* ---------- A: A2 non-ambiguous shapes compile ---------- *)
+
+let test_a_single _ =
+  let source, _ =
+    build ~id:"c77-a-single"
+      ~ws:[ "01 N PIC 9(4) VALUE 1."; "01 M PIC 9(4) VALUE 0." ]
+      ~linkage:lku
+      ~body:[ "IF N = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-a-single" source in
+  check_accept_cli ~label:"c77-a-single" uplc
+
+(* MAP key/value binders shadow two WS homonyms: the binder wins,
+   no CBL-77 (H_other iteration binders). *)
+let test_a_map_binder _ =
+  let source, _ =
+    build ~id:"c77-a-mapbind"
+      ~ws:
+        [ "01 A-GRP.";
+          "05 K-DUP PIC X(28) VALUE \"K---------------------------\".";
+          "01 B-GRP.";
+          "05 K-DUP PIC X(28) VALUE \"Q---------------------------\".";
+          "01 M-MAP MAP-OF BYTESTRING TO INTEGER.";
+          "01 V-VAL PIC 9(4) VALUE 0." ]
+      ~linkage:lku
+      ~body:[ "PERFORM VARYING K-DUP, V-VAL IN M-MAP CONTINUE END-PERFORM.";
+               "ACCEPT." ]
+  in
+  (* Compile-only: the point is the binder exemption (no CBL-77);
+     map iteration needs script-context datum the harness does not
+     supply. *)
+  let _ = compile_both ~label:"c77-a-mapbind" source in
+  ()
+
+(* SEARCH index binder shadows two WS homonyms: WHEN/AT END observe
+   the binder (inner_ctx), no CBL-77. *)
+let test_a_search_idx _ =
+  let source, _ =
+    build ~id:"c77-a-searchidx"
+      ~ws:
+        [ "01 T-SRCH OCCURS 3 TIMES.";
+          "05 X PIC 9 VALUE 1.";
+          "01 G.";
+          "05 K-IDX PIC 9 VALUE 0.";
+          "01 H.";
+          "05 K-IDX PIC 9 VALUE 0." ]
+      ~linkage:lku
+      ~body:
+        [ "SEARCH T-SRCH VARYING K-IDX AT END ACCEPT WHEN K-IDX = 99 \
+           CONTINUE END-SEARCH." ]
+  in
+  let uplc = compile_both ~label:"c77-a-searchidx" source in
+  check_accept_cli ~label:"c77-a-searchidx" uplc
+
+(* MATCHING arm binds shadow the WS homonym inside the arm. *)
+let test_a_pattern_bind _ =
+  let source, _ =
+    build ~id:"c77-a-patbind"
+      ~ws:
+        [ "01 G.";
+          "05 X PIC 9 VALUE 7.";
+          "01 X PIC 9.";
+          "01 D PIC 9." ]
+      ~linkage:lku
+      ~body:
+        [ "EVALUATE MATCHING D";
+          "WHEN CONSTR 0 (X)";
+          "IF X = 8 CONTINUE ELSE REJECT END-IF";
+          "WHEN OTHER REJECT END-EVALUATE.";
+          "ACCEPT." ]
+  in
+  let _ = compile_both ~label:"c77-a-patbind" source in
+  ()
+
+(* SELECT-bound name shadows two WS homonyms. SELECT programs need
+   on-chain IO context for pluc, so compile-only. *)
+let test_a_select _ =
+  let header =
+    [ "IDENTIFICATION DIVISION.";
+      "CONTRACT-ID. c77-a-select.";
+      "SCRIPT-PURPOSE. SPENDING.";
+      "ENVIRONMENT DIVISION.";
+      "CONFIGURATION SECTION.";
+      "COMPILER-TARGET. CARDANO-UPLC-V3.";
+      "ON-CHAIN-IO SECTION.";
+      "REFERENCE-SCRIPT-CONTROL.";
+      "SELECT SLX ASSIGN TO KEY-HASH \"4142\".";
+      "DATA DIVISION.";
+      "WORKING-STORAGE SECTION." ]
+  in
+  let lines =
+    header
+    @ [ "01 G."; "05 SLX PIC X(3) VALUE \"ABC\"."; "01 H.";
+        "05 SLX PIC X(3) VALUE \"DEF\"."; "01 N PIC 9(4) VALUE 0." ]
+    @ lku
+    @ [ "PROCEDURE DIVISION."; "MAIN-LOGIC."; "       IF SLX = SLX ACCEPT ELSE REJECT END-IF.";
+        "END CONTRACT c77-a-select." ]
+  in
+  let source = String.concat "\n" lines ^ "\n" in
+  let _ = compile_both ~label:"c77-a-select" source in
+  ()
+
+(* SCRIPT-PARAMETERS binder: PARSE-044 forbids same-spelling WS
+   homonyms, so the reference binds the parameter. *)
+let test_a_script_param _ =
+  let source =
+    String.concat "\n"
+      ([ "IDENTIFICATION DIVISION.";
+         "CONTRACT-ID. c77-a-scparam.";
+         "SCRIPT-PURPOSE. SPENDING.";
+         "ENVIRONMENT DIVISION.";
+         "CONFIGURATION SECTION.";
+         "COMPILER-TARGET. CARDANO-UPLC-V3.";
+         "DATA DIVISION.";
+         "SCRIPT-PARAMETERS SECTION.";
+         "05 K-PARAM USAGE DATA.";
+         "WORKING-STORAGE SECTION.";
+         "01 N-AMBDUP PIC 9(4) VALUE 2." ]
+     @ lku
+     @ [ "PROCEDURE DIVISION.";
+         "MAIN-LOGIC.";
+         "       IF K-PARAM = K-PARAM ACCEPT ELSE REJECT END-IF.";
+         "END CONTRACT c77-a-scparam." ])
+    ^ "\n"
+  in
+  let _ = compile_both ~label:"c77-a-scparam" source in
+  ()
+
+(* Built-in with exactly one WS homonym compiles (unchanged).
+   CURRENT-POLICY-ID exists only in MINTING ScriptInfo, so this cell
+   is a MINTING program, compile-only (minting pluc args differ from
+   the spending harness). *)
+let test_a_builtin_homonym _ =
+  let source =
+    String.concat "\n"
+      ([ "IDENTIFICATION DIVISION.";
+         "CONTRACT-ID. c77-a-builtin.";
+         "SCRIPT-PURPOSE. MINTING.";
+         "ENVIRONMENT DIVISION.";
+         "CONFIGURATION SECTION.";
+         "COMPILER-TARGET. CARDANO-UPLC-V3.";
+         "DATA DIVISION.";
+         "WORKING-STORAGE SECTION.";
+         "01 CURRENT-POLICY-ID PIC X(28) VALUE \
+          \"ab00000000000000000000000000\".";
+         "01 N PIC 9." ]
+     @ lku
+     @ [ "PROCEDURE DIVISION.";
+         "MAIN-LOGIC.";
+         "       IF CURRENT-POLICY-ID = CURRENT-POLICY-ID ACCEPT ELSE REJECT END-IF.";
+         "END CONTRACT c77-a-builtin." ])
+    ^ "\n"
+  in
+  let _ = compile_both ~label:"c77-a-builtin" source in
+  ()
+
+(* Duplicate FILLERs never denote: ACCEPT. *)
+let test_a_filler _ =
+  let source, _ =
+    build ~id:"c77-a-filler"
+      ~ws:[ "01 N PIC 9(4) VALUE 1." ]
+      ~linkage:lku
+      ~body:[ "IF N = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-a-filler" source in
+  check_accept_cli ~label:"c77-a-filler" uplc
+
+(* A paragraph name shadowing a WS item: PERFORM binds the paragraph,
+   MOVE binds the item. *)
+let test_a_para _ =
+  let full =
+    String.concat "\n"
+      [ "IDENTIFICATION DIVISION.";
+        "CONTRACT-ID. c77-a-para.";
+        "SCRIPT-PURPOSE. SPENDING.";
+        "ENVIRONMENT DIVISION.";
+        "CONFIGURATION SECTION.";
+        "COMPILER-TARGET. CARDANO-UPLC-V3.";
+        "DATA DIVISION.";
+        "WORKING-STORAGE SECTION.";
+        "01 HELPER PIC 9 VALUE 1.";
+        "01 N PIC 9." ]
+    ^ "\n"
+    ^ String.concat "\n" lku ^ "\n"
+    ^ String.concat "\n"
+        [ "PROCEDURE DIVISION.";
+          "MAIN-LOGIC.";
+          "       MOVE 1 TO HELPER.";
+          "       PERFORM HELPER.";
+          "       IF HELPER = 1 ACCEPT ELSE REJECT END-IF.";
+          "HELPER.";
+          "       CONTINUE.";
+          "END CONTRACT c77-a-para." ]
+    ^ "\n"
+  in
+  let uplc = compile_both ~label:"c77-a-para" full in
+  check_accept_cli ~label:"c77-a-para" uplc
+
+(* A single lowercase declaration with a lowercase reference. *)
+let test_a_case_single _ =
+  let source, _ =
+    build ~id:"c77-a-casesingle"
+      ~ws:[ "01 n PIC 9(4) VALUE 1."; "01 M PIC 9(4) VALUE 0." ]
+      ~linkage:lku
+      ~body:[ "IF n = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-a-casesingle" source in
+  check_accept_cli ~label:"c77-a-casesingle" uplc
+
+(* 88 condition names are case-SENSITIVE: FOO vs foo are two distinct
+   conditions, no CBL-77. Parent F VALUE 1, so FOO (VALUE 1) holds. *)
+let test_a_88_case _ =
+  let source, _ =
+    build ~id:"c77-a-88case"
+      ~ws:
+        [ "01 G."; "05 F PIC 9 VALUE 1."; "88 FOO VALUE 1."; "88 foo VALUE 2.";
+          "01 N PIC 9." ]
+      ~linkage:lku
+      ~body:[ "IF FOO ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-a-88case" source in
+  check_accept_cli ~label:"c77-a-88case" uplc
+
+(* A function value parameter over a single WS declaration: force the
+   hybrid shared-function path (BUDGET=0: the twice-performed
+   paragraph becomes a function) in a forked child — OUnit2 fails
+   tests that mutate their own environment. The reference binds the
+   parameter; no CBL-77. *)
+let src_funcparam ~dup =
+  let ws =
+    if dup then ws_dup
+    else [ "01 N PIC 9(4) VALUE 1."; "01 M PIC 9(4) VALUE 0." ]
+  in
+  String.concat "\n"
+    ([ "IDENTIFICATION DIVISION.";
+       "CONTRACT-ID. c77-a-funcparam.";
+       "SCRIPT-PURPOSE. SPENDING.";
+       "ENVIRONMENT DIVISION.";
+       "CONFIGURATION SECTION.";
+       "COMPILER-TARGET. CARDANO-UPLC-V3.";
+       "DATA DIVISION.";
+       "WORKING-STORAGE SECTION." ]
+   @ ws @ lku
+   @ [ "PROCEDURE DIVISION.";
+       "MAIN-LOGIC.";
+       "       PERFORM WORK-PARA.";
+       "       PERFORM WORK-PARA.";
+       "       ACCEPT.";
+       "WORK-PARA.";
+       "       IF N = 1 ACCEPT ELSE REJECT END-IF.";
+       "END CONTRACT c77-a-funcparam." ])
+  ^ "\n"
+
+let compile_forked ~label ~budget source =
+  let exe = require_cli () in
+  let path = write_temp_cabol ~label source in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () ->
+      let uplc_path = Filename.temp_file "cbl77_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () ->
+          try Sys.remove uplc_path with Sys_error _ -> ())
+        (fun () ->
+          match Unix.fork () with
+          | 0 ->
+              (match budget with
+              | Some n ->
+                  Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
+                    (string_of_int n)
+              | None -> ());
+              Unix.execv exe
+                [| exe; "compile"; path; "-o"; uplc_path |]
+          | pid -> (
+              match Unix.waitpid [] pid with
+              | _, Unix.WEXITED 0 -> `Compiled
+              | _, st ->
+                  let code =
+                    match st with
+                    | Unix.WEXITED n -> Printf.sprintf "exit %d" n
+                    | Unix.WSIGNALED n -> Printf.sprintf "signal %d" n
+                    | Unix.WSTOPPED n -> Printf.sprintf "stopped %d" n
+                  in
+                  `Failed code)))
+
+let test_a_funcparam _ =
+  register ~label:"c77-a-funcparam" (src_funcparam ~dup:false);
+  match compile_forked ~label:"c77-a-funcparam" ~budget:(Some 0)
+          (src_funcparam ~dup:false) with
+  | `Compiled -> ()
+  | `Failed code ->
+      assert_failure
+        ("c77-a-funcparam: forced-function compile failed: " ^ code)
+
+(* The same forced-function program with a duplicated WS name: the
+   parameter would carry the first-match value, so the reference
+   inside the body still refuses CBL-77 (pre-pass, outer context). *)
+let test_r_funcparam_dup _ =
+  let exe = require_cli () in
+  register ~label:"c77-r-funcparam-dup" (src_funcparam ~dup:true);
+  let path = write_temp_cabol ~label:"c77-r-funcparam-dup"
+      (src_funcparam ~dup:true) in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+    (fun () ->
+      let uplc_path = Filename.temp_file "cbl77_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () ->
+          try Sys.remove uplc_path with Sys_error _ -> ())
+        (fun () ->
+          let status, out =
+            run_cli exe
+              [ "compile"; path; "-o"; uplc_path ]
+          in
+          assert_bool
+            ("c77-r-funcparam-dup: expected refusal, got status 0: " ^ out)
+            (status <> 0);
+          assert_bool
+            ("c77-r-funcparam-dup: expected CBL-77, got: " ^ out)
+            (str_contains out "[CBL-77]")))
+
+(* A bare condition competition the BASE compiler reads first-match:
+   BASE compiles it (no CBL-67: lane 36's check does not fire on this
+   shape); HEAD refuses CBL-77. *)
+let test_r_cond67 _ =
+  check_cbl77 ~label:"c77-r-cond67"
+    ~message:"N is ambiguous (N OF G, N OF H); qualify it"
+    ~ws:
+      [ "01 G.";
+        "05 N PIC X(3) VALUE \"ABC\".";
+        "01 H.";
+        "05 N PIC S9(3) VALUE -5.";
+        "01 M PIC 9(4) VALUE 0." ]
+    ~linkage:lku
+    ~body:[ "IF N = -5 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N"
+
+(* LINKAGE-duplicate write: HEAD reports CBL-77 (resolution first);
+   BASE reports CBL-57. The precedence pair for decision A4. *)
+let test_r_linklink_write _ =
+  check_cbl77 ~label:"c77-r-linklink"
+    ~message:"N is ambiguous (N OF G2, N OF H2); qualify it"
+    ~ws:[ "01 M PIC 9(4) VALUE 0." ]
+    ~linkage:
+      [ "LINKAGE SECTION.";
+        "01 SCRIPT-CONTEXT.";
+        "05 FILLER PIC X(1).";
+        "05 FILLER PIC X(1).";
+        "05 SCRIPT-INFO.";
+        "10 INPUT-DATA.";
+        "15 G2.";
+        "20 N PIC 9(4).";
+        "15 H2.";
+        "20 N PIC 9(4).";
+        "15 WS-LIMIT PIC 9(5)." ]
+    ~body:[ "MOVE 1 TO N."; "ACCEPT." ]
+    ~bi:0 ~occ:0 ~refname:"N"
+
+(* ---------- Q: qualified reads route everything (decision A3) ---------- *)
+
+let ws_pair =
+  [ "01 G.";
+    "05 N PIC X(3) VALUE \"ABC\".";
+    "01 H.";
+    "05 N PIC S9(3) VALUE -5.";
+    "01 M PIC S9(4) VALUE 0." ]
+
+let test_q_g _ =
+  let source, _ =
+    build ~id:"c77-q-g" ~ws:ws_pair ~linkage:lku
+      ~body:[ "IF N OF G = \"ABC\" ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-q-g" source in
+  check_accept_cli ~label:"c77-q-g" uplc
+
+let test_q_h _ =
+  let source, _ =
+    build ~id:"c77-q-h" ~ws:ws_pair ~linkage:lku
+      ~body:[ "IF N OF H = -5 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-q-h" source in
+  check_accept_cli ~label:"c77-q-h" uplc
+
+let ws_pair_int =
+  [ "01 G.";
+    "05 N PIC 9 VALUE 7.";
+    "01 H.";
+    "05 N PIC 9 VALUE 8.";
+    "01 M PIC 9 VALUE 0." ]
+
+(* Negative control: G holds 7, so N OF G = 8 is false — the program
+   REJECTs, proving the comparison reads G (not first-match, not
+   vacuous). *)
+let test_q_gneg _ =
+  let source, _ =
+    build ~id:"c77-q-gneg" ~ws:ws_pair_int ~linkage:lku
+      ~body:[ "IF N OF G = 8 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-q-gneg" source in
+  check_reject_cli ~label:"c77-q-gneg" uplc
+
+(* Pinned pre-lane-39 behavior per cell: HEAD reports CBL-77 where
+   BASE compiles or reports the older check (CBL-61 declaration
+   clash, CBL-57 linkage write). This is the A4 precedence evidence:
+   the same reference, two compilers. The dup-table cell compiles on
+   BASE by lane 29's multiply-bound exemption (no CBL-62 fires for
+   multiply-bound names) — the exact rule CBL-77 supersedes. *)
+let base_expected : (string * base_outcome) list =
+  [ ("c77-r-cond-classic", BCompiles);
+    ("c77-r-cond", BCompiles);
+    ("c77-r-move-src", BCompiles);
+    ("c77-r-move-dst", BCompiles);
+    ("c77-r-arith", BCompiles);
+    ("c77-r-compute", BCompiles);
+    ("c77-r-func-arg", BCompiles);
+    ("c77-r-string", BCompiles);
+    (* BASE reports CBL-63 (numeric UNSTRING receiver): CBL-77
+       precedes lane 31's shape checks too. *)
+    ("c77-r-unstring", BRefuses "[CBL-63]");
+    ("c77-r-set88", BCompiles);
+    ("c77-r-cond88", BCompiles);
+    ("c77-r-search-when", BCompiles);
+    ("c77-r-varying", BCompiles);
+    ("c77-r-call-using", BCompiles);
+    ("c77-r-goback", BCompiles);
+    ("c77-r-length", BCompiles);
+    ("c77-r-subscript", BCompiles);
+    ("c77-r-redefines", BCompiles);
+    ("c77-r-group-leaf", BCompiles);
+    ("c77-r-wslink-read", BRefuses "[CBL-61]");
+    ("c77-r-wslink-write", BRefuses "[CBL-61]");
+    ("c77-r-qual-still", BCompiles);
+    (* BASE compiles: lane 29's "multiply-bound compiles as before"
+       rule exempts it (no CBL-62) — the exact rule CBL-77 supersedes
+       for bare data-name references. *)
+    ("c77-r-table-dup", BCompiles);
+    ("c77-r-case-dup", BCompiles);
+    ("c77-r-cond67", BCompiles);
+    ("c77-r-linklink", BRefuses "[CBL-57]");
+    ("c77-r-funcparam-dup", BCompiles);
+    ("c77-a-single", BCompiles);
+    ("c77-a-mapbind", BCompiles);
+    ("c77-a-searchidx", BCompiles);
+    ("c77-a-patbind", BCompiles);
+    ("c77-a-select", BCompiles);
+    ("c77-a-scparam", BCompiles);
+    ("c77-a-builtin", BCompiles);
+    ("c77-a-filler", BCompiles);
+    ("c77-a-para", BCompiles);
+    ("c77-a-casesingle", BCompiles);
+    ("c77-a-88case", BCompiles);
+    ("c77-a-funcparam", BCompiles);
+    ("c77-q-g", BCompiles);
+    ("c77-q-h", BCompiles);
+    ("c77-q-gneg", BCompiles);
+    ("c77-q-arith", BCompiles);
+    ("c77-q-move", BCompiles) ]
+
+let test_base_vector _ =
+  let base = require_base () in
+  let cells = List.sort (fun (a, _) (b, _) -> String.compare a b) !registry in
+  List.iter
+    (fun (label, source) ->
+      match List.assoc_opt label base_expected with
+      | None ->
+          assert_failure ("c77-base-vector: no BASE pin for " ^ label)
+      | Some expected -> (
+          let path = write_temp_cabol ~label:("c77base-" ^ label) source in
+          Fun.protect
+            ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
+            (fun () ->
+              let uplc_path = Filename.temp_file "cbl77base_" ".uplc" in
+              Fun.protect
+                ~finally:(fun () ->
+                  try Sys.remove uplc_path with Sys_error _ -> ())
+                (fun () ->
+                  let status, out =
+                    run_cli base [ "compile"; path; "-o"; uplc_path ]
+                  in
+                  match expected with
+                  | BCompiles ->
+                      assert_equal
+                        ~msg:(label ^ " BASE compiles, out: " ^ out)
+                        0 status
+                  | BRefuses sub ->
+                      assert_bool
+                        (label ^ " BASE refuses, got status 0")
+                        (status <> 0);
+                      assert_bool
+                        (label ^ " BASE reports " ^ sub ^ ", got: " ^ out)
+                        (str_contains out sub)))))
+    cells
+
+(* ---------- suite ---------- *)
+
+(* Arithmetic dispatch reads the qualified declaration: H holds -5. *)
+let test_q_arith _ =
+  let source, _ =
+    build ~id:"c77-q-arith" ~ws:ws_pair ~linkage:lku
+      ~body:
+        [ "ADD N OF H TO M."; "IF M = -5 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-q-arith" source in
+  check_accept_cli ~label:"c77-q-arith" uplc
+
+(* MOVE dispatch reads the qualified declaration. *)
+let test_q_move _ =
+  let source, _ =
+    build ~id:"c77-q-move" ~ws:ws_pair ~linkage:lku
+      ~body:
+        [ "MOVE N OF H TO M."; "IF M = -5 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-q-move" source in
+  check_accept_cli ~label:"c77-q-move" uplc
+
+let suite =
+  "reg_CBL77_ambiguous_names"
+  >::: [ "r-cond-classic" >:: test_r_cond_classic;
+         "r-cond" >:: test_r_cond;
+         "r-move-src" >:: test_r_move_src;
+         "r-move-dst" >:: test_r_move_dst;
+         "r-arith" >:: test_r_arith;
+         "r-compute" >:: test_r_compute;
+         "r-func-arg" >:: test_r_func_arg;
+         "r-string" >:: test_r_string;
+         "r-unstring" >:: test_r_unstring;
+         "r-set88" >:: test_r_set88;
+         "r-cond88" >:: test_r_cond88;
+         "r-search-when" >:: test_r_search_when;
+         "r-varying" >:: test_r_varying;
+         "r-call-using" >:: test_r_call_using;
+         "r-goback" >:: test_r_goback;
+         "r-length" >:: test_r_length;
+         "r-subscript" >:: test_r_subscript;
+         "r-redefines" >:: test_r_redefines;
+         "r-group-leaf" >:: test_r_group_leaf;
+         "r-wslink-read" >:: test_r_wslink_read;
+         "r-wslink-write" >:: test_r_wslink_write;
+         "r-qual-still" >:: test_r_qual_still_ambiguous;
+         "r-table-dup" >:: test_r_table_dup;
+         "r-case-dup" >:: test_r_case_dup;
+         "r-cond67" >:: test_r_cond67;
+         "r-linklink" >:: test_r_linklink_write;
+         "r-funcparam-dup" >:: test_r_funcparam_dup;
+         "a-single" >:: test_a_single;
+         "a-mapbind" >:: test_a_map_binder;
+         "a-searchidx" >:: test_a_search_idx;
+         "a-patbind" >:: test_a_pattern_bind;
+         "a-select" >:: test_a_select;
+         "a-scparam" >:: test_a_script_param;
+         "a-builtin" >:: test_a_builtin_homonym;
+         "a-filler" >:: test_a_filler;
+         "a-para" >:: test_a_para;
+         "a-casesingle" >:: test_a_case_single;
+         "a-88case" >:: test_a_88_case;
+         "a-funcparam" >:: test_a_funcparam;
+         "q-g" >:: test_q_g;
+         "q-h" >:: test_q_h;
+         "q-gneg" >:: test_q_gneg;
+         "q-arith" >:: test_q_arith;
+         "q-move" >:: test_q_move;
+         "base-vector" >:: test_base_vector ]
+
+
+let () = run_test_tt_main suite

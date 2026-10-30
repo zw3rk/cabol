@@ -525,7 +525,11 @@ instead of compiling `equalsByteString (con integer -5)` (the value
 of `G.N`, the operator of `H.N`), which faults every transaction
 with `Type mismatch: Expected bytestring constant`. The candidates
 are listed in declaration order, each as the shortest
-`OF`-qualification that names exactly that candidate. A qualified
+`OF`-qualification that names exactly that candidate; uniqueness is
+judged with the name class's own equality, so data-name candidates
+that differ only by case still render qualified (`N OF G, n OF H`,
+because data names resolve case-insensitively), while 88 candidates
+keep case-sensitive uniqueness like their resolution. A qualified
 reference still matching more than one declaration (e.g. `N OF G`
 where `G` holds two `N` at different depths) is refused the same
 way. A qualified reference matching exactly one declaration
