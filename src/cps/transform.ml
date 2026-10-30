@@ -9205,6 +9205,36 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      exemption too). *)
   let ctx = { ctx with cbl62_multiply_bound = cbl62_exempt } in
 
+  (* Lane 39 (CBL-77): SELECT-bound names shadow WORKING-STORAGE
+     declarations (the read binds the SELECT scalar — scoping, not
+     ambiguity, decision A2), so the reference pre-pass must see the
+     same SELECT scope the lowering sees. Collect and install the
+     three SELECT name lists here, before the pre-pass — not with
+     the lowering caches below. *)
+  let select_utxo_names =
+    List.filter_map (function
+      | Cabol_common.Ast.SelectUtxo (name, _) -> Some name
+      | _ -> None)
+      prog.environment.node.reference_inputs
+  in
+  let select_script_names =
+    List.filter_map (function
+      | Cabol_common.Ast.SelectScript (name, _) -> Some name
+      | Cabol_common.Ast.SelectKeyHash (name, _) -> Some name
+      | Cabol_common.Ast.SelectBytes (name, _, _) -> Some name
+      | Cabol_common.Ast.SelectData (name, _) -> Some name
+      | Cabol_common.Ast.SelectAddress (name, _, _) -> Some name
+      | _ -> None)
+      prog.environment.node.reference_scripts
+  in
+  let reference_input_names =
+    List.filter_map (function
+      | Cabol_common.Ast.SelectReferenceInput (n, _, _) -> Some n
+      | _ -> None)
+      prog.environment.node.reference_inputs
+  in
+  let ctx = { ctx with select_utxo_names; select_script_names; reference_input_names } in
+
   (* Lane 39 (CBL-77, user decision 2026-10-30): the reference
      pre-pass runs before the declaration checks below and before
      lowering, so the first ambiguous reference in source order
@@ -9265,30 +9295,14 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       (fun (p : Cabol_common.Ast.paragraph Cabol_common.Ast.node) -> p.node.name)
       prog.procedure.node.paragraphs
   in
-  (* Collect identifiers bound by SELECT ... ASSIGN TO UTXO-REFERENCE.
-     INSPECT TALLYING uses this set to know when its [for_what] operand is
-     a TxOutRef Data constant, so list elements of FIELD-INDEX INPUTS
-     (TxInInfo Constr) must be projected to field 0 before equality. *)
-  let select_utxo_names =
-    List.filter_map (function
-      | Cabol_common.Ast.SelectUtxo (name, _) -> Some name
-      | _ -> None)
-      prog.environment.node.reference_inputs
-  in
-  (* SELECT SCRIPT-HASH / KEY-HASH / byte-constant bindings live in
-     REFERENCE-SCRIPT-CONTROL (separate from REFERENCE-INPUT-CONTROL
-     where the UTxO refs live). Collect them so [lift_identifier_to_data]
-     knows to skip the re-lift on already-Data bindings. *)
-  let select_script_names =
-    List.filter_map (function
-      | Cabol_common.Ast.SelectScript (name, _) -> Some name
-      | Cabol_common.Ast.SelectKeyHash (name, _) -> Some name
-      | Cabol_common.Ast.SelectBytes (name, _, _) -> Some name
-      | Cabol_common.Ast.SelectData (name, _) -> Some name
-      | Cabol_common.Ast.SelectAddress (name, _, _) -> Some name
-      | _ -> None)
-      prog.environment.node.reference_scripts
-  in
+  (* [select_utxo_names]/[select_script_names] are installed on the
+     context before the CBL-77 reference pre-pass above (SELECT-bound
+     names shadow WS declarations). INSPECT TALLYING uses the UTXO set
+     to know when its [for_what] operand is a TxOutRef Data constant;
+     the SCRIPT set tells [lift_identifier_to_data] to skip the re-lift
+     on already-Data bindings. Both live on: REFERENCE-SCRIPT-CONTROL
+     holds SCRIPT-HASH / KEY-HASH / byte-constant bindings, separate
+     from REFERENCE-INPUT-CONTROL where the UTxO refs live. *)
   let script_credential_use_counts =
     selected_script_credential_use_counts ctx select_script_names prog.procedure
   in
@@ -9321,12 +9335,8 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
     Transform_v3_helpers.txinfo_list_caches_for_field_caches
       txinfo_field_caches
   in
-  let reference_input_names =
-    List.filter_map (function
-      | Cabol_common.Ast.SelectReferenceInput (n, _, _) -> Some n
-      | _ -> None)
-      prog.environment.node.reference_inputs
-  in
+  (* [reference_input_names] is installed on the context before the
+     CBL-77 reference pre-pass above. *)
   let linkage_pieces =
     Cabol_common.Linkage_role.of_records ~skip:reference_input_names
       ctx.linkage_records
