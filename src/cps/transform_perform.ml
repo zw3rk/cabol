@@ -498,7 +498,12 @@ let make_accumulator_init ctx acc =
      the write. Checking the plumbing read as well would only preempt
      that located refusal with a statement-span one (the
      cbl62-perfbody pin keeps the destination operand location). *)
-  let raw = fst (Transform_expr.transform_identifier ctx acc) in
+  (* CBL-77: the accumulator init is compiler plumbing, not a user
+     reference — the body-write sites already check [acc] in their own
+     (binder-aware) context, so a binder-shadowed accumulator (MATCHING
+     arm binds, SEARCH/MAP binders, ...) must not refuse here in the
+     pre-loop context where no binder is installed. *)
+  let raw = fst (Transform_expr.transform_identifier ~skip_cbl77:true ctx acc) in
   let is_local = List.mem_assoc acc ctx.local_overrides in
   let is_linkage =
     not is_local

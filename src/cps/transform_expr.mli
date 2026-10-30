@@ -530,6 +530,7 @@ val find_datum_description :
    * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
   string -> Cabol_common.Ast.data_description option
 val transform_identifier :
+  ?skip_cbl77:bool ->
   Transform_context.context ->
   Cabol_common.Ast.identifier ->
   Cps_ast.term * Transform_context.binding_kind

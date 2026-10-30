@@ -2333,11 +2333,16 @@ let reject_r1_ledger_fallback ctx id =
     - [R_unknown]: [K_unknown] (never refuses).
     Multiply-bound names return [K_unknown] with the same term (the
     single-binding filter). *)
-let rec transform_identifier ctx id =
+let rec transform_identifier ?(skip_cbl77 = false) ctx id =
   (* CBL-77 (decision A4): an ambiguous bare reference is refused here
      — before every other check on the same reference — at every
-     lowering path that resolves it. *)
-  check_cbl77_bare ctx id;
+     lowering path that resolves it. Loop-accumulator plumbing reads
+     ([make_accumulator_init]) pass [~skip_cbl77:true]: the name is a
+     compiler-generated read of a value the loop body writes, and
+     every body-write site already checks that name in its own
+     (binder-aware) context; checking the plumbing read as well would
+     only preempt that located refusal with an outer-context one. *)
+  (if not skip_cbl77 then check_cbl77_bare ctx id);
   require_scriptinfo_name_purpose ctx id;
   let term, kind =
     match
@@ -2348,7 +2353,7 @@ let rec transform_identifier ctx id =
           | R_override (local, kind) -> (mk_var local, kind)
           | R_redefines redef_info ->
               let base_term, base_kind =
-                transform_identifier ctx redef_info.base_field
+                transform_identifier ~skip_cbl77 ctx redef_info.base_field
               in
               if redefines_window_is_whole redef_info then
                 (base_term, base_kind)
@@ -4857,9 +4862,14 @@ let check_cbl77_program ctx prog =
               iteration_binders = index_var :: ctx.iteration_binders;
             }
           in
+          (* CBL-77 (lane 39): the WHEN conditions observe the SEARCH
+             index through the binder (the lowering evaluates them in
+             [inner_ctx] with the index override installed), so they
+             are checked with the binder context, exactly like the
+             bodies. *)
           List.iter
             (fun (w, body) ->
-              cond ctx w.loc w.node;
+              cond ctx' w.loc w.node;
               stmts ctx' body)
             when_clauses;
           stmts ctx' at_end
@@ -4876,7 +4886,7 @@ let check_cbl77_program ctx prog =
             }
           in
           let w, body = when_clause in
-          cond ctx w.loc w.node;
+          cond ctx' w.loc w.node;
           stmts ctx' body;
           stmts ctx' at_end
       | CallStmt c ->
