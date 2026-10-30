@@ -778,6 +778,37 @@ let refuse_ambiguous_at loc ref_spelling cands =
   if List.length cands > 1 then
     Error.raise (Error.AmbiguousName (loc, cbl77_message ref_spelling cands))
 
+(** E3: candidates for a scoped REPLACING selector [field] scoped to
+    source record [source] (ASSERT OUTPUT ... FROM [source] REPLACING
+    [field] BY ...): every non-88 declaration named [field] whose
+    ancestor chain contains [source] (WS and LINKAGE alike, via the
+    shared [c77_path]). Exactly one -> the selector denotes it (no
+    CBL-77 even when another record holds the same name); more than
+    one -> CBL-77 (the record itself holds the name twice). *)
+let cbl77_scoped_replace_cands decls source field =
+  List.filter
+    (fun d ->
+      (not d.c77_cond)
+      && same_ident d.c77_spelling field
+      && List.exists (fun a -> same_ident a source) d.c77_path)
+    decls
+
+(** E3: refuse a scoped REPLACING selector only when its own source
+    record holds the name more than once. *)
+let check_cbl77_replace_field ctx ?loc source field =
+  if ctx.cbl57_active then
+    let decls = ctx.cbl77_decls in
+    let at =
+      match loc with
+      | Some l -> l
+      | None -> (
+          match !Utils.current_stmt_loc with
+          | Some l -> l
+          | None -> dummy_loc)
+    in
+    refuse_ambiguous_at at field
+      (cbl77_scoped_replace_cands decls source field)
+
 (** ONE SEAM for CBL-62 reads (round-3 restructure, round-5 one
     derivation): the declaration a read actually resolves to.
     [resolve_bare_decl] follows [transform_identifier]'s branches in
@@ -3226,8 +3257,11 @@ let check_cbl77_program ctx prog =
           check_cbl77_bare ctx ~loc:(id_loc loc datum_id) datum_id;
           List.iter
             (fun r ->
-              check_cbl77_bare ctx ~loc:(id_loc loc r.replace_field)
-                r.replace_field;
+              (* E3: the REPLACING selector names a field OF the record
+                 [datum_id] (scoped), not a global bare reference. *)
+              check_cbl77_replace_field ctx
+                ~loc:(id_loc loc r.replace_field)
+                datum_id r.replace_field;
               check_cbl77_operand ctx
                 ~loc:(op_loc loc r.replace_value)
                 r.replace_value)
@@ -3244,9 +3278,10 @@ let check_cbl77_program ctx prog =
                     datum_id;
                   List.iter
                     (fun r ->
-                      check_cbl77_bare ctx
+                      (* E3: scoped REPLACING selector, like above. *)
+                      check_cbl77_replace_field ctx
                         ~loc:(id_loc loc r.replace_field)
-                        r.replace_field;
+                        datum_id r.replace_field;
                       check_cbl77_operand ctx
                         ~loc:(op_loc loc r.replace_value)
                         r.replace_value)
