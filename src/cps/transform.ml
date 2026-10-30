@@ -2537,22 +2537,14 @@ and transform_stmt_body ctx stmt =
                 (TVar unwrapped))
         | _ -> raw_term
       in
-      (* CBL-75 (lane 38, R7): a bare dropped Minting built-in operand
-         reads through the unwrap above, which assumes the built-in
-         binding and ignores the statement write (BASE faults
-         `Expected data constant`), so the check classifies at
-         [`Arith] — the same site as the AEBinary sides. Any other
-         bare operand reads through [transform_operand], which sees
-         the write (a bare COMPUTE source is a value copy BASE runs),
-         so no check fires there. Located at the operand's own span;
-         the expression term above is already built, so lowering
-         errors fire first. *)
-      (match expr.node with
-      | Cabol_common.Ast.AEOperand op
-        when Transform_expr.lane38_dropped_mint_builtin ctx op ->
-          Transform_expr.check_cbl75_arith_operand ctx ~statement:"COMPUTE"
-            ~site:`Arith ~loc:expr.loc op
-      | _ -> ());
+      (* U1 (lane 38, R8, review R5 blocker): no bare-COMPUTE
+         refusal. A program-wide "written somewhere" flag cannot
+         justify refusing `COMPUTE WS-M = CURRENT-POLICY-ID.` — BASE
+         compiles it whatever the write (after the read, a false
+         conditional, an unused paragraph) and evaluates the policy
+         bytes. The bare COMPUTE operand keeps BASE's outcome in
+         every case (proven-only rule: the read's kind depends on
+         flow, so it is not proven). *)
       let chain =
         List.fold_right
           (fun extra acc -> TLet (extra, TVar dest, acc))

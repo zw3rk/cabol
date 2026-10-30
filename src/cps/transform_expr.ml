@@ -5812,27 +5812,6 @@ let check_cbl74_function_args ctx call_op =
             List.iteri check_arg args)
     | _ -> ()
 
-(** Lane 38 R7 (review R4 blocker 1): true iff [op] names a Minting
-    built-in (CURRENT-POLICY-ID or a minting payload symbol) shadowed
-    by a statement write ([lane38_builtin_dropped]) — the one shape
-    whose lowering read ignores the write (the name-based Data
-    unwraps in [transform_arith_expr] and the COMPUTE arm unwrap
-    assume the built-in binding). Same three conditions as the
-    built-in leg of [operand_runtime_kind], so the two cannot drift
-    apart. *)
-let lane38_dropped_mint_builtin ctx op =
-  (match ctx.script_purpose with
-  | Named Minting -> true
-  | _ -> false)
-  &&
-  match op with
-  | Cabol_common.Ast.OpIdentifier id
-    when id = "CURRENT-POLICY-ID" || is_minting_payload_symbol ctx id ->
-      List.exists
-        (fun d -> String.uppercase_ascii d = String.uppercase_ascii id)
-        ctx.lane38_builtin_dropped
-  | _ -> false
-
 (** CBL-75 (user decision 2026-10-27): an arithmetic operand with a
     definite non-numeric kind is a compile error on the Cardano
     target. The check fires for direct Boolean literals and FUNCTION
@@ -5858,9 +5837,10 @@ let lane38_dropped_mint_builtin ctx op =
     on this path (required, no default — every call site states it).
     Direct-operand reads through [transform_operand] (ADD/SUBTRACT
     sources) see the written value, so they pass [`Other]; reads that
-    unwrap by name as Data (AEBinary sides, the COMPUTE bare-operand
-    unwrap of a dropped built-in) ignore the write, so they pass
-    [`Arith]. *)
+    unwrap by name as Data (AEBinary sides) ignore the write, so they
+    pass [`Arith]. U1 (lane 38, R8): a bare COMPUTE operand is never
+    refused — a program-wide write flag cannot justify a refusal, so
+    the bare operand keeps BASE's outcome in every case. *)
 let check_cbl75_arith_operand ctx ~statement ~site ~loc op =
   if ctx.cbl57_active then (
     let info = lane38_operand_info ~site ctx op in

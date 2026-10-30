@@ -564,11 +564,6 @@ val check_cbl75_arith_operand :
   site:operand_read_site ->
   loc:Cabol_common.Ast.loc -> Cabol_common.Ast.operand -> unit
 
-(** Lane 38 R7 (review R4 blocker 1): true iff [op] names a Minting
-    built-in shadowed by a statement write — the one shape whose
-    lowering read ignores the write. *)
-val lane38_dropped_mint_builtin :
-  Transform_context.context -> Cabol_common.Ast.operand -> bool
 val transform_arith_expr :
   ?statement:string ->
   Transform_context.context ->
