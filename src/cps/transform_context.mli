@@ -142,6 +142,9 @@ type context = {
   cbl57_span_stmts : Cabol_common.Ast.write_span_stmts;
       (** Written-operand locations by statement node
           ([program.write_span_stmts], filled by the parser). *)
+  function_call_spans : (Cabol_common.Ast.operand * Cabol_common.Ast.loc) list;
+      (** Source spans of FUNCTION-call operands
+          ([program.function_call_spans], filled by the parser). *)
   read_operand_spans : (Cabol_common.Ast.operand * Cabol_common.Ast.loc) list;
       (** Read-operand locations ([program.read_operand_spans], filled
           by the parser). See the [.ml] comment. *)
@@ -179,6 +182,9 @@ type context = {
           once per program by [Transform.transform_program_unlocked];
           default [] so hand-built contexts keep their previous
           behaviour. *)
+  lane38_builtin_dropped : string list;
+      (** Lane 38 R4 X2: uppercase built-in names whose built-in proof is
+          dropped by procedure writes. See the [.ml] comment. *)
 }
 val empty_context : context
 val lookup_var :

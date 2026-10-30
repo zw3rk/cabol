@@ -925,6 +925,141 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; Lane 38 (user decision 2026-10-27): CBL-74 FUNCTION argument kind,
+; CBL-75 arithmetic operand kind, CBL-67 Bool/UTXO extension.
+; Transform, CLI (real executable), LSP, and Midnight-parity routes;
+; fully inline sources, no fixture deps.
+(test
+ (name reg_CBL74_function_arg_kind)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL74_function_arg_kind)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+(test
+ (name reg_CBL75_arith_operand_kind)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL75_arith_operand_kind)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+(test
+ (name reg_CBL67_bool_utxo_compare)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL67_bool_utxo_compare)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Lane 38 round 2 (S4): homonym, precedence, Unknown-leniency and
+; hook-agreement cells for CBL-74/75 and the CBL-67 extension.
+; CABOL_L38_BASE (the BASE exe) is supplied by the lane runner.
+(test
+ (name reg_CBL38_homonyms_precedence_unknown)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL38_homonyms_precedence_unknown)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Lane 38 round 3 (W1): write-precision cells for the shared
+; classifier (equal-kind keeps, disagreeing/unproven drops).
+; CABOL_L38_BASE (the BASE exe) is supplied by the lane runner.
+(test
+ (name reg_CBL38_write_precision)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL38_write_precision)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Lane 38 round 5 (Z1-Z4): reviewer-R2 blocker cells for the SEARCH
+; index write, the PERFORM/rest boundary, source-order flush and the
+; ignoring-read builtin view. Both exes supplied by the lane runner
+; (CABOL_REVIEW_CLI=HEAD, CABOL_L38_BASE=BASE).
+(test
+ (name reg_CBL38_r5_blockers)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL38_r5_blockers)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Lane 38 round 6 (R1/R2): refusal-phase cells — reviewer-R3 inputs
+; report BASE's error (or the lane-38 refusal), source-order pins for
+; two lane-38 mismatches, and the site-specific hook pin. Both exes
+; supplied by the lane runner
+; (CABOL_REVIEW_CLI=HEAD, CABOL_L38_BASE=BASE).
+(test
+ (name reg_CBL38_r6_refusal_phase)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+  cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL38_r6_refusal_phase)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Lane 38 round 7 (review R4 blocker 1): read-site cells — ADD/SUBTRACT
+; direct reads see the write (Other, HEAD compiles like BASE), COMPUTE
+; bare-operand and binary reads of dropped built-ins ignore it (Arith,
+; HEAD refuses where BASE faults). Both exes supplied by the lane runner
+; (CABOL_REVIEW_CLI=HEAD, CABOL_L38_BASE=BASE).
+(test
+ (name reg_CBL38_r7_read_site)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+  cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL38_r7_read_site)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Lane 38 round 4 (X1-X4): blocker cells for SET fallback, written
+; built-ins, bare call positions and masking. Both exes supplied by
+; the lane runner (CABOL_REVIEW_CLI=HEAD, CABOL_L38_BASE=BASE).
+(test
+ (name reg_CBL38_r4_blockers)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL38_r4_blockers)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; DEF-C-06/C-08/C-09: COPY failures are located Error results, never
 ; raises; dotted copybook names expand cleanly.
 (test

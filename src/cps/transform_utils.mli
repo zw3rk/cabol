@@ -64,6 +64,18 @@ val current_stmt_node
 val with_stmt_node
   : Cabol_common.Ast.statement Cabol_common.Ast.node -> (unit -> 'a) -> 'a
 
+(** Lane 38 R6 R1: recorded lane-38 refusals. See the [.ml] comment.
+    Checks record during lowering; [lane38_raise_recorded] raises the
+    smallest-source-order recorded refusal (no-op when empty) as the
+    final phase of the lowering; [lane38_first_in_source_order]
+    observes it without raising; [lane38_clear] discards it on the
+    lowering error path. *)
+val lane38_record : Cabol_common.Ast.loc -> string -> string -> unit
+val lane38_clear : unit -> unit
+val lane38_raise_recorded : unit -> unit
+val lane38_first_in_source_order
+  : unit -> (Cabol_common.Ast.loc * string * string) option
+
 (** Create basic CPS terms *)
 val mk_var : var -> term
 val mk_value : value -> term
