@@ -532,6 +532,14 @@ let check_cbl_shape ~label ~code ~message ~line ~col source =
       assert_equal ~msg:(label ^ " file") (label ^ ".cabol") loc.filename;
       assert_equal ~msg:(label ^ " line") line loc.line_start;
       assert_equal ~msg:(label ^ " col") col loc.col_start
+  | Transform_error.AmbiguousName (loc, msg) when code = "CBL-77" ->
+      (* Lane 39: the CBL-77 refusal carries the bare diagnostic
+         message (the [CBL-77] prefix is display-only); the loc is
+         0-based like every parser span. *)
+      assert_equal ~msg:(label ^ " message") message msg;
+      assert_equal ~msg:(label ^ " file") (label ^ ".cabol") loc.filename;
+      assert_equal ~msg:(label ^ " line") line loc.line_start;
+      assert_equal ~msg:(label ^ " col") col loc.col_start
   | err ->
       assert_failure
         (label ^ ": wrong error kind: " ^ Transform_error.to_string err)
@@ -795,8 +803,8 @@ let shape_ambiguous =
     read = "X";
     sub = "X(2)";
     write = "X";
-    exp_read = Compiles;
-    exp_write = Compiles;
+    exp_read = RShape ("CBL-77", "X is ambiguous (X OF G, X OF T); qualify it");
+    exp_write = RShape ("CBL-77", "X is ambiguous (X OF G, X OF T); qualify it");
     slot_value = 7;
     eval_ok = true;
     eval_ok_bare = true;
@@ -818,8 +826,8 @@ let shape_redefines =
     read = "X";
     sub = "X(2)";
     write = "X";
-    exp_read = Compiles;
-    exp_write = Compiles;
+    exp_read = RShape ("CBL-77", "X is ambiguous (X, X OF G); qualify it");
+    exp_write = RShape ("CBL-77", "X is ambiguous (X, X OF G); qualify it");
     slot_value = 8;
     eval_ok = true;
     eval_ok_bare = true;
@@ -867,8 +875,8 @@ let shape_redefines_group =
     read = "X";
     sub = "X(2)";
     write = "X";
-    exp_read = Compiles;
-    exp_write = Compiles;
+    exp_read = RShape ("CBL-77", "X is ambiguous (X OF REC, X OF G); qualify it");
+    exp_write = RShape ("CBL-77", "X is ambiguous (X OF REC, X OF G); qualify it");
     slot_value = 8;
     eval_ok = true;
     eval_ok_bare = true;
@@ -3072,9 +3080,28 @@ let is_r11_unproven_sub tid sname =
 (* (a) cell: unsubscripted refuses (or compiles for the redefines
    positive control). *)
 let exp_of t sh =
-  match string_a_lane37 t sh with
-  | Some exp -> exp
-  | None -> ( match t.kind with
+  (* Lane 39 (CBL-77, user decision 2026-10-30): every slot on a
+     duplicate-name shape references the bare duplicate, so CBL-77
+     (a resolution refusal) precedes every lane-37, lane-31 and CBL-62
+     pin on the same reference — the shape's own refusal is the
+     expectation for all slots. *)
+  match sh.sname with
+  | "ambiguous" | "redefines" | "redefines-group" -> (
+      match t.kind with R -> sh.exp_read | W -> sh.exp_write)
+  | "qual" | "qdrop-rev"
+    when t.kind = R
+         && (t.tid = "matching" || t.tid = "val-sig"
+            || t.tid = "val-time-after" || t.tid = "val-time-before") -> (
+      (* Lane 39: the qualifier-dropping productions (EVALUATE
+         MATCHING scrutinee, VALIDATE SIGNATURE/TIME bare fields)
+         read the bare name in the lowering, so a qualified reference
+         there carries the bare candidacy — CBL-77 precedes. The qual
+         and qdrop-rev shapes share their WS pair, hence one pin. *)
+      RShape ("CBL-77", "X is ambiguous (X OF G, X OF H); qualify it"))
+  | _ -> (
+      match string_a_lane37 t sh with
+      | Some exp -> exp
+      | None -> ( match t.kind with
   | R when is_dropping_tid t.tid && sh.sname = "qual" ->
       (* The shared qual shape declares the table first: the dropping
          production flattens `X OF G` to the bare name, which resolves
@@ -3111,7 +3138,7 @@ let exp_of t sh =
           match ambiguous_write_exp t.tid with
           | Some exp -> exp
           | None -> sh.exp_write)
-      | _ -> sh.exp_write))
+      | _ -> sh.exp_write)))
 
 let test_a t sh _ =
   let slot = slot_of t sh in
@@ -3124,8 +3151,14 @@ let test_a t sh _ =
   (* Round 9: lane-37 CBL-70/72 pins locate at the statement start
      (source/delimiter operands carry no spans — the parser records
      spans for written operands only), while CBL-62/57/63/64/65 pin
-     the operand slot. *)
-  match string_a_lane37 t sh with
+     the operand slot. Lane 39: on duplicate-name shapes CBL-77
+     precedes every lane-37 pin, so the shape refusal (via [exp_of])
+     judges those cells. *)
+  match
+    (match sh.sname with
+    | "ambiguous" | "redefines" | "redefines-group" -> None
+    | _ -> string_a_lane37 t sh)
+  with
   | Some (RShape (code, message)) ->
       let off, col = find_slot body t.stmt in
       check_cbl_shape ~label ~code ~message ~line:(body_start + off)
@@ -3220,30 +3253,29 @@ let test_b t sh _ =
         let new_eval, _ = eval_uplc new_out unused_datum_arg in
         assert_equal ~msg:(label ^ " base/new pluc rc") base_eval new_eval)
       else ())
-  | SubOperand when sh.sname = "ambiguous" -> (
-      (* Round 13 (controller decision G1): the subscripted ambiguous
-         read answers Unknown (buried OCCURS ancestor), so no
-         CBL-70/72 fires — pin base/new parity (same compile rc, same
-         pluc rc when both compile), which is MAIN's outcome. *)
-      require_pluc ();
-      let new_exe = require_cli () in
-      let base_exe = require_base () in
+  | SubOperand
+    when sh.sname = "ambiguous" || sh.sname = "redefines"
+         || sh.sname = "redefines-group" -> (
+      (* Lane 39 (CBL-77): the subscripted name is still a bare
+         duplicate-name reference — CBL-77 precedes every other check
+         (this supersedes the round-13 G1 parity pin: HEAD refuses
+         where base compiled). The shape's own refusal judges. *)
       let mk_sub =
         match t.mk_sub with None -> t.mk | Some f -> f
       in
       let body = mk_sub ~slot:sh.sub ~valu:sh.slot_value in
-      let source, _ =
+      let source, body_start =
         build_select ~id:(id_of t.tid sh.sname) ~ws:(ws_of t sh)
           ~select:sh.select ~linkage:sh.linkage ~body
       in
-      let base_rc, base_out = cli_compile_o1 base_exe source in
-      let new_rc, new_out = cli_compile_o1 new_exe source in
-      assert_equal ~msg:(label ^ " base/new compile rc") base_rc new_rc;
-      if base_rc = 0 then (
-        let base_eval, _ = eval_uplc base_out unused_datum_arg in
-        let new_eval, _ = eval_uplc new_out unused_datum_arg in
-        assert_equal ~msg:(label ^ " base/new pluc rc") base_eval new_eval)
-      else ())
+      let code, message =
+        match sh.exp_read with
+        | RShape (c, m) -> (c, m)
+        | _ -> assert_failure (label ^ ": dup shape lost its CBL-77 pin")
+      in
+      let off, col = find_slot body sh.sub in
+      check_cbl_shape ~label ~code ~message ~line:(body_start + off)
+        ~col source)
   | SubOperand when string_b_decided t sh <> None -> (
       (* Round 9: lane-37 refuses the subscripted numeric operand
          (CBL-70/72 after CBL-62-first) where base compiled+faulted. *)
@@ -4023,6 +4055,47 @@ let whole_tests =
     };
   ]
 
+(* Lane 39 duplicate-name whole-table cells: the bare X in a
+   whole-table FUNCTION argument has two declarations, so HEAD
+   refuses CBL-77. Returns the refusal message plus the twin's WS
+   tail (the twin qualifies; ambiguous shapes rename T.X to T.Y
+   first) for the six duplicate-name wids, [None] otherwise. *)
+let dup_whole_pin wid =
+  match wid with
+  | "eq-ambiguous" | "list-ambiguous" | "serialise-ambiguous" ->
+      Some
+        ( "[CBL-77] X is ambiguous (X OF G, X OF T); qualify it",
+          [ "01 G.";
+            "05 X PIC 9 VALUE 8.";
+            "05 T OCCURS 3 TIMES.";
+            "10 Y PIC 9 VALUE 7.";
+            "01 N PIC 9 VALUE 0." ] )
+  | "eq-redefines" | "list-redefines" | "serialise-redefines" ->
+      Some
+        ( "[CBL-77] X is ambiguous (X, X OF G); qualify it",
+          [ "01 BASE-N PIC 9 VALUE 8.";
+            "01 X REDEFINES BASE-N PIC 9.";
+            "01 G OCCURS 3 TIMES.";
+            "05 X PIC 9 VALUE 7.";
+            "01 N PIC 9 VALUE 0." ] )
+  | _ -> None
+
+let twin_whole_tail wid =
+  match wid with
+  | "list-ambiguous" | "list-redefines" -> [ "01 D USAGE DATA." ]
+  | "serialise-ambiguous" | "serialise-redefines" -> [ "01 B PIC X." ]
+  | _ -> []
+
+let twin_whole_body wid =
+  match wid with
+  | "eq-ambiguous" | "eq-redefines" ->
+      [ "IF FUNCTION EQ-DATA(X OF G, X OF G) ACCEPT ELSE REJECT END-IF." ]
+  | "list-ambiguous" | "list-redefines" ->
+      [ "MOVE FUNCTION LIST-DATA(X OF G) TO D. DISPLAY D. ACCEPT." ]
+  | _ ->
+      [ "MOVE FUNCTION SERIALISE-DATA(X OF G) TO B.";
+        "IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF." ]
+
 let test_whole w _ =
   require_pluc ();
   let new_exe = require_cli () in
@@ -4031,17 +4104,46 @@ let test_whole w _ =
   let source, _ =
     build ~id:("MXW-" ^ w.wid) ~ws:w.ws ~linkage:w.linkage ~body:w.body
   in
-  let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:(label ^ " new compiles") 0 new_rc;
-  let base_rc, base_out = cli_compile_o1 base_exe source in
-  assert_equal ~msg:(label ^ " base compiles") 0 base_rc;
-  (if w.identical then
-     assert_equal ~msg:(label ^ " byte-identical to base") base_out new_out
-   else
-     let base_eval, _ = eval_uplc base_out w.arg in
-     Printf.printf "%s base pluc rc=%d (G1-affected, informational)\n" label
-       base_eval);
-  check_accept ~label ~uplc:new_out ~arg:w.arg
+  match dup_whole_pin w.wid with
+  | Some (msg, twin_ws_head) ->
+      let new_rc, new_out = cli_compile_o1 new_exe source in
+      assert_bool (label ^ " new refuses") (new_rc <> 0);
+      assert_bool (label ^ " new CBL-77") (str_contains new_out msg);
+      let base_rc, _base_out = cli_compile_o1 base_exe source in
+      assert_equal ~msg:(label ^ " base compiles") 0 base_rc;
+      (* Qualified twin (rename for ambiguous shapes): the
+         whole-table FUNCTION keeps ACCEPTing. *)
+      let twin_ws = twin_ws_head @ twin_whole_tail w.wid in
+      let twin_body = twin_whole_body w.wid in
+      let twin_source, _ =
+        build ~id:("MXW-" ^ w.wid ^ "-Q") ~ws:twin_ws
+          ~linkage:w.linkage ~body:twin_body
+      in
+      let twin_base_rc, twin_base_out =
+        cli_compile_o1 base_exe twin_source
+      in
+      assert_equal ~msg:(label ^ " twin base compiles") 0 twin_base_rc;
+      let twin_base_eval, _ = eval_uplc twin_base_out w.arg in
+      let twin_rc, twin_out = cli_compile_o1 new_exe twin_source in
+      assert_equal ~msg:(label ^ " twin compiles") 0 twin_rc;
+      check_accept ~label:(label ^ "-q") ~uplc:twin_out ~arg:w.arg;
+      let twin_eval, _ = eval_uplc twin_out w.arg in
+      assert_equal ~msg:(label ^ " twin eval parity") twin_base_eval
+        twin_eval
+  | None ->
+      let new_rc, new_out = cli_compile_o1 new_exe source in
+      assert_equal ~msg:(label ^ " new compiles") 0 new_rc;
+      let base_rc, base_out = cli_compile_o1 base_exe source in
+      assert_equal ~msg:(label ^ " base compiles") 0 base_rc;
+      (if w.identical then
+         assert_equal ~msg:(label ^ " byte-identical to base") base_out
+           new_out
+       else
+         let base_eval, _ = eval_uplc base_out w.arg in
+         Printf.printf
+           "%s base pluc rc=%d (G1-affected, informational)\n" label
+           base_eval);
+      check_accept ~label ~uplc:new_out ~arg:w.arg
 
 (* ---------- reviewer fixed cases (rounds 1-3) ---------- *)
 
@@ -4143,11 +4245,19 @@ let test_amb_fp _ =
       ~body:[ "IF X OF G IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
   in
   let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"amb-fp new compiles" 0 new_rc;
+  assert_bool "amb-fp new refuses" (new_rc <> 0);
+  assert_bool "amb-fp new CBL-77"
+    (str_contains new_out
+       "[CBL-77] X OF G is ambiguous (X OF G, X OF T); qualify it");
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"amb-fp base compiles" 0 base_rc;
-  assert_equal ~msg:"amb-fp byte-identical" base_out new_out;
-  check_accept ~label:"mx-amb-fp" ~uplc:new_out ~arg:unused_datum_arg
+  let base_eval, _ = eval_uplc base_out unused_datum_arg in
+  assert_equal ~msg:"amb-fp base ACCEPTs" 0 base_eval
+  (* No compiling twin with this WS: G holds two X, so every
+     qualification is still ambiguous by construction (the
+     user-approved qualified-still-ambiguous shape). The escape is
+     renaming; qualified-single reads stay covered by the qual-shape
+     matrix cells, which keep compiling. *)
 
 (* Reviewer redefines-read-table: the scalar alias reads the shared
    storage; both compilers fault the comparison the same way (R3
@@ -4447,10 +4557,28 @@ let test_r6_flat_alias_move_source _ =
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r6 flataliassrc base ACCEPTs" 0 base_eval;
   let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"r6 flataliassrc new compiles" 0 new_rc;
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
-  assert_equal ~msg:"r6 flataliassrc new ACCEPTs" 0 new_eval;
-  assert_equal ~msg:"r6 flataliassrc value parity" base_eval new_eval
+  assert_bool "r6 flataliassrc new refuses" (new_rc <> 0);
+  assert_bool "r6 flataliassrc new CBL-77"
+    (str_contains new_out
+       "[CBL-77] X is ambiguous (X OF REC, X); qualify it");
+  (* Rename twin (table X to Y): the alias MOVE reads 8 — compiles
+     and ACCEPTs exactly as base did. *)
+  let qsource, _ =
+    build ~id:"MX-R6-FLATALIASSRC-Q"
+      ~ws:
+        [ "01 BASE-N PIC 9 VALUE 8.";
+          "01 REC REDEFINES BASE-N.";
+          "05 X PIC 9.";
+          "01 Y PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "01 N PIC 9." ]
+      ~linkage:linkage_unused
+      ~body:[ "MOVE X TO N."; "IF N = 8 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let q_rc, q_out = cli_compile_o1 new_exe qsource in
+  assert_equal ~msg:"r6 flataliassrc twin compiles" 0 q_rc;
+  let q_eval, _ = eval_uplc q_out unused_datum_arg in
+  assert_equal ~msg:"r6 flataliassrc twin ACCEPTs" 0 q_eval;
+  assert_equal ~msg:"r6 flataliassrc value parity" base_eval q_eval
 
 let test_r6_flat_alias_move_dest _ =
   require_pluc ();
@@ -4474,10 +4602,28 @@ let test_r6_flat_alias_move_dest _ =
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r6 flatliasdst base ACCEPTs" 0 base_eval;
   let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"r6 flatliasdst new compiles" 0 new_rc;
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
-  assert_equal ~msg:"r6 flatliasdst new ACCEPTs" 0 new_eval;
-  assert_equal ~msg:"r6 flatliasdst value parity" base_eval new_eval
+  assert_bool "r6 flatliasdst new refuses" (new_rc <> 0);
+  assert_bool "r6 flatliasdst new CBL-77"
+    (str_contains new_out
+       "[CBL-77] X is ambiguous (X OF REC, X); qualify it");
+  (* Rename twin (table X to Y): the alias write/read round-trips 9
+     — compiles and ACCEPTs exactly as base did. *)
+  let qsource, _ =
+    build ~id:"MX-R6-FLATALIASDST-Q"
+      ~ws:
+        [ "01 BASE-N PIC 9 VALUE 8.";
+          "01 REC REDEFINES BASE-N.";
+          "05 X PIC 9.";
+          "01 Y PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "01 N PIC 9." ]
+      ~linkage:linkage_unused
+      ~body:[ "MOVE 9 TO X."; "IF X = 9 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let q_rc, q_out = cli_compile_o1 new_exe qsource in
+  assert_equal ~msg:"r6 flatliasdst twin compiles" 0 q_rc;
+  let q_eval, _ = eval_uplc q_out unused_datum_arg in
+  assert_equal ~msg:"r6 flatliasdst twin ACCEPTs" 0 q_eval;
+  assert_equal ~msg:"r6 flatliasdst value parity" base_eval q_eval
 
 (* R10 single-binding rule: SELECT-shadowed reads inside a PERFORM loop
    that mutates the shadow name. SLX is declared once (WS table) and
@@ -4642,13 +4788,40 @@ let test_r10_duplicate_in_loop _ =
           "END-PERFORM.";
           "IF X = 9 ACCEPT ELSE REJECT END-IF." ]
   in
-  let base_rc, base_out = cli_compile_o1 base_exe source in
+  let base_rc, _base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r10 duploop base compiles" 0 base_rc;
-  let base_eval, _ = eval_uplc base_out unused_datum_arg in
   let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"r10 duploop new compiles" 0 new_rc;
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
-  assert_equal ~msg:"r10 duploop eval parity" base_eval new_eval
+  assert_bool "r10 duploop new refuses" (new_rc <> 0);
+  assert_bool "r10 duploop new CBL-77"
+    (str_contains new_out
+       "[CBL-77] X is ambiguous (X OF REC, X); qualify it");
+  (* Rename twin (table X to Y): the alias loop write/read compiles
+     on both but faults at run time on both (the alias write/read
+     round-trip faults, as the twin probes showed) — base-identical,
+     out of lane scope. Pin parity. *)
+  let qsource, _ =
+    build ~id:"MX-R10-DUPLOOP-Q"
+      ~ws:
+        [ "01 BASE-N PIC 9 VALUE 8.";
+          "01 REC REDEFINES BASE-N.";
+          "05 X PIC 9.";
+          "01 Y PIC 9 OCCURS 3 TIMES VALUE 7.";
+          "01 N PIC 9.";
+          "01 I PIC 9." ]
+      ~linkage:linkage_unused
+      ~body:
+        [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1";
+          "MOVE 9 TO X";
+          "END-PERFORM.";
+          "IF X = 9 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let q_base_rc, q_base_out = cli_compile_o1 base_exe qsource in
+  assert_equal ~msg:"r10 duploop twin base compiles" 0 q_base_rc;
+  let q_base_eval, _ = eval_uplc q_base_out unused_datum_arg in
+  let q_rc, q_out = cli_compile_o1 new_exe qsource in
+  assert_equal ~msg:"r10 duploop twin compiles" 0 q_rc;
+  let q_eval, _ = eval_uplc q_out unused_datum_arg in
+  assert_equal ~msg:"r10 duploop twin eval parity" q_base_eval q_eval
 
 (* R10 single-binding rule: a SEARCH binder whose name is a WS table
    subordinate, read inside a loop that also mutates it. The VARYING
@@ -4707,11 +4880,13 @@ let test_r10_search_duplicate _ =
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r10 searchdup eval parity" base_eval new_eval
 
-(* R10 single-binding rule: MAP key/value binders. K is a WS table
-   subordinate (loop) and, in the second program, also declared as a
-   top-level scalar. The MAP binder plus the declaration(s) make K
-   multiply-bound; the loop accumulator's table kind is filtered:
-   both compile with identical evaluation (rc parity). *)
+(* R10 single-binding rule (lane 39): MAP key/value binders. K is a
+   WS table subordinate (loop) and, in the second program, also
+   declared as a top-level scalar. The outer declared write to the
+   duplicate K is CBL-77 (user decision 2026-10-30 supersedes the
+   lane-29 single-binding rule); the MAP binders
+   themselves stay exempt. The rename twin keeps the binder loop
+   compiling with identical evaluation. *)
 let test_r10_map_binder_variants _ =
   require_pluc ();
   let new_exe = require_cli () in
@@ -4745,7 +4920,49 @@ let test_r10_map_binder_variants _ =
       assert_equal ~msg:(label ^ " new compiles") 0 new_rc;
       let new_eval, _ = eval_uplc new_out unused_datum_arg in
       assert_equal ~msg:(label ^ " eval parity") base_eval new_eval)
-    [ ("loop", []); ("dup", [ "01 K PIC X(28)." ]) ]
+    [ ("loop", []) ];
+  (* Duplicate-K program: the outer MOVE is a declared write to an
+     ambiguous name — CBL-77. *)
+  let dup_source, _ =
+    build ~id:"MX-R10-MAPBIND-dup" ~ws:(ws_of [ "01 K PIC X(28)." ])
+      ~linkage:linkage_unused ~body
+  in
+  let dup_base_rc, dup_base_out = cli_compile_o1 base_exe dup_source in
+  assert_equal ~msg:"r10 mapbind dup base compiles" 0 dup_base_rc;
+  let _ = dup_base_out in
+  let dup_new_rc, dup_new_out = cli_compile_o1 new_exe dup_source in
+  assert_bool "r10 mapbind dup new refuses" (dup_new_rc <> 0);
+  assert_bool "r10 mapbind dup new CBL-77"
+    (str_contains dup_new_out
+       "[CBL-77] K is ambiguous (K OF G, K); qualify it");
+  (* Rename twin (table K to J): the MAP binder loop compiles and
+     evaluates exactly as base did. *)
+  let twin_ws =
+    [ "01 G OCCURS 3 TIMES."; "05 J PIC X(28)."; "01 N PIC 9 VALUE 0.";
+      "01 I PIC 9."; "01 M MAP-OF BYTESTRING TO INTEGER.";
+      "01 K PIC X(28)." ]
+  in
+  let twin_body =
+    [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1";
+      "MOVE \"K---------------------------\" TO K";
+      "PERFORM VARYING K, V IN M CONTINUE END-PERFORM";
+      "END-PERFORM.";
+      "ACCEPT." ]
+  in
+  let twin_source, _ =
+    build ~id:"MX-R10-MAPBIND-twin" ~ws:twin_ws
+      ~linkage:linkage_unused ~body:twin_body
+  in
+  let twin_base_rc, twin_base_out =
+    cli_compile_o1 base_exe twin_source
+  in
+  assert_equal ~msg:"r10 mapbind twin base compiles" 0 twin_base_rc;
+  let twin_base_eval, _ = eval_uplc twin_base_out unused_datum_arg in
+  let twin_rc, twin_out = cli_compile_o1 new_exe twin_source in
+  assert_equal ~msg:"r10 mapbind twin compiles" 0 twin_rc;
+  let twin_eval, _ = eval_uplc twin_out unused_datum_arg in
+  assert_equal ~msg:"r10 mapbind twin eval parity" twin_base_eval
+    twin_eval
 
 (* R11 single-binding rule (controller decision on R7 F2/F3): the
    "potential function params" heuristic is deleted. Threaded
@@ -4972,9 +5189,33 @@ let test_r10_function_param_duplicate _ =
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r10 fnparamdup base ACCEPTs" 0 base_eval;
   let new_rc, new_out = cli_compile_o1_zero_budget new_exe source in
-  assert_equal ~msg:"r10 fnparamdup new compiles" 0 new_rc;
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
-  assert_equal ~msg:"r10 fnparamdup eval parity" base_eval new_eval
+  assert_bool "r10 fnparamdup new refuses" (new_rc <> 0);
+  assert_bool "r10 fnparamdup new CBL-77"
+    (str_contains new_out
+       "[CBL-77] X is ambiguous (X OF G, X OF H); qualify it");
+  (* Qualified twin (X OF G in the helper): the forced-function read
+     compiles and ACCEPTs exactly as base did. *)
+  let qsource =
+    build_paras ~id:"MX-R10-FNPARAMDUP-Q" ~linkage:linkage_unused
+      ~select:[]
+      ~ws:
+        [ "01 G OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7.";
+          "01 H OCCURS 3 TIMES."; "05 X PIC 9 VALUE 7.";
+          "01 N PIC 9." ]
+      ~using:None ~paras:
+        [ ( "MAIN-LOGIC",
+            [ "PERFORM HELPER."; "PERFORM HELPER.";
+              "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ] );
+          ( "HELPER",
+            [ "IF X OF G IS EQUAL TO 7 MOVE 1 TO N ELSE MOVE 0 TO N END-IF." ]
+          ) ]
+  in
+  let q_rc, q_out = cli_compile_o1_zero_budget new_exe qsource in
+  assert_equal ~msg:"r10 fnparamdup twin compiles" 0 q_rc;
+  check_accept ~label:"mx-r10-fnparamdup-q" ~uplc:q_out
+    ~arg:unused_datum_arg;
+  let q_eval, _ = eval_uplc q_out unused_datum_arg in
+  assert_equal ~msg:"r10 fnparamdup twin pluc rc" base_eval q_eval
 
 (* R10 single-binding positive guard: a single-binding table read in a
    helper that is PERFORMed ONCE (pasted, never a function parameter)
@@ -5126,9 +5367,9 @@ let test_r5_narrow_chain_parity _ =
 
 (* Reviewer qualified-ambiguous-missed (R7 F1): `X OF G` resolves
    last-in-preorder to the nested `10 X VALUE 7` — but X is declared
-   twice, so the single-binding rule (user decision 2026-10-27)
-   exempts it: no G1 list binding, no CBL-62. Both compilers compile
-   and ACCEPT identically (the read binds the scalar 7). *)
+   twice under G, so the qualified read is still ambiguous: CBL-77
+   (user decision 2026-10-30 supersedes the lane-29 single-binding
+   rule). Base compiles and ACCEPTs (the read binds the scalar 7). *)
 let test_amb_qual_exempt _ =
   require_pluc ();
   let new_exe = require_cli () in
@@ -5151,9 +5392,14 @@ let test_amb_qual_exempt _ =
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"ambqual base ACCEPTs" 0 base_eval;
   let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"ambqual new compiles" 0 new_rc;
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
-  assert_equal ~msg:"ambqual eval parity" base_eval new_eval
+  assert_bool "ambqual new refuses" (new_rc <> 0);
+  assert_bool "ambqual new CBL-77"
+    (str_contains new_out
+       "[CBL-77] X OF G is ambiguous (X OF G, X OF T); qualify it")
+  (* No compiling twin with this WS: G holds two X (scalar + nested),
+     so every qualification is still ambiguous by construction. The
+     escape is renaming; qualified-single reads stay covered by the
+     qual-shape matrix cells, which keep compiling. *)
 
 (* The four qualifier-dropping productions all compile at base with a
    qualified table reference (the G1 gap, flattened to the bare
@@ -5221,10 +5467,10 @@ let test_call_scalar_target _ =
   assert_equal ~msg:"call-scalar pluc rc" base_eval new_eval;
   assert_equal ~msg:"call-scalar ACCEPT" 0 new_eval
 
-(* Reviewer qualified-multilevel-fallback: the fully-qualified read
-   falls back to the scalar and accepts; the UPLC differs from base
-   only in fresh-variable numbering (structurally identical), so this
-   pins rc parity, not bytes. *)
+(* Reviewer qualified-multilevel-fallback (lane 39): the lowering
+   does not honor multi-level qualifiers (gate-failed fallback reads
+   the bare name), so with two X declarations the fully-qualified
+   read is CBL-77 on its bare candidacy. Base compiles and ACCEPTs. *)
 let test_multilevel _ =
   require_pluc ();
   let new_exe = require_cli () in
@@ -5244,13 +5490,19 @@ let test_multilevel _ =
       ~body:[ "IF X OF T OF G IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
   in
   let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"multilevel new compiles" 0 new_rc;
+  assert_bool "multilevel new refuses" (new_rc <> 0);
+  assert_bool "multilevel new CBL-77"
+    (str_contains new_out
+       "[CBL-77] X is ambiguous (X OF T, X OF H); qualify it");
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"multilevel base compiles" 0 base_rc;
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
-  assert_equal ~msg:"multilevel pluc rc" base_eval new_eval;
-  assert_equal ~msg:"multilevel ACCEPT" 0 new_eval
+  assert_equal ~msg:"multilevel base ACCEPT" 0 base_eval
+  (* No compiling twin with this WS: the multi-level qualifier is not
+     honored by the lowering (gate-failed fallback reads bare X), so
+     the bare candidacy (two declarations) refuses. The escape is a
+     single-level qualification after renaming; qualified-single
+     reads stay covered by the qual-shape matrix cells. *)
 
 (* Binder positions are not element positions: SEARCH VARYING and
    MATCHING arm binds rebind the name and never read the declared
@@ -5406,48 +5658,69 @@ let test_r4_matching_bind_malformed _ =
   let base_rc, _ = cli_compile_o1 base_exe source in
   assert_bool "r4 malformed base refuses" (base_rc <> 0)
 
-(* R4 finding 1: the group-REDEFINES scalar compiles and ACCEPTs. *)
+(* R4 finding 1 (lane 39): the group-REDEFINES scalar X shares its
+   name with the G.X table field, so the bare read is CBL-77 (user
+   decision 2026-10-30 supersedes the lane-29 single-binding rule).
+   The qualified twin compiles and ACCEPTs, reading REC.X. *)
 let test_r4_group_redefines _ =
   require_pluc ();
   let base_exe = require_base () in
   let new_exe = require_cli () in
+  let ws =
+    [ "01 BASE-N PIC 9 VALUE 8.";
+      "01 REC REDEFINES BASE-N.";
+      "05 X PIC 9.";
+      "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7.";
+      "01 N PIC 9 VALUE 0." ]
+  in
   let source, _ =
-    build ~id:"MX-R4-GROUPREDEF"
-      ~ws:
-        [ "01 BASE-N PIC 9 VALUE 8.";
-          "01 REC REDEFINES BASE-N.";
-          "05 X PIC 9.";
-          "01 G OCCURS 3 TIMES.";
-          "05 X PIC 9 VALUE 7.";
-          "01 N PIC 9 VALUE 0." ]
-      ~linkage:linkage_unused
+    build ~id:"MX-R4-GROUPREDEF" ~ws ~linkage:linkage_unused
       ~body:[ "IF X IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
   in
   let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"r4 groupredef new compiles" 0 new_rc;
+  assert_bool "r4 groupredef new refuses" (new_rc <> 0);
+  assert_bool "r4 groupredef new CBL-77"
+    (str_contains new_out
+       "[CBL-77] X is ambiguous (X OF REC, X OF G); qualify it");
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 groupredef base compiles" 0 base_rc;
-  check_accept ~label:"mx-r4-groupredef" ~uplc:new_out
-    ~arg:unused_datum_arg;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
-  assert_equal ~msg:"r4 groupredef pluc rc" 0 base_eval
+  assert_equal ~msg:"r4 groupredef pluc rc" 0 base_eval;
+  (* Qualified twin: X OF REC compiles (no CBL-77 on a
+     qualified-single reference) but faults at run time on both
+     compilers — the qualified group-leaf read is a pre-existing
+     lowering gap, base-identical, out of lane scope. Pin parity. *)
+  let qsource, _ =
+    build ~id:"MX-R4-GROUPREDEF-Q" ~ws ~linkage:linkage_unused
+      ~body:[ "IF X OF REC IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let q_base_rc, q_base_out = cli_compile_o1 base_exe qsource in
+  assert_equal ~msg:"r4 groupredef twin base compiles" 0 q_base_rc;
+  let q_base_eval, _ = eval_uplc q_base_out unused_datum_arg in
+  let q_rc, q_out = cli_compile_o1 new_exe qsource in
+  assert_equal ~msg:"r4 groupredef qualified compiles" 0 q_rc;
+  let q_eval, _ = eval_uplc q_out unused_datum_arg in
+  assert_equal ~msg:"r4 groupredef twin eval parity" q_base_eval q_eval
 
-(* R4 finding 1b: a REDEFINES-alias accumulator in the loop tail reads
-   the scalar extraction, not the shadowed table. Head compiles; the
-   faulting tail matches base (both rc 6). *)
+(* R4 finding 1b (lane 39): the REDEFINES alias X shares its name
+   with the G.X table field, so the bare loop write and read are
+   CBL-77 (user decision 2026-10-30 supersedes the lane-29
+   single-binding rule). The rename twin keeps the alias-accumulator
+   mechanism compiling with identical expectations. *)
 let test_r4_redefines_loop _ =
   require_pluc ();
   let base_exe = require_base () in
   let new_exe = require_cli () in
+  let ws =
+    [ "01 BASE-N PIC 9 VALUE 8.";
+      "01 X REDEFINES BASE-N PIC 9.";
+      "01 G OCCURS 3 TIMES.";
+      "05 X PIC 9 VALUE 7.";
+      "01 I PIC 9." ]
+  in
   let source, _ =
-    build ~id:"MX-R4-REDLOOP"
-      ~ws:
-        [ "01 BASE-N PIC 9 VALUE 8.";
-          "01 X REDEFINES BASE-N PIC 9.";
-          "01 G OCCURS 3 TIMES.";
-          "05 X PIC 9 VALUE 7.";
-          "01 I PIC 9." ]
-      ~linkage:linkage_unused
+    build ~id:"MX-R4-REDLOOP" ~ws ~linkage:linkage_unused
       ~body:
         [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I IS GREATER THAN 1";
           "ADD 1 TO X";
@@ -5455,23 +5728,50 @@ let test_r4_redefines_loop _ =
           "IF X IS EQUAL TO 9 ACCEPT ELSE REJECT END-IF." ]
   in
   let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"r4 redloop new compiles" 0 new_rc;
+  assert_bool "r4 redloop new refuses" (new_rc <> 0);
+  assert_bool "r4 redloop new CBL-77"
+    (str_contains new_out
+       "[CBL-77] X is ambiguous (X, X OF G); qualify it");
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 redloop base compiles" 0 base_rc;
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
-  assert_equal ~msg:"r4 redloop pluc rc" base_eval new_eval
+  assert_equal ~msg:"r4 redloop base faults" 6 base_eval;
+  (* Rename twin (table X to Y): the alias accumulator compiles on
+     both but faults at run time on both (the documented faulting
+     tail, rc 6) — base-identical, out of lane scope. Pin parity. *)
+  let qws =
+    [ "01 BASE-N PIC 9 VALUE 8.";
+      "01 X REDEFINES BASE-N PIC 9.";
+      "01 G OCCURS 3 TIMES.";
+      "05 Y PIC 9 VALUE 7.";
+      "01 I PIC 9." ]
+  in
+  let qsource, _ =
+    build ~id:"MX-R4-REDLOOP-Q" ~ws:qws ~linkage:linkage_unused
+      ~body:
+        [ "PERFORM VARYING I FROM 1 BY 1 UNTIL I IS GREATER THAN 1";
+          "ADD 1 TO X";
+          "END-PERFORM.";
+          "IF X IS EQUAL TO 9 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let q_base_rc, q_base_out = cli_compile_o1 base_exe qsource in
+  assert_equal ~msg:"r4 redloop twin base compiles" 0 q_base_rc;
+  let q_base_eval, _ = eval_uplc q_base_out unused_datum_arg in
+  let q_rc, q_out = cli_compile_o1 new_exe qsource in
+  assert_equal ~msg:"r4 redloop twin compiles" 0 q_rc;
+  let q_eval, _ = eval_uplc q_out unused_datum_arg in
+  assert_equal ~msg:"r4 redloop twin eval parity" q_base_eval q_eval
 
-(* R4 finding 2, table-last: the qualifier-dropping scrutinee reads
-   the bare table — but X is declared twice in LINKAGE (G-table-X and
-   H-scalar-X), so the single-binding rule (user decision 2026-10-27)
-   exempts it: both compilers compile the same program. R11: HEAD
-   evaluation asserted (ACCEPT, as base). *)
+(* R4 finding 2, table-last (lane 39): the qualifier-dropping
+   scrutinee reads the bare name, and X is declared twice in LINKAGE
+   (G-table-X and H-scalar-X) — so it is CBL-77 (user decision
+   2026-10-30 supersedes the lane-29 single-binding rule). The rename
+   twin keeps the qualifier-dropping coverage compiling. *)
 let test_r4_qualified_matching_table _ =
   require_pluc ();
   let new_exe = require_cli () in
   let base_exe = require_base () in
-  let arg =
+  let _arg =
     spending_arg
       "Constr 0 [Constr 0 [Constr 0 [], Constr 0 [List [I 7, I 7, I 7]]]]"
   in
@@ -5483,16 +5783,47 @@ let test_r4_qualified_matching_table _ =
     build ~id:"MX-R4-QMATCHT" ~ws:[ "01 N PIC 9." ]
       ~linkage:linkage_qual_matching_table ~body
   in
-  let base_rc, base_out = cli_compile_o1 base_exe source in
+  let base_rc, _base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 qmatcht base compiles" 0 base_rc;
   let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"r4 qmatcht new compiles" 0 new_rc;
-  check_accept ~label:"mx-r4-qmatcht" ~uplc:new_out ~arg;
-  let base_eval, _ = eval_uplc base_out arg in
-  assert_equal ~msg:"r4 qmatcht pluc rc" 0 base_eval
+  assert_bool "r4 qmatcht new refuses" (new_rc <> 0);
+  assert_bool "r4 qmatcht new CBL-77"
+    (str_contains new_out
+       "[CBL-77] X is ambiguous (X OF G, X OF H); qualify it");
+  (* Rename twin (G-table-X to Y): the dropped qualifier reads the
+     one X declaration — compiles and ACCEPTs. The datum keeps the
+     G-table list and matches the empty H scalar. *)
+  let qlinkage =
+    [ "LINKAGE SECTION.";
+      "01 SCRIPT-CONTEXT.";
+      "05 FILLER PIC X(1).";
+      "05 FILLER PIC X(1).";
+      "05 SCRIPT-INFO.";
+      "10 INPUT-DATA.";
+      "15 G.";
+      "20 Y USAGE DATA OCCURS 3 TIMES.";
+      "15 H.";
+      "20 X USAGE DATA." ]
+  in
+  let qsource, _ =
+    build ~id:"MX-R4-QMATCHT-Q" ~ws:[ "01 N PIC 9." ] ~linkage:qlinkage
+      ~body
+  in
+  let qarg =
+    spending_arg
+      "Constr 0 [Constr 0 [List [I 7, I 7, I 7]], Constr 0 [Constr 0 \
+       []]]"
+  in
+  let q_rc, q_out = cli_compile_o1 new_exe qsource in
+  assert_equal ~msg:"r4 qmatcht twin compiles" 0 q_rc;
+  check_accept ~label:"mx-r4-qmatcht-q" ~uplc:q_out ~arg:qarg;
+  let q_eval, _ = eval_uplc q_out qarg in
+  assert_equal ~msg:"r4 qmatcht twin pluc rc" 0 q_eval
 
-(* R4 finding 2, table-first: the qualifier-dropping scrutinee reads
-   the bare scalar — compiles and ACCEPTs on both. *)
+(* R4 finding 2, table-first (lane 39): the qualifier-dropping
+   scrutinee reads the bare name, and X is declared twice in LINKAGE
+   — so it is CBL-77 (user decision 2026-10-30). The rename twin
+   keeps the qualifier-dropping coverage compiling. *)
 let test_r4_qualified_matching_scalar _ =
   require_pluc ();
   let base_exe = require_base () in
@@ -5510,12 +5841,35 @@ let test_r4_qualified_matching_scalar _ =
       ~linkage:linkage_qual_matching_scalar ~body
   in
   let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"r4 qmatchs new compiles" 0 new_rc;
-  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_bool "r4 qmatchs new refuses" (new_rc <> 0);
+  assert_bool "r4 qmatchs new CBL-77"
+    (str_contains new_out
+       "[CBL-77] X is ambiguous (X OF G, X OF H); qualify it");
+  let base_rc, _base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 qmatchs base compiles" 0 base_rc;
-  check_accept ~label:"mx-r4-qmatchs" ~uplc:new_out ~arg;
-  let base_eval, _ = eval_uplc base_out arg in
-  assert_equal ~msg:"r4 qmatchs pluc rc" 0 base_eval
+  (* Rename twin (H-table-X to Y): the dropped qualifier reads the
+     one X declaration — compiles and ACCEPTs on the original datum. *)
+  let qlinkage =
+    [ "LINKAGE SECTION.";
+      "01 SCRIPT-CONTEXT.";
+      "05 FILLER PIC X(1).";
+      "05 FILLER PIC X(1).";
+      "05 SCRIPT-INFO.";
+      "10 INPUT-DATA.";
+      "15 G.";
+      "20 X USAGE DATA.";
+      "15 H.";
+      "20 Y USAGE DATA OCCURS 3 TIMES." ]
+  in
+  let qsource, _ =
+    build ~id:"MX-R4-QMATCHS-Q" ~ws:[ "01 N PIC 9." ] ~linkage:qlinkage
+      ~body
+  in
+  let q_rc, q_out = cli_compile_o1 new_exe qsource in
+  assert_equal ~msg:"r4 qmatchs twin compiles" 0 q_rc;
+  check_accept ~label:"mx-r4-qmatchs-q" ~uplc:q_out ~arg;
+  let q_eval, _ = eval_uplc q_out arg in
+  assert_equal ~msg:"r4 qmatchs twin pluc rc" 0 q_eval
 
 (* R4 finding 2, VALIDATE TIME: the qualifier-dropping field reads the
    bare scalar — compiles and ACCEPTs on both. *)
@@ -5534,14 +5888,27 @@ let test_r4_qualified_validate_time_scalar _ =
       ~linkage:linkage_unused ~body
   in
   let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"r4 qvaltime new compiles" 0 new_rc;
-  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_bool "r4 qvaltime new refuses" (new_rc <> 0);
+  assert_bool "r4 qvaltime new CBL-77"
+    (str_contains new_out
+       "[CBL-77] X is ambiguous (X OF G, X OF H); qualify it");
+  let base_rc, _base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 qvaltime base compiles" 0 base_rc;
-  (* The deadline misses the harness range on both compilers: parity,
-     not ACCEPT. *)
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
-  let base_eval, _ = eval_uplc base_out unused_datum_arg in
-  assert_equal ~msg:"r4 qvaltime pluc rc" base_eval new_eval
+  (* Single-X twin (scalar G.X): the dropped qualifier reads the one
+     declaration — compiles on both with identical evaluation. *)
+  let qsource, _ =
+    build ~id:"MX-R4-QVALTIME-Q"
+      ~ws:[ "01 G."; "05 X PIC 9 VALUE 7."; "01 N PIC 9 VALUE 0." ]
+      ~linkage:linkage_unused
+      ~body:[ "VALIDATE TIME-RANGE IS AFTER X OF G."; "ACCEPT." ]
+  in
+  let q_base_rc, q_base_out = cli_compile_o1 base_exe qsource in
+  assert_equal ~msg:"r4 qvaltime twin base compiles" 0 q_base_rc;
+  let q_rc, q_out = cli_compile_o1 new_exe qsource in
+  assert_equal ~msg:"r4 qvaltime twin compiles" 0 q_rc;
+  let q_base_eval, _ = eval_uplc q_base_out unused_datum_arg in
+  let q_eval, _ = eval_uplc q_out unused_datum_arg in
+  assert_equal ~msg:"r4 qvaltime twin pluc rc" q_base_eval q_eval
 
 (* R4 finding 2, VALIDATE SIGNATURE: the qualifier-dropping key reads
    the bare scalar — compiles and ACCEPTs on both. *)
@@ -5560,12 +5927,27 @@ let test_r4_qualified_validate_signature_scalar _ =
       ~linkage:linkage_unused ~body
   in
   let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"r4 qvalsig new compiles" 0 new_rc;
-  let base_rc, base_out = cli_compile_o1 base_exe source in
+  assert_bool "r4 qvalsig new refuses" (new_rc <> 0);
+  assert_bool "r4 qvalsig new CBL-77"
+    (str_contains new_out
+       "[CBL-77] X is ambiguous (X OF G, X OF H); qualify it");
+  let base_rc, _base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 qvalsig base compiles" 0 base_rc;
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
-  let base_eval, _ = eval_uplc base_out unused_datum_arg in
-  assert_equal ~msg:"r4 qvalsig pluc rc" base_eval new_eval
+  (* Single-X twin (scalar G.X): the dropped qualifier reads the one
+     declaration — compiles on both with identical evaluation. *)
+  let qsource, _ =
+    build ~id:"MX-R4-QVALSIG-Q"
+      ~ws:[ "01 G."; "05 X PIC X(2) VALUE \"AB\"."; "01 N PIC 9 VALUE 0." ]
+      ~linkage:linkage_unused
+      ~body:[ "VALIDATE SIGNATURE OF X OF G."; "ACCEPT." ]
+  in
+  let q_base_rc, q_base_out = cli_compile_o1 base_exe qsource in
+  assert_equal ~msg:"r4 qvalsig twin base compiles" 0 q_base_rc;
+  let q_rc, q_out = cli_compile_o1 new_exe qsource in
+  assert_equal ~msg:"r4 qvalsig twin compiles" 0 q_rc;
+  let q_base_eval, _ = eval_uplc q_base_out unused_datum_arg in
+  let q_eval, _ = eval_uplc q_out unused_datum_arg in
+  assert_equal ~msg:"r4 qvalsig twin pluc rc" q_base_eval q_eval
 
 (* R4 finding 4: the exploded LINKAGE OCCURS root at element positions
    refuses, naming the root itself. Base compiles the premise. *)
@@ -6008,9 +6390,10 @@ let test_qualified_sub_parity _ =
   assert_bool "qsub new refuses" (new_rc <> 0);
   assert_bool "qsub base refuses" (base_rc <> 0)
 
-(* The redefines subscript quirk: `X(2)` reads through the scalar
-   alias on both compilers (structurally identical UPLC, same pluc
-   rc). *)
+(* The redefines subscript quirk (lane 39): `X(2)` names the
+   ambiguous X, so HEAD refuses CBL-77 (name-based candidacy — CBL-77
+   precedes subscript analysis). Base reads through the scalar alias
+   and ACCEPTs. *)
 let test_redefines_sub_parity _ =
   require_pluc ();
   let base_exe = require_base () in
@@ -6022,12 +6405,19 @@ let test_redefines_sub_parity _ =
         [ "MOVE X(2) TO N."; "IF N IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
   in
   let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_equal ~msg:"redefines-sub new compiles" 0 new_rc;
+  assert_bool "redefines-sub new refuses" (new_rc <> 0);
+  assert_bool "redefines-sub new CBL-77"
+    (str_contains new_out
+       "[CBL-77] X is ambiguous (X, X OF G); qualify it");
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"redefines-sub base compiles" 0 base_rc;
-  let new_eval, _ = eval_uplc new_out unused_datum_arg in
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
-  assert_equal ~msg:"redefines-sub pluc rc" base_eval new_eval
+  assert_equal ~msg:"redefines-sub base faults" 6 base_eval
+  (* No compiling twin with this WS: every X spelling is ambiguous
+     (bare X has two declarations; X(2) names the same ambiguous
+     name; X OF G(2) is unimplemented on both compilers). The escape
+     is renaming; qualified-single subscript reads stay covered by
+     the qual-shape (b) matrix cells, which keep their parity pins. *)
 
 (* Non-CBL-62 reviewer inputs with identical behavior on both
    compilers (each pins no divergence, not CBL-62 semantics). *)
@@ -6045,8 +6435,10 @@ let test_nodiv ~label ~ws ~body ~linkage _ =
 let nodiv_ws =
   [ "01 G OCCURS 3 TIMES."; "05 X PIC 9(4) VALUE 7."; "01 N PIC 9 VALUE 0." ]
 
-(* Rule order with OCCURS on both sides: the WS/LINKAGE clash is
-   program-level CBL-61, exactly one diagnostic, whatever the OCCURS. *)
+(* Rule order with OCCURS on both sides (lane 39): a bare LK-I
+   reference resolves first — CBL-77 precedes the program-level
+   CBL-61 clash check (decision A4). With no LK-I reference, CBL-61
+   still fires (twin). *)
 let test_order61 tid stmt _ =
   let linkage =
     [
@@ -6059,21 +6451,35 @@ let test_order61 tid stmt _ =
       "15 LK-I PIC 9 OCCURS 3 TIMES.";
     ]
   in
-  let source, _ =
-    build ~id:("MX-ORDER61-" ^ tid)
-      ~ws:
-        [
-          "01 LK-I PIC 9 OCCURS 2 TIMES.";
-          "01 A PIC 9 OCCURS 3 TIMES.";
-          "01 NEEDLE PIC 9.";
-        ]
-      ~linkage ~body:[ stmt; "ACCEPT." ]
+  let ws =
+    [
+      "01 LK-I PIC 9 OCCURS 2 TIMES.";
+      "01 A PIC 9 OCCURS 3 TIMES.";
+      "01 NEEDLE PIC 9.";
+    ]
   in
-  match refuse_source ~label:("mx-order61-" ^ tid) ~source with
+  let source, _ =
+    build ~id:("MX-ORDER61-" ^ tid) ~ws ~linkage ~body:[ stmt; "ACCEPT." ]
+  in
+  (match refuse_source ~label:("mx-order61-" ^ tid) ~source with
+  | Transform_error.AmbiguousName
+      ( _loc,
+        "LK-I is ambiguous (LK-I, LK-I OF LK-DATUM); qualify it" ) ->
+      ()
+  | err ->
+      assert_failure
+        (Printf.sprintf "mx-order61-%s: expected CBL-77, got %s" tid
+           (Transform_error.to_string err)));
+  (* Twin without any LK-I reference: the program-level CBL-61 fires. *)
+  let twin_source, _ =
+    build ~id:("MX-ORDER61-" ^ tid ^ "-Q") ~ws ~linkage
+      ~body:[ "ACCEPT." ]
+  in
+  match refuse_source ~label:("mx-order61-" ^ tid ^ "-q") ~source:twin_source with
   | Transform_error.DuplicateWsLinkage [ _ ] -> ()
   | err ->
       assert_failure
-        (Printf.sprintf "mx-order61-%s: expected exactly one CBL-61, got %s"
+        (Printf.sprintf "mx-order61-%s twin: expected exactly one CBL-61, got %s"
            tid
            (Transform_error.to_string err))
 
@@ -6541,9 +6947,9 @@ let inv_cells =
       idatum = default_datum;
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
-      ihead = Par;
+      ihead = Ref "[CBL-77] X OF G is ambiguous";
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6588,9 +6994,9 @@ let inv_cells =
       idatum = default_datum;
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
-      ihead = Par;
+      ihead = Ref "[CBL-77] X is ambiguous";
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6771,9 +7177,9 @@ let inv_cells =
       idatum = default_datum;
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
-      ihead = Par;
+      ihead = Ref "[CBL-77] X is ambiguous";
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6824,9 +7230,9 @@ let inv_cells =
       idatum = default_datum;
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
-      ihead = Par;
+      ihead = Ref "[CBL-77] X is ambiguous";
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6870,9 +7276,9 @@ let inv_cells =
       idatum = "Constr 0 [Constr 0 [Constr 0 [], Constr 0 [List [I 7, I 7, I 7]]]]";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
-      ihead = Par;
+      ihead = Ref "[CBL-77] X is ambiguous";
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6903,9 +7309,9 @@ let inv_cells =
       idatum = default_datum;
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
-      ihead = Par;
+      ihead = Ref "[CBL-77] X is ambiguous";
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -6927,7 +7333,7 @@ let inv_cells =
       idatum = default_datum;
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
-      ihead = Ref "[CBL-63] STRING INTO target X";
+      ihead = Ref "[CBL-77] X is ambiguous";
       izero = false;
       ibytes = false;
       ibase = true;
@@ -6951,7 +7357,7 @@ let inv_cells =
       idatum = default_datum;
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
-      ihead = Ref "[CBL-63] UNSTRING receiver X";
+      ihead = Ref "[CBL-77] X is ambiguous";
       izero = false;
       ibytes = false;
       ibase = true;
@@ -7232,11 +7638,11 @@ let inv_cells_r12 = [
        {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7261,11 +7667,11 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7290,11 +7696,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7319,11 +7725,11 @@ let inv_cells_r12 = [
        {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7348,11 +7754,11 @@ let inv_cells_r12 = [
        {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7376,11 +7782,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7414,11 +7820,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_constr;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7443,11 +7849,11 @@ let inv_cells_r12 = [
        {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7472,11 +7878,11 @@ let inv_cells_r12 = [
        {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7501,11 +7907,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7530,7 +7936,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -7559,7 +7965,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-63] UNSTRING receiver FX must be an elementary alphanumeric (PIC X) item: it is an OCCURS tabl";
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -7590,11 +7996,11 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -7625,11 +8031,11 @@ let inv_cells_r12 = [
       ];
       ibody = [];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8050,11 +8456,11 @@ let inv_cells_r12 = [
        {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8083,11 +8489,11 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8116,11 +8522,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8149,11 +8555,11 @@ let inv_cells_r12 = [
        {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8182,11 +8588,11 @@ let inv_cells_r12 = [
        {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8214,11 +8620,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8256,11 +8662,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_constr;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8289,11 +8695,11 @@ let inv_cells_r12 = [
        {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8322,11 +8728,11 @@ let inv_cells_r12 = [
        {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8355,11 +8761,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8388,7 +8794,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -8421,11 +8827,11 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8456,11 +8862,11 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8495,11 +8901,11 @@ let inv_cells_r12 = [
       ];
       ibody = [];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8943,11 +9349,11 @@ let inv_cells_r12 = [
        {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8971,11 +9377,11 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -8999,11 +9405,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9027,11 +9433,11 @@ let inv_cells_r12 = [
        {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9055,11 +9461,11 @@ let inv_cells_r12 = [
        {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9082,11 +9488,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9119,11 +9525,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_constr;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9147,11 +9553,11 @@ let inv_cells_r12 = [
        {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9175,11 +9581,11 @@ let inv_cells_r12 = [
        {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9203,11 +9609,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9231,7 +9637,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -9259,7 +9665,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-63] UNSTRING receiver FX must be an elementary alphanumeric (PIC X) item: it is an OCCURS tabl";
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -9289,11 +9695,11 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -9323,11 +9729,11 @@ let inv_cells_r12 = [
       ];
       ibody = [];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10678,11 +11084,11 @@ let inv_cells_r12 = [
        {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10715,11 +11121,11 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10752,11 +11158,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10789,7 +11195,7 @@ let inv_cells_r12 = [
        {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -10826,11 +11232,11 @@ let inv_cells_r12 = [
        {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10862,11 +11268,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10908,11 +11314,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_constr;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10945,11 +11351,11 @@ let inv_cells_r12 = [
        {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -10982,11 +11388,11 @@ let inv_cells_r12 = [
        {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11019,11 +11425,11 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11056,7 +11462,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -11093,7 +11499,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-63] UNSTRING receiver FX must be an elementary alphanumeric (PIC X) item: it is a REDEFINES al";
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -11132,11 +11538,11 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -11175,11 +11581,11 @@ let inv_cells_r12 = [
       ];
       ibody = [];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -16187,7 +16593,7 @@ let inv_cells_r12 = [
        {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -16224,7 +16630,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -16264,7 +16670,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_constr;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -16302,7 +16708,7 @@ let inv_cells_r12 = [
        {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -16340,7 +16746,7 @@ let inv_cells_r12 = [
        {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -16378,7 +16784,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -16416,7 +16822,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -16456,7 +16862,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-61] F9 is declared in both WORKING-STORAGE";
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -16925,11 +17331,11 @@ let inv_cells_r12 = [
         {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] F9 is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-mx-dupsub-serial-b: byte twin of the mixed serialise cell *)
@@ -16957,11 +17363,11 @@ let inv_cells_r12 = [
         {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] FX is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-mx-dupws-single-read: decided CBL-62 on the single read; exempt twins untouched *)
@@ -17048,11 +17454,11 @@ let inv_cells_r12 = [
         {|IF FUNCTION EQUALS-BYTES(A(1), "AB") ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] A is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-r8-dup-byte-special: R8 LENGTH-BYTES variant over an exempt array *)
@@ -17083,11 +17489,11 @@ let inv_cells_r12 = [
         {|IF FUNCTION LENGTH-BYTES(A(1)) = 2 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] A is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-r8-dup-whole-serialise: R8 F2 probe: exempt own-OCCURS whole read takes the base scalar lift (fault 6) *)
@@ -17119,11 +17525,11 @@ let inv_cells_r12 = [
         {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] A is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-r8-dup-num-cons-bytes: numeric CONS-BYTES probe over an exempt array *)
@@ -17154,11 +17560,11 @@ let inv_cells_r12 = [
         {|IF FUNCTION LENGTH-BYTES(B) = 3 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] A is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-r8-dup-num-constr-tag: R8 F1 CONSTR-tag probe: exempt numeric array unwraps per PIC exactly as base *)
@@ -17190,11 +17596,11 @@ let inv_cells_r12 = [
         {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = r12_datum_constr;
-      ihead = Par;
+      ihead = Ref "[CBL-77] A is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-r8-dup-linkage-tag: exempt array under a linkage tag group: base fault identical, bytes identical *)
@@ -17259,7 +17665,7 @@ let inv_cells_r12 = [
         {|IF X = 7 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
-      ihead = Par;
+      ihead = Ref "[CBL-77] X is ambiguous";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -17509,11 +17915,11 @@ let inv_cells_r13 = [
        {|IF N = 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r13_datum_counts;
-      ihead = Par;
+      ihead = Ref "[CBL-77] P is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -17531,11 +17937,11 @@ let inv_cells_r13 = [
        {|IF N = 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r13_datum_counts;
-      ihead = Par;
+      ihead = Ref "[CBL-77] P is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -17553,11 +17959,11 @@ let inv_cells_r13 = [
        {|IF N = 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r13_datum_counts;
-      ihead = Par;
+      ihead = Ref "[CBL-77] P is ambiguous";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
