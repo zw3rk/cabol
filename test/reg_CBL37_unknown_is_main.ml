@@ -186,6 +186,17 @@ type outcome =
   | Refuse of string
   | RefuseBoth of string
   | Excluded
+  | RefuseMsg of { code : string; message : string }
+  (** Lane 39 (CBL-77, user decision 2026-10-30): HEAD refuses the
+      bare duplicate reference with the exact message; MAIN compiles
+      as before. *)
+  | BothFault of { head_fault : string; main_fault : string }
+  (** HEAD and MAIN both compile but both evaluate to a fault; the
+      pinned substrings identify each side's fault. *)
+  | RefuseBothMsg of { head_message : string; main_message : string }
+  (** HEAD and MAIN both refuse, with different decided texts
+      (lane-39 CBL-68 on a qualified declaration where the older
+      compiler keeps its own refusal). *)
 
 type cell = {
   cname : string;
@@ -419,9 +430,12 @@ let d4_plus1_cells =
     "asA-arith-NH";
     "asA-cmp-NG";
     "asB-cmp-NG";
-    "sh-tgt-bare";
-    "sh-ptr-bare";
-    "sh-urcv-bare";
+    (* Lane 39: sh-tgt/ptr/urcv-bare left this list — HEAD now refuses
+       CBL-77 where MAIN keeps the lane-29 CBL-63/64 (RefuseBothMsg),
+       so the same-refusal D4 relation no longer applies. sh-mv-qual-out
+       joins it: qualified MOVE-destination TYPE003, same line/code/rest
+       with the decided +1 column on HEAD. *)
+    "sh-mv-qual-out";
     "x03-len-qual-x";
     "x04-len-qual-9";
     "x05-tgt-qual";
@@ -498,6 +512,13 @@ let lane37f_exe = Sys.getenv_opt "CABOL_LANE37_F"
 let check_unknown_lenient (c : cell) =
   if c.ckind <> KUnknown then ()
   else
+    match c.cout with
+    | RefuseMsg _ | RefuseBothMsg _ | BothFault _ ->
+        (* Lane 39 documented divergence: step 2 pins the HEAD refusal
+           (or the HEAD fault) and the MAIN/L37F side exactly; the
+           pre-39 L37F comparison is not meaningful for these cells. *)
+        ()
+    | _ -> (
     match lane37f_exe with
     | None -> ()
     | Some lane_exe ->
@@ -537,7 +558,7 @@ let check_unknown_lenient (c : cell) =
                    exactly — a different code or message still
                    fails. *)
                 assert_refusal_d4 tag h_ref l_ref))
-          [ "o1"; "default" ]
+          [ "o1"; "default" ])
 
 let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
   match c.cout with
@@ -622,6 +643,59 @@ let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
         ("[" ^ code ^ "]") (diag_code h_ref);
       (* Lane-37 CBL-69..73 fire where MAIN compiles. *)
       assert_equal ~msg:(tag ^ " MAIN compiles") 0 m_rc
+  | RefuseMsg { code; message } ->
+      let h_ref = refusal_text h_out in
+      unlink_quiet h_uplc;
+      unlink_quiet m_uplc;
+      assert_bool
+        (Printf.sprintf "%s: HEAD compiles, want %s" tag code)
+        (h_rc <> 0);
+      assert_equal ~msg:(Printf.sprintf "%s: code" tag)
+        ("[" ^ code ^ "]") (diag_code h_ref);
+      assert_equal ~msg:(Printf.sprintf "%s: message" tag) message h_ref;
+      (* Lane-39 CBL-77 fires where MAIN compiles. *)
+      assert_equal ~msg:(tag ^ " MAIN compiles") 0 m_rc
+  | BothFault { head_fault; main_fault } ->
+      let contains needle hay =
+        let nn = String.length needle and hn = String.length hay in
+        let rec go i =
+          if i + nn > hn then false
+          else if String.sub hay i nn = needle then true
+          else go (i + 1)
+        in
+        go 0
+      in
+      assert_equal ~msg:(tag ^ " HEAD compiles") 0 h_rc;
+      assert_equal ~msg:(tag ^ " MAIN compiles") 0 m_rc;
+      let h_eval = eval_uplc h_uplc c.cdatum
+      and m_eval = eval_uplc m_uplc c.cdatum in
+      unlink_quiet h_uplc;
+      unlink_quiet m_uplc;
+      log_eval tag "HEAD" (Some h_eval);
+      log_eval tag "MAIN" (Some m_eval);
+      (match h_eval with
+      | rc, _, out when rc <> 0 ->
+          assert_bool
+            (Printf.sprintf "%s: HEAD fault lacks %S, got:\n%s" tag
+               head_fault out)
+            (contains head_fault out)
+      | _ -> assert_failure (tag ^ ": HEAD did not fault"));
+      (match m_eval with
+      | rc, _, out when rc <> 0 ->
+          assert_bool
+            (Printf.sprintf "%s: MAIN fault lacks %S, got:\n%s" tag
+               main_fault out)
+            (contains main_fault out)
+      | _ -> assert_failure (tag ^ ": MAIN did not fault"))
+  | RefuseBothMsg { head_message; main_message } ->
+      let h_ref = refusal_text h_out in
+      let m_ref = refusal_text m_out in
+      unlink_quiet h_uplc;
+      unlink_quiet m_uplc;
+      assert_bool (tag ^ ": HEAD compiles, want refusal") (h_rc <> 0);
+      assert_bool (tag ^ ": MAIN compiles, want refusal") (m_rc <> 0);
+      assert_equal ~msg:(tag ^ ": HEAD message") head_message h_ref;
+      assert_equal ~msg:(tag ^ ": MAIN message") main_message m_ref
   | RefuseBoth code ->
       let h_ref = refusal_text h_out in
       let m_ref = refusal_text m_out in
@@ -844,8 +918,10 @@ let ws_k_grpS9 =
   "       01 H1.\n          05 N PIC X(3) VALUE \"ABC\".\n       01 RAW PIC 9(2) VALUE 42.\n       01 GRP REDEFINES RAW.\n          05 N PIC S9(2).\n       01 H2.\n          05 N PIC X(3) VALUE \"ABC\".\n"
 let ws_k_grpX =
   "       01 H1.\n          05 N PIC S9(3) VALUE -5.\n       01 BASE PIC X(2) VALUE \"AB\".\n       01 RG REDEFINES BASE.\n          05 N PIC X(2).\n       01 H2.\n          05 N PIC S9(3) VALUE -5.\n"
-let want_grp12 =
-  "(program 1.1.0 (con bytestring #31322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
+(* Lane 39 (decision A1): qualified-still-ambiguous — group G holds two
+   N at different depths, so N OF G matches both. *)
+let ws_qamb =
+  "       01 G.\n          05 N PIC 9(3) VALUE 42.\n          05 SUB.\n             10 N PIC X(3) VALUE \"ABC\".\n"
 (* Round 15 (J4): MAP binder shadowing — LINKAGE MAP-OF with WS K/V
    homonyms. The binder holds raw Data; the WS homonym is shadowed.
    An extra MOVE to the WS homonym drops its storage proof so the
@@ -939,6 +1015,8 @@ let datum_ab = datum_arg "Constr 0 [B #4142]"
    OUT is PIC X(24), so results carry "-" (2d) padding to 24 bytes. *)
 let want_i3 = "(program 1.1.0 (con integer 3))"
 let want_bs042 = "(program 1.1.0 (con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
+(* Lane 39: qualified K1 group-leaf 9(2) read — digits "00" over OUT. *)
+let want_kgrp9 = "(program 1.1.0 (con bytestring #30302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
 let want_bs07 = "(program 1.1.0 (con bytestring #3030372d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
 let want_bsAB = "(program 1.1.0 (con bytestring #41422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
 let want_bs000 = "(program 1.1.0 (con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
@@ -1025,14 +1103,18 @@ let cells =
       crule = "redefines alias: HEAD digits, MAIN eval-faults";
       cbudgets = b1 };
     { cname = "s18-dup"; cws = ws_dup ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
-      cout = Decided (want_bs07, None);
-      crule = "S1 EXM: HEAD digits, MAIN eval-faults"; cbudgets = b1 };
+      cbody = ss_src "X"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:19: error: [CBL-77] X is ambiguous (X OF G1, X OF H1); qualify it" };
+      crule = "lane39 CBL-77 re-pin: S1 EXM: HEAD digits, MAIN eval-faults"; cbudgets = b1 };
+    { cname = "s18-dup-g"; cws = ws_dup ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "X OF G1"; cdatum = default_datum; chook = "X OF G1";
+      ckind = KInt; cout = Decided (want_bs042, None);
+      crule = "lane39 A3: qualified X OF G1 reads G1 (digits 042); MAIN eval-faults"; cbudgets = b1 };
     { cname = "s19-b1-move"; cws = ws_b1t ^ out_ws; clinkage = linkage_unused;
       cbody = ind [ "MOVE T TO X."; "STRING X DELIMITED BY SIZE INTO OUT END-STRING.";
         "GOBACK RETURNING OUT." ];
-      cdatum = default_datum; chook = "X"; ckind = KUnknown;
-      cout = Identical; crule = "B1 whole-table MOVE"; cbudgets = b1 };
+      cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:17: error: [CBL-77] T is ambiguous (T OF G, T OF H); qualify it" }; crule = "lane39 CBL-77 re-pin: B1 whole-table MOVE"; cbudgets = b1 };
     { cname = "s20-undeclared"; cws = out_ws; clinkage = linkage_unused;
       cbody = ss_src "ZZ"; cdatum = default_datum; chook = "ZZ"; ckind = KUnknown;
       cout = Identical; crule = "undeclared, same refusal"; cbudgets = b1 };
@@ -1170,15 +1252,19 @@ let cells =
       cout = Accept; crule = "B2 inherited column"; cbudgets = b1 };
     { cname = "l07-b1-move"; cws = ws_b1x; clinkage = linkage_unused;
       cbody = ind [ "MOVE T TO X."; "COMPUTE L = LENGTH OF X."; "GOBACK RETURNING L." ];
-      cdatum = default_datum; chook = "X"; ckind = KUnknown;
-      cout = Identical; crule = "B1 whole-table MOVE"; cbudgets = b1 };
+      cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "18:17: error: [CBL-77] T is ambiguous (T OF G, T OF H); qualify it" }; crule = "lane39 CBL-77 re-pin: B1 whole-table MOVE"; cbudgets = b1 };
+    { cname = "l07-b1-move-qual"; cws = ws_b1x; clinkage = linkage_unused;
+      cbody = ind [ "MOVE T OF G TO X."; "COMPUTE L = LENGTH OF X."; "GOBACK RETURNING L." ];
+      cdatum = default_datum; chook = "T OF G"; ckind = KUnknown; cout = Identical;
+      crule = "lane39 A3: qualified whole-table MOVE reads G.T; byte-identical"; cbudgets = b1 };
     { cname = "l08-redefines"; cws = ws_redef ^ l_ws; clinkage = linkage_unused;
       cbody = len_body "R"; cdatum = default_datum; chook = "R"; ckind = KInt;
       cout = Identical; crule = "redefines alias: identical bytes"; cbudgets = b1 };
     { cname = "l09-dup"; cws = ws_dup ^ l_ws; clinkage = linkage_unused;
-      cbody = len_body "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
-      cout = Decided (want_i3, None);
-      crule = "EXM width: HEAD 3, MAIN eval-faults"; cbudgets = b1 };
+      cbody = len_body "X"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] X is ambiguous (X OF G1, X OF H1); qualify it" };
+      crule = "lane39 CBL-77 re-pin: EXM width: HEAD 3, MAIN eval-faults"; cbudgets = b1 };
     { cname = "l10-link-9"; cws = l_ws; clinkage = lk_n "9(3)";
       cbody = len_body "INPUT-N"; cdatum = datum_input_n_42; chook = "INPUT-N";
       ckind = KInt; cout = Decided (want_i3, Some "BE-CPS-WF");
@@ -1189,8 +1275,8 @@ let cells =
     { cname = "l12-b1-threaded"; cws = ws_b1x; clinkage = linkage_unused;
       cbody = ind [ "MOVE T TO X."; "PERFORM MEASURE."; "PERFORM MEASURE.";
         "GOBACK RETURNING L."; "MEASURE."; "COMPUTE L = LENGTH OF X." ];
-      cdatum = default_datum; chook = "X"; ckind = KUnknown;
-      cout = Identical; crule = "B1 threaded paragraph"; cbudgets = bthread };
+      cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "18:17: error: [CBL-77] T is ambiguous (T OF G, T OF H); qualify it" }; crule = "lane39 CBL-77 re-pin: B1 threaded paragraph"; cbudgets = bthread };
     { cname = "l13-threaded-int";
       cws = ws_n9 ^ out_ws ^ l_ws;
       clinkage = linkage_unused;
@@ -1235,9 +1321,9 @@ let cells =
     (* SHADOW dimension (round 12, N1): first-match, last-match and
        qualified resolution pick different PIC classes. *)
     { cname = "sh-src-bare"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
-      cout = Decided (want_bs042, None);
-      crule = "N1 SHADOW source bare: last match wins (digits)"; cbudgets = b1 };
+      cbody = ss_src "X"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:19: error: [CBL-77] X is ambiguous (X OF G, X OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: N1 SHADOW source bare: last match wins (digits)"; cbudgets = b1 };
     { cname = "sh-src-g"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
       cbody = ss_src "X OF G"; cdatum = default_datum; chook = "X OF G";
       ckind = KBytes; cout = Accept;
@@ -1247,9 +1333,9 @@ let cells =
       ckind = KInt; cout = Decided (want_bs042, None);
       crule = "N1 SHADOW source qualified H: digits"; cbudgets = b1 };
     { cname = "sh-del-bare"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_del "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
-      cout = Refuse "CBL-70";
-      crule = "N1 SHADOW delimiter bare: last match numeric"; cbudgets = b1 };
+      cbody = ss_del "X"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:38: error: [CBL-77] X is ambiguous (X OF G, X OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: N1 SHADOW delimiter bare: last match numeric"; cbudgets = b1 };
     { cname = "sh-del-g"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
       cbody = ss_del "X OF G"; cdatum = default_datum; chook = "X OF G";
       ckind = KBytes; cout = Accept;
@@ -1259,9 +1345,9 @@ let cells =
       ckind = KInt; cout = Refuse "CBL-70";
       crule = "N1 SHADOW delimiter qualified H: numeric"; cbudgets = b1 };
     { cname = "sh-usrc-bare"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
-      cbody = us_src "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
-      cout = Refuse "CBL-72";
-      crule = "N1 SHADOW unsource bare: last match numeric"; cbudgets = b1 };
+      cbody = us_src "X"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:21: error: [CBL-77] X is ambiguous (X OF G, X OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: N1 SHADOW unsource bare: last match numeric"; cbudgets = b1 };
     { cname = "sh-usrc-g"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
       cbody = us_src "X OF G"; cdatum = default_datum; chook = "X OF G";
       ckind = KBytes; cout = Accept;
@@ -1271,9 +1357,9 @@ let cells =
       ckind = KInt; cout = Refuse "CBL-72";
       crule = "N1 SHADOW unsource qualified H: numeric"; cbudgets = b1 };
     { cname = "sh-udel-bare"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
-      cbody = us_del "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
-      cout = Refuse "CBL-70";
-      crule = "N1 SHADOW undelimiter bare"; cbudgets = b1 };
+      cbody = us_del "X"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:40: error: [CBL-77] X is ambiguous (X OF G, X OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: N1 SHADOW undelimiter bare"; cbudgets = b1 };
     { cname = "sh-udel-g"; cws = ws_sh_src ^ out_ws; clinkage = linkage_unused;
       cbody = us_del "X OF G"; cdatum = default_datum; chook = "X OF G";
       ckind = KBytes; cout = Accept;
@@ -1285,35 +1371,64 @@ let cells =
     { cname = "sh-tgt-bare"; cws = ws_sh_tgt ^ out_ws; clinkage = linkage_unused;
       cbody = ind [ "STRING \"X\" DELIMITED BY SIZE INTO TGT END-STRING.";
         "GOBACK RETURNING TGT." ];
-      cdatum = default_datum; chook = "TGT"; ckind = KUnknown;
-      cout = RefuseBoth "CBL-63";
-      crule = "N1/H1 SHADOW target bare: first match is a group item, both refuse"; cbudgets = b1 };
+      cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout =
+        RefuseBothMsg
+          {
+            head_message =
+              "17:46: error: [CBL-77] TGT is ambiguous (TGT OF G, TGT OF H); qualify it";
+            main_message =
+              "17:45: error: [CBL-63] STRING INTO target TGT must be an elementary alphanumeric (PIC X) item: it is a group item.";
+          };
+      crule = "lane39 CBL-77 re-pin: N1/H1 SHADOW target bare: HEAD CBL-77 precedes MAIN lane-29 CBL-63"; cbudgets = b1 };
     { cname = "sh-ptr-bare"; cws = ws_sh_ptr ^ out_ws; clinkage = linkage_unused;
       cbody = ind [ "STRING \"X\" DELIMITED BY SIZE INTO OUT WITH POINTER PT END-STRING.";
         "GOBACK RETURNING OUT." ];
-      cdatum = default_datum; chook = "PT"; ckind = KUnknown;
-      cout = RefuseBoth "CBL-64";
-      crule = "N1/H1 SHADOW pointer bare: first match is a group item, both refuse"; cbudgets = b1 };
+      cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout =
+        RefuseBothMsg
+          {
+            head_message =
+              "17:63: error: [CBL-77] PT is ambiguous (PT OF G, PT OF H); qualify it";
+            main_message =
+              "17:62: error: [CBL-64] STRING pointer PT must be an integer item large enough to hold 25 (target size 24 + 1): it is a group item.";
+          };
+      crule = "lane39 CBL-77 re-pin: N1/H1 SHADOW pointer bare: HEAD CBL-77 precedes MAIN lane-29 CBL-64"; cbudgets = b1 };
     { cname = "sh-urcv-bare"; cws = ws_sh_tgt ^ out_ws; clinkage = linkage_unused;
       cbody = ind [ "UNSTRING \"AB\" DELIMITED BY \",\" INTO TGT END-UNSTRING.";
         "GOBACK RETURNING TGT." ];
-      cdatum = default_datum; chook = "TGT"; ckind = KUnknown;
-      cout = RefuseBoth "CBL-63";
-      crule = "N1/H1 SHADOW unstring target bare: first match is a group item, both refuse"; cbudgets = b1 };
+      cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout =
+        RefuseBothMsg
+          {
+            head_message =
+              "17:48: error: [CBL-77] TGT is ambiguous (TGT OF G, TGT OF H); qualify it";
+            main_message =
+              "17:47: error: [CBL-63] UNSTRING receiver TGT must be an elementary alphanumeric (PIC X) item: it is a group item.";
+          };
+      crule = "lane39 CBL-77 re-pin: N1/H1 SHADOW unstring target bare: HEAD CBL-77 precedes MAIN lane-29 CBL-63"; cbudgets = b1 };
     { cname = "sh-tally-bare"; cws = ws_sh_tl ^ out_ws; clinkage = linkage_unused;
       cbody = ind [ "UNSTRING \"AB\" DELIMITED BY \",\" INTO OUT TALLYING IN TL END-UNSTRING.";
         "GOBACK RETURNING OUT." ];
-      cdatum = default_datum; chook = "TL"; ckind = KUnknown;
-      cout = Identical;
-      crule = "N1/H1 SHADOW tallying bare: first match is an integer slot, both compile identically"; cbudgets = b1 };
+      cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:64: error: [CBL-77] TL is ambiguous (TL OF G, TL OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: N1/H1 SHADOW tallying bare: first match is an integer slot, both compile identically"; cbudgets = b1 };
+    { cname = "sh-goback-g"; cws = ws_sh_tgt; clinkage = linkage_unused;
+      cbody = ind [ "GOBACK RETURNING TGT OF G." ];
+      cdatum = default_datum; chook = "TGT OF G"; ckind = KBytes; cout = Identical;
+      crule = "lane39 A3: GOBACK RETURNING qualified TGT OF G; byte-identical"; cbudgets = b1 };
+    { cname = "sh-mv-qual-out"; cws = ws_sh_tgt ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "MOVE OUT TO TGT OF G."; "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "lane39: qualified MOVE destination keeps the shared TYPE003 on both (D4 column)"; cbudgets = b1 };
     { cname = "sh-len-tab"; cws = ws_sh_tab ^ l_ws; clinkage = linkage_unused;
-      cbody = len_body "T"; cdatum = default_datum; chook = "T";
-      ckind = KUnknown; cout = Accept;
-      crule = "N1 SHADOW length: F1 exemption answers Unknown, count 2"; cbudgets = b1 };
+      cbody = len_body "T"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] T is ambiguous (T OF G, T OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: N1 SHADOW length: F1 exemption answers Unknown, count 2"; cbudgets = b1 };
     { cname = "sh-cmp-bare"; cws = ws_sh_cmp; clinkage = linkage_unused;
-      cbody = cmp_body "X" "\"ABC\""; cdatum = default_datum; chook = "X";
-      ckind = KBytes; cout = Accept;
-      crule = "N1 SHADOW comparison bare"; cbudgets = b1 };
+      cbody = cmp_body "X" "\"ABC\""; cdatum = default_datum; chook = "";
+      ckind = KBytes; cout = RefuseMsg { code = "CBL-77"; message = "15:15: error: [CBL-77] X is ambiguous (X OF G, X OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: N1 SHADOW comparison bare"; cbudgets = b1 };
     { cname = "sh-cmp-g"; cws = ws_sh_cmp; clinkage = linkage_unused;
       cbody = cmp_body "X OF G" "42"; cdatum = default_datum; chook = "X OF G";
       ckind = KInt; cout = Accept;
@@ -1323,9 +1438,9 @@ let cells =
       ckind = KBytes; cout = Accept;
       crule = "N1 SHADOW comparison qualified H"; cbudgets = b1 };
     { cname = "sh-arith-bare"; cws = ws_sh_src ^ l_ws; clinkage = linkage_unused;
-      cbody = arith_body "X"; cdatum = default_datum; chook = "X"; ckind = KInt;
-      cout = Accept;
-      crule = "N1 SHADOW arithmetic bare: last match wins"; cbudgets = b1 };
+      cbody = arith_body "X"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:24: error: [CBL-77] X is ambiguous (X OF G, X OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: N1 SHADOW arithmetic bare: last match wins"; cbudgets = b1 };
     { cname = "sh-arith-g"; cws = ws_sh_src ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "X OF G"; cdatum = default_datum; chook = "X OF G";
       ckind = KBytes; cout = Identical;
@@ -1335,80 +1450,119 @@ let cells =
       ckind = KInt; cout = Accept;
       crule = "N1 SHADOW arithmetic qualified H"; cbudgets = b1 };
     { cname = "sh-fun-bare"; cws = ws_sh_tab; clinkage = linkage_unused;
-      cbody = nul_body "T"; cdatum = default_datum; chook = "T";
-      ckind = KUnknown; cout = Identical;
-      crule = "N1 SHADOW function bare: F1 exemption, base behavior"; cbudgets = b1 };
+      cbody = nul_body "T"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "15:34: error: [CBL-77] T is ambiguous (T OF G, T OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: N1 SHADOW function bare: F1 exemption, base behavior"; cbudgets = b1 };
     { cname = "sh-fun-g"; cws = ws_sh_tab; clinkage = linkage_unused;
       cbody = nul_body "T OF G"; cdatum = default_datum; chook = "T OF G";
       ckind = KUnknown; cout = Identical;
       crule = "N1 SHADOW function qualified G: F1 exemption"; cbudgets = b1 };
     { cname = "sh-fun-h"; cws = ws_sh_tab; clinkage = linkage_unused;
       cbody = nul_body "T OF H"; cdatum = default_datum; chook = "T OF H";
-      ckind = KUnknown; cout = Identical;
-      crule = "N1 SHADOW function qualified H: F1 exemption"; cbudgets = b1 };
+      ckind = KUnknown;
+      cout =
+        BothFault
+          {
+            head_fault = "Type mismatch: Expected integer constant";
+            main_fault = "Type mismatch: Expected bytestring constant";
+          };
+      crule =
+        "lane39/A3 re-pin: qualified T OF H reads H's table on HEAD \
+         (integer conversion iData) where MAIN mixes H's values with \
+         G's bytestring conversion (bData); both fault in the builtin";
+      cbudgets = b1 };
     (* F1 exemption cells: a read of a MULTIPLY-BOUND name whose
        resolved chain carries an OCCURS answers Unknown. *)
     { cname = "f1-arith"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
-      cbody = arith_body "N"; cdatum = default_datum; chook = "N";
-      ckind = KUnknown; cout = Identical;
-      crule = "F1 exempt arithmetic: Unknown, 42 as at MAIN"; cbudgets = b1 };
+      cbody = arith_body "N"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "15:24: error: [CBL-77] N is ambiguous (N, N OF G); qualify it" };
+      crule = "lane39 CBL-77 re-pin: F1 exempt arithmetic: Unknown, 42 as at MAIN"; cbudgets = b1 };
     { cname = "f1-arith-sub"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
-      cbody = arith_body "N(1)"; cdatum = default_datum; chook = "N(1)";
-      ckind = KUnknown; cout = Identical;
-      crule = "F1 exempt subscripted read: Unknown, base behavior"; cbudgets = b1 };
+      cbody = arith_body "N(1)"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "15:24: error: [CBL-77] N is ambiguous (N, N OF G); qualify it" };
+      crule = "lane39 CBL-77 re-pin: F1 exempt subscripted read: Unknown, base behavior"; cbudgets = b1 };
     { cname = "f1-src"; cws = ws_f1 ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "N"; cdatum = default_datum; chook = "N";
-      ckind = KUnknown; cout = Identical;
-      crule = "F1 exempt STRING source: Unknown, base behavior"; cbudgets = b1 };
+      cbody = ss_src "N"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "15:19: error: [CBL-77] N is ambiguous (N, N OF G); qualify it" };
+      crule = "lane39 CBL-77 re-pin: F1 exempt STRING source: Unknown, base behavior"; cbudgets = b1 };
     { cname = "f1-len"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
-      cbody = len_body "N"; cdatum = default_datum; chook = "N";
-      ckind = KUnknown; cout = Identical;
-      crule = "F1 exempt LENGTH: Unknown, base behavior"; cbudgets = b1 };
+      cbody = len_body "N"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "15:24: error: [CBL-77] N is ambiguous (N, N OF G); qualify it" };
+      crule = "lane39 CBL-77 re-pin: F1 exempt LENGTH: Unknown, base behavior"; cbudgets = b1 };
     { cname = "f1-cmp"; cws = ws_f1; clinkage = linkage_unused;
-      cbody = cmp_body "N" "42"; cdatum = default_datum; chook = "N";
-      ckind = KUnknown; cout = Accept;
-      crule = "F1 exempt comparison: Unknown, 1 as at MAIN"; cbudgets = b1 };
+      cbody = cmp_body "N" "42"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "14:15: error: [CBL-77] N is ambiguous (N, N OF G); qualify it" };
+      crule = "lane39 CBL-77 re-pin: F1 exempt comparison: Unknown, 1 as at MAIN"; cbudgets = b1 };
+    { cname = "f1-arith-g"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N OF G"; cdatum = default_datum; chook = "N OF G";
+      ckind = KUnknown; cout = Identical;
+      crule = "lane39 A3: qualified N OF G reads the G table element; byte-identical"; cbudgets = b1 };
+    { cname = "f1-cmp-g"; cws = ws_f1; clinkage = linkage_unused;
+      cbody = cmp_body "N OF G" "42"; cdatum = default_datum; chook = "N OF G";
+      ckind = KUnknown; cout = Identical;
+      crule = "lane39 A3: qualified N OF G comparison; byte-identical"; cbudgets = b1 };
     { cname = "f1-write-bare"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
       cbody = ind [ "MOVE 5 TO N."; "COMPUTE L = N + 0."; "GOBACK RETURNING L." ];
-      cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Accept;
-      crule = "F1 scalar write then bare read: Unknown, 5"; cbudgets = b1 };
+      cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "15:22: error: [CBL-77] N is ambiguous (N, N OF G); qualify it" };
+      crule = "lane39 CBL-77 re-pin: F1 scalar write then bare read: Unknown, 5"; cbudgets = b1 };
     { cname = "f1-write-sub"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
       cbody = ind [ "MOVE 5 TO N."; "COMPUTE L = N(1) + 0."; "GOBACK RETURNING L." ];
-      cdatum = default_datum; chook = "N(1)"; ckind = KUnknown;
-      cout = Identical;
-      crule = "F1 scalar write then subscripted read: Unknown"; cbudgets = b1 };
+      cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "15:22: error: [CBL-77] N is ambiguous (N, N OF G); qualify it" };
+      crule = "lane39 CBL-77 re-pin: F1 scalar write then subscripted read: Unknown"; cbudgets = b1 };
     { cname = "f1-write-tab"; cws = ws_f1; clinkage = linkage_unused;
       cbody = ind [ "MOVE 5 TO N.";
         "IF FUNCTION NULL-LIST(G) GOBACK RETURNING 1 ELSE GOBACK RETURNING 0 END-IF." ];
-      cdatum = default_datum; chook = "G"; ckind = KUnknown;
-      cout = Accept;
-      crule = "F1 scalar write drops the table proof: Unknown, 0"; cbudgets = b1 };
+      cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "14:22: error: [CBL-77] N is ambiguous (N, N OF G); qualify it" };
+      crule = "lane39 CBL-77 re-pin: F1 scalar write drops the table proof: Unknown, 0"; cbudgets = b1 };
+    { cname = "f1-mv-qual-unimpl"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
+      cbody = ind [ "MOVE 5 TO N OF G."; "COMPUTE L = N OF G + 0."; "GOBACK RETURNING L." ];
+      cdatum = default_datum; chook = ""; ckind = KUnknown; cout = Identical;
+      crule = "lane39: qualified MOVE destination stays the shared unimplemented limitation on both"; cbudgets = b1 };
     (* Buried-OCCURS F1 cells (round 13, G1): the OCCURS ancestor
        sits mid-chain. Every read answers Unknown and matches MAIN
        byte-identically (Unknown = MAIN); the subscripted arithmetic
        read covers the element-kind path. *)
     { cname = "f1b-arith"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
-      cbody = arith_body "N"; cdatum = default_datum; chook = "N";
-      ckind = KUnknown; cout = Identical;
-      crule = "G1 buried arithmetic: Unknown, 42 as at MAIN"; cbudgets = b1 };
+      cbody = arith_body "N"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] N is ambiguous (N, N OF T); qualify it" };
+      crule = "lane39 CBL-77 re-pin: G1 buried arithmetic: Unknown, 42 as at MAIN"; cbudgets = b1 };
     { cname = "f1b-arith-sub"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
-      cbody = arith_body "N(1)"; cdatum = default_datum; chook = "N(1)";
-      ckind = KUnknown; cout = Identical;
-      crule = "G1 buried subscripted arithmetic: Unknown, base behavior";
+      cbody = arith_body "N(1)"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] N is ambiguous (N, N OF T); qualify it" };
+      crule = "lane39 CBL-77 re-pin: G1 buried subscripted arithmetic: Unknown, base behavior";
       cbudgets = b1 };
     { cname = "f1b-src"; cws = ws_f1b ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "N"; cdatum = default_datum; chook = "N";
-      ckind = KUnknown; cout = Identical;
-      crule = "G1 buried STRING source: Unknown, base behavior"; cbudgets = b1 };
+      cbody = ss_src "N"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:19: error: [CBL-77] N is ambiguous (N, N OF T); qualify it" };
+      crule = "lane39 CBL-77 re-pin: G1 buried STRING source: Unknown, base behavior"; cbudgets = b1 };
     { cname = "f1b-len"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
-      cbody = len_body "N"; cdatum = default_datum; chook = "N";
-      ckind = KUnknown; cout = Identical;
-      crule = "G1 buried LENGTH: Unknown, base behavior"; cbudgets = b1 };
+      cbody = len_body "N"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] N is ambiguous (N, N OF T); qualify it" };
+      crule = "lane39 CBL-77 re-pin: G1 buried LENGTH: Unknown, base behavior"; cbudgets = b1 };
     { cname = "f1b-cmp"; cws = ws_f1b; clinkage = linkage_unused;
-      cbody = cmp_body "N" "42"; cdatum = default_datum; chook = "N";
-      ckind = KUnknown; cout = Identical;
-      crule = "G1 buried comparison: Unknown, base behavior"; cbudgets = b1 };
+      cbody = cmp_body "N" "42"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "15:15: error: [CBL-77] N is ambiguous (N, N OF T); qualify it" };
+      crule = "lane39 CBL-77 re-pin: G1 buried comparison: Unknown, base behavior"; cbudgets = b1 };
+    (* Lane 39: mid-level and multi-level qualifiers do not resolve in
+       the lowering (the WS qualifier gate needs a top-level group with
+       a direct subordinate; multi-qualification reads bare), so the
+       read carries the bare candidacy and refuses exactly like the
+       bare reference. MAIN resolves them the old way and compiles. *)
+    { cname = "f1b-arith-t"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N OF T"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] N is ambiguous (N, N OF T); qualify it" };
+      crule = "lane39: mid-level N OF T reads bare, CBL-77; MAIN compiles"; cbudgets = b1 };
+    { cname = "f1b-arith-g"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N OF G"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] N is ambiguous (N, N OF T); qualify it" };
+      crule = "lane39: N OF G over a buried N reads bare, CBL-77; MAIN compiles"; cbudgets = b1 };
+    { cname = "f1b-arith-tg"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
+      cbody = arith_body "N OF T OF G"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] N is ambiguous (N, N OF T); qualify it" };
+      crule = "lane39: multi-level N OF T OF G reads bare, CBL-77; MAIN compiles"; cbudgets = b1 };
     (* Same-kind SHADOW width cells (round 13, N1/G2): every cell
        asserts HEAD == MAIN byte-identically at both levels. A
        last-match width lookup (round 12) changes each w-tgt/w-sptr
@@ -1417,50 +1571,55 @@ let cells =
     { cname = "w-tgt-835"; cws = ws_w_tgt83; clinkage = linkage_unused;
       cbody = ind [ "STRING \"AAAAA\" DELIMITED BY SIZE INTO TGT END-STRING.";
         "GOBACK RETURNING TGT." ];
-      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
-      cout = Identical; crule = "G2 width 8-vs-3 target, 5 bytes";
+      cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "15:50: error: [CBL-77] TGT is ambiguous (TGT OF G, TGT OF H); qualify it" }; crule = "lane39 CBL-77 re-pin: G2 width 8-vs-3 target, 5 bytes";
       cbudgets = b1 };
     { cname = "w-tgt-385"; cws = ws_w_tgt38; clinkage = linkage_unused;
       cbody = ind [ "STRING \"AAAAA\" DELIMITED BY SIZE INTO TGT END-STRING.";
         "GOBACK RETURNING TGT." ];
-      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
-      cout = Identical; crule = "G2 width 3-vs-8 target, 5 bytes";
+      cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "15:50: error: [CBL-77] TGT is ambiguous (TGT OF G, TGT OF H); qualify it" }; crule = "lane39 CBL-77 re-pin: G2 width 3-vs-8 target, 5 bytes";
       cbudgets = b1 };
     { cname = "w-tgt-831"; cws = ws_w_tgt83; clinkage = linkage_unused;
       cbody = ind [ "STRING \"A\" DELIMITED BY SIZE INTO TGT END-STRING.";
         "GOBACK RETURNING TGT." ];
-      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
-      cout = Identical; crule = "G2 width 8-vs-3 target, 1 byte";
+      cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "15:46: error: [CBL-77] TGT is ambiguous (TGT OF G, TGT OF H); qualify it" }; crule = "lane39 CBL-77 re-pin: G2 width 8-vs-3 target, 1 byte";
       cbudgets = b1 };
     { cname = "w-tgt-3125"; cws = ws_w_tgt312; clinkage = linkage_unused;
       cbody = ind [ "STRING \"AAAAA\" DELIMITED BY SIZE INTO TGT END-STRING.";
         "GOBACK RETURNING TGT." ];
-      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
-      cout = Identical; crule = "G2 width 3-vs-12 target, 5 bytes";
+      cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "15:50: error: [CBL-77] TGT is ambiguous (TGT OF G, TGT OF H); qualify it" }; crule = "lane39 CBL-77 re-pin: G2 width 3-vs-12 target, 5 bytes";
       cbudgets = b1 };
     { cname = "w-sptr-312"; cws = ws_w_sptr312; clinkage = linkage_unused;
       cbody = ind [ "STRING \"AAAAA\" DELIMITED BY SIZE INTO TGT WITH POINTER PT END-STRING.";
         "GOBACK RETURNING TGT." ];
-      cdatum = default_datum; chook = "TGT"; ckind = KBytes;
-      cout = Identical;
-      crule = "G2 STRING pointer over 3-vs-12 target widths"; cbudgets = b1 };
+      cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:50: error: [CBL-77] TGT is ambiguous (TGT OF G, TGT OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: G2 STRING pointer over 3-vs-12 target widths"; cbudgets = b1 };
     { cname = "w-usrc-ptr"; cws = ws_w_usrc ^ out_ws; clinkage = linkage_unused;
       cbody = ind [ "UNSTRING SRC DELIMITED BY \",\" INTO OUT WITH POINTER PT END-UNSTRING.";
         "GOBACK RETURNING OUT." ];
-      cdatum = default_datum; chook = "SRC"; ckind = KBytes;
-      cout = Identical;
-      crule = "G2 UNSTRING source 3-vs-12 with pointer"; cbudgets = b1 };
+      cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:21: error: [CBL-77] SRC is ambiguous (SRC OF G, SRC OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: G2 UNSTRING source 3-vs-12 with pointer"; cbudgets = b1 };
+    { cname = "w-usrc-ptr-g"; cws = ws_w_usrc ^ out_ws; clinkage = linkage_unused;
+      cbody = ind [ "UNSTRING SRC OF G DELIMITED BY \",\" INTO OUT WITH POINTER PT END-UNSTRING.";
+        "GOBACK RETURNING OUT." ];
+      cdatum = default_datum; chook = "SRC OF G"; ckind = KBytes; cout = Identical;
+      crule = "lane39 A3: qualified UNSTRING source reads G.SRC; byte-identical"; cbudgets = b1 };
     { cname = "w-urcv-83"; cws = ws_w_tgt83; clinkage = linkage_unused;
       cbody = ind [ "UNSTRING \"AAAAA\" DELIMITED BY \",\" INTO TGT END-UNSTRING.";
         "GOBACK RETURNING TGT." ];
-      cdatum = default_datum; chook = "TGT"; ckind = KUnknown;
-      cout = Identical; crule = "G2 UNSTRING INTO 8-vs-3 receiver";
+      cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "15:51: error: [CBL-77] TGT is ambiguous (TGT OF G, TGT OF H); qualify it" }; crule = "lane39 CBL-77 re-pin: G2 UNSTRING INTO 8-vs-3 receiver";
       cbudgets = b1 };
     { cname = "w-urcv-312"; cws = ws_w_tgt312; clinkage = linkage_unused;
       cbody = ind [ "UNSTRING \"AAAAA\" DELIMITED BY \",\" INTO TGT END-UNSTRING.";
         "GOBACK RETURNING TGT." ];
-      cdatum = default_datum; chook = "TGT"; ckind = KUnknown;
-      cout = Identical; crule = "G2 UNSTRING INTO 3-vs-12 receiver";
+      cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "15:51: error: [CBL-77] TGT is ambiguous (TGT OF G, TGT OF H); qualify it" }; crule = "lane39 CBL-77 re-pin: G2 UNSTRING INTO 3-vs-12 receiver";
       cbudgets = b1 };
     (* Round 14 (controller decision H1): alias-shadow cells — a
        nested REDEFINES alias in one group and a same-named plain
@@ -1476,25 +1635,25 @@ let cells =
        asA-src-NH. The review input cells fail on the round-13 exe, which judged
        the alias instead of the lowered item. *)
     { cname = "asA-src-N"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
-      cout = Identical;
-      crule = "H1 alias-shadow A src N: lowered X item, identical ABC bytes"; cbudgets = b1 };
+      cbody = ss_src "N"; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:19: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asA-del-N"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
-      cout = Identical;
-      crule = "H1 alias-shadow A del N: lowered X item, identical"; cbudgets = b1 };
+      cbody = ss_del "N"; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:38: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asA-usrc-N"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
-      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
-      cout = Identical;
-      crule = "H1 alias-shadow A usrc N: lowered X item, identical"; cbudgets = b1 };
+      cbody = us_src "N"; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:21: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asA-udel-N"; cws = ws_asA ^ out_ws; clinkage = linkage_unused;
-      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
-      cout = Identical;
-      crule = "H1 alias-shadow A udel N: lowered X item, identical"; cbudgets = b1 };
+      cbody = us_del "N"; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:40: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asA-cmp-N"; cws = ws_asA; clinkage = linkage_unused;
-      cbody = cmp_body "N" "\"ABC\""; cdatum = default_datum; chook = "N"; ckind = KBytes;
-      cout = Identical;
-      crule = "H1 alias-shadow A cmp N: lowered X item, identical"; cbudgets = b1 };
+      cbody = cmp_body "N" "\"ABC\""; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:15: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asA-arith-N"; cws = ws_asA ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N"; cdatum = default_datum; chook = ""; ckind = KBytes;
       cout = Identical;
@@ -1548,33 +1707,33 @@ let cells =
       cout = Identical;
       crule = "H1 alias-shadow A arith NH: both refuse TYPE001, identical"; cbudgets = b1 };
     { cname = "asA-len-bare"; cws = ws_asA ^ l_ws; clinkage = linkage_unused;
-      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
-      cout = Decided (want_i3, None);
-      crule = "H1 alias-shadow A length bare: lowered item width 3, MAIN eval-faults"; cbudgets = b1 };
+      cbody = len_body "N"; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:24: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asB-src-N"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Decided (want_bs042, None);
-      crule = "H1 alias-shadow B src N: lowered 9 item: S1 digits, MAIN eval-faults"; cbudgets = b1 };
+      cbody = ss_src "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:19: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asB-del-N"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Refuse "CBL-70";
-      crule = "H1 alias-shadow B del N: lowered 9 item triggers decided CBL-70"; cbudgets = b1 };
+      cbody = ss_del "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:38: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asB-usrc-N"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
-      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Refuse "CBL-72";
-      crule = "H1 alias-shadow B usrc N: lowered 9 item triggers decided CBL-72"; cbudgets = b1 };
+      cbody = us_src "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:21: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asB-udel-N"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
-      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Refuse "CBL-70";
-      crule = "H1 alias-shadow B udel N: lowered 9 item triggers decided CBL-70"; cbudgets = b1 };
+      cbody = us_del "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:40: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asB-cmp-N"; cws = ws_asB; clinkage = linkage_unused;
-      cbody = cmp_body "N" "42"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Identical;
-      crule = "H1 alias-shadow B cmp N: lowered 9 item, identical fault"; cbudgets = b1 };
+      cbody = cmp_body "N" "42"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:15: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asB-arith-N"; cws = ws_asB ^ l_ws; clinkage = linkage_unused;
-      cbody = arith_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Identical;
-      crule = "H1 alias-shadow B arith N: lowered 9 item, identical 42"; cbudgets = b1 };
+      cbody = arith_body "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:24: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asB-src-NG"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
       cbody = ss_src "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KBytes;
       cout = Identical;
@@ -1617,40 +1776,40 @@ let cells =
       crule = "H1 alias-shadow B udel NH: lowered 9 item triggers decided CBL-70"; cbudgets = b1 };
     { cname = "asB-cmp-NH"; cws = ws_asB; clinkage = linkage_unused;
       cbody = cmp_body "N OF H" "42"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
-      cout = Identical;
-      crule = "H1 alias-shadow B cmp NH: lowered 9 item, identical fault"; cbudgets = b1 };
+      cout = Decided ("(program 1.1.0 (con integer 1))", None);
+      crule = "lane39 A3: qualified N OF H reads H (integer 1); MAIN eval-faults"; cbudgets = b1 };
     { cname = "asB-arith-NH"; cws = ws_asB ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
       cout = Identical;
       crule = "H1 alias-shadow B arith NH: lowered 9 item, identical 42"; cbudgets = b1 };
     { cname = "asB-len-bare"; cws = ws_asB ^ l_ws; clinkage = linkage_unused;
-      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Decided (want_i3, None);
-      crule = "H1 alias-shadow B length bare: lowered item width 3, MAIN eval-faults"; cbudgets = b1 };
+      cbody = len_body "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:24: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asC-src-N"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Refuse "CBL-69";
-      crule = "H1 alias-shadow C src N: lowered S9 item triggers decided CBL-69"; cbudgets = b1 };
+      cbody = ss_src "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:19: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asC-del-N"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Refuse "CBL-70";
-      crule = "H1 alias-shadow C del N: lowered S9 item triggers decided CBL-70"; cbudgets = b1 };
+      cbody = ss_del "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:38: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asC-usrc-N"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
-      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Refuse "CBL-72";
-      crule = "H1 alias-shadow C usrc N: lowered S9 item triggers decided CBL-72"; cbudgets = b1 };
+      cbody = us_src "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:21: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asC-udel-N"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
-      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Refuse "CBL-70";
-      crule = "H1 alias-shadow C udel N: lowered S9 item triggers decided CBL-70"; cbudgets = b1 };
+      cbody = us_del "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:40: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asC-cmp-N"; cws = ws_asC; clinkage = linkage_unused;
-      cbody = cmp_body "N" "-5"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Identical;
-      crule = "H1 alias-shadow C cmp N: lowered S9 item, identical"; cbudgets = b1 };
+      cbody = cmp_body "N" "-5"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:15: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asC-arith-N"; cws = ws_asC ^ l_ws; clinkage = linkage_unused;
-      cbody = arith_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Identical;
-      crule = "H1 alias-shadow C arith N: lowered S9 item, identical -5"; cbudgets = b1 };
+      cbody = arith_body "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:24: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "asC-src-NG"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;
       cbody = ss_src "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KInt;
       cout = Decided (want_bs000, None);
@@ -1700,9 +1859,9 @@ let cells =
       cout = Identical;
       crule = "H1 alias-shadow C arith NH: lowered S9 item, identical -5"; cbudgets = b1 };
     { cname = "asC-len-bare"; cws = ws_asC ^ l_ws; clinkage = linkage_unused;
-      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Decided (want_i3, None);
-      crule = "H1 alias-shadow C length bare: lowered item width 3, MAIN eval-faults"; cbudgets = b1 };
+      cbody = len_body "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:24: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: alias-shadow bare N; MAIN compiles"; cbudgets = b1 };
     (* F2 LINKAGE-leaf LENGTH cells. *)
     { cname = "f2-len-x"; cws = l_ws; clinkage = lk_n "X(3)";
       cbody = len_body "INPUT-N"; cdatum = datum_ab; chook = "INPUT-N";
@@ -1785,73 +1944,77 @@ let cells =
        the leaf's own picture and are judged like own aliases. J3:
        Unknown hook => HEAD == MAIN. *)
     { cname = "j-ownA-src-N"; cws = ws_ownA ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 alias-vs-alias bare N reads top X window, identical ABC bytes"; cbudgets = b1 };
+      cbody = ss_src "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:19: error: [CBL-77] N is ambiguous (N OF G, N); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownA-del-N"; cws = ws_ownA ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 alias-vs-alias del N reads top X window, identical"; cbudgets = b1 };
+      cbody = ss_del "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:38: error: [CBL-77] N is ambiguous (N OF G, N); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownA-usrc-N"; cws = ws_ownA ^ out_ws; clinkage = linkage_unused;
-      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 alias-vs-alias usrc N reads top X window, identical"; cbudgets = b1 };
+      cbody = us_src "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:21: error: [CBL-77] N is ambiguous (N OF G, N); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownA-udel-N"; cws = ws_ownA ^ out_ws; clinkage = linkage_unused;
-      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 alias-vs-alias udel N reads top X window, identical"; cbudgets = b1 };
+      cbody = us_del "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:40: error: [CBL-77] N is ambiguous (N OF G, N); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownA-len-N"; cws = ws_ownA ^ l_ws; clinkage = linkage_unused;
-      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 alias-vs-alias length bare N keeps list-count, identical"; cbudgets = b1 };
+      cbody = len_body "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] N is ambiguous (N OF G, N); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownA-cmp-N"; cws = ws_ownA; clinkage = linkage_unused;
-      cbody = cmp_body "N" "\"ABC\""; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 alias-vs-alias cmp N reads top X window, identical"; cbudgets = b1 };
+      cbody = cmp_body "N" "\"ABC\""; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "15:15: error: [CBL-77] N is ambiguous (N OF G, N); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownA-arith-N"; cws = ws_ownA ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
       cout = Identical;
       crule = "J4 alias-vs-alias arith N identical"; cbudgets = b1 };
     { cname = "j-ownB-src-N"; cws = ws_ownB ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Refuse "CBL-69";
-      crule = "J4 alias-vs-alias reverse bare N reads top S9 window, decided CBL-69"; cbudgets = b1 };
+      cbody = ss_src "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:19: error: [CBL-77] N is ambiguous (N OF G, N); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownC-src-N"; cws = ws_ownC ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
-      cout = Identical;
-      crule = "J4 two-nested-alias bare N reads winning X window, identical hyphens"; cbudgets = b1 };
+      cbody = ss_src "N"; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:19: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-grp-early-src"; cws = ws_grp_early ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 group-leaf early signed homonym, leaf X window, identical"; cbudgets = b1 };
+      cbody = ss_src "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:19: error: [CBL-77] N is ambiguous (N OF G, N OF RG); qualify it" };
+      crule = "lane39 CBL-77 re-pin: J4 group-leaf early signed homonym, leaf X window, identical"; cbudgets = b1 };
     { cname = "j-grp-early-del"; cws = ws_grp_early ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 group-leaf early del, identical"; cbudgets = b1 };
+      cbody = ss_del "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:38: error: [CBL-77] N is ambiguous (N OF G, N OF RG); qualify it" };
+      crule = "lane39 CBL-77 re-pin: J4 group-leaf early del, identical"; cbudgets = b1 };
     { cname = "j-grp-early-usrc"; cws = ws_grp_early ^ out_ws; clinkage = linkage_unused;
-      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 group-leaf early usrc, identical"; cbudgets = b1 };
+      cbody = us_src "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:21: error: [CBL-77] N is ambiguous (N OF G, N OF RG); qualify it" };
+      crule = "lane39 CBL-77 re-pin: J4 group-leaf early usrc, identical"; cbudgets = b1 };
     { cname = "j-grp-early-udel"; cws = ws_grp_early ^ out_ws; clinkage = linkage_unused;
-      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 group-leaf early udel, identical"; cbudgets = b1 };
+      cbody = us_del "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:40: error: [CBL-77] N is ambiguous (N OF G, N OF RG); qualify it" };
+      crule = "lane39 CBL-77 re-pin: J4 group-leaf early udel, identical"; cbudgets = b1 };
     { cname = "j-grp-early-len"; cws = ws_grp_early ^ l_ws; clinkage = linkage_unused;
-      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 group-leaf early length, identical list-count"; cbudgets = b1 };
+      cbody = len_body "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:24: error: [CBL-77] N is ambiguous (N OF G, N OF RG); qualify it" };
+      crule = "lane39 CBL-77 re-pin: J4 group-leaf early length, identical list-count"; cbudgets = b1 };
     { cname = "j-grp-early-cmp"; cws = ws_grp_early; clinkage = linkage_unused;
-      cbody = cmp_body "N" "\"ABC\""; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 group-leaf early cmp, identical"; cbudgets = b1 };
+      cbody = cmp_body "N" "\"ABC\""; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:15: error: [CBL-77] N is ambiguous (N OF G, N OF RG); qualify it" };
+      crule = "lane39 CBL-77 re-pin: J4 group-leaf early cmp, identical"; cbudgets = b1 };
+    { cname = "j-grp-early-rg"; cws = ws_grp_early ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N OF RG"; cdatum = default_datum; chook = "N OF RG";
+      ckind = KBytes; cout = Identical;
+      crule = "lane39 A3: qualified N OF RG reads the group leaf; byte-identical"; cbudgets = b1 };
     { cname = "j-grp-early-arith"; cws = ws_grp_early ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
       cout = Identical;
       crule = "J4 group-leaf early arith, identical"; cbudgets = b1 };
     { cname = "j-grp-late-src"; cws = ws_grp_late ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 group-leaf late signed homonym, leaf X window, identical"; cbudgets = b1 };
+      cbody = ss_src "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:19: error: [CBL-77] N is ambiguous (N OF RG, N OF G2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: J4 group-leaf late signed homonym, leaf X window, identical"; cbudgets = b1 };
     (* Round 16 (controller decision K1): group-REDEFINES leaves with
        a same-named homonym before and after, crossed PIC classes. The
        leaf picture decides exactly as own-REDEFINES aliases: leaf 9
@@ -1860,65 +2023,83 @@ let cells =
        term. LENGTH OF a group leaf faults list-constant on both
        compilers (like own aliases), identical. *)
     { cname = "k-grp9-src"; cws = ws_k_grp9 ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Decided (want_grp12, None);
-      crule = "K1 leaf 9(2) with S9 homonyms both sides, src digits 12"; cbudgets = b1 };
+      cbody = ss_src "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:19: error: [CBL-77] N is ambiguous (N OF H1, N OF GRP, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: K1 leaf 9(2) with S9 homonyms both sides, src digits 12"; cbudgets = b1 };
     { cname = "k-grp9-del"; cws = ws_k_grp9 ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Refuse "CBL-70";
-      crule = "K1 leaf 9(2) with S9 homonyms both sides, del decided CBL-70"; cbudgets = b1 };
+      cbody = ss_del "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:38: error: [CBL-77] N is ambiguous (N OF H1, N OF GRP, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: K1 leaf 9(2) with S9 homonyms both sides, del decided CBL-70"; cbudgets = b1 };
     { cname = "k-grp9-usrc"; cws = ws_k_grp9 ^ out_ws; clinkage = linkage_unused;
-      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Refuse "CBL-72";
-      crule = "K1 leaf 9(2) with S9 homonyms both sides, usrc decided CBL-72"; cbudgets = b1 };
+      cbody = us_src "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:21: error: [CBL-77] N is ambiguous (N OF H1, N OF GRP, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: K1 leaf 9(2) with S9 homonyms both sides, usrc decided CBL-72"; cbudgets = b1 };
     { cname = "k-grp9-udel"; cws = ws_k_grp9 ^ out_ws; clinkage = linkage_unused;
-      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Refuse "CBL-70";
-      crule = "K1 leaf 9(2) with S9 homonyms both sides, udel decided CBL-70"; cbudgets = b1 };
+      cbody = us_del "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:40: error: [CBL-77] N is ambiguous (N OF H1, N OF GRP, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: K1 leaf 9(2) with S9 homonyms both sides, udel decided CBL-70"; cbudgets = b1 };
     { cname = "k-grp9-len"; cws = ws_k_grp9 ^ l_ws; clinkage = linkage_unused;
-      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Identical;
-      crule = "K1 leaf 9(2) with S9 homonyms both sides, length identical list-fault"; cbudgets = b1 };
+      cbody = len_body "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:24: error: [CBL-77] N is ambiguous (N OF H1, N OF GRP, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: K1 leaf 9(2) with S9 homonyms both sides, length identical list-fault"; cbudgets = b1 };
+    { cname = "k-grp9-qual"; cws = ws_k_grp9 ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N OF GRP"; cdatum = default_datum; chook = "N OF GRP";
+      ckind = KInt; cout = Decided (want_kgrp9, None);
+      crule = "lane39 A3: qualified N OF GRP reads the 9(2) leaf (digits 00); MAIN eval-faults"; cbudgets = b1 };
+    (* Lane 39 (decision A1): qualified-still-ambiguous — N OF G matches
+       G.N and SUB.N, so it refuses on HEAD where MAIN compiles. *)
+    { cname = "qamb-src"; cws = ws_qamb ^ out_ws; clinkage = linkage_unused;
+      cbody = ss_src "N OF G"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:19: error: [CBL-77] N OF G is ambiguous (N OF G, N OF SUB); qualify it" };
+      crule = "lane39: qualified-still-ambiguous STRING source; MAIN compiles"; cbudgets = b1 };
+    { cname = "qamb-cmp"; cws = ws_qamb; clinkage = linkage_unused;
+      cbody = cmp_body "N OF G" "42"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "15:15: error: [CBL-77] N OF G is ambiguous (N OF G, N OF SUB); qualify it" };
+      crule = "lane39: qualified-still-ambiguous comparison; MAIN compiles"; cbudgets = b1 };
+    { cname = "qamb-del"; cws = ws_qamb ^ out_ws; clinkage = linkage_unused;
+      cbody = us_del "N OF G"; cdatum = default_datum; chook = "";
+      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:40: error: [CBL-77] N OF G is ambiguous (N OF G, N OF SUB); qualify it" };
+      crule = "lane39: qualified-still-ambiguous delimiter; MAIN compiles"; cbudgets = b1 };
     { cname = "k-grpS9-src"; cws = ws_k_grpS9 ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Refuse "CBL-69";
-      crule = "K1 leaf S9(2) with X homonyms both sides, src decided CBL-69"; cbudgets = b1 };
+      cbody = ss_src "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:19: error: [CBL-77] N is ambiguous (N OF H1, N OF GRP, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: group-leaf bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "k-grpS9-del"; cws = ws_k_grpS9 ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "K1 leaf S9(2) with X homonyms both sides, del MAIN term"; cbudgets = b1 };
+      cbody = ss_del "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:38: error: [CBL-77] N is ambiguous (N OF H1, N OF GRP, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: group-leaf bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "k-grpS9-usrc"; cws = ws_k_grpS9 ^ out_ws; clinkage = linkage_unused;
-      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "K1 leaf S9(2) with X homonyms both sides, usrc MAIN term"; cbudgets = b1 };
+      cbody = us_src "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:21: error: [CBL-77] N is ambiguous (N OF H1, N OF GRP, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: group-leaf bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "k-grpS9-udel"; cws = ws_k_grpS9 ^ out_ws; clinkage = linkage_unused;
-      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "K1 leaf S9(2) with X homonyms both sides, udel MAIN term"; cbudgets = b1 };
+      cbody = us_del "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:40: error: [CBL-77] N is ambiguous (N OF H1, N OF GRP, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: group-leaf bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "k-grpS9-len"; cws = ws_k_grpS9 ^ l_ws; clinkage = linkage_unused;
-      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "K1 leaf S9(2) with X homonyms both sides, length identical list-fault"; cbudgets = b1 };
+      cbody = len_body "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:24: error: [CBL-77] N is ambiguous (N OF H1, N OF GRP, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: group-leaf bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "k-grpX-src"; cws = ws_k_grpX ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "K1 leaf X(2) with S9 homonyms both sides, src MAIN term"; cbudgets = b1 };
+      cbody = ss_src "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:19: error: [CBL-77] N is ambiguous (N OF H1, N OF RG, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: group-leaf bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "k-grpX-del"; cws = ws_k_grpX ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "K1 leaf X(2) with S9 homonyms both sides, del MAIN term"; cbudgets = b1 };
+      cbody = ss_del "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:38: error: [CBL-77] N is ambiguous (N OF H1, N OF RG, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: group-leaf bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "k-grpX-usrc"; cws = ws_k_grpX ^ out_ws; clinkage = linkage_unused;
-      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "K1 leaf X(2) with S9 homonyms both sides, usrc MAIN term"; cbudgets = b1 };
+      cbody = us_src "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:21: error: [CBL-77] N is ambiguous (N OF H1, N OF RG, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: group-leaf bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "k-grpX-udel"; cws = ws_k_grpX ^ out_ws; clinkage = linkage_unused;
-      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "K1 leaf X(2) with S9 homonyms both sides, udel MAIN term"; cbudgets = b1 };
+      cbody = us_del "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:40: error: [CBL-77] N is ambiguous (N OF H1, N OF RG, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: group-leaf bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "k-grpX-len"; cws = ws_k_grpX ^ l_ws; clinkage = linkage_unused;
-      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KUnknown;
-      cout = Identical;
-      crule = "K1 leaf X(2) with S9 homonyms both sides, length identical list-fault"; cbudgets = b1 };
+      cbody = len_body "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
+      cout = RefuseMsg { code = "CBL-77"; message = "19:24: error: [CBL-77] N is ambiguous (N OF H1, N OF RG, N OF H2); qualify it" };
+      crule = "lane39 CBL-77 re-pin: group-leaf bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-mapK-S9-src"; cws = ws_mapK_S9 ^ out_ws; clinkage = lk_mapM;
       cbody = ind [ "PERFORM VARYING K, V IN M";
         "STRING K DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
@@ -1938,49 +2119,49 @@ let cells =
       cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
       crule = "J4 MAP binder K shadows WS X, Unknown, identical"; cbudgets = b1 };
     { cname = "j-ownB-del-N"; cws = ws_ownB ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Refuse "CBL-70";
-      crule = "J4 alias-vs-alias reverse del N top S9, decided CBL-70"; cbudgets = b1 };
+      cbody = ss_del "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:38: error: [CBL-77] N is ambiguous (N OF G, N); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownB-usrc-N"; cws = ws_ownB ^ out_ws; clinkage = linkage_unused;
-      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Refuse "CBL-72";
-      crule = "J4 alias-vs-alias reverse usrc N top S9, decided CBL-72"; cbudgets = b1 };
+      cbody = us_src "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:21: error: [CBL-77] N is ambiguous (N OF G, N); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownB-udel-N"; cws = ws_ownB ^ out_ws; clinkage = linkage_unused;
-      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Refuse "CBL-70";
-      crule = "J4 alias-vs-alias reverse udel N top S9, decided CBL-70"; cbudgets = b1 };
+      cbody = us_del "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:40: error: [CBL-77] N is ambiguous (N OF G, N); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownB-len-N"; cws = ws_ownB ^ l_ws; clinkage = linkage_unused;
-      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Identical;
-      crule = "J4 alias-vs-alias reverse length N keeps list-count, identical"; cbudgets = b1 };
+      cbody = len_body "N"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] N is ambiguous (N OF G, N); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownB-cmp-N"; cws = ws_ownB; clinkage = linkage_unused;
-      cbody = cmp_body "N" "-5"; cdatum = default_datum; chook = "N"; ckind = KInt;
-      cout = Identical;
-      crule = "J4 alias-vs-alias reverse cmp N, identical"; cbudgets = b1 };
+      cbody = cmp_body "N" "-5"; cdatum = default_datum; chook = ""; ckind = KInt;
+      cout = RefuseMsg { code = "CBL-77"; message = "15:15: error: [CBL-77] N is ambiguous (N OF G, N); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownB-arith-N"; cws = ws_ownB ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N"; cdatum = default_datum; chook = ""; ckind = KInt;
-      cout = Identical;
-      crule = "J4 alias-vs-alias reverse arith N, identical"; cbudgets = b1 };
+      cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] N is ambiguous (N OF G, N); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownC-del-N"; cws = ws_ownC ^ out_ws; clinkage = linkage_unused;
-      cbody = ss_del "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
-      cout = Identical;
-      crule = "J4 two-nested del N winning X, identical"; cbudgets = b1 };
+      cbody = ss_del "N"; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:38: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownC-usrc-N"; cws = ws_ownC ^ out_ws; clinkage = linkage_unused;
-      cbody = us_src "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
-      cout = Identical;
-      crule = "J4 two-nested usrc N winning X, identical"; cbudgets = b1 };
+      cbody = us_src "N"; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:21: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownC-udel-N"; cws = ws_ownC ^ out_ws; clinkage = linkage_unused;
-      cbody = us_del "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
-      cout = Identical;
-      crule = "J4 two-nested udel N winning X, identical"; cbudgets = b1 };
+      cbody = us_del "N"; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:40: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownC-len-N"; cws = ws_ownC ^ l_ws; clinkage = linkage_unused;
-      cbody = len_body "N"; cdatum = default_datum; chook = "N"; ckind = KBytes;
-      cout = Identical;
-      crule = "J4 two-nested length N, identical"; cbudgets = b1 };
+      cbody = len_body "N"; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "17:24: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownC-cmp-N"; cws = ws_ownC; clinkage = linkage_unused;
-      cbody = cmp_body "N" "\"ABC\""; cdatum = default_datum; chook = "N"; ckind = KBytes;
-      cout = Identical;
-      crule = "J4 two-nested cmp N, identical"; cbudgets = b1 };
+      cbody = cmp_body "N" "\"ABC\""; cdatum = default_datum; chook = ""; ckind = KBytes;
+      cout = RefuseMsg { code = "CBL-77"; message = "16:15: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it" };
+      crule = "lane39 CBL-77 re-pin: own-alias bare N; MAIN compiles"; cbudgets = b1 };
     { cname = "j-ownC-arith-N"; cws = ws_ownC ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N"; cdatum = default_datum; chook = ""; ckind = KBytes;
       cout = Identical;
@@ -2115,7 +2296,7 @@ let test_counts _ =
   in
   Printf.printf "cells=%d excluded=%d\n" n n_excl;
   Printf.printf "lane36-unknown-step=%b\n" (lane37f_exe <> None);
-  assert_equal ~msg:"cell count" 262 n;
+  assert_equal ~msg:"cell count" 278 n;
   assert_equal ~msg:"exclusion count" 7 n_excl
 
 let suite =
