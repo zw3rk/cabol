@@ -523,6 +523,34 @@ let t_inspect_replace_ws_shadow _ =
     ~message:"S is ambiguous (S, S OF INPUT-DATA); qualify it"
     (read_fixture "inspect_replace_ws_shadow.cabal")
 
+(* Lane 39 round 3 (C4 twins): the grammar has no qualified form
+   for a PERFORM VARYING counter or an INSPECT subject/tally (all
+   three fail to parse when qualified), so a duplicate-named item in
+   those positions is always CBL-77. The twin keeps the same
+   WS/LINKAGE declaration clash with an ACCEPT body — no bare
+   duplicate reference remains, so CBL-77 stays silent and the
+   unchanged program-level CBL-61 check reports the clash, the old
+   round-2 expectation (same pattern as the cbl62-ruleorder61-q
+   twin). *)
+let accept_body source =
+  let m = index_after source 0 "MAIN.\n" + String.length "MAIN.\n" in
+  String.sub source 0 m ^ "    ACCEPT.\nEND CONTRACT PROBE.\n"
+
+let t_false_shadow_noref _ =
+  assert_cbl61_refused_at ~needle:"false_shadow_noref" ~name:"N"
+    ~ws_marker:"01 N" ~lk_marker:"15 N"
+    (accept_body (read_fixture "false_shadow.cabal"))
+
+let t_inspect_ws_shadow_noref _ =
+  assert_cbl61_refused_at ~needle:"inspect_ws_shadow_noref" ~name:"N"
+    ~ws_marker:"01 N" ~lk_marker:"15 N"
+    (accept_body (read_fixture "inspect_ws_shadow.cabal"))
+
+let t_inspect_replace_ws_shadow_noref _ =
+  assert_cbl61_refused_at ~needle:"inspect_replace_ws_shadow_noref"
+    ~name:"S" ~ws_marker:"01 S" ~lk_marker:"15 S"
+    (accept_body (read_fixture "inspect_replace_ws_shadow.cabal"))
+
 let t_search_local _ = assert_compiles_as_base "search_local"
 
 let t_search_local_write _ =
@@ -630,6 +658,11 @@ let suite =
     "inspect_ws_shadow refused as CBL-61" >:: t_inspect_ws_shadow;
     "inspect_replace_ws_shadow refused as CBL-61"
     >:: t_inspect_replace_ws_shadow;
+    "false_shadow without reference keeps CBL-61" >:: t_false_shadow_noref;
+    "inspect_ws_shadow without reference keeps CBL-61"
+    >:: t_inspect_ws_shadow_noref;
+    "inspect_replace_ws_shadow without reference keeps CBL-61"
+    >:: t_inspect_replace_ws_shadow_noref;
     "search_local compiles as at base" >:: t_search_local;
     "search_local_write refused as CBL-61" >:: t_search_local_write;
     "map_local compiles as at base" >:: t_map_local;

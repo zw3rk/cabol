@@ -368,6 +368,23 @@ let t_subordinate _ =
         actual_message
         ~msg:(Printf.sprintf "%s: error message" needle)
 
+(* Lane 39 round 3 (C4 twin): the qualified destination names the
+   INPUT-GROUP item uniquely (C1 rule), so no CBL-77 fires and the
+   write reaches the CBL-57 linkage-write check — MOVE, ADD and
+   SUBTRACT alike (the transform refuses a qualified destination
+   resolving to LINKAGE storage before its own
+   unimplemented-qualified-write Unsupported). *)
+let t_subordinate_qualified _ =
+  assert_refused ~needle:"MOVE 7 TO G-F1 OF INPUT-GROUP"
+    ~name:"G-F1 OF INPUT-GROUP"
+    (program_of_stmts "    MOVE 7 TO G-F1 OF INPUT-GROUP.\n");
+  assert_refused ~needle:"ADD 1 TO G-F1 OF INPUT-GROUP"
+    ~name:"G-F1 OF INPUT-GROUP"
+    (program_of_stmts "    ADD 1 TO G-F1 OF INPUT-GROUP.\n");
+  assert_refused ~needle:"SUBTRACT 1 FROM G-F1 OF INPUT-GROUP"
+    ~name:"G-F1 OF INPUT-GROUP"
+    (program_of_stmts "    SUBTRACT 1 FROM G-F1 OF INPUT-GROUP.\n")
+
 let t_group_whole _ =
   assert_refused ~needle:"MOVE WS-A TO INPUT-DATA" ~name:"INPUT-DATA"
     (program_of_stmts "    MOVE WS-A TO INPUT-DATA.\n")
@@ -842,6 +859,7 @@ let suite =
     "CALL RETURNING linkage refuses" >:: t_call_returning;
     "MOVE CORRESPONDING TO linkage refuses" >:: t_move_corresponding;
     "subordinate linkage item refuses" >:: t_subordinate;
+    "qualified subordinate linkage write refuses" >:: t_subordinate_qualified;
     "linkage group as a whole refuses" >:: t_group_whole;
     "REDEFINES alias of linkage refuses" >:: t_redefines_alias;
     "OCCURS element of linkage refuses" >:: t_array_element;
