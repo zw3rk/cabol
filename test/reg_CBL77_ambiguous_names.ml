@@ -579,6 +579,32 @@ let check_reject_cli ~label uplc =
                label status out)
             (status <> 0)))
 
+(* Round-3 DATUM arguments for the LINKAGE qualified-read value cells:
+   DATUM's Constr-0 fields decode positionally into DATUM's
+   subordinates, so G3.N = 7 and H3.N = 8 (two levels), and
+   G3.A.N = 7 and H3.A.N = 8 (three levels). *)
+let datum78 = "Constr 0 [Constr 0 [I 7], Constr 0 [I 8]]"
+
+let datum3lvl = "Constr 0 [Constr 0 [Constr 0 [I 7]], Constr 0 [Constr 0 [I 8]]]"
+
+let check_accept_datum ~label ~datum uplc =
+  require_pluc ();
+  let arg_path = arg_of_datum datum in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove arg_path with Sys_error _ -> ())
+    (fun () ->
+      let uplc_path = Filename.temp_file "cbl77_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () ->
+          try Sys.remove uplc_path with Sys_error _ -> ())
+        (fun () ->
+          let oc = open_out_bin uplc_path in
+          Fun.protect
+            ~finally:(fun () -> close_out_noerr oc)
+            (fun () -> output_string oc uplc);
+          let status, out = pluc_eval_file uplc_path arg_path in
+          assert_equal ~msg:(label ^ " pluc ACCEPT out=" ^ out) 0 status))
+
 (* ---------- A: A2 non-ambiguous shapes compile ---------- *)
 
 let test_a_single _ =
@@ -1079,7 +1105,32 @@ let base_expected : (string * base_outcome) list =
     ("c77-q-h", BCompiles);
     ("c77-q-gneg", BCompiles);
     ("c77-q-arith", BCompiles);
-    ("c77-q-move", BCompiles) ]
+    ("c77-q-move", BCompiles);
+    ("c77-r3-reviewer-qual", BCompiles);
+    ("c77-r3-ws-ambig-b", BCompiles);
+    ("c77-r3-ws-ambig-a", BCompiles);
+    ("c77-r3-c3-short", BCompiles);
+    ("c77-r3-link-ambig", BCompiles);
+    ("c77-r3-redefines-gap", BCompiles);
+    ("c77-r3-subscript-gap", BRefuses "[BE-CODEGEN]");
+    ("c77-r3-reviewer-88", BCompiles);
+    ("c77-r3-88first", BCompiles);
+    ("c77-r3-88not", BCompiles);
+    ("c77-r3-88not-reject", BCompiles);
+    ("c77-r3-88and", BCompiles);
+    ("c77-r3-88or", BCompiles);
+    ("c77-r3-88eval1", BCompiles);
+    ("c77-r3-88eval2", BCompiles);
+    ("c77-r3-88until-first", BCompiles);
+    ("c77-r3-88until-second", BCompiles);
+    ("c77-r3-88set-first", BCompiles);
+    ("c77-r3-88set-second", BCompiles);
+    ("c77-r3-q3-nofaofg", BCompiles);
+    ("c77-r3-q3-nofg", BCompiles);
+    ("c77-r3-qual-still-twin", BCompiles);
+    ("c77-r3-q3-link2g", BCompiles);
+    ("c77-r3-q3-link2h", BCompiles);
+    ("c77-r3-q3-link3", BCompiles) ]
 
 let test_base_vector _ =
   let base = require_base () in
@@ -1138,6 +1189,385 @@ let test_q_move _ =
   let uplc = compile_both ~label:"c77-q-move" source in
   check_accept_cli ~label:"c77-q-move" uplc
 
+(* ---------- R3: round-3 review cells (C1, C2, C3) ---------- *)
+
+(* Three-level WS fixture: G.A.B.N = 1, H.A.B.N = 2. *)
+let ws_3lvl =
+  [ "01 G.";
+    "05 A.";
+    "10 B.";
+    "15 N PIC 9 VALUE 1.";
+    "01 H.";
+    "05 A.";
+    "10 B.";
+    "15 N PIC 9 VALUE 2.";
+    "01 M PIC 9 VALUE 0." ]
+
+(* Reviewer probe shape: LINKAGE G.A.N / H.A.N, unique at two levels
+   only with both qualifiers. On the frozen round-2 compiler this
+   compiled reading G's N silently. *)
+let lk_reviewer =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 G.";
+    "20 A.";
+    "25 N PIC 9(3).";
+    "15 H.";
+    "20 A.";
+    "25 N PIC 9(3)." ]
+
+let test_r3_reviewer_qual _ =
+  check_cbl77 ~label:"c77-r3-reviewer-qual"
+    ~message:"N OF A is ambiguous (N OF G, N OF H); qualify it"
+    ~ws:[ "01 M PIC 9(4) VALUE 0." ]
+    ~linkage:lk_reviewer
+    ~body:[ "IF N OF A = 7 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N OF A"
+
+(* C1: non-adjacent ancestors count — B's parent chain holds A and G. *)
+let test_r3_ws_ambig_b _ =
+  check_cbl77 ~label:"c77-r3-ws-ambig-b"
+    ~message:"N OF B is ambiguous (N OF G, N OF H); qualify it"
+    ~ws:ws_3lvl ~linkage:lku
+    ~body:[ "IF N OF B = 1 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N OF B"
+
+let test_r3_ws_ambig_a _ =
+  check_cbl77 ~label:"c77-r3-ws-ambig-a"
+    ~message:"N OF A is ambiguous (N OF G, N OF H); qualify it"
+    ~ws:ws_3lvl ~linkage:lku
+    ~body:[ "IF N OF A = 1 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N OF A"
+
+(* C3: candidates are the SHORTEST unique qualifications — the bare N
+   over G.A.N/H.A.N lists N OF G and N OF H, never N OF A OF G. *)
+let test_r3_c3_short _ =
+  check_cbl77 ~label:"c77-r3-c3-short"
+    ~message:"N is ambiguous (N OF G, N OF H); qualify it"
+    ~ws:
+      [ "01 G.";
+        "05 A.";
+        "10 N PIC 9 VALUE 1.";
+        "01 H.";
+        "05 A.";
+        "10 N PIC 9 VALUE 2.";
+        "01 M PIC 9 VALUE 0." ]
+    ~linkage:lku
+    ~body:[ "IF N = 1 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N"
+
+(* LINKAGE bare refusal over DATUM groups. *)
+let lk_datum_2lvl =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 TX.";
+    "10 FILLER PIC X.";
+    "05 RDM.";
+    "10 FILLER PIC X.";
+    "05 SCRIPT-INFO.";
+    "10 DATUM.";
+    "15 G3.";
+    "20 N PIC 9.";
+    "15 H3.";
+    "20 N PIC 9." ]
+
+let lk_datum_3lvl =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 TX.";
+    "10 FILLER PIC X.";
+    "05 RDM.";
+    "10 FILLER PIC X.";
+    "05 SCRIPT-INFO.";
+    "10 DATUM.";
+    "15 G3.";
+    "20 A.";
+    "25 N PIC 9.";
+    "15 H3.";
+    "20 A.";
+    "25 N PIC 9." ]
+
+let test_r3_link_ambig _ =
+  check_cbl77 ~label:"c77-r3-link-ambig"
+    ~message:"N is ambiguous (N OF G3, N OF H3); qualify it"
+    ~ws:[ "01 M PIC 9(4) VALUE 0." ]
+    ~linkage:lk_datum_2lvl
+    ~body:[ "IF N = 7 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N"
+
+(* C2 gap pin (controller note): a top-level REDEFINES alias over a
+   duplicated base. The generated base read has no binding for the
+   shadowed 01 (only subordinates get <top>_q_ bindings), so the
+   reference stays refused — fail-closed at the source statement —
+   instead of compiling reading the wrong base. The frozen round-2
+   compiler compiles this reading the last base. *)
+let test_r3_redefines_gap _ =
+  (* The generated base read carries no source span of its own, so the
+     fail-closed refusal sits at the enclosing statement's first
+     column — pinned here via the statement keyword as the reference
+     (col 7), since no source reference is reported. *)
+  check_cbl77 ~label:"c77-r3-redefines-gap"
+    ~message:"N-BASE is ambiguous (N-BASE, N-BASE OF H); qualify it"
+    ~ws:
+      [ "01 N-BASE PIC 9 VALUE 5.";
+        "01 M-ALIAS REDEFINES N-BASE PIC 9.";
+        "01 H.";
+        "05 N-BASE PIC 9 VALUE 7." ]
+    ~linkage:lku
+    ~body:[ "IF M-ALIAS = 5 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"IF"
+
+(* Qualified-plus-subscripted is a pre-existing backend gap on every
+   compiler (no CBL-77: the reference is unique under C1). Pinned via
+   the CLI since the refusal surfaces after the transform. *)
+let test_r3_subscript_gap _ =
+  let source, _ =
+    build ~id:"c77-r3-subscript-gap"
+      ~ws:
+        [ "01 G.";
+          "05 T PIC 9 OCCURS 3 TIMES VALUE 4.";
+          "01 H.";
+          "05 T PIC 9 OCCURS 3 TIMES VALUE 5.";
+          "01 M PIC 9 VALUE 0.";
+          "01 I PIC 9 VALUE 2." ]
+      ~linkage:lku
+      ~body:[ "IF T OF G (2) = 4 ACCEPT ELSE REJECT END-IF." ]
+  in
+  register ~label:"c77-r3-subscript-gap" source;
+  let exe = require_cli () in
+  let status, out = cli_compile exe (Some "1") source in
+  assert_bool
+    ("c77-r3-subscript-gap: expected failure, got status 0" ^ out)
+    (status <> 0);
+  assert_bool
+    ("c77-r3-subscript-gap: expected BE-CODEGEN, got: " ^ out)
+    (str_contains out "[BE-CODEGEN]")
+
+(* Reviewer 88 probe: SECOND-READY reads the SECOND homonym parent
+   (H.N = 2). On the frozen round-2 compiler this refused CBL-77. *)
+let ws_88hom =
+  [ "01 G.";
+    "05 N PIC 9 VALUE 1.";
+    "88 FIRST-READY VALUE 1.";
+    "01 H.";
+    "05 N PIC 9 VALUE 2.";
+    "88 SECOND-READY VALUE 2.";
+    "01 M PIC 9 VALUE 0.";
+    "01 I PIC 9 VALUE 1." ]
+
+let test_r3_reviewer_88 _ =
+  let source, _ =
+    build ~id:"c77-r3-reviewer-88" ~ws:ws_88hom ~linkage:lku
+      ~body:[ "IF SECOND-READY ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-reviewer-88" source in
+  check_accept_cli ~label:"c77-r3-reviewer-88" uplc
+
+(* C2: the 88 under the FIRST parent in every condition position. *)
+let test_r3_88first _ =
+  let source, _ =
+    build ~id:"c77-r3-88first" ~ws:ws_88hom ~linkage:lku
+      ~body:[ "IF FIRST-READY ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-88first" source in
+  check_accept_cli ~label:"c77-r3-88first" uplc
+
+let test_r3_88not _ =
+  let source, _ =
+    build ~id:"c77-r3-88not" ~ws:ws_88hom ~linkage:lku
+      ~body:[ "IF NOT FIRST-READY REJECT ELSE ACCEPT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-88not" source in
+  check_accept_cli ~label:"c77-r3-88not" uplc
+
+let test_r3_88not_reject _ =
+  let source, _ =
+    build ~id:"c77-r3-88not-reject" ~ws:ws_88hom ~linkage:lku
+      ~body:[ "IF NOT SECOND-READY ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-88not-reject" source in
+  check_reject_cli ~label:"c77-r3-88not-reject" uplc
+
+let test_r3_88and _ =
+  let source, _ =
+    build ~id:"c77-r3-88and" ~ws:ws_88hom ~linkage:lku
+      ~body:[ "IF FIRST-READY AND N OF H = 2 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-88and" source in
+  check_accept_cli ~label:"c77-r3-88and" uplc
+
+let test_r3_88or _ =
+  let source, _ =
+    build ~id:"c77-r3-88or" ~ws:ws_88hom ~linkage:lku
+      ~body:[ "IF NOT FIRST-READY OR SECOND-READY ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-88or" source in
+  check_accept_cli ~label:"c77-r3-88or" uplc
+
+let test_r3_88eval1 _ =
+  let source, _ =
+    build ~id:"c77-r3-88eval1" ~ws:ws_88hom ~linkage:lku
+      ~body:[ "EVALUATE TRUE WHEN FIRST-READY ACCEPT WHEN OTHER REJECT END-EVALUATE." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-88eval1" source in
+  check_accept_cli ~label:"c77-r3-88eval1" uplc
+
+let test_r3_88eval2 _ =
+  let source, _ =
+    build ~id:"c77-r3-88eval2" ~ws:ws_88hom ~linkage:lku
+      ~body:[ "EVALUATE TRUE WHEN SECOND-READY ACCEPT WHEN OTHER REJECT END-EVALUATE." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-88eval2" source in
+  check_accept_cli ~label:"c77-r3-88eval2" uplc
+
+(* C2 PERFORM UNTIL: the loop exits without iterating exactly when the
+   UNTIL 88 reads its own parent — a misread loops (and fails), so a
+   passing run proves the identity read at this position. *)
+let test_r3_88until_first _ =
+  let source, _ =
+    build ~id:"c77-r3-88until-first" ~ws:ws_88hom ~linkage:lku
+      ~body:
+        [ "PERFORM UNTIL FIRST-READY";
+          "ADD 1 TO I";
+          "END-PERFORM.";
+          "IF I = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-88until-first" source in
+  check_accept_cli ~label:"c77-r3-88until-first" uplc
+
+let test_r3_88until_second _ =
+  let source, _ =
+    build ~id:"c77-r3-88until-second" ~ws:ws_88hom ~linkage:lku
+      ~body:
+        [ "PERFORM UNTIL SECOND-READY";
+          "ADD 1 TO I";
+          "END-PERFORM.";
+          "IF I = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-88until-second" source in
+  check_accept_cli ~label:"c77-r3-88until-second" uplc
+
+(* C2 SET: with G.N = 0, SET FIRST-READY writes the FIRST parent
+   (observable 0 -> 1) and leaves the second parent alone. *)
+let ws_88set0 =
+  [ "01 G.";
+    "05 N PIC 9 VALUE 0.";
+    "88 FIRST-READY VALUE 1.";
+    "01 H.";
+    "05 N PIC 9 VALUE 2.";
+    "88 SECOND-READY VALUE 2.";
+    "01 M PIC 9 VALUE 0." ]
+
+let test_r3_88set_first _ =
+  let source, _ =
+    build ~id:"c77-r3-88set-first" ~ws:ws_88set0 ~linkage:lku
+      ~body:
+        [ "SET FIRST-READY TO TRUE.";
+          "IF N OF G = 1 IF N OF H = 2 ACCEPT ELSE REJECT END-IF ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-88set-first" source in
+  check_accept_cli ~label:"c77-r3-88set-first" uplc
+
+(* SET SECOND-READY writes the second parent (already 2: the fix is
+   the compilation itself — the round-2 compiler refused CBL-77) and
+   disturbs nothing. *)
+let test_r3_88set_second _ =
+  let source, _ =
+    build ~id:"c77-r3-88set-second" ~ws:ws_88hom ~linkage:lku
+      ~body:
+        [ "SET SECOND-READY TO TRUE.";
+          "IF N OF H = 2 IF N OF G = 1 ACCEPT ELSE REJECT END-IF ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-88set-second" source in
+  check_accept_cli ~label:"c77-r3-88set-second" uplc
+
+(* C1 WS value cells: N OF A OF G is unique at three levels; N OF G
+   skips the middle level (non-adjacent ancestors). *)
+let test_r3_q3_nofaofg _ =
+  let source, _ =
+    build ~id:"c77-r3-q3-nofaofg" ~ws:ws_3lvl ~linkage:lku
+      ~body:[ "IF N OF A OF G = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-q3-nofaofg" source in
+  check_accept_cli ~label:"c77-r3-q3-nofaofg" uplc
+
+let test_r3_q3_nofg _ =
+  let source, _ =
+    build ~id:"c77-r3-q3-nofg" ~ws:ws_3lvl ~linkage:lku
+      ~body:[ "IF N OF G = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-q3-nofg" source in
+  check_accept_cli ~label:"c77-r3-q3-nofg" uplc
+
+(* C4 twin for the round-3 r-qual-still re-pin: the fully qualified
+   reference is unique (no CBL-77), but the lowering's top-binding
+   narrowing cannot select the middle level when the top holds
+   several N's — a pre-existing gap, byte-identical on BASE (which
+   faults the same way). The cell pins fault parity, not a value. *)
+let test_r3_qual_still_twin _ =
+  let source, _ =
+    build ~id:"c77-r3-qual-still-twin" ~ws:ws_qamb ~linkage:lku
+      ~body:[ "IF N OF T OF G = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-qual-still-twin" source in
+  let base = require_base () in
+  let bst, bout = cli_compile base (Some "1") source in
+  assert_equal ~msg:"c77-r3-qual-still-twin base compiles" 0 bst;
+  let hpath = write_temp_cabol ~label:"c77-r3-twin-h" uplc in
+  let bpath = write_temp_cabol ~label:"c77-r3-twin-b" bout in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove hpath with Sys_error _ -> ());
+      (try Sys.remove bpath with Sys_error _ -> ()))
+    (fun () ->
+      let arg_path = arg_of_datum "Constr 0 [Constr 0 [I 0]]" in
+      Fun.protect
+        ~finally:(fun () -> try Sys.remove arg_path with Sys_error _ -> ())
+        (fun () ->
+          let hstatus, _ = pluc_eval_file hpath arg_path in
+          let bstatus, _ = pluc_eval_file bpath arg_path in
+          assert_bool
+            (Printf.sprintf
+               "c77-r3-qual-still-twin: HEAD faults, want the same \
+                fault as BASE (head %d, base %d)"
+               hstatus bstatus)
+            (hstatus <> 0);
+          assert_equal ~msg:"c77-r3-qual-still-twin fault parity" bstatus
+            hstatus))
+
+(* C1 LINKAGE value cells at two and three levels (DATUM decode:
+   G3.N = 7, H3.N = 8; G3.A.N = 7, H3.A.N = 8). *)
+let test_r3_q3_link2g _ =
+  let source, _ =
+    build ~id:"c77-r3-q3-link2g" ~ws:[ "01 M PIC 9(4) VALUE 0." ]
+      ~linkage:lk_datum_2lvl
+      ~body:[ "IF N OF G3 = 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-q3-link2g" source in
+  check_accept_datum ~label:"c77-r3-q3-link2g" ~datum:datum78 uplc
+
+let test_r3_q3_link2h _ =
+  let source, _ =
+    build ~id:"c77-r3-q3-link2h" ~ws:[ "01 M PIC 9(4) VALUE 0." ]
+      ~linkage:lk_datum_2lvl
+      ~body:[ "IF N OF H3 = 8 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-q3-link2h" source in
+  check_accept_datum ~label:"c77-r3-q3-link2h" ~datum:datum78 uplc
+
+let test_r3_q3_link3 _ =
+  let source, _ =
+    build ~id:"c77-r3-q3-link3" ~ws:[ "01 M PIC 9(4) VALUE 0." ]
+      ~linkage:lk_datum_3lvl
+      ~body:[ "IF N OF A OF G3 = 7 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-q3-link3" source in
+  check_accept_datum ~label:"c77-r3-q3-link3" ~datum:datum3lvl uplc
+
 let suite =
   "reg_CBL77_ambiguous_names"
   >::: [ "r-cond-classic" >:: test_r_cond_classic;
@@ -1187,6 +1617,31 @@ let suite =
          "q-gneg" >:: test_q_gneg;
          "q-arith" >:: test_q_arith;
          "q-move" >:: test_q_move;
+         "r3-reviewer-qual" >:: test_r3_reviewer_qual;
+         "r3-ws-ambig-b" >:: test_r3_ws_ambig_b;
+         "r3-ws-ambig-a" >:: test_r3_ws_ambig_a;
+         "r3-c3-short" >:: test_r3_c3_short;
+         "r3-link-ambig" >:: test_r3_link_ambig;
+         "r3-redefines-gap" >:: test_r3_redefines_gap;
+         "r3-subscript-gap" >:: test_r3_subscript_gap;
+         "r3-reviewer-88" >:: test_r3_reviewer_88;
+         "r3-88first" >:: test_r3_88first;
+         "r3-88not" >:: test_r3_88not;
+         "r3-88not-reject" >:: test_r3_88not_reject;
+         "r3-88and" >:: test_r3_88and;
+         "r3-88or" >:: test_r3_88or;
+         "r3-88eval1" >:: test_r3_88eval1;
+         "r3-88eval2" >:: test_r3_88eval2;
+         "r3-88until-first" >:: test_r3_88until_first;
+         "r3-88until-second" >:: test_r3_88until_second;
+         "r3-88set-first" >:: test_r3_88set_first;
+         "r3-88set-second" >:: test_r3_88set_second;
+         "r3-q3-nofaofg" >:: test_r3_q3_nofaofg;
+         "r3-q3-nofg" >:: test_r3_q3_nofg;
+         "r3-qual-still-twin" >:: test_r3_qual_still_twin;
+         "r3-q3-link2g" >:: test_r3_q3_link2g;
+         "r3-q3-link2h" >:: test_r3_q3_link2h;
+         "r3-q3-link3" >:: test_r3_q3_link3;
          "base-vector" >:: test_base_vector ]
 
 
