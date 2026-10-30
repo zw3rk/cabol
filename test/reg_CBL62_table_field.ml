@@ -414,28 +414,40 @@ let test_ruleorder_cbl61_first _ =
       "15 WS-LIMIT PIC 9(5).";
       "05 DUP PIC 9(4)." ]
   in
+  let ws = [ "01 DUP PIC 9(4)." ] in
   let source, _body_start =
-    build ~id:"CBL62-RULEORDER61" ~ws:[ "01 DUP PIC 9(4)." ] ~linkage
-      ~body:[ "MOVE 7 TO DUP." ]
+    build ~id:"CBL62-RULEORDER61" ~ws ~linkage ~body:[ "MOVE 7 TO DUP." ]
   in
-  (* WS declaration line 9 (`01 DUP`, name at 0-based column 3);
-     LINKAGE declaration line 17 (`05 DUP`, name at column 3). Lane 36
-     round 4 (D4): the message renders 1-based columns. *)
-  let expected_msg =
-    "DUP is declared in both WORKING-STORAGE (9:4) and LINKAGE (17:4); \
-     rename one (an unqualified DUP is ambiguous)."
+  (* Lane 39: the bare DUP write resolves first — CBL-77 (decision A4)
+     precedes the program-level CBL-61 clash check. *)
+  (match refuse_source ~label:"cbl62-ruleorder61" ~source with
+  | Transform_error.AmbiguousName
+      ( _loc,
+        "DUP is ambiguous (DUP, DUP OF SCRIPT-CONTEXT); qualify it" ) ->
+      ()
+  | err ->
+      assert_failure
+        (Printf.sprintf "cbl62-ruleorder61: expected CBL-77, got: %s"
+           (Transform_error.to_string err)));
+  (* Twin without any DUP reference: the program-level CBL-61 fires.
+     WS declaration line 9, LINKAGE line 17, both name column 3. *)
+  let twin_source, _ =
+    build ~id:"CBL62-RULEORDER61-Q" ~ws ~linkage ~body:[ "ACCEPT." ]
   in
-  match refuse_source ~label:"cbl62-ruleorder61" ~source with
+  match refuse_source ~label:"cbl62-ruleorder61-q" ~source:twin_source with
   | Transform_error.DuplicateWsLinkage [ (loc, msg) ] ->
-      assert_equal ~msg:"cbl62-ruleorder61 message" expected_msg msg;
-      assert_equal ~msg:"cbl62-ruleorder61 file"
-        "cbl62-ruleorder61.cabol" loc.filename;
-      assert_equal ~msg:"cbl62-ruleorder61 line" 17 loc.line_start;
-      assert_equal ~msg:"cbl62-ruleorder61 col" 3 loc.col_start
+      assert_equal ~msg:"cbl62-ruleorder61 twin message"
+        "DUP is declared in both WORKING-STORAGE (9:4) and LINKAGE \
+         (17:4); rename one (an unqualified DUP is ambiguous)."
+        msg;
+      assert_equal ~msg:"cbl62-ruleorder61 twin file"
+        "cbl62-ruleorder61-q.cabol" loc.filename;
+      assert_equal ~msg:"cbl62-ruleorder61 twin line" 17 loc.line_start;
+      assert_equal ~msg:"cbl62-ruleorder61 twin col" 3 loc.col_start
   | err ->
       assert_failure
         (Printf.sprintf
-           "cbl62-ruleorder61: expected exactly one CBL-61 refusal, got: %s"
+           "cbl62-ruleorder61 twin: expected exactly one CBL-61 refusal, got: %s"
            (Transform_error.to_string err))
 
 (* Rule order: one operand that is BOTH a LINKAGE item write and an
@@ -1371,6 +1383,10 @@ let test_dynamic_string_target _ =
 
 (* R4 finding 1: the group-REDEFINES subordinate shadows the table —
    reads the scalar extraction, compiles and ACCEPTs. *)
+(* Lane 39: the group-REDEFINES scalar X shares its name with the
+   G.X table field, so the bare read is CBL-77 (user decision
+   2026-10-30). The qualified variant is covered by the matrix twin
+   MX-R4-GROUPREDEF-Q. *)
 let test_group_redefines_scalar _ =
   require_pluc ();
   let source, _ =
@@ -1384,8 +1400,14 @@ let test_group_redefines_scalar _ =
       ~linkage:linkage_unused
       ~body:[ "IF X IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
   in
-  let uplc = compile_source ~label:"cbl62-groupredef" ~source Opt.O1 in
-  check_accept ~label:"cbl62-groupredef" ~uplc ~arg:unused_datum_arg
+  match refuse_source ~label:"cbl62-groupredef" ~source with
+  | Transform_error.AmbiguousName
+      (_, "X is ambiguous (X OF REC, X OF G); qualify it") ->
+      ()
+  | err ->
+      assert_failure
+        (Printf.sprintf "cbl62-groupredef: expected CBL-77, got: %s"
+           (Transform_error.to_string err))
 
 let linkage_input_d_plain =
   [ "LINKAGE SECTION.";
@@ -1415,6 +1437,10 @@ let test_pattern_bound_reads _ =
 (* R4 finding 2, qualifier-dropping VALIDATE: the bare scalar reads —
    compiles (the deadline misses the harness range, rc 6, same as the
    reviewer probe on both compilers). *)
+(* Lane 39: the qualifier-dropping VALIDATE reads the bare name, and
+   X is declared twice — so it is CBL-77 (user decision 2026-10-30).
+   The single-X twin is covered by the matrix twin
+   MX-R4-QVALTIME-Q. *)
 let test_qualifier_dropping_validate _ =
   require_pluc ();
   let source, _ =
@@ -1427,9 +1453,14 @@ let test_qualifier_dropping_validate _ =
       ~linkage:linkage_unused
       ~body:[ "VALIDATE TIME-RANGE IS AFTER X OF G."; "ACCEPT." ]
   in
-  let uplc = compile_source ~label:"cbl62-qdropval" ~source Opt.O1 in
-  let rc, _ = eval_uplc uplc unused_datum_arg in
-  assert_equal ~msg:"cbl62-qdropval pluc rc" 6 rc
+  match refuse_source ~label:"cbl62-qdropval" ~source with
+  | Transform_error.AmbiguousName
+      (_, "X is ambiguous (X OF G, X OF H); qualify it") ->
+      ()
+  | err ->
+      assert_failure
+        (Printf.sprintf "cbl62-qdropval: expected CBL-77, got: %s"
+           (Transform_error.to_string err))
 
 let linkage_input_data_occurs_root =
   [ "LINKAGE SECTION.";
