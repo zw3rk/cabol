@@ -9,15 +9,14 @@
     any subscript); a LINKAGE scalar index passes through to the
     decided width check.
 
-    N2 (reviewer r3 blocker 2, M2 scalar provenance): the lowering's
-    own REDEFINES walks record the alias's/leaf's own OCCURS fact in
-    its redefines_info record ([redef_occurs]/[redef_occurs_dynamic]).
-    CBL-68 treats an alias or group-REDEFINES-leaf destination as
-    scalar only when that record says it has no OCCURS; no record or
-    a table keeps CBL-68 silent (the outcome is then L37F's). A
-    duplicate-name plain alias without OCCURS is decided CBL-68: the
-    lowering writes the alias (byte-identical UPLC to the alias-only
-    program), so the 1-byte MOVE hits the PIC X(3) window.
+    N2 (reviewer r3 blocker 2, M2 scalar provenance; round 6 G1,
+    user decision 2026-10-30b): every N2 WS block below duplicates N
+    through a REDEFINES alias or a group-REDEFINES leaf, so the G1
+    declaration pre-pass refuses each cell at the second declaration
+    and the round-8 CBL-68 read/write outcomes no longer apply to
+    them. The scalar-provenance machinery itself is unchanged (the
+    r8-n2-grpleaf-plain guard cell still pins decided CBL-68 on an
+    unambiguous program).
 
     N3 (reviewer r3 blocker 3, one classifier): CBL-66/67 judge named
     operands only through the shared classifier [operand_runtime_kind];
@@ -171,6 +170,10 @@ type expectation =
   | HeadRefuses of { code : string; message : string; hint : string }
   | BothRefuse of { head_message : string; base_message : string }
   | Identical
+  | HeadCBL77 of { message : string }
+  (** Lane 39 (CBL-77, user decision 2026-10-30): HEAD refuses the
+      cell's bare duplicate reference as CBL-77 while the L37F base
+      behaves as before (compiles here). *)
 
 type cell = {
   cname : string;
@@ -216,6 +219,15 @@ let n1_link68 =
 let n2_dupe68 =
   "error: [CBL-68] literal is 1 bytes but N is PIC X(3); use a 3-byte \
    literal or PIC X(1)"
+
+(* Round-6 G1 declaration-refusal pins (user decision 2026-10-30b):
+   every N2 WS block duplicates N through a REDEFINES alias or a
+   group-REDEFINES leaf, so HEAD refuses at the second declaration
+   whatever the body references. *)
+let n2_g1_occurs = "12:11: error: [CBL-77] N is also declared as a REDEFINES item (N); rename one"
+let n2_g1_grpleaf = "13:11: error: [CBL-77] N is also declared as a group-REDEFINES item (N OF R); rename one"
+let n2_g1_occurs_after = "12:11: error: [CBL-77] N is a REDEFINES item and is also declared as N OF H; rename one"
+let n2_g1_grpleaf_after = "13:11: error: [CBL-77] N is a group-REDEFINES item and is also declared as N OF H; rename one"
 
 let n3_pol67 =
   "12:15: error: [CBL-67] cannot compare CURRENT-POLICY-ID with numeric \
@@ -332,7 +344,11 @@ let cells =
         "LINKAGE scalar index is a read (no CBL-57); the decided width \
          check fires";
     };
-    (* N2: the record's OCCURS fact decides alias/leaf scalar-ness. *)
+    (* N2: the record's OCCURS fact decides alias/leaf scalar-ness.
+       Round 6 G1 (user decision 2026-10-30b): every N2 WS block
+       duplicates N through an alias or group leaf, so HEAD refuses
+       at the second declaration (re-pinned with exact messages,
+       bare and -qual alike); L37F behaves as before. *)
     {
       cname = "r8-n2-dupe-occurs";
       purpose = "SPENDING";
@@ -342,8 +358,11 @@ let cells =
       linkage = "";
       body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING N.\n";
       hook = "";
-      expect = Identical;
-      rule = "duplicate own-OCCURS alias: record says table; L37F outcome";
+      expect = HeadCBL77 { message = n2_g1_occurs };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): the alias \
+         duplicates N; HEAD refuses at the second declaration, L37F \
+         compiles as before";
     };
     {
       cname = "r8-n2-dupe-grpleaf";
@@ -355,8 +374,11 @@ let cells =
       linkage = "";
       body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING N.\n";
       hook = "";
-      expect = Identical;
-      rule = "duplicate group-leaf OCCURS: record says table; L37F outcome";
+      expect = HeadCBL77 { message = n2_g1_grpleaf };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): the group leaf \
+         duplicates N; HEAD refuses at the second declaration, L37F \
+         compiles as before";
     };
     {
       cname = "r8-n2-dupe-occurs-after";
@@ -367,8 +389,11 @@ let cells =
       linkage = "";
       body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING N.\n";
       hook = "";
-      expect = Identical;
-      rule = "plain-first duplicate own-OCCURS alias: L37F outcome";
+      expect = HeadCBL77 { message = n2_g1_occurs_after };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): the alias \
+         duplicates N; HEAD refuses at the second declaration, L37F \
+         compiles as before";
     };
     {
       cname = "r8-n2-dupe-grpleaf-after";
@@ -380,8 +405,11 @@ let cells =
       linkage = "";
       body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING N.\n";
       hook = "";
-      expect = Identical;
-      rule = "plain-first duplicate group leaf: L37F outcome";
+      expect = HeadCBL77 { message = n2_g1_grpleaf_after };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): the group leaf \
+         duplicates N; HEAD refuses at the second declaration, L37F \
+         compiles as before";
     };
     {
       cname = "r8-n2-dupe-plain";
@@ -392,12 +420,11 @@ let cells =
       linkage = "";
       body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING 7.\n";
       hook = "";
-      expect =
-        HeadRefuses { code = "CBL-68"; message = "15:19: " ^ n2_dupe68; hint = "" };
+      expect = HeadCBL77 { message = n2_g1_occurs };
       rule =
-        "duplicate plain alias: the lowering writes the alias window \
-         (dupe UPLC == alias-only UPLC), so the 1-byte MOVE is decided \
-         CBL-68";
+        "round 6 G1(b) (user decision 2026-10-30b): the alias \
+         duplicates N; HEAD refuses at the second declaration, L37F \
+         compiles as before";
     };
     {
       cname = "r8-n2-dupe-grpleaf-plain";
@@ -408,10 +435,11 @@ let cells =
       linkage = "";
       body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING 7.\n";
       hook = "";
-      expect =
-        HeadRefuses { code = "CBL-68"; message = "16:19: " ^ n2_dupe68; hint = "" };
-      rule = "duplicate group leaf without OCCURS: the lowering writes \
-              the leaf window, so the 1-byte MOVE is decided CBL-68";
+      expect = HeadCBL77 { message = n2_g1_grpleaf };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): the group leaf \
+         duplicates N; HEAD refuses at the second declaration, L37F \
+         compiles as before";
     };
     {
       cname = "r8-n2-dupe-grpleaf-plain-after";
@@ -422,9 +450,173 @@ let cells =
       linkage = "";
       body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING 7.\n";
       hook = "";
+      expect = HeadCBL77 { message = n2_g1_grpleaf_after };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): the group leaf \
+         duplicates N; HEAD refuses at the second declaration, L37F \
+         compiles as before";
+    };
+    (* Lane 39 qualified variants: every reference names H.N, so no
+       CBL-77 fires; the write hits the X(1) H.N exactly on both. *)
+    {
+      cname = "r8-n2-dupe-occurs-qual";
+      purpose = "SPENDING";
+      ws =
+        "       01 X PIC X(6) VALUE \"ABCDEF\".\n       01 N REDEFINES X PIC \
+         X(3) OCCURS 2 TIMES.\n       01 H.\n       05 N PIC X VALUE \"A\".\n";
+      linkage = "";
+      body =
+        "           MOVE \"ABC\" TO N OF H.\n           GOBACK RETURNING 7.\n";
+      hook = "";
       expect =
-        HeadRefuses { code = "CBL-68"; message = "16:19: " ^ n2_dupe68; hint = "" };
-      rule = "plain-first duplicate group leaf: decided CBL-68";
+        BothRefuse
+          {
+            head_message = n2_g1_occurs;
+            base_message =
+              "CPS transformation error: Unsupported pattern: Qualified \
+               field assignment in MOVE not yet implemented";
+          };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): qualifying no \
+         longer helps — the declaration refusal precedes any reference \
+         check; L37F keeps the unimplemented write";
+    };
+    {
+      cname = "r8-n2-dupe-grpleaf-qual";
+      purpose = "SPENDING";
+      ws =
+        "       01 X PIC X(6) VALUE \"ABCDEF\".\n       01 R REDEFINES \
+         X.\n       05 N PIC X(3) OCCURS 2 TIMES.\n       01 H.\n       05 N PIC \
+         X VALUE \"A\".\n";
+      linkage = "";
+      body =
+        "           MOVE \"ABC\" TO N OF H.\n           GOBACK RETURNING 7.\n";
+      hook = "";
+      expect =
+        BothRefuse
+          {
+            head_message = n2_g1_grpleaf;
+            base_message =
+              "CPS transformation error: Unsupported pattern: Qualified \
+               field assignment in MOVE not yet implemented";
+          };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): qualifying no \
+         longer helps — the declaration refusal precedes any reference \
+         check; L37F keeps the unimplemented write";
+    };
+    {
+      cname = "r8-n2-dupe-occurs-after-qual";
+      purpose = "SPENDING";
+      ws =
+        "       01 H.\n       05 N PIC X VALUE \"A\".\n       01 X PIC X(6) \
+         VALUE \"ABCDEF\".\n       01 N REDEFINES X PIC X(3) OCCURS 2 TIMES.\n";
+      linkage = "";
+      body =
+        "           MOVE \"ABC\" TO N OF H.\n           GOBACK RETURNING 7.\n";
+      hook = "";
+      expect =
+        BothRefuse
+          {
+            head_message = n2_g1_occurs_after;
+            base_message =
+              "CPS transformation error: Unsupported pattern: Qualified \
+               field assignment in MOVE not yet implemented";
+          };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): qualifying no \
+         longer helps — the declaration refusal precedes any reference \
+         check; L37F keeps the unimplemented write";
+    };
+    {
+      cname = "r8-n2-dupe-grpleaf-after-qual";
+      purpose = "SPENDING";
+      ws =
+        "       01 H.\n       05 N PIC X VALUE \"A\".\n       01 X PIC X(6) \
+         VALUE \"ABCDEF\".\n       01 R REDEFINES X.\n       05 N PIC X(3) \
+         OCCURS 2 TIMES.\n";
+      linkage = "";
+      body =
+        "           MOVE \"ABC\" TO N OF H.\n           GOBACK RETURNING 7.\n";
+      hook = "";
+      expect =
+        BothRefuse
+          {
+            head_message = n2_g1_grpleaf_after;
+            base_message =
+              "CPS transformation error: Unsupported pattern: Qualified \
+               field assignment in MOVE not yet implemented";
+          };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): qualifying no \
+         longer helps — the declaration refusal precedes any reference \
+         check; L37F keeps the unimplemented write";
+    };
+    {
+      cname = "r8-n2-dupe-plain-qual";
+      purpose = "SPENDING";
+      ws =
+        "       01 X PIC X(6) VALUE \"ABCDEF\".\n       01 N REDEFINES X PIC \
+         X(3).\n       01 H.\n       05 N PIC X VALUE \"A\".\n";
+      linkage = "";
+      body = "           MOVE \"ABC\" TO N OF H.\n           GOBACK RETURNING 7.\n";
+      hook = "";
+      expect =
+        BothRefuse
+          {
+            head_message = n2_g1_occurs;
+            base_message =
+              "CPS transformation error: Unsupported pattern: Qualified \
+               field assignment in MOVE not yet implemented";
+          };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): qualifying no \
+         longer helps — the declaration refusal precedes any reference \
+         check; L37F keeps the unimplemented write";
+    };
+    {
+      cname = "r8-n2-dupe-grpleaf-plain-qual";
+      purpose = "SPENDING";
+      ws =
+        "       01 X PIC X(6) VALUE \"ABCDEF\".\n       01 R REDEFINES \
+         X.\n       05 N PIC X(3).\n       01 H.\n       05 N PIC X VALUE \"A\".\n";
+      linkage = "";
+      body = "           MOVE \"ABC\" TO N OF H.\n           GOBACK RETURNING 7.\n";
+      hook = "";
+      expect =
+        BothRefuse
+          {
+            head_message = n2_g1_grpleaf;
+            base_message =
+              "CPS transformation error: Unsupported pattern: Qualified \
+               field assignment in MOVE not yet implemented";
+          };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): qualifying no \
+         longer helps — the declaration refusal precedes any reference \
+         check; L37F keeps the unimplemented write";
+    };
+    {
+      cname = "r8-n2-dupe-grpleaf-plain-after-qual";
+      purpose = "SPENDING";
+      ws =
+        "       01 H.\n       05 N PIC X VALUE \"A\".\n       01 X PIC X(6) \
+         VALUE \"ABCDEF\".\n       01 R REDEFINES X.\n       05 N PIC X(3).\n";
+      linkage = "";
+      body = "           MOVE \"ABC\" TO N OF H.\n           GOBACK RETURNING 7.\n";
+      hook = "";
+      expect =
+        BothRefuse
+          {
+            head_message = n2_g1_grpleaf_after;
+            base_message =
+              "CPS transformation error: Unsupported pattern: Qualified \
+               field assignment in MOVE not yet implemented";
+          };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): qualifying no \
+         longer helps — the declaration refusal precedes any reference \
+         check; L37F keeps the unimplemented write";
     };
     {
       cname = "r8-n2-grpleaf-plain";
@@ -585,14 +777,23 @@ let run_cell (c : cell) _ =
           let eq = uplc_equal h_uplc b_uplc in
           unlink_quiet h_uplc;
           unlink_quiet b_uplc;
-          assert_bool (tag ^ ": UPLC bytes differ") eq);
+          assert_bool (tag ^ ": UPLC bytes differ") eq
+      | HeadCBL77 { message } ->
+          assert_bool (tag ^ ": HEAD compiles, want CBL-77") (h_rc <> 0);
+          assert_equal ~msg:(tag ^ ": code") "[CBL-77]"
+            (diag_code (refusal_text h_out));
+          assert_equal ~msg:(tag ^ ": message") message
+            (refusal_text h_out);
+          assert_equal ~msg:(tag ^ ": L37F refuses") 0 b_rc;
+          unlink_quiet h_uplc;
+          unlink_quiet b_uplc);
       Gc.full_major ())
     [ "o1"; "default" ]
 
 let test_counts _ =
   let n = List.length cells in
   Printf.printf "cells=%d\n" n;
-  assert_equal ~msg:"cell count" 21 n
+  assert_equal ~msg:"cell count" 28 n
 
 let suite =
   "reg_CBL66_67_68_r8"

@@ -32,6 +32,19 @@ type t =
         names. Same CLI/LSP treatment as [LinkageWrite] (bare print;
         one ranged CBL-61 diagnostic per pair). The transform can only
         raise one error, so the full list rides in the one error. *)
+  | AmbiguousName of Cabol_common.Ast.loc * string
+    (** CBL-77 (user decision 2026-10-30): a bare data-name reference
+        with more than one DATA DIVISION declaration it could denote,
+        or a qualified reference still matching more than one
+        declaration, on the Cardano target. Carries the reference's
+        location and the bare diagnostic body (the ["error: [CBL-77]"]
+        wrapper is added by [to_string]). Raised by the CPS transform
+        at the shared name-resolution seam — so the check and the
+        lowering cannot disagree — and by the reference pre-pass that
+        runs before the CBL-61 declaration check, so an ambiguous
+        reference reports CBL-77, never CBL-61. Same CLI/LSP treatment
+        as [LinkageWrite] (bare print; one ranged CBL-77
+        diagnostic). *)
   | StringRule of Cabol_common.Ast.loc * string * string
     (** Lane 31 (user decision 2026-10-26): a STRING/UNSTRING static
         shape rule on the Cardano target — CBL-63 (target/receiver

@@ -357,8 +357,9 @@ let transform_to_cps ?(check_cli = Cabol_common.Check_policy.empty_cli) program 
       match err with
       | Cabol_cps.Transform_error.LinkageWrite _
       | Cabol_cps.Transform_error.DuplicateWsLinkage _
+      | Cabol_cps.Transform_error.AmbiguousName _
       | Cabol_cps.Transform_error.StringRule _ ->
-          (* CBL-57/CBL-61/CBL-63-65 carry their own registered
+          (* CBL-57/CBL-61/CBL-77/CBL-63-65 carry their own registered
              file:line:col: form (Transform_error.to_string); print it
              bare, exactly as the validator-era diagnostic printed. *)
           Printf.eprintf "%s\n"
@@ -679,6 +680,7 @@ let run_command (opts : Cli_args.run_options) =
           match err with
           | Cabol_cps.Transform_error.LinkageWrite _
           | Cabol_cps.Transform_error.DuplicateWsLinkage _
+      | Cabol_cps.Transform_error.AmbiguousName _
           | Cabol_cps.Transform_error.StringRule _ ->
               Printf.eprintf "%s\n"
                 (Cabol_cps.Transform_error.to_string err);
@@ -791,6 +793,7 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
           match err with
           | Cabol_cps.Transform_error.LinkageWrite _
           | Cabol_cps.Transform_error.DuplicateWsLinkage _
+      | Cabol_cps.Transform_error.AmbiguousName _
           | Cabol_cps.Transform_error.StringRule _ ->
               Printf.eprintf "%s\n"
                 (Cabol_cps.Transform_error.to_string err);

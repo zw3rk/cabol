@@ -372,7 +372,17 @@ let parent_of_condition condition_values id =
     SET <88> TO TRUE, which mutates the 88 parent). Only considers
     direct statements — mutations inside called paragraphs are
     invisible to the loop's scope. *)
-let collect_body_mutations ?(condition_values = []) stmts =
+let collect_body_mutations ?(condition_values = []) ?set_parent stmts =
+  (* G3.3: loop accumulators thread the SET write's storage binding
+     (via [Transform_expr.set_condition_write_name]), not the bare
+     88-parent name — otherwise a SET on a multiply-declared parent
+     inside PERFORM is lost. Paragraph/transitive callers keep the
+     historical bare-parent threading. *)
+  let set_parent =
+    match set_parent with
+    | Some f -> f
+    | None -> parent_of_condition condition_values
+  in
   let dest_var = function
     | OpIdentifier id -> Some id
     | _ -> None
@@ -417,8 +427,7 @@ let collect_body_mutations ?(condition_values = []) stmts =
          | Some stmts -> List.fold_left collect acc stmts
          | None -> acc)
     | SetStmt (SetIndex (id, _)) -> id :: acc
-    | SetStmt (SetCondition (id, _)) ->
-        parent_of_condition condition_values id :: acc
+    | SetStmt (SetCondition (id, _)) -> set_parent id :: acc
     | StringStmt { target; _ } -> target :: acc
     | UnstringStmt { targets; _ } -> targets @ acc
     | InspectStmt { tallying; _ } -> tallying :: acc
@@ -502,7 +511,12 @@ let make_accumulator_init ctx acc =
      the write. Checking the plumbing read as well would only preempt
      that located refusal with a statement-span one (the
      cbl62-perfbody pin keeps the destination operand location). *)
-  let raw = fst (Transform_expr.transform_identifier ctx acc) in
+  (* CBL-77: the accumulator init is compiler plumbing, not a user
+     reference — the body-write sites already check [acc] in their own
+     (binder-aware) context, so a binder-shadowed accumulator (MATCHING
+     arm binds, SEARCH/MAP binders, ...) must not refuse here in the
+     pre-loop context where no binder is installed. *)
+  let raw = fst (Transform_expr.transform_identifier ~skip_cbl77:true ctx acc) in
   let is_local = List.mem_assoc acc ctx.local_overrides in
   let is_linkage =
     not is_local
@@ -607,7 +621,9 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let by_term = Transform_expr.transform_operand ~loc:by.loc ctx by.node in
 
   let mutated =
-    collect_body_mutations ~condition_values:ctx.condition_values body
+    collect_body_mutations ~condition_values:ctx.condition_values
+      ~set_parent:(Transform_expr.set_condition_write_name ctx)
+      body
   in
   (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
      in the body write (transitively). Empty on the default path. *)
@@ -727,7 +743,9 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   let self_v = fresh_var "self" in
 
   let mutated =
-    collect_body_mutations ~condition_values:ctx.condition_values body
+    collect_body_mutations ~condition_values:ctx.condition_values
+      ~set_parent:(Transform_expr.set_condition_write_name ctx)
+      body
   in
   (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
      in the body write (transitively). Empty on the default path. *)
@@ -861,7 +879,9 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
   let map_term = fst (Transform_expr.transform_identifier ctx map_name) in
 
   let mutated =
-    collect_body_mutations ~condition_values:ctx.condition_values body
+    collect_body_mutations ~condition_values:ctx.condition_values
+      ~set_parent:(Transform_expr.set_condition_write_name ctx)
+      body
   in
   (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
      in the body write (transitively). Empty on the default path. *)

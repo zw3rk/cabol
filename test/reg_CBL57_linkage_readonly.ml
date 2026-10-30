@@ -312,9 +312,78 @@ let t_move_corresponding _ =
     (program_of_stmts
        "    MOVE CORRESPONDING INPUT-GROUP-SRC TO INPUT-GROUP.\n")
 
+(* Lane 39: G-F1 is declared twice in LINKAGE (INPUT-GROUP and
+   INPUT-GROUP-SRC), so the write is CBL-77 (decision A4) before any
+   CBL-57 linkage-write check. The CBL-57 subordinate coverage lives
+   on in the sibling cells with singly-declared names. *)
 let t_subordinate _ =
-  assert_refused ~needle:"MOVE 7 TO G-F1" ~name:"G-F1"
-    (program_of_stmts "    MOVE 7 TO G-F1.\n")
+  let needle = "MOVE 7 TO G-F1" in
+  let source = program_of_stmts "    MOVE 7 TO G-F1.\n" in
+  let program =
+    match Cabol_parser.Parse.parse_string ~filename:"linkage_ro.cabol" source with
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "%s: test program must parse: %s" needle
+             (Cabol_parser.Parse.format_error err))
+    | Ok program -> program
+  in
+  (match Cabol_validation.Validator.validate_program program with
+  | Cabol_validation.Validator.Valid -> ()
+  | Cabol_validation.Validator.Invalid errors ->
+      assert_failure
+        (Printf.sprintf "%s: expected clean validation before lowering, got: %s"
+           needle
+           (String.concat "; "
+              (List.map Cabol_validation.Validator.format_validation_error
+                 errors))));
+  match
+    (try
+       let _ = Cabol_cps.Transform.transform_program program in
+       None
+     with Cabol_cps.Transform_error.Error
+            (Cabol_cps.Transform_error.AmbiguousName (loc, message)) ->
+       Some (loc, message)
+        | Cabol_cps.Transform_error.Error err ->
+          assert_failure
+            (Printf.sprintf "%s: expected CBL-77 refusal, got: %s" needle
+               (Cabol_cps.Transform_error.to_string err)))
+  with
+  | None ->
+      assert_failure
+        (Printf.sprintf "%s: expected CBL-77 refusal, the program lowered" needle)
+  | Some (loc, actual_message) ->
+      let stmt_idx = index_after source 0 needle in
+      let expected_line, expected_col =
+        line_col_of source (index_after source stmt_idx "G-F1")
+      in
+      assert_equal ~printer:string_of_int expected_line
+        loc.Cabol_common.Ast.line_start
+        ~msg:(Printf.sprintf "%s: error line" needle);
+      assert_equal ~printer:string_of_int expected_col
+        loc.Cabol_common.Ast.col_start
+        ~msg:(Printf.sprintf "%s: error column" needle);
+      assert_equal
+        "G-F1 is ambiguous (G-F1 OF INPUT-GROUP, G-F1 OF \
+         INPUT-GROUP-SRC); qualify it"
+        actual_message
+        ~msg:(Printf.sprintf "%s: error message" needle)
+
+(* Lane 39 round 3 (C4 twin): the qualified destination names the
+   INPUT-GROUP item uniquely (C1 rule), so no CBL-77 fires and the
+   write reaches the CBL-57 linkage-write check — MOVE, ADD and
+   SUBTRACT alike (the transform refuses a qualified destination
+   resolving to LINKAGE storage before its own
+   unimplemented-qualified-write Unsupported). *)
+let t_subordinate_qualified _ =
+  assert_refused ~needle:"MOVE 7 TO G-F1 OF INPUT-GROUP"
+    ~name:"G-F1 OF INPUT-GROUP"
+    (program_of_stmts "    MOVE 7 TO G-F1 OF INPUT-GROUP.\n");
+  assert_refused ~needle:"ADD 1 TO G-F1 OF INPUT-GROUP"
+    ~name:"G-F1 OF INPUT-GROUP"
+    (program_of_stmts "    ADD 1 TO G-F1 OF INPUT-GROUP.\n");
+  assert_refused ~needle:"SUBTRACT 1 FROM G-F1 OF INPUT-GROUP"
+    ~name:"G-F1 OF INPUT-GROUP"
+    (program_of_stmts "    SUBTRACT 1 FROM G-F1 OF INPUT-GROUP.\n")
 
 let t_group_whole _ =
   assert_refused ~needle:"MOVE WS-A TO INPUT-DATA" ~name:"INPUT-DATA"
@@ -790,6 +859,7 @@ let suite =
     "CALL RETURNING linkage refuses" >:: t_call_returning;
     "MOVE CORRESPONDING TO linkage refuses" >:: t_move_corresponding;
     "subordinate linkage item refuses" >:: t_subordinate;
+    "qualified subordinate linkage write refuses" >:: t_subordinate_qualified;
     "linkage group as a whole refuses" >:: t_group_whole;
     "REDEFINES alias of linkage refuses" >:: t_redefines_alias;
     "OCCURS element of linkage refuses" >:: t_array_element;

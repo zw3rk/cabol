@@ -12,7 +12,10 @@
       code only where the item the lowering reads triggers it (the
       shared resolution, never a name scan); everywhere else HEAD ==
       BASE. Refusal cells fail on BASE (BASE has no lane-38 checks);
-      near-miss cells pass on both.
+      near-miss cells pass on both. The bare crossed read
+      (h74-bare-last-match) is re-pinned to the CBL-77 resolution
+      refusal (lane 39, user decision 2026-10-30); its qualified twin
+      keeps the CBL-74.
     - Precedence: purpose gates, arity/TYPE007, CBL-62, CBL-66/67 and
       CBL-76 fire before lane-38 checks on the same operand, and
       CBL-74 fires before CBL-75 and the extension when the same
@@ -281,14 +284,26 @@ let t_h74_qual_ok_group _ =
   in
   assert_same_outcome ~label:"h74-qual-ok-group" source
 
-(* A bare read of a doubly-declared name follows the lowering's
-   last-match record (G2 here, alphanumeric), not a first-match scan. *)
+(* A bare read of a doubly-declared name is a resolution error:
+   CBL-77 fires before the lowering (and its CBL-74 record) ever runs —
+   not the last-match CBL-74 the lane-38 compiler reported. *)
 let t_h74_bare_last_match _ =
   let source =
     cardano_spending ~contract:"C38-H74BL" ~ws:ws_crossed
       ~stmts:"           DISPLAY FUNCTION ADD-INTEGER(N, 1).\n"
   in
-  assert_head_refuses ~label:"h74-bare-last-match" ~code:"[CBL-74]"
+  assert_head_refuses ~label:"h74-bare-last-match" ~code:"[CBL-77]"
+    ~message:"N is ambiguous (N OF G1, N OF G2); qualify it"
+    source
+
+(* Qualified twin: N OF G2 reads the G2 declaration, keeping the
+   lane-38 CBL-74 refusal. *)
+let t_h74_bare_last_match_qual _ =
+  let source =
+    cardano_spending ~contract:"C38-H74BLQ" ~ws:ws_crossed
+      ~stmts:"           DISPLAY FUNCTION ADD-INTEGER(N OF G2, 1).\n"
+  in
+  assert_head_refuses ~label:"h74-bare-last-match-qual" ~code:"[CBL-74]"
     ~message:"ADD-INTEGER expects an integer; N is alphanumeric (PIC X(4))"
     source
 
@@ -685,6 +700,7 @@ let suite =
          "h74-qual-bytes-group" >:: t_h74_qual_bytes_group;
          "h74-qual-ok-group" >:: t_h74_qual_ok_group;
          "h74-bare-last-match" >:: t_h74_bare_last_match;
+         "h74-bare-last-match-qual" >:: t_h74_bare_last_match_qual;
          "h74-alias-proven" >:: t_h74_alias_proven;
          "h74-alias-w1-proven" >:: t_h74_alias_w1_proven;
          "h74-binder" >:: t_h74_binder;

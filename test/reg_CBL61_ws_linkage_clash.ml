@@ -25,7 +25,17 @@
     regression level: VARYING counter refusals carry the operand
     location in the followed, last-statement and IF-nested shapes on
     the CLI and LSP routes (finding 4), and identical COPY-expansion
-    locations resolve to the right expansion's operand (finding 5). *)
+    locations resolve to the right expansion's operand (finding 5).
+
+    Lane 39 (CBL-77, user decision 2026-10-30): a BARE reference to a
+    name declared in both sections is refused as CBL-77 at the
+    reference — the resolution error precedes the CBL-61 declaration
+    check, so a referenced clash reports CBL-77 (at the first bare
+    reference in source order), never CBL-61. Declaration-only clashes
+    (no reference to the name) still report CBL-61, and qualifying
+    every reference does NOT lift the CBL-61 declaration refusal: the
+    clash cells below are re-pinned to CBL-77 with qualified variants
+    pinning the unchanged CBL-61 declaration error. *)
 
 open OUnit2
 
@@ -131,6 +141,48 @@ let assert_lowers ~label program =
       assert_failure
         (Printf.sprintf "%s: expected no refusal, got: %s" label err)
 
+(* Lane 39 (CBL-77, user decision 2026-10-30): lower [program]
+   and return the single CBL-77 refusal (location, message); the
+   program must name one ambiguous bare reference. *)
+let lower_cbl77_refusal ~label program =
+  match
+    (try
+       let _ = Cabol_cps.Transform.transform_program program in
+       None
+     with Cabol_cps.Transform_error.Error
+            (Cabol_cps.Transform_error.AmbiguousName (loc, message)) ->
+       Some (loc, message)
+        | Cabol_cps.Transform_error.Error err ->
+          assert_failure
+            (Printf.sprintf "%s: expected CBL-77 refusal, got: %s" label
+               (Cabol_cps.Transform_error.to_string err)))
+  with
+  | None ->
+      assert_failure
+        (Printf.sprintf "%s: expected CBL-77 refusal, the program lowered"
+           label)
+  | Some refusal -> refusal
+
+(* The program's first bare reference to an ambiguous name (at
+   [ref_marker], ending at the referenced name) is refused as CBL-77
+   with [msg]. *)
+let assert_cbl77_refused_at ~label ~ref_marker ~msg source =
+  let program = parse_source ~filename:(label ^ ".cabol") source in
+  assert_valid ~label program;
+  let ref_idx =
+    index_after source 0 ref_marker + String.length ref_marker - 1
+  in
+  let expected_line, expected_col = line_col_of source ref_idx in
+  let (loc, actual_message) = lower_cbl77_refusal ~label program in
+  assert_equal ~printer:string_of_int expected_line
+    loc.Cabol_common.Ast.line_start ~msg:(label ^ ": error line");
+  assert_equal ~printer:string_of_int expected_col
+    loc.Cabol_common.Ast.col_start ~msg:(label ^ ": error column");
+  assert_equal msg actual_message ~msg:(label ^ ": error message")
+
+let cbl77_ws_linkage_msg name =
+  Printf.sprintf "%s is ambiguous (%s, %s OF INPUT-DATA); qualify it" name
+    name name
 (* The program must be refused with CBL-61 naming [name], reported at
    its LINKAGE declaration ([lk_marker], ending at the declared name) —
    always the later one, since the grammar fixes WORKING-STORAGE before
@@ -237,10 +289,12 @@ let t_filler _ =
    is declared in both sections — CBL-61 fires at the LINKAGE
    declaration, before the WRITE would be refused as CBL-57 (the
    decision's case: the probe must report CBL-61, not a misleading
-   CBL-57). *)
+   CBL-57; lane 39 re-pins the referenced shape to CBL-77 at the
+   MOVE target (the decision's case now reports CBL-77, never CBL-61
+   or the misleading CBL-57). *)
 let t_probe_write _ =
-  assert_cbl61_refused_at ~label:"cbl61-probe-write" ~name:"N"
-    ~ws_marker:"01 N" ~lk_marker:"15 N"
+  assert_cbl77_refused_at ~label:"cbl61-probe-write" ~ref_marker:"TO N"
+    ~msg:(cbl77_ws_linkage_msg "N")
     (cardano_program ~contract:"CBL61-PROBE-WRITE"
        ~ws:
          "01 N PIC 9(4) VALUE 0.\n01 WS-I PIC 9(4).\n01 WS-ROW PIC 9(4) \
@@ -249,18 +303,45 @@ let t_probe_write _ =
        ~stmts:
          "    MOVE 7 TO N.\n    INSPECT WS-ROW TALLYING WS-I FOR ALL N.\n    ACCEPT.\n")
 
-(* Reviewer probe shape, loop accumulator write (r3 resolution
-   ws_loop_move): the write sits in a PERFORM body — still CBL-61 at
-   the declaration. *)
-let t_probe_loop_write _ =
-  assert_cbl61_refused_at ~label:"cbl61-probe-loop" ~name:"N"
+(* Lane-39 qualified variant: qualifying every reference leaves the
+   declaration clash, which the unchanged CBL-61 check still reports
+   at the LINKAGE declaration. *)
+let t_probe_write_qualified _ =
+  assert_cbl61_refused_at ~label:"cbl61-probe-write-qual" ~name:"N"
     ~ws_marker:"01 N" ~lk_marker:"15 N"
+    (cardano_program ~contract:"CBL61-PROBE-WRITE-QUAL"
+       ~ws:
+         "01 N PIC 9(4) VALUE 0.\n01 WS-I PIC 9(4).\n01 WS-ROW PIC 9(4) \
+          OCCURS 3 TIMES.\n"
+       ~linkage:(linkage_block "   15 N PIC 9(4).\n   15 S PIC X(4).\n")
+       ~stmts:
+         "    MOVE 7 TO N OF INPUT-DATA.\n    ACCEPT.\n")
+
+(* Reviewer probe shape, loop accumulator write (r3 resolution
+   ws_loop_move): the write sits in a PERFORM body — lane 39 re-pins
+   it to CBL-77 at the MOVE target. *)
+let t_probe_loop_write _ =
+  assert_cbl77_refused_at ~label:"cbl61-probe-loop" ~ref_marker:"TO N"
+    ~msg:(cbl77_ws_linkage_msg "N")
     (cardano_program ~contract:"CBL61-PROBE-LOOP"
        ~ws:"01 N PIC 9(4) VALUE 0.\n01 WS-I PIC 9(4).\n"
        ~linkage:(linkage_block "   15 N PIC 9(4).\n   15 S PIC X(4).\n")
        ~stmts:
          "    PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 1\n        MOVE 7 \
           TO N\n    END-PERFORM.\n    ACCEPT.\n")
+
+(* Lane-39 qualified variant: qualifying the loop-body write leaves
+   the declaration clash, which the unchanged CBL-61 check still
+   reports at the LINKAGE declaration. *)
+let t_probe_loop_write_qualified _ =
+  assert_cbl61_refused_at ~label:"cbl61-probe-loop-qual" ~name:"N"
+    ~ws_marker:"01 N" ~lk_marker:"15 N"
+    (cardano_program ~contract:"CBL61-PROBE-LOOP-QUAL"
+       ~ws:"01 N PIC 9(4) VALUE 0.\n01 WS-I PIC 9(4).\n"
+       ~linkage:(linkage_block "   15 N PIC 9(4).\n   15 S PIC X(4).\n")
+       ~stmts:
+         "    PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 1\n        MOVE 7 \
+          TO N OF INPUT-DATA\n    END-PERFORM.\n    ACCEPT.\n")
 
 (* Midnight target: the CBL-61 gate is the Cardano target (same gate as
    CBL-57) — a clashing program under MIDNIGHT-ZKIR-V1 lowers without
@@ -848,10 +929,11 @@ let t_copy_earlier _ =
        cpy_path ws_line (ws_col + 1) lk_line (lk_col + 1))
     actual_message ~msg:"error message names both declarations"
 
-(* Finding R4-3: two clashing names (reviewer two_clashes). One
-   diagnostic per name, in WORKING-STORAGE source order; CBL-61 still
-   fires before any CBL-57 of those names (each MOVE below would be a
-   LINKAGE write on its own). *)
+(* Finding R4-3, lane-39 re-pin: two clashing names (reviewer
+   two_clashes). The MOVEs below reference both names bare, so the
+   CBL-77 resolution error precedes the CBL-61 declaration check: one
+   refusal, at the first bare reference in source order (the MOVE 7
+   TO N target). *)
 let two_clash_source ~contract =
   cardano_program ~contract
     ~ws:"01 N PIC 9(4) VALUE 0.\n01 M PIC 9(4) VALUE 0.\n"
@@ -885,9 +967,27 @@ let two_clash_positions source =
 
 let t_two_clashes _ =
   let source = two_clash_source ~contract:"CBL61-TWO" in
-  let program = parse_source ~filename:"cbl61-two.cabol" source in
-  assert_valid ~label:"cbl61-two" program;
-  assert_refusals ~label:"cbl61-two" (two_clash_positions source) program
+  assert_cbl77_refused_at ~label:"cbl61-two" ~ref_marker:"TO N"
+    ~msg:(cbl77_ws_linkage_msg "N")
+    source
+
+(* Lane-39 qualified variant: the same declarations with every
+   reference qualified. No bare reference remains, so CBL-77 stays
+   out — and qualifying does not lift the declaration clash: the
+   unchanged CBL-61 check still reports both names. *)
+let two_clash_qualified_source ~contract =
+  cardano_program ~contract
+    ~ws:"01 N PIC 9(4) VALUE 0.\n01 M PIC 9(4) VALUE 0.\n"
+    ~linkage:(linkage_block "   15 N PIC 9(4).\n   15 M PIC 9(4).\n")
+    ~stmts:
+      "    MOVE 7 TO N OF INPUT-DATA.\n    MOVE 8 TO M OF INPUT-DATA.\n    ACCEPT.\n"
+
+let t_two_clashes_qualified _ =
+  let source = two_clash_qualified_source ~contract:"CBL61-TWO-QUAL" in
+  let program = parse_source ~filename:"cbl61-two-qual.cabol" source in
+  assert_valid ~label:"cbl61-two-qual" program;
+  assert_refusals ~label:"cbl61-two-qual" (two_clash_positions source)
+    program
 
 (* Finding R4-3 with three clashing names: the same one-per-name
    contract at larger arity, still in declaration order. *)
@@ -906,11 +1006,34 @@ let three_clash_positions source =
     ("O", pos "01 O", pos "15 O");
   ]
 
+(* Lane-39 re-pin: three clashing names with bare references — one
+   CBL-77 refusal at the first bare reference (the MOVE 7 TO N
+   target). *)
 let t_three_clashes _ =
   let source = three_clash_source ~contract:"CBL61-THREE" in
-  let program = parse_source ~filename:"cbl61-three.cabol" source in
-  assert_valid ~label:"cbl61-three" program;
-  assert_refusals ~label:"cbl61-three" (three_clash_positions source) program
+  assert_cbl77_refused_at ~label:"cbl61-three" ~ref_marker:"TO N"
+    ~msg:(cbl77_ws_linkage_msg "N")
+    source
+
+(* Lane-39 qualified variant: qualifying every reference leaves the
+   declaration clash, which the unchanged CBL-61 check still reports
+   once per name, in declaration order. *)
+let three_clash_qualified_source ~contract =
+  cardano_program ~contract
+    ~ws:
+      "01 N PIC 9(4) VALUE 0.\n01 M PIC 9(4) VALUE 0.\n01 O PIC 9(4) VALUE 0.\n"
+    ~linkage:
+      (linkage_block
+         "   15 N PIC 9(4).\n   15 M PIC 9(4).\n   15 O PIC 9(4).\n")
+    ~stmts:
+      "    MOVE 7 TO N OF INPUT-DATA.\n    MOVE 8 TO M OF INPUT-DATA.\n    MOVE 9 TO O OF INPUT-DATA.\n    ACCEPT.\n"
+
+let t_three_clashes_qualified _ =
+  let source = three_clash_qualified_source ~contract:"CBL61-THREE-QUAL" in
+  let program = parse_source ~filename:"cbl61-three-qual.cabol" source in
+  assert_valid ~label:"cbl61-three-qual" program;
+  assert_refusals ~label:"cbl61-three-qual"
+    (three_clash_positions source) program
 
 let cli_cbl61_line (name, (ws_line, ws_col), (lk_line, lk_col)) path =
   Printf.sprintf "%s:%d:%d: error: [CBL-61] %s" path lk_line (lk_col + 1)
@@ -948,14 +1071,67 @@ let assert_cli_fails_with_cbl61_lines ~label source positions =
        expected_block err)
     found
 
+(* Lane-39 re-pin: the CLI reports the single CBL-77 line for the
+   first bare reference, and no CBL-61 line (the resolution error
+   precedes the declaration check). *)
+let cli_cbl77_line ~ref_marker ~msg source path =
+  let ref_idx =
+    index_after source 0 ref_marker + String.length ref_marker - 1
+  in
+  let line, col = line_col_of source ref_idx in
+  Printf.sprintf "%s:%d:%d: error: [CBL-77] %s" path line (col + 1) msg
+
+let assert_cli_fails_with_cbl77_line ~label ~ref_marker ~msg source =
+  let status, path, err = run_cli_compile ~label source in
+  assert_bool (label ^ ": CLI must exit non-zero") (status <> 0);
+  let expected = cli_cbl77_line ~ref_marker ~msg source path in
+  let found =
+    try
+      ignore (Str.search_forward (Str.regexp_string expected) err 0);
+      true
+    with Not_found -> false
+  in
+  assert_bool
+    (Printf.sprintf "%s: expected exact CLI line %S in stderr:\n%s" label
+       expected err)
+    found;
+  let cbl61_found =
+    try
+      ignore (Str.search_forward (Str.regexp_string "[CBL-61]") err 0);
+      true
+    with Not_found -> false
+  in
+  assert_bool
+    (Printf.sprintf "%s: expected no CBL-61 line in stderr:\n%s" label err)
+    (not cbl61_found)
+
 let t_two_clashes_cli _ =
   let source = two_clash_source ~contract:"CBL61-TWO-CLI" in
-  assert_cli_fails_with_cbl61_lines ~label:"cbl61-two-cli" source
+  assert_cli_fails_with_cbl77_line ~label:"cbl61-two-cli" ~ref_marker:"TO N"
+    ~msg:(cbl77_ws_linkage_msg "N")
+    source
+
+(* Lane-39 qualified CLI variant: fully qualified references leave
+   the declaration clash, which the CLI still reports once per name. *)
+let t_two_clashes_qualified_cli _ =
+  let source = two_clash_qualified_source ~contract:"CBL61-TWO-QUAL-CLI" in
+  assert_cli_fails_with_cbl61_lines ~label:"cbl61-two-qual-cli" source
     (two_clash_positions source)
 
 let t_three_clashes_cli _ =
   let source = three_clash_source ~contract:"CBL61-THREE-CLI" in
-  assert_cli_fails_with_cbl61_lines ~label:"cbl61-three-cli" source
+  assert_cli_fails_with_cbl77_line ~label:"cbl61-three-cli"
+    ~ref_marker:"TO N"
+    ~msg:(cbl77_ws_linkage_msg "N")
+    source
+
+(* Lane-39 qualified CLI variant: fully qualified references leave
+   the declaration clash, which the CLI still reports once per name. *)
+let t_three_clashes_qualified_cli _ =
+  let source =
+    three_clash_qualified_source ~contract:"CBL61-THREE-QUAL-CLI"
+  in
+  assert_cli_fails_with_cbl61_lines ~label:"cbl61-three-qual-cli" source
     (three_clash_positions source)
 
 let assert_lsp_cbl61s ~label source expected =
@@ -984,13 +1160,71 @@ let assert_lsp_cbl61s ~label source expected =
         ~msg:(label ^ ": LSP range start character"))
     expected cbl61
 
+(* Lane-39 re-pin: the LSP reports the single CBL-77 diagnostic at
+   the first bare reference (0-based range), and no CBL-61
+   diagnostic. *)
+let assert_lsp_single_cbl77 ~label ~ref_marker ~msg source =
+  let ref_idx =
+    index_after source 0 ref_marker + String.length ref_marker - 1
+  in
+  let expected_line, expected_col = line_col_of source ref_idx in
+  let _, diagnostics =
+    Cabol_lsp.Diagnostics.analyze_document ~filename:(label ^ ".cabol") source
+  in
+  let cbl77 =
+    List.filter
+      (fun (diagnostic : Lsp.Types.Diagnostic.t) ->
+        diagnostic.code = Some (`String "CBL-77"))
+      diagnostics
+  in
+  (match cbl77 with
+  | [ diagnostic ] ->
+      assert_equal msg diagnostic.message ~msg:(label ^ ": LSP message");
+      assert_equal (expected_line - 1) diagnostic.range.start.line
+        ~msg:(label ^ ": LSP range start line");
+      assert_equal expected_col diagnostic.range.start.character
+        ~msg:(label ^ ": LSP range start character")
+  | _ ->
+      assert_failure
+        (Printf.sprintf "%s: expected exactly one LSP CBL-77 diagnostic, got %d"
+           label (List.length cbl77)));
+  let cbl61 =
+    List.filter
+      (fun (diagnostic : Lsp.Types.Diagnostic.t) ->
+        diagnostic.code = Some (`String "CBL-61"))
+      diagnostics
+  in
+  assert_equal ~printer:string_of_int 0 (List.length cbl61)
+    ~msg:(label ^ ": no LSP CBL-61 diagnostic")
+
 let t_two_clashes_lsp _ =
   let source = two_clash_source ~contract:"CBL61-TWO-LSP" in
-  assert_lsp_cbl61s ~label:"cbl61-two-lsp" source (two_clash_positions source)
+  assert_lsp_single_cbl77 ~label:"cbl61-two-lsp" ~ref_marker:"TO N"
+    ~msg:(cbl77_ws_linkage_msg "N")
+    source
+
+(* Lane-39 qualified LSP variant: fully qualified references leave
+   the declaration clash, which the LSP still reports once per name. *)
+let t_two_clashes_qualified_lsp _ =
+  let source =
+    two_clash_qualified_source ~contract:"CBL61-TWO-QUAL-LSP"
+  in
+  assert_lsp_cbl61s ~label:"cbl61-two-qual-lsp" source
+    (two_clash_positions source)
 
 let t_three_clashes_lsp _ =
   let source = three_clash_source ~contract:"CBL61-THREE-LSP" in
-  assert_lsp_cbl61s ~label:"cbl61-three-lsp" source
+  assert_lsp_single_cbl77 ~label:"cbl61-three-lsp" ~ref_marker:"TO N"
+    ~msg:(cbl77_ws_linkage_msg "N")
+    source
+
+(* Lane-39 qualified LSP variant: fully qualified references leave
+   the declaration clash, which the LSP still reports once per name. *)
+let t_three_clashes_qualified_lsp _ =
+  let source =
+    three_clash_qualified_source ~contract:"CBL61-THREE-QUAL-LSP"
+  in
+  assert_lsp_cbl61s ~label:"cbl61-three-qual-lsp" source
     (three_clash_positions source)
 
 (* Finding R4-2: double inclusion with UNTIL NOT (reviewer
@@ -1458,12 +1692,26 @@ let suite =
     >:: t_linkage_copybook;
     "COPY later LINKAGE primary at the copybook" >:: t_copy_later;
     "COPY earlier WS primary still at LINKAGE" >:: t_copy_earlier;
-    "two clashing names refuse both" >:: t_two_clashes;
-    "three clashing names refuse all" >:: t_three_clashes;
-    "CLI two clashing names two lines" >:: t_two_clashes_cli;
-    "CLI three clashing names three lines" >:: t_three_clashes_cli;
-    "LSP two clashing names two diagnostics" >:: t_two_clashes_lsp;
-    "LSP three clashing names three diagnostics" >:: t_three_clashes_lsp;
+    "two clashing names refuse CBL-77 at first bare reference"
+    >:: t_two_clashes;
+    "two clashing names qualified still CBL-61 both"
+    >:: t_two_clashes_qualified;
+    "three clashing names refuse CBL-77 at first bare reference"
+    >:: t_three_clashes;
+    "three clashing names qualified still CBL-61 all"
+    >:: t_three_clashes_qualified;
+    "CLI two clashing names one CBL-77 line" >:: t_two_clashes_cli;
+    "CLI two clashing names qualified two CBL-61 lines"
+    >:: t_two_clashes_qualified_cli;
+    "CLI three clashing names one CBL-77 line" >:: t_three_clashes_cli;
+    "CLI three clashing names qualified three CBL-61 lines"
+    >:: t_three_clashes_qualified_cli;
+    "LSP two clashing names one CBL-77 diagnostic" >:: t_two_clashes_lsp;
+    "LSP two clashing names qualified two CBL-61 diagnostics"
+    >:: t_two_clashes_qualified_lsp;
+    "LSP three clashing names one CBL-77 diagnostic" >:: t_three_clashes_lsp;
+    "LSP three clashing names qualified three CBL-61 diagnostics"
+    >:: t_three_clashes_qualified_lsp;
     "COPY double inclusion UNTIL NOT reports own counter"
     >:: t_copy_vary_not;
     "COPY double inclusion body NOT reports own counter"
@@ -1473,8 +1721,11 @@ let suite =
     "WS 88 with LINKAGE data compiles" >:: t_88_ws;
     "WS data with LINKAGE 88 compiles" >:: t_88_linkage;
     "FILLER in both sections compiles" >:: t_filler;
-    "reviewer probe write refused as CBL-61" >:: t_probe_write;
-    "reviewer probe loop write refused as CBL-61" >:: t_probe_loop_write;
+    "reviewer probe write refused as CBL-77" >:: t_probe_write;
+    "reviewer probe write qualified still CBL-61" >:: t_probe_write_qualified;
+    "reviewer probe loop write refused as CBL-77" >:: t_probe_loop_write;
+    "reviewer probe loop write qualified still CBL-61"
+    >:: t_probe_loop_write_qualified;
     "Midnight target has no CBL-61" >:: t_midnight_no_cbl61;
     "lowercase SEARCH binder does not exempt uppercase LINKAGE write"
     >:: t_search_case_refused;

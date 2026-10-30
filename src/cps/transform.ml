@@ -2048,16 +2048,24 @@ and transform_stmt_body ctx stmt =
   | MoveStmt (src, dest) ->
       (* CBL-57: refuse before lowering (the validator used to run
          first, so the refusal keeps precedence over lowering errors).
-         write_spans order: [dest]. Qualified destinations keep the
-         transform's own UnsupportedPattern below. *)
+         write_spans order: [dest]. A qualified destination resolving
+         to LINKAGE storage refuses here; other qualified destinations
+         keep the transform's own UnsupportedPattern below. *)
       (match dest with
        | OpIdentifier id ->
            Transform_expr.check_plain_write_target ctx ~target:0 id
        | OpArrayAccess (arr, _) ->
            Transform_expr.check_plain_write_target ctx ~target:0 arr
+       | OpQualified (field, record) ->
+           Transform_expr.check_qualified_write_target ctx ~target:0 field
+             [ record ]
+       | OpQualifiedMulti (field, records) ->
+           Transform_expr.check_qualified_write_target ctx ~target:0 field
+             records
        | _ -> ());
       (* M2 (lane 36 R7): CBL-68 runs per destination arm, after
-         that destination's higher-precedence refusals — CBL-61
+         that destination's higher-precedence refusals — CBL-77
+         (reference pre-pass, before lowering), CBL-61
          (program-level clash check, before lowering), CBL-57 (above),
          then the CBL-62 binding-kind and group checks in the
          unsubscripted arm — so a table destination reports CBL-62,
@@ -2082,19 +2090,37 @@ and transform_stmt_body ctx stmt =
         | OpQualified (field, record) ->
             Field_resolver.resolve_qualified_field
               ctx.linkage_records ctx.linkage_param_names field [record] <> None
+        | OpQualifiedMulti (field, records) ->
+            (* G3.5: multi-level LINKAGE sources unwrap like the
+               single-qualifier forms (shared resolution). *)
+            Field_resolver.resolve_qualified_field
+              ctx.linkage_records ctx.linkage_param_names field records
+            <> None
         | _ -> false
       in
       let src_unwrap_primop =
         let pic_is_alphanumeric pic =
           String.contains pic 'X' || String.contains pic 'A'
         in
+        (* E2: route every MOVE source PIC dispatch through the shared
+           resolution ([cbl77_dispatch_pic]), so a qualified source
+           unwraps by its own declaration (e.g. N OF G by G.N S9, not
+           bare N which finds H.N X(3)). Bare single-decl names answer
+           exactly [find_pic]; ambiguous names never reach here. *)
+        let dispatch_pic op =
+          Transform_expr.cbl77_dispatch_pic ctx op
+        in
         match src.node with
-        | OpIdentifier id ->
-            (match Transform_expr.find_pic ctx id with
+        | OpIdentifier _ as op ->
+            (match dispatch_pic op with
              | Some pic when pic_is_alphanumeric pic -> PUnBData
              | _ -> PUnIData)
-        | OpQualified (field, _) ->
-            (match Transform_expr.find_pic ctx field with
+        | OpQualified _ as op ->
+            (match dispatch_pic op with
+             | Some pic when pic_is_alphanumeric pic -> PUnBData
+             | _ -> PUnIData)
+        | OpQualifiedMulti _ as op ->
+            (match dispatch_pic op with
              | Some pic when pic_is_alphanumeric pic -> PUnBData
              | _ -> PUnIData)
         (* DEBT-CBL-DATA-ARRAY-REMAINDER G2: an OCCURS element is raw
@@ -2153,6 +2179,7 @@ and transform_stmt_body ctx stmt =
           match src.node with
           | OpIdentifier src_id -> Some src_id
           | OpQualified (field, _) -> Some field
+          | OpQualifiedMulti (field, _) -> Some field
           | _ -> None
         in
         match src_name with
@@ -2322,12 +2349,20 @@ and transform_stmt_body ctx stmt =
   | AddStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
       (* CBL-57: refuse before lowering. write_spans order: [dest].
          REDEFINES destinations follow the chain in the check, exactly
-         as the splice path below does. *)
+         as the splice path below does. A qualified destination
+         resolving to LINKAGE storage refuses here; other qualified
+         destinations keep the "Complex destination" Unsupported below. *)
       (match dest with
        | OpIdentifier id ->
            Transform_expr.check_plain_write_target ctx ~target:0 id
        | OpArrayAccess (arr, _) ->
            Transform_expr.check_plain_write_target ctx ~target:0 arr
+       | OpQualified (field, record) ->
+           Transform_expr.check_qualified_write_target ctx ~target:0 field
+             [ record ]
+       | OpQualifiedMulti (field, records) ->
+           Transform_expr.check_qualified_write_target ctx ~target:0 field
+             records
        | _ -> ());
       let add_body =
         (* CBL-62: arithmetic into an unsubscripted table field reads and
@@ -2402,12 +2437,21 @@ and transform_stmt_body ctx stmt =
          We compile the normal path and the NOT ON SIZE ERROR handler. *)
       wrap_size_error_handlers ctx add_body not_on_size_error on_size_error
   | SubtractStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
-      (* CBL-57: refuse before lowering (write_spans order: [dest]). *)
+      (* CBL-57: refuse before lowering (write_spans order: [dest]). A
+         qualified destination resolving to LINKAGE storage refuses
+         here; other qualified destinations keep the "Complex
+         destination" Unsupported below. *)
       (match dest with
        | OpIdentifier id ->
            Transform_expr.check_plain_write_target ctx ~target:0 id
        | OpArrayAccess (arr, _) ->
            Transform_expr.check_plain_write_target ctx ~target:0 arr
+       | OpQualified (field, record) ->
+           Transform_expr.check_qualified_write_target ctx ~target:0 field
+             [ record ]
+       | OpQualifiedMulti (field, records) ->
+           Transform_expr.check_qualified_write_target ctx ~target:0 field
+             records
        | _ -> ());
       let sub_body =
         (* CBL-62: arithmetic into an unsubscripted table field reads and
@@ -2667,8 +2711,8 @@ and transform_stmt_body ctx stmt =
     - CBL-65: a TALLYING IN item must be an integer item (no size
       rule: it counts receivers acted upon), with the same PIC-less
       known-integer rule.
-    CBL-57 (LINKAGE) and CBL-61 (clash) checks run first and are
-    unchanged.
+    CBL-77 (reference pre-pass), CBL-57 (LINKAGE) and CBL-61
+    (clash) checks run first and are unchanged.
 
     Runtime rejections use the script's own error term, like the other
     runtime rejections (an out-of-range subscript faults; REJECT
@@ -3016,7 +3060,8 @@ and array_elem_string_shape ctx op arr =
 and classify_string_source ctx op =
   (* CBL-62 first (round 9, controller decision 3): an unsubscripted
      single-binding table read refuses CBL-62 here — lane 29's order
-     CBL-61 > CBL-57 > CBL-62 comes before lane 37's CBL-69..73 for
+     CBL-77 > CBL-61 > CBL-57 > CBL-62 comes before lane 37's
+     CBL-69..73 for
      the same operand. Check-only (no term, no fresh variables). *)
   Transform_expr.refuse_operand_element ctx op;
   match op with
@@ -3588,7 +3633,8 @@ and bind_find_delim ~src_var ~delim_var ~take_all find_var body =
 (** Transform STRING statement — COBOL concatenation with DELIMITED
     BY, WITH POINTER and overflow rejection. *)
 and transform_string_stmt ctx s =
-  (* Rule order per operand: CBL-61 (program-level clash) > CBL-57
+  (* Rule order per operand: CBL-77 (reference pre-pass) > CBL-61
+     (program-level clash) > CBL-57
      (a LINKAGE write is CBL-57 even when the operand is also an
      unsubscripted table field) > CBL-62 (the target and the pointer
      each hold one value) > CBL-63/64 (static shape rules judge the
@@ -3947,7 +3993,8 @@ and transform_string_stmt ctx s =
     end-of-data rules (the D1-D3 semantics in the lane-31 block
     above). *)
 and transform_unstring_stmt ctx u =
-  (* Rule order per operand: CBL-61 (program-level clash) > CBL-57
+  (* Rule order per operand: CBL-77 (reference pre-pass) > CBL-61
+     (program-level clash) > CBL-57
      > CBL-62 (every UNSTRING target, and the pointer and tallying
      counter, each hold one value) > CBL-63/64/65 (static shape rules
      judge receivers, pointer and tally as lane 31 does).
@@ -4373,18 +4420,56 @@ and transform_set_stmt ctx = function
       in
       match find_condition ctx.condition_values with
       | Some (var_name, true_val) ->
-          (* CBL-57: an 88 writes its parent flag — resolve the parent
-             through the same WS-first condition_values merge the
-             lowering uses (the [find_condition] above), and refuse
-             with the SET form when it is LINKAGE storage. CBL-62
-             second: an 88 under a table field writes one element of
-             that field without a subscript (located at the SET
-             operand, the offending reference). *)
+          (* CBL-57: an 88 writes its parent flag. CBL-62 second: an 88
+             under a table field writes one element without a subscript.
+             C2: the write targets the 88 OWN WS parent by identity via
+             its top binding, never a bare lookup that would trigger
+             CBL-77 for homonym parents or write the last one. When no
+             WS parent contains it, keep the historical bare write.
+             D1: singly-declared parents keep the historical merge-key
+             write below. *)
           Transform_expr.check_set_parent_write ctx ~target:0 id var_name;
+          let rec find_parent_chain ancestors entries =
+            List.find_map
+              (fun (entry : data_entry node) ->
+                match entry.node with
+                | DataDescription desc ->
+                    let chain_here = ancestors @ [ desc ] in
+                    if
+                      List.exists
+                        (fun sub ->
+                          match sub.node with
+                          | ConditionName cn -> cn.cn_name = id
+                          | DataDescription _ -> false)
+                        desc.subordinates
+                    then Some chain_here
+                    else find_parent_chain chain_here desc.subordinates
+                | ConditionName _ -> None)
+              entries
+          in
+          let parent_chain =
+            find_parent_chain [] ctx.working_storage_entries
+          in
+          (* H3: refuse the CBL-62 kind from the 88's OWN WS parent
+             (by identity) when its name is declared more than once —
+             a bare-name lookup would classify another declaration's
+             parent. Singly-declared parents keep the historical
+             merge-key kind byte-identically. *)
+          let parent_kind =
+            match parent_chain with
+            | Some ((_ :: _) as chain) -> (
+                match List.rev chain with
+                | last :: _
+                  when not
+                         (Transform_expr.cbl77_single_data_declaration ctx
+                            last.name) ->
+                    Transform_expr.set_condition_parent_kind ctx chain
+                | _ -> Transform_expr.binding_kind_of ctx var_name)
+            | _ -> Transform_expr.binding_kind_of ctx var_name
+          in
           Transform_expr.refuse_returned_kind ctx
             ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
-            var_name
-            (Transform_expr.binding_kind_of ctx var_name);
+            var_name parent_kind;
           let value_term =
             if bool_val then
               try mk_value (VInt (int_of_string true_val))
@@ -4396,7 +4481,26 @@ and transform_set_stmt ctx = function
                 mk_value (VInt 0)
               with Failure _ -> mk_value (VByteString (Bytes.of_string ""))
           in
-          TLet (var_name, value_term, mk_value VUnit)
+          let write_name =
+            match parent_chain with
+            | None -> var_name
+            | Some chain -> (
+                match (chain, List.rev chain) with
+                | top :: _, last :: _ ->
+                    (* D1: a singly-declared parent keeps the
+                       historical merge-key write, byte-identically —
+                       the identity write applies only where the
+                       parent name is declared more than once. *)
+                    if
+                      Transform_expr.cbl77_single_data_declaration ctx
+                        last.name
+                    then var_name
+                    else
+                      Transform_perf.qualified_field_name top.name
+                        last.name
+                | _ -> var_name)
+          in
+          TLet (write_name, value_term, mk_value VUnit)
       | None ->
           let bool_term = if bool_val then mk_value (VBool true) else mk_value (VBool false) in
           TLet (id, bool_term, mk_value VUnit)
@@ -4518,6 +4622,12 @@ and primop_call ~arity primop kname ctx call =
                     Field_resolver.resolve_qualified_field
                       ctx.linkage_records ctx.linkage_param_names
                       field [record] <> None
+                | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
+                    (* G3.5: multi-level LINKAGE args unwrap like the
+                       single-qualifier forms (shared resolution). *)
+                    Field_resolver.resolve_qualified_field
+                      ctx.linkage_records ctx.linkage_param_names
+                      field records <> None
                 | _ -> false
               in
               if not is_linkage then
@@ -4528,13 +4638,20 @@ and primop_call ~arity primop kname ctx call =
                      TLet (v, raw,
                        prepare rest_ops rest_raws (TVar v :: acc) body_fn))
               else
+                (* E2: CALL USING arg PIC dispatch through the shared
+                   resolution (qualified LINKAGE args unwrap by their
+                   own declaration). *)
                 let bs = match op with
-                  | Cabol_common.Ast.OpIdentifier id ->
-                      (match Transform_expr.find_pic ctx id with
+                  | Cabol_common.Ast.OpIdentifier _ as o ->
+                      (match Transform_expr.cbl77_dispatch_pic ctx o with
                        | Some pic -> pic_is_alphanumeric pic
                        | None -> false)
-                  | Cabol_common.Ast.OpQualified (field, _) ->
-                      (match Transform_expr.find_pic ctx field with
+                  | Cabol_common.Ast.OpQualified _ as o ->
+                      (match Transform_expr.cbl77_dispatch_pic ctx o with
+                       | Some pic -> pic_is_alphanumeric pic
+                       | None -> false)
+                  | Cabol_common.Ast.OpQualifiedMulti _ as o ->
+                      (match Transform_expr.cbl77_dispatch_pic ctx o with
                        | Some pic -> pic_is_alphanumeric pic
                        | None -> false)
                   | _ -> false
@@ -6514,9 +6631,9 @@ and transform_call_stmt ctx call =
           with
           | Error.Error
               (Error.LinkageWrite _ | Error.DuplicateWsLinkage _
-              | Error.Internal_invariant _) as exn ->
+              | Error.AmbiguousName _ | Error.Internal_invariant _) as exn ->
               (* Never swallow a classification refusal (CBL-57,
-                 CBL-61) or a compiler invariant: re-raise. *)
+                 CBL-61, CBL-77) or a compiler invariant: re-raise. *)
               raise exn
           | Error.Error (Error.Located (_, msg)) as exn
             when contains_cbl62 msg ->
@@ -6870,12 +6987,22 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
   (let bind_index = ref 0 in
    List.iter
      (fun arm ->
+       (* CBL-77 (lane 39, A2): an arm bind introduces a pattern
+          shadow — scoping, not ambiguity. Check the bind site with
+          the arm's binds installed as pattern binders (exactly where
+          the lowering binds them below), so [check_cbl77_bare]'s
+          pattern-shadow branch exempts the site; every other check
+          (CBL-57 included) sees the unchanged context. *)
+       let binds = List.filter (fun b -> b <> "_") arm.arm_binds in
+       let bind_ctx =
+         { ctx with pattern_binders = binds @ ctx.pattern_binders }
+       in
        List.iter
          (fun b ->
-           if b <> "_" then (
-             Transform_expr.check_plain_write_target ctx ~target:!bind_index b;
-             incr bind_index))
-         arm.arm_binds)
+           Transform_expr.check_plain_write_target bind_ctx
+             ~target:!bind_index b;
+           incr bind_index)
+         binds)
      arms);
   (* CBL-62: the scrutinee is UnConstrData'd — one Data value. A bare
      table field there faults at runtime today; refuse it located at
@@ -6999,62 +7126,35 @@ and transform_perform_stmt ?site ctx pstmt =
   Transform_perform.transform_perform_stmt transform_stmts ?site ctx pstmt
 
 (** Transform MOVE CORRESPONDING src TO dest: move fields with matching names
-    between two group items. Looks up both records in WORKING-STORAGE and
-    LINKAGE entries, finds subordinate leaf fields with matching names, and
-    generates individual MOVE assignments for each match. *)
+    between two group items. Group lookup, leaf collection and pairing
+    all run through the ONE shared [Transform_expr.corr_*] pairing
+    (H2/H4) the proof collector shares: corresponding items share the
+    name AND the qualification path relative to the two groups (G3.2:
+    COBOL, and BASE2), and a nested group moves through its top
+    record's storage bindings (H4). *)
 and transform_move_corresponding ctx src_record dest_record =
-  (* Collect leaf field names from a data entry list (group subordinates) *)
-  let rec collect_leaf_names entries =
-    List.concat_map (fun (entry : Cabol_common.Ast.data_entry Cabol_common.Ast.node) ->
-      match entry.node with
-      | Cabol_common.Ast.DataDescription desc ->
-          if desc.subordinates = [] then [desc.name]
-          else collect_leaf_names desc.subordinates
-      | Cabol_common.Ast.ConditionName _ -> []
-    ) entries
+  let not_found name =
+    Error.raise (UnsupportedPattern
+      (Printf.sprintf "MOVE CORRESPONDING: group '%s' not found" name))
   in
-  (* Find a group item's subordinates by name in a list of data entries *)
-  let rec find_group_entries name entries =
-    List.find_map (fun (entry : Cabol_common.Ast.data_entry Cabol_common.Ast.node) ->
-      match entry.node with
-      | Cabol_common.Ast.DataDescription desc ->
-          if String.uppercase_ascii desc.name = String.uppercase_ascii name then
-            Some desc.subordinates
-          else
-            find_group_entries name desc.subordinates
-      | Cabol_common.Ast.ConditionName _ -> None
-    ) entries
+  let src_group =
+    match Transform_expr.corr_find_group ctx src_record with
+    | Some g -> g
+    | None -> not_found src_record
   in
-  (* Search WS entries, then linkage records *)
-  let find_group name =
-    match find_group_entries name ctx.working_storage_entries with
-    | Some subs -> Some subs
-    | None ->
-        List.find_map (fun (_rec_name, _loc, entries) ->
-          find_group_entries name entries
-        ) ctx.linkage_records
+  let dst_group =
+    match Transform_expr.corr_find_group ctx dest_record with
+    | Some g -> g
+    | None -> not_found dest_record
   in
-  let src_subs = match find_group src_record with
-    | Some subs -> subs
-    | None -> Error.raise (UnsupportedPattern
-        (Printf.sprintf "MOVE CORRESPONDING: group '%s' not found" src_record))
-  in
-  let dest_subs = match find_group dest_record with
-    | Some subs -> subs
-    | None -> Error.raise (UnsupportedPattern
-        (Printf.sprintf "MOVE CORRESPONDING: group '%s' not found" dest_record))
-  in
-  let src_fields = collect_leaf_names src_subs in
-  let dest_fields = collect_leaf_names dest_subs in
-  (* Find matching field names (case-insensitive) *)
-  let dest_upper = List.map (fun n -> (String.uppercase_ascii n, n)) dest_fields in
   let matching_fields =
-    List.filter_map (fun src_name ->
-      let upper = String.uppercase_ascii src_name in
-      match List.assoc_opt upper dest_upper with
-      | Some dest_name -> Some (src_name, dest_name)
-      | None -> None
-    ) src_fields
+    Transform_expr.corr_match_pairs
+      (Transform_expr.corr_leaf_paths
+         (Transform_expr.corr_group_subs src_group))
+      (Transform_expr.corr_leaf_paths
+         (Transform_expr.corr_group_subs dst_group))
+    |> List.map (fun ((src_name, _), (dest_name, _)) ->
+        (src_name, dest_name))
   in
   (* With no matching fields the statement writes nothing (a no-op):
      neither rule fires — the lane-25 round-8 pin
@@ -7069,17 +7169,11 @@ and transform_move_corresponding ctx src_record dest_record =
        [dest record]). A WS destination group writes qualified WS
        bindings (never refused); an unknown group keeps the transform's
        own UnsupportedPattern above. *)
-    (match find_group_entries dest_record ctx.working_storage_entries with
-     | Some _ -> ()
-     | None ->
-         if
-           List.exists
-             (fun (_, _, entries) ->
-               find_group_entries dest_record entries <> None)
-             ctx.linkage_records
-         then
-           Transform_expr.refuse_linkage_write_at ctx ~target:0
-             ~written:dest_record ~linkage:dest_record);
+    (match dst_group with
+     | Transform_expr.Corr_ws _ -> ()
+     | Transform_expr.Corr_linkage _ ->
+         Transform_expr.refuse_linkage_write_at ctx ~target:0
+           ~written:dest_record ~linkage:dest_record);
     (* CBL-62: a corresponding pair whose source leaf is a table field
        under the source group — or whose destination leaf is one under
        the destination group — moves a table field without a subscript:
@@ -7111,14 +7205,22 @@ and transform_move_corresponding ctx src_record dest_record =
                       dest_name occurs_name count
                 | None -> ()))
       matching_fields;
+    let src_top = Transform_expr.corr_group_top src_group
+    and dst_top = Transform_expr.corr_group_top dst_group in
     let moves = List.map (fun (src_name, dest_name) ->
-      (* Read source via its qualified WS binding so we don't
-         accidentally pick up the destination's same-named field
-         (which would have shadowed the source under bare-name
-         resolution). Write to the destination's qualified binding
-         for the symmetrical reason. *)
-      let qsrc = Transform_perf.qualified_field_name src_record src_name in
-      let qdst = Transform_perf.qualified_field_name dest_record dest_name in
+      (* H4: read the source leaf through the top record's qualified
+         WS binding — the binding the rest of the lowering reads —
+         so we don't accidentally pick up the destination's
+         same-named field (which would have shadowed the source under
+         bare-name resolution), and never a subgroup-named binding
+         (A_q_N) the storage does not use. Write to the destination's
+         top binding for the symmetrical reason. *)
+      let qsrc =
+        Transform_expr.corr_storage_binding src_top src_record src_name
+      in
+      let qdst =
+        Transform_expr.corr_storage_binding dst_top dest_record dest_name
+      in
       TLet (qdst, mk_var qsrc, mk_value VUnit)
     ) matching_fields in
     Utils.CpsPatterns.sequence moves)
@@ -7192,11 +7294,12 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
     Transform_perf.assign_field_positions entries
   in
 
-  (* PIC width vs VALUE length sanity check (#151 / #158). *)
-  check_pic_value_mismatch data_div.node.working_storage;
-  List.iter (fun (_, _, entries) -> check_pic_value_mismatch entries)
-    data_div.node.linkage_records;
-
+  (* Lane 39: the PIC width vs VALUE length sanity check (#151 /
+     #158) runs in [transform_program_unlocked], after the CBL-77
+     reference pre-pass and the CBL-61/CBL-76 declaration checks (so a
+     numeric item with a non-numeric VALUE still reports CBL-76 at the
+     literal, and an ambiguous reference still reports CBL-77) but
+     before any procedure lowering. See the call site below. *)
   let collect_condition_names entries =
     Utils.ConditionNames.collect_from_entries "" [] entries
   in
@@ -7308,12 +7411,23 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
        Utils.mark_data_bound (String.uppercase_ascii name))
     script_params;
 
+  (* CBL-77 (lane 39): snapshot the denotable DATA DIVISION
+     declarations here — before [Linkage_role.explode_field_roots]
+     (runs after the reference pre-pass, before procedure lowering)
+     prepends its synthetic datum/redeemer role records, which share
+     storage with the nested groups they alias and must never count
+     as second declarations. *)
+  let cbl77_decls =
+    cbl77_collect_decls data_div.node.working_storage
+      data_div.node.linkage_records
+  in
   let ctx =
     {
       empty_context with
       linkage_fields;
       linkage_param_names;
       script_params;
+      cbl77_decls;
       linkage_records = data_div.node.linkage_records;
       condition_values;
       redefines;
@@ -9181,19 +9295,10 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      after copybook expansion). The DATA DIVISION bindings (G1 base
      lowering for exempt names) and every CBL-62 site consume it. *)
   let cbl62_exempt = Transform_expr.compute_cbl62_multiply_bound prog in
-  (* Lane 37 round 7 (controller decision 6): declaration checks
-     run before the data-division lowering (hence before the
-     PIC/VALUE width check inside it) so a numeric item with a
-     non-numeric VALUE reports CBL-76 at the literal rather than
-     the width error. CBL-61 first, then CBL-76, as documented on
-     both checks. Both read only the DATA DIVISION declarations
-     and the target gate — nothing the lowering computes. *)
   let cbl57_active =
     prog.environment.node.compiler_target
     = Cabol_common.Ast.CardanoUplcV3
   in
-  Transform_expr.check_ws_linkage_clashes ~cbl57_active prog.data;
-  Transform_expr.check_cbl76_numeric_values ~cbl57_active prog.data;
   (* Build initial context from data division and get working storage vars *)
   let ctx, ws_vars =
     transform_data_division ~script_params:prog.script_parameters
@@ -9225,6 +9330,61 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      the fixpoint's provenance and invalidation consult the
      exemption too). *)
   let ctx = { ctx with cbl62_multiply_bound = cbl62_exempt } in
+
+  (* Lane 39 (CBL-77): SELECT-bound names shadow WORKING-STORAGE
+     declarations (the read binds the SELECT scalar — scoping, not
+     ambiguity, decision A2), so the reference pre-pass must see the
+     same SELECT scope the lowering sees. Collect and install the
+     three SELECT name lists here, before the pre-pass — not with
+     the lowering caches below. *)
+  let select_utxo_names =
+    List.filter_map (function
+      | Cabol_common.Ast.SelectUtxo (name, _) -> Some name
+      | _ -> None)
+      prog.environment.node.reference_inputs
+  in
+  let select_script_names =
+    List.filter_map (function
+      | Cabol_common.Ast.SelectScript (name, _) -> Some name
+      | Cabol_common.Ast.SelectKeyHash (name, _) -> Some name
+      | Cabol_common.Ast.SelectBytes (name, _, _) -> Some name
+      | Cabol_common.Ast.SelectData (name, _) -> Some name
+      | Cabol_common.Ast.SelectAddress (name, _, _) -> Some name
+      | _ -> None)
+      prog.environment.node.reference_scripts
+  in
+  let reference_input_names =
+    List.filter_map (function
+      | Cabol_common.Ast.SelectReferenceInput (n, _, _) -> Some n
+      | _ -> None)
+      prog.environment.node.reference_inputs
+  in
+  let ctx = { ctx with select_utxo_names; select_script_names; reference_input_names } in
+
+  (* Lane 39 (CBL-77, user decision 2026-10-30): the reference
+     pre-pass runs before the declaration checks below and before
+     lowering, so the first ambiguous reference in source order
+     reports CBL-77 — never CBL-61, CBL-76, or a lowering error. *)
+  Transform_expr.check_cbl77_program ctx prog;
+  (* Lane 37 round 7 (controller decision 6): declaration checks
+     run before the data-division lowering (hence before the
+     PIC/VALUE width check inside it) so a numeric item with a
+     non-numeric VALUE reports CBL-76 at the literal rather than
+     the width error. CBL-77 first (pre-pass above), then CBL-61,
+     then CBL-76, as documented on each check. CBL-61 and CBL-76
+     read only the DATA DIVISION declarations and the target gate
+     — nothing the lowering computes. *)
+  Transform_expr.check_ws_linkage_clashes ~cbl57_active prog.data;
+  Transform_expr.check_cbl76_numeric_values ~cbl57_active prog.data;
+  (* Lane 39: PIC width vs VALUE length sanity check (#151 / #158),
+     moved out of [transform_data_division] (which must run before the
+     reference pre-pass above to build its context). It still runs
+     before any procedure lowering — after CBL-77, CBL-61 and CBL-76 —
+     so declaration diagnostics keep their decided precedence. *)
+  check_pic_value_mismatch prog.data.node.working_storage;
+  List.iter
+    (fun (_, _, entries) -> check_pic_value_mismatch entries)
+    prog.data.node.linkage_records;
 
   (* Lane 37 round 7 (controller decision 1): the write-path
      greatest fixpoint — one flow-insensitive walk over every
@@ -9258,30 +9418,14 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       (fun (p : Cabol_common.Ast.paragraph Cabol_common.Ast.node) -> p.node.name)
       prog.procedure.node.paragraphs
   in
-  (* Collect identifiers bound by SELECT ... ASSIGN TO UTXO-REFERENCE.
-     INSPECT TALLYING uses this set to know when its [for_what] operand is
-     a TxOutRef Data constant, so list elements of FIELD-INDEX INPUTS
-     (TxInInfo Constr) must be projected to field 0 before equality. *)
-  let select_utxo_names =
-    List.filter_map (function
-      | Cabol_common.Ast.SelectUtxo (name, _) -> Some name
-      | _ -> None)
-      prog.environment.node.reference_inputs
-  in
-  (* SELECT SCRIPT-HASH / KEY-HASH / byte-constant bindings live in
-     REFERENCE-SCRIPT-CONTROL (separate from REFERENCE-INPUT-CONTROL
-     where the UTxO refs live). Collect them so [lift_identifier_to_data]
-     knows to skip the re-lift on already-Data bindings. *)
-  let select_script_names =
-    List.filter_map (function
-      | Cabol_common.Ast.SelectScript (name, _) -> Some name
-      | Cabol_common.Ast.SelectKeyHash (name, _) -> Some name
-      | Cabol_common.Ast.SelectBytes (name, _, _) -> Some name
-      | Cabol_common.Ast.SelectData (name, _) -> Some name
-      | Cabol_common.Ast.SelectAddress (name, _, _) -> Some name
-      | _ -> None)
-      prog.environment.node.reference_scripts
-  in
+  (* [select_utxo_names]/[select_script_names] are installed on the
+     context before the CBL-77 reference pre-pass above (SELECT-bound
+     names shadow WS declarations). INSPECT TALLYING uses the UTXO set
+     to know when its [for_what] operand is a TxOutRef Data constant;
+     the SCRIPT set tells [lift_identifier_to_data] to skip the re-lift
+     on already-Data bindings. Both live on: REFERENCE-SCRIPT-CONTROL
+     holds SCRIPT-HASH / KEY-HASH / byte-constant bindings, separate
+     from REFERENCE-INPUT-CONTROL where the UTxO refs live. *)
   let script_credential_use_counts =
     selected_script_credential_use_counts ctx select_script_names prog.procedure
   in
@@ -9314,12 +9458,8 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
     Transform_v3_helpers.txinfo_list_caches_for_field_caches
       txinfo_field_caches
   in
-  let reference_input_names =
-    List.filter_map (function
-      | Cabol_common.Ast.SelectReferenceInput (n, _, _) -> Some n
-      | _ -> None)
-      prog.environment.node.reference_inputs
-  in
+  (* [reference_input_names] is installed on the context before the
+     CBL-77 reference pre-pass above. *)
   let linkage_pieces =
     Cabol_common.Linkage_role.of_records ~skip:reference_input_names
       ctx.linkage_records

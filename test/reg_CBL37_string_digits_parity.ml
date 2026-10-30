@@ -243,6 +243,10 @@ let lower_string_rule_opt source =
                 (Cabol_cps.Transform_error.StringRule (loc, code, message)) ->
            Some (loc, code, message)
         | Cabol_cps.Transform_error.Error
+                (Cabol_cps.Transform_error.AmbiguousName (loc, message)) ->
+           (* Lane 39: a CBL-77 refusal carries (loc, bare body). *)
+           Some (loc, "CBL-77", message)
+        | Cabol_cps.Transform_error.Error
                 (Cabol_cps.Transform_error.Located (Some loc, msg)) -> (
             match Cabol_cps.Transform_error.located_refusal_code msg with
             | Some code -> Some (loc, code, msg)
@@ -603,21 +607,42 @@ let row_f2_shadow_sdel =
     ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Cbl ("CBL-77", 12, 16, "N is declared twice in record GRP (N OF GRP, N OF MID); rename one")}
 (* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_f2_shadow_ssrc =
   { name = "f2-shadow-ssrc";
     ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Cbl ("CBL-77", 12, 16, "N is declared twice in record GRP (N OF GRP, N OF MID); rename one")}
 (* base: BaseValue bytestring #41 *)
 let row_f2_shadow_usrc =
   { name = "f2-shadow-usrc";
     ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #41";
-    head = Value "(con bytestring #41)" }
+    head = Cbl ("CBL-77", 12, 16, "N is declared twice in record GRP (N OF GRP, N OF MID); rename one")}
+(* Round 6 G1(a) (user decision 2026-10-30b): the twin rows carry
+   the same doubly-declared WS block, so HEAD refuses at the second
+   declaration; the old twin values no longer apply. *)
+let row_f2_twin_sdel =
+  { name = "f2-twin-sdel";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF MID INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-77", 12, 16, "N is declared twice in record GRP (N OF GRP, N OF MID); rename one")}
+let row_f2_twin_ssrc =
+  { name = "f2-twin-ssrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF MID DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Cbl ("CBL-77", 12, 16, "N is declared twice in record GRP (N OF GRP, N OF MID); rename one")}
+let row_f2_twin_usrc =
+  { name = "f2-twin-usrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF MID DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Cbl ("CBL-77", 12, 16, "N is declared twice in record GRP (N OF GRP, N OF MID); rename one")}
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_f3_funparam_budget0 =
   { name = "f3-funparam-budget0";
@@ -1826,35 +1851,35 @@ let row_w_it_bare_len =
     ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = Value "(con integer 3)" }
+    head = Cbl ("CBL-77", 17, 23, "N is ambiguous (N OF GRP1, N OF GRP2); qualify it")}
 (* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_w_it_bare_sdel =
   { name = "w-it-bare-sdel";
     ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Cbl ("CBL-77", 16, 39, "N is ambiguous (N OF GRP1, N OF GRP2); qualify it")}
 (* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_w_it_bare_ssrc =
   { name = "w-it-bare-ssrc";
     ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Cbl ("CBL-77", 16, 18, "N is ambiguous (N OF GRP1, N OF GRP2); qualify it")}
 (* base: BaseValue bytestring #58 *)
 let row_w_it_bare_udel =
   { name = "w-it-bare-udel";
     ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #58";
-    head = Value "(con bytestring #58)" }
+    head = Cbl ("CBL-77", 16, 41, "N is ambiguous (N OF GRP1, N OF GRP2); qualify it")}
 (* base: BaseValue bytestring #41 *)
 let row_w_it_bare_usrc =
   { name = "w-it-bare-usrc";
     ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #41";
-    head = Value "(con bytestring #41)" }
+    head = Cbl ("CBL-77", 16, 20, "N is ambiguous (N OF GRP1, N OF GRP2); qualify it")}
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_w_it_q1_ssrc =
   { name = "w-it-q1-ssrc";
@@ -1889,35 +1914,35 @@ let row_w_ti_bare_len =
     ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = Value "(con integer 3)" }
+    head = Cbl ("CBL-77", 17, 23, "N is ambiguous (N OF GRP1, N OF GRP2); qualify it")}
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_w_ti_bare_sdel =
   { name = "w-ti-bare-sdel";
     ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-70", 16, 11, "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+    head = Cbl ("CBL-77", 16, 39, "N is ambiguous (N OF GRP1, N OF GRP2); qualify it")}
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_w_ti_bare_ssrc =
   { name = "w-ti-bare-ssrc";
     ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Cbl ("CBL-77", 16, 18, "N is ambiguous (N OF GRP1, N OF GRP2); qualify it")}
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_w_ti_bare_udel =
   { name = "w-ti-bare-udel";
     ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-70", 16, 11, "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
+    head = Cbl ("CBL-77", 16, 41, "N is ambiguous (N OF GRP1, N OF GRP2); qualify it")}
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_w_ti_bare_usrc =
   { name = "w-ti-bare-usrc";
     ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Cbl ("CBL-72", 16, 11, "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
+    head = Cbl ("CBL-77", 16, 20, "N is ambiguous (N OF GRP1, N OF GRP2); qualify it")}
 (* base: BaseValue bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_w_ti_q1_ssrc =
   { name = "w-ti-q1-ssrc";
@@ -2664,6 +2689,9 @@ let rows = [
   row_f2_shadow_sdel;
   row_f2_shadow_ssrc;
   row_f2_shadow_usrc;
+  row_f2_twin_sdel;
+  row_f2_twin_ssrc;
+  row_f2_twin_usrc;
   row_f3_funparam_budget0;
   row_f3_funparam_ssrc;
   row_f3_loop_len;
@@ -3658,6 +3686,10 @@ let test_matrix_invariant _ =
             ("(con " ^ v ^ ")") h
       | BaseValue _, Cbl ("CBL-76", _, _, _) -> ()
       | BaseValue _, Cbl ("CBL-62", _, _, _) -> ()
+      (* Lane 39 (user decision 2026-10-30): an ambiguous data name —
+         bare or qualified-still-ambiguous — is refused with CBL-77
+         instead of resolving, exactly like the decided codes above. *)
+      | BaseValue _, Cbl ("CBL-77", _, _, _) -> ()
       | BaseValue v, head ->
           assert_failure
             (Printf.sprintf "%s: base returned %s but HEAD is %s"

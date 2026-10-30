@@ -542,6 +542,82 @@ checked. Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
 apply. Register entry: CBL-68 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## Ambiguous data names are refused (CBL-77)
+
+On the Cardano target, a bare (unqualified) reference to a data name
+with more than one `DATA DIVISION` declaration it could denote is a
+compile error at the reference — at every read and write position
+(conditions, `MOVE` source/destination, arithmetic, `FUNCTION`
+arguments, `STRING`/`UNSTRING`, `SET`, `SEARCH`, `PERFORM VARYING`,
+`CALL USING`, `GOBACK RETURNING`, `LENGTH OF`, subscripts, 88
+condition names declared under two parents, `REDEFINES` aliases
+sharing a name with another item, group-`REDEFINES` leaves, `WS` vs
+`LINKAGE` duplicates):
+
+```cobol
+       01 H.
+       05 N PIC X(3) VALUE "ABC".
+       01 G.
+       05 N PIC S9(3) VALUE -5.
+           IF N = 5 ...
+```
+
+fails with, for example
+
+```
+prog.cabol:14:15: error: [CBL-77] N is ambiguous (N OF H, N OF G); qualify it
+```
+
+instead of compiling `equalsByteString (con integer -5)` (the value
+of `G.N`, the operator of `H.N`), which faults every transaction
+with `Type mismatch: Expected bytestring constant`. The candidates
+are listed in declaration order, each as the shortest
+`OF`-qualification that names exactly that candidate; uniqueness is
+judged with the name class's own equality, so data-name candidates
+that differ only by case still render qualified (`N OF G, n OF H`,
+because data names resolve case-insensitively), while 88 candidates
+keep case-sensitive uniqueness like their resolution. A qualified
+reference still matching more than one declaration (e.g. `N OF G`
+where `G` holds two `N` at different depths) is refused the same
+way. A qualified reference matching exactly one declaration
+compiles, and everything on that reference — the value read, the
+comparison/arithmetic operator dispatch, the later diagnostic
+checks — reads that same declaration. A data name may be declared
+more than once in `WORKING-STORAGE` only in different `01` (or
+`77`) records, and only for plain items. Declaring it twice inside
+one `01` record is a compile error at the second declaration (also
+`CBL-77`, before every reference check):
+
+```cobol
+       01 G.
+       05 A.
+       10 N PIC 9.
+       05 B.
+       10 N PIC 9.
+```
+
+fails with, for example
+
+```
+prog.cabol:9:15: error: [CBL-77] N is declared twice in record G (N OF A, N OF B); rename one
+```
+
+The same holds when a duplicated `WORKING-STORAGE` name is a
+`REDEFINES` alias or a group-`REDEFINES` leaf (the other declaration
+may be anywhere in `WORKING-STORAGE`), e.g. `N is a REDEFINES item
+and is also declared as N OF H; rename one`. By contrast `01 G`
+and `01 H` each holding a plain `N` stays allowed: `IF N OF G = 5`
+compiles and reads `G.N`, while bare `N` is still `CBL-77`.
+`LINKAGE` duplicates are not restricted. Not ambiguous: a name declared
+once; a reference bound to a non-`DATA` local that shadows `WS`
+names (loop binders, `SELECT`-bound names, `SCRIPT-PARAMETERS`,
+function value parameters); built-in names with exactly one `WS`
+homonym; `FILLER`; paragraph and section names. CBL-77 comes before
+every other check on the same reference. Under
+`COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not apply.
+Register entry: CBL-77 in
+`lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 `LENGTH OF` a `PIC X` scalar is its run-time byte length
 (`lengthOfByteString` of the value it holds now): with
 `01 WS-NAME PIC X(5) VALUE "ABCDE".`,

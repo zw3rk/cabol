@@ -41,6 +41,13 @@ val linkage_name_exists :
   string ->
   bool
 
+(** Is [qualifiers] (nearest first, as COBOL writes them) an in-order
+    subsequence of [ancestors] (outermost first)? Any ancestor may
+    qualify a descendant and levels may be skipped. Shared by the CBL-77
+    candidacy (WORKING-STORAGE and LINKAGE) and the qualified fallback
+    so the check and the lowering use one COBOL rule. *)
+val qualifiers_match : ancestors:string list -> string list -> bool
+
 (** Every declaration of [field_name] in the LINKAGE records, in source
     order, with its ancestor names (outermost first, the 01 record
     included) and the path from the record's children. A record can be

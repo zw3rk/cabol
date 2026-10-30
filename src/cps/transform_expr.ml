@@ -240,67 +240,6 @@ let find_pic ctx name =
 let is_cbl62_exempt ctx name =
   List.mem (String.uppercase_ascii name) ctx.cbl62_multiply_bound
 
-(** Shared array-element unwrap decision for typed builtin positions
-    (R3: DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS). Returns [Some primop]
-    exactly when [op] reads an OCCURS element
-    ([OpArrayAccess]/[OpQualifiedArray]) — separating "is this operand
-    an array element" from "which PIC does it have" — and [None] for
-    anything else. The primop is the declared element PIC's
-    ([PUnBData] for PIC X/A, [PUnIData] otherwise), INCLUDING a
-    missing PIC (USAGE INTEGER arrays, PIC-less USAGE DATA arrays):
-    every array is a [List Data], so an element read yields Data and
-    must be unwrapped, and [None] PIC falls back to integer — exactly
-    [prepare_native_args]' decision. Both [prepare_native_args] and
-    [unwrap_array_arg_by_pic] call this so they cannot drift apart.
-    BASE behavior for every name (R8 F1 audit): this helper already
-    exists at base, verbatim, serving the typed builtins — it is never
-    gated by the exempt predicate. New element-representation code
-    gates at its own site: the G2 MOVE unwrap
-    ([transform_stmt_body]'s [src_unwrap_primop]) and the G3 wrap side
-    ([array_elem_wrap_primop]) below. *)
-let array_elem_unwrap_primop ctx op =
-  let elem_pic =
-    match op with
-    | OpArrayAccess (arr, _) -> Some (find_pic ctx arr)
-    | OpQualifiedArray (field, _, _) -> Some (find_pic ctx field)
-    | _ -> None
-  in
-  match elem_pic with
-  | None -> None
-  | Some (Some pic)
-    when String.contains pic 'X' || String.contains pic 'A' ->
-      Some PUnBData
-  | Some _ -> Some PUnIData
-
-(** Wrap-side sibling of [array_elem_unwrap_primop] (DEBT-CBL-DATA-
-    ARRAY-REMAINDER G3). Returns [Some primop] exactly when [op] reads
-    an OCCURS element, where [primop] is the [PIData]/[PBData]
-    constructor that stores a native scalar into an element of the
-    array's declared PIC ([PBData] for PIC X/A, [PIData] otherwise,
-    including a missing PIC). Delegates the element-kind decision to
-    [array_elem_unwrap_primop] itself — there is exactly one PIC
-    rule — mapping the unwrap primop to its dual wrap constructor,
-    the same bytes→B / else→I convention as
-    [Transform_perf.wrap_as_data]. [None] for anything that is not an
-    array element. G3 single-binding rule (R8 F1 audit): this helper
-    is NEW in this lane, so a multiply-bound array name takes the
-    BASE code of the write site — [None], whose caller keeps the base
-    [PIData] default (base [ListUpdate.update_at_index] wraps
-    [iData]); a single-binding name takes the new PIC rule. *)
-let array_elem_wrap_primop ctx op =
-  let exempt =
-    match op with
-    | OpArrayAccess (arr, _) -> is_cbl62_exempt ctx arr
-    | OpQualifiedArray (field, _, _) -> is_cbl62_exempt ctx field
-    | _ -> false
-  in
-  if exempt then None
-  else
-    match array_elem_unwrap_primop ctx op with
-    | Some PUnBData -> Some PBData
-    | Some _ -> Some PIData
-    | None -> None
-
 (** M2: full description lookup, working-storage first (MOVE
     destinations usually live there). *)
 let find_data_desc ctx name =
@@ -608,6 +547,278 @@ let compute_cbl62_multiply_bound (prog : Cabol_common.Ast.program) : string list
     proc.entry_points;
   Hashtbl.fold (fun k n acc -> if n >= 2 then k :: acc else acc) counts []
 
+(** CBL-77 (user decision 2026-10-30, "Refuse ambiguous names"): a bare
+    (unqualified) reference to a data name with more than one DATA
+    DIVISION declaration it could denote — or a qualified reference
+    still matching more than one declaration — is a located compile
+    error on the Cardano target ([Transform_error.AmbiguousName]).
+    It is a resolution error: it comes before every other check on the
+    same reference (CBL-61, CBL-57, CBL-62.., lanes 36/37).
+
+    Scope (decision A1): every read and write position (conditions,
+    MOVE source/destination, arithmetic, FUNCTION arguments,
+    STRING/UNSTRING, SET, SEARCH, PERFORM VARYING, CALL USING, GOBACK
+    RETURNING, LENGTH OF, subscripts, 88 condition names declared under
+    two parents, REDEFINES aliases sharing a name with another item,
+    group-REDEFINES leaves, WS vs LINKAGE duplicates). A qualified
+    reference still matching more than one declaration (e.g. [N OF G]
+    where G holds two N at different depths) is also CBL-77.
+
+    Not ambiguous (decision A2; behavior unchanged): a name declared
+    once; a reference the lowering binds to a non-DATA-DIVISION local
+    that shadows WS names (PERFORM VARYING ... IN binders, MAP/loop/
+    SEARCH binders, SELECT-bound names, SCRIPT-PARAMETERS, function
+    value parameters) — scoping, not ambiguity; built-in names with
+    exactly one WS homonym (they bind that one declaration); FILLER;
+    paragraph and section names. Names differing only by case are the
+    SAME name: DATA DIVISION names are case-insensitive
+    ([same_ident], DEF-B-10), so two declarations differing only by
+    case are two declarations of one name; 88 condition names follow
+    the lowering's own case-sensitive match.
+
+    This block is the PURE core: declaration collection, candidacy,
+    and message rendering. It consults only the DATA DIVISION entries
+    (WORKING-STORAGE and LINKAGE, including LINKAGE 01 record names
+    and level-88 condition names; LEDGER-STORAGE and WITNESS-STORAGE
+    are not read by the lowering so their declarations can never be
+    denoted and are excluded) — never the lowering context — so the
+    reference pre-pass ([check_cbl77_program]) and the lowering seam
+    ([check_cbl77_operand] and friends below) share it exactly. *)
+
+(** The declaration type and collector live in [Transform_context]
+    (the snapshot is taken in [Transform.transform_data_division],
+    before the linkage role explosion); the candidacy filters below
+    consume the shared snapshot. *)
+
+(** DATA-division candidates for a bare VALUE reference: every
+    non-88 declaration of that name, case-insensitive. 88s are not
+    values (a value position never denotes one); FILLER was already
+    excluded at collection. *)
+let cbl77_data_named decls name =
+  List.filter
+    (fun d -> (not d.c77_cond) && same_ident d.c77_spelling name)
+    decls
+
+(** Candidates for a bare 88 condition-name reference: every 88 of
+    that name, matched case-SENSITIVELY like the lowering's own
+    [List.find]/[List.assoc] scan ([transform_condition_identifier]). *)
+let cbl77_cond_named decls cond =
+  List.filter (fun d -> d.c77_cond && d.c77_spelling = cond) decls
+
+(** D1 (lane 39 round 4): true when exactly one denotable DATA DIVISION
+    declaration carries [name] (case-insensitive, 88s excluded — the
+    same candidacy [check_cbl77_bare] refuses on). The round-3 term
+    shapes (C2 identity reads/writes, C1 top bindings, proof keys,
+    qualified write checks) apply only where a name is declared more
+    than once; a singly-declared name keeps the pre-round-3 term
+    byte-identically (a diagnostics lane never changes unambiguous
+    code). Zero declarations keeps the round-3 behavior (no
+    pre-round-3 declaration term exists to restore). *)
+let cbl77_single_data_declaration ctx name =
+  List.length (cbl77_data_named ctx.cbl77_decls name) = 1
+
+(** Candidates for a qualified 88 reference [cond OF var] (the
+    OMITTED landing shape): 88s of that name under parents spelled
+    exactly [var], like the lowering's [List.assoc var_name]. *)
+let cbl77_cond_qualified decls cond var =
+  List.filter
+    (fun d ->
+      d.c77_cond && d.c77_spelling = cond && d.c77_parent = Some var)
+    decls
+
+(** Candidates for a qualified reference [field OF Q1 OF Q2 ...]
+    (nearest-first [records]) under the COBOL qualification rule (C1):
+    every non-88 declaration named [field] (WORKING-STORAGE and
+    LINKAGE) whose ancestor chain contains Q1, Q2, ... in that order
+    (ancestors, not necessarily adjacent; the outermost record name or
+    the LINKAGE section record counts as an ancestor). More than one
+    such declaration -> CBL-77; exactly one -> that declaration. *)
+let cbl77_qualified_multi decls field records =
+  List.filter
+    (fun d ->
+      (not d.c77_cond)
+      && same_ident d.c77_spelling field
+      && Field_resolver.qualifiers_match ~ancestors:d.c77_path records)
+    decls
+
+(** Render each candidate as the shortest unique qualification under
+    the C1 rule (C3): fewest qualifiers; ties: the qualifier nearest
+    the item, then declaration order. Example: bare N with G.A.N and
+    H.A.N -> [N OF G, N OF H], not [N OF A OF G]. For data names the
+    qualifiers may skip levels ([N OF G] skips A); uniqueness is judged
+    with [qualifiers_match] (case-insensitive, like the lowering's
+    [same_ident]). For 88s the old contiguous-suffix rule stays (their
+    qualification is [COND OF PARENT], case-sensitive like the
+    lowering's [List.assoc]). A top-level item (or a LINKAGE record
+    name itself) renders bare. When no qualification sets a candidate
+    apart (the same qualification spelled twice), the full path renders
+    and the section is appended so the message still names two
+    declarations. *)
+let cbl77_render_candidates ?(all : cbl77_decl list option) cands =
+  (* Candidate lists never mix 88s with data names (each [cbl77_*_named]
+     filters one class), so one normalizer serves the whole render.
+     E4: data suggestions are judged unique among ALL declarations of
+     the name ([all]), not just the narrowed matches ([cands]), so each
+     suggestion itself compiles. *)
+  let all_data =
+    match all with Some a -> a | None -> cands
+  in
+  let norm s =
+    if List.exists (fun d -> d.c77_cond) cands then s
+    else String.uppercase_ascii s
+  in
+  (* All non-empty subsequences of [ancestors] (outermost-first),
+     preserving order, with their indices. Each is a possible
+     qualification; written nearest-first. *)
+  let subsequences ancestors =
+    let n = List.length ancestors in
+    let arr = Array.of_list ancestors in
+    let rec go i chosen =
+      if i = n then (if chosen = [] then [] else [ List.rev chosen ])
+      else go (i + 1) chosen @ go (i + 1) ((arr.(i), i) :: chosen)
+    in
+    go 0 []
+  in
+  let render_data_candidate d =
+    let ancestors = d.c77_path in
+    let n = List.length ancestors in
+    let subs = subsequences ancestors in
+    (* E4: uniquely names [d] when no other declaration of the same
+       name (among ALL, not just [cands]) contains its qualifiers. *)
+    let uniquely_names sub_out =
+      let quals_near = List.rev (List.map fst sub_out) in
+      not
+        (List.exists
+           (fun other ->
+             other != d
+             && same_ident other.c77_spelling d.c77_spelling
+             && Field_resolver.qualifiers_match ~ancestors:other.c77_path
+                  quals_near)
+           all_data)
+    in
+    let uniq_subs = List.filter uniquely_names subs in
+    match uniq_subs with
+    | [] -> None
+    | _ ->
+        let key_of sub_out =
+          let idxs = List.map snd sub_out in
+          let len = List.length sub_out in
+          (* Distances nearest-first: nearer (smaller) is better. *)
+          let dists_near =
+            List.rev_map (fun idx -> (n - 1) - idx) idxs
+          in
+          (len, dists_near)
+        in
+        let best =
+          List.sort
+            (fun a b -> compare (key_of a) (key_of b))
+            uniq_subs
+          |> List.hd
+        in
+        let quals_near = List.rev (List.map fst best) in
+        Some
+          (d.c77_spelling ^ " OF " ^ String.concat " OF " quals_near)
+  in
+  let suffixes d =
+    let rec loop tail = function
+      | [] -> []
+      | parent :: rest ->
+          let tail' = tail @ [ parent ] in
+          let rendered =
+            d.c77_spelling ^ " OF " ^ String.concat " OF " tail'
+          in
+          rendered :: loop tail' rest
+    in
+    d.c77_spelling :: loop [] (List.rev d.c77_path)
+  in
+  let all_suffixes = List.map suffixes cands in
+  let all_keys = List.map (List.map norm) all_suffixes in
+  let render_one_old suffix_list key_list =
+    let rec pick ss ks =
+      match ss, ks with
+      | [], _ -> List.hd (List.rev suffix_list)
+      | s :: rest, k :: krest ->
+          let others = List.filter (fun l -> l != key_list) all_keys in
+          if List.exists (List.mem k) others then pick rest krest else s
+      | _ :: _, [] -> List.hd (List.rev suffix_list)
+    in
+    pick suffix_list key_list
+  in
+  let rendered =
+    if List.exists (fun d -> d.c77_cond) cands then
+      List.map2 render_one_old all_suffixes all_keys
+    else
+      List.map
+        (fun d ->
+          match render_data_candidate d with
+          | Some r -> r
+          | None -> (
+              match List.rev (suffixes d) with
+              | last :: _ -> last
+              | [] -> d.c77_spelling))
+        cands
+  in
+  let distinct =
+    List.length
+      (List.sort_uniq String.compare (List.map norm rendered))
+    = List.length rendered
+  in
+  if distinct then rendered
+  else
+    List.map2
+      (fun d r ->
+        r ^ if d.c77_ws then " (WORKING-STORAGE)" else " (LINKAGE)")
+      cands rendered
+
+(** [N is ambiguous (N OF H, N OF G); qualify it] — the user-approved
+    CBL-77 message shape. [ref_spelling] is the reference as authored
+    ([N] or [N OF G]); candidates render in declaration order. [all]
+    is the full same-name declaration list for E4 (defaults to [cands]
+    for 88s and bare data where they coincide). *)
+let cbl77_message ?(all : cbl77_decl list option) ref_spelling cands =
+  Printf.sprintf "%s is ambiguous (%s); qualify it" ref_spelling
+    (String.concat ", " (cbl77_render_candidates ?all cands))
+
+(** Raise [Transform_error.AmbiguousName] at [loc] when [cands] holds
+    more than one declaration; otherwise return unit. *)
+let refuse_ambiguous_at ?(all : cbl77_decl list option) loc ref_spelling cands =
+  if List.length cands > 1 then
+    Error.raise
+      (Error.AmbiguousName (loc, cbl77_message ?all ref_spelling cands))
+
+(** E3: candidates for a scoped REPLACING selector [field] scoped to
+    source record [source] (ASSERT OUTPUT ... FROM [source] REPLACING
+    [field] BY ...): every non-88 declaration named [field] whose
+    ancestor chain contains [source] (WS and LINKAGE alike, via the
+    shared [c77_path]). Exactly one -> the selector denotes it (no
+    CBL-77 even when another record holds the same name); more than
+    one -> CBL-77 (the record itself holds the name twice). *)
+let cbl77_scoped_replace_cands decls source field =
+  List.filter
+    (fun d ->
+      (not d.c77_cond)
+      && same_ident d.c77_spelling field
+      && List.exists (fun a -> same_ident a source) d.c77_path)
+    decls
+
+(** E3: refuse a scoped REPLACING selector only when its own source
+    record holds the name more than once. E4: suggestions judged among
+    ALL declarations of the name. *)
+let check_cbl77_replace_field ctx ?loc source field =
+  if ctx.cbl57_active then
+    let decls = ctx.cbl77_decls in
+    let at =
+      match loc with
+      | Some l -> l
+      | None -> (
+          match !Utils.current_stmt_loc with
+          | Some l -> l
+          | None -> dummy_loc)
+    in
+    let cands = cbl77_scoped_replace_cands decls source field in
+    let all = cbl77_data_named decls field in
+    refuse_ambiguous_at ~all at field cands
+
 (** ONE SEAM for CBL-62 reads (round-3 restructure, round-5 one
     derivation): the declaration a read actually resolves to.
     [resolve_bare_decl] follows [transform_identifier]'s branches in
@@ -718,12 +929,68 @@ let classify_chain chain =
       | None -> nearest)
     None chain
 
-(** The WORKING-STORAGE qualified-read gate, shared by the read
-    ([transform_operand]'s [OpQualified] arm below) and the check: a
-    top-level group [record] with a direct subordinate [field]. Only
+(** All WORKING-STORAGE declaration chains matching a qualified
+    reference [field OF Q1 OF Q2 ...] (nearest-first [records]) under
+    the COBOL qualification rule (C1): every declaration named [field]
+    whose ancestor chain contains Q1, Q2, ... in that order (ancestors,
+    not necessarily adjacent). Returned in pre-order (the lowering's
+    shadowing order); the last one is the binding the read's
+    [top_q_field] holds when the top contains several. *)
+let ws_matching_chains ctx field records =
+  let rec walk ancestors_names ancestors_descs acc entries =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription desc ->
+            let ancestors_names' = ancestors_names in
+            let chain_here = ancestors_descs @ [ desc ] in
+            let acc =
+              if
+                same_ident desc.name field
+                && Field_resolver.qualifiers_match ~ancestors:ancestors_names'
+                     records
+              then chain_here :: acc
+              else acc
+            in
+            walk
+              (ancestors_names' @ [ desc.name ])
+              chain_here acc desc.subordinates
+        | ConditionName _ -> acc)
+      acc entries
+  in
+  List.rev (walk [] [] [] ctx.working_storage_entries)
+
+(** Resolve a WORKING-STORAGE qualified reference [field OF record] to
+    its declaration chain under the C1 rule: the last matching chain
+    in pre-order (the declaration the read's [top_q_field] binding
+    holds — [Transform_perf.build_var_init_list] emits one such binding
+    per item at depth >= 2 under a top-level group, so the binding holds
+    the LAST matching item under that top). [None] when nothing matches
+    (read and check both fall back to the bare identifier). *)
+let ws_qualified_chain ctx record field =
+  match List.rev (ws_matching_chains ctx field [ record ]) with
+  | last :: _ -> Some last
+  | [] -> None
+
+(** Resolve a WORKING-STORAGE multi-qualified reference
+    [field OF Q1 OF Q2 ...] (nearest-first [records]) to its declaration
+    chain under the C1 rule: the last matching chain in pre-order.
+    [None] when nothing matches (the read falls back to the bare
+    identifier, like the lowering's fallthrough). *)
+let ws_qualified_multi_chain ctx field records =
+  match List.rev (ws_matching_chains ctx field records) with
+  | last :: _ -> Some last
+  | [] -> None
+
+(** D1 (lane 39 round 4): pre-round-3 WORKING-STORAGE single-qualifier
+    gate and chain, kept verbatim for singly-declared names (whose
+    term, kind and proof key must equal the pre-round-3 ones). A
+    top-level group [record] with a direct subordinate [field]: only
     then does the read bind [record_q_field]; otherwise it falls back
-    to the bare identifier (and so does classification). *)
-let ws_qualifier_gate ctx record field =
+    to the bare identifier (and so does classification). Copied from
+    the pre-round-3 [ws_qualifier_gate]/[ws_qualified_chain]; the C1
+    rule above replaces them for multiply-declared names only. *)
+let ws_qualifier_gate_base2 ctx record field =
   List.exists
     (fun (entry : data_entry node) ->
       match entry.node with
@@ -737,17 +1004,8 @@ let ws_qualifier_gate ctx record field =
       | _ -> false)
     ctx.working_storage_entries
 
-(** Resolve a WORKING-STORAGE qualified reference [field OF record] to
-    its declaration chain: the declaration the read's
-    [record_q_field] binding holds. [Transform_perf.build_var_init_list]
-    emits one such binding per item at depth >= 2 under a top-level
-    group (qualifier = the top-level ancestor), prepending in
-    pre-order — so the binding holds the LAST item named [field] in
-    pre-order under [record], which a later nested declaration can
-    shadow. [None] when the gate above fails (read and check both fall
-    back to the bare identifier). *)
-let ws_qualified_chain ctx record field =
-  if not (ws_qualifier_gate ctx record field) then None
+let ws_qualified_chain_base2 ctx record field =
+  if not (ws_qualifier_gate_base2 ctx record field) then None
   else
     let rec scan_top acc = function
       | [] -> acc
@@ -1011,6 +1269,31 @@ type operand_decl =
 let resolve_operand_decl ctx op =
   match op with
   | Cabol_common.Ast.OpIdentifier id -> D_bare (resolve_bare_decl ctx id)
+  | Cabol_common.Ast.OpQualified (field, record)
+    when cbl77_single_data_declaration ctx field -> (
+      (* D1 (lane 39 round 4): a singly-declared name keeps the
+         pre-round-3 resolution verbatim — gate, chain, LINKAGE
+         faults and bare fallback — so its term, kind and proof key
+         equal the pre-round-3 ones. The C1 rule below applies only
+         where the name is declared more than once. *)
+      match
+        Field_resolver.resolve_qualified_field ctx.linkage_records
+          ctx.linkage_param_names field [ record ]
+      with
+      | Some result -> D_linkage_qual result
+      | None -> (
+          match ws_qualified_chain_base2 ctx record field with
+          | Some chain -> D_ws_qual chain
+          | None ->
+              if
+                Field_resolver.base_record_exists ctx.linkage_records
+                  ctx.linkage_param_names record
+              then D_fault_field_not_found (field ^ " OF " ^ record)
+              else if
+                Field_resolver.linkage_name_exists ctx.linkage_records
+                  ctx.linkage_param_names record
+              then D_fault_unresolved (field ^ " OF " ^ record)
+              else D_bare (resolve_bare_decl ctx field)))
   | Cabol_common.Ast.OpQualified (field, record) -> (
       match
         Field_resolver.resolve_qualified_field ctx.linkage_records
@@ -1030,7 +1313,13 @@ let resolve_operand_decl ctx op =
                   ctx.linkage_param_names record
               then D_fault_unresolved (field ^ " OF " ^ record)
               else D_bare (resolve_bare_decl ctx field)))
-  | Cabol_common.Ast.OpQualifiedMulti (field, records) -> (
+  | Cabol_common.Ast.OpQualifiedMulti (field, records)
+    when cbl77_single_data_declaration ctx field -> (
+      (* D1 (lane 39 round 4): a singly-declared name keeps the
+         pre-round-3 resolution verbatim (LINKAGE attempt, faults,
+         bare fallback — multi-qualification never produced a
+         qualified chain), so its term, kind and proof key equal the
+         pre-round-3 ones. *)
       match
         Field_resolver.resolve_qualified_field ctx.linkage_records
           ctx.linkage_param_names field records
@@ -1048,6 +1337,27 @@ let resolve_operand_decl ctx op =
             D_fault_unresolved
               (field ^ " OF " ^ String.concat " OF " records)
           else D_bare (resolve_bare_decl ctx field))
+  | Cabol_common.Ast.OpQualifiedMulti (field, records) -> (
+      match
+        Field_resolver.resolve_qualified_field ctx.linkage_records
+          ctx.linkage_param_names field records
+      with
+      | Some result -> D_linkage_qual result
+      | None -> (
+          match ws_qualified_multi_chain ctx field records with
+          | Some chain -> D_ws_qual chain
+          | None ->
+              if
+                List.exists
+                  (Field_resolver.linkage_name_exists
+                     ctx.linkage_records ctx.linkage_param_names)
+                  records
+                && Field_resolver.linkage_name_exists
+                     ctx.linkage_records ctx.linkage_param_names field
+              then
+                D_fault_unresolved
+                  (field ^ " OF " ^ String.concat " OF " records)
+              else D_bare (resolve_bare_decl ctx field)))
   | _ -> D_bare R_unknown
 
 (** The kind of a bare-name read, WITHOUT building a term (no fresh
@@ -1279,6 +1589,342 @@ let resolve_operand_loc ctx op =
     the parser recorded for that exact identifier object. *)
 let resolve_id_loc ctx id = resolve_operand_loc ctx (OpIdentifier id)
 
+(** CBL-77 lowering seam: refuse an ambiguous reference at the shared
+    name-resolution point — so the check and the lowering cannot
+    disagree — before every other check on the same reference
+    (decision A4). The reference pre-pass ([check_cbl77_program]
+    below) already raised for every position it walks, so these hooks
+    are the backstop for lowering-time resolution (live binder scope)
+    and the precedence point against CBL-57/CBL-62/lane-36/37 checks
+    that consult the same resolution. All hooks are no-ops off the
+    Cardano target (same gate as CBL-57; Midnight unaffected). *)
+
+(** All denotable declarations visible to the lowering context: the
+    pre-explosion snapshot ([Transform.transform_data_division]),
+    never the exploded role records. *)
+let cbl77_decls_of_ctx ctx = ctx.cbl77_decls
+
+(** Locate a CBL-77 refusal: the reference's own span when the caller
+    or the parser recorded one, else the enclosing statement span,
+    else [dummy_loc] (mirrors [raise_cbl62]'s fallback chain). *)
+let cbl77_loc_of_operand ctx ?loc op =
+  match loc with
+  | Some l -> l
+  | None -> (
+      match resolve_operand_loc ctx op with
+      | Some l -> l
+      | None -> (
+          match !Utils.current_stmt_loc with
+          | Some l -> l
+          | None -> dummy_loc))
+
+(** Refuse a bare VALUE reference naming more than one DATA DIVISION
+    declaration. Binder-bound references are scoping, not ambiguity
+    (A2): a genuine iteration binder or pattern shadow ([H_other]), a
+    SELECT scalar, a SCRIPT-PARAMETERS name, or an undeclared name
+    never denotes DATA. An override holding its item's own value (a
+    loop accumulator, a linkage-leaf read cache) still denotes that
+    item, so it is checked; REDEFINES aliases and LINKAGE resolutions
+    denote DATA declarations, so they are checked too. *)
+let check_cbl77_bare ctx ?loc name =
+  if ctx.cbl57_active then
+    let decls = cbl77_decls_of_ctx ctx in
+    let at =
+      match loc with
+      | Some l -> l
+      | None -> (
+          match resolve_id_loc ctx name with
+          | Some l -> l
+          | None -> (
+              match !Utils.current_stmt_loc with
+              | Some l -> l
+              | None -> dummy_loc))
+    in
+    let refuse () =
+      refuse_ambiguous_at at name (cbl77_data_named decls name)
+    in
+    match resolve_bare_decl ctx name with
+    | R_override _ -> (
+        match override_holding_of ctx name with
+        | H_other -> ()
+        | H_ws_item _ | H_alias _ | H_linkage_item _ -> refuse ())
+    | R_ws _ | R_redefines _
+      when pattern_reads_scalar_shadow ctx name ->
+        ()
+    | R_ws _ | R_redefines _ | R_linkage _ -> refuse ()
+    | R_select _ | R_script_param _ | R_unknown -> ()
+
+(** Refuse a qualified VALUE reference still matching more than one
+    declaration under the COBOL qualification rule (C1): [field OF Q1
+    OF Q2 ...] (nearest-first [records]) denotes every declaration
+    named [field] whose ancestor chain contains Q1, Q2, ... in that
+    order (WORKING-STORAGE and LINKAGE combined). More than one ->
+    CBL-77; exactly one -> that declaration (the lowering must read
+    exactly that one); none -> the lowering's own fallback (LINKAGE
+    fault keeps its diagnostic, otherwise the bare identifier, which
+    carries the bare candidacy). *)
+let check_cbl77_qualified ctx ?loc op field records ref_spelling =
+  if ctx.cbl57_active then
+    let decls = cbl77_decls_of_ctx ctx in
+    let at = cbl77_loc_of_operand ctx ?loc op in
+    let qualified = cbl77_qualified_multi decls field records in
+    if List.length qualified > 1 then
+      (* E4: suggestions judged among ALL declarations of the name. *)
+      let all = cbl77_data_named decls field in
+      refuse_ambiguous_at ~all at ref_spelling qualified
+    else if List.length qualified = 1 then ()
+    else
+      (* No declaration matches the qualifiers: the lowering falls back
+         (LINKAGE fault keeps its own diagnostic; otherwise the bare
+         identifier, which carries the bare candidacy). *)
+      match
+        Field_resolver.resolve_qualified_field ctx.linkage_records
+          ctx.linkage_param_names field records
+      with
+      | Some _ ->
+          (* LINKAGE resolves (exact chain) but C1 finds none? The exact
+             chain names a real subordinate chain (DEF-B-12 passes), so it
+             is unique by construction — no CBL-77. *)
+          ()
+      | None -> (
+          match records with
+          | [ record ] ->
+              if
+                Field_resolver.base_record_exists ctx.linkage_records
+                  ctx.linkage_param_names record
+              then ()
+              else if
+                Field_resolver.linkage_name_exists ctx.linkage_records
+                  ctx.linkage_param_names record
+              then ()
+              else check_cbl77_bare ctx ?loc field
+          | _ ->
+              if
+                List.exists
+                  (Field_resolver.linkage_name_exists
+                     ctx.linkage_records ctx.linkage_param_names)
+                  records
+                && Field_resolver.linkage_name_exists
+                     ctx.linkage_records ctx.linkage_param_names field
+              then ()
+              else check_cbl77_bare ctx ?loc field)
+
+(** Refuse an ambiguous operand reference: bare and qualified value
+    references (the FUNCTION name itself is never a data reference;
+    array indices recurse as operands; the array/field name carries
+    the whole-table candidacy). *)
+let rec check_cbl77_operand ctx ?loc op =
+  if ctx.cbl57_active then
+    (* Lane 39: an operand without an explicit location carries its
+       own recorded span (array bases and function-call arguments
+       have no per-name span entries — the span belongs to the whole
+       operand). Fall back to it so nested references locate at
+       their own operand rather than the dummy span. *)
+    let loc =
+      match loc with
+      | Some _ -> loc
+      | None -> resolve_operand_loc ctx op
+    in
+    match op with
+    | OpIdentifier id -> check_cbl77_bare ctx ?loc id
+    | OpQualified (field, record) as op ->
+        check_cbl77_qualified ctx ?loc op field [ record ]
+          (field ^ " OF " ^ record)
+    | OpQualifiedMulti (field, records) as op ->
+        check_cbl77_qualified ctx ?loc op field records
+          (field ^ " OF " ^ String.concat " OF " records)
+    | OpArrayAccess (arr, idxs) ->
+        check_cbl77_bare ctx ?loc arr;
+        List.iter (check_cbl77_operand ctx) idxs
+    | OpQualifiedArray (field, record, idxs) as op ->
+        check_cbl77_qualified ctx ?loc op field [ record ]
+          (field ^ " OF " ^ record);
+        List.iter (check_cbl77_operand ctx) idxs
+    | OpFunctionCall (_fname, args) ->
+        List.iter (check_cbl77_operand ctx) args
+    | OpLiteral _ | OpInteger _ | OpBool _ -> ()
+
+(** Refuse an ambiguous 88 condition-name reference, mirroring
+    [transform_condition_identifier]'s own branch order: a bare name
+    counts every 88 of that name (case-sensitive); a qualified name
+    counts the 88s under that exact parent spelling. The OMITTED
+    presence probe names no 88 and is never refused. *)
+let check_cbl77_cond ctx ?loc cond var_name =
+  if ctx.cbl57_active then
+    let decls = cbl77_decls_of_ctx ctx in
+    let at =
+      match loc with
+      | Some l -> l
+      | None -> (
+          match !Utils.current_stmt_loc with
+          | Some l -> l
+          | None -> dummy_loc)
+    in
+    if var_name = "" then
+      refuse_ambiguous_at at cond (cbl77_cond_named decls cond)
+    else if
+      same_ident cond "OMITTED"
+      &&
+      match List.assoc_opt var_name ctx.condition_values with
+      | Some conds ->
+          not
+            (List.exists
+               (fun (c, _value) -> same_ident c "OMITTED")
+               conds)
+      | None -> true
+    then ()
+    else
+      refuse_ambiguous_at at
+        (cond ^ " OF " ^ var_name)
+        (cbl77_cond_qualified decls cond var_name)
+
+(** CBL-77/A3: the picture of the declaration the shared resolution
+    finds for [op] — the ONE picture every operator/kind dispatch on
+    a name reads, so a qualified reference dispatches by its own
+    declaration (e.g. [N OF G] by G.N), exactly like the value the
+    lowering reads and the CBL-66/67 checks classify. Bare
+    single-declaration names answer exactly what [find_pic] answered
+    (first = only = the declaration); binder-bound names (loop
+    binders, pattern shadows, SELECT/SCRIPT-PARAMETER names, unknown
+    names) and LINKAGE faults keep [find_pic]'s answer, so the
+    dispatch is unchanged exactly where CBL-77 does not fire (A2).
+    Ambiguous names never reach a dispatch: the reference pre-pass
+    and the seam above raise first. *)
+let cbl77_dispatch_pic ctx op =
+  (* The bare spelling the operand reads (mirrors [operand_field_name],
+     defined below with the override-holding lookups). *)
+  let field_name =
+    match op with
+    | OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _) ->
+        Some id
+    | _ -> None
+  in
+  let chain_pic chain =
+    match List.rev chain with
+    | last :: _ -> last.picture
+    | [] -> None
+  in
+  let linkage_pic result =
+    match field_name with
+    | None -> None
+    | Some field -> (
+        match linkage_result_chain ctx field result with
+        | Some chain -> chain_pic chain
+        | None -> None)
+  in
+  let fallback_pic () =
+    match op with
+    | OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _) ->
+        find_pic ctx id
+    | OpArrayAccess (arr, _) -> find_pic ctx arr
+    | OpQualifiedArray (field, _, _) -> find_pic ctx field
+    | _ -> None
+  in
+  match resolve_operand_decl ctx op with
+  | D_bare (R_ws chain) | D_ws_qual chain -> chain_pic chain
+  | D_bare (R_redefines info) -> (
+      match field_name with
+      | None -> None
+      | Some id -> (
+          match lowered_alias_synth_desc id info with
+          | Some d -> d.picture
+          | None -> None))
+  | D_bare (R_override _) -> (
+      match field_name with
+      | None -> None
+      | Some name -> (
+          match override_holding_of ctx name with
+          | H_ws_item chain -> chain_pic chain
+          | H_alias { alias; _ } -> (
+              match alias with
+              | Some d -> d.picture
+              | None -> None)
+          | H_linkage_item datum -> (
+              match
+                Field_resolver.find_field_hierarchical
+                  ctx.linkage_records ctx.linkage_param_names datum
+              with
+              | Some result -> linkage_pic result
+              | None -> (
+                  (* Same miss the read itself hits: the lowering
+                     raises its own diagnostic; keep the old answer. *)
+                  fallback_pic ()))
+          | H_other -> fallback_pic ()))
+  | D_bare (R_linkage result) -> linkage_pic result
+  | D_linkage_qual result -> linkage_pic result
+  | D_bare (R_select _ | R_script_param _ | R_unknown)
+  | D_fault_field_not_found _ | D_fault_unresolved _ ->
+      fallback_pic ()
+
+(** Shared array-element unwrap decision for typed builtin positions
+    (R3: DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS). Returns [Some primop]
+    exactly when [op] reads an OCCURS element
+    ([OpArrayAccess]/[OpQualifiedArray]) — separating "is this operand
+    an array element" from "which PIC does it have" — and [None] for
+    anything else. The primop is the declared element PIC's
+    ([PUnBData] for PIC X/A, [PUnIData] otherwise), INCLUDING a
+    missing PIC (USAGE INTEGER arrays, PIC-less USAGE DATA arrays):
+    every array is a [List Data], so an element read yields Data and
+    must be unwrapped, and [None] PIC falls back to integer — exactly
+    [prepare_native_args]' decision. Both [prepare_native_args] and
+    [unwrap_array_arg_by_pic] call this so they cannot drift apart.
+    BASE behavior for every name (R8 F1 audit): this helper already
+    exists at base, verbatim, serving the typed builtins — it is never
+    gated by the exempt predicate. CBL-77/A3: the element PIC is the
+    shared [cbl77_dispatch_pic] (the array's own declaration, so a
+    qualified array dispatches by its qualifier); new
+    element-representation code gates at its own site: the G2 MOVE
+    unwrap ([transform_stmt_body]'s [src_unwrap_primop]) and the G3
+    wrap side ([array_elem_wrap_primop]) below. *)
+let array_elem_unwrap_primop ctx op =
+  let elem_pic =
+    match op with
+    | OpArrayAccess (arr, _) ->
+        Some (cbl77_dispatch_pic ctx (OpIdentifier arr))
+    | OpQualifiedArray (field, record, _) ->
+        Some
+          (cbl77_dispatch_pic ctx
+             (Cabol_common.Ast.OpQualified (field, record)))
+    | _ -> None
+  in
+  match elem_pic with
+  | None -> None
+  | Some (Some pic)
+    when String.contains pic 'X' || String.contains pic 'A' ->
+      Some PUnBData
+  | Some _ -> Some PUnIData
+
+(** Wrap-side sibling of [array_elem_unwrap_primop] (DEBT-CBL-DATA-
+    ARRAY-REMAINDER G3). Returns [Some primop] exactly when [op] reads
+    an OCCURS element, where [primop] is the [PIData]/[PBData]
+    constructor that stores a native scalar into an element of the
+    array's declared PIC ([PBData] for PIC X/A, [PIData] otherwise,
+    including a missing PIC). Delegates the element-kind decision to
+    [array_elem_unwrap_primop] itself — there is exactly one PIC
+    rule — mapping the unwrap primop to its dual wrap constructor,
+    the same bytes→B / else→I convention as
+    [Transform_perf.wrap_as_data]. [None] for anything that is not an
+    array element. G3 single-binding rule (R8 F1 audit): this helper
+    is NEW in this lane, so a multiply-bound array name takes the
+    BASE code of the write site — [None], whose caller keeps the base
+    [PIData] default (base [ListUpdate.update_at_index] wraps
+    [iData]); a single-binding name takes the new PIC rule. Ambiguous
+    array names never reach here: the reference pre-pass and the seam
+    raise CBL-77 first. *)
+let array_elem_wrap_primop ctx op =
+  let exempt =
+    match op with
+    | OpArrayAccess (arr, _) -> is_cbl62_exempt ctx arr
+    | OpQualifiedArray (field, _, _) -> is_cbl62_exempt ctx field
+    | _ -> false
+  in
+  if exempt then None
+  else
+    match array_elem_unwrap_primop ctx op with
+    | Some PUnBData -> Some PBData
+    | Some _ -> Some PIData
+    | None -> None
+
 (** Refuse an unsubscripted table-field reference at an element-value
     position, consuming a RETURNED kind (never a re-derived one): the
     kind the call that produced the term returned. No-op unless the
@@ -1313,6 +1959,9 @@ let rec refuse_operand_element ctx ?loc op =
     | Some _ -> loc
     | None -> resolve_operand_loc ctx op
   in
+  (* CBL-77 (decision A4): an ambiguous reference is refused here —
+     before the CBL-62 classification below on the same operand. *)
+  check_cbl77_operand ctx ?loc op;
   match op with
   | OpIdentifier id -> (
       match resolve_operand_decl ctx op with
@@ -1343,13 +1992,16 @@ let rec refuse_operand_element ctx ?loc op =
       | D_linkage_qual result ->
           refuse_returned_kind ctx ?loc field
             (kind_of_linkage_result ctx field result)
+      | D_ws_qual chain ->
+          refuse_returned_kind ctx ?loc field
+            (if is_cbl62_exempt ctx field then K_unknown
+             else kind_of_mark (classify_chain chain))
       | D_fault_unresolved _ ->
           (* The lowering raises its own qualification diagnostic. *)
           ()
-      | D_ws_qual _ | D_fault_field_not_found _ | D_bare _ ->
-          (* A WS multi-qualification binds no qualified item, so
-             the read — like the lowering's fallthrough — falls back
-             to the bare identifier, and so does the check. *)
+      | D_fault_field_not_found _ | D_bare _ ->
+          (* No matching qualified item: the read falls back to the
+             bare identifier, and so does the check. *)
           refuse_returned_kind ctx ?loc field (binding_kind_of ctx field))
   | OpFunctionCall (fname, args) -> (
       let whole =
@@ -1579,6 +2231,9 @@ let first_table_field_in_group ctx group_name =
     not one either. A loop accumulator threaded for a table still
     denotes that table. *)
 let refuse_group_operand ctx ?loc group_name =
+  (* CBL-77 (decision A4): an ambiguous group name is refused here —
+     before the CBL-62 group-operand check below. *)
+  check_cbl77_bare ctx ?loc group_name;
   if is_cbl62_exempt ctx group_name then ()
   else if is_iteration_binder ctx group_name then ()
   else if pattern_reads_scalar_shadow ctx group_name then ()
@@ -1661,7 +2316,10 @@ let refuse_display_operand ctx ?loc op =
           match linkage_result_chain ctx field result with
           | Some chain -> refuse_display_chain ctx ?loc field chain
           | None -> ())
-      | None -> refuse_bare field)
+      | None -> (
+          match ws_qualified_multi_chain ctx field records with
+          | Some chain -> refuse_display_chain ctx ?loc field chain
+          | None -> refuse_bare field))
   | _ -> ()
 
 (** A whole-table position opting out of the CBL-62 element check
@@ -2181,6 +2839,12 @@ let refuse_linkage_write_at ctx ~target ~written ~linkage =
     the spelling — the review's INSPECT WS-shadow probes); otherwise a
     LINKAGE-denoting name is refused. *)
 let check_write_target ctx ~target name =
+  (* CBL-77 (decision A4): an ambiguous destination is refused here —
+     before the CBL-57 write check below on the same reference. The
+     location is the destination's own written-operand span. *)
+  check_cbl77_bare ctx
+    ~loc:(write_operand_loc ctx ~target)
+    name;
   if ctx.cbl57_active then
     match classify_write_target ctx name with
     | Linkage base ->
@@ -2211,18 +2875,57 @@ let check_write_target ctx ~target name =
     index / MAP key+value shadow consistently within the body — the
     review's search_local_write / map_local_write probes). *)
 let check_plain_write_target ctx ~target name =
+  (* CBL-77 (decision A4): an ambiguous destination is refused here —
+     before the CBL-57 write check below on the same reference. *)
+  check_cbl77_bare ctx
+    ~loc:(write_operand_loc ctx ~target)
+    name;
   if ctx.cbl57_active then
     match linkage_base_of ctx name with
     | Some base when not (is_iteration_binder ctx name) ->
         refuse_linkage_write_at ctx ~target ~written:name ~linkage:base
     | _ -> ()
 
+(** [check_qualified_write_target ctx ~target field records]: for a
+    qualified write destination [field OF Q1 OF Q2 ...] (nearest-first
+    [records]; MOVE/ADD/SUBTRACT destinations — COMPUTE/STRING/UNSTRING
+    destinations are bare-only by grammar). CBL-77 for the destination
+    already ran in the reference pre-pass (and the seam); when the
+    qualifiers resolve to LINKAGE storage the write is a CBL-57 linkage
+    write (read-only transaction input), like a bare LINKAGE write —
+    before the transform's own unimplemented-qualified-write
+    Unsupported below (which stays for WORKING-STORAGE qualified
+    writes: pre-existing backend gap). No-op when CBL-57 is inactive. *)
+let check_qualified_write_target ctx ~target field records =
+  if ctx.cbl57_active then
+    (* D1 (lane 39 round 4): a singly-declared destination keeps the
+       pre-round-3 behavior (no CBL-57 check; the transform's own
+       unimplemented-qualified-write Unsupported below) — the new
+       qualified-LINKAGE write check fires only where the name is
+       declared more than once. *)
+    if cbl77_single_data_declaration ctx field then ()
+    else
+      match
+        Field_resolver.resolve_qualified_field ctx.linkage_records
+          ctx.linkage_param_names field records
+      with
+      | Some _ ->
+          let spelling = field ^ " OF " ^ String.concat " OF " records in
+          refuse_linkage_write_at ctx ~target ~written:spelling
+            ~linkage:spelling
+      | None -> ()
+
 (** [check_set_parent_write ctx ~target cond parent]: the SET lowering
     writes the 88 condition's parent flag (resolved through the same
     WS-first [condition_values] merge the lowering uses, which the
     caller passes as [parent]); refuse with the SET message form when
-    that parent classifies as LINKAGE storage. *)
+    that parent classifies as LINKAGE storage. Generated parent writes
+    are never CBL-77 sites (C2: CBL-77 judges SOURCE references only);
+    the 88 name itself was already checked by the pre-pass/seam. *)
 let check_set_parent_write ctx ~target cond parent =
+  (* C2: no [check_cbl77_bare] for the generated parent read — a homonym
+     parent (e.g. N under G and H) must not refuse when the 88 itself
+     (e.g. SECOND-READY) is unique. *)
   let refuse base =
     Error.raise
       (Error.LinkageWrite
@@ -2246,6 +2949,488 @@ let check_set_parent_write ctx ~target cond parent =
         | _ -> ())
     | WorkingStorage | Undeclared -> ()
 
+(** G1 (user decision 2026-10-30, "Restrict WS duplicates"): the
+    WORKING-STORAGE declaration rule. A data name may be declared
+    more than once in WORKING-STORAGE only in DIFFERENT 01 (or 77)
+    records, and only for plain items. It is a compile error at the
+    second declaration's span when (a) the name is declared twice
+    inside one 01 record, or (b) a duplicated WS name is a REDEFINES
+    alias or a group-REDEFINES leaf (the other declaration may be
+    anywhere in WS). LINKAGE duplicates are not restricted; 88s keep
+    the reference checks. Runs before the reference pre-pass below
+    (hence before CBL-61/CBL-76): the first violation in source order
+    raises [AmbiguousName]. No-op off the Cardano target. *)
+let check_cbl77_declarations ctx =
+  if ctx.cbl57_active then
+    let decls = ctx.cbl77_decls in
+    let ws_data =
+      List.filter (fun d -> d.c77_ws && not d.c77_cond) decls
+    in
+    (* Names in first-appearance order. *)
+    let names =
+      List.fold_left
+        (fun acc d ->
+          if List.exists (same_ident d.c77_spelling) acc then acc
+          else acc @ [ d.c77_spelling ])
+        [] ws_data
+    in
+    let render_list ds name =
+      String.concat ", "
+        (cbl77_render_candidates ~all:(cbl77_data_named decls name) ds)
+    in
+    let render_paren ds name =
+      match ds with
+      | [ _ ] -> render_list ds name
+      | _ -> "(" ^ render_list ds name ^ ")"
+    in
+    let redef_kind d = if d.c77_alias then "REDEFINES" else "group-REDEFINES" in
+    let violation_of name =
+      let same =
+        List.filter (fun d -> same_ident d.c77_spelling name) ws_data
+      in
+      if List.length same < 2 then None
+      else
+        (* (a): H1 — the same-record rule, checked inside EVERY 01/77
+           record independently: the first declaration of [name] with
+           a same-record predecessor is that record's second
+           declaration, regardless of declarations of the same name
+           in other records (the global second declaration's record
+           alone is not enough: G.N, H.N, J.A.N, J.B.N must refuse
+           at J.B.N). *)
+        let rec second_in_record seen = function
+          | [] -> None
+          | d :: rest ->
+              if
+                List.exists
+                  (fun p ->
+                    String.equal (cbl77_record_key p) (cbl77_record_key d))
+                  seen
+              then Some d
+              else second_in_record (d :: seen) rest
+        in
+        (match second_in_record [] same with
+        | Some d ->
+            let in_record =
+              List.filter
+                (fun d' ->
+                  String.equal (cbl77_record_key d') (cbl77_record_key d))
+                same
+            in
+            let first_two = [ List.nth in_record 0; List.nth in_record 1 ] in
+            Some
+              ( d.c77_loc,
+                Printf.sprintf "%s is declared twice in record %s (%s); rename one"
+                  d.c77_spelling
+                  (cbl77_record_display d)
+                  (render_list first_two name) )
+        | None ->
+            let second = List.nth same 1 in
+            (* (b): a duplicated WS name is an alias or group-leaf. *)
+            let redefs =
+              List.filter (fun d -> d.c77_alias || d.c77_group_leaf) same
+            in
+            (match redefs with
+            | [] -> None
+            | _ ->
+                if second.c77_alias || second.c77_group_leaf then
+                  let others = List.filter (fun d -> d != second) same in
+                  Some
+                    ( second.c77_loc,
+                      Printf.sprintf "%s is a %s item and is also declared as %s; rename one"
+                        second.c77_spelling (redef_kind second)
+                        (render_paren others name) )
+                else
+                  Some
+                    ( second.c77_loc,
+                      Printf.sprintf "%s is also declared as a %s item (%s); rename one"
+                        second.c77_spelling
+                        (redef_kind (List.hd redefs))
+                        (render_list redefs name) )))
+    in
+    let earlier (l1, _) (l2, _) =
+      l1.Cabol_common.Ast.line_start < l2.Cabol_common.Ast.line_start
+      || (l1.Cabol_common.Ast.line_start = l2.Cabol_common.Ast.line_start
+         && l1.Cabol_common.Ast.col_start <= l2.Cabol_common.Ast.col_start)
+    in
+    (match
+       List.fold_left
+         (fun acc name ->
+           match violation_of name with
+           | None -> acc
+           | Some v -> (
+               match acc with
+               | None -> Some v
+               | Some cur -> Some (if earlier v cur then v else cur)))
+         None names
+     with
+    | None -> ()
+    | Some (loc, msg) -> Error.raise (Error.AmbiguousName (loc, msg)))
+
+(** CBL-77 reference pre-pass (decision A4): walk every PROCEDURE
+    DIVISION statement in source order with the binder scopes the
+    lowering itself will see, refusing the first ambiguous reference
+    — before the CBL-61 declaration check below and before lowering,
+    so an ambiguous reference reports CBL-77, never CBL-61 or a
+    lowering error. The walk threads a lowering context (binder
+    scopes installed exactly where the lowering installs them:
+    SEARCH indexes, MAP key/value, EVALUATE MATCHING arm binds;
+    loop accumulators, linkage-leaf caches and function parameters
+    are transparent, holding the denoted item's own value, exactly
+    as in the lowering) and calls the same seam checks the lowering
+    calls ([check_cbl77_bare]/[check_cbl77_operand]/[check_cbl77_cond])
+    with the reference's own span (operand nodes carry theirs; bare
+    identifiers resolve through the parser's span tables, else the
+    enclosing statement span). Paragraph and section names
+    ([PerformParagraph]/[PerformThru] targets) are not values and are
+    excluded structurally; [MoveDisclosureStmt] keeps the lowering's
+    own Midnight-only refusal (the walk skips it); [CallIdentifier]
+    names a function, not data, and is excluded. No-op off the
+    Cardano target. *)
+let check_cbl77_program ctx prog =
+  if ctx.cbl57_active then (
+    (* G1 (user decision 2026-10-30 "Restrict WS duplicates"): the
+       declaration rule precedes every reference check. *)
+    check_cbl77_declarations ctx;
+    let write_loc stmt target =
+      match
+        List.find_opt (fun (n, _) -> n == stmt) prog.write_span_stmts
+      with
+      | Some (_, locs) -> (
+          match List.nth_opt locs target with
+          | Some l -> l
+          | None -> stmt.loc)
+      | None -> stmt.loc
+    in
+    let op_loc stmt_loc op =
+      match resolve_operand_loc ctx op with
+      | Some l -> l
+      | None -> stmt_loc
+    in
+    let id_loc stmt_loc name =
+      match resolve_id_loc ctx name with
+      | Some l -> l
+      | None -> stmt_loc
+    in
+    let rec stmts ctx = function
+      | [] -> ()
+      | st :: rest -> stmt ctx st; stmts ctx rest
+    and stmt ctx st =
+      let sloc = st.loc in
+      match st.node with
+      | IfStmt { condition; then_stmts; else_stmts } ->
+          cond ctx condition.loc condition.node;
+          stmts ctx then_stmts;
+          (match else_stmts with
+          | Some s -> stmts ctx s
+          | None -> ())
+      | EvaluateStmt { expr; when_clauses; when_other } ->
+          check_cbl77_bare ctx ~loc:(id_loc sloc expr) expr;
+          List.iter
+            (fun (voc, body) ->
+              voc_walk ctx voc.loc voc.node;
+              stmts ctx body)
+            when_clauses;
+          (match when_other with
+          | Some s -> stmts ctx s
+          | None -> ())
+      | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
+          check_cbl77_bare ctx ~loc:(id_loc sloc scrutinee) scrutinee;
+          List.iter
+            (fun arm ->
+              let ctx' =
+                {
+                  ctx with
+                  pattern_binders =
+                    arm.arm_binds @ ctx.pattern_binders;
+                }
+              in
+              stmts ctx' arm.arm_stmts)
+            arms;
+          (match when_other with
+          | Some s -> stmts ctx s
+          | None -> ())
+      | PerformStmt p -> perform ctx st p
+      | MoveStmt (src, dest) ->
+          check_cbl77_operand ctx ~loc:(op_loc sloc src.node) src.node;
+          check_cbl77_operand ctx ~loc:(op_loc sloc dest) dest
+      | MoveDisclosureStmt _ -> ()
+      | MoveCorresponding (g1, g2, _) ->
+          check_cbl77_bare ctx ~loc:(id_loc sloc g1) g1;
+          check_cbl77_bare ctx ~loc:(id_loc sloc g2) g2
+      | AddStmt { source; dest; on_size_error; not_on_size_error; _ }
+      | SubtractStmt
+          { source; dest; on_size_error; not_on_size_error; _ } ->
+          check_cbl77_operand ctx ~loc:(op_loc sloc source.node)
+            source.node;
+          check_cbl77_operand ctx ~loc:(op_loc sloc dest) dest;
+          opt_stmts ctx on_size_error;
+          opt_stmts ctx not_on_size_error
+      | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error; _ } ->
+          check_cbl77_bare ctx ~loc:(write_loc st 0) dest;
+          List.iteri
+            (fun i extra ->
+              check_cbl77_bare ctx ~loc:(write_loc st (i + 1)) extra)
+            extra_dests;
+          arith ctx expr.loc expr.node;
+          opt_stmts ctx on_size_error;
+          opt_stmts ctx not_on_size_error
+      | InspectStmt { target; tallying; for_what } ->
+          check_cbl77_bare ctx ~loc:(id_loc sloc target) target;
+          check_cbl77_bare ctx ~loc:(write_loc st 1) tallying;
+          (match for_what with
+          | InspectIdentifier id | InspectAnyAsset id | InspectAll id ->
+              check_cbl77_bare ctx ~loc:(id_loc sloc id) id)
+      | InspectReplacingStmt { target; replacing = _; search; replacement } ->
+          check_cbl77_bare ctx ~loc:(write_loc st 0) target;
+          check_cbl77_operand ctx ~loc:(op_loc sloc search) search;
+          check_cbl77_operand ctx ~loc:(op_loc sloc replacement) replacement
+      | ValidateStmt v -> validate ctx sloc v
+      | AssertStmt a -> assert_walk ctx sloc a
+      | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt
+      | ExitCircuitStmt | ExitPerformStmt | ContinueStmt -> ()
+      | DisplayStmt op ->
+          check_cbl77_operand ctx ~loc:(op_loc sloc op) op
+      | StringStmt s ->
+          List.iter
+            (fun (src, delim) ->
+              check_cbl77_operand ctx ~loc:(op_loc sloc src) src;
+              (match delim with
+              | Some (DelimitedBy d) ->
+                  check_cbl77_operand ctx ~loc:(op_loc sloc d) d
+              | Some DelimitedSize | None -> ()))
+            s.sources;
+          check_cbl77_bare ctx ~loc:(write_loc st 0) s.target;
+          (match s.string_pointer with
+          | Some p -> check_cbl77_bare ctx ~loc:(write_loc st 1) p
+          | None -> ())
+      | UnstringStmt u ->
+          check_cbl77_operand ctx ~loc:(op_loc sloc u.source) u.source;
+          List.iter
+            (fun d -> check_cbl77_operand ctx ~loc:(op_loc sloc d) d)
+            u.delimiters;
+          List.iteri
+            (fun i target ->
+              check_cbl77_bare ctx ~loc:(write_loc st i) target)
+            u.targets;
+          let after_targets = List.length u.targets in
+          (match u.unstring_pointer with
+          | Some p ->
+              check_cbl77_bare ctx ~loc:(write_loc st after_targets) p
+          | None -> ());
+          let after_pointer =
+            match u.unstring_pointer with
+            | None -> after_targets
+            | Some _ -> after_targets + 1
+          in
+          (match u.tallying with
+          | Some t ->
+              check_cbl77_bare ctx ~loc:(write_loc st after_pointer) t
+          | None -> ())
+      | SetStmt (SetIndex (id, value)) ->
+          check_cbl77_bare ctx ~loc:(write_loc st 0) id;
+          check_cbl77_operand ctx ~loc:(op_loc sloc value) value
+      | SetStmt (SetCondition (id, _)) ->
+          check_cbl77_cond ctx ~loc:(write_loc st 0) id ""
+      | SearchStmt
+          (SearchBasic { table_name; varying; at_end; when_clauses }) ->
+          check_cbl77_bare ctx ~loc:(id_loc sloc table_name) table_name;
+          let index_var =
+            match varying with
+            | Some v -> v
+            | None -> table_name ^ "_IDX"
+          in
+          let ctx' =
+            {
+              ctx with
+              local_overrides =
+                (index_var, (index_var, K_element))
+                :: ctx.local_overrides;
+              iteration_binders = index_var :: ctx.iteration_binders;
+            }
+          in
+          (* CBL-77 (lane 39): the WHEN conditions observe the SEARCH
+             index through the binder (the lowering evaluates them in
+             [inner_ctx] with the index override installed), so they
+             are checked with the binder context, exactly like the
+             bodies. *)
+          List.iter
+            (fun (w, body) ->
+              cond ctx' w.loc w.node;
+              stmts ctx' body)
+            when_clauses;
+          stmts ctx' at_end
+      | SearchStmt (SearchAll { table_name; at_end; when_clause }) ->
+          check_cbl77_bare ctx ~loc:(id_loc sloc table_name) table_name;
+          let ctx' =
+            {
+              ctx with
+              local_overrides =
+                (table_name ^ "_IDX", (table_name ^ "_IDX", K_element))
+                :: ctx.local_overrides;
+              iteration_binders =
+                (table_name ^ "_IDX") :: ctx.iteration_binders;
+            }
+          in
+          let w, body = when_clause in
+          cond ctx' w.loc w.node;
+          stmts ctx' body;
+          stmts ctx' at_end
+      | CallStmt c ->
+          List.iter
+            (fun op -> check_cbl77_operand ctx ~loc:(op_loc sloc op) op)
+            c.using_params;
+          (match c.returning with
+          | Some r -> check_cbl77_bare ctx ~loc:(write_loc st 0) r
+          | None -> ())
+      | GobackStmt ret -> (
+          match ret with
+          | Some op -> check_cbl77_operand ctx ~loc:(op_loc sloc op) op
+          | None -> ())
+    and opt_stmts ctx = function
+      | Some s -> stmts ctx s
+      | None -> ()
+    and perform ctx st = function
+      | PerformParagraph _ | PerformThru _ -> ()
+      | PerformVarying { varying; from; by; until; body } ->
+          check_cbl77_bare ctx ~loc:(write_loc st 0) varying;
+          check_cbl77_operand ctx ~loc:(op_loc st.loc from.node)
+            from.node;
+          check_cbl77_operand ctx ~loc:(op_loc st.loc by.node) by.node;
+          cond ctx until.loc until.node;
+          stmts ctx body
+      | PerformUntil { until; body } ->
+          cond ctx until.loc until.node;
+          stmts ctx body
+      | PerformVaryingMap { key_var; value_var; map_name; body } ->
+          check_cbl77_bare ctx ~loc:(id_loc st.loc map_name) map_name;
+          let ctx' =
+            {
+              ctx with
+              local_overrides =
+                (key_var, (key_var, K_element))
+                :: (value_var, (value_var, K_element))
+                :: ctx.local_overrides;
+              iteration_binders =
+                key_var :: value_var :: ctx.iteration_binders;
+            }
+          in
+          stmts ctx' body
+    and check_ops ctx loc = function
+      | [] -> ()
+      | op :: rest ->
+          check_cbl77_operand ctx ~loc:(op_loc loc op) op;
+          check_ops ctx loc rest
+    and arith ctx loc (e : arithmetic_expr) =
+      match e with
+      | AEOperand op -> check_cbl77_operand ctx ~loc:(op_loc loc op) op
+      | AEBinary (l, _, r) ->
+          arith ctx l.loc l.node;
+          arith ctx r.loc r.node
+      | AELengthOf id -> check_cbl77_bare ctx ~loc:(id_loc loc id) id
+    and cond ctx loc = function
+      | CondCompare (l, _, r) ->
+          arith ctx l.loc l.node;
+          arith ctx r.loc r.node
+      | CondIdentifier (c, v) -> check_cbl77_cond ctx ~loc c v
+      | CondQualified (_, _, r) ->
+          (* Only the record resolves as a value (the lowering
+             [TSelect]s it); the field and condition names are
+             selectors, not references. *)
+          check_cbl77_bare ctx ~loc:(id_loc loc r) r
+      | CondContains (a, b) ->
+          check_cbl77_bare ctx ~loc:(id_loc loc a) a;
+          check_cbl77_bare ctx ~loc:(id_loc loc b) b
+      | CondContainsOp (a, o) ->
+          check_cbl77_bare ctx ~loc:(id_loc loc a) a;
+          check_cbl77_operand ctx ~loc:(op_loc loc o) o
+      | CondIn (o, a) ->
+          check_cbl77_operand ctx ~loc:(op_loc loc o) o;
+          check_cbl77_bare ctx ~loc:(id_loc loc a) a
+      | CondNot c -> cond ctx c.loc c.node
+      | CondAnd (a, b) | CondOr (a, b) ->
+          cond ctx a.loc a.node;
+          cond ctx b.loc b.node
+      | CondTrue | CondFalse -> ()
+    and voc_walk ctx loc = function
+      | ValueCond o -> check_cbl77_operand ctx ~loc:(op_loc loc o) o
+      | Condition c -> cond ctx c.loc c.node
+      | RangeCond (a, b) ->
+          check_cbl77_operand ctx ~loc:(op_loc loc a) a;
+          check_cbl77_operand ctx ~loc:(op_loc loc b) b
+    and validate ctx loc = function
+      | ValidateSignature id ->
+          check_cbl77_bare ctx ~loc:(id_loc loc id) id
+      | ValidateSignatureThreshold t ->
+          List.iter
+            (fun id -> check_cbl77_bare ctx ~loc:(id_loc loc id) id)
+            t.threshold_signers;
+          (match t.threshold_present_flags with
+          | Some ids ->
+              List.iter
+                (fun id -> check_cbl77_bare ctx ~loc:(id_loc loc id) id)
+                ids
+          | None -> ());
+          check_cbl77_operand ctx
+            ~loc:(op_loc loc t.threshold_at_least)
+            t.threshold_at_least
+      | ValidateTimeAfter id | ValidateTimeBefore id | ValidateRangeEndAfter id ->
+          check_cbl77_bare ctx ~loc:(id_loc loc id) id
+    and assert_walk ctx loc = function
+      | AssertWithReason (a, _) -> assert_walk ctx loc a
+      | AssertOutputHasValue (_, id)
+      | AssertOutputAtScriptHash (_, id)
+      | AssertOutputHasDatum (_, id)
+      | AssertOutputMatches (_, id)
+      | AssertMintedValue id
+      | AssertTxInputAtScriptHash id ->
+          check_cbl77_bare ctx ~loc:(id_loc loc id) id
+      | AssertOutputDatumConstr (_, _, operands) -> check_ops ctx loc operands
+      | AssertOutputDatumFrom (_, datum_id, replacements) ->
+          check_cbl77_bare ctx ~loc:(id_loc loc datum_id) datum_id;
+          List.iter
+            (fun r ->
+              (* E3: the REPLACING selector names a field OF the record
+                 [datum_id] (scoped), not a global bare reference. *)
+              check_cbl77_replace_field ctx
+                ~loc:(id_loc loc r.replace_field)
+                datum_id r.replace_field;
+              check_cbl77_operand ctx
+                ~loc:(op_loc loc r.replace_value)
+                r.replace_value)
+            replacements
+      | AssertContinuingOutput (_, script_hash, clauses) ->
+          check_cbl77_bare ctx ~loc:(id_loc loc script_hash) script_hash;
+          List.iter
+            (function
+              | ContinuingCount o ->
+                  check_cbl77_operand ctx ~loc:(op_loc loc o) o
+              | ContinuingDatumConstr (_, operands) -> check_ops ctx loc operands
+              | ContinuingDatumFrom (datum_id, replacements) ->
+                  check_cbl77_bare ctx ~loc:(id_loc loc datum_id)
+                    datum_id;
+                  List.iter
+                    (fun r ->
+                      (* E3: scoped REPLACING selector, like above. *)
+                      check_cbl77_replace_field ctx
+                        ~loc:(id_loc loc r.replace_field)
+                        datum_id r.replace_field;
+                      check_cbl77_operand ctx
+                        ~loc:(op_loc loc r.replace_value)
+                        r.replace_value)
+                    replacements
+              | ContinuingValue (a, b, c) ->
+                  check_cbl77_operand ctx ~loc:(op_loc loc a) a;
+                  check_cbl77_operand ctx ~loc:(op_loc loc b) b;
+                  check_cbl77_operand ctx ~loc:(op_loc loc c) c)
+            clauses
+    in
+    let proc = prog.procedure.node in
+    List.iter (fun para -> List.iter (stmts ctx) para.node.sentences)
+      proc.paragraphs;
+    List.iter
+      (fun ep -> List.iter (stmts ctx) ep.node.entry_sentences)
+      proc.entry_points)
+
 (** CBL-61 (user decision 2026-10-25): a data name declared in both
     WORKING-STORAGE and LINKAGE is a located compile error on the
     Cardano target (same gate as CBL-57; Midnight unaffected).
@@ -2254,7 +3439,10 @@ let check_set_parent_write ctx ~target cond parent =
     resolutions disagree (plain reads resolve LINKAGE-first while the
     WS-only [lookup_var] resolves WS-first), so the name is
     ambiguous. The check runs on declarations, before lowering, so it
-    fires before any CBL-57 refusal of that name.
+    fires before any CBL-57 refusal of that name — except when the
+    program ambiguously references the name: the CBL-77 reference
+    pre-pass runs first, so an ambiguous reference reports CBL-77
+    (decision A4).
 
     Name equality is the compiler's own [same_ident]
     (case-insensitive: COBOL names are case-insensitive, DEF-B-10).
@@ -2827,11 +4015,12 @@ let check_cbl76_numeric_values ~cbl57_active data_div =
       containing '9' to integer); PIC-less and undeclared names bind
       raw Data. Mirrored exactly ([lane37_match_bind_proof]).
     - [MOVE CORRESPONDING] leaves (transform.ml
-      [transform_move_corresponding ~6475]): per-leaf verbatim
+      [transform_move_corresponding]): per-leaf verbatim
       rebinds — the destination leaf proves the source leaf's
-      kind. The leaf walk mirrors the lowering's
-      [collect_leaf_names] exactly (an 88-carrying item contributes
-      no leaf there either).
+      kind. The leaf walk IS the lowering's walk (the shared
+      [corr_leaf_paths]/[corr_match_pairs] pairing: an 88-carrying
+      item contributes no leaf there either, and an unmoved pair
+      records no write).
     - text literals ([OpLiteral]; [Bytes]) and [STRING INTO]
       targets (transform.ml [~3241]: byte strings) prove [Bytes].
     - [TRUE]/[FALSE] literals and the allow-listed Bool builtins
@@ -2878,77 +4067,138 @@ let check_cbl76_numeric_values ~cbl57_active data_div =
     an alias read classifies by the storage; same-named items in
     different records (the R6 F2 shape) stay DISTINCT storages, so
     a qualified read answers from its own winning declaration.
-    Keys encode the immediate parent record
-    ([upper-record ^ "\x00" ^ upper-name], ["" ] for top-level);
-    an alias takes its ultimate base's key. The case-sensitive
-    assoc walk mirrors
+    G3.4 (user decision 2026-10-30 "Restrict WS duplicates",
+    blocker 4): keys encode the 01 record and full declaration path
+    (outermost-first names joined by ["\x00"], e.g. [G, A, N] ->
+    ["G\x00A\x00N"]), not the immediate parent and name — so G.A.N
+    and H.A.N are distinct storages. An alias takes its ultimate
+    base's key (resolved to the base declaration when the base name
+    is unique; its own key otherwise, proving nothing — never a
+    wrong proof). The case-sensitive assoc walk mirrors
     [transform_identifier]/[redefines_splice_write] exactly
     (cycle-guarded); everything is uppercased after. *)
 let lane37_key_join record name = record ^ "\x00" ^ name
 
-(** The immediate parent record name of the description [d]
-    ([""] for top-level items), by physical identity: [d] comes
-    from the same post-desugar trees the resolver scans, so [==]
-    finds its exact node. *)
-let lane37_record_of_desc ctx (d : data_description) =
-  let rec scan record entries =
+(** Join an outermost-first declaration path into a storage key. *)
+let lane37_key_of_path path =
+  String.concat "\x00" (List.map String.uppercase_ascii path)
+
+(** G3.4: the full declaration path of [d] (outermost ancestor
+    first, [d]'s own name last), by physical identity against the
+    same post-desugar trees the resolver scans. [None] when [d] is
+    not found (defensive; callers fall back to the record they
+    know). *)
+let lane37_path_of_desc ctx (d : data_description) =
+  let rec scan ancestors entries =
     List.find_map
       (fun entry ->
         match entry.node with
-        | DataDescription dd when dd == d -> Some record
-        | DataDescription dd -> scan dd.name dd.subordinates
+        | DataDescription dd when dd == d ->
+            Some (List.rev (dd.name :: ancestors))
+        | DataDescription dd -> scan (dd.name :: ancestors) dd.subordinates
         | ConditionName _ -> None)
       entries
   in
-  match scan "" ctx.working_storage_entries with
-  | Some record -> String.uppercase_ascii record
-  | None -> ""
+  scan [] ctx.working_storage_entries
 
-(** The immediate parent record of the LAST pre-order WS match
-    of [name] ([""] for a top-level item), or [None] when [name]
-    denotes no WS item. *)
-let lane37_record_of_name ctx name =
-  let want = String.uppercase_ascii name in
-  let rec scan record entries best =
-    List.fold_left
-      (fun best entry ->
-        match entry.node with
-        | DataDescription dd when String.uppercase_ascii dd.name = want ->
-            Some record
-        | DataDescription dd -> scan dd.name dd.subordinates best
-        | ConditionName _ -> best)
-      best entries
-  in
-  match scan "" ctx.working_storage_entries None with
-  | Some record -> Some (String.uppercase_ascii record)
-  | None -> None
-
-(** The storage key of the description [d] whose immediate parent
-    record is [record] ([None] when unknown — then scanned by
-    identity). *)
-let lane37_key_of_desc ctx record_opt (d : data_description) =
-  let upper_name = String.uppercase_ascii d.name in
-  match List.assoc_opt d.name ctx.redefines with
-  | Some _ ->
-      (* A REDEFINES alias: the ultimate base's key. The base
-         record is whatever the base's own binding uses (top-level
-         in practice); a base with no WS description leaves a key
-         no storage holds (LINKAGE bases read [Unknown]). *)
-      let base = follow_redefines ctx d.name in
-      let base_upper = String.uppercase_ascii base in
-      let base_record =
-        match lane37_record_of_name ctx base with
-        | Some record -> record
-        | None -> ""
-      in
-      lane37_key_join base_record base_upper
+(** The plain (non-alias) storage key of [d]: its 01 record and
+    full path; the known immediate-parent [record_opt] (or "")
+    only when the path scan misses. *)
+let lane37_plain_key_of_desc ctx record_opt (d : data_description) =
+  match lane37_path_of_desc ctx d with
+  | Some path -> lane37_key_of_path path
   | None ->
+      let upper_name = String.uppercase_ascii d.name in
       let record =
         match record_opt with
         | Some record -> String.uppercase_ascii record
-        | None -> lane37_record_of_desc ctx d
+        | None -> ""
       in
       lane37_key_join record upper_name
+
+(** The WS declaration carrying [name] (case-insensitive) with its
+    path, when exactly one exists — the sound base target for an
+    alias key. Zero or several matches (a duplicated base) yield
+    [None]: the alias then keys by its own declaration and proves
+    nothing through the base. *)
+let lane37_unique_named_desc ctx name =
+  let want = String.uppercase_ascii name in
+  let rec scan ancestors entries acc =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription dd ->
+            let acc =
+              if String.uppercase_ascii dd.name = want then
+                (dd, List.rev (dd.name :: ancestors)) :: acc
+              else acc
+            in
+            scan (dd.name :: ancestors) dd.subordinates acc
+        | ConditionName _ -> acc)
+      acc entries
+  in
+  (match scan [] ctx.working_storage_entries [] with
+  | [ one ] -> Some one
+  | _ -> None)
+
+(** Lane 39 (CBL-77/A3): true iff the description [d] is itself a
+    REDEFINES alias — either carrying its own REDEFINES clause or
+    sitting under a group REDEFINES (whose elementary subordinates
+    the map registers, DEF-B-03). Name-sharing alone is not aliasing:
+    an item that merely shares its spelling with an unrelated
+    redefines entry keeps its own storage key, so the classifier
+    reads the qualified declaration (a qualified read of the item
+    proves from its own storage, never the hijacked base's bucket).
+    Physical identity ([==]) against the declared trees — never a
+    name scan. *)
+let desc_is_redefines_alias ctx (d : data_description) =
+  d.redefines <> None
+  ||
+  let rec subtree_contains g d =
+    List.exists
+      (fun entry ->
+        match entry.node with
+        | DataDescription s -> s == d || subtree_contains s d
+        | ConditionName _ -> false)
+      g.subordinates
+  in
+  let rec under entries =
+    List.exists
+      (fun entry ->
+        match entry.node with
+        | DataDescription g ->
+            (g.redefines <> None && subtree_contains g d)
+            || under g.subordinates
+        | ConditionName _ -> false)
+      entries
+  in
+  under ctx.working_storage_entries
+  || under
+       (List.concat_map
+          (fun (_, _, entries) -> entries)
+          ctx.linkage_records)
+
+(** The storage key of the description [d] whose immediate parent
+    record is [record] ([None] when unknown — then scanned by
+    identity). G3.4: plain items key by 01 record and path; an alias
+    takes its ultimate base's key. *)
+let lane37_key_of_desc ctx record_opt (d : data_description) =
+  match
+    (if desc_is_redefines_alias ctx d then
+       List.assoc_opt d.name ctx.redefines
+     else None)
+  with
+  | Some _ ->
+      (* A REDEFINES alias: the ultimate base's key — the base
+         declaration's own 01+path key when the base name denotes
+         exactly one declaration; the alias's own key otherwise (a
+         key no other storage holds, so the read proves [Unknown]
+         — a base with no WS description likewise proves nothing). *)
+      let base = follow_redefines ctx d.name in
+      (match lane37_unique_named_desc ctx base with
+      | Some (_, base_path) -> lane37_key_of_path base_path
+      | None -> lane37_plain_key_of_desc ctx record_opt d)
+  | None -> lane37_plain_key_of_desc ctx record_opt d
 
 (** True iff [pic] is an alphanumeric slot (PIC X/A,
     case-insensitive) — the same rule [Transform.string_pic_is_alpha]
@@ -3038,15 +4288,15 @@ let lane37_bool_function fname =
     proves nothing). REDEFINES aliases resolve to their ultimate
     base key, so an alias read classifies by the storage;
     same-named items in different records keep distinct keys
-    (R6 F2). *)
+    (R6 F2). G3.4: the alias key is the ultimate base
+    declaration's own 01+path key when the base name is unique;
+    a key no storage holds otherwise (the read proves [Unknown],
+    never wrong). *)
 let lane37_alias_key ctx base_name =
   let base = follow_redefines ctx base_name in
-  let base_record =
-    match lane37_record_of_name ctx base with
-    | Some record -> record
-    | None -> ""
-  in
-  lane37_key_join base_record (String.uppercase_ascii base)
+  (match lane37_unique_named_desc ctx base with
+  | Some (_, base_path) -> lane37_key_of_path base_path
+  | None -> lane37_key_join "" (String.uppercase_ascii base))
 
 (** The item a WS declaration chain read binds: the last
     declaration in pre-order (outermost group first, the item
@@ -3089,12 +4339,7 @@ let lane37_key_of_decl ctx op decl =
         | None -> None)
   in
   match decl with
-  | D_bare (R_ws chain) -> chain_key None chain
-  | D_ws_qual chain -> (
-      match (nearest_occurs_desc chain, ws_chain_last chain, chain) with
-      | Some t, _, _ -> Some (lane37_key_of_desc ctx None t)
-      | None, Some last, top :: _ -> Some (ws_key (Some top.name) last)
-      | _ -> None)
+  | D_bare (R_ws chain) | D_ws_qual chain -> chain_key None chain
   | D_bare (R_redefines info) ->
       Some (lane37_alias_key ctx info.Redefines_types.base_field)
   | D_bare (R_override _) -> (
@@ -3421,49 +4666,130 @@ type lane37_write =
   | W_always of [ `Int | `Bytes | `Bool | `List ]
   | W_never
 
-(** Elementary leaf names of a WS or LINKAGE record, for MOVE
-    CORRESPONDING writes. Mirrors the lowering's
-    [Transform.transform_move_corresponding]/[collect_leaf_names]
-    exactly — including its 88 behavior (an 88-carrying item
-    contributes no leaf there, so no write is recorded either);
-    the lowering is the contract here. *)
-let lane37_corr_leaves ctx rec_name =
-  let want = String.uppercase_ascii rec_name in
-  let rec find_top entries =
+(** H2: ONE shared MOVE CORRESPONDING group lookup + leaf pairing
+    for the lowering ([Transform.transform_move_corresponding]), the
+    proof collector ([lane37_writes_of_stmt]'s MoveCorresponding arm)
+    and every other CORRESPONDING consumer — so a pair the lowering
+    does not move never touches a proof (H2), and a pair it moves
+    reads and writes the storage bindings the rest of the lowering
+    uses (H4).
+
+    A group resolves exactly as the lowering resolves it: the first
+    pre-order hit in WORKING-STORAGE (carrying its top 01/77 record:
+    the storage the lowering binds), else the first pre-order hit in
+    LINKAGE (no storage bindings there: the historical
+    group-qualified names stay). [None] when no group of that name
+    exists (the lowering raises its own group-not-found diagnostic;
+    the collector records nothing).
+
+    Leaves are (name, relative path) pairs, the path running
+    outermost-first BELOW the group (G3.2: corresponding items share
+    the name AND the qualification path relative to the two groups —
+    pairing by bare name alone copies G.A.N into H.B.N). An
+    88-carrying item contributes no leaf, exactly like the lowering.
+    [corr_match_pairs] runs in source-leaf order with the first
+    matching destination leaf (the lowering's order). *)
+type corr_group =
+  | Corr_ws of string * data_entry node list
+  | Corr_linkage of data_entry node list
+
+let corr_find_group ctx name =
+  let want = String.uppercase_ascii name in
+  let rec find_subs entries =
     List.find_map
       (fun entry ->
         match entry.node with
         | DataDescription d when String.uppercase_ascii d.name = want ->
-            Some d
-        | DataDescription d -> (
-            match find_top d.subordinates with
-            | Some _ as found -> found
-            | None -> None)
+            Some d.subordinates
+        | DataDescription d -> find_subs d.subordinates
         | ConditionName _ -> None)
       entries
   in
-  let top =
-    match find_top ctx.working_storage_entries with
-    | Some _ as found -> found
-    | None ->
-        List.find_map
-          (fun (_, _, entries) -> find_top entries)
-          ctx.linkage_records
+  let rec find_ws_top = function
+    | [] -> None
+    | entry :: rest -> (
+        match entry.node with
+        | DataDescription d when String.uppercase_ascii d.name = want ->
+            Some (d.name, d.subordinates)
+        | DataDescription d -> (
+            match find_subs d.subordinates with
+            | Some subs -> Some (d.name, subs)
+            | None -> find_ws_top rest)
+        | ConditionName _ -> find_ws_top rest)
   in
-  match top with
-  | None -> []
-  | Some d ->
-      let rec leaves acc desc =
-        if desc.subordinates = [] then desc.name :: acc
-        else
-          List.fold_left
-            (fun acc entry ->
-              match entry.node with
-              | DataDescription s -> leaves acc s
-              | ConditionName _ -> acc)
-            acc desc.subordinates
-      in
-      leaves [] d
+  (match find_ws_top ctx.working_storage_entries with
+  | Some (top, subs) -> Some (Corr_ws (top, subs))
+  | None -> (
+      match
+        List.find_map
+          (fun (_, _, entries) -> find_subs entries)
+          ctx.linkage_records
+      with
+      | Some subs -> Some (Corr_linkage subs)
+      | None -> None))
+
+(** The subordinates under a CORRESPONDING group. *)
+let corr_group_subs = function
+  | Corr_ws (_, subs) | Corr_linkage subs -> subs
+
+(** The top 01/77 WS record containing a CORRESPONDING group ([None]
+    for LINKAGE groups: no storage bindings there). H4: a nested
+    group (e.g. A under 01 G) moves through its top record's
+    qualified bindings (G_q_N) — the bindings the rest of the
+    lowering reads and writes — never subgroup-named ones (A_q_N). *)
+let corr_group_top = function
+  | Corr_ws (top, _) -> Some top
+  | Corr_linkage _ -> None
+
+(** Collect (leaf name, relative path) pairs below CORRESPONDING
+    group subordinates — the path runs outermost-first below the
+    group (a direct leaf carries the empty path). *)
+let corr_leaf_paths subs =
+  let rec go prefix entries =
+    List.concat_map
+      (fun entry ->
+        match entry.node with
+        | DataDescription desc ->
+            if desc.subordinates = [] then [ (desc.name, prefix) ]
+            else go (prefix @ [ desc.name ]) desc.subordinates
+        | ConditionName _ -> [])
+      entries
+  in
+  go [] subs
+
+(** Pair source and destination CORRESPONDING leaves by name AND
+    relative path (case-insensitive): the names match and the paths
+    agree elementwise. *)
+let corr_match_pairs src_leaves dst_leaves =
+  let same_path p1 p2 =
+    List.length p1 = List.length p2
+    && List.for_all2
+         (fun a b -> String.uppercase_ascii a = String.uppercase_ascii b)
+         p1 p2
+  in
+  List.filter_map
+    (fun (src_name, src_path) ->
+      let upper = String.uppercase_ascii src_name in
+      match
+        List.find_opt
+          (fun (dest_name, dest_path) ->
+            String.uppercase_ascii dest_name = upper
+            && same_path src_path dest_path)
+          dst_leaves
+      with
+      | Some (dest_name, dest_path) ->
+          Some ((src_name, src_path), (dest_name, dest_path))
+      | None -> None)
+    src_leaves
+
+(** H4: the storage binding a CORRESPONDING leaf moves through: the
+    top record's qualified binding for WS groups (the binding the
+    rest of the lowering reads and writes); the historical
+    group-qualified name otherwise (LINKAGE: unchanged). *)
+let corr_storage_binding top_opt group_name leaf_name =
+  match top_opt with
+  | Some top -> Transform_perf.qualified_field_name top leaf_name
+  | None -> Transform_perf.qualified_field_name group_name leaf_name
 
 (** The WS description owning the 88 condition name [cn_name]
     (first pre-order hit, like the lowering's WS-first
@@ -3574,7 +4900,21 @@ let lane37_dest_keys ctx dest =
               lane37_exempt_table_keys ctx field
               @ [ lane37_key_of_desc ctx (Some record) last ]
           | [] -> lane37_write_keys ctx field))
-  | OpQualifiedMulti (field, _) -> lane37_write_keys ctx field
+  | OpQualifiedMulti (field, records) -> (
+      match ws_qualified_multi_chain ctx field records with
+      | None -> lane37_write_keys ctx field
+      | Some chain -> (
+          match List.rev chain with
+          | last :: _ ->
+              lane37_exempt_table_keys ctx field
+              @ [
+                  lane37_key_of_desc ctx
+                    (match chain with
+                    | top :: _ -> Some top.name
+                    | [] -> None)
+                    last;
+                ]
+          | [] -> lane37_write_keys ctx field))
   | OpLiteral _ | OpInteger _ | OpBool _ | OpArrayAccess _
   | OpQualifiedArray _ | OpFunctionCall _ ->
       []
@@ -3702,26 +5042,36 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
       at_here (lane37_dest_keys ctx dest) (W_copy src.node)
         (lane37_dest_spelling dest)
   | MoveCorresponding (src_rec, dst_rec, _) ->
-      (* Mirror the lowering's per-leaf moves exactly (see
-         [Transform.transform_move_corresponding]): the source leaf
-         is read through its QUALIFIED binding (never the bare
-         winner — a same-named destination field would shadow it),
-         and the destination leaf is written through its qualified
-         binding. *)
-      let src_leaves = lane37_corr_leaves ctx src_rec in
-      let dst_leaves = lane37_corr_leaves ctx dst_rec in
-      List.concat_map
-        (fun dname ->
-          match
-            List.find_opt (fun sname -> same_ident sname dname) src_leaves
-          with
-          | Some sname ->
+      (* H2/H4: the shared pairing — exactly the pairs the lowering
+         moves (name AND relative path, in source-leaf order), read
+         and written through the top-record bindings the lowering
+         uses (never the bare winner — a same-named destination field
+         would shadow it). A pair that is not moved touches no proof.
+         Top-qualified spellings resolve uniquely within the record
+         (G1), so the keys name the moved storage either way. *)
+      (match (corr_find_group ctx src_rec, corr_find_group ctx dst_rec) with
+      | Some src_g, Some dst_g ->
+          let src_top = corr_group_top src_g
+          and dst_top = corr_group_top dst_g in
+          let src_qual rec_name top = match top with
+            | Some t -> t
+            | None -> rec_name
+          in
+          let pairs =
+            corr_match_pairs
+              (corr_leaf_paths (corr_group_subs src_g))
+              (corr_leaf_paths (corr_group_subs dst_g))
+          in
+          List.concat_map
+            (fun ((sname, _), (dname, _)) ->
               at_here
-                (lane37_dest_keys ctx (OpQualified (dname, dst_rec)))
-                (W_copy (OpQualified (sname, src_rec)))
-                (Some dname)
-          | None -> [])
-        dst_leaves
+                (lane37_dest_keys ctx
+                   (OpQualified (dname, src_qual dst_rec dst_top)))
+                (W_copy
+                   (OpQualified (sname, src_qual src_rec src_top)))
+                (Some dname))
+            pairs
+      | _ -> [])
   | AddStmt { dest; on_size_error; not_on_size_error; _ }
   | SubtractStmt { dest; on_size_error; not_on_size_error; _ } ->
       at_here (lane37_dest_keys ctx dest) (W_always `Int)
@@ -5013,12 +6363,16 @@ let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
           if lane37_exempt_occurs_read ctx op decl then `Unknown
           else chain_kind None chain
       | D_ws_qual chain ->
-          (* F1: lane 29's exemption case answers Unknown. *)
+          (* F1: lane 29's exemption case answers Unknown. The proof
+             key is the bare-style (immediate-parent) key, exactly as
+             for D_bare R_ws — the write-side fixpoint records proofs
+             under that key, so a qualified read of the same
+             declaration looks up the same key at any depth.
+             Singly-declared names keep the pre-round-3 resolution in
+             [resolve_operand_decl] (D1), so this arm only sees
+             multiply-declared names. *)
           if lane37_exempt_occurs_read ctx op decl then `Unknown
-          else (
-          match chain with
-          | top :: _ -> chain_kind (Some top.name) chain
-          | [] -> `Unknown)
+          else chain_kind None chain
       | D_bare (R_redefines info) -> (
           (* J1: the hook judges the lowering's own alias record
              ([lowered_alias_synth_desc]), never a name scan — the
@@ -5281,25 +6635,36 @@ let is_bytestring_expr ctx expr =
   | AEOperand (OpIdentifier id) ->
       is_minting_payload_symbol ctx id
       ||
-      (match find_pic ctx id with
+      (match cbl77_dispatch_pic ctx (OpIdentifier id) with
        | Some pic -> pic_is_alphanumeric pic
        | None -> false)
-  | AEOperand (OpQualified (field, _)) ->
-      (match find_pic ctx field with
+  | AEOperand (OpQualified _ as op) ->
+      (match cbl77_dispatch_pic ctx op with
        | Some pic -> pic_is_alphanumeric pic
        | None -> false)
-  | AEOperand (OpQualifiedMulti (field, _)) ->
-      (match find_pic ctx field with
+  | AEOperand (OpQualifiedMulti _ as op) ->
+      (match cbl77_dispatch_pic ctx op with
        | Some pic -> pic_is_alphanumeric pic
        | None -> false)
-  | AEOperand (OpArrayAccess (arr, _))
-  | AEOperand (OpQualifiedArray (arr, _, _)) ->
+  | AEOperand (OpArrayAccess (arr, _)) ->
       (* Indexing an OCCURS array yields an element of the leaf's
          declared PIC type. find_pic returns the array's PIC string
-         (which is the element type for an OCCURS leaf). *)
-      (match find_pic ctx arr with
+         (which is the element type for an OCCURS leaf); the bare
+         array name carries the whole-table candidacy, so a
+         single-declaration array answers its own declaration. *)
+      (match cbl77_dispatch_pic ctx (OpIdentifier arr) with
        | Some pic -> pic_is_alphanumeric pic
        | None -> false)
+  | AEOperand (OpQualifiedArray (field, record, _)) ->
+      (* CBL-77/A3: a qualified array dispatches by the qualified
+         declaration ([cbl77_dispatch_pic]) — never the first-match
+         scan. *)
+      (match
+         cbl77_dispatch_pic ctx
+           (Cabol_common.Ast.OpQualified (field, record))
+       with
+      | Some pic -> pic_is_alphanumeric pic
+      | None -> false)
   | _ -> false
 
 (** CBL-67 (user decision 2026-10-27; lane 36 R4): comparing
@@ -5522,10 +6887,9 @@ let check_cbl67_comparison ctx left right =
     check sits after the parent's own CBL-62 refusal, keeping the
     binding precedence. No-op when CBL-57 is inactive (non-Cardano
     target). *)
-let check_cbl67_condition_name ctx ~loc parent cond_name cond_value
-    value_kind =
+let check_cbl67_condition_name ctx ~loc parent parent_info cond_name
+    cond_value value_kind =
   if ctx.cbl57_active then (
-    let parent_info = operand_check_info ctx (OpIdentifier parent) in
     match (parent_info.kind, value_kind) with
     | (KBytes, KInt) | (KInt, KBytes) ->
         let num_or_alpha k =
@@ -6351,7 +7715,16 @@ let lower_length_of ctx expr kind ws_desc read_scalar list_name =
     - [R_unknown]: [K_unknown] (never refuses).
     Multiply-bound names return [K_unknown] with the same term (the
     single-binding filter). *)
-let rec transform_identifier ctx id =
+let rec transform_identifier ?(skip_cbl77 = false) ctx id =
+  (* CBL-77 (decision A4): an ambiguous bare reference is refused here
+     — before every other check on the same reference — at every
+     lowering path that resolves it. Loop-accumulator plumbing reads
+     ([make_accumulator_init]) pass [~skip_cbl77:true]: the name is a
+     compiler-generated read of a value the loop body writes, and
+     every body-write site already checks that name in its own
+     (binder-aware) context; checking the plumbing read as well would
+     only preempt that located refusal with an outer-context one. *)
+  (if not skip_cbl77 then check_cbl77_bare ctx id);
   require_scriptinfo_name_purpose ctx id;
   let term, kind =
     match
@@ -6362,7 +7735,7 @@ let rec transform_identifier ctx id =
           | R_override (local, kind) -> (mk_var local, kind)
           | R_redefines redef_info ->
               let base_term, base_kind =
-                transform_identifier ctx redef_info.base_field
+                transform_identifier ~skip_cbl77 ctx redef_info.base_field
               in
               if redefines_window_is_whole redef_info then
                 (base_term, base_kind)
@@ -6425,6 +7798,10 @@ and transform_operand ?(whole = None) ?loc ctx op =
     | Some _ -> loc
     | None -> resolve_operand_loc ctx op
   in
+  (* CBL-77 (decision A4): an ambiguous reference is refused here —
+     before the CBL-62/dispatch checks below that consult the same
+     resolution. *)
+  check_cbl77_operand ctx ?loc op;
   match op with
   | OpIdentifier id ->
       (* CBL-62: an unsubscripted table-field reference at an element-value
@@ -6945,15 +8322,25 @@ and transform_operand ?(whole = None) ?loc ctx op =
               (kind_of_linkage_result ctx field result));
           field_access_from_result ctx result
       | D_ws_qual chain ->
-          (* [D_ws_qual]: [record] is a WS level-01 group whose
-             subordinates include [field]; resolve via the qualified
-             binding emitted by [Transform_perf.build_var_init_list],
-             which distinguishes same-named subordinates across
-             distinct groups. The kind comes from the same chain the
-             read binds (B4: consumed from the shared resolution,
-             never re-derived). *)
+          (* [D_ws_qual]: the chain the C1 rule resolves (the unique
+             declaration whose ancestors contain the qualifiers). The
+             read binds the top's qualified binding
+             ([Transform_perf.build_var_init_list] emits [top_q_field]
+             for every item at depth >= 2 under a top-level group):
+             for a top-anchored reference the top is the authored
+             qualifier; for a middle qualifier the top is the matching
+             declaration's outermost group. The kind comes from the
+             same chain the read binds. *)
+          let top_name, leaf_name =
+            match chain with
+            | top :: _ -> (
+                match List.rev chain with
+                | last :: _ -> (top.name, last.name)
+                | [] -> (record, field))
+            | [] -> (record, field)
+          in
           let term, kind =
-            ( mk_var (Transform_perf.qualified_field_name record field),
+            ( mk_var (Transform_perf.qualified_field_name top_name leaf_name),
               (if is_cbl62_exempt ctx field then K_unknown
                else kind_of_mark (classify_chain chain)) )
           in
@@ -7002,10 +8389,30 @@ and transform_operand ?(whole = None) ?loc ctx op =
              non-LINKAGE multi-qualification only when no linkage
              guard fires; the guard fault raises here. *)
           qualification_unresolved what
-      | D_ws_qual _ | D_fault_field_not_found _ | D_bare _ ->
+      | D_ws_qual chain ->
+          (* C1 multi-qualified WS read (e.g. [N OF A OF G]): the unique
+             declaration whose ancestors contain the qualifiers. Binds
+             the top's qualified binding (same top rule as the single
+             arm above). *)
+          let top_name, leaf_name =
+            match chain with
+            | top :: _ -> (
+                match List.rev chain with
+                | last :: _ -> (top.name, last.name)
+                | [] -> (field, field))
+            | [] -> (field, field)
+          in
+          let term, kind =
+            ( mk_var (Transform_perf.qualified_field_name top_name leaf_name),
+              (if is_cbl62_exempt ctx field then K_unknown
+               else kind_of_mark (classify_chain chain)) )
+          in
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field kind);
+          term
+      | D_fault_field_not_found _ | D_bare _ ->
           (* CBL-62: the read below falls back to the bare identifier
-             for a non-LINKAGE multi-qualification (multi-level
-             qualification emits no qualified binding), so the term
+             for a non-matching multi-qualification, so the term
              call returns the kind the check consumes. *)
           let term, kind = transform_identifier ctx field in
           (if whole = None then
@@ -7238,17 +8645,14 @@ and transform_operand ?(whole = None) ?loc ctx op =
                      let v = fresh_var "fnarg" in
                      TLet (v, raw, go rest_args rest_raws (TVar v :: acc)))
               else
+                (* CBL-77/A3: the PIC is the declaration the shared
+                   resolution finds for the whole operand
+                   ([cbl77_dispatch_pic]), so a qualified reference
+                   unwraps by its own declaration — never the
+                   first-match scan. *)
                 let bs = match op with
-                  | OpIdentifier id ->
-                      (match find_pic ctx id with
-                       | Some pic -> pic_is_alphanumeric pic
-                       | None -> false)
-                  | OpQualified (field, _) ->
-                      (match find_pic ctx field with
-                       | Some pic -> pic_is_alphanumeric pic
-                       | None -> false)
-                  | OpQualifiedMulti (field, _) ->
-                      (match find_pic ctx field with
+                  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ as named ->
+                      (match cbl77_dispatch_pic ctx named with
                        | Some pic -> pic_is_alphanumeric pic
                        | None -> false)
                   (* The element kind is the array's declared PIC —
@@ -7337,21 +8741,17 @@ and transform_operand ?(whole = None) ?loc ctx op =
           let listed = fresh_var "whole_list" in
           bind_primop PListData [raw] listed (TVar listed)
         else
+          (* CBL-77/A3: the PIC is the declaration the shared
+             resolution finds for the whole operand
+             ([cbl77_dispatch_pic]), so a qualified reference lifts by
+             its own declaration — never the first-match scan. *)
           let is_bytestring =
             match op with
             | Cabol_common.Ast.OpLiteral _ -> true
-            | Cabol_common.Ast.OpIdentifier id ->
-                (match find_pic ctx id with
-                 | Some pic -> String.contains pic 'X'
-                            || String.contains pic 'A'
-                 | None -> false)
-            | Cabol_common.Ast.OpQualified (field, _) ->
-                (match find_pic ctx field with
-                 | Some pic -> String.contains pic 'X'
-                            || String.contains pic 'A'
-                 | None -> false)
-            | Cabol_common.Ast.OpQualifiedMulti (field, _) ->
-                (match find_pic ctx field with
+            | Cabol_common.Ast.OpIdentifier _
+            | Cabol_common.Ast.OpQualified _
+            | Cabol_common.Ast.OpQualifiedMulti _ as named ->
+                (match cbl77_dispatch_pic ctx named with
                  | Some pic -> String.contains pic 'X'
                             || String.contains pic 'A'
                  | None -> false)
@@ -8863,11 +10263,164 @@ and transform_condition_body ~position ctx cond =
       TApp (mk_value (VBuiltin "hasCondition"),
         [field_term; mk_value (VString cond_name)])
 
+(** Find the WORKING-STORAGE parent chain owning the 88 condition
+    [cond_name] (exact, case-sensitive, like the lowering's own scan):
+    the DataDescription whose subordinates include that 88. Pre-order
+    first hit; for a unique 88 (the only case reaching here, since an
+    ambiguous 88 refuses above) it is the 88's OWN parent by identity,
+    never a bare-name lookup (C2). [None] when no WS parent contains it
+    (LINKAGE/undeclared — the caller falls back). *)
+and find_ws_88_parent_chain ctx cond_name =
+      let rec scan ancestors_descs entries =
+        List.find_map
+          (fun entry ->
+            match entry.node with
+            | DataDescription desc ->
+                let here =
+                  List.exists
+                    (fun sub ->
+                      match sub.node with
+                      | ConditionName cn -> cn.cn_name = cond_name
+                      | DataDescription _ -> false)
+                    desc.subordinates
+                in
+                if here then Some (ancestors_descs @ [ desc ])
+                else scan (ancestors_descs @ [ desc ]) desc.subordinates
+            | ConditionName _ -> None)
+          entries
+      in
+      scan [] ctx.working_storage_entries
+
+(** H3: the check info for the 88's OWN WS parent chain — the
+    declaration the C2 read ([checked_term_own_parent]) uses —
+    mirroring [operand_runtime_kind]'s [D_ws_qual] arm
+    (proof-sensitive storage kind, same key the read looks up) with
+    the chain's own picture. A bare-name lookup would classify
+    another declaration's parent (last-match wins a bare read: [IF
+    READY] over G.N PIC 9 with an H.N PIC X twin misfires CBL-67
+    citing H.N). *)
+and own_parent_check_info ctx (chain : data_description list) =
+  let kind =
+    if
+      match ws_chain_last chain with
+      | Some last ->
+          is_cbl62_exempt ctx last.name
+          && List.length chain > 1
+          && lane37_exempt_chain_anywhere chain
+      | None -> false
+    then `Unknown
+    else
+      match nearest_occurs_desc chain with
+      | Some _ -> (
+          match lane37_table_storage_kind ctx chain with
+          | Some k -> k
+          | None -> `Unknown)
+      | None -> (
+          match ws_chain_last chain with
+          | Some last -> lane37_kind_of_ws_desc ctx None last
+          | None -> `Unknown)
+  in
+  let check_kind =
+    match kind with
+    | `Int -> KInt
+    | `Bytes -> KBytes
+    | `Bool -> KBool
+    | `List -> KList
+    | `Utxo -> KUtxo
+    | `Unknown -> KUnknown
+  in
+  let pic =
+    match ws_chain_last chain with
+    | Some last -> last.picture
+    | None -> None
+  in
+  { kind = check_kind; pic }
+
+(** H3: the 88's OWN WS parent chain for the condition-name checks
+    below — [Some] exactly when the C2 read
+    ([checked_term_own_parent]) binds the top qualified storage
+    binding (a multiply-declared parent observed through its own
+    storage). [None] everywhere the historical bare-name lookup
+    stays: singly-declared parents (byte-identical), the
+    pattern-shadow and override-holding arms (the read observes the
+    binder/holding, exactly what the bare lookup classifies), the
+    top-level-parent fallback (the read falls back to the bare
+    read), and LINKAGE/undeclared parents. *)
+and own_parent_storage_chain ctx cond_name =
+  match find_ws_88_parent_chain ctx cond_name with
+  | None -> None
+  | Some chain -> (
+      match (chain, List.rev chain) with
+      | _top :: _, last :: _ ->
+          let parent_spelling = last.name in
+          if cbl77_single_data_declaration ctx parent_spelling then None
+          else if pattern_reads_scalar_shadow ctx parent_spelling then None
+          else
+            (match override_holding_of ctx parent_spelling with
+            | H_ws_item holding
+              when List.length holding = List.length chain
+                   && List.for_all2
+                        (fun
+                          (a : data_description)
+                          (b : data_description)
+                        -> same_ident a.name b.name)
+                        holding chain ->
+                None
+            | _ ->
+                if List.length chain = 1 then None else Some chain)
+      | _ -> None)
+
+and set_condition_write_name ctx id =
+  (* G3.3: the TLet name a [SetCondition id] write targets — the name
+     the loop accumulator must thread (not the bare parent name): a
+     singly-declared parent writes its historical merge-key (bare)
+     binding; a multiply-declared parent writes its qualified top
+     binding. This mirrors [transform_set_stmt]'s write rule exactly,
+     so a SET inside PERFORM and a direct SET land in the same
+     storage. *)
+  let var_name =
+    match
+      List.find_opt
+        (fun (_, conds) -> List.mem_assoc id conds)
+        ctx.condition_values
+    with
+    | Some (v, _) -> v
+    | None -> id
+  in
+  match find_ws_88_parent_chain ctx id with
+  | None -> var_name
+  | Some chain -> (
+      match (chain, List.rev chain) with
+      | top :: _, last :: _ ->
+          if cbl77_single_data_declaration ctx last.name then var_name
+          else Transform_perf.qualified_field_name top.name last.name
+      | _ -> var_name)
+
+(** H3: the CBL-62 kind of the 88's OWN WS parent chain (by identity)
+    — the twin of [binding_kind_of]'s [R_ws] arm for an explicitly
+    supplied chain, so [Transform]'s [SetCondition] write check
+    refuses from the declaration the write targets, never a
+    bare-name lookup that would classify another declaration's
+    parent. *)
+and set_condition_parent_kind ctx (chain : data_description list) =
+  match List.rev chain with
+  | last :: _ ->
+      let kind =
+        if is_pattern_bound ctx last.name then K_element
+        else kind_of_mark (classify_chain chain)
+      in
+      filter_cbl62_kind ctx last.name kind
+  | [] -> K_unknown
+
 (** Historical 88-level condition-name lowering for [CondIdentifier],
     moved verbatim out of the [CondIdentifier] arm when the
     IS [NOT] OMITTED presence probe (CBL-33 boundary (a)) took over
     the [cond_name = "OMITTED"] spelling with a non-empty target. *)
 and transform_condition_identifier ctx ?loc cond_name var_name =
+      (* CBL-77 (decision A4): an ambiguous 88 name is refused here —
+         before the parent read and the CBL-62/CBL-67 checks below.
+         Generated parent reads below never trigger CBL-77 (C2). *)
+      check_cbl77_cond ctx ?loc cond_name var_name;
       (* CBL-62: an 88-level condition name defined under a table field
          reads one element of that field without a subscript — decided
          from the kind the term call returns. *)
@@ -8876,17 +10429,91 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
         refuse_returned_kind ctx ?loc var kind;
         term
       in
+      (* C2: read the 88's OWN WS parent by identity (its top binding),
+         never a bare-name lookup that would trigger CBL-77 for homonym
+         parents or read the last one. Pattern-bound and override-held
+         parents still observe their shadow/accumulator (A2 + loop
+         contract), via a skipped bare read. *)
+      (* D1 (lane 39 round 4): the pre-round-3 88 parent read — the
+         historical WS-first merge lookup — kept verbatim for
+         LINKAGE/undeclared parents and, below, for singly-declared
+         WS parents (whose term must equal the pre-round-3 term). *)
+      let base2_parent_read () =
+        try
+          let var, _ =
+            List.find
+              (fun (_v, conds) ->
+                List.exists (fun (c, _) -> c = cond_name) conds)
+              ctx.condition_values
+          in
+          checked_term var
+        with Not_found ->
+          Error.raise (UndefinedCondition ("<unknown>", cond_name))
+      in
+      let checked_term_own_parent () =
+        match find_ws_88_parent_chain ctx cond_name with
+        | None ->
+            (* No WS parent contains it (LINKAGE/undeclared): keep the
+               historical merge lookup (LINKAGE 88s and undeclared keep
+               their diagnostics; LINKAGE homonym parents are a gap —
+               the bare read keeps its CBL-77, never silently wrong). *)
+            base2_parent_read ()
+        | Some chain -> (
+            match (List.hd chain, List.rev chain) with
+            | top, last :: _ -> (
+                let parent_spelling = last.name in
+                if cbl77_single_data_declaration ctx parent_spelling then
+                  (* D1: singly-declared parent — the round-3 identity
+                     read applies only where the parent name is declared
+                     more than once. *)
+                  base2_parent_read ()
+                else if pattern_reads_scalar_shadow ctx parent_spelling then
+                  let term, kind =
+                    transform_identifier ~skip_cbl77:true ctx parent_spelling
+                  in
+                  refuse_returned_kind ctx ?loc parent_spelling kind;
+                  term
+                else
+                  match override_holding_of ctx parent_spelling with
+                  | H_ws_item holding
+                    when List.length holding = List.length chain
+                         && List.for_all2
+                              (fun (a : data_description) (b : data_description) ->
+                                same_ident a.name b.name)
+                              holding chain ->
+                      let term, kind =
+                        transform_identifier ~skip_cbl77:true ctx
+                          parent_spelling
+                      in
+                      refuse_returned_kind ctx ?loc parent_spelling kind;
+                      term
+                  | _ ->
+                      if List.length chain = 1 then
+                        (* Top-level parent: no <top>_q_ binding is
+                           emitted for 01 items, so the identity read
+                           above would reference a free variable.
+                           Fall back to the pre-C2 bare path (check +
+                           bare read): unique names read the only
+                           binding. *)
+                        checked_term parent_spelling
+                      else
+                        let term =
+                          mk_var
+                            (Transform_perf.qualified_field_name top.name
+                               last.name)
+                        in
+                        let kind =
+                          if is_cbl62_exempt ctx parent_spelling then
+                            K_unknown
+                          else kind_of_mark (classify_chain chain)
+                        in
+                        refuse_returned_kind ctx ?loc parent_spelling kind;
+                        term)
+            | _ -> base2_parent_read ())
+      in
       let resolved_var_term =
-        if var_name = "" then
-          (try
-             let var, _ = List.find (fun (_v, conds) ->
-               List.exists (fun (c, _) -> c = cond_name) conds
-             ) ctx.condition_values in
-             checked_term var
-           with Not_found ->
-             Error.raise (UndefinedCondition ("<unknown>", cond_name)))
-        else
-          checked_term var_name
+        if var_name = "" then checked_term_own_parent ()
+        else checked_term var_name
       in
       let var_for_conditions =
         if var_name = "" then
@@ -8920,11 +10547,45 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
             mismatch: Expected integer constant". Wrap with PUnIData
             for integer conditions, PUnBData for bytestring
             conditions. The wrap is a no-op for WS variables. *)
+         (* H3: the 88's OWN WS parent chain (by identity — the same
+            declaration the C2 read above uses) for a bare
+            condition-name reference. Every check and dispatch below
+            on the condition name uses this declaration — never a
+            bare-name lookup that would classify another
+            declaration's parent. [None] keeps the historical
+            merge-key lookup byte-identically (singly-declared,
+            LINKAGE and undeclared parents; qualified references
+            name their variable explicitly). *)
+         let own_chain =
+           if var_name = "" then own_parent_storage_chain ctx cond_name
+           else None
+         in
          let var_is_linkage =
-           Field_resolver.find_field_hierarchical
-             ctx.linkage_records ctx.linkage_param_names var_for_conditions
-           <> None
-           && not (is_value_override ctx var_for_conditions)
+           match own_chain with
+           | Some _ -> false
+           | None ->
+               Field_resolver.find_field_hierarchical
+                 ctx.linkage_records ctx.linkage_param_names
+                 var_for_conditions
+               <> None
+               && not (is_value_override ctx var_for_conditions)
+         in
+         (* H3: classify the 88's own parent (above) — a bare
+            [OpIdentifier] lookup would classify the last-match twin
+            instead ([IF READY] over G.N PIC 9 with an H.N PIC X twin
+            misfires CBL-67 citing H.N). *)
+         let parent_spelling, parent_info =
+           match own_chain with
+           | Some chain -> (
+               match List.rev chain with
+               | last :: _ -> (last.name, own_parent_check_info ctx chain)
+               | [] ->
+                   ( var_for_conditions,
+                     operand_check_info ctx
+                       (OpIdentifier var_for_conditions) ))
+           | None ->
+               ( var_for_conditions,
+                 operand_check_info ctx (OpIdentifier var_for_conditions) )
          in
          (* The comparison kind routes through the one seam
             ([operand_check_kind]): the 88 VALUE's lowered constant
@@ -8953,8 +10614,8 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
                | Some l -> l
                | None -> dummy_loc)
          in
-         check_cbl67_condition_name ctx ~loc:at var_for_conditions cond_name
-           cond_value value_kind;
+         check_cbl67_condition_name ctx ~loc:at parent_spelling parent_info
+           cond_name cond_value value_kind;
          let value_is_bytestring = value_kind = KBytes in
          let k = fresh_cont "cond_check" in
          let cc_result = fresh_var "cond_check_result" in
