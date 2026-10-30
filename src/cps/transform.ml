@@ -4429,21 +4429,6 @@ and transform_set_stmt ctx = function
              D1: singly-declared parents keep the historical merge-key
              write below. *)
           Transform_expr.check_set_parent_write ctx ~target:0 id var_name;
-          Transform_expr.refuse_returned_kind ctx
-            ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
-            var_name
-            (Transform_expr.binding_kind_of ctx var_name);
-          let value_term =
-            if bool_val then
-              try mk_value (VInt (int_of_string true_val))
-              with Failure _ ->
-                mk_value (VByteString (Bytes.of_string true_val))
-            else
-              try
-                ignore (int_of_string true_val);
-                mk_value (VInt 0)
-              with Failure _ -> mk_value (VByteString (Bytes.of_string ""))
-          in
           let rec find_parent_chain ancestors entries =
             List.find_map
               (fun (entry : data_entry node) ->
@@ -4462,8 +4447,42 @@ and transform_set_stmt ctx = function
                 | ConditionName _ -> None)
               entries
           in
+          let parent_chain =
+            find_parent_chain [] ctx.working_storage_entries
+          in
+          (* H3: refuse the CBL-62 kind from the 88's OWN WS parent
+             (by identity) when its name is declared more than once —
+             a bare-name lookup would classify another declaration's
+             parent. Singly-declared parents keep the historical
+             merge-key kind byte-identically. *)
+          let parent_kind =
+            match parent_chain with
+            | Some ((_ :: _) as chain) -> (
+                match List.rev chain with
+                | last :: _
+                  when not
+                         (Transform_expr.cbl77_single_data_declaration ctx
+                            last.name) ->
+                    Transform_expr.set_condition_parent_kind ctx chain
+                | _ -> Transform_expr.binding_kind_of ctx var_name)
+            | _ -> Transform_expr.binding_kind_of ctx var_name
+          in
+          Transform_expr.refuse_returned_kind ctx
+            ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+            var_name parent_kind;
+          let value_term =
+            if bool_val then
+              try mk_value (VInt (int_of_string true_val))
+              with Failure _ ->
+                mk_value (VByteString (Bytes.of_string true_val))
+            else
+              try
+                ignore (int_of_string true_val);
+                mk_value (VInt 0)
+              with Failure _ -> mk_value (VByteString (Bytes.of_string ""))
+          in
           let write_name =
-            match find_parent_chain [] ctx.working_storage_entries with
+            match parent_chain with
             | None -> var_name
             | Some chain -> (
                 match (chain, List.rev chain) with
@@ -7107,78 +7126,35 @@ and transform_perform_stmt ?site ctx pstmt =
   Transform_perform.transform_perform_stmt transform_stmts ?site ctx pstmt
 
 (** Transform MOVE CORRESPONDING src TO dest: move fields with matching names
-    between two group items. Looks up both records in WORKING-STORAGE and
-    LINKAGE entries, finds subordinate leaf fields with matching names, and
-    generates individual MOVE assignments for each match. *)
+    between two group items. Group lookup, leaf collection and pairing
+    all run through the ONE shared [Transform_expr.corr_*] pairing
+    (H2/H4) the proof collector shares: corresponding items share the
+    name AND the qualification path relative to the two groups (G3.2:
+    COBOL, and BASE2), and a nested group moves through its top
+    record's storage bindings (H4). *)
 and transform_move_corresponding ctx src_record dest_record =
-  (* Collect leaf fields from a data entry list (group subordinates)
-     as (name, relative path): the path runs outermost-first BELOW
-     the group (e.g. N under 05 A reads (N, [A]); a direct leaf has
-     the empty path. G3.2: corresponding items share the name AND the
-     qualification path relative to the two groups (COBOL, and BASE2)
-     — pairing by bare name alone copies G.A.N into H.B.N. *)
-  let rec collect_leaf_paths prefix entries =
-    List.concat_map (fun (entry : Cabol_common.Ast.data_entry Cabol_common.Ast.node) ->
-      match entry.node with
-      | Cabol_common.Ast.DataDescription desc ->
-          if desc.subordinates = [] then [(desc.name, prefix)]
-          else collect_leaf_paths (prefix @ [desc.name]) desc.subordinates
-      | Cabol_common.Ast.ConditionName _ -> []
-    ) entries
+  let not_found name =
+    Error.raise (UnsupportedPattern
+      (Printf.sprintf "MOVE CORRESPONDING: group '%s' not found" name))
   in
-  (* Find a group item's subordinates by name in a list of data entries *)
-  let rec find_group_entries name entries =
-    List.find_map (fun (entry : Cabol_common.Ast.data_entry Cabol_common.Ast.node) ->
-      match entry.node with
-      | Cabol_common.Ast.DataDescription desc ->
-          if String.uppercase_ascii desc.name = String.uppercase_ascii name then
-            Some desc.subordinates
-          else
-            find_group_entries name desc.subordinates
-      | Cabol_common.Ast.ConditionName _ -> None
-    ) entries
+  let src_group =
+    match Transform_expr.corr_find_group ctx src_record with
+    | Some g -> g
+    | None -> not_found src_record
   in
-  (* Search WS entries, then linkage records *)
-  let find_group name =
-    match find_group_entries name ctx.working_storage_entries with
-    | Some subs -> Some subs
-    | None ->
-        List.find_map (fun (_rec_name, _loc, entries) ->
-          find_group_entries name entries
-        ) ctx.linkage_records
-  in
-  let src_subs = match find_group src_record with
-    | Some subs -> subs
-    | None -> Error.raise (UnsupportedPattern
-        (Printf.sprintf "MOVE CORRESPONDING: group '%s' not found" src_record))
-  in
-  let dest_subs = match find_group dest_record with
-    | Some subs -> subs
-    | None -> Error.raise (UnsupportedPattern
-        (Printf.sprintf "MOVE CORRESPONDING: group '%s' not found" dest_record))
-  in
-  let src_fields = collect_leaf_paths [] src_subs in
-  let dest_fields = collect_leaf_paths [] dest_subs in
-  (* Find corresponding (name, path) pairs (case-insensitive): the
-     names match and the relative paths agree elementwise. *)
-  let same_path p1 p2 =
-    List.length p1 = List.length p2 && List.for_all2
-      (fun a b -> String.uppercase_ascii a = String.uppercase_ascii b)
-      p1 p2
+  let dst_group =
+    match Transform_expr.corr_find_group ctx dest_record with
+    | Some g -> g
+    | None -> not_found dest_record
   in
   let matching_fields =
-    List.filter_map (fun (src_name, src_path) ->
-      let upper = String.uppercase_ascii src_name in
-      match
-        List.find_opt
-          (fun (dest_name, dest_path) ->
-            String.uppercase_ascii dest_name = upper
-            && same_path src_path dest_path)
-          dest_fields
-      with
-      | Some (dest_name, _) -> Some (src_name, dest_name)
-      | None -> None
-    ) src_fields
+    Transform_expr.corr_match_pairs
+      (Transform_expr.corr_leaf_paths
+         (Transform_expr.corr_group_subs src_group))
+      (Transform_expr.corr_leaf_paths
+         (Transform_expr.corr_group_subs dst_group))
+    |> List.map (fun ((src_name, _), (dest_name, _)) ->
+        (src_name, dest_name))
   in
   (* With no matching fields the statement writes nothing (a no-op):
      neither rule fires — the lane-25 round-8 pin
@@ -7193,17 +7169,11 @@ and transform_move_corresponding ctx src_record dest_record =
        [dest record]). A WS destination group writes qualified WS
        bindings (never refused); an unknown group keeps the transform's
        own UnsupportedPattern above. *)
-    (match find_group_entries dest_record ctx.working_storage_entries with
-     | Some _ -> ()
-     | None ->
-         if
-           List.exists
-             (fun (_, _, entries) ->
-               find_group_entries dest_record entries <> None)
-             ctx.linkage_records
-         then
-           Transform_expr.refuse_linkage_write_at ctx ~target:0
-             ~written:dest_record ~linkage:dest_record);
+    (match dst_group with
+     | Transform_expr.Corr_ws _ -> ()
+     | Transform_expr.Corr_linkage _ ->
+         Transform_expr.refuse_linkage_write_at ctx ~target:0
+           ~written:dest_record ~linkage:dest_record);
     (* CBL-62: a corresponding pair whose source leaf is a table field
        under the source group — or whose destination leaf is one under
        the destination group — moves a table field without a subscript:
@@ -7235,14 +7205,22 @@ and transform_move_corresponding ctx src_record dest_record =
                       dest_name occurs_name count
                 | None -> ()))
       matching_fields;
+    let src_top = Transform_expr.corr_group_top src_group
+    and dst_top = Transform_expr.corr_group_top dst_group in
     let moves = List.map (fun (src_name, dest_name) ->
-      (* Read source via its qualified WS binding so we don't
-         accidentally pick up the destination's same-named field
-         (which would have shadowed the source under bare-name
-         resolution). Write to the destination's qualified binding
-         for the symmetrical reason. *)
-      let qsrc = Transform_perf.qualified_field_name src_record src_name in
-      let qdst = Transform_perf.qualified_field_name dest_record dest_name in
+      (* H4: read the source leaf through the top record's qualified
+         WS binding — the binding the rest of the lowering reads —
+         so we don't accidentally pick up the destination's
+         same-named field (which would have shadowed the source under
+         bare-name resolution), and never a subgroup-named binding
+         (A_q_N) the storage does not use. Write to the destination's
+         top binding for the symmetrical reason. *)
+      let qsrc =
+        Transform_expr.corr_storage_binding src_top src_record src_name
+      in
+      let qdst =
+        Transform_expr.corr_storage_binding dst_top dest_record dest_name
+      in
       TLet (qdst, mk_var qsrc, mk_value VUnit)
     ) matching_fields in
     Utils.CpsPatterns.sequence moves)

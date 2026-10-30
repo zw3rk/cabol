@@ -2990,46 +2990,62 @@ let check_cbl77_declarations ctx =
       in
       if List.length same < 2 then None
       else
-        let second = List.nth same 1 in
-        (* (a): twice inside one 01 record. *)
-        let in_record =
-          List.filter
-            (fun d ->
-              String.equal (cbl77_record_key d) (cbl77_record_key second))
-            same
-        in
-        if List.length in_record >= 2 then
-          let first_two =
-            [ List.nth in_record 0; List.nth in_record 1 ]
-          in
-          Some
-            ( (List.nth in_record 1).c77_loc,
-              Printf.sprintf "%s is declared twice in record %s (%s); rename one"
-                (List.nth in_record 1).c77_spelling
-                (cbl77_record_display (List.nth in_record 1))
-                (render_list first_two name) )
-        else
-          (* (b): a duplicated WS name is an alias or group-leaf. *)
-          let redefs =
-            List.filter (fun d -> d.c77_alias || d.c77_group_leaf) same
-          in
-          (match redefs with
+        (* (a): H1 — the same-record rule, checked inside EVERY 01/77
+           record independently: the first declaration of [name] with
+           a same-record predecessor is that record's second
+           declaration, regardless of declarations of the same name
+           in other records (the global second declaration's record
+           alone is not enough: G.N, H.N, J.A.N, J.B.N must refuse
+           at J.B.N). *)
+        let rec second_in_record seen = function
           | [] -> None
-          | _ ->
-              if second.c77_alias || second.c77_group_leaf then
-                let others = List.filter (fun d -> d != second) same in
-                Some
-                  ( second.c77_loc,
-                    Printf.sprintf "%s is a %s item and is also declared as %s; rename one"
-                      second.c77_spelling (redef_kind second)
-                      (render_paren others name) )
-              else
-                Some
-                  ( second.c77_loc,
-                    Printf.sprintf "%s is also declared as a %s item (%s); rename one"
-                      second.c77_spelling
-                      (redef_kind (List.hd redefs))
-                      (render_list redefs name) ))
+          | d :: rest ->
+              if
+                List.exists
+                  (fun p ->
+                    String.equal (cbl77_record_key p) (cbl77_record_key d))
+                  seen
+              then Some d
+              else second_in_record (d :: seen) rest
+        in
+        (match second_in_record [] same with
+        | Some d ->
+            let in_record =
+              List.filter
+                (fun d' ->
+                  String.equal (cbl77_record_key d') (cbl77_record_key d))
+                same
+            in
+            let first_two = [ List.nth in_record 0; List.nth in_record 1 ] in
+            Some
+              ( d.c77_loc,
+                Printf.sprintf "%s is declared twice in record %s (%s); rename one"
+                  d.c77_spelling
+                  (cbl77_record_display d)
+                  (render_list first_two name) )
+        | None ->
+            let second = List.nth same 1 in
+            (* (b): a duplicated WS name is an alias or group-leaf. *)
+            let redefs =
+              List.filter (fun d -> d.c77_alias || d.c77_group_leaf) same
+            in
+            (match redefs with
+            | [] -> None
+            | _ ->
+                if second.c77_alias || second.c77_group_leaf then
+                  let others = List.filter (fun d -> d != second) same in
+                  Some
+                    ( second.c77_loc,
+                      Printf.sprintf "%s is a %s item and is also declared as %s; rename one"
+                        second.c77_spelling (redef_kind second)
+                        (render_paren others name) )
+                else
+                  Some
+                    ( second.c77_loc,
+                      Printf.sprintf "%s is also declared as a %s item (%s); rename one"
+                        second.c77_spelling
+                        (redef_kind (List.hd redefs))
+                        (render_list redefs name) )))
     in
     let earlier (l1, _) (l2, _) =
       l1.Cabol_common.Ast.line_start < l2.Cabol_common.Ast.line_start
@@ -3999,11 +4015,12 @@ let check_cbl76_numeric_values ~cbl57_active data_div =
       containing '9' to integer); PIC-less and undeclared names bind
       raw Data. Mirrored exactly ([lane37_match_bind_proof]).
     - [MOVE CORRESPONDING] leaves (transform.ml
-      [transform_move_corresponding ~6475]): per-leaf verbatim
+      [transform_move_corresponding]): per-leaf verbatim
       rebinds — the destination leaf proves the source leaf's
-      kind. The leaf walk mirrors the lowering's
-      [collect_leaf_names] exactly (an 88-carrying item contributes
-      no leaf there either).
+      kind. The leaf walk IS the lowering's walk (the shared
+      [corr_leaf_paths]/[corr_match_pairs] pairing: an 88-carrying
+      item contributes no leaf there either, and an unmoved pair
+      records no write).
     - text literals ([OpLiteral]; [Bytes]) and [STRING INTO]
       targets (transform.ml [~3241]: byte strings) prove [Bytes].
     - [TRUE]/[FALSE] literals and the allow-listed Bool builtins
@@ -4649,49 +4666,130 @@ type lane37_write =
   | W_always of [ `Int | `Bytes | `Bool | `List ]
   | W_never
 
-(** Elementary leaf names of a WS or LINKAGE record, for MOVE
-    CORRESPONDING writes. Mirrors the lowering's
-    [Transform.transform_move_corresponding]/[collect_leaf_names]
-    exactly — including its 88 behavior (an 88-carrying item
-    contributes no leaf there, so no write is recorded either);
-    the lowering is the contract here. *)
-let lane37_corr_leaves ctx rec_name =
-  let want = String.uppercase_ascii rec_name in
-  let rec find_top entries =
+(** H2: ONE shared MOVE CORRESPONDING group lookup + leaf pairing
+    for the lowering ([Transform.transform_move_corresponding]), the
+    proof collector ([lane37_writes_of_stmt]'s MoveCorresponding arm)
+    and every other CORRESPONDING consumer — so a pair the lowering
+    does not move never touches a proof (H2), and a pair it moves
+    reads and writes the storage bindings the rest of the lowering
+    uses (H4).
+
+    A group resolves exactly as the lowering resolves it: the first
+    pre-order hit in WORKING-STORAGE (carrying its top 01/77 record:
+    the storage the lowering binds), else the first pre-order hit in
+    LINKAGE (no storage bindings there: the historical
+    group-qualified names stay). [None] when no group of that name
+    exists (the lowering raises its own group-not-found diagnostic;
+    the collector records nothing).
+
+    Leaves are (name, relative path) pairs, the path running
+    outermost-first BELOW the group (G3.2: corresponding items share
+    the name AND the qualification path relative to the two groups —
+    pairing by bare name alone copies G.A.N into H.B.N). An
+    88-carrying item contributes no leaf, exactly like the lowering.
+    [corr_match_pairs] runs in source-leaf order with the first
+    matching destination leaf (the lowering's order). *)
+type corr_group =
+  | Corr_ws of string * data_entry node list
+  | Corr_linkage of data_entry node list
+
+let corr_find_group ctx name =
+  let want = String.uppercase_ascii name in
+  let rec find_subs entries =
     List.find_map
       (fun entry ->
         match entry.node with
         | DataDescription d when String.uppercase_ascii d.name = want ->
-            Some d
-        | DataDescription d -> (
-            match find_top d.subordinates with
-            | Some _ as found -> found
-            | None -> None)
+            Some d.subordinates
+        | DataDescription d -> find_subs d.subordinates
         | ConditionName _ -> None)
       entries
   in
-  let top =
-    match find_top ctx.working_storage_entries with
-    | Some _ as found -> found
-    | None ->
-        List.find_map
-          (fun (_, _, entries) -> find_top entries)
-          ctx.linkage_records
+  let rec find_ws_top = function
+    | [] -> None
+    | entry :: rest -> (
+        match entry.node with
+        | DataDescription d when String.uppercase_ascii d.name = want ->
+            Some (d.name, d.subordinates)
+        | DataDescription d -> (
+            match find_subs d.subordinates with
+            | Some subs -> Some (d.name, subs)
+            | None -> find_ws_top rest)
+        | ConditionName _ -> find_ws_top rest)
   in
-  match top with
-  | None -> []
-  | Some d ->
-      let rec leaves acc desc =
-        if desc.subordinates = [] then desc.name :: acc
-        else
-          List.fold_left
-            (fun acc entry ->
-              match entry.node with
-              | DataDescription s -> leaves acc s
-              | ConditionName _ -> acc)
-            acc desc.subordinates
-      in
-      leaves [] d
+  (match find_ws_top ctx.working_storage_entries with
+  | Some (top, subs) -> Some (Corr_ws (top, subs))
+  | None -> (
+      match
+        List.find_map
+          (fun (_, _, entries) -> find_subs entries)
+          ctx.linkage_records
+      with
+      | Some subs -> Some (Corr_linkage subs)
+      | None -> None))
+
+(** The subordinates under a CORRESPONDING group. *)
+let corr_group_subs = function
+  | Corr_ws (_, subs) | Corr_linkage subs -> subs
+
+(** The top 01/77 WS record containing a CORRESPONDING group ([None]
+    for LINKAGE groups: no storage bindings there). H4: a nested
+    group (e.g. A under 01 G) moves through its top record's
+    qualified bindings (G_q_N) — the bindings the rest of the
+    lowering reads and writes — never subgroup-named ones (A_q_N). *)
+let corr_group_top = function
+  | Corr_ws (top, _) -> Some top
+  | Corr_linkage _ -> None
+
+(** Collect (leaf name, relative path) pairs below CORRESPONDING
+    group subordinates — the path runs outermost-first below the
+    group (a direct leaf carries the empty path). *)
+let corr_leaf_paths subs =
+  let rec go prefix entries =
+    List.concat_map
+      (fun entry ->
+        match entry.node with
+        | DataDescription desc ->
+            if desc.subordinates = [] then [ (desc.name, prefix) ]
+            else go (prefix @ [ desc.name ]) desc.subordinates
+        | ConditionName _ -> [])
+      entries
+  in
+  go [] subs
+
+(** Pair source and destination CORRESPONDING leaves by name AND
+    relative path (case-insensitive): the names match and the paths
+    agree elementwise. *)
+let corr_match_pairs src_leaves dst_leaves =
+  let same_path p1 p2 =
+    List.length p1 = List.length p2
+    && List.for_all2
+         (fun a b -> String.uppercase_ascii a = String.uppercase_ascii b)
+         p1 p2
+  in
+  List.filter_map
+    (fun (src_name, src_path) ->
+      let upper = String.uppercase_ascii src_name in
+      match
+        List.find_opt
+          (fun (dest_name, dest_path) ->
+            String.uppercase_ascii dest_name = upper
+            && same_path src_path dest_path)
+          dst_leaves
+      with
+      | Some (dest_name, dest_path) ->
+          Some ((src_name, src_path), (dest_name, dest_path))
+      | None -> None)
+    src_leaves
+
+(** H4: the storage binding a CORRESPONDING leaf moves through: the
+    top record's qualified binding for WS groups (the binding the
+    rest of the lowering reads and writes); the historical
+    group-qualified name otherwise (LINKAGE: unchanged). *)
+let corr_storage_binding top_opt group_name leaf_name =
+  match top_opt with
+  | Some top -> Transform_perf.qualified_field_name top leaf_name
+  | None -> Transform_perf.qualified_field_name group_name leaf_name
 
 (** The WS description owning the 88 condition name [cn_name]
     (first pre-order hit, like the lowering's WS-first
@@ -4944,26 +5042,36 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
       at_here (lane37_dest_keys ctx dest) (W_copy src.node)
         (lane37_dest_spelling dest)
   | MoveCorresponding (src_rec, dst_rec, _) ->
-      (* Mirror the lowering's per-leaf moves exactly (see
-         [Transform.transform_move_corresponding]): the source leaf
-         is read through its QUALIFIED binding (never the bare
-         winner — a same-named destination field would shadow it),
-         and the destination leaf is written through its qualified
-         binding. *)
-      let src_leaves = lane37_corr_leaves ctx src_rec in
-      let dst_leaves = lane37_corr_leaves ctx dst_rec in
-      List.concat_map
-        (fun dname ->
-          match
-            List.find_opt (fun sname -> same_ident sname dname) src_leaves
-          with
-          | Some sname ->
+      (* H2/H4: the shared pairing — exactly the pairs the lowering
+         moves (name AND relative path, in source-leaf order), read
+         and written through the top-record bindings the lowering
+         uses (never the bare winner — a same-named destination field
+         would shadow it). A pair that is not moved touches no proof.
+         Top-qualified spellings resolve uniquely within the record
+         (G1), so the keys name the moved storage either way. *)
+      (match (corr_find_group ctx src_rec, corr_find_group ctx dst_rec) with
+      | Some src_g, Some dst_g ->
+          let src_top = corr_group_top src_g
+          and dst_top = corr_group_top dst_g in
+          let src_qual rec_name top = match top with
+            | Some t -> t
+            | None -> rec_name
+          in
+          let pairs =
+            corr_match_pairs
+              (corr_leaf_paths (corr_group_subs src_g))
+              (corr_leaf_paths (corr_group_subs dst_g))
+          in
+          List.concat_map
+            (fun ((sname, _), (dname, _)) ->
               at_here
-                (lane37_dest_keys ctx (OpQualified (dname, dst_rec)))
-                (W_copy (OpQualified (sname, src_rec)))
-                (Some dname)
-          | None -> [])
-        dst_leaves
+                (lane37_dest_keys ctx
+                   (OpQualified (dname, src_qual dst_rec dst_top)))
+                (W_copy
+                   (OpQualified (sname, src_qual src_rec src_top)))
+                (Some dname))
+            pairs
+      | _ -> [])
   | AddStmt { dest; on_size_error; not_on_size_error; _ }
   | SubtractStmt { dest; on_size_error; not_on_size_error; _ } ->
       at_here (lane37_dest_keys ctx dest) (W_always `Int)
@@ -6779,10 +6887,9 @@ let check_cbl67_comparison ctx left right =
     check sits after the parent's own CBL-62 refusal, keeping the
     binding precedence. No-op when CBL-57 is inactive (non-Cardano
     target). *)
-let check_cbl67_condition_name ctx ~loc parent cond_name cond_value
-    value_kind =
+let check_cbl67_condition_name ctx ~loc parent parent_info cond_name
+    cond_value value_kind =
   if ctx.cbl57_active then (
-    let parent_info = operand_check_info ctx (OpIdentifier parent) in
     match (parent_info.kind, value_kind) with
     | (KBytes, KInt) | (KInt, KBytes) ->
         let num_or_alpha k =
@@ -10184,6 +10291,85 @@ and find_ws_88_parent_chain ctx cond_name =
       in
       scan [] ctx.working_storage_entries
 
+(** H3: the check info for the 88's OWN WS parent chain — the
+    declaration the C2 read ([checked_term_own_parent]) uses —
+    mirroring [operand_runtime_kind]'s [D_ws_qual] arm
+    (proof-sensitive storage kind, same key the read looks up) with
+    the chain's own picture. A bare-name lookup would classify
+    another declaration's parent (last-match wins a bare read: [IF
+    READY] over G.N PIC 9 with an H.N PIC X twin misfires CBL-67
+    citing H.N). *)
+and own_parent_check_info ctx (chain : data_description list) =
+  let kind =
+    if
+      match ws_chain_last chain with
+      | Some last ->
+          is_cbl62_exempt ctx last.name
+          && List.length chain > 1
+          && lane37_exempt_chain_anywhere chain
+      | None -> false
+    then `Unknown
+    else
+      match nearest_occurs_desc chain with
+      | Some _ -> (
+          match lane37_table_storage_kind ctx chain with
+          | Some k -> k
+          | None -> `Unknown)
+      | None -> (
+          match ws_chain_last chain with
+          | Some last -> lane37_kind_of_ws_desc ctx None last
+          | None -> `Unknown)
+  in
+  let check_kind =
+    match kind with
+    | `Int -> KInt
+    | `Bytes -> KBytes
+    | `Bool -> KBool
+    | `List -> KList
+    | `Utxo -> KUtxo
+    | `Unknown -> KUnknown
+  in
+  let pic =
+    match ws_chain_last chain with
+    | Some last -> last.picture
+    | None -> None
+  in
+  { kind = check_kind; pic }
+
+(** H3: the 88's OWN WS parent chain for the condition-name checks
+    below — [Some] exactly when the C2 read
+    ([checked_term_own_parent]) binds the top qualified storage
+    binding (a multiply-declared parent observed through its own
+    storage). [None] everywhere the historical bare-name lookup
+    stays: singly-declared parents (byte-identical), the
+    pattern-shadow and override-holding arms (the read observes the
+    binder/holding, exactly what the bare lookup classifies), the
+    top-level-parent fallback (the read falls back to the bare
+    read), and LINKAGE/undeclared parents. *)
+and own_parent_storage_chain ctx cond_name =
+  match find_ws_88_parent_chain ctx cond_name with
+  | None -> None
+  | Some chain -> (
+      match (chain, List.rev chain) with
+      | _top :: _, last :: _ ->
+          let parent_spelling = last.name in
+          if cbl77_single_data_declaration ctx parent_spelling then None
+          else if pattern_reads_scalar_shadow ctx parent_spelling then None
+          else
+            (match override_holding_of ctx parent_spelling with
+            | H_ws_item holding
+              when List.length holding = List.length chain
+                   && List.for_all2
+                        (fun
+                          (a : data_description)
+                          (b : data_description)
+                        -> same_ident a.name b.name)
+                        holding chain ->
+                None
+            | _ ->
+                if List.length chain = 1 then None else Some chain)
+      | _ -> None)
+
 and set_condition_write_name ctx id =
   (* G3.3: the TLet name a [SetCondition id] write targets — the name
      the loop accumulator must thread (not the bare parent name): a
@@ -10209,6 +10395,22 @@ and set_condition_write_name ctx id =
           if cbl77_single_data_declaration ctx last.name then var_name
           else Transform_perf.qualified_field_name top.name last.name
       | _ -> var_name)
+
+(** H3: the CBL-62 kind of the 88's OWN WS parent chain (by identity)
+    — the twin of [binding_kind_of]'s [R_ws] arm for an explicitly
+    supplied chain, so [Transform]'s [SetCondition] write check
+    refuses from the declaration the write targets, never a
+    bare-name lookup that would classify another declaration's
+    parent. *)
+and set_condition_parent_kind ctx (chain : data_description list) =
+  match List.rev chain with
+  | last :: _ ->
+      let kind =
+        if is_pattern_bound ctx last.name then K_element
+        else kind_of_mark (classify_chain chain)
+      in
+      filter_cbl62_kind ctx last.name kind
+  | [] -> K_unknown
 
 (** Historical 88-level condition-name lowering for [CondIdentifier],
     moved verbatim out of the [CondIdentifier] arm when the
@@ -10345,11 +10547,45 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
             mismatch: Expected integer constant". Wrap with PUnIData
             for integer conditions, PUnBData for bytestring
             conditions. The wrap is a no-op for WS variables. *)
+         (* H3: the 88's OWN WS parent chain (by identity — the same
+            declaration the C2 read above uses) for a bare
+            condition-name reference. Every check and dispatch below
+            on the condition name uses this declaration — never a
+            bare-name lookup that would classify another
+            declaration's parent. [None] keeps the historical
+            merge-key lookup byte-identically (singly-declared,
+            LINKAGE and undeclared parents; qualified references
+            name their variable explicitly). *)
+         let own_chain =
+           if var_name = "" then own_parent_storage_chain ctx cond_name
+           else None
+         in
          let var_is_linkage =
-           Field_resolver.find_field_hierarchical
-             ctx.linkage_records ctx.linkage_param_names var_for_conditions
-           <> None
-           && not (is_value_override ctx var_for_conditions)
+           match own_chain with
+           | Some _ -> false
+           | None ->
+               Field_resolver.find_field_hierarchical
+                 ctx.linkage_records ctx.linkage_param_names
+                 var_for_conditions
+               <> None
+               && not (is_value_override ctx var_for_conditions)
+         in
+         (* H3: classify the 88's own parent (above) — a bare
+            [OpIdentifier] lookup would classify the last-match twin
+            instead ([IF READY] over G.N PIC 9 with an H.N PIC X twin
+            misfires CBL-67 citing H.N). *)
+         let parent_spelling, parent_info =
+           match own_chain with
+           | Some chain -> (
+               match List.rev chain with
+               | last :: _ -> (last.name, own_parent_check_info ctx chain)
+               | [] ->
+                   ( var_for_conditions,
+                     operand_check_info ctx
+                       (OpIdentifier var_for_conditions) ))
+           | None ->
+               ( var_for_conditions,
+                 operand_check_info ctx (OpIdentifier var_for_conditions) )
          in
          (* The comparison kind routes through the one seam
             ([operand_check_kind]): the 88 VALUE's lowered constant
@@ -10378,8 +10614,8 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
                | Some l -> l
                | None -> dummy_loc)
          in
-         check_cbl67_condition_name ctx ~loc:at var_for_conditions cond_name
-           cond_value value_kind;
+         check_cbl67_condition_name ctx ~loc:at parent_spelling parent_info
+           cond_name cond_value value_kind;
          let value_is_bytestring = value_kind = KBytes in
          let k = fresh_cont "cond_check" in
          let cc_result = fresh_var "cond_check_result" in

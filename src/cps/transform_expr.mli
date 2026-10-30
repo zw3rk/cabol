@@ -132,6 +132,33 @@ val refuse_linkage_write_at :
   Transform_context.context ->
   target:int -> written:string -> linkage:string -> unit
 
+(** H2/H4: ONE shared MOVE CORRESPONDING group lookup + leaf pairing
+    for the lowering, the proof collector and every other
+    CORRESPONDING consumer. *)
+type corr_group =
+  | Corr_ws of string * Cabol_common.Ast.data_entry Cabol_common.Ast.node list
+  | Corr_linkage of Cabol_common.Ast.data_entry Cabol_common.Ast.node list
+
+val corr_find_group :
+  Transform_context.context -> string -> corr_group option
+
+val corr_group_subs :
+  corr_group -> Cabol_common.Ast.data_entry Cabol_common.Ast.node list
+
+val corr_group_top : corr_group -> string option
+
+val corr_leaf_paths :
+  Cabol_common.Ast.data_entry Cabol_common.Ast.node list ->
+  (string * string list) list
+
+val corr_match_pairs :
+  (string * string list) list ->
+  (string * string list) list ->
+  ((string * string list) * (string * string list)) list
+
+val corr_storage_binding :
+  string option -> string -> string -> string
+
 (** CBL-61 (user decision 2026-10-25): refuse a data name declared in
     both WORKING-STORAGE and LINKAGE, reported at the later
     declaration and naming both. Runs on declarations, before
@@ -461,6 +488,14 @@ type table_mark = string * int option
     classifies them again. *)
 val binding_kind_of :
   Transform_context.context -> string -> Transform_context.binding_kind
+
+(** H3: the CBL-62 kind of the 88's OWN WS parent chain (by identity)
+    — the twin of [binding_kind_of]'s [R_ws] arm for an explicitly
+    supplied chain. *)
+val set_condition_parent_kind :
+  Transform_context.context ->
+  Cabol_common.Ast.data_description list ->
+  Transform_context.binding_kind
 
 (** The kind of a LINKAGE resolution — the same resolution the read
     uses (exploded roots classify as tables). *)
