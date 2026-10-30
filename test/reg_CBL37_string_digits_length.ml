@@ -2070,12 +2070,10 @@ let test_cbl76_midnight_width_kept _ =
            (Cabol_cps.Transform_error.to_string err))
 
 (* Round 6 F2 (reviewer probes F2-shadow-string/unstring/delimiter,
-   controller decision 3): the qualified read sees the winning
-   GRP_q_N binding — the nested PIC X "A,B", not the direct
-   subordinate's PIC 9 — so every use keeps base behavior (byte-
-   identical UPLC at -O1): STRING "A,B" plus padding, UNSTRING "A",
-   delimiter "X". The round-5 head exited 6 / refused CBL-72 /
-   CBL-70 here. *)
+   controller decision 3; superseded by user decision 2026-10-30b):
+   N is declared twice inside the single 01 GRP record, so the G1(a)
+   declaration pre-pass refuses the program at the second
+   declaration before any STRING/UNSTRING use. *)
 let f2_ws =
   "       01 GRP.\n"
   ^ "          05 N PIC 9(3) VALUE 42.\n"
@@ -2083,11 +2081,9 @@ let f2_ws =
   ^ "             10 N PIC X(3) VALUE \"A,B\".\n"
   ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n"
 
-(* Lane 39 (user decision 2026-10-30): N OF GRP matches two
-   declarations (N directly under GRP and N under MID), so the
-   qualified read is refused with CBL-77 instead of resolving to the
-   last-in-preorder MID.N. The F2 shadow resolution the old
-   expectation pinned no longer applies to an ambiguous name. *)
+(* Round 6 G1(a) (user decision 2026-10-30b): N is declared twice
+   inside 01 GRP (N OF GRP and N OF MID), so the declaration
+   pre-pass refuses at the second declaration's name. *)
 let test_f2_shadow_string _ =
   let source =
     prog ~id:"LANE37" ~ws:f2_ws ~linkage:no_linkage
@@ -2095,13 +2091,14 @@ let test_f2_shadow_string _ =
            GOBACK RETURNING OUT.
 |}
   in
-  assert_lane37_refused ~needle:"f2-shadow-string" ~keyword:"N OF GRP"
-    ~code:"CBL-77"
-    ~message:"N OF GRP is ambiguous (N OF GRP, N OF MID); qualify it"
+  assert_lane37_refused ~needle:"f2-shadow-string"
+    ~keyword:"N PIC X(3) VALUE \"A,B\"" ~code:"CBL-77"
+    ~message:
+      "N is declared twice in record GRP (N OF GRP, N OF MID); rename one"
     source
 
-(* Lane 39: same qualified-still-ambiguous refusal at the UNSTRING
-   source position. *)
+(* Round 6 G1(a): same declaration refusal at the UNSTRING program
+   (the use never lowers). *)
 let test_f2_shadow_unstring _ =
   let source =
     prog ~id:"LANE37" ~ws:f2_ws ~linkage:no_linkage
@@ -2110,13 +2107,14 @@ let test_f2_shadow_unstring _ =
            GOBACK RETURNING OUT.
 |}
   in
-  assert_lane37_refused ~needle:"f2-shadow-unstring" ~keyword:"N OF GRP"
-    ~code:"CBL-77"
-    ~message:"N OF GRP is ambiguous (N OF GRP, N OF MID); qualify it"
+  assert_lane37_refused ~needle:"f2-shadow-unstring"
+    ~keyword:"N PIC X(3) VALUE \"A,B\"" ~code:"CBL-77"
+    ~message:
+      "N is declared twice in record GRP (N OF GRP, N OF MID); rename one"
     source
 
-(* Lane 39: same qualified-still-ambiguous refusal at the STRING
-   delimiter position. *)
+(* Round 6 G1(a): same declaration refusal at the STRING
+   delimiter program (the use never lowers). *)
 let test_f2_shadow_delimiter _ =
   let source =
     prog ~id:"LANE37" ~ws:f2_ws ~linkage:no_linkage
@@ -2124,41 +2122,55 @@ let test_f2_shadow_delimiter _ =
            GOBACK RETURNING OUT.
 |}
   in
-  assert_lane37_refused ~needle:"f2-shadow-delimiter" ~keyword:"N OF GRP"
-    ~code:"CBL-77"
-    ~message:"N OF GRP is ambiguous (N OF GRP, N OF MID); qualify it"
+  assert_lane37_refused ~needle:"f2-shadow-delimiter"
+    ~keyword:"N PIC X(3) VALUE \"A,B\"" ~code:"CBL-77"
+    ~message:
+      "N is declared twice in record GRP (N OF GRP, N OF MID); rename one"
     source
 
-(* E5 (lane 39 round 5, reviewer r2 nonblocking): qualified twins — N OF
-   MID is unique (only MID.N has ancestor MID), so it keeps the old
-   "A,B", "A", "X" results that N OF GRP pinned before CBL-77. *)
+(* Round 6 G1(a) (user decision 2026-10-30b): the twin programs
+   carry the same doubly-declared WS block, so they are refused at
+   the second declaration like the shadow programs; the old twin
+   values no longer apply. *)
 let test_f2_twin_string _ =
-  check_value_both ~label:"f2-twin-string" ~ws:f2_ws ~linkage:no_linkage
-    ~stmts:
+  let source =
+    prog ~id:"LANE37" ~ws:f2_ws ~linkage:no_linkage
       {|           STRING N OF MID DELIMITED BY SIZE INTO OUT END-STRING.
            GOBACK RETURNING OUT.
 |}
-    ~arg:unused_datum_arg
-    ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+  in
+  assert_lane37_refused ~needle:"f2-twin-string"
+    ~keyword:"N PIC X(3) VALUE \"A,B\"" ~code:"CBL-77"
+    ~message:
+      "N is declared twice in record GRP (N OF GRP, N OF MID); rename one"
+    source
 
 let test_f2_twin_unstring _ =
-  check_value_both ~label:"f2-twin-unstring" ~ws:f2_ws ~linkage:no_linkage
-    ~stmts:
+  let source =
+    prog ~id:"LANE37" ~ws:f2_ws ~linkage:no_linkage
       {|           UNSTRING N OF MID DELIMITED BY "," INTO OUT
            END-UNSTRING.
            GOBACK RETURNING OUT.
 |}
-    ~arg:unused_datum_arg ~expect:"(con bytestring #41)"
+  in
+  assert_lane37_refused ~needle:"f2-twin-unstring"
+    ~keyword:"N PIC X(3) VALUE \"A,B\"" ~code:"CBL-77"
+    ~message:
+      "N is declared twice in record GRP (N OF GRP, N OF MID); rename one"
+    source
 
 let test_f2_twin_delimiter _ =
-  check_value_both ~label:"f2-twin-delimiter" ~ws:f2_ws
-    ~linkage:no_linkage
-    ~stmts:
+  let source =
+    prog ~id:"LANE37" ~ws:f2_ws ~linkage:no_linkage
       {|           STRING "XA,BY" DELIMITED BY N OF MID INTO OUT END-STRING.
            GOBACK RETURNING OUT.
 |}
-    ~arg:unused_datum_arg
-    ~expect:"(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+  in
+  assert_lane37_refused ~needle:"f2-twin-delimiter"
+    ~keyword:"N PIC X(3) VALUE \"A,B\"" ~code:"CBL-77"
+    ~message:
+      "N is declared twice in record GRP (N OF GRP, N OF MID); rename one"
+    source
 
 (* Round 6 F3 (reviewer probes F3-loop-string/length, controller
    decision 4): a PERFORM VARYING/UNTIL accumulator carries the
