@@ -1400,9 +1400,11 @@ let test_group_redefines_scalar _ =
       ~linkage:linkage_unused
       ~body:[ "IF X IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
   in
+  (* User decision 2026-10-30b: G1(b) refuses the duplicate WS
+     name at the declaration (was: bare-X reference refusal). *)
   match refuse_source ~label:"cbl62-groupredef" ~source with
   | Transform_error.AmbiguousName
-      (_, "X is ambiguous (X OF REC, X OF G); qualify it") ->
+      (_, "X is also declared as a group-REDEFINES item (X OF REC); rename one") ->
       ()
   | err ->
       assert_failure
