@@ -1490,6 +1490,16 @@ let check_cbl77_qualified ctx ?loc op field records ref_spelling =
     the whole-table candidacy). *)
 let rec check_cbl77_operand ctx ?loc op =
   if ctx.cbl57_active then
+    (* Lane 39: an operand without an explicit location carries its
+       own recorded span (array bases and function-call arguments
+       have no per-name span entries — the span belongs to the whole
+       operand). Fall back to it so nested references locate at
+       their own operand rather than the dummy span. *)
+    let loc =
+      match loc with
+      | Some _ -> loc
+      | None -> resolve_operand_loc ctx op
+    in
     match op with
     | OpIdentifier id -> check_cbl77_bare ctx ?loc id
     | OpQualified (field, record) as op ->
