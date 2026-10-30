@@ -622,6 +622,26 @@ let row_f2_shadow_usrc =
     stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #41";
     head = Cbl ("CBL-77", 16, 20, "N OF GRP is ambiguous (N OF GRP, N OF MID); qualify it")}
+(* E5 (lane 39 round 5, reviewer r2 nonblocking): qualified twins — N OF
+   MID is unique, keeping the old "A,B", "A", "X" results. *)
+let row_f2_twin_sdel =
+  { name = "f2-twin-sdel";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING \"XA,BY\" DELIMITED BY N OF MID INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"}
+let row_f2_twin_ssrc =
+  { name = "f2-twin-ssrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           STRING N OF MID DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"}
+let row_f2_twin_usrc =
+  { name = "f2-twin-usrc";
+    ws = "       01 GRP.\n          05 N PIC 9(3) VALUE 42.\n          05 MID.\n             10 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
+    stmts = "           UNSTRING N OF MID DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
+    base = BaseValue "bytestring #41";
+    head = Value "(con bytestring #41)"}
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_f3_funparam_budget0 =
   { name = "f3-funparam-budget0";
@@ -2668,6 +2688,9 @@ let rows = [
   row_f2_shadow_sdel;
   row_f2_shadow_ssrc;
   row_f2_shadow_usrc;
+  row_f2_twin_sdel;
+  row_f2_twin_ssrc;
+  row_f2_twin_usrc;
   row_f3_funparam_budget0;
   row_f3_funparam_ssrc;
   row_f3_loop_len;

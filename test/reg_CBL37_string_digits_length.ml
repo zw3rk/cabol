@@ -2129,6 +2129,37 @@ let test_f2_shadow_delimiter _ =
     ~message:"N OF GRP is ambiguous (N OF GRP, N OF MID); qualify it"
     source
 
+(* E5 (lane 39 round 5, reviewer r2 nonblocking): qualified twins — N OF
+   MID is unique (only MID.N has ancestor MID), so it keeps the old
+   "A,B", "A", "X" results that N OF GRP pinned before CBL-77. *)
+let test_f2_twin_string _ =
+  check_value_both ~label:"f2-twin-string" ~ws:f2_ws ~linkage:no_linkage
+    ~stmts:
+      {|           STRING N OF MID DELIMITED BY SIZE INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
+let test_f2_twin_unstring _ =
+  check_value_both ~label:"f2-twin-unstring" ~ws:f2_ws ~linkage:no_linkage
+    ~stmts:
+      {|           UNSTRING N OF MID DELIMITED BY "," INTO OUT
+           END-UNSTRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg ~expect:"(con bytestring #41)"
+
+let test_f2_twin_delimiter _ =
+  check_value_both ~label:"f2-twin-delimiter" ~ws:f2_ws
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING "XA,BY" DELIMITED BY N OF MID INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+|}
+    ~arg:unused_datum_arg
+    ~expect:"(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
 (* Round 6 F3 (reviewer probes F3-loop-string/length, controller
    decision 4): a PERFORM VARYING/UNTIL accumulator carries the
    item's value, so reads classify as the item's own declaration —
@@ -2532,6 +2563,9 @@ let suite =
          "f2-shadow-string" >:: test_f2_shadow_string;
          "f2-shadow-unstring" >:: test_f2_shadow_unstring;
          "f2-shadow-delimiter" >:: test_f2_shadow_delimiter;
+         "f2-twin-string" >:: test_f2_twin_string;
+         "f2-twin-unstring" >:: test_f2_twin_unstring;
+         "f2-twin-delimiter" >:: test_f2_twin_delimiter;
          "f3-loop-string" >:: test_f3_loop_string;
          "f3-loop-length" >:: test_f3_loop_length;
          "f3-picx-acc-length" >:: test_f3_picx_acc_length;
