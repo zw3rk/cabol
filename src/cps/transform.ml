@@ -2175,21 +2175,51 @@ and transform_stmt_body ctx stmt =
           desc.subordinates
       in
       let src_raw_data_desc =
-        let src_name =
-          match src.node with
-          | OpIdentifier src_id -> Some src_id
-          | OpQualified (field, _) -> Some field
-          | OpQualifiedMulti (field, _) -> Some field
+        (* Lane 40 P4: group-vs-scalar comes from the referenced
+           declaration through the shared resolution — a qualified
+           source (N OF H) decides by its own declaration, never the
+           first same-named one. Bare sources keep the historical
+           bare-name lookup verbatim (an ambiguous bare name never
+           reaches lowering: the reference pre-pass refuses it). *)
+        let referenced_desc op =
+          match Transform_expr.resolve_operand_decl ctx op with
+          | Transform_expr.D_linkage_qual result ->
+              Transform_expr.lane37_linkage_leaf_of_decl ctx op
+                (Transform_expr.D_linkage_qual result)
+          | Transform_expr.D_ws_qual chain -> (
+              match List.rev chain with
+              | last :: _ -> Some last
+              | [] -> None)
+          | Transform_expr.D_bare _
+          | Transform_expr.D_fault_field_not_found _
+          | Transform_expr.D_fault_unresolved _ ->
+              None
+        in
+        let bare_desc name =
+          match
+            Transform_expr.find_datum_description ctx.linkage_records
+              name
+          with
+          | Some desc
+            when desc.usage = Some Data || has_data_children desc ->
+              Some desc
           | _ -> None
         in
-        match src_name with
-        | None -> None
-        | Some name -> (
-            match Transform_expr.find_datum_description ctx.linkage_records name with
-            | Some desc
-              when desc.usage = Some Data || has_data_children desc ->
-                Some desc
-            | _ -> None)
+        let desc_of = function
+          | OpIdentifier src_id -> bare_desc src_id
+          | OpQualified (field, _) | OpQualifiedMulti (field, _) -> (
+              match referenced_desc src.node with
+              | Some desc ->
+                  (* Owned by the resolution: the referenced
+                     declaration decides alone — a scalar there must
+                     never fall back to another declaration's shape. *)
+                  if desc.usage = Some Data || has_data_children desc
+                  then Some desc
+                  else None
+              | None -> bare_desc field)
+          | _ -> None
+        in
+        desc_of src.node
       in
       let bind_src id =
         match src_raw_data_desc with
