@@ -372,7 +372,7 @@ let parent_of_condition condition_values id =
     SET <88> TO TRUE, which mutates the 88 parent). Only considers
     direct statements — mutations inside called paragraphs are
     invisible to the loop's scope. *)
-let collect_body_mutations ?(condition_values = []) ?set_parent stmts =
+let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
   (* G3.3: loop accumulators thread the SET write's storage binding
      (via [Transform_expr.set_condition_write_name]), not the bare
      88-parent name — otherwise a SET on a multiply-declared parent
@@ -445,11 +445,36 @@ let collect_body_mutations ?(condition_values = []) ?set_parent stmts =
            loop body; without threading it, post-loop reads (and UNTIL
            conditions) saw the stale pre-loop binding. *)
         (match returning with Some r -> r :: acc | None -> acc)
-    | MoveCorresponding (_src_record, dest_record, _) ->
-        (* DEF-B-07: MOVE CORRESPONDING writes every same-named
-           subordinate of [dest_record]; the record name itself is the
-           destination the loop must thread. *)
-        dest_record :: acc
+    | MoveCorresponding (src_record, dest_record, _) -> (
+        (* P1 (lane 40): thread exactly the storage bindings the body
+           writes — the destination's matched leaves through
+           [corr_storage_binding], the same helper the lowering uses —
+           never the destination group name (whose binding the body
+           never writes, so post-loop reads went stale). WS
+           destinations only: a LINKAGE or unresolvable destination
+           keeps the historical group name, preserving the lowering's
+           own refusal/diagnostic precedence. *)
+        match ctx with
+        | None -> dest_record :: acc
+        | Some c -> (
+            match
+              ( Transform_expr.corr_find_group c src_record,
+                Transform_expr.corr_find_group c dest_record )
+            with
+            | Some src_g, Some (Transform_expr.Corr_ws (dst_top, dst_subs)) ->
+                let pairs =
+                  Transform_expr.corr_match_pairs
+                    (Transform_expr.corr_leaf_paths
+                       (Transform_expr.corr_group_subs src_g))
+                    (Transform_expr.corr_leaf_paths dst_subs)
+                in
+                List.map
+                  (fun ((_, _), (dest_name, _)) ->
+                    Transform_expr.corr_storage_binding (Some dst_top)
+                      dest_record dest_name)
+                  pairs
+                @ acc
+            | _ -> dest_record :: acc))
     | _ -> acc
   in
   List.sort_uniq String.compare (List.fold_left collect [] stmts)
@@ -623,7 +648,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values
       ~set_parent:(Transform_expr.set_condition_write_name ctx)
-      body
+      ~ctx body
   in
   (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
      in the body write (transitively). Empty on the default path. *)
@@ -745,7 +770,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values
       ~set_parent:(Transform_expr.set_condition_write_name ctx)
-      body
+      ~ctx body
   in
   (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
      in the body write (transitively). Empty on the default path. *)
@@ -881,7 +906,7 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values
       ~set_parent:(Transform_expr.set_condition_write_name ctx)
-      body
+      ~ctx body
   in
   (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
      in the body write (transitively). Empty on the default path. *)
