@@ -7469,6 +7469,19 @@ let transform_procedure ctx proc_div =
   match paragraphs with
   | [] -> Utils.mk_value VUnit
   | first :: rest ->
+      (* Lane 40 P2: snapshot every paragraph's statement list (entry
+         paragraph included) before Stage 1 lowers any body, so
+         loop-accumulator collection can gather writes of PERFORMed
+         paragraphs transitively. Read-only for lowering; no term
+         effect by itself. *)
+      let ctx =
+        { ctx with
+          paragraph_stmts =
+            List.map
+              (fun (para : paragraph node) ->
+                (para.node.name, List.concat para.node.sentences))
+              paragraphs }
+      in
       (* Stage 1: transform every non-entry paragraph body in
          source order. Each body may contain unresolved
          [perform_marker name] sentinels. *)

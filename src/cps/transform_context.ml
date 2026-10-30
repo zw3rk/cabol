@@ -277,6 +277,10 @@ type context = {
       name. Lets loop threading see through pasted paragraphs to the
       function paragraphs called transitively beneath them. Empty on
       the default path. *)
+  paragraph_stmts : (identifier * statement node list) list;
+  (** Paragraph statement lists (AST, entry paragraph included) in
+      declaration order — lets loop-accumulator collection gather
+      writes of PERFORMed paragraphs transitively (lane 40 P2). *)
   map_fields : (identifier * map_decl) list;
   (** Identifiers declared with [MAP-OF KEY-TYPE TO VALUE-TYPE].
       Used by OpArrayAccess lowering to dispatch onto a Plutus
@@ -456,6 +460,7 @@ let empty_context =
     paragraph_bodies = [];
     paragraph_function_writes = [];
     paragraph_callees = [];
+    paragraph_stmts = [];
     map_fields = [];
     txinfo_field_caches = [];
     txinfo_list_caches = [];

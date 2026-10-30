@@ -369,9 +369,12 @@ let parent_of_condition condition_values id =
 (** Collect variables mutated in a statement list (AST level).
     Walks the body and returns unique variable names that are targets
     of ADD TO, SUBTRACT FROM, MOVE TO, COMPUTE, or SET (including
-    SET <88> TO TRUE, which mutates the 88 parent). Only considers
-    direct statements — mutations inside called paragraphs are
-    invisible to the loop's scope. *)
+    SET <88> TO TRUE, which mutates the 88 parent). Writes made by
+    paragraphs the body PERFORMs (PERFORM p, PERFORM p THRU q,
+    nested) are collected transitively through [ctx]'s paragraph
+    snapshot, by storage binding like every direct write form, so a
+    loop threads exactly what its body writes. Without [ctx] the
+    historical direct-only collection applies. *)
 let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
   (* G3.3: loop accumulators thread the SET write's storage binding
      (via [Transform_expr.set_condition_write_name]), not the bare
@@ -387,6 +390,21 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
     | OpIdentifier id -> Some id
     | _ -> None
   in
+  (* P2 (lane 40): paragraph statement snapshot and declaration-order
+     names for THRU expansion; empty without [ctx]. *)
+  let para_stmts =
+    match ctx with
+    | None -> []
+    | Some c -> c.Transform_context.paragraph_stmts
+  in
+  let para_names =
+    match ctx with
+    | None -> []
+    | Some c -> c.Transform_context.paragraph_names
+  in
+  (* Cycle guard: paragraphs may PERFORM each other (the substitution
+     fixed point rejects true cycles); collection must terminate. *)
+  let visited = Hashtbl.create 16 in
   let rec collect acc (stmt : statement node) =
     match stmt.node with
     | AddStmt { dest; _ } ->
@@ -408,6 +426,10 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
         List.fold_left collect acc body
     | PerformStmt (PerformVaryingMap { body; _ }) ->
         List.fold_left collect acc body
+    | PerformStmt (PerformParagraph name) -> collect_named acc name
+    | PerformStmt (PerformThru { from_para; to_para }) ->
+        List.fold_left collect_named acc
+          (thru_range_names para_names from_para to_para)
     | EvaluateStmt { when_clauses; when_other; _ } ->
         let acc =
           List.fold_left
@@ -476,6 +498,20 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
                 @ acc
             | _ -> dest_record :: acc))
     | _ -> acc
+  (* P2 (lane 40): collect one performed paragraph's writes,
+     transitively through the paragraphs it PERFORMs, with the same
+     storage-binding mapping as direct writes (SET parents via
+     [set_parent], CORRESPONDING leaves via the arm above). Unknown
+     paragraphs contribute nothing — the lowering raises its own
+     diagnostic there. *)
+  and collect_named acc name =
+    if Hashtbl.mem visited name then acc
+    else begin
+      Hashtbl.replace visited name ();
+      match List.assoc_opt name para_stmts with
+      | None -> acc
+      | Some pstmts -> List.fold_left collect acc pstmts
+    end
   in
   List.sort_uniq String.compare (List.fold_left collect [] stmts)
 
