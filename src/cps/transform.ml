@@ -4455,24 +4455,17 @@ and transform_set_stmt ctx = function
                 | ConditionName _ -> None)
               entries
           in
-          let write_name =
+          let write_term =
             match find_parent_chain [] ctx.working_storage_entries with
-            | None -> var_name
-            | Some chain -> (
-                match (chain, List.rev chain) with
-                | _ :: _, last :: _ ->
-                    (* E1: singly-declared WS parents keep the historical
-                       merge-key write (D1); multiply-declared parents
-                       write their per-declaration storage
-                       ([ws_binding_of_chain]), so SET hits exactly the
-                       88's own parent. WS multiplicity (not total) decides,
-                       matching the TLet bindings. *)
-                    if not (Transform_expr.ws_name_is_multi ctx last.name)
-                    then var_name
-                    else Transform_expr.ws_binding_of_chain ctx chain
-                | _ -> var_name)
+            | None -> TLet (var_name, value_term, mk_value VUnit)
+            | Some chain ->
+                (* E1 round 5: the write half of the C2 identity
+                   ([set_parent_write_term]) — per-declaration storage,
+                   and base storage for aliases. *)
+                Transform_expr.set_parent_write_term ctx chain var_name
+                  value_term
           in
-          TLet (write_name, value_term, mk_value VUnit)
+          write_term
       | None ->
           let bool_term = if bool_val then mk_value (VBool true) else mk_value (VBool false) in
           TLet (id, bool_term, mk_value VUnit)
