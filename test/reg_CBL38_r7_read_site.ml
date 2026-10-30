@@ -17,9 +17,12 @@
    ADD/SUBTRACT (bare and ON SIZE ERROR) compile on BASE and evaluate
    to 1/-1; COMPUTE binary (+,-,*,/, scoped or not) compiles on BASE
    and faults `Type mismatch: Expected data constant'; every bare
-   COMPUTE of CURRENT-POLICY-ID (write before the read, write after
-   the read, false conditional write, unused-paragraph write, no
-   write) compiles on BASE and evaluates to the policy bytes.
+   COMPUTE of CURRENT-POLICY-ID compiles on BASE and HEAD to identical
+   UPLC. With no write, a write after the read, a false conditional
+   write or an unused-paragraph write it evaluates to the policy
+   bytes; with a write before the read (`MOVE 1' then the COMPUTE) it
+   faults `Type mismatch: Expected data constant' on both (review r6;
+   HEAD keeps BASE's fault, no refusal).
    ADD/SUBTRACT GIVING and MULTIPLY/DIVIDE statements do not exist in
    the grammar (parser.mly has only AddStmt/SubtractStmt/ComputeStmt;
    the lexer has no GIVING keyword): every spelling is a parse error
