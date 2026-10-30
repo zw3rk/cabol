@@ -9,15 +9,14 @@
     any subscript); a LINKAGE scalar index passes through to the
     decided width check.
 
-    N2 (reviewer r3 blocker 2, M2 scalar provenance): the lowering's
-    own REDEFINES walks record the alias's/leaf's own OCCURS fact in
-    its redefines_info record ([redef_occurs]/[redef_occurs_dynamic]).
-    CBL-68 treats an alias or group-REDEFINES-leaf destination as
-    scalar only when that record says it has no OCCURS; no record or
-    a table keeps CBL-68 silent (the outcome is then L37F's). A
-    duplicate-name plain alias without OCCURS is decided CBL-68: the
-    lowering writes the alias (byte-identical UPLC to the alias-only
-    program), so the 1-byte MOVE hits the PIC X(3) window.
+    N2 (reviewer r3 blocker 2, M2 scalar provenance; round 6 G1,
+    user decision 2026-10-30b): every N2 WS block below duplicates N
+    through a REDEFINES alias or a group-REDEFINES leaf, so the G1
+    declaration pre-pass refuses each cell at the second declaration
+    and the round-8 CBL-68 read/write outcomes no longer apply to
+    them. The scalar-provenance machinery itself is unchanged (the
+    r8-n2-grpleaf-plain guard cell still pins decided CBL-68 on an
+    unambiguous program).
 
     N3 (reviewer r3 blocker 3, one classifier): CBL-66/67 judge named
     operands only through the shared classifier [operand_runtime_kind];
@@ -221,12 +220,14 @@ let n2_dupe68 =
   "error: [CBL-68] literal is 1 bytes but N is PIC X(3); use a 3-byte \
    literal or PIC X(1)"
 
-(* Lane-39 CBL-77 pins: the MOVE "A" TO N destination is the first
-   bare duplicate reference in each cell. *)
-let n2_d77_occurs = "15:24: error: [CBL-77] N is ambiguous (N, N OF H); qualify it"
-let n2_d77_grpleaf = "16:24: error: [CBL-77] N is ambiguous (N OF R, N OF H); qualify it"
-let n2_d77_occurs_after = "15:24: error: [CBL-77] N is ambiguous (N OF H, N); qualify it"
-let n2_d77_grpleaf_after = "16:24: error: [CBL-77] N is ambiguous (N OF H, N OF R); qualify it"
+(* Round-6 G1 declaration-refusal pins (user decision 2026-10-30b):
+   every N2 WS block duplicates N through a REDEFINES alias or a
+   group-REDEFINES leaf, so HEAD refuses at the second declaration
+   whatever the body references. *)
+let n2_g1_occurs = "12:11: error: [CBL-77] N is also declared as a REDEFINES item (N); rename one"
+let n2_g1_grpleaf = "13:11: error: [CBL-77] N is also declared as a group-REDEFINES item (N OF R); rename one"
+let n2_g1_occurs_after = "12:11: error: [CBL-77] N is a REDEFINES item and is also declared as N OF H; rename one"
+let n2_g1_grpleaf_after = "13:11: error: [CBL-77] N is a group-REDEFINES item and is also declared as N OF H; rename one"
 
 let n3_pol67 =
   "12:15: error: [CBL-67] cannot compare CURRENT-POLICY-ID with numeric \
@@ -344,10 +345,10 @@ let cells =
          check fires";
     };
     (* N2: the record's OCCURS fact decides alias/leaf scalar-ness.
-       Lane 39: the bare-duplicate N2 cells refuse CBL-77 (re-pinned
-       with exact messages); the -qual variants qualify to H.N — the
-       CBL-68 check reads the qualified H.N on HEAD while L37F keeps
-       the unimplemented qualified write. *)
+       Round 6 G1 (user decision 2026-10-30b): every N2 WS block
+       duplicates N through an alias or group leaf, so HEAD refuses
+       at the second declaration (re-pinned with exact messages,
+       bare and -qual alike); L37F behaves as before. *)
     {
       cname = "r8-n2-dupe-occurs";
       purpose = "SPENDING";
@@ -357,9 +358,11 @@ let cells =
       linkage = "";
       body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING N.\n";
       hook = "";
-      expect = HeadCBL77 { message = n2_d77_occurs };
+      expect = HeadCBL77 { message = n2_g1_occurs };
       rule =
-        "lane 39: bare N is CBL-77 (alias, H.N); L37F compiles as before";
+        "round 6 G1(b) (user decision 2026-10-30b): the alias \
+         duplicates N; HEAD refuses at the second declaration, L37F \
+         compiles as before";
     };
     {
       cname = "r8-n2-dupe-grpleaf";
@@ -371,9 +374,11 @@ let cells =
       linkage = "";
       body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING N.\n";
       hook = "";
-      expect = HeadCBL77 { message = n2_d77_grpleaf };
+      expect = HeadCBL77 { message = n2_g1_grpleaf };
       rule =
-        "lane 39: bare N is CBL-77 (R leaf, H.N); L37F compiles as before";
+        "round 6 G1(b) (user decision 2026-10-30b): the group leaf \
+         duplicates N; HEAD refuses at the second declaration, L37F \
+         compiles as before";
     };
     {
       cname = "r8-n2-dupe-occurs-after";
@@ -384,9 +389,11 @@ let cells =
       linkage = "";
       body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING N.\n";
       hook = "";
-      expect = HeadCBL77 { message = n2_d77_occurs_after };
+      expect = HeadCBL77 { message = n2_g1_occurs_after };
       rule =
-        "lane 39: bare N is CBL-77 (H.N, alias); L37F compiles as before";
+        "round 6 G1(b) (user decision 2026-10-30b): the alias \
+         duplicates N; HEAD refuses at the second declaration, L37F \
+         compiles as before";
     };
     {
       cname = "r8-n2-dupe-grpleaf-after";
@@ -398,9 +405,11 @@ let cells =
       linkage = "";
       body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING N.\n";
       hook = "";
-      expect = HeadCBL77 { message = n2_d77_grpleaf_after };
+      expect = HeadCBL77 { message = n2_g1_grpleaf_after };
       rule =
-        "lane 39: bare N is CBL-77 (H.N, R leaf); L37F compiles as before";
+        "round 6 G1(b) (user decision 2026-10-30b): the group leaf \
+         duplicates N; HEAD refuses at the second declaration, L37F \
+         compiles as before";
     };
     {
       cname = "r8-n2-dupe-plain";
@@ -411,9 +420,11 @@ let cells =
       linkage = "";
       body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING 7.\n";
       hook = "";
-      expect = HeadCBL77 { message = n2_d77_occurs };
+      expect = HeadCBL77 { message = n2_g1_occurs };
       rule =
-        "lane 39: bare N is CBL-77 (alias, H.N); L37F compiles as before";
+        "round 6 G1(b) (user decision 2026-10-30b): the alias \
+         duplicates N; HEAD refuses at the second declaration, L37F \
+         compiles as before";
     };
     {
       cname = "r8-n2-dupe-grpleaf-plain";
@@ -424,9 +435,11 @@ let cells =
       linkage = "";
       body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING 7.\n";
       hook = "";
-      expect = HeadCBL77 { message = n2_d77_grpleaf };
+      expect = HeadCBL77 { message = n2_g1_grpleaf };
       rule =
-        "lane 39: bare N is CBL-77 (R leaf, H.N); L37F compiles as before";
+        "round 6 G1(b) (user decision 2026-10-30b): the group leaf \
+         duplicates N; HEAD refuses at the second declaration, L37F \
+         compiles as before";
     };
     {
       cname = "r8-n2-dupe-grpleaf-plain-after";
@@ -437,9 +450,11 @@ let cells =
       linkage = "";
       body = "           MOVE \"A\" TO N.\n           GOBACK RETURNING 7.\n";
       hook = "";
-      expect = HeadCBL77 { message = n2_d77_grpleaf_after };
+      expect = HeadCBL77 { message = n2_g1_grpleaf_after };
       rule =
-        "lane 39: bare N is CBL-77 (H.N, R leaf); L37F compiles as before";
+        "round 6 G1(b) (user decision 2026-10-30b): the group leaf \
+         duplicates N; HEAD refuses at the second declaration, L37F \
+         compiles as before";
     };
     (* Lane 39 qualified variants: every reference names H.N, so no
        CBL-77 fires; the write hits the X(1) H.N exactly on both. *)
@@ -456,16 +471,15 @@ let cells =
       expect =
         BothRefuse
           {
-            head_message =
-              "15:21: error: [CBL-68] literal is 3 bytes but N is PIC X; \
-               use a 1-byte literal or PIC X(3)";
+            head_message = n2_g1_occurs;
             base_message =
               "CPS transformation error: Unsupported pattern: Qualified \
                field assignment in MOVE not yet implemented";
           };
       rule =
-        "lane 39: qualifying avoids CBL-77; the CBL-68 check reads the \
-         qualified H.N (PIC X) on HEAD, L37F keeps the unimplemented write";
+        "round 6 G1(b) (user decision 2026-10-30b): qualifying no \
+         longer helps — the declaration refusal precedes any reference \
+         check; L37F keeps the unimplemented write";
     };
     {
       cname = "r8-n2-dupe-grpleaf-qual";
@@ -481,16 +495,15 @@ let cells =
       expect =
         BothRefuse
           {
-            head_message =
-              "16:21: error: [CBL-68] literal is 3 bytes but N is PIC X; \
-               use a 1-byte literal or PIC X(3)";
+            head_message = n2_g1_grpleaf;
             base_message =
               "CPS transformation error: Unsupported pattern: Qualified \
                field assignment in MOVE not yet implemented";
           };
       rule =
-        "lane 39: qualifying avoids CBL-77; the CBL-68 check reads the \
-         qualified H.N (PIC X) on HEAD, L37F keeps the unimplemented write";
+        "round 6 G1(b) (user decision 2026-10-30b): qualifying no \
+         longer helps — the declaration refusal precedes any reference \
+         check; L37F keeps the unimplemented write";
     };
     {
       cname = "r8-n2-dupe-occurs-after-qual";
@@ -505,16 +518,15 @@ let cells =
       expect =
         BothRefuse
           {
-            head_message =
-              "15:21: error: [CBL-68] literal is 3 bytes but N is PIC X; \
-               use a 1-byte literal or PIC X(3)";
+            head_message = n2_g1_occurs_after;
             base_message =
               "CPS transformation error: Unsupported pattern: Qualified \
                field assignment in MOVE not yet implemented";
           };
       rule =
-        "lane 39: qualifying avoids CBL-77; the CBL-68 check reads the \
-         qualified H.N (PIC X) on HEAD, L37F keeps the unimplemented write";
+        "round 6 G1(b) (user decision 2026-10-30b): qualifying no \
+         longer helps — the declaration refusal precedes any reference \
+         check; L37F keeps the unimplemented write";
     };
     {
       cname = "r8-n2-dupe-grpleaf-after-qual";
@@ -530,16 +542,15 @@ let cells =
       expect =
         BothRefuse
           {
-            head_message =
-              "16:21: error: [CBL-68] literal is 3 bytes but N is PIC X; \
-               use a 1-byte literal or PIC X(3)";
+            head_message = n2_g1_grpleaf_after;
             base_message =
               "CPS transformation error: Unsupported pattern: Qualified \
                field assignment in MOVE not yet implemented";
           };
       rule =
-        "lane 39: qualifying avoids CBL-77; the CBL-68 check reads the \
-         qualified H.N (PIC X) on HEAD, L37F keeps the unimplemented write";
+        "round 6 G1(b) (user decision 2026-10-30b): qualifying no \
+         longer helps — the declaration refusal precedes any reference \
+         check; L37F keeps the unimplemented write";
     };
     {
       cname = "r8-n2-dupe-plain-qual";
@@ -553,16 +564,15 @@ let cells =
       expect =
         BothRefuse
           {
-            head_message =
-              "15:21: error: [CBL-68] literal is 3 bytes but N is PIC X; \
-               use a 1-byte literal or PIC X(3)";
+            head_message = n2_g1_occurs;
             base_message =
               "CPS transformation error: Unsupported pattern: Qualified \
                field assignment in MOVE not yet implemented";
           };
       rule =
-        "lane 39: qualifying avoids CBL-77; the CBL-68 check reads the \
-         qualified H.N (PIC X) on HEAD, L37F keeps the unimplemented write";
+        "round 6 G1(b) (user decision 2026-10-30b): qualifying no \
+         longer helps — the declaration refusal precedes any reference \
+         check; L37F keeps the unimplemented write";
     };
     {
       cname = "r8-n2-dupe-grpleaf-plain-qual";
@@ -576,16 +586,15 @@ let cells =
       expect =
         BothRefuse
           {
-            head_message =
-              "16:21: error: [CBL-68] literal is 3 bytes but N is PIC X; \
-               use a 1-byte literal or PIC X(3)";
+            head_message = n2_g1_grpleaf;
             base_message =
               "CPS transformation error: Unsupported pattern: Qualified \
                field assignment in MOVE not yet implemented";
           };
       rule =
-        "lane 39: qualifying avoids CBL-77; the CBL-68 check reads the \
-         qualified H.N (PIC X) on HEAD, L37F keeps the unimplemented write";
+        "round 6 G1(b) (user decision 2026-10-30b): qualifying no \
+         longer helps — the declaration refusal precedes any reference \
+         check; L37F keeps the unimplemented write";
     };
     {
       cname = "r8-n2-dupe-grpleaf-plain-after-qual";
@@ -599,16 +608,15 @@ let cells =
       expect =
         BothRefuse
           {
-            head_message =
-              "16:21: error: [CBL-68] literal is 3 bytes but N is PIC X; \
-               use a 1-byte literal or PIC X(3)";
+            head_message = n2_g1_grpleaf_after;
             base_message =
               "CPS transformation error: Unsupported pattern: Qualified \
                field assignment in MOVE not yet implemented";
           };
       rule =
-        "lane 39: qualifying avoids CBL-77; the CBL-68 check reads the \
-         qualified H.N (PIC X) on HEAD, L37F keeps the unimplemented write";
+        "round 6 G1(b) (user decision 2026-10-30b): qualifying no \
+         longer helps — the declaration refusal precedes any reference \
+         check; L37F keeps the unimplemented write";
     };
     {
       cname = "r8-n2-grpleaf-plain";

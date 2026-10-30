@@ -23,6 +23,13 @@
     their kind comes from the shared classifier on both, and a
     bare-alias read hooks Unknown (so no refusal and no PIC to name)
     while qualified reads resolve to a WS chain both agree on.
+
+    Round-6 re-pins (user decision 2026-10-30b): the sixteen cells
+    whose WS block duplicates N through a REDEFINES alias or a
+    group-REDEFINES leaf are refused by the G1 declaration pre-pass,
+    so they pin the exact G1 message instead of the round-5
+    reference/kind/width outcome. The plain cross-record homonym
+    cells (w_GH, w_HG, w_X13) are unaffected: G1 allows them.
 *)
 
 open OUnit2
@@ -137,6 +144,10 @@ type expectation =
   | HeadCBL77MainCompiles of { message : string }
   (** Lane 39 (CBL-77, user decision 2026-10-30): the cell's bare
       reference is CBL-77 on HEAD while MAIN compiles as before. *)
+  | HeadDeclRefusesMainUnsupported of { code : string; message : string }
+  (** Round 6 G1 (user decision 2026-10-30b): HEAD refuses the WS
+      block at the duplicated declaration (CBL-77 declaration
+      pre-pass) while MAIN keeps the old unimplemented write. *)
 
 type cell = {
   cname : string;
@@ -314,14 +325,6 @@ let m67_NofG_alpha =
   "16:26: error: [CBL-67] cannot compare numeric N (PIC S9(3)) with \
    alphanumeric literal \"A\""
 
-let m67_alias_NofH_num =
-  "17:15: error: [CBL-67] cannot compare alphanumeric N (PIC X(3)) with \
-   numeric literal 5"
-
-let m67_alias_NofG_alpha =
-  "17:26: error: [CBL-67] cannot compare numeric N (PIC S9(3)) with \
-   alphanumeric literal \"A\""
-
 let m66_NofH =
   "16:15: error: [CBL-66] IF condition must be a condition (comparison, \
    condition name, Bool function); got an alphanumeric expression"
@@ -338,34 +341,24 @@ let m68_X1_NofG =
   "16:21: error: [CBL-68] literal is 3 bytes but N is PIC X(1); use a \
    1-byte literal or PIC X(3)"
 
-let m68_grpleaf_X1 =
-  "17:21: error: [CBL-68] literal is 3 bytes but N is PIC X(1); use a \
-   1-byte literal or PIC X(3)"
 
 (* Lane-39 CBL-77 pins (user decision 2026-10-30): bare references
    refuse with the approved shape; candidates render in declaration
    order with the shortest unique OF-suffix. *)
 let m77_GH_bareN = "16:15: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it"
 let m77_HG_bareN = "16:15: error: [CBL-77] N is ambiguous (N OF H, N OF G); qualify it"
-let m77_alias_bareN = "17:15: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it"
-let m77_aliasTop_bareN = "16:15: error: [CBL-77] N is ambiguous (N OF G, N); qualify it"
-let m77_grpleaf_bareN = "18:15: error: [CBL-77] N is ambiguous (N, N OF GRP, N OF H); qualify it"
 let m77_h68_grp_bareN = "16:24: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it"
 let m77_h68_grp_bareN_exact = "16:26: error: [CBL-77] N is ambiguous (N OF G, N OF H); qualify it"
-let m77_h68_alias_mid = "16:24: error: [CBL-77] N is ambiguous (N, N OF H); qualify it"
-let m77_h68_alias_mid_exact = "16:26: error: [CBL-77] N is ambiguous (N, N OF H); qualify it"
-let m77_h68_grpleaf_X1 = "17:26: error: [CBL-77] N is ambiguous (N OF GRP, N OF H); qualify it"
-let m77_h68_grpleaf_X3 = "17:24: error: [CBL-77] N is ambiguous (N OF GRP, N OF H); qualify it"
-let m77_h68_aliasTop_exact = "16:26: error: [CBL-77] N is ambiguous (N OF H, N); qualify it"
-let m67_grpleaf_NofH =
-  "18:15: error: [CBL-67] cannot compare alphanumeric N (PIC X(3)) with \
-   numeric literal 5"
-let m67_grpleaf_NofGRP =
-  "18:28: error: [CBL-67] cannot compare numeric N (PIC 9(2)) with \
-   alphanumeric literal \"A\""
-let m66_grpleaf_NofGRP =
-  "18:15: error: [CBL-66] IF condition must be a condition (comparison, \
-   condition name, Bool function); got an integer expression"
+(* Round-6 G1 declaration-refusal pins (user decision 2026-10-30b):
+   the WS blocks above that duplicate N through a REDEFINES alias or
+   a group-REDEFINES leaf are refused at the second declaration. *)
+let m77g1_alias = "13:14: error: [CBL-77] N is also declared as a REDEFINES item (N OF G); rename one"
+let m77g1_atop = "12:11: error: [CBL-77] N is a REDEFINES item and is also declared as N OF G; rename one"
+let m77g1_amid = "12:14: error: [CBL-77] N is also declared as a REDEFINES item (N); rename one"
+let m77g1_aliasx1 = "12:11: error: [CBL-77] N is a REDEFINES item and is also declared as N OF H; rename one"
+let m77g1_grp9 = "12:14: error: [CBL-77] N is a group-REDEFINES item and is also declared as (N, N OF H); rename one"
+let m77g1_grpa = "13:14: error: [CBL-77] N is a group-REDEFINES item and is also declared as N OF H; rename one"
+let m77g1_glate = "13:14: error: [CBL-77] N is also declared as a group-REDEFINES item (N OF GRP); rename one"
 
 let cells =
   [
@@ -428,43 +421,55 @@ let cells =
       ws = w_ALIAS;
       linkage = "";
       body = if67 "N OF H" "5";
-      expect = HeadRefuses { code = "CBL-67"; message = m67_alias_NofH_num };
-      rule = "lowering reads H.N (Bytes); decided CBL-67";
+      expect = HeadCBL77MainCompiles { message = m77g1_alias };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): N is duplicated via \
+         a REDEFINES alias; HEAD refuses at the second declaration, \
+         MAIN compiles as before";
     };
     {
       cname = "h67-alias-NofG-alpha";
       ws = w_ALIAS;
       linkage = "";
       body = if67 "N OF G" "\"A\"";
-      expect =
-        HeadRefuses { code = "CBL-67"; message = m67_alias_NofG_alpha };
-      rule = "lowering reads the G alias (S9); decided CBL-67";
+      expect = HeadCBL77MainCompiles { message = m77g1_alias };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): N is duplicated via \
+         a REDEFINES alias; HEAD refuses at the second declaration, \
+         MAIN compiles as before";
     };
     {
       cname = "h67-alias-bareN";
       ws = w_ALIAS;
       linkage = "";
       body = if67 "N" "\"A\"";
-      expect = HeadCBL77MainCompiles { message = m77_alias_bareN };
+      expect = HeadCBL77MainCompiles { message = m77g1_alias };
       rule =
-        "lane 39: bare N is CBL-77 (G alias, H.N); MAIN compiles (no lane-36 checks)";
+        "round 6 G1(b) (user decision 2026-10-30b): N is duplicated via \
+         a REDEFINES alias; HEAD refuses at the second declaration, \
+         MAIN compiles as before";
     };
     {
       cname = "h67-aliasTop-NofG";
       ws = w_ATOP;
       linkage = "";
       body = if67 "N OF G" "\"A\"";
-      expect = Identical;
-      rule = "qualified alias read hooks Unknown; lenient on both";
+      expect = HeadCBL77MainCompiles { message = m77g1_atop };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): top-level N \
+         duplicates the G REDEFINES alias; HEAD refuses at the second \
+         declaration, MAIN compiles as before";
     };
     {
       cname = "h67-aliasTop-bareN";
       ws = w_ATOP;
       linkage = "";
       body = if67 "N" "\"A\"";
-      expect = HeadCBL77MainCompiles { message = m77_aliasTop_bareN };
+      expect = HeadCBL77MainCompiles { message = m77g1_atop };
       rule =
-        "lane 39: bare N is CBL-77 (G alias, top N); MAIN compiles (no lane-36 checks)";
+        "round 6 G1(b) (user decision 2026-10-30b): top-level N \
+         duplicates the G REDEFINES alias; HEAD refuses at the second \
+         declaration, MAIN compiles as before";
     };
     (* CBL-67: group-REDEFINES leaf and binders. *)
     {
@@ -472,28 +477,33 @@ let cells =
       ws = w_GRP9;
       linkage = "";
       body = if67 "N OF GRP" "\"A\"";
-      expect = HeadRefuses { code = "CBL-67"; message = m67_grpleaf_NofGRP };
+      expect = HeadCBL77MainCompiles { message = m77g1_grp9 };
       rule =
-        "lane 39/A3: the classifier reads the qualified GRP leaf (the \
-         RAW alias, 9(2)); decided CBL-67";
+        "round 6 G1(b) (user decision 2026-10-30b): N is duplicated via \
+         a group-REDEFINES leaf; HEAD refuses at the second \
+         declaration, MAIN compiles as before";
     };
     {
       cname = "h67-grpLeaf-NofH";
       ws = w_GRP9;
       linkage = "";
       body = if67 "N OF H" "5";
-      expect = HeadRefuses { code = "CBL-67"; message = m67_grpleaf_NofH };
+      expect = HeadCBL77MainCompiles { message = m77g1_grp9 };
       rule =
-        "lane 39/A3: the classifier reads qualified H.N (Bytes); decided CBL-67";
+        "round 6 G1(b) (user decision 2026-10-30b): N is duplicated via \
+         a group-REDEFINES leaf; HEAD refuses at the second \
+         declaration, MAIN compiles as before";
     };
     {
       cname = "h67-grpLeaf-bareN";
       ws = w_GRP9;
       linkage = "";
       body = if67 "N" "\"A\"";
-      expect = HeadCBL77MainCompiles { message = m77_grpleaf_bareN };
+      expect = HeadCBL77MainCompiles { message = m77g1_grp9 };
       rule =
-        "lane 39: bare N is CBL-77 (top N, GRP leaf, H.N); MAIN compiles (no lane-36 checks)";
+        "round 6 G1(b) (user decision 2026-10-30b): N is duplicated via \
+         a group-REDEFINES leaf; HEAD refuses at the second \
+         declaration, MAIN compiles as before";
     };
     {
       cname = "h67-mapK";
@@ -542,19 +552,22 @@ let cells =
       ws = w_ATOP;
       linkage = "";
       body = if66 "N";
-      expect = HeadCBL77MainCompiles { message = m77_aliasTop_bareN };
+      expect = HeadCBL77MainCompiles { message = m77g1_atop };
       rule =
-        "lane 39: bare N is CBL-77 (G alias, top N); MAIN compiles (no lane-36 checks)";
+        "round 6 G1(b) (user decision 2026-10-30b): top-level N \
+         duplicates the G REDEFINES alias; HEAD refuses at the second \
+         declaration, MAIN compiles as before";
     };
     {
       cname = "h66-grpLeaf-NofGRP";
       ws = w_GRP9;
       linkage = "";
       body = if66 "N OF GRP";
-      expect = HeadRefuses { code = "CBL-66"; message = m66_grpleaf_NofGRP };
+      expect = HeadCBL77MainCompiles { message = m77g1_grp9 };
       rule =
-        "lane 39/A3: the classifier reads the qualified GRP leaf (the \
-         RAW alias, integer); decided CBL-66";
+        "round 6 G1(b) (user decision 2026-10-30b): N is duplicated via \
+         a group-REDEFINES leaf; HEAD refuses at the second \
+         declaration, MAIN compiles as before";
     };
     {
       cname = "h66-mapK";
@@ -624,36 +637,44 @@ let cells =
       ws = w_AMID;
       linkage = "";
       body = mv "A" "N";
-      expect = HeadCBL77MainCompiles { message = m77_h68_alias_mid };
+      expect = HeadCBL77MainCompiles { message = m77g1_amid };
       rule =
-        "lane 39: bare N is CBL-77 (alias, H.N); MAIN compiles (no lane-36 checks)";
+        "round 6 G1(b) (user decision 2026-10-30b): 01-level N \
+         duplicates the H.N plain item via a REDEFINES alias; HEAD \
+         refuses at the second declaration, MAIN compiles as before";
     };
     {
       cname = "h68-alias-mid-exact";
       ws = w_AMID;
       linkage = "";
       body = mv "ABC" "N";
-      expect = HeadCBL77MainCompiles { message = m77_h68_alias_mid_exact };
+      expect = HeadCBL77MainCompiles { message = m77g1_amid };
       rule =
-        "lane 39: bare N is CBL-77 (alias, H.N); MAIN compiles (no lane-36 checks)";
+        "round 6 G1(b) (user decision 2026-10-30b): 01-level N \
+         duplicates the H.N plain item via a REDEFINES alias; HEAD \
+         refuses at the second declaration, MAIN compiles as before";
     };
     {
       cname = "h68-grpLeaf-bare-X1";
       ws = w_GLATE;
       linkage = "";
       body = mv "ABC" "N";
-      expect = HeadCBL77MainCompiles { message = m77_h68_grpleaf_X1 };
+      expect = HeadCBL77MainCompiles { message = m77g1_glate };
       rule =
-        "lane 39: bare N is CBL-77 (GRP leaf, H.N); MAIN compiles (no lane-36 checks)";
+        "round 6 G1(b) (user decision 2026-10-30b): N is duplicated via \
+         a group-REDEFINES leaf; HEAD refuses at the second \
+         declaration, MAIN compiles as before";
     };
     {
       cname = "h68-grpLeaf-bare-X3";
       ws = w_GLATE2;
       linkage = "";
       body = mv "A" "N";
-      expect = HeadCBL77MainCompiles { message = m77_h68_grpleaf_X3 };
+      expect = HeadCBL77MainCompiles { message = m77g1_glate };
       rule =
-        "lane 39: bare N is CBL-77 (GRP leaf, H.N); MAIN compiles (no lane-36 checks)";
+        "round 6 G1(b) (user decision 2026-10-30b): N is duplicated via \
+         a group-REDEFINES leaf; HEAD refuses at the second \
+         declaration, MAIN compiles as before";
     };
     {
       cname = "h68-grpLeaf-NofGRP";
@@ -661,9 +682,12 @@ let cells =
       linkage = "";
       body = mv "ABC" "N OF GRP";
       expect =
-        HeadRefuseMainUnsupported
-          { code = "CBL-68"; message = m68_grpleaf_X1 };
-      rule = "lowering would write the group leaf (X(1)); decided CBL-68";
+        HeadDeclRefusesMainUnsupported
+          { code = "CBL-77"; message = m77g1_grpa };
+      rule =
+        "round 6 G1(b) (user decision 2026-10-30b): N is duplicated via \
+         a group-REDEFINES leaf; HEAD refuses at the second \
+         declaration, MAIN keeps the unimplemented qualified write";
     };
     {
       cname = "h68-loopK";
@@ -678,9 +702,11 @@ let cells =
       ws = w_ALIAS_X1;
       linkage = "";
       body = mv "ABC" "N";
-      expect = HeadCBL77MainCompiles { message = m77_h68_aliasTop_exact };
+      expect = HeadCBL77MainCompiles { message = m77g1_aliasx1 };
       rule =
-        "lane 39: bare N is CBL-77 (H.N, top N); MAIN compiles (no lane-36 checks)";
+        "round 6 G1(b) (user decision 2026-10-30b): top-level N is a \
+         REDEFINES alias duplicating H.N; HEAD refuses at the second \
+         declaration, MAIN compiles as before";
     };
   ]
 
@@ -713,6 +739,19 @@ let run_cell (c : cell) _ =
           unlink_quiet h_uplc;
           unlink_quiet m_uplc
       | HeadRefuseMainUnsupported { code; message } ->
+          assert_bool
+            (Printf.sprintf "%s: HEAD compiles, want %s" tag code)
+            (h_rc <> 0);
+          assert_equal ~msg:(tag ^ ": code") ("[" ^ code ^ "]")
+            (diag_code (refusal_text h_out));
+          assert_equal ~msg:(tag ^ ": message") message
+            (refusal_text h_out);
+          assert_bool (tag ^ ": MAIN compiles, want unsupported") (m_rc <> 0);
+          assert_bool (tag ^ ": MAIN text")
+            (contains "not yet implemented" m_out);
+          unlink_quiet h_uplc;
+          unlink_quiet m_uplc
+      | HeadDeclRefusesMainUnsupported { code; message } ->
           assert_bool
             (Printf.sprintf "%s: HEAD compiles, want %s" tag code)
             (h_rc <> 0);
