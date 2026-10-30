@@ -70,12 +70,74 @@ let fresh_var prefix =
    | None -> ());
   name
 
+(** Lane 38 R6 R1: recorded lane-38 refusals (CBL-74/75 and the
+    CBL-67 extension). During lowering the checks only RECORD
+    (check-only: no fresh variables, no term change). If the lowering
+    of the whole program raises any error (any BASE error: validator,
+    purpose gates, CBL-57/61/62.., lanes 36/37 checks, unsupported
+    patterns, ...), that error propagates exactly as BASE reports it
+    and the recorded refusals are discarded ([lane38_clear] on the
+    lowering error path; the next compilation's reset clears anyway).
+    If the whole lowering succeeds, [lane38_raise_recorded] raises the
+    recorded refusal with the smallest source position (line, then
+    column; ties keep the recording order) — the final phase of the
+    lowering, before the backend/optimizer runs (the single raise
+    point; backend-phase errors after lowering are out of scope).
+    Consequence: a program with a lane-38 mismatch and any other
+    compile error reports the other error first; after it is fixed,
+    the lane-38 error appears. R1 replaces the R4/R5 per-statement
+    deferral (Z2/X4); the Z3 source order stays. *)
+let lane38_pending : (Cabol_common.Ast.loc * string * string) list ref =
+  ref []
+
+let lane38_record loc code msg =
+  lane38_pending := !lane38_pending @ [ (loc, code, msg) ]
+
+(** Lane 38 R6 R1 (kept from R5 Z3): source-order final raise. The
+    recorded refusal with the smallest source position (line, then
+    column) wins; ties keep the lowering (recorded) order. Comparison
+    is on the 1-based positions the parser records (the same positions
+    X5 pins). *)
+let lane38_position_key (loc : Cabol_common.Ast.loc) =
+  (loc.line_start, loc.col_start)
+
+let lane38_first_in_source_order () =
+  match !lane38_pending with
+  | [] -> None
+  | first :: rest ->
+      Some
+        (List.fold_left
+           (fun (bloc, _, _ as best) (loc, _, _ as cand) ->
+             if lane38_position_key loc < lane38_position_key bloc then cand
+             else best)
+           first rest)
+
+(** Lane 38 R6 R1: discard recorded lane-38 refusals. Called on the
+    lowering error path so a BASE error never reports a stale lane-38
+    refusal. *)
+let lane38_clear () = lane38_pending := []
+
+(** Lane 38 R6 R1: the final phase of the CPS lowering. Raises the
+    smallest-source-order recorded refusal (when any), clearing the
+    record first. No-op when nothing is recorded; allocates nothing.
+    Single raise point: called once per compilation after the whole
+    lowering succeeds, before the backend/optimizer runs
+    ([Transform.transform_program_unlocked]). *)
+let lane38_raise_recorded () =
+  match lane38_first_in_source_order () with
+  | None -> ()
+  | Some (loc, code, msg) ->
+      lane38_pending := [];
+      raise
+        (Transform_error.Error (Transform_error.StringRule (loc, code, msg)))
+
 let reset_var_counter () =
   var_counter := 0;
   Hashtbl.clear fresh_var_locs;
   Hashtbl.clear data_bound_names;
   current_stmt_loc := None;
-  current_stmt_node := None
+  current_stmt_node := None;
+  lane38_pending := []
 
 (** Spelling of the fresh temporaries the TxInfo legacy decode allocates
     ([unpack_constr_fields] / [extract_txinfo_field] in

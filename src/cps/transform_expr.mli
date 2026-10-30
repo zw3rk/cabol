@@ -130,13 +130,13 @@ val check_cbl76_numeric_values :
 (** Lane 37 round 7 (controller decision 1): the write-path
     greatest fixpoint over [paragraphs] and [entry_sentences]
     (flow-insensitive). Returns storage key to proven
-    representation proofs. Pure: reads declarations from
-    [context], writes nothing. *)
+    representation proofs plus X2 built-in dropped names (uppercase).
+    Pure: reads declarations from [context], writes nothing. *)
 val collect_lane37_storage_kinds :
   Transform_context.context ->
   Cabol_common.Ast.paragraph Cabol_common.Ast.node list ->
   Cabol_common.Ast.sentence list list ->
-  (string * [ `Int | `Bytes | `Bool | `List ] list) list
+  (string * [ `Int | `Bytes | `Bool | `List ] list) list * string list
 
 val find_pic :
   Transform_context.context ->
@@ -300,6 +300,13 @@ val lane37_source_needs_unwrap :
     [Transform.transform_program]; stderr only, never the term. *)
 val lane37_debug_emit_prepass : Transform_context.context -> unit
 
+(** Lane 38 R6 R2: the read site a [operand_runtime_kind] answer is
+    for. Comparison and arithmetic reads of CURRENT-POLICY-ID and the
+    minting payload symbols ignore statement writes in the lowering
+    ([`Bytes]); every other read ([`Other], the default) sees the
+    write (the shared write-aware answer). *)
+type operand_read_site = [ `Compare | `Arith | `Other ]
+
 (** Lane 37 round 8 (controller decision 2), round 9 (controller
     decision 2): ONE entry point to the run-time classifier for
     lanes 36/38 (and lane 37 itself). Built on the shared
@@ -358,11 +365,17 @@ val lane37_debug_emit_prepass : Transform_context.context -> unit
     Target-independent (a representation truth, not a refusal);
     callers keep their own target gating. See the implementation
     for the [CABOL_DEBUG_OPERAND_KIND] debug hook, which prints
-    the answer resolved in the real lowering context. *)
+    the answer resolved in the real lowering context. [`Utxo]
+    (lane 38): the Spending ScriptInfo UTXO reference
+    (CURRENT-SPENDING-UTXO), read exactly where the lowering binds
+    it. Every existing consumer keeps its outcome: equality tests
+    against [`Int] are unaffected, and lane 36's checks never see
+    it (the txoutref pre-leg) or stay silent on it. *)
 val operand_runtime_kind :
+  ?site:operand_read_site ->
   Transform_context.context ->
   Cabol_common.Ast.operand ->
-  [ `Int | `Bytes | `Bool | `List | `Unknown ]
+  [ `Int | `Bytes | `Bool | `List | `Utxo | `Unknown ]
 
 (** Lane 37 round 4: true iff the description's bound value is a
     UPLC integer (mirror of [Transform_perf.scalar_default]). *)
@@ -536,7 +549,23 @@ val lift_operand_to_data :
   ?whole:whole_reason option ->
   Transform_context.context ->
   Cabol_common.Ast.operand -> Cps_ast.term
+
+(** Lane 38 (user decision 2026-10-27): refuse an arithmetic operand
+    with a definite non-numeric kind at its own span. [statement]
+    names the enclosing statement (COMPUTE, ADD, SUBTRACT) for the
+    diagnostic. [site] is the site of the read the lowering performs
+    on this path (required, no default): direct-operand reads through
+    [transform_operand] pass [`Other] (they see the written value);
+    reads that unwrap by name as Data pass [`Arith]. No-op when CBL-57
+    is inactive. *)
+val check_cbl75_arith_operand :
+  Transform_context.context ->
+  statement:string ->
+  site:operand_read_site ->
+  loc:Cabol_common.Ast.loc -> Cabol_common.Ast.operand -> unit
+
 val transform_arith_expr :
+  ?statement:string ->
   Transform_context.context ->
   Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node ->
   Cps_ast.term

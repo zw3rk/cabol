@@ -238,6 +238,13 @@ type context = {
       refusal looks the written operand's location up here first, by
       physical identity of the innermost statement node, so identical
       locations from different COPY-expansions cannot collide. *)
+  function_call_spans : (operand * loc) list;
+  (** Source spans of FUNCTION-call operands
+      ([program.function_call_spans], filled by the parser). The CBL-74
+      FUNCTION-argument check resolves the offending call's span from
+      this carrier by physical identity of the call operand; a call
+      with no entry (a parser desugar that builds a fresh call, such as
+      word-form MOD) keeps today's behavior. *)
   read_operand_spans : (Cabol_common.Ast.operand * Cabol_common.Ast.loc) list;
   (** Read-operand locations ([program.read_operand_spans], filled by
       the parser): one (operand, span) pair per identifier-carrying
@@ -293,6 +300,12 @@ type context = {
   (** Uppercase names bound more than once in the program (CBL-62
       single-binding rule, user decision 2026-10-27). Computed once per
       program; default []. *)
+  lane38_builtin_dropped : string list;
+  (** Lane 38 R4 X2: uppercase built-in names whose built-in proof is
+      dropped by procedure writes (MOVE, SET, COMPUTE, ...). A built-in
+      name that any statement writes gets the written kind only where
+      X1 would keep it, else Unknown. Computed once per program in
+      [collect_lane37_storage_kinds]; the classifier consults it. *)
 }
 
 (** Empty context for initialization *)
@@ -334,6 +347,7 @@ let empty_context =
     cbl57_active = false;
     cbl57_spans = [];
     cbl57_span_stmts = [];
+    function_call_spans = [];
     read_operand_spans = [];
     read_qual_chains = [];
     iteration_binders = [];
@@ -341,6 +355,7 @@ let empty_context =
     lane37_kinds = [];
     pattern_binders = [];
     cbl62_multiply_bound = [];
+    lane38_builtin_dropped = [];
   }
 
 (** {2 LINKAGE ScriptContext pieces}

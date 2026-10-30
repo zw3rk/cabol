@@ -620,6 +620,19 @@ let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
         (h_rc <> 0);
       assert_equal ~msg:(Printf.sprintf "%s: code" tag)
         ("[" ^ code ^ "]") (diag_code h_ref);
+      (* X6 (lane 38 R4, nonblocking): the W2 re-pins assert the exact
+         message and span, not only the code. *)
+      (if c.cname = "sh-arith-g" then
+         assert_equal ~msg:"sh-arith-g: exact refusal"
+           "17:24: error: [CBL-75] arithmetic operand is a bytestring (X \
+            (PIC X(8))); COMPUTE needs numbers"
+           h_ref
+       else if c.cname = "asB-arith-NG" then
+         assert_equal ~msg:"asB-arith-NG: exact refusal"
+           "17:24: error: [CBL-75] arithmetic operand is a bytestring (N \
+            (PIC X(3))); COMPUTE needs numbers"
+           h_ref
+       else ());
       (* Lane-37 CBL-69..73 fire where MAIN compiles. *)
       assert_equal ~msg:(tag ^ " MAIN compiles") 0 m_rc
   | RefuseBoth code ->
@@ -1328,8 +1341,9 @@ let cells =
       crule = "N1 SHADOW arithmetic bare: last match wins"; cbudgets = b1 };
     { cname = "sh-arith-g"; cws = ws_sh_src ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "X OF G"; cdatum = default_datum; chook = "X OF G";
-      ckind = KBytes; cout = Identical;
-      crule = "N1 SHADOW arithmetic qualified G: base behavior"; cbudgets = b1 };
+      ckind = KBytes; cout = Refuse "CBL-75";
+      crule = "lane-38 CBL-75 (P2): qualified X(8) Bytes in arithmetic; L37F output faults at runtime (error term), decided refusal";
+      cbudgets = b1 };
     { cname = "sh-arith-h"; cws = ws_sh_src ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "X OF H"; cdatum = default_datum; chook = "X OF H";
       ckind = KInt; cout = Accept;
@@ -1597,8 +1611,9 @@ let cells =
       crule = "lane-36 CBL-67: lowered X alias (Bytes, hook) vs numeric, decided refusal"; cbudgets = b1 };
     { cname = "asB-arith-NG"; cws = ws_asB ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KBytes;
-      cout = Identical;
-      crule = "H1 alias-shadow B arith NG: lowered X alias window, identical per level"; cbudgets = b1 };
+      cout = Refuse "CBL-75";
+      crule = "lane-38 CBL-75 (P2): lowered X alias window (Bytes, hook) in arithmetic; L37F output faults at runtime (error term), decided refusal";
+      cbudgets = b1 };
     { cname = "asB-src-NH"; cws = ws_asB ^ out_ws; clinkage = linkage_unused;
       cbody = ss_src "N OF H"; cdatum = default_datum; chook = "N OF H"; ckind = KInt;
       cout = Decided (want_bs042, None);

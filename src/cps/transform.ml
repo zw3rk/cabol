@@ -2005,6 +2005,12 @@ let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
     fix combinators we synthesise for loops, INSPECT, SEARCH, etc.)
     the source position of the statement that produced them. *)
 and transform_stmt ctx stmt =
+  (* R1 (lane 38 R6): no statement boundary. Lane-38 checks record
+     during the lowering; the recorded refusal with the smallest
+     source position is raised once, as the final phase of the whole
+     lowering ([lane38_raise_recorded] at the end of
+     [transform_program_unlocked]). A lowering error propagates and
+     discards the record. Check-only (no fresh variables). *)
   Utils.with_stmt_node stmt (fun () ->
       TLocated (stmt.loc, transform_stmt_body ctx stmt))
 
@@ -2384,6 +2390,14 @@ and transform_stmt_body ctx stmt =
         | _ ->
             Error.raise (UnsupportedPattern "Complex destination in ADD not yet implemented")
       in
+      (* CBL-75 (lane 38, R7): the ADD source is an arithmetic
+         operand. The statement body above lowers the destination
+         (CBL-57, CBL-62, purpose gates) and the source term, so every
+         error the lowering raises for them fires before this check.
+         The source reads through [transform_operand], which sees the
+         written value, so the check classifies at [`Other]. *)
+      Transform_expr.check_cbl75_arith_operand ctx ~statement:"ADD"
+        ~site:`Other ~loc:src.loc src.node;
       (* UPLC has unbounded integers — ON SIZE ERROR can never trigger natively.
          We compile the normal path and the NOT ON SIZE ERROR handler. *)
       wrap_size_error_handlers ctx add_body not_on_size_error on_size_error
@@ -2456,6 +2470,14 @@ and transform_stmt_body ctx stmt =
         | _ ->
             Error.raise (UnsupportedPattern "Complex destination in SUBTRACT not yet implemented")
       in
+      (* CBL-75 (lane 38, R7): the SUBTRACT source is an arithmetic
+         operand. The statement body above lowers the destination
+         (CBL-57, CBL-62, purpose gates) and the source term, so every
+         error the lowering raises for them fires before this check.
+         The source reads through [transform_operand], which sees the
+         written value, so the check classifies at [`Other]. *)
+      Transform_expr.check_cbl75_arith_operand ctx ~statement:"SUBTRACT"
+        ~site:`Other ~loc:src.loc src.node;
       wrap_size_error_handlers ctx sub_body not_on_size_error on_size_error
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
       (* CBL-57: refuse every target before lowering (write_spans
@@ -2485,7 +2507,9 @@ and transform_stmt_body ctx stmt =
             extra
             (Transform_expr.binding_kind_of ctx extra))
         extra_dests;
-      let raw_term = Transform_expr.transform_arith_expr ctx expr in
+      let raw_term =
+        Transform_expr.transform_arith_expr ~statement:"COMPUTE" ctx expr
+      in
       (* When the COMPUTE expression is a single-leaf AEOperand
          that resolves to a Data value (LINKAGE field), the
          expression transform returns the raw Data without
@@ -2513,6 +2537,14 @@ and transform_stmt_body ctx stmt =
                 (TVar unwrapped))
         | _ -> raw_term
       in
+      (* U1 (lane 38, R8, review R5 blocker): no bare-COMPUTE
+         refusal. A program-wide "written somewhere" flag cannot
+         justify refusing `COMPUTE WS-M = CURRENT-POLICY-ID.` — BASE
+         compiles it whatever the write (after the read, a false
+         conditional, an unused paragraph) and evaluates the policy
+         bytes. The bare COMPUTE operand keeps BASE's outcome in
+         every case (proven-only rule: the read's kind depends on
+         flow, so it is not proven). *)
       let chain =
         List.fold_right
           (fun extra acc -> TLet (extra, TVar dest, acc))
@@ -6548,8 +6580,9 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
         | Some kapp, PerformStmt (PerformUntil { until; body }) ->
             (* Merged: same single-mechanism statement-span cover as above. *)
             Utils.with_stmt_node s (fun () ->
-                Transform_perform.transform_perform_until transform_stmts
-                  ctx ~rest_stmts:[] ~cps_rest:kapp until body)
+                Transform_perform.transform_perform_until
+                  transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
+                  until body)
         | Some kapp, PerformStmt (PerformVaryingMap { key_var; value_var; map_name; body }) ->
             (* Merged: same single-mechanism statement-span cover as above. *)
             Utils.with_stmt_node s (fun () ->
@@ -6705,7 +6738,8 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                      tail-loop arms above. Body and rest statements set
                      (and restore) their own spans as they lower, so
                      every refusal carries its operand's location on
-                     every route. *)
+                     every route. R1: lane-38 checks record; the final
+                     raise is at the end of [transform_program_unlocked]. *)
                   Utils.with_stmt_node s (fun () ->
                       Transform_perform.transform_perform_stmt_with_rest
                         transform_stmts ~tail_stmts ?cps_rest:cps_tail
@@ -7327,6 +7361,7 @@ let transform_procedure ctx proc_div =
       let raw_bodies =
         List.map (fun (para : paragraph node) ->
           let stmts = List.concat para.node.sentences in
+          (* Z2: a paragraph body is a top-level statement list. *)
           (para.node.name, transform_stmts ctx stmts)
         ) rest
       in
@@ -7382,6 +7417,7 @@ let transform_procedure ctx proc_div =
           let resolved_bodies = resolve_fixpoint max_iters raw_bodies in
           (* Stage 3: transform the entry paragraph and substitute its
              markers using the fully-resolved body map. *)
+          (* Z2: the entry paragraph is a top-level statement list. *)
           let entry_body = transform_stmts ctx entry_stmts in
           let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
           final_body
@@ -7573,6 +7609,7 @@ let transform_procedure ctx proc_div =
           (* Stage 3: entry with extended loop threading, Phase A
              with the pasted map, Phase B to calls, then one TLet
              per function (callees outermost). *)
+          (* Z2: the entry paragraph is a top-level statement list. *)
           let entry_body = transform_stmts ctx_ext entry_stmts in
           let entry_resolved, _ =
             Transform_perform.substitute_paragraph_markers
@@ -9178,6 +9215,7 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       cbl57_span_stmts = prog.write_span_stmts;
       read_operand_spans = prog.read_operand_spans;
       read_qual_chains = prog.read_qual_chains;
+      function_call_spans = prog.function_call_spans;
     }
   in
 
@@ -9196,18 +9234,15 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      this (unknown = base behavior). Target-independent
      representation fact; each refusal site keeps its own Cardano
      gating, so Midnight is unchanged. *)
-  let ctx =
-    {
-      ctx with
-      lane37_kinds =
-        Transform_expr.collect_lane37_storage_kinds ctx
-          prog.procedure.node.paragraphs
-          (List.map
-             (fun (e : Cabol_common.Ast.entry_point Cabol_common.Ast.node) ->
-               e.node.entry_sentences)
-             prog.procedure.node.entry_points);
-    }
+  let lane37_kinds, lane38_builtin_dropped =
+    Transform_expr.collect_lane37_storage_kinds ctx
+      prog.procedure.node.paragraphs
+      (List.map
+         (fun (e : Cabol_common.Ast.entry_point Cabol_common.Ast.node) ->
+           e.node.entry_sentences)
+         prog.procedure.node.entry_points)
   in
+  let ctx = { ctx with lane37_kinds; lane38_builtin_dropped } in
   (* Lane 37 round 8 (controller decision 2a): pre-pass observation
      point for the debug hook — stderr only, never the term. *)
   Transform_expr.lane37_debug_emit_prepass ctx;
@@ -9480,6 +9515,12 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
     script_param_encodings @ linkage_encodings @ ws_encodings
   in
 
+  (* Lane 38 R6 R1: the final phase of the CPS lowering. The whole
+     lowering above succeeded, so raise the recorded lane-38 refusal
+     with the smallest source position (no-op when none recorded),
+     before the record is returned to the backend/optimizer. Any error
+     raised above propagates instead and the record is discarded. *)
+  Utils.lane38_raise_recorded ();
   {
     name = prog.identification.node.contract_id;
     (* Binder-order law (SUB-PARAM-1): SCRIPT-PARAMETERS names are the
@@ -9523,7 +9564,13 @@ let transform_program_with_locations ?(check_cli = Cabol_common.Check_policy.emp
             Utils.decode_temporaries_legacy_names := true)
           (fun () ->
             Utils.decode_temporaries_legacy_names := false;
-            transform_program_unlocked ~check_cli prog)
+            (* Lane 38 R6 R1: a lowering error propagates exactly as
+               BASE reports it; discard the recorded lane-38 refusals
+               (the next compilation's reset clears anyway). *)
+            (try transform_program_unlocked ~check_cli prog
+             with e ->
+               Utils.lane38_clear ();
+               raise e))
       in
       let locations = Add_locations_enhanced.cps_binding_locations program.body in
       (program, locations))
