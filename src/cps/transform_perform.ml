@@ -924,7 +924,14 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     match tail_stmts with Some f -> f | None -> transform_stmts
   in
   let map_decl =
-    match List.assoc_opt map_name ctx.map_fields with
+    (* Lane 40 P3: the referenced declaration's MAP-OF types through
+       the shared resolution (bare name: the historical table lookup,
+       verbatim — a duplicate bare name still refuses at [map_term]
+       below). *)
+    match
+      Transform_expr.map_decl_of_operand ctx
+        (Cabol_common.Ast.OpIdentifier map_name)
+    with
     | Some md -> md
     | None ->
         Error.raise (UnsupportedPattern

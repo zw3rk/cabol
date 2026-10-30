@@ -375,6 +375,13 @@ val lane37_linkage_leaf_of_decl :
   operand_decl ->
   Cabol_common.Ast.data_description option
 
+(** Lane 40 P3: the MAP-OF declaration a map operand references —
+    through the shared operand resolution (see the implementation
+    note at the definition). *)
+val map_decl_of_operand :
+  Transform_context.context ->
+  Cabol_common.Ast.operand -> Cabol_common.Ast.map_decl option
+
 (** Lane 37 round 7 (controller decision 5): true iff binding the
     operand as a numeric STRING source must [PUnIData]-unwrap the
     read term first (direct LINKAGE reads and non-identity locals

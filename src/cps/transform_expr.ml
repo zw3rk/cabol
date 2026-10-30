@@ -5542,6 +5542,41 @@ let lane37_linkage_leaf_of_decl ctx op decl =
           | H_ws_item _ | H_alias _ | H_other -> None))
   | _ -> None
 
+(** P3 (lane 40): the MAP-OF declaration a map operand references —
+    through the shared operand resolution, so a qualified operand
+    (CALL map-* USING M OF G, ...) unwraps at its own declaration's
+    key/value types, never the first same-named map entry. Bare names
+    keep the historical table lookup verbatim (a singly-declared name
+    resolves to the same entry); anything the resolution does not own
+    (faults, qualifier-dropping fallback) falls back to it, leaving
+    the lowering's own diagnostic to fire downstream. *)
+let map_decl_of_operand ctx op =
+  let assoc_fallback field = List.assoc_opt field ctx.map_fields in
+  match op with
+  | Cabol_common.Ast.OpIdentifier id -> assoc_fallback id
+  | Cabol_common.Ast.OpQualified (field, _)
+  | Cabol_common.Ast.OpQualifiedMulti (field, _) -> (
+      match resolve_operand_decl ctx op with
+      | D_linkage_qual result -> (
+          match
+            lane37_linkage_leaf_of_decl ctx op (D_linkage_qual result)
+          with
+          | Some d -> (
+              match d.map_of with
+              | Some _ as m -> m
+              | None -> assoc_fallback field)
+          | None -> assoc_fallback field)
+      | D_ws_qual chain -> (
+          match List.rev chain with
+          | last :: _ -> (
+              match last.map_of with
+              | Some _ as m -> m
+              | None -> assoc_fallback field)
+          | [] -> assoc_fallback field)
+      | D_bare _ | D_fault_field_not_found _ | D_fault_unresolved _ ->
+          assoc_fallback field)
+  | _ -> None
+
 (** True iff the local [v] is a linkage-leaf read-cache
     variable: installed as a non-identity override by the
     statement-level linkage cache in [Transform] (the

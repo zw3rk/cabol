@@ -5165,15 +5165,10 @@ and data_equals ctx call =
    records for dict subscripts (CU-104/CU-115). *)
 
 (** Resolve a USING map operand's MAP-OF declaration, if the
-    operand names a declared map item (plain or qualified). *)
-and resolve_map_decl ctx op =
-  match op with
-  | Cabol_common.Ast.OpIdentifier id -> List.assoc_opt id ctx.map_fields
-  | Cabol_common.Ast.OpQualified (field, _) ->
-      List.assoc_opt field ctx.map_fields
-  | Cabol_common.Ast.OpQualifiedMulti (field, _) ->
-      List.assoc_opt field ctx.map_fields
-  | _ -> None
+    operand names a declared map item (plain or qualified) — through
+    the shared resolution (lane 40 P3), so a qualified operand unwraps
+    at its own declaration's MAP-OF type. *)
+and resolve_map_decl ctx op = Transform_expr.map_decl_of_operand ctx op
 
 (** [map-value-of-key map key] — read the FIRST entry whose key
     Data equals [key] (PEqualsData; ledger-canonical serializers
