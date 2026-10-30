@@ -1207,7 +1207,29 @@ let base_expected : (string * base_outcome) list =
     ("c77-r5-repl-selector-neg", BCompiles);
     ("c77-r5-ambig-suggest", BCompiles);
     ("c77-r5-ambig-suggest-aofg", BCompiles);
-    ("c77-r5-ambig-suggest-bofg", BCompiles) ]
+    ("c77-r5-ambig-suggest-bofg", BCompiles);
+    (* Round 7: H1 refusals, H2/H4 value moves and the H3 ACCEPT/SET
+       cells compile on BASE (the G1 rule and the H2-H4 value changes
+       are new), except the two H3 twins BASE's own CBL-67 already
+       refuses on the last-match twin. The H3 SET twin compiles on
+       BASE too (BASE resolves the parent WS-first to the scalar). *)
+    ("c77-r7-h1-third", BCompiles);
+    ("c77-r7-h1-first", BCompiles);
+    ("c77-r7-h1-middle", BCompiles);
+    ("c77-r7-h1-depth3", BCompiles);
+    ("c77-r7-h1-depth4", BCompiles);
+    ("c77-r7-h2-corr-class", BCompiles);
+    ("c77-r7-h2-corr-class-neg", BCompiles);
+    ("c77-r7-h3-own88", BRefuses "[CBL-67]");
+    ("c77-r7-h3-own88-explicit", BCompiles);
+    ("c77-r7-h3-own88-renamed", BCompiles);
+    ("c77-r7-h3-own88-mirror", BRefuses "[CBL-67]");
+    ("c77-r7-h3-own88-order", BCompiles);
+    ("c77-r7-h3-own88-set", BCompiles);
+    ("c77-r7-h4-nested", BCompiles);
+    ("c77-r7-h4-depth3", BCompiles);
+    ("c77-r7-h4-mixed", BCompiles);
+    ("c77-r7-h4-top", BCompiles) ]
 
 let test_base_vector _ =
   let base = require_base () in
@@ -2426,6 +2448,250 @@ let test_r5_ambig_suggest _ =
     ~body:[ "IF N OF G = 2 ACCEPT ELSE REJECT END-IF." ]
     ~dline:13 ~dcol:3
 
+(* ---------- R7: independent-review r4 blockers H1-H4 ---------- *)
+
+(* H1: the same-record rule is checked inside EVERY 01/77 record
+   independently — the reviewer's third-record shape (G.N, H.N,
+   J.A.N, J.B.N) refuses at the second declaration within J,
+   regardless of the single declarations in G and H. *)
+let test_r7_h1_third _ =
+  check_cbl77_decl ~label:"c77-r7-h1-third"
+    ~message:"N is declared twice in record J (N OF A, N OF B); rename one"
+    ~ws:
+      [ "01 G."; "05 N PIC 9 VALUE 1."; "01 H."; "05 N PIC 9 VALUE 2.";
+        "01 J."; "05 A."; "10 N PIC 9 VALUE 3."; "05 B.";
+        "10 N PIC 9 VALUE 4." ]
+    ~linkage:lku
+    ~body:[ "GOBACK RETURNING N OF A OF J." ]
+    ~dline:17 ~dcol:3
+
+(* H1: the pair in the FIRST of three records refuses at its second
+   declaration within that record, regardless of later singles. *)
+let test_r7_h1_first _ =
+  check_cbl77_decl ~label:"c77-r7-h1-first"
+    ~message:"N is declared twice in record G (N OF A, N OF B); rename one"
+    ~ws:
+      [ "01 G."; "05 A."; "10 N PIC 9 VALUE 3."; "05 B.";
+        "10 N PIC 9 VALUE 4."; "01 H."; "05 N PIC 9 VALUE 2."; "01 J.";
+        "05 N PIC 9 VALUE 1." ]
+    ~linkage:lku
+    ~body:[ "GOBACK RETURNING N OF H." ]
+    ~dline:13 ~dcol:3
+
+(* H1: the pair in the MIDDLE of three records refuses at its second
+   declaration within that record. *)
+let test_r7_h1_middle _ =
+  check_cbl77_decl ~label:"c77-r7-h1-middle"
+    ~message:"N is declared twice in record H (N OF A, N OF B); rename one"
+    ~ws:
+      [ "01 G."; "05 N PIC 9 VALUE 1."; "01 H."; "05 A.";
+        "10 N PIC 9 VALUE 3."; "05 B."; "10 N PIC 9 VALUE 4."; "01 J.";
+        "05 N PIC 9 VALUE 2." ]
+    ~linkage:lku
+    ~body:[ "GOBACK RETURNING N OF J." ]
+    ~dline:15 ~dcol:3
+
+(* H1: the nested pair (depth 3: 15-level items) in the last of
+   three records refuses at its second declaration within J. *)
+let test_r7_h1_depth3 _ =
+  check_cbl77_decl ~label:"c77-r7-h1-depth3"
+    ~message:"N is declared twice in record J (N OF X, N OF Y); rename one"
+    ~ws:
+      [ "01 G."; "05 N PIC 9 VALUE 1."; "01 H."; "05 N PIC 9 VALUE 2.";
+        "01 J."; "05 A."; "10 X."; "15 N PIC 9 VALUE 3."; "05 B."; "10 Y.";
+        "15 N PIC 9 VALUE 4." ]
+    ~linkage:lku
+    ~body:[ "GOBACK RETURNING N OF G." ]
+    ~dline:19 ~dcol:3
+
+(* H1: the nested pair (depth 4: 20-level items) in the last of
+   three records refuses at its second declaration within J. *)
+let test_r7_h1_depth4 _ =
+  check_cbl77_decl ~label:"c77-r7-h1-depth4"
+    ~message:"N is declared twice in record J (N OF P, N OF Q); rename one"
+    ~ws:
+      [ "01 G."; "05 N PIC 9 VALUE 1."; "01 H."; "05 N PIC 9 VALUE 2.";
+        "01 J."; "05 A."; "10 X."; "15 P."; "20 N PIC 9 VALUE 3."; "05 B.";
+        "10 Y."; "15 Q."; "20 N PIC 9 VALUE 4." ]
+    ~linkage:lku
+    ~body:[ "GOBACK RETURNING N OF G." ]
+    ~dline:21 ~dcol:3
+
+let ws_r7_corr_class =
+  [ "01 G."; "05 A."; "10 N PIC X(3) VALUE \"ABC\"."; "01 H."; "05 B.";
+    "10 N PIC 9(3) VALUE 42."; "01 OUT PIC X(3)." ]
+
+(* H2: MOVE CORRESPONDING pairs by name AND relative path — G.A.N
+   (alphanumeric) and H.B.N (numeric) are not corresponding, so the
+   move copies nothing and must not touch H.N's Int proof: the
+   STRING hook stays Int and the program returns "042". *)
+let test_r7_h2_corr_class _ =
+  let source, _ =
+    build ~id:"c77-r7-h2-corr-class" ~ws:ws_r7_corr_class ~linkage:lku
+      ~body:
+        [ "MOVE CORRESPONDING G TO H.";
+          "STRING N OF B OF H DELIMITED BY SIZE INTO OUT END-STRING.";
+          "IF OUT = \"042\" ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r7-h2-corr-class" source in
+  check_accept_cli ~label:"c77-r7-h2-corr-class" uplc
+
+(* H2 negative control: without the MOVE the STRING already
+   returns "042". *)
+let test_r7_h2_corr_class_neg _ =
+  let source, _ =
+    build ~id:"c77-r7-h2-corr-class-neg" ~ws:ws_r7_corr_class ~linkage:lku
+      ~body:
+        [ "STRING N OF B OF H DELIMITED BY SIZE INTO OUT END-STRING.";
+          "IF OUT = \"042\" ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r7-h2-corr-class-neg" source in
+  check_accept_cli ~label:"c77-r7-h2-corr-class-neg" uplc
+
+let ws_r7_own88 =
+  [ "01 G."; "05 N PIC 9 VALUE 1."; "88 READY VALUE 1."; "01 H.";
+    "05 N PIC X VALUE \"A\"." ]
+
+(* H3: IF READY denotes G.N — its own parent — so no CBL-67 citing
+   H.N's PIC X fires, and the program accepts. *)
+let test_r7_h3_own88 _ =
+  let source, _ =
+    build ~id:"c77-r7-h3-own88" ~ws:ws_r7_own88 ~linkage:lku
+      ~body:[ "IF READY ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r7-h3-own88" source in
+  check_accept_cli ~label:"c77-r7-h3-own88" uplc
+
+(* H3 control: the explicit reference denotes the same item. *)
+let test_r7_h3_own88_explicit _ =
+  let source, _ =
+    build ~id:"c77-r7-h3-own88-explicit" ~ws:ws_r7_own88 ~linkage:lku
+      ~body:[ "IF N OF G = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r7-h3-own88-explicit" source in
+  check_accept_cli ~label:"c77-r7-h3-own88-explicit" uplc
+
+let ws_r7_own88_renamed =
+  [ "01 G."; "05 N PIC 9 VALUE 1."; "88 READY VALUE 1."; "01 H.";
+    "05 M PIC X VALUE \"A\"." ]
+
+(* H3 control: renaming the homonym accepts too. *)
+let test_r7_h3_own88_renamed _ =
+  let source, _ =
+    build ~id:"c77-r7-h3-own88-renamed" ~ws:ws_r7_own88_renamed ~linkage:lku
+      ~body:[ "IF READY ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r7-h3-own88-renamed" source in
+  check_accept_cli ~label:"c77-r7-h3-own88-renamed" uplc
+
+let ws_r7_own88_mirror =
+  [ "01 G."; "05 N PIC X VALUE \"A\"."; "88 READY VALUE \"A\"."; "01 H.";
+    "05 N PIC 9 VALUE 1." ]
+
+(* H3 mirror twin: an alphanumeric own parent with a numeric twin —
+   the check classifies G.N (Bytes), not H.N (Int). *)
+let test_r7_h3_own88_mirror _ =
+  let source, _ =
+    build ~id:"c77-r7-h3-own88-mirror" ~ws:ws_r7_own88_mirror ~linkage:lku
+      ~body:[ "IF READY ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r7-h3-own88-mirror" source in
+  check_accept_cli ~label:"c77-r7-h3-own88-mirror" uplc
+
+let ws_r7_own88_order =
+  [ "01 H."; "05 N PIC X VALUE \"A\"."; "01 G."; "05 N PIC 9 VALUE 1.";
+    "88 READY VALUE 1." ]
+
+(* H3 order guard: the homonym is declared first, the own parent
+   second — the check still classifies the own parent. *)
+let test_r7_h3_own88_order _ =
+  let source, _ =
+    build ~id:"c77-r7-h3-own88-order" ~ws:ws_r7_own88_order ~linkage:lku
+      ~body:[ "IF READY ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r7-h3-own88-order" source in
+  check_accept_cli ~label:"c77-r7-h3-own88-order" uplc
+
+let ws_r7_own88_set =
+  [ "01 G."; "05 N PIC 9 VALUE 1."; "88 READY VALUE 1."; "01 H.";
+    "05 N PIC 9 OCCURS 2 TIMES." ]
+
+(* H3 SET: the write check refuses from the 88's own parent — a
+   table homonym parent must not false-refuse the SET with CBL-62. *)
+let test_r7_h3_own88_set _ =
+  let source, _ =
+    build ~id:"c77-r7-h3-own88-set" ~ws:ws_r7_own88_set ~linkage:lku
+      ~body:
+        [ "SET READY TO TRUE.";
+          "IF N OF G = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r7-h3-own88-set" source in
+  check_accept_cli ~label:"c77-r7-h3-own88-set" uplc
+
+(* H4: MOVE CORRESPONDING on subgroups reads and writes the storage
+   bindings the rest of the lowering uses — subgroup-named bindings
+   (A_q_N/B_q_N) would leave N OF H at 2. *)
+let test_r7_h4_nested _ =
+  let source, _ =
+    build ~id:"c77-r7-h4-nested"
+      ~ws:
+        [ "01 G."; "05 A."; "10 N PIC 9 VALUE 1."; "01 H."; "05 B.";
+          "10 N PIC 9 VALUE 2." ]
+      ~linkage:lku
+      ~body:
+        [ "MOVE CORRESPONDING A TO B.";
+          "IF N OF H = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r7-h4-nested" source in
+  check_accept_cli ~label:"c77-r7-h4-nested" uplc
+
+(* H4 depth 3: the groups sit at the 10 level, the leaves at 15. *)
+let test_r7_h4_depth3 _ =
+  let source, _ =
+    build ~id:"c77-r7-h4-depth3"
+      ~ws:
+        [ "01 G."; "05 A."; "10 C."; "15 N PIC 9 VALUE 1."; "01 H.";
+          "05 B."; "10 D."; "15 N PIC 9 VALUE 2." ]
+      ~linkage:lku
+      ~body:
+        [ "MOVE CORRESPONDING C TO D.";
+          "IF N OF H = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r7-h4-depth3" source in
+  check_accept_cli ~label:"c77-r7-h4-depth3" uplc
+
+(* H4 mixed: a top-level group into a subgroup — G.N and B.N share
+   the empty relative path, so the move copies. *)
+let test_r7_h4_mixed _ =
+  let source, _ =
+    build ~id:"c77-r7-h4-mixed"
+      ~ws:
+        [ "01 G."; "05 N PIC 9 VALUE 1."; "01 H."; "05 B.";
+          "10 N PIC 9 VALUE 2." ]
+      ~linkage:lku
+      ~body:
+        [ "MOVE CORRESPONDING G TO B.";
+          "IF N OF H = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r7-h4-mixed" source in
+  check_accept_cli ~label:"c77-r7-h4-mixed" uplc
+
+(* H4 control: top-level groups move through the same bindings as
+   before (D1: unchanged pairing). *)
+let test_r7_h4_top _ =
+  let source, _ =
+    build ~id:"c77-r7-h4-top"
+      ~ws:
+        [ "01 G."; "05 A."; "10 N PIC 9 VALUE 1."; "01 H."; "05 A.";
+          "10 N PIC 9 VALUE 2." ]
+      ~linkage:lku
+      ~body:
+        [ "MOVE CORRESPONDING G TO H.";
+          "IF N OF A OF H = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r7-h4-top" source in
+  check_accept_cli ~label:"c77-r7-h4-top" uplc
+
 let suite =
   "reg_CBL77_ambiguous_names"
   >::: [ "r-cond-classic" >:: test_r_cond_classic;
@@ -2544,6 +2810,23 @@ let suite =
          "r5-repl-selector" >:: test_r5_repl_selector;
          "r5-repl-selector-neg" >:: test_r5_repl_selector_neg;
          "r5-ambig-suggest" >:: test_r5_ambig_suggest;
+         "r7-h1-third" >:: test_r7_h1_third;
+         "r7-h1-first" >:: test_r7_h1_first;
+         "r7-h1-middle" >:: test_r7_h1_middle;
+         "r7-h1-depth3" >:: test_r7_h1_depth3;
+         "r7-h1-depth4" >:: test_r7_h1_depth4;
+         "r7-h2-corr-class" >:: test_r7_h2_corr_class;
+         "r7-h2-corr-class-neg" >:: test_r7_h2_corr_class_neg;
+         "r7-h3-own88" >:: test_r7_h3_own88;
+         "r7-h3-own88-explicit" >:: test_r7_h3_own88_explicit;
+         "r7-h3-own88-renamed" >:: test_r7_h3_own88_renamed;
+         "r7-h3-own88-mirror" >:: test_r7_h3_own88_mirror;
+         "r7-h3-own88-order" >:: test_r7_h3_own88_order;
+         "r7-h3-own88-set" >:: test_r7_h3_own88_set;
+         "r7-h4-nested" >:: test_r7_h4_nested;
+         "r7-h4-depth3" >:: test_r7_h4_depth3;
+         "r7-h4-mixed" >:: test_r7_h4_mixed;
+         "r7-h4-top" >:: test_r7_h4_top;
          "base-vector" >:: test_base_vector ]
 
 
