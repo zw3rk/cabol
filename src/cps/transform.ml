@@ -2096,13 +2096,25 @@ and transform_stmt_body ctx stmt =
         let pic_is_alphanumeric pic =
           String.contains pic 'X' || String.contains pic 'A'
         in
+        (* E2: route every MOVE source PIC dispatch through the shared
+           resolution ([cbl77_dispatch_pic]), so a qualified source
+           unwraps by its own declaration (e.g. N OF G by G.N S9, not
+           bare N which finds H.N X(3)). Bare single-decl names answer
+           exactly [find_pic]; ambiguous names never reach here. *)
+        let dispatch_pic op =
+          Transform_expr.cbl77_dispatch_pic ctx op
+        in
         match src.node with
-        | OpIdentifier id ->
-            (match Transform_expr.find_pic ctx id with
+        | OpIdentifier _ as op ->
+            (match dispatch_pic op with
              | Some pic when pic_is_alphanumeric pic -> PUnBData
              | _ -> PUnIData)
-        | OpQualified (field, _) ->
-            (match Transform_expr.find_pic ctx field with
+        | OpQualified _ as op ->
+            (match dispatch_pic op with
+             | Some pic when pic_is_alphanumeric pic -> PUnBData
+             | _ -> PUnIData)
+        | OpQualifiedMulti _ as op ->
+            (match dispatch_pic op with
              | Some pic when pic_is_alphanumeric pic -> PUnBData
              | _ -> PUnIData)
         (* DEBT-CBL-DATA-ARRAY-REMAINDER G2: an OCCURS element is raw
@@ -4592,13 +4604,20 @@ and primop_call ~arity primop kname ctx call =
                      TLet (v, raw,
                        prepare rest_ops rest_raws (TVar v :: acc) body_fn))
               else
+                (* E2: CALL USING arg PIC dispatch through the shared
+                   resolution (qualified LINKAGE args unwrap by their
+                   own declaration). *)
                 let bs = match op with
-                  | Cabol_common.Ast.OpIdentifier id ->
-                      (match Transform_expr.find_pic ctx id with
+                  | Cabol_common.Ast.OpIdentifier _ as o ->
+                      (match Transform_expr.cbl77_dispatch_pic ctx o with
                        | Some pic -> pic_is_alphanumeric pic
                        | None -> false)
-                  | Cabol_common.Ast.OpQualified (field, _) ->
-                      (match Transform_expr.find_pic ctx field with
+                  | Cabol_common.Ast.OpQualified _ as o ->
+                      (match Transform_expr.cbl77_dispatch_pic ctx o with
+                       | Some pic -> pic_is_alphanumeric pic
+                       | None -> false)
+                  | Cabol_common.Ast.OpQualifiedMulti _ as o ->
+                      (match Transform_expr.cbl77_dispatch_pic ctx o with
                        | Some pic -> pic_is_alphanumeric pic
                        | None -> false)
                   | _ -> false

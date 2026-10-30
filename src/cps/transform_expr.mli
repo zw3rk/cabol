@@ -33,6 +33,13 @@ val generate_numeric_extraction :
 (** True when the identifier is registered as a REDEFINES of a base. *)
 val is_redefines_field : Transform_context.context -> string -> bool
 
+(** CBL-77/A3: the picture of the declaration the shared resolution
+    finds for [op] — the ONE picture every operator/kind dispatch on
+    a name reads. *)
+val cbl77_dispatch_pic :
+  Transform_context.context ->
+  Cabol_common.Ast.operand -> Cabol_common.Ast.picture_string option
+
 (** D1 (lane 39 round 4): true when exactly one denotable DATA DIVISION
     declaration carries [name] (case-insensitive, 88s excluded). *)
 val cbl77_single_data_declaration : Transform_context.context -> string -> bool
