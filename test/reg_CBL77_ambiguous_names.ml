@@ -1134,6 +1134,14 @@ let base_expected : (string * base_outcome) list =
     ("c77-q-gneg", BCompiles);
     ("c77-q-arith", BCompiles);
     ("c77-q-move", BCompiles);
+    ("c77-q6-loop", BCompiles);
+    ("c77-q6-string-g", BCompiles);
+    ("c77-q6-string-h", BCompiles);
+    ("c77-q6-movecorr", BCompiles);
+    ("c77-q6-movecorr-neg", BCompiles);
+    ("c77-q6-class-g", BCompiles);
+    ("c77-q6-class-h", BCompiles);
+    ("c77-q6-nested", BCompiles);
     ("c77-r3-reviewer-qual", BCompiles);
     ("c77-r3-ws-ambig-b", BCompiles);
     ("c77-r3-ws-ambig-a", BCompiles);
@@ -1255,6 +1263,141 @@ let test_q_move _ =
   in
   let uplc = compile_both ~label:"c77-q-move" source in
   check_accept_cli ~label:"c77-q-move" uplc
+
+(* ---------- R6: cross-record duplicate value cells (user decision 2026-10-30b) ---------- *)
+
+(* G and H hold plain cross-record duplicates (G1-allowed: different
+   01 records, plain items). Every qualified use below dispatches to
+   the named record at value level; the bare form stays CBL-77 (R
+   section). Qualified *writes* (MOVE/ADD TO N OF G) stay
+   unimplemented on both compilers, so value-level writes go through
+   88 SET (C2) and MOVE CORRESPONDING (G3.2). *)
+
+let ws_q6_loop =
+  [ "01 G."; "05 A."; "10 N PIC 9 VALUE 0."; "88 FIRST-READY VALUE 1.";
+    "01 H."; "05 B."; "10 N PIC 9 VALUE 2."; "01 I PIC 9 VALUE 1." ]
+
+(* G3.3: SET of the 88 under the duplicated N inside PERFORM UNTIL
+   writes N OF A OF G (= 1); the read proves the accumulator threads
+   the parent binding, matching the direct (non-loop) SET result. *)
+let test_q6_loop _ =
+  let source, _ =
+    build ~id:"c77-q6-loop" ~ws:ws_q6_loop ~linkage:lku
+      ~body:
+        [ "PERFORM UNTIL I > 1 SET FIRST-READY TO TRUE ADD 1 TO I END-PERFORM.";
+          "IF N OF A OF G = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-q6-loop" source in
+  check_accept_cli ~label:"c77-q6-loop" uplc
+
+let ws_q6_str =
+  [ "01 G."; "05 N PIC X(3) VALUE \"ABC\".";
+    "01 H."; "05 N PIC 9(3) VALUE 5.";
+    "01 OUT PIC X(3) VALUE \"   \"." ]
+
+(* STRING of the qualified duplicate reads that record's item. *)
+let test_q6_string_g _ =
+  let source, _ =
+    build ~id:"c77-q6-string-g" ~ws:ws_q6_str ~linkage:lku
+      ~body:
+        [ "STRING N OF G DELIMITED BY SIZE INTO OUT END-STRING.";
+          "IF OUT = \"ABC\" ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-q6-string-g" source in
+  check_accept_cli ~label:"c77-q6-string-g" uplc
+
+let test_q6_string_h _ =
+  let source, _ =
+    build ~id:"c77-q6-string-h" ~ws:ws_q6_str ~linkage:lku
+      ~body:
+        [ "STRING N OF H DELIMITED BY SIZE INTO OUT END-STRING.";
+          "IF OUT = \"005\" ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-q6-string-h" source in
+  check_accept_cli ~label:"c77-q6-string-h" uplc
+
+let ws_q6_corr =
+  [ "01 G."; "05 A."; "10 N PIC 9 VALUE 1.";
+    "01 H."; "05 A."; "10 N PIC 9 VALUE 2." ]
+
+(* G3.2: corresponding items (same name AND same relative path to the
+   two groups) copy, COBOL/BASE2 behavior. *)
+let test_q6_movecorr _ =
+  let source, _ =
+    build ~id:"c77-q6-movecorr" ~ws:ws_q6_corr ~linkage:lku
+      ~body:
+        [ "MOVE CORRESPONDING G TO H.";
+          "IF N OF A OF H = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-q6-movecorr" source in
+  check_accept_cli ~label:"c77-q6-movecorr" uplc
+
+let ws_q6_corr_neg =
+  [ "01 G."; "05 A."; "10 N PIC 9 VALUE 1.";
+    "01 H."; "05 B."; "10 N PIC 9 VALUE 2." ]
+
+(* G3.2 negative control: G.A.N and H.B.N differ in relative path, so
+   they are not corresponding and nothing copies. *)
+let test_q6_movecorr_neg _ =
+  let source, _ =
+    build ~id:"c77-q6-movecorr-neg" ~ws:ws_q6_corr_neg ~linkage:lku
+      ~body:
+        [ "MOVE CORRESPONDING G TO H.";
+          "IF N OF B OF H = 2 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-q6-movecorr-neg" source in
+  check_accept_cli ~label:"c77-q6-movecorr-neg" uplc
+
+let ws_q6_class =
+  [ "01 G."; "05 A."; "10 N PIC 9(3) VALUE 42.";
+    "01 H."; "05 A."; "10 N PIC X(3) VALUE \"ABC\".";
+    "01 OUT PIC X(3) VALUE \"   \"." ]
+
+(* G3.4: storage facts are keyed by 01 record + path, so the
+   qualified read hooks Int and formats the digits "042" (not the
+   H twin's bytes). *)
+let test_q6_class_g _ =
+  let source, _ =
+    build ~id:"c77-q6-class-g" ~ws:ws_q6_class ~linkage:lku
+      ~body:
+        [ "STRING N OF A OF G DELIMITED BY SIZE INTO OUT END-STRING.";
+          "IF OUT = \"042\" ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-q6-class-g" source in
+  check_accept_cli ~label:"c77-q6-class-g" uplc
+
+let test_q6_class_h _ =
+  let source, _ =
+    build ~id:"c77-q6-class-h" ~ws:ws_q6_class ~linkage:lku
+      ~body:
+        [ "STRING N OF A OF H DELIMITED BY SIZE INTO OUT END-STRING.";
+          "IF OUT = \"ABC\" ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-q6-class-h" source in
+  check_accept_cli ~label:"c77-q6-class-h" uplc
+
+let lk_q6_nested =
+  [ "LINKAGE SECTION."; "01 SCRIPT-CONTEXT."; "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1)."; "05 SCRIPT-INFO."; "10 NESTED-DATUM.";
+    "15 PRIMARY."; "20 AMOUNT PIC 9(4)."; "15 BACKUP.";
+    "20 AMOUNT PIC 9(4)." ]
+
+let ws_q6_nested = [ "01 WS-RESULT PIC 9(4) VALUE 0." ]
+
+let datum_q6_nested = "Constr 0 [Constr 0 [I 7], Constr 0 [I 3]]"
+
+(* LINKAGE duplicates stay fully supported (user decision
+   2026-10-30b): the nested_fields shape (PRIMARY/BACKUP AMOUNT
+   under NESTED-DATUM) dispatches per qualifier at value level. *)
+let test_q6_nested _ =
+  let source, _ =
+    build ~id:"c77-q6-nested" ~ws:ws_q6_nested ~linkage:lk_q6_nested
+      ~body:
+        [ "IF AMOUNT OF PRIMARY = 7 CONTINUE ELSE REJECT END-IF.";
+          "IF AMOUNT OF BACKUP = 3 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-q6-nested" source in
+  check_accept_datum ~label:"c77-q6-nested" ~datum:datum_q6_nested uplc
 
 (* ---------- R3: round-3 review cells (C1, C2, C3) ---------- *)
 
@@ -2305,6 +2448,14 @@ let suite =
          "q-gneg" >:: test_q_gneg;
          "q-arith" >:: test_q_arith;
          "q-move" >:: test_q_move;
+         "q6-loop" >:: test_q6_loop;
+         "q6-string-g" >:: test_q6_string_g;
+         "q6-string-h" >:: test_q6_string_h;
+         "q6-movecorr" >:: test_q6_movecorr;
+         "q6-movecorr-neg" >:: test_q6_movecorr_neg;
+         "q6-class-g" >:: test_q6_class_g;
+         "q6-class-h" >:: test_q6_class_h;
+         "q6-nested" >:: test_q6_nested;
          "r3-reviewer-qual" >:: test_r3_reviewer_qual;
          "r3-ws-ambig-b" >:: test_r3_ws_ambig_b;
          "r3-ws-ambig-a" >:: test_r3_ws_ambig_a;
