@@ -5467,10 +5467,10 @@ let test_call_scalar_target _ =
   assert_equal ~msg:"call-scalar pluc rc" base_eval new_eval;
   assert_equal ~msg:"call-scalar ACCEPT" 0 new_eval
 
-(* Reviewer qualified-multilevel-fallback (lane 39): the lowering
-   does not honor multi-level qualifiers (gate-failed fallback reads
-   the bare name), so with two X declarations the fully-qualified
-   read is CBL-77 on its bare candidacy. Base compiles and ACCEPTs. *)
+(* Lane 39 round 3 (C1 re-pin): X OF T OF G is unique (only G.T.X
+   has ancestors T then G), so HEAD compiles and reads the table's
+   first element (7, hence REJECT against 8). The round-13 base
+   compiles and ACCEPTs (last-match H.X = 8). *)
 let test_multilevel _ =
   require_pluc ();
   let new_exe = require_cli () in
@@ -5490,19 +5490,13 @@ let test_multilevel _ =
       ~body:[ "IF X OF T OF G IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
   in
   let new_rc, new_out = cli_compile_o1 new_exe source in
-  assert_bool "multilevel new refuses" (new_rc <> 0);
-  assert_bool "multilevel new CBL-77"
-    (str_contains new_out
-       "[CBL-77] X is ambiguous (X OF T, X OF H); qualify it");
+  assert_equal ~msg:"multilevel new compiles" 0 new_rc;
+  let new_eval, _ = eval_uplc new_out unused_datum_arg in
+  assert_bool "multilevel new REJECTs (reads G.T.X = 7)" (new_eval <> 0);
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"multilevel base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"multilevel base ACCEPT" 0 base_eval
-  (* No compiling twin with this WS: the multi-level qualifier is not
-     honored by the lowering (gate-failed fallback reads bare X), so
-     the bare candidacy (two declarations) refuses. The escape is a
-     single-level qualification after renaming; qualified-single
-     reads stay covered by the qual-shape matrix cells. *)
 
 (* Binder positions are not element positions: SEARCH VARYING and
    MATCHING arm binds rebind the name and never read the declared
