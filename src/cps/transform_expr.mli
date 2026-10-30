@@ -44,32 +44,12 @@ val cbl77_dispatch_pic :
     declaration carries [name] (case-insensitive, 88s excluded). *)
 val cbl77_single_data_declaration : Transform_context.context -> string -> bool
 
-(** Lane 39 E1: true iff [name] names more than one WS DataDescription
-    (case-insensitive, all depths). LINKAGE lives in field selection,
-    never in these TLets, so only WS multiplicity decides the binding. *)
-val ws_name_is_multi : Transform_context.context -> string -> bool
-
-(** Lane 39 E1: the TLet binding a WS chain read/write uses (D1 for
-    singly-declared names, full path or per-occurrence suffix for
-    multiply-declared names). *)
-val ws_binding_of_chain :
-  Transform_context.context ->
-  Cabol_common.Ast.data_description list -> string
-
 (** DEF-B-03: write path for numeric REDEFINES — splice [value_term]
     into the base field's digits; [None] when the target is not a
     REDEFINES field. *)
 val redefines_splice_write :
   Transform_context.context ->
   string -> Cps_ast.term -> Cps_ast.term option
-
-(** Lane 39 E1 (round 5): the SET write term for the 88 parent in
-    [chain] — per-declaration storage, and base storage for
-    multiply-declared REDEFINES aliases (see [ws_alias_base_read]). *)
-val set_parent_write_term :
-  Transform_context.context ->
-  Cabol_common.Ast.data_description list ->
-  string -> Cps_ast.term -> Cps_ast.term
 
 (** CBL-57 (user decision 2026-10-24): ONE RESOLUTION for write
     targets, shared by every write-lowering site.

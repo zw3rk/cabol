@@ -122,34 +122,6 @@ let default_value_of_desc ?(inherited_occurs : int option = None)
     [_q_] in source. *)
 let qualified_field_name record field = record ^ "_q_" ^ field
 
-(** Lane 39 E1: per-declaration binding for multiply-declared WS names.
-    [full_qualified_name path leaf] joins the full declaration path
-    (outermost group first, leaf last) with [_q_], e.g. [G;A;N] ->
-    [G_q_A_q_N]. For depth-2 items this equals [qualified_field_name]
-    (top_q_leaf); for deeper same-top duplicates (G.A.N vs G.B.N) it is
-    distinct per declaration, so each owns its storage. Singly-declared
-    WS names keep [qualified_field_name] exactly (D1). *)
-let full_qualified_name path leaf =
-  String.concat "_q_" (path @ [ leaf ])
-
-(** Count WS DataDescription names (case-insensitive, all depths). *)
-let ws_name_counts entries =
-  let tbl = Hashtbl.create 64 in
-  let rec scan entries =
-    List.iter
-      (fun (entry : Cabol_common.Ast.data_entry Cabol_common.Ast.node) ->
-        match entry.Cabol_common.Ast.node with
-        | Cabol_common.Ast.DataDescription desc ->
-            let k = String.uppercase_ascii desc.name in
-            Hashtbl.replace tbl k
-              (1 + Option.value ~default:0 (Hashtbl.find_opt tbl k));
-            scan desc.subordinates
-        | Cabol_common.Ast.ConditionName _ -> ())
-      entries
-  in
-  scan entries;
-  tbl
-
 (** Build variable initialization list, recursing into subordinates so
     that nested WS fields (e.g. level-10 items under level-05 groups)
     also get TLet bindings.
@@ -171,30 +143,7 @@ let build_var_init_list ?(exempt : string list = []) entries =
   let is_exempt name =
     List.mem (String.uppercase_ascii name) exempt
   in
-  let counts = ws_name_counts entries in
-  let is_multi name =
-    Option.value ~default:0
-      (Hashtbl.find_opt counts (String.uppercase_ascii name))
-    > 1
-  in
-  (* E1: full-path occurrence counts for per-declaration bindings. *)
-  let full_counts = Hashtbl.create 64 in
-  let rec scan_full path entries =
-    List.iter
-      (fun (entry : Cabol_common.Ast.data_entry Cabol_common.Ast.node) ->
-        match entry.Cabol_common.Ast.node with
-        | Cabol_common.Ast.DataDescription desc ->
-            let full = full_qualified_name path desc.name in
-            let k = String.uppercase_ascii full in
-            Hashtbl.replace full_counts k
-              (1 + Option.value ~default:0 (Hashtbl.find_opt full_counts k));
-            scan_full (path @ [ desc.name ]) desc.subordinates
-        | Cabol_common.Ast.ConditionName _ -> ())
-      entries
-  in
-  scan_full [] entries;
-  let full_seen = Hashtbl.create 64 in
-  let rec collect ?qualifier ?(path : string list = []) ?(occurs_n : int option = None) acc entries =
+  let rec collect ?qualifier ?(occurs_n : int option = None) acc entries =
     List.fold_left
       (fun acc entry ->
         match entry.Cabol_common.Ast.node with
@@ -225,53 +174,6 @@ let build_var_init_list ?(exempt : string list = []) entries =
                   :: acc
               | None -> acc
             in
-            (* E1: for multiply-declared WS names, also bind the full
-               declaration path (G_q_A_q_N for G.A.N) with the
-               declaration's own initial value, so each declaration owns
-               its storage. Singly-declared names emit nothing extra
-               (D1: byte-identical). The full name equals the old top_q
-               for depth-2 items, so no duplicate is emitted there.
-               Same-full duplicates (including top-level 01 duplicates)
-               get a per-occurrence suffix (FULL_dK) so each owns its
-               storage; top-level multiples always suffix since FULL
-               equals the colliding bare name. *)
-            let full_here = full_qualified_name path desc.name in
-            let full_k = String.uppercase_ascii full_here in
-            let occ =
-              1 + Option.value ~default:0 (Hashtbl.find_opt full_seen full_k)
-            in
-            Hashtbl.replace full_seen full_k occ;
-            let full_count =
-              Option.value ~default:0 (Hashtbl.find_opt full_counts full_k)
-            in
-            let acc =
-              if not (is_multi desc.name) then acc
-              else
-                match qualifier with
-                | Some _ ->
-                    let old =
-                      match qualifier with
-                      | Some q -> qualified_field_name q desc.name
-                      | None -> ""
-                    in
-                    if full_count > 1 then
-                      ( full_here ^ "_d" ^ string_of_int occ,
-                        default_value_of_desc ~inherited_occurs:own_occurs_n
-                          desc )
-                      :: acc
-                    else if full_here <> old then
-                      ( full_here,
-                        default_value_of_desc ~inherited_occurs:own_occurs_n
-                          desc )
-                      :: acc
-                    else acc
-                | None ->
-                    (* Top-level: FULL equals bare, which collides, so
-                       always suffix per occurrence. *)
-                    ( full_here ^ "_d" ^ string_of_int occ,
-                      default_value_of_desc ~inherited_occurs:own_occurs_n desc )
-                    :: acc
-            in
             (* Use this entry's own name as the qualifier for its
                subordinates. If we're already inside a level-01 group,
                keep the outermost qualifier so nested level-10 fields
@@ -281,7 +183,6 @@ let build_var_init_list ?(exempt : string list = []) entries =
               | Some q -> q
               | None -> desc.name
             in
-            let sub_path = path @ [ desc.name ] in
             (* A subordinate inherits the nearest enclosing OCCURS
                count (G1): the entry's own OCCURS wins, otherwise the
                count already in force stays in force — including
@@ -294,8 +195,8 @@ let build_var_init_list ?(exempt : string list = []) entries =
               | Some (n, _idx) when n > 0 -> Some n
               | _ -> occurs_n
             in
-            collect ~qualifier:sub_qualifier ~path:sub_path
-              ~occurs_n:sub_occurs acc desc.subordinates
+            collect ~qualifier:sub_qualifier ~occurs_n:sub_occurs acc
+              desc.subordinates
         | Cabol_common.Ast.ConditionName _ -> acc)
       acc entries
   in

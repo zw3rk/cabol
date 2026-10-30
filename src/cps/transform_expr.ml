@@ -4170,52 +4170,6 @@ let lane37_pic_is_alpha pic =
   String.contains pic 'X' || String.contains pic 'x'
   || String.contains pic 'A' || String.contains pic 'a'
 
-(** Lane 39 E1 representation classes for REDEFINES overlays: an
-    overlay read/write is only well-defined when the alias and its
-    base share a class (both alphanumeric bytes or both numeric).
-    A cross-class overlay (PIC X over PIC S9 and the reverse) has no
-    byte storage in this lowering — the base holds [Data] of the
-    other class — so it keeps the historical own-binding behavior
-    instead of a faulting base read. Mirrors the classifier-side
-    rules ([Transform.string_pic_is_alpha],
-    [Transform.string_pic_is_signed]). *)
-type pic_class = PicAlpha | PicNumeric | PicOther
-
-let pic_class_of_pic pic =
-  if lane37_pic_is_alpha pic then PicAlpha
-  else if
-    String.contains (String.uppercase_ascii pic) 'S'
-    || String.contains pic '9'
-  then PicNumeric
-  else PicOther
-
-(** True iff the same-level REDEFINES overlay of [alias_desc] over
-    [base_desc] may read and write the base storage: both pictures
-    known and of the same representation class. Anything else keeps
-    the alias's own per-declaration binding (the pre-round-5
-    behavior for nested aliases). *)
-let ws_alias_base_compatible alias_desc base_desc =
-  match (alias_desc.picture, base_desc.picture) with
-  | Some apic, Some bpic -> (
-      match (pic_class_of_pic apic, pic_class_of_pic bpic) with
-      | PicAlpha, PicAlpha | PicNumeric, PicNumeric -> true
-      | _ -> false)
-  | _ -> false
-
-(** True iff the registered window [info] may describe a read or
-    write of [leaf_desc]: the window was computed for [info]'s own
-    declaration, so a same-named alias under another parent whose
-    view is representation-incompatible with the window (an S9
-    overlay where the window is X-over-X) must resolve from its own
-    clause instead of silently borrowing the window. Unknown
-    pictures stay compatible (historical behavior). *)
-let ws_alias_window_compatible leaf_desc info =
-  match
-    (leaf_desc.picture, info.Redefines_types.redef_pic)
-  with
-  | Some lpic, Some rpic -> pic_class_of_pic lpic = pic_class_of_pic rpic
-  | _ -> true
-
 (** True iff [d] has the scalar shape provenance can reason about:
     no DATA children (an 88 child is fine), no OCCURS, no MAP-OF,
     not optional, DISPLAY usage. Groups, tables, USAGE DATA/BINARY
@@ -4315,286 +4269,6 @@ let ws_chain_last chain =
   match List.rev chain with
   | last :: _ -> Some last
   | [] -> None
-
-(** Lane 39 E1: true iff [name] names more than one WS DataDescription
-    (case-insensitive, all depths) — the storage-collision condition.
-    LINKAGE names live in field selection, never in these TLets, so only
-    WS multiplicity decides the binding. *)
-let ws_name_is_multi ctx name =
-  let want = String.uppercase_ascii name in
-  let count = ref 0 in
-  let rec scan entries =
-    List.iter
-      (fun (entry : data_entry node) ->
-        match entry.node with
-        | DataDescription d ->
-            if String.uppercase_ascii d.name = want then incr count;
-            scan d.subordinates
-        | ConditionName _ -> ())
-      entries
-  in
-  scan ctx.working_storage_entries;
-  !count > 1
-
-(** Lane 39 E1: the TLet binding a WS chain read/write uses. Singly-
-    declared WS names keep the historical top binding
-    ([top_q_leaf]) byte-identically (D1); multiply-declared names use
-    the full declaration path ([G_q_A_q_N] for G.A.N), which
-    [build_var_init_list] binds with the declaration's own initial
-    value. For depth-2 chains the full path equals the top binding, so
-    both spellings coincide. Same-full duplicates (including top-level
-    01 duplicates) use a per-occurrence suffix ([FULL_dK]), mirroring
-    [build_var_init_list]. *)
-let ws_full_occurrence ctx (chain : data_description list) =
-  match List.rev chain with
-  | [] -> ("", 0, 0)
-  | last :: _ ->
-      let full_here =
-        String.concat "_q_"
-          (List.map (fun (d : data_description) -> d.name) chain)
-      in
-      let full_k = String.uppercase_ascii full_here in
-      let count = ref 0 in
-      let occ = ref 0 in
-      let seen = ref 0 in
-      let rec scan path entries =
-        List.iter
-          (fun (entry : data_entry node) ->
-            match entry.node with
-            | DataDescription d ->
-                let full =
-                  Transform_perf.full_qualified_name path d.name
-                in
-                if String.uppercase_ascii full = full_k then (
-                  incr seen;
-                  if d == last then occ := !seen);
-                if String.uppercase_ascii d.name
-                   = String.uppercase_ascii last.name
-                   && Transform_perf.full_qualified_name path d.name
-                      |> String.uppercase_ascii = full_k
-                then () (* counted above *);
-                scan (path @ [ d.name ]) d.subordinates
-            | ConditionName _ -> ())
-          entries
-      in
-      scan [] ctx.working_storage_entries;
-      (* [full] count: rescan for total (same walk, separate counter for
-         clarity — programs are small). *)
-      let total = ref 0 in
-      let rec scan_total path entries =
-        List.iter
-          (fun (entry : data_entry node) ->
-            match entry.node with
-            | DataDescription d ->
-                let full =
-                  Transform_perf.full_qualified_name path d.name
-                in
-                if String.uppercase_ascii full = full_k then incr total;
-                scan_total (path @ [ d.name ]) d.subordinates
-            | ConditionName _ -> ())
-          entries
-      in
-      scan_total [] ctx.working_storage_entries;
-      ignore count;
-      (full_here, !total, !occ)
-
-let ws_binding_of_chain ctx (chain : data_description list) =
-  match chain with
-  | [] -> ""
-  | top :: _ -> (
-      match List.rev chain with
-      | [] -> ""
-      | last :: _ ->
-          if not (ws_name_is_multi ctx last.name) then (
-            match chain with
-            | [_] -> last.name
-            | _ -> Transform_perf.qualified_field_name top.name last.name)
-          else
-            let full_here, full_count, occ = ws_full_occurrence ctx chain in
-            if List.length chain = 1 then
-              (* Top-level: FULL equals bare, which collides — always
-                 suffix per occurrence. *)
-              full_here ^ "_d" ^ string_of_int (max 1 occ)
-            else if full_count > 1 then
-              full_here ^ "_d" ^ string_of_int (max 1 occ)
-            else full_here)
-
-(** Lane 39 E1 (round 5): the same-parent siblings carrying
-    [base_name] for the alias at the end of [chain] — the candidates
-    for the REDEFINES base's own declaration. The walk down uses
-    physical identity ([==]) against the alias's own ancestors (never
-    a name scan); only the final sibling step matches by spelling
-    ([same_ident]). Normally exactly one; zero means the base sits
-    outside the alias's group (then the historical bare base read
-    applies); several means the base reference itself is ambiguous. *)
-let ws_alias_sibling_chains ctx (chain : data_description list)
-    (base_name : string) : data_description list list =
-  match List.rev chain with
-  | [] -> []
-  | _ :: rev_ancestors ->
-      let ancestors = List.rev rev_ancestors in
-      let rec entries_at entries (path : data_description list) =
-        match path with
-        | [] -> Some entries
-        | a :: rest -> (
-            match
-              List.find_opt
-                (fun (entry : data_entry node) ->
-                  match entry.node with
-                  | DataDescription d -> d == a
-                  | ConditionName _ -> false)
-                entries
-            with
-            | None -> None
-            | Some found -> (
-                match found.node with
-                | DataDescription d -> entries_at d.subordinates rest
-                | ConditionName _ -> None))
-      in
-      (match entries_at ctx.working_storage_entries ancestors with
-       | None -> []
-       | Some subs ->
-           List.filter_map
-             (fun (entry : data_entry node) ->
-               match entry.node with
-               | DataDescription d when same_ident d.name base_name ->
-                   Some (ancestors @ [ d ])
-               | _ -> None)
-             subs)
-
-(** Lane 39 E1 (round 5): extraction info for a nested direct alias
-    ([05 N REDEFINES B] under a group). Top-level aliases and group
-    leaves are registered in [ctx.redefines]; nested direct aliases
-    are not (the flat field map never visits [desc.subordinates]),
-    so the info is derived from the two declarations: a same-level
-    REDEFINES overlays its base from the base start ([offset = 0]),
-    over the alias's own digit length. Only elementary aliases (both
-    pictures present) qualify; group aliases keep today's behavior
-    ([None]). *)
-let ws_nested_alias_info (alias_desc : data_description)
-    (base_desc : data_description) : Redefines_types.redefines_info option
-    =
-  match (alias_desc.picture, base_desc.picture) with
-  | Some alias_pic, Some base_pic ->
-      Some
-        {
-          Redefines_types.base_field = base_desc.name;
-          base_pic = Some base_pic;
-          redef_pic = Some alias_pic;
-          offset = 0;
-          length = Redefines_utils.pic_length alias_pic;
-          redef_occurs =
-            (match alias_desc.occurs with
-            | Some (n, _) -> Some n
-            | None -> None);
-          redef_occurs_dynamic = alias_desc.occurs_dynamic;
-        }
-  | _ -> None
-
-(** Lane 39 E1 (round 5): the base target for a multiply-declared
-    REDEFINES alias (or group-REDEFINES leaf) read or write.
-    [AliasNone] keeps today's behavior (singly-declared names never
-    reach here — D1; unresolvable cases fall back to the historical
-    bindings). [AliasBase] carries the extraction window, the base
-    spelling, and the same-parent base declarations (nonempty only
-    when the base itself is multiply-declared). [AliasAmbiguous]
-    means the base spelling itself has homonym siblings under the
-    same parent — a located CBL-77, never a silent pick. *)
-type ws_alias_target =
-  | AliasNone
-  | AliasBase of {
-      base_name : string;
-      info : Redefines_types.redefines_info;
-      siblings : data_description list list;
-    }
-  | AliasAmbiguous of string
-
-(** Lane 39 E1 (round 5): resolve the base target for the alias at
-    the end of [chain]. The registered map owns top-level aliases
-    and group leaves; a direct clause ([05 N REDEFINES B]) resolves
-    from the alias's own declaration so same-named aliases under
-    different parents each denote their own base (the map
-    first-match can belong to another parent), and nested direct
-    aliases — invisible to the flat field map — resolve at all. *)
-let ws_alias_target ctx (chain : data_description list) : ws_alias_target =
-  match List.rev chain with
-  | last :: _
-    when ws_name_is_multi ctx last.name
-         && desc_is_redefines_alias ctx last -> (
-      let mapped = List.assoc_opt last.name ctx.redefines in
-      let own_clause =
-        match (last.redefines, mapped) with
-        | Some clause, Some (_bf, info)
-          when same_ident clause info.Redefines_types.base_field
-               && ws_alias_window_compatible last info ->
-            (* The map entry is this declaration's own: shared path. *)
-            None
-        | Some clause, _ ->
-            (* Same-named alias under another parent owns the map
-               entry, or no entry exists (nested direct alias):
-               resolve from this declaration's own clause. *)
-            Some clause
-        | None, _ -> None
-      in
-      match (mapped, own_clause) with
-      | _, Some clause -> (
-          match ws_alias_sibling_chains ctx chain clause with
-          | [ base_chain ] -> (
-              match List.rev base_chain with
-              | base_desc :: _ -> (
-                  match ws_nested_alias_info last base_desc with
-                  | Some info
-                    when ws_alias_base_compatible last base_desc ->
-                      AliasBase
-                        { base_name = clause; info; siblings = [ base_chain ] }
-                  | _ -> AliasNone)
-              | [] -> AliasNone)
-          | _ :: _ :: _ -> AliasAmbiguous clause
-          | [] -> AliasNone)
-      | Some (_bf, info), None ->
-          let base_name = info.Redefines_types.base_field in
-          let siblings =
-            if ws_name_is_multi ctx base_name then
-              ws_alias_sibling_chains ctx chain base_name
-            else []
-          in
-          (match siblings with
-          | _ :: _ :: _ -> AliasAmbiguous base_name
-          | _ -> AliasBase { base_name; info; siblings })
-      | None, None -> AliasNone)
-  | _ -> AliasNone
-
-(** Lane 39 E1 (round 5): fail closed on an ambiguous REDEFINES base —
-    same-parent homonyms of [base_name] under the alias's own
-    parent group. Candidates render like any CBL-77. *)
-let refuse_ambiguous_alias_base ctx ?loc (chain : data_description list)
-    base_name =
-  let anc_names =
-    match List.rev chain with
-    | _ :: rev_anc ->
-        List.rev_map (fun (d : data_description) -> d.name) rev_anc
-    | [] -> []
-  in
-  let decls = cbl77_decls_of_ctx ctx in
-  let cands =
-    List.filter
-      (fun d ->
-        (not d.c77_cond)
-        && same_ident d.c77_spelling base_name
-        && List.length d.c77_path = List.length anc_names
-        && List.for_all2 same_ident d.c77_path anc_names)
-      decls
-  in
-  let at =
-    match loc with
-    | Some l -> l
-    | None -> (
-        match !Utils.current_stmt_loc with
-        | Some l -> l
-        | None -> dummy_loc)
-  in
-  refuse_ambiguous_at at base_name
-    (if cands <> [] then cands else cbl77_data_named decls base_name)
 
 (** The table a WS declaration chain LENGTH measures: the nearest
     OCCURS (or OCCURS DYNAMIC) ancestor-or-self from the item
@@ -8521,19 +8195,27 @@ and transform_operand ?(whole = None) ?loc ctx op =
               (kind_of_linkage_result ctx field result));
           field_access_from_result ctx result
       | D_ws_qual chain ->
-          (* E1: the chain the C1 rule resolves. For multiply-declared
-             REDEFINES aliases/group-REDEFINES leaves the read goes
-             through the base's storage ([ws_alias_base_read]);
-             otherwise it binds the per-declaration storage
-             ([ws_binding_of_chain]). Singly-declared names keep BASE2's
-             TLet binding byte-identically (D1). *)
+          (* [D_ws_qual]: the chain the C1 rule resolves (the unique
+             declaration whose ancestors contain the qualifiers). The
+             read binds the top's qualified binding
+             ([Transform_perf.build_var_init_list] emits [top_q_field]
+             for every item at depth >= 2 under a top-level group):
+             for a top-anchored reference the top is the authored
+             qualifier; for a middle qualifier the top is the matching
+             declaration's outermost group. The kind comes from the
+             same chain the read binds. *)
+          let top_name, leaf_name =
+            match chain with
+            | top :: _ -> (
+                match List.rev chain with
+                | last :: _ -> (top.name, last.name)
+                | [] -> (record, field))
+            | [] -> (record, field)
+          in
           let term, kind =
-            match ws_alias_base_read ctx ?loc chain with
-            | Some (t, k) -> (t, k)
-            | None ->
-                ( mk_var (ws_binding_of_chain ctx chain),
-                  (if is_cbl62_exempt ctx field then K_unknown
-                   else kind_of_mark (classify_chain chain)) )
+            ( mk_var (Transform_perf.qualified_field_name top_name leaf_name),
+              (if is_cbl62_exempt ctx field then K_unknown
+               else kind_of_mark (classify_chain chain)) )
           in
           (if whole = None then
             refuse_returned_kind ctx ?loc field kind);
@@ -8581,20 +8263,22 @@ and transform_operand ?(whole = None) ?loc ctx op =
              guard fires; the guard fault raises here. *)
           qualification_unresolved what
       | D_ws_qual chain ->
-          (* E1 multi-qualified WS read (e.g. [N OF A OF G]): the unique
-             declaration whose ancestors contain the qualifiers. For
-             multiply-declared REDEFINES aliases/group-REDEFINES leaves
-             the read goes through the base's storage
-             ([ws_alias_base_read]); otherwise it binds the
-             per-declaration storage. Singly-declared names keep BASE2's
-             TLet (D1). *)
+          (* C1 multi-qualified WS read (e.g. [N OF A OF G]): the unique
+             declaration whose ancestors contain the qualifiers. Binds
+             the top's qualified binding (same top rule as the single
+             arm above). *)
+          let top_name, leaf_name =
+            match chain with
+            | top :: _ -> (
+                match List.rev chain with
+                | last :: _ -> (top.name, last.name)
+                | [] -> (field, field))
+            | [] -> (field, field)
+          in
           let term, kind =
-            match ws_alias_base_read ctx ?loc chain with
-            | Some (t, k) -> (t, k)
-            | None ->
-                ( mk_var (ws_binding_of_chain ctx chain),
-                  (if is_cbl62_exempt ctx field then K_unknown
-                   else kind_of_mark (classify_chain chain)) )
+            ( mk_var (Transform_perf.qualified_field_name top_name leaf_name),
+              (if is_cbl62_exempt ctx field then K_unknown
+               else kind_of_mark (classify_chain chain)) )
           in
           (if whole = None then
             refuse_returned_kind ctx ?loc field kind);
@@ -9846,55 +9530,19 @@ and transform_operand ?(whole = None) ?loc ctx op =
       check_cbl74_function_args ctx call_op;
       call_term
 
-(** Lane 39 E1 (round 5): a multiply-declared REDEFINES alias (or
-    group-REDEFINES leaf) reads through its base's storage — the
-    shared read behind [R_redefines], [D_ws_qual] aliases, 88 parents
-    over aliases, and SET writes (see [ws_alias_target] for how the
-    base target resolves). Whole-window aliases read the base term;
-    narrower windows extract. Returns [None] when [chain]'s last item
-    is not such an alias. *)
-and ws_alias_base_read ctx ?loc (chain : data_description list) =
-  match ws_alias_target ctx chain with
-  | AliasNone -> None
-  | AliasAmbiguous base_name ->
-      refuse_ambiguous_alias_base ctx ?loc chain base_name;
-      None
-  | AliasBase { base_name; info; siblings } ->
-      let base_term, base_kind =
-        if not (ws_name_is_multi ctx base_name) then
-          (* Singly-declared base: the historical bare base read
-             byte-identically (D1, and the bare binding is the live
-             one for single names). *)
-          transform_identifier ~skip_cbl77:true ctx base_name
-        else
-          match siblings with
-          | [ base_chain ] ->
-              ( mk_var (ws_binding_of_chain ctx base_chain),
-                (if is_cbl62_exempt ctx base_name then K_unknown
-                 else kind_of_mark (classify_chain base_chain)) )
-          | _ ->
-              (* Zero same-parent siblings (the base sits outside the
-                 alias's group): the historical bare base read. *)
-              transform_identifier ~skip_cbl77:true ctx base_name
-      in
-      Some
-        (if redefines_window_is_whole info then (base_term, base_kind)
-         else
-           ( generate_numeric_extraction base_term
-               (redefines_base_total_len info)
-               info.offset info.length,
-             K_element ))
-
-(** Core REDEFINES write math shared by [redefines_splice_write] and
-    [redefines_splice_write_chain] (DEF-B-03: reads of a REDEFINES
-    field always extract from the base, so a plain TLet rebinding of
-    the shadow name would be invisible to every later read; writes
-    instead splice the value into the base field's digits):
-    splice [value_term] into the
-    digits read as [base_read_term], rebinding [base_write_name].
-    [info] carries the window (see [redefines_splice_write]). *)
-let redefines_splice_write_terms base_read_term base_write_name
-    (info : Redefines_types.redefines_info) value_term =
+(** DEF-B-03: numeric REDEFINES write path. Reads of a REDEFINES field
+    always extract from the base, so a plain TLet rebinding of the
+    shadow name would be invisible to every later read. Writes instead
+    splice the value into the base field's digits:
+      base' = high*10^q + value*10^p + low
+    where p digits sit strictly right of the window and q at-or-right
+    (left-anchored window of [length] digits at [offset] in a
+    total_len-digit base). Returns None when [id] is not a REDEFINES
+    field; numeric only — the extraction read path is numeric too. *)
+let redefines_splice_write ctx id value_term =
+  match List.assoc_opt id ctx.redefines with
+  | None -> None
+  | Some (base_field, info) ->
       let total_len = redefines_base_total_len info in
       let p = max 0 (total_len - info.offset - info.length) in
       let q = max 0 (total_len - info.offset) in
@@ -9902,7 +9550,7 @@ let redefines_splice_write_terms base_read_term base_write_name
         let k = fresh_cont "rw" in
         TLetCont (k, [var], body, TPrimApp (op, args, k))
       in
-      let base = base_read_term in
+      let base = fst (transform_identifier ctx base_field) in
       let base_var = fresh_var "rw_base" in
       let bind_base body =
         TLet (base_var, base, body)
@@ -9920,16 +9568,16 @@ let redefines_splice_write_terms base_read_term base_write_name
       in
       if p = 0 && q = 0 then
         (* the window is the whole base field *)
-        TLet (base_write_name, value_term, mk_value VUnit)
+        Some (TLet (base_field, value_term, mk_value VUnit))
       else if q = 0 then
         (* left-anchored window, digits remain to the right *)
         let shifted = fresh_var "rw_shifted" in
         let sum = fresh_var "rw_sum" in
-        bind_base
+        Some (bind_base
           (bind PMul [value_term; mk_value (VInt (pow10 p))] shifted
             (low_digits (fun low ->
                bind PAdd [TVar shifted; TVar low] sum
-                 (TLet (base_write_name, TVar sum, mk_value VUnit)))))
+                 (TLet (base_field, TVar sum, mk_value VUnit))))))
       else begin
         let high = fresh_var "rw_high" in
         let scaled = fresh_var "rw_scaled" in
@@ -9942,85 +9590,19 @@ let redefines_splice_write_terms base_read_term base_write_name
             bind PMul [value_term; mk_value (VInt (pow10 p))] shifted body
         in
         let p_addend = if p = 0 then value_term else TVar shifted in
-        bind_base
+        Some (bind_base
           (p_shift
             (bind PDiv [base'; mk_value (VInt (pow10 q))] high
               (bind PMul [TVar high; mk_value (VInt (pow10 q))] scaled
                 (bind PAdd [TVar scaled; p_addend] s1
                   (if p = 0 then
                      (* s1 is already the complete new base *)
-                     TLet (base_write_name, TVar s1, mk_value VUnit)
+                     TLet (base_field, TVar s1, mk_value VUnit)
                    else
                      low_digits (fun low ->
                        bind PAdd [TVar s1; TVar low] sum
-                         (TLet (base_write_name, TVar sum, mk_value VUnit))))))))
+                         (TLet (base_field, TVar sum, mk_value VUnit)))))))))
       end
-
-(** DEF-B-03: write path for numeric REDEFINES — splice [value_term]
-    into the base field's digits: [None] when the target is not a
-    REDEFINES field. Unchanged from the pre-round-5 lowering (D1 for
-    singly-declared bases; the historical bare base read and write). *)
-let redefines_splice_write ctx id value_term =
-  match List.assoc_opt id ctx.redefines with
-  | None -> None
-  | Some (base_field, info) ->
-      Some
-        (redefines_splice_write_terms
-           (fst (transform_identifier ctx base_field))
-           base_field info value_term)
-
-(** Lane 39 E1 (round 5): chain-aware REDEFINES write path for
-    multiply-declared bases. Like [redefines_splice_write] but the
-    base denotes the declaration in [base_chain] — its per-declaration
-    storage ([ws_binding_of_chain]), never a bare lookup (the bare
-    name is write-dead under CBL-77, and last-wins for homonyms).
-    Singly-declared bases keep [redefines_splice_write]
-    byte-identically (D1). *)
-let redefines_splice_write_chain ctx
-    (base_chain : data_description list)
-    (info : Redefines_types.redefines_info) value_term =
-  let base_binding = ws_binding_of_chain ctx base_chain in
-  redefines_splice_write_terms (mk_var base_binding) base_binding info
-    value_term
-
-(** Lane 39 E1 (round 5): the SET write term for the 88 parent in
-    [chain] — the write half of the C2 identity. Singly-declared
-    parents keep the historical merge-key write byte-identically (D1);
-    other multiply-declared parents write their own per-declaration
-    storage; multiply-declared REDEFINES aliases write the base's
-    storage (whole window: the base binding; narrower: spliced into
-    the base binding), so the write lands where the identity reads
-    look ([ws_alias_base_read]). *)
-let set_parent_write_term ctx (chain : data_description list) var_name
-    value_term =
-  match (chain, List.rev chain) with
-  | _ :: _, last :: _ when ws_name_is_multi ctx last.name -> (
-      match ws_alias_target ctx chain with
-      | AliasNone ->
-          (* Not an alias: the parent's own per-declaration storage. *)
-          TLet (ws_binding_of_chain ctx chain, value_term, mk_value VUnit)
-      | AliasAmbiguous base_name ->
-          refuse_ambiguous_alias_base ctx chain base_name;
-          TLet (ws_binding_of_chain ctx chain, value_term, mk_value VUnit)
-      | AliasBase { base_name; info; siblings } ->
-          if not (ws_name_is_multi ctx base_name) then
-            (* Singly-declared base: splice into the historical bare
-               base binding (the live one for single names). *)
-            redefines_splice_write_terms
-              (fst (transform_identifier ctx base_name))
-              base_name info value_term
-          else (
-            match siblings with
-            | [ base_chain ] ->
-                redefines_splice_write_chain ctx base_chain info value_term
-            | _ ->
-                (* Zero same-parent siblings (the base sits outside
-                   the alias's group): splice into the historical
-                   bare base binding. *)
-                redefines_splice_write_terms
-                  (fst (transform_identifier ctx base_name))
-                  base_name info value_term))
-  | _ -> TLet (var_name, value_term, mk_value VUnit)
 
 (** Lift a CABOL operand into a Plutus [Data] value, deciding the
     correct wrapping based on what the operand is. Used by the
@@ -10630,12 +10212,12 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
             base2_parent_read ()
         | Some chain -> (
             match (List.hd chain, List.rev chain) with
-            | _top, last :: _ -> (
+            | top, last :: _ -> (
                 let parent_spelling = last.name in
-                if not (ws_name_is_multi ctx parent_spelling) then
-                  (* D1: singly-declared WS parent keeps the pre-round-3
-                     merge lookup byte-identically (WS multiplicity
-                     decides, matching the TLet bindings). *)
+                if cbl77_single_data_declaration ctx parent_spelling then
+                  (* D1: singly-declared parent — the round-3 identity
+                     read applies only where the parent name is declared
+                     more than once. *)
                   base2_parent_read ()
                 else if pattern_reads_scalar_shadow ctx parent_spelling then
                   let term, kind =
@@ -10657,27 +10239,28 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
                       in
                       refuse_returned_kind ctx ?loc parent_spelling kind;
                       term
-                  | _ -> (
-                      match ws_alias_base_read ctx ?loc chain with
-                      | Some (term, kind) ->
-                          (* E1 round 5: an 88 under a multiply-declared
-                             REDEFINES alias reads the base's storage, so
-                             the condition observes the same value as a
-                             qualified read of the alias. *)
-                          refuse_returned_kind ctx ?loc parent_spelling kind;
-                          term
-                      | None ->
-                          (* E1: per-declaration storage covers top-level
-                             duplicates too (FULL_dK bindings), so even a
-                             length-1 chain reads its own parent. *)
-                          let term = mk_var (ws_binding_of_chain ctx chain) in
-                          let kind =
-                            if is_cbl62_exempt ctx parent_spelling then
-                              K_unknown
-                            else kind_of_mark (classify_chain chain)
-                          in
-                          refuse_returned_kind ctx ?loc parent_spelling kind;
-                          term))
+                  | _ ->
+                      if List.length chain = 1 then
+                        (* Top-level parent: no <top>_q_ binding is
+                           emitted for 01 items, so the identity read
+                           above would reference a free variable.
+                           Fall back to the pre-C2 bare path (check +
+                           bare read): unique names read the only
+                           binding. *)
+                        checked_term parent_spelling
+                      else
+                        let term =
+                          mk_var
+                            (Transform_perf.qualified_field_name top.name
+                               last.name)
+                        in
+                        let kind =
+                          if is_cbl62_exempt ctx parent_spelling then
+                            K_unknown
+                          else kind_of_mark (classify_chain chain)
+                        in
+                        refuse_returned_kind ctx ?loc parent_spelling kind;
+                        term)
             | _ -> base2_parent_read ())
       in
       let resolved_var_term =

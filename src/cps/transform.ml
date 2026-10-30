@@ -4455,17 +4455,26 @@ and transform_set_stmt ctx = function
                 | ConditionName _ -> None)
               entries
           in
-          let write_term =
+          let write_name =
             match find_parent_chain [] ctx.working_storage_entries with
-            | None -> TLet (var_name, value_term, mk_value VUnit)
-            | Some chain ->
-                (* E1 round 5: the write half of the C2 identity
-                   ([set_parent_write_term]) — per-declaration storage,
-                   and base storage for aliases. *)
-                Transform_expr.set_parent_write_term ctx chain var_name
-                  value_term
+            | None -> var_name
+            | Some chain -> (
+                match (chain, List.rev chain) with
+                | top :: _, last :: _ ->
+                    (* D1: a singly-declared parent keeps the
+                       historical merge-key write, byte-identically —
+                       the identity write applies only where the
+                       parent name is declared more than once. *)
+                    if
+                      Transform_expr.cbl77_single_data_declaration ctx
+                        last.name
+                    then var_name
+                    else
+                      Transform_perf.qualified_field_name top.name
+                        last.name
+                | _ -> var_name)
           in
-          write_term
+          TLet (write_name, value_term, mk_value VUnit)
       | None ->
           let bool_term = if bool_val then mk_value (VBool true) else mk_value (VBool false) in
           TLet (id, bool_term, mk_value VUnit)
