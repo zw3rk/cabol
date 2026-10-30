@@ -5682,20 +5682,20 @@ let test_r4_group_redefines _ =
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r4 groupredef pluc rc" 0 base_eval;
   (* Qualified twin: X OF REC compiles (no CBL-77 on a
-     qualified-single reference) but faults at run time on both
-     compilers — the qualified group-leaf read is a pre-existing
-     lowering gap, base-identical, out of lane scope. Pin parity. *)
+     qualified-single reference). Round-5 E1 closes the pre-existing
+     lowering gap: the group-leaf read extracts REC.X from its base
+     (BASE-N = 8), so HEAD ACCEPTs where the older compiler faults.
+     Pin the HEAD value (stronger than the old fault parity). *)
   let qsource, _ =
     build ~id:"MX-R4-GROUPREDEF-Q" ~ws ~linkage:linkage_unused
       ~body:[ "IF X OF REC IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
   in
-  let q_base_rc, q_base_out = cli_compile_o1 base_exe qsource in
+  let q_base_rc, _ = cli_compile_o1 base_exe qsource in
   assert_equal ~msg:"r4 groupredef twin base compiles" 0 q_base_rc;
-  let q_base_eval, _ = eval_uplc q_base_out unused_datum_arg in
   let q_rc, q_out = cli_compile_o1 new_exe qsource in
   assert_equal ~msg:"r4 groupredef qualified compiles" 0 q_rc;
   let q_eval, _ = eval_uplc q_out unused_datum_arg in
-  assert_equal ~msg:"r4 groupredef twin eval parity" q_base_eval q_eval
+  assert_equal ~msg:"r4 groupredef twin HEAD ACCEPTs" 0 q_eval
 
 (* R4 finding 1b (lane 39): the REDEFINES alias X shares its name
    with the G.X table field, so the bare loop write and read are

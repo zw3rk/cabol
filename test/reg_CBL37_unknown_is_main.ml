@@ -1028,11 +1028,15 @@ let datum_ab = datum_arg "Constr 0 [B #4142]"
    OUT is PIC X(24), so results carry "-" (2d) padding to 24 bytes. *)
 let want_i3 = "(program 1.1.0 (con integer 3))"
 let want_bs042 = "(program 1.1.0 (con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
-(* Lane 39: qualified K1 group-leaf 9(2) read — digits "00" over OUT. *)
-let want_kgrp9 = "(program 1.1.0 (con bytestring #30302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
+(* Lane 39: qualified K1 group-leaf 9(2) read — the leaf overlays
+   RAW = 12345, so the extraction reads the leading digits "12" over
+   OUT (round-5 E1 group-leaf base extraction; MAIN eval-faults). *)
+let want_kgrp9 = "(program 1.1.0 (con bytestring #31322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
 let want_bs07 = "(program 1.1.0 (con bytestring #3030372d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
 let want_bsAB = "(program 1.1.0 (con bytestring #41422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
 let want_bs000 = "(program 1.1.0 (con bytestring #3030302d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
+(* Lane 39 E1 group-leaf X(3) read — the leaf overlays BASE = "ABC". *)
+let want_grpABC = "(program 1.1.0 (con bytestring #4142432d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d))"
 let want_i2 = "(program 1.1.0 (con integer 2))"
 
 (* ---------- cells ----------
@@ -2020,8 +2024,8 @@ let cells =
       crule = "lane39 CBL-77 re-pin: J4 group-leaf early cmp, identical"; cbudgets = b1 };
     { cname = "j-grp-early-rg"; cws = ws_grp_early ^ out_ws; clinkage = linkage_unused;
       cbody = ss_src "N OF RG"; cdatum = default_datum; chook = "N OF RG";
-      ckind = KBytes; cout = Identical;
-      crule = "lane39 A3: qualified N OF RG reads the group leaf; byte-identical"; cbudgets = b1 };
+      ckind = KBytes; cout = Decided (want_grpABC, None);
+      crule = "lane39 A3+E1: qualified N OF RG reads the group leaf (ABC, BASE overlay); MAIN reads empty"; cbudgets = b1 };
     { cname = "j-grp-early-arith"; cws = ws_grp_early ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N"; cdatum = default_datum; chook = ""; ckind = KUnknown;
       cout = Identical;
@@ -2060,7 +2064,7 @@ let cells =
     { cname = "k-grp9-qual"; cws = ws_k_grp9 ^ out_ws; clinkage = linkage_unused;
       cbody = ss_src "N OF GRP"; cdatum = default_datum; chook = "N OF GRP";
       ckind = KInt; cout = Decided (want_kgrp9, None);
-      crule = "lane39 A3: qualified N OF GRP reads the 9(2) leaf (digits 00); MAIN eval-faults"; cbudgets = b1 };
+      crule = "lane39 A3+E1: qualified N OF GRP reads the 9(2) leaf (digits 12, RAW overlay); MAIN eval-faults"; cbudgets = b1 };
     (* Lane 39 (decision A1): qualified-still-ambiguous — N OF G matches
        G.N and SUB.N, so it refuses on HEAD where MAIN compiles. *)
     { cname = "qamb-src"; cws = ws_qamb ^ out_ws; clinkage = linkage_unused;
