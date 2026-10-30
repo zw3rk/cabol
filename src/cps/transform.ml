@@ -2090,6 +2090,12 @@ and transform_stmt_body ctx stmt =
         | OpQualified (field, record) ->
             Field_resolver.resolve_qualified_field
               ctx.linkage_records ctx.linkage_param_names field [record] <> None
+        | OpQualifiedMulti (field, records) ->
+            (* G3.5: multi-level LINKAGE sources unwrap like the
+               single-qualifier forms (shared resolution). *)
+            Field_resolver.resolve_qualified_field
+              ctx.linkage_records ctx.linkage_param_names field records
+            <> None
         | _ -> false
       in
       let src_unwrap_primop =
@@ -2173,6 +2179,7 @@ and transform_stmt_body ctx stmt =
           match src.node with
           | OpIdentifier src_id -> Some src_id
           | OpQualified (field, _) -> Some field
+          | OpQualifiedMulti (field, _) -> Some field
           | _ -> None
         in
         match src_name with
@@ -4596,6 +4603,12 @@ and primop_call ~arity primop kname ctx call =
                     Field_resolver.resolve_qualified_field
                       ctx.linkage_records ctx.linkage_param_names
                       field [record] <> None
+                | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
+                    (* G3.5: multi-level LINKAGE args unwrap like the
+                       single-qualifier forms (shared resolution). *)
+                    Field_resolver.resolve_qualified_field
+                      ctx.linkage_records ctx.linkage_param_names
+                      field records <> None
                 | _ -> false
               in
               if not is_linkage then

@@ -4050,50 +4050,79 @@ let check_cbl76_numeric_values ~cbl57_active data_div =
     an alias read classifies by the storage; same-named items in
     different records (the R6 F2 shape) stay DISTINCT storages, so
     a qualified read answers from its own winning declaration.
-    Keys encode the immediate parent record
-    ([upper-record ^ "\x00" ^ upper-name], ["" ] for top-level);
-    an alias takes its ultimate base's key. The case-sensitive
-    assoc walk mirrors
+    G3.4 (user decision 2026-10-30 "Restrict WS duplicates",
+    blocker 4): keys encode the 01 record and full declaration path
+    (outermost-first names joined by ["\x00"], e.g. [G, A, N] ->
+    ["G\x00A\x00N"]), not the immediate parent and name — so G.A.N
+    and H.A.N are distinct storages. An alias takes its ultimate
+    base's key (resolved to the base declaration when the base name
+    is unique; its own key otherwise, proving nothing — never a
+    wrong proof). The case-sensitive assoc walk mirrors
     [transform_identifier]/[redefines_splice_write] exactly
     (cycle-guarded); everything is uppercased after. *)
 let lane37_key_join record name = record ^ "\x00" ^ name
 
-(** The immediate parent record name of the description [d]
-    ([""] for top-level items), by physical identity: [d] comes
-    from the same post-desugar trees the resolver scans, so [==]
-    finds its exact node. *)
-let lane37_record_of_desc ctx (d : data_description) =
-  let rec scan record entries =
+(** Join an outermost-first declaration path into a storage key. *)
+let lane37_key_of_path path =
+  String.concat "\x00" (List.map String.uppercase_ascii path)
+
+(** G3.4: the full declaration path of [d] (outermost ancestor
+    first, [d]'s own name last), by physical identity against the
+    same post-desugar trees the resolver scans. [None] when [d] is
+    not found (defensive; callers fall back to the record they
+    know). *)
+let lane37_path_of_desc ctx (d : data_description) =
+  let rec scan ancestors entries =
     List.find_map
       (fun entry ->
         match entry.node with
-        | DataDescription dd when dd == d -> Some record
-        | DataDescription dd -> scan dd.name dd.subordinates
+        | DataDescription dd when dd == d ->
+            Some (List.rev (dd.name :: ancestors))
+        | DataDescription dd -> scan (dd.name :: ancestors) dd.subordinates
         | ConditionName _ -> None)
       entries
   in
-  match scan "" ctx.working_storage_entries with
-  | Some record -> String.uppercase_ascii record
-  | None -> ""
+  scan [] ctx.working_storage_entries
 
-(** The immediate parent record of the LAST pre-order WS match
-    of [name] ([""] for a top-level item), or [None] when [name]
-    denotes no WS item. *)
-let lane37_record_of_name ctx name =
+(** The plain (non-alias) storage key of [d]: its 01 record and
+    full path; the known immediate-parent [record_opt] (or "")
+    only when the path scan misses. *)
+let lane37_plain_key_of_desc ctx record_opt (d : data_description) =
+  match lane37_path_of_desc ctx d with
+  | Some path -> lane37_key_of_path path
+  | None ->
+      let upper_name = String.uppercase_ascii d.name in
+      let record =
+        match record_opt with
+        | Some record -> String.uppercase_ascii record
+        | None -> ""
+      in
+      lane37_key_join record upper_name
+
+(** The WS declaration carrying [name] (case-insensitive) with its
+    path, when exactly one exists — the sound base target for an
+    alias key. Zero or several matches (a duplicated base) yield
+    [None]: the alias then keys by its own declaration and proves
+    nothing through the base. *)
+let lane37_unique_named_desc ctx name =
   let want = String.uppercase_ascii name in
-  let rec scan record entries best =
+  let rec scan ancestors entries acc =
     List.fold_left
-      (fun best entry ->
+      (fun acc entry ->
         match entry.node with
-        | DataDescription dd when String.uppercase_ascii dd.name = want ->
-            Some record
-        | DataDescription dd -> scan dd.name dd.subordinates best
-        | ConditionName _ -> best)
-      best entries
+        | DataDescription dd ->
+            let acc =
+              if String.uppercase_ascii dd.name = want then
+                (dd, List.rev (dd.name :: ancestors)) :: acc
+              else acc
+            in
+            scan (dd.name :: ancestors) dd.subordinates acc
+        | ConditionName _ -> acc)
+      acc entries
   in
-  match scan "" ctx.working_storage_entries None with
-  | Some record -> Some (String.uppercase_ascii record)
-  | None -> None
+  (match scan [] ctx.working_storage_entries [] with
+  | [ one ] -> Some one
+  | _ -> None)
 
 (** Lane 39 (CBL-77/A3): true iff the description [d] is itself a
     REDEFINES alias — either carrying its own REDEFINES clause or
@@ -4134,34 +4163,25 @@ let desc_is_redefines_alias ctx (d : data_description) =
 
 (** The storage key of the description [d] whose immediate parent
     record is [record] ([None] when unknown — then scanned by
-    identity). *)
+    identity). G3.4: plain items key by 01 record and path; an alias
+    takes its ultimate base's key. *)
 let lane37_key_of_desc ctx record_opt (d : data_description) =
-  let upper_name = String.uppercase_ascii d.name in
   match
     (if desc_is_redefines_alias ctx d then
        List.assoc_opt d.name ctx.redefines
      else None)
   with
   | Some _ ->
-      (* A REDEFINES alias: the ultimate base's key. The base
-         record is whatever the base's own binding uses (top-level
-         in practice); a base with no WS description leaves a key
-         no storage holds (LINKAGE bases read [Unknown]). *)
+      (* A REDEFINES alias: the ultimate base's key — the base
+         declaration's own 01+path key when the base name denotes
+         exactly one declaration; the alias's own key otherwise (a
+         key no other storage holds, so the read proves [Unknown]
+         — a base with no WS description likewise proves nothing). *)
       let base = follow_redefines ctx d.name in
-      let base_upper = String.uppercase_ascii base in
-      let base_record =
-        match lane37_record_of_name ctx base with
-        | Some record -> record
-        | None -> ""
-      in
-      lane37_key_join base_record base_upper
-  | None ->
-      let record =
-        match record_opt with
-        | Some record -> String.uppercase_ascii record
-        | None -> lane37_record_of_desc ctx d
-      in
-      lane37_key_join record upper_name
+      (match lane37_unique_named_desc ctx base with
+      | Some (_, base_path) -> lane37_key_of_path base_path
+      | None -> lane37_plain_key_of_desc ctx record_opt d)
+  | None -> lane37_plain_key_of_desc ctx record_opt d
 
 (** True iff [pic] is an alphanumeric slot (PIC X/A,
     case-insensitive) — the same rule [Transform.string_pic_is_alpha]
@@ -4251,15 +4271,15 @@ let lane37_bool_function fname =
     proves nothing). REDEFINES aliases resolve to their ultimate
     base key, so an alias read classifies by the storage;
     same-named items in different records keep distinct keys
-    (R6 F2). *)
+    (R6 F2). G3.4: the alias key is the ultimate base
+    declaration's own 01+path key when the base name is unique;
+    a key no storage holds otherwise (the read proves [Unknown],
+    never wrong). *)
 let lane37_alias_key ctx base_name =
   let base = follow_redefines ctx base_name in
-  let base_record =
-    match lane37_record_of_name ctx base with
-    | Some record -> record
-    | None -> ""
-  in
-  lane37_key_join base_record (String.uppercase_ascii base)
+  (match lane37_unique_named_desc ctx base with
+  | Some (_, base_path) -> lane37_key_of_path base_path
+  | None -> lane37_key_join "" (String.uppercase_ascii base))
 
 (** The item a WS declaration chain read binds: the last
     declaration in pre-order (outermost group first, the item
