@@ -648,11 +648,23 @@ let cbl77_qualified_linkage decls field record =
     whose parent sets it apart; [READY OF V] for an 88 under its
     parent group) — the shortest qualification that is unique, the
     form the [qualify it] hint points at. A top-level item (or a
-    LINKAGE record name itself) renders bare. When no suffix sets a
+    LINKAGE record name itself) renders bare. Uniqueness is judged
+    with the name class's own equality: case-insensitively for data
+    names (the lowering resolves them through [same_ident], so bare
+    [N] vs [n] do not disambiguate and the render must qualify both),
+    case-sensitively for 88 condition names (the lowering resolves
+    them through case-sensitive [List.assoc], so [FOO] vs [foo]
+    already name different conditions). When no suffix sets a
     candidate apart (the same qualification spelled twice), the full
     path renders and the section is appended so the message still
     names two declarations. *)
 let cbl77_render_candidates cands =
+  (* Candidate lists never mix 88s with data names (each [cbl77_*_named]
+     filters one class), so one normalizer serves the whole render. *)
+  let norm s =
+    if List.exists (fun d -> d.c77_cond) cands then s
+    else String.uppercase_ascii s
+  in
   let suffixes d =
     let rec loop tail = function
       | [] -> []
@@ -666,20 +678,22 @@ let cbl77_render_candidates cands =
     d.c77_spelling :: loop [] (List.rev d.c77_path)
   in
   let all_suffixes = List.map suffixes cands in
-  let render_one suffix_list =
-    let rec pick = function
-      | [] -> List.hd (List.rev suffix_list)
-      | s :: rest ->
-          let others =
-            List.filter (fun l -> l != suffix_list) all_suffixes
-          in
-          if List.exists (List.mem s) others then pick rest else s
+  let all_keys = List.map (List.map norm) all_suffixes in
+  let render_one suffix_list key_list =
+    let rec pick ss ks =
+      match ss, ks with
+      | [], _ -> List.hd (List.rev suffix_list)
+      | s :: rest, k :: krest ->
+          let others = List.filter (fun l -> l != key_list) all_keys in
+          if List.exists (List.mem k) others then pick rest krest else s
+      | _ :: _, [] -> List.hd (List.rev suffix_list)
     in
-    pick suffix_list
+    pick suffix_list key_list
   in
-  let rendered = List.map render_one all_suffixes in
+  let rendered = List.map2 render_one all_suffixes all_keys in
   let distinct =
-    List.length (List.sort_uniq String.compare rendered)
+    List.length
+      (List.sort_uniq String.compare (List.map norm rendered))
     = List.length rendered
   in
   if distinct then rendered
