@@ -6840,12 +6840,22 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
   (let bind_index = ref 0 in
    List.iter
      (fun arm ->
+       (* CBL-77 (lane 39, A2): an arm bind introduces a pattern
+          shadow — scoping, not ambiguity. Check the bind site with
+          the arm's binds installed as pattern binders (exactly where
+          the lowering binds them below), so [check_cbl77_bare]'s
+          pattern-shadow branch exempts the site; every other check
+          (CBL-57 included) sees the unchanged context. *)
+       let binds = List.filter (fun b -> b <> "_") arm.arm_binds in
+       let bind_ctx =
+         { ctx with pattern_binders = binds @ ctx.pattern_binders }
+       in
        List.iter
          (fun b ->
-           if b <> "_" then (
-             Transform_expr.check_plain_write_target ctx ~target:!bind_index b;
-             incr bind_index))
-         arm.arm_binds)
+           Transform_expr.check_plain_write_target bind_ctx
+             ~target:!bind_index b;
+           incr bind_index)
+         binds)
      arms);
   (* CBL-62: the scrutinee is UnConstrData'd — one Data value. A bare
      table field there faults at runtime today; refuse it located at
