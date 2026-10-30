@@ -10184,6 +10184,32 @@ and find_ws_88_parent_chain ctx cond_name =
       in
       scan [] ctx.working_storage_entries
 
+and set_condition_write_name ctx id =
+  (* G3.3: the TLet name a [SetCondition id] write targets — the name
+     the loop accumulator must thread (not the bare parent name): a
+     singly-declared parent writes its historical merge-key (bare)
+     binding; a multiply-declared parent writes its qualified top
+     binding. This mirrors [transform_set_stmt]'s write rule exactly,
+     so a SET inside PERFORM and a direct SET land in the same
+     storage. *)
+  let var_name =
+    match
+      List.find_opt
+        (fun (_, conds) -> List.mem_assoc id conds)
+        ctx.condition_values
+    with
+    | Some (v, _) -> v
+    | None -> id
+  in
+  match find_ws_88_parent_chain ctx id with
+  | None -> var_name
+  | Some chain -> (
+      match (chain, List.rev chain) with
+      | top :: _, last :: _ ->
+          if cbl77_single_data_declaration ctx last.name then var_name
+          else Transform_perf.qualified_field_name top.name last.name
+      | _ -> var_name)
+
 (** Historical 88-level condition-name lowering for [CondIdentifier],
     moved verbatim out of the [CondIdentifier] arm when the
     IS [NOT] OMITTED presence probe (CBL-33 boundary (a)) took over

@@ -51,6 +51,11 @@ val redefines_splice_write :
   Transform_context.context ->
   string -> Cps_ast.term -> Cps_ast.term option
 
+(** G3.3: the TLet name a [SetCondition id] write targets (bare
+    merge-key binding for singly-declared parents, qualified top
+    binding otherwise) — the loop accumulator threads this. *)
+val set_condition_write_name : Transform_context.context -> string -> string
+
 (** CBL-57 (user decision 2026-10-24): ONE RESOLUTION for write
     targets, shared by every write-lowering site.
 
