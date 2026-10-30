@@ -7111,13 +7111,18 @@ and transform_perform_stmt ?site ctx pstmt =
     LINKAGE entries, finds subordinate leaf fields with matching names, and
     generates individual MOVE assignments for each match. *)
 and transform_move_corresponding ctx src_record dest_record =
-  (* Collect leaf field names from a data entry list (group subordinates) *)
-  let rec collect_leaf_names entries =
+  (* Collect leaf fields from a data entry list (group subordinates)
+     as (name, relative path): the path runs outermost-first BELOW
+     the group (e.g. N under 05 A reads (N, [A]); a direct leaf has
+     the empty path. G3.2: corresponding items share the name AND the
+     qualification path relative to the two groups (COBOL, and BASE2)
+     — pairing by bare name alone copies G.A.N into H.B.N. *)
+  let rec collect_leaf_paths prefix entries =
     List.concat_map (fun (entry : Cabol_common.Ast.data_entry Cabol_common.Ast.node) ->
       match entry.node with
       | Cabol_common.Ast.DataDescription desc ->
-          if desc.subordinates = [] then [desc.name]
-          else collect_leaf_names desc.subordinates
+          if desc.subordinates = [] then [(desc.name, prefix)]
+          else collect_leaf_paths (prefix @ [desc.name]) desc.subordinates
       | Cabol_common.Ast.ConditionName _ -> []
     ) entries
   in
@@ -7152,15 +7157,26 @@ and transform_move_corresponding ctx src_record dest_record =
     | None -> Error.raise (UnsupportedPattern
         (Printf.sprintf "MOVE CORRESPONDING: group '%s' not found" dest_record))
   in
-  let src_fields = collect_leaf_names src_subs in
-  let dest_fields = collect_leaf_names dest_subs in
-  (* Find matching field names (case-insensitive) *)
-  let dest_upper = List.map (fun n -> (String.uppercase_ascii n, n)) dest_fields in
+  let src_fields = collect_leaf_paths [] src_subs in
+  let dest_fields = collect_leaf_paths [] dest_subs in
+  (* Find corresponding (name, path) pairs (case-insensitive): the
+     names match and the relative paths agree elementwise. *)
+  let same_path p1 p2 =
+    List.length p1 = List.length p2 && List.for_all2
+      (fun a b -> String.uppercase_ascii a = String.uppercase_ascii b)
+      p1 p2
+  in
   let matching_fields =
-    List.filter_map (fun src_name ->
+    List.filter_map (fun (src_name, src_path) ->
       let upper = String.uppercase_ascii src_name in
-      match List.assoc_opt upper dest_upper with
-      | Some dest_name -> Some (src_name, dest_name)
+      match
+        List.find_opt
+          (fun (dest_name, dest_path) ->
+            String.uppercase_ascii dest_name = upper
+            && same_path src_path dest_path)
+          dest_fields
+      with
+      | Some (dest_name, _) -> Some (src_name, dest_name)
       | None -> None
     ) src_fields
   in
