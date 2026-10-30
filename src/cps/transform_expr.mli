@@ -83,6 +83,15 @@ val check_write_target :
 val check_plain_write_target :
   Transform_context.context -> target:int -> string -> unit
 
+(** For a qualified write destination: refuse when the qualifiers
+    resolve to LINKAGE storage (CBL-57, like a bare LINKAGE write),
+    before the transform's unimplemented-qualified-write Unsupported
+    (which stays for WORKING-STORAGE qualified writes). No-op when
+    CBL-57 is inactive. *)
+val check_qualified_write_target :
+  Transform_context.context ->
+  target:int -> string -> string list -> unit
+
 (** The SET lowering writes the 88 condition's parent flag; refuse with
     the SET message form when that parent classifies as LINKAGE
     storage. No-op when CBL-57 is inactive. *)

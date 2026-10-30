@@ -2048,13 +2048,20 @@ and transform_stmt_body ctx stmt =
   | MoveStmt (src, dest) ->
       (* CBL-57: refuse before lowering (the validator used to run
          first, so the refusal keeps precedence over lowering errors).
-         write_spans order: [dest]. Qualified destinations keep the
-         transform's own UnsupportedPattern below. *)
+         write_spans order: [dest]. A qualified destination resolving
+         to LINKAGE storage refuses here; other qualified destinations
+         keep the transform's own UnsupportedPattern below. *)
       (match dest with
        | OpIdentifier id ->
            Transform_expr.check_plain_write_target ctx ~target:0 id
        | OpArrayAccess (arr, _) ->
            Transform_expr.check_plain_write_target ctx ~target:0 arr
+       | OpQualified (field, record) ->
+           Transform_expr.check_qualified_write_target ctx ~target:0 field
+             [ record ]
+       | OpQualifiedMulti (field, records) ->
+           Transform_expr.check_qualified_write_target ctx ~target:0 field
+             records
        | _ -> ());
       (* M2 (lane 36 R7): CBL-68 runs per destination arm, after
          that destination's higher-precedence refusals — CBL-77
@@ -2323,12 +2330,20 @@ and transform_stmt_body ctx stmt =
   | AddStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
       (* CBL-57: refuse before lowering. write_spans order: [dest].
          REDEFINES destinations follow the chain in the check, exactly
-         as the splice path below does. *)
+         as the splice path below does. A qualified destination
+         resolving to LINKAGE storage refuses here; other qualified
+         destinations keep the "Complex destination" Unsupported below. *)
       (match dest with
        | OpIdentifier id ->
            Transform_expr.check_plain_write_target ctx ~target:0 id
        | OpArrayAccess (arr, _) ->
            Transform_expr.check_plain_write_target ctx ~target:0 arr
+       | OpQualified (field, record) ->
+           Transform_expr.check_qualified_write_target ctx ~target:0 field
+             [ record ]
+       | OpQualifiedMulti (field, records) ->
+           Transform_expr.check_qualified_write_target ctx ~target:0 field
+             records
        | _ -> ());
       let add_body =
         (* CBL-62: arithmetic into an unsubscripted table field reads and
@@ -2403,12 +2418,21 @@ and transform_stmt_body ctx stmt =
          We compile the normal path and the NOT ON SIZE ERROR handler. *)
       wrap_size_error_handlers ctx add_body not_on_size_error on_size_error
   | SubtractStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
-      (* CBL-57: refuse before lowering (write_spans order: [dest]). *)
+      (* CBL-57: refuse before lowering (write_spans order: [dest]). A
+         qualified destination resolving to LINKAGE storage refuses
+         here; other qualified destinations keep the "Complex
+         destination" Unsupported below. *)
       (match dest with
        | OpIdentifier id ->
            Transform_expr.check_plain_write_target ctx ~target:0 id
        | OpArrayAccess (arr, _) ->
            Transform_expr.check_plain_write_target ctx ~target:0 arr
+       | OpQualified (field, record) ->
+           Transform_expr.check_qualified_write_target ctx ~target:0 field
+             [ record ]
+       | OpQualifiedMulti (field, records) ->
+           Transform_expr.check_qualified_write_target ctx ~target:0 field
+             records
        | _ -> ());
       let sub_body =
         (* CBL-62: arithmetic into an unsubscripted table field reads and

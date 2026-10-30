@@ -2734,6 +2734,28 @@ let check_plain_write_target ctx ~target name =
         refuse_linkage_write_at ctx ~target ~written:name ~linkage:base
     | _ -> ()
 
+(** [check_qualified_write_target ctx ~target field records]: for a
+    qualified write destination [field OF Q1 OF Q2 ...] (nearest-first
+    [records]; MOVE/ADD/SUBTRACT destinations — COMPUTE/STRING/UNSTRING
+    destinations are bare-only by grammar). CBL-77 for the destination
+    already ran in the reference pre-pass (and the seam); when the
+    qualifiers resolve to LINKAGE storage the write is a CBL-57 linkage
+    write (read-only transaction input), like a bare LINKAGE write —
+    before the transform's own unimplemented-qualified-write
+    Unsupported below (which stays for WORKING-STORAGE qualified
+    writes: pre-existing backend gap). No-op when CBL-57 is inactive. *)
+let check_qualified_write_target ctx ~target field records =
+  if ctx.cbl57_active then
+    match
+      Field_resolver.resolve_qualified_field ctx.linkage_records
+        ctx.linkage_param_names field records
+    with
+    | Some _ ->
+        let spelling = field ^ " OF " ^ String.concat " OF " records in
+        refuse_linkage_write_at ctx ~target ~written:spelling
+          ~linkage:spelling
+    | None -> ()
+
 (** [check_set_parent_write ctx ~target cond parent]: the SET lowering
     writes the 88 condition's parent flag (resolved through the same
     WS-first [condition_values] merge the lowering uses, which the
