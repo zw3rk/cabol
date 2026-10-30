@@ -497,18 +497,18 @@ let txinfo =
    [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map \
    [], List [], Constr 1 [], I 0]"
 
-let spending_arg datum_data =
+let spending_arg_tx tx datum_data =
   Printf.sprintf
     "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I \
      0], Constr 0 [%s]]]))"
-    txinfo datum_data
+    tx datum_data
 
-let arg_of_datum d =
+let arg_of_datum ?(tx = txinfo) d =
   let path = Filename.temp_file "cbl77arg_" ".txt" in
   let oc = open_out_bin path in
   Fun.protect
     ~finally:(fun () -> close_out_noerr oc)
-    (fun () -> output_string oc (spending_arg d));
+    (fun () -> output_string oc (spending_arg_tx tx d));
   path
 
 let pluc_eval_file uplc_path arg_path =
@@ -1132,7 +1132,44 @@ let base_expected : (string * base_outcome) list =
     ("c77-r3-qual-still-twin", BCompiles);
     ("c77-r3-q3-link2g", BCompiles);
     ("c77-r3-q3-link2h", BCompiles);
-    ("c77-r3-q3-link3", BCompiles) ]
+    ("c77-r3-q3-link3", BCompiles);
+    (* Round 5: every new cell compiles on BASE2 (the refusal/value
+       change is new) except sametop-mixed, where BASE2 reports the
+       older CBL-67 on the twin it resolves. *)
+    ("c77-r5-alias-qual", BCompiles);
+    ("c77-r5-alias-qual-neg", BCompiles);
+    ("c77-r5-alias-88", BCompiles);
+    ("c77-r5-alias-set-first", BCompiles);
+    ("c77-r5-alias-set-second", BCompiles);
+    ("c77-r5-sametop-88", BCompiles);
+    ("c77-r5-sametop-qual", BCompiles);
+    ("c77-r5-sametop-neg", BCompiles);
+    ("c77-r5-sametop-qmulti-neg", BCompiles);
+    ("c77-r5-sametop-88not", BCompiles);
+    ("c77-r5-sametop-88and", BCompiles);
+    ("c77-r5-sametop-88or", BCompiles);
+    ("c77-r5-sametop-88eval", BCompiles);
+    ("c77-r5-sametop-88until", BCompiles);
+    ("c77-r5-sametop-88set", BCompiles);
+    ("c77-r5-sametop-set-first", BCompiles);
+    ("c77-r5-sametop-set-second", BCompiles);
+    ("c77-r5-top-88", BCompiles);
+    ("c77-r5-deep-alias", BCompiles);
+    ("c77-r5-deep-alias-set", BCompiles);
+    ("c77-r5-groupredef-leaf", BCompiles);
+    ("c77-r5-groupredef-zero", BCompiles);
+    ("c77-r5-sametop-mixed", BRefuses "[CBL-67]");
+    ("c77-r5-3lvl-set", BCompiles);
+    ("c77-r5-map-binder", BCompiles);
+    ("c77-r5-ambig-base", BCompiles);
+    ("c77-r5-link-move", BCompiles);
+    ("c77-r5-link-call", BCompiles);
+    ("c77-r5-link-func", BCompiles);
+    ("c77-r5-repl-selector", BCompiles);
+    ("c77-r5-repl-selector-neg", BCompiles);
+    ("c77-r5-ambig-suggest", BCompiles);
+    ("c77-r5-ambig-suggest-aofg", BCompiles);
+    ("c77-r5-ambig-suggest-bofg", BCompiles) ]
 
 let test_base_vector _ =
   let base = require_base () in
@@ -1546,40 +1583,255 @@ let test_r3_q3_nofg _ =
   check_accept_cli ~label:"c77-r3-q3-nofg" uplc
 
 (* C4 twin for the round-3 r-qual-still re-pin: the fully qualified
-   reference is unique (no CBL-77), but the lowering's top-binding
-   narrowing cannot select the middle level when the top holds
-   several N's — a pre-existing gap, byte-identical on BASE (which
-   faults the same way). The cell pins fault parity, not a value. *)
+   reference is unique (no CBL-77). Round 4 pinned fault parity here:
+   the lowering's top-binding narrowing could not select the middle
+   level when the top held several N's, faulting exactly like BASE.
+   Round-5 E1 per-declaration resolution closes the gap — HEAD reads
+   G.T.N (= 1) and ACCEPTs while BASE still faults. The cell now pins
+   the value (stronger than the old fault parity); the base pin stays
+   BCompiles. *)
 let test_r3_qual_still_twin _ =
   let source, _ =
     build ~id:"c77-r3-qual-still-twin" ~ws:ws_qamb ~linkage:lku
       ~body:[ "IF N OF T OF G = 1 ACCEPT ELSE REJECT END-IF." ]
   in
   let uplc = compile_both ~label:"c77-r3-qual-still-twin" source in
-  let base = require_base () in
-  let bst, bout = cli_compile base (Some "1") source in
-  assert_equal ~msg:"c77-r3-qual-still-twin base compiles" 0 bst;
-  let hpath = write_temp_cabol ~label:"c77-r3-twin-h" uplc in
-  let bpath = write_temp_cabol ~label:"c77-r3-twin-b" bout in
+  check_accept_cli ~label:"c77-r3-qual-still-twin" uplc
+
+(* ---------- R5: round-5 E1-E5 + reviewer (r2) inputs ---------- *)
+
+(* E1 alias fixture: G.N REDEFINES B (VALUE 1), H.N = 2. *)
+let ws_alias =
+  [ "01 G.";
+    "05 B PIC 9 VALUE 1.";
+    "05 N REDEFINES B PIC 9.";
+    "88 FIRST-READY VALUE 1.";
+    "01 H.";
+    "05 N PIC 9 VALUE 2.";
+    "01 M PIC 9 VALUE 0." ]
+
+let ws_alias2 =
+  [ "01 G.";
+    "05 B PIC 9 VALUE 1.";
+    "05 N REDEFINES B PIC 9.";
+    "88 FIRST-READY VALUE 1.";
+    "01 H.";
+    "05 N PIC 9 VALUE 2.";
+    "88 SECOND-READY VALUE 2.";
+    "01 M PIC 9 VALUE 0." ]
+
+(* E1 same-top fixture: G.A.N = 1, G.B.N = 2 (reviewer critical.py). *)
+let ws_st =
+  [ "01 G.";
+    "05 A.";
+    "10 N PIC 9 VALUE 1.";
+    "88 FIRST-READY VALUE 1.";
+    "05 B.";
+    "10 N PIC 9 VALUE 2.";
+    "88 SECOND-READY VALUE 2.";
+    "01 M PIC 9 VALUE 0.";
+    "01 I PIC 9 VALUE 1." ]
+
+let ws_stn =
+  [ "01 G.";
+    "05 A.";
+    "10 N PIC 9 VALUE 1.";
+    "88 FIRST-READY VALUE 1.";
+    "05 B.";
+    "10 N PIC 9 VALUE 2.";
+    "88 SECOND-READY VALUE 2.";
+    "01 M PIC 9 VALUE 0." ]
+
+(* Reviewer critical.py top-88: duplicate top-level 01s with 88s. *)
+let ws_top88 =
+  [ "01 N PIC 9 VALUE 1.";
+    "88 FIRST-READY VALUE 1.";
+    "01 N PIC 9 VALUE 2.";
+    "88 SECOND-READY VALUE 2.";
+    "01 M PIC 9 VALUE 0." ]
+
+(* E1 nested direct alias: G.MID.N REDEFINES G.MID.B, H.N = 2. *)
+let ws_deep =
+  [ "01 G.";
+    "05 MID.";
+    "10 B PIC 9 VALUE 1.";
+    "10 N REDEFINES B PIC 9.";
+    "01 H.";
+    "05 N PIC 9 VALUE 2.";
+    "01 M PIC 9 VALUE 0." ]
+
+let ws_deepset =
+  [ "01 G.";
+    "05 MID.";
+    "10 B PIC 9 VALUE 0.";
+    "10 N REDEFINES B PIC 9.";
+    "88 N-IS-ONE VALUE 1.";
+    "01 M PIC 9 VALUE 0." ]
+
+(* E1 group-REDEFINES fixture (reviewer final_probes.py). *)
+let ws_gr =
+  [ "01 RAW PIC 9(2) VALUE 12.";
+    "01 G REDEFINES RAW.";
+    "05 A.";
+    "10 N PIC 9.";
+    "01 H.";
+    "05 A.";
+    "10 N PIC 9 VALUE 2.";
+    "01 M PIC 9 VALUE 0." ]
+
+(* E1 mixed kinds (reviewer expanded.py same-top-mixed). *)
+let ws_mix =
+  [ "01 G.";
+    "05 A.";
+    "10 N PIC S9(3) VALUE -5.";
+    "05 B.";
+    "10 N PIC X(3) VALUE \"ABC\".";
+    "01 M PIC 9(4) VALUE 0." ]
+
+(* E1 three levels with 88s under each leaf. *)
+let ws_3lvl =
+  [ "01 G.";
+    "05 A.";
+    "10 B.";
+    "15 N PIC 9 VALUE 0.";
+    "88 RDY VALUE 1.";
+    "01 H.";
+    "05 A.";
+    "10 B.";
+    "15 N PIC 9 VALUE 2.";
+    "88 RDY2 VALUE 2.";
+    "01 M PIC 9 VALUE 0." ]
+
+(* E4 fixture (reviewer expanded.py message cells). *)
+let ws_e4 =
+  [ "01 G.";
+    "05 A.";
+    "10 N PIC 9 VALUE 1.";
+    "05 B.";
+    "10 N PIC 9 VALUE 2.";
+    "01 H.";
+    "05 A.";
+    "10 N PIC 9 VALUE 3.";
+    "01 M PIC 9 VALUE 0." ]
+
+(* E1 ambiguous base: twin B declarations under one parent. *)
+let ws_ambb =
+  [ "01 G.";
+    "05 A.";
+    "10 B PIC 9 VALUE 1.";
+    "10 B PIC 9 VALUE 2.";
+    "10 N REDEFINES B PIC 9.";
+    "01 H.";
+    "05 N PIC 9 VALUE 9.";
+    "01 M PIC 9 VALUE 0." ]
+
+(* Reviewer edge_more.py map-binder-value. *)
+let ws_map =
+  [ "01 G.";
+    "05 K PIC 9 VALUE 1.";
+    "05 V PIC 9 VALUE 1.";
+    "01 H.";
+    "05 K PIC 9 VALUE 2.";
+    "05 V PIC 9 VALUE 2.";
+    "01 TOTAL PIC 9(4) VALUE 0." ]
+
+let lk_map =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 M MAP-OF INTEGER TO INTEGER." ]
+
+let datum_map = "Constr 0 [Map [(I 7, I 9)]]"
+
+(* E2 LINKAGE fixtures: H.N PIC X(3), G.N PIC S9(3). *)
+let lk_link =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 H.";
+    "20 N PIC X(3).";
+    "15 G.";
+    "20 N PIC S9(3)." ]
+
+let datum_link = "Constr 0 [Constr 0 [B #414243], Constr 0 [I -5]]"
+
+(* E2 CALL fixture: G2.N (S9) first so the bare lookup finds the
+   integer twin; the qualified X twin must still unwrap bytestring. *)
+let ws_linkm2 = [ "01 DIGEST PIC X(64) VALUE 0." ]
+
+let lk_link2 =
+  [ "LINKAGE SECTION.";
+    "01 SCRIPT-CONTEXT.";
+    "05 FILLER PIC X(1).";
+    "05 FILLER PIC X(1).";
+    "05 SCRIPT-INFO.";
+    "10 INPUT-DATA.";
+    "15 G2.";
+    "20 N PIC S9(3).";
+    "15 H2.";
+    "20 N PIC X(3)." ]
+
+let datum_link2 = "Constr 0 [Constr 0 [I -5], Constr 0 [B #414243]]"
+
+let ws_linkm = [ "01 M PIC S9(4) VALUE 0." ]
+
+(* E3 fixture (reviewer expanded.py replacement-selector). *)
+let ws_repl =
+  [ "01 G."; "05 N PIC 9 VALUE 1."; "01 H."; "05 N PIC 9 VALUE 2." ]
+
+(* Reviewer edge_more.py replacement-selector-value: the outputs list
+   carries the post-replacement datum, so the ASSERT evaluates. *)
+let tx_repl =
+  "Constr 0 [List [], List [], List [Constr 0 [Constr 0 [], Map [], \
+   Constr 2 [Constr 0 [I 7]], Constr 1 []]], I 0, Map [], List [], \
+   Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 \
+   [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B \
+   #00], Map [], List [], Constr 1 [], I 0]"
+
+let check_accept_txinfo ~label ~tx ~datum uplc =
+  require_pluc ();
+  let arg_path = arg_of_datum ~tx datum in
   Fun.protect
-    ~finally:(fun () ->
-      (try Sys.remove hpath with Sys_error _ -> ());
-      (try Sys.remove bpath with Sys_error _ -> ()))
+    ~finally:(fun () -> try Sys.remove arg_path with Sys_error _ -> ())
     (fun () ->
-      let arg_path = arg_of_datum "Constr 0 [Constr 0 [I 0]]" in
+      let uplc_path = Filename.temp_file "cbl77_" ".uplc" in
       Fun.protect
-        ~finally:(fun () -> try Sys.remove arg_path with Sys_error _ -> ())
+        ~finally:(fun () ->
+          try Sys.remove uplc_path with Sys_error _ -> ())
         (fun () ->
-          let hstatus, _ = pluc_eval_file hpath arg_path in
-          let bstatus, _ = pluc_eval_file bpath arg_path in
+          let oc = open_out_bin uplc_path in
+          Fun.protect
+            ~finally:(fun () -> close_out_noerr oc)
+            (fun () -> output_string oc uplc);
+          let status, out = pluc_eval_file uplc_path arg_path in
+          assert_equal ~msg:(label ^ " pluc ACCEPT out=" ^ out) 0 status))
+
+let check_reject_txinfo ~label ~tx ~datum uplc =
+  require_pluc ();
+  let arg_path = arg_of_datum ~tx datum in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove arg_path with Sys_error _ -> ())
+    (fun () ->
+      let uplc_path = Filename.temp_file "cbl77_" ".uplc" in
+      Fun.protect
+        ~finally:(fun () ->
+          try Sys.remove uplc_path with Sys_error _ -> ())
+        (fun () ->
+          let oc = open_out_bin uplc_path in
+          Fun.protect
+            ~finally:(fun () -> close_out_noerr oc)
+            (fun () -> output_string oc uplc);
+          let status, out = pluc_eval_file uplc_path arg_path in
           assert_bool
-            (Printf.sprintf
-               "c77-r3-qual-still-twin: HEAD faults, want the same \
-                fault as BASE (head %d, base %d)"
-               hstatus bstatus)
-            (hstatus <> 0);
-          assert_equal ~msg:"c77-r3-qual-still-twin fault parity" bstatus
-            hstatus))
+            (Printf.sprintf "%s: expected REJECT (nonzero), got %d out %s"
+               label status out)
+            (status <> 0)))
 
 (* C1 LINKAGE value cells at two and three levels (DATUM decode:
    G3.N = 7, H3.N = 8; G3.A.N = 7, H3.A.N = 8). *)
@@ -1609,6 +1861,334 @@ let test_r3_q3_link3 _ =
   in
   let uplc = compile_both ~label:"c77-r3-q3-link3" source in
   check_accept_datum ~label:"c77-r3-q3-link3" ~datum:datum3lvl uplc
+
+(* ---------- R5 cells ---------- *)
+
+(* E1: a qualified REDEFINES-alias read denotes the base (G.B = 1). *)
+let test_r5_alias_qual _ =
+  let source, _ =
+    build ~id:"c77-r5-alias-qual" ~ws:ws_alias ~linkage:lku
+      ~body:[ "IF N OF G = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-alias-qual" source in
+  check_accept_cli ~label:"c77-r5-alias-qual" uplc
+
+(* Negative control: G holds 1, so N OF G = 2 is false. *)
+let test_r5_alias_qual_neg _ =
+  let source, _ =
+    build ~id:"c77-r5-alias-qual-neg" ~ws:ws_alias ~linkage:lku
+      ~body:[ "IF N OF G = 2 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-alias-qual-neg" source in
+  check_reject_cli ~label:"c77-r5-alias-qual-neg" uplc
+
+(* E1: the 88 over the alias observes the base (B = 1). *)
+let test_r5_alias_88 _ =
+  let source, _ =
+    build ~id:"c77-r5-alias-88" ~ws:ws_alias ~linkage:lku
+      ~body:[ "IF FIRST-READY ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-alias-88" source in
+  check_accept_cli ~label:"c77-r5-alias-88" uplc
+
+(* E1 C2 write half over an alias: SET FIRST-READY writes G's base,
+   and H's plain twin is undisturbed. *)
+let test_r5_alias_set_first _ =
+  let source, _ =
+    build ~id:"c77-r5-alias-set-first" ~ws:ws_alias ~linkage:lku
+      ~body:
+        [ "SET FIRST-READY TO TRUE.";
+          "IF N OF G = 1 IF N OF H = 2 ACCEPT ELSE REJECT END-IF ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-alias-set-first" source in
+  check_accept_cli ~label:"c77-r5-alias-set-first" uplc
+
+let test_r5_alias_set_second _ =
+  let source, _ =
+    build ~id:"c77-r5-alias-set-second" ~ws:ws_alias2 ~linkage:lku
+      ~body:
+        [ "SET SECOND-READY TO TRUE.";
+          "IF N OF H = 2 IF N OF G = 1 ACCEPT ELSE REJECT END-IF ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-alias-set-second" source in
+  check_accept_cli ~label:"c77-r5-alias-set-second" uplc
+
+(* E1 same-top twins: reviewer critical.py flagship (88 over G.A.N). *)
+let test_r5_sametop_88 _ =
+  let source, _ =
+    build ~id:"c77-r5-sametop-88" ~ws:ws_st ~linkage:lku
+      ~body:[ "IF FIRST-READY ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-sametop-88" source in
+  check_accept_cli ~label:"c77-r5-sametop-88" uplc
+
+(* E1 same-top qualified read (reviewer same-top-qualified). *)
+let test_r5_sametop_qual _ =
+  let source, _ =
+    build ~id:"c77-r5-sametop-qual" ~ws:ws_stn ~linkage:lku
+      ~body:[ "IF N OF A = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-sametop-qual" source in
+  check_accept_cli ~label:"c77-r5-sametop-qual" uplc
+
+(* Negative controls (reviewer qual-wrong, qmulti-wrong). *)
+let test_r5_sametop_neg _ =
+  let source, _ =
+    build ~id:"c77-r5-sametop-neg" ~ws:ws_stn ~linkage:lku
+      ~body:[ "IF N OF A = 2 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-sametop-neg" source in
+  check_reject_cli ~label:"c77-r5-sametop-neg" uplc
+
+let test_r5_sametop_qmulti_neg _ =
+  let source, _ =
+    build ~id:"c77-r5-sametop-qmulti-neg" ~ws:ws_stn ~linkage:lku
+      ~body:[ "IF N OF A OF G = 2 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-sametop-qmulti-neg" source in
+  check_reject_cli ~label:"c77-r5-sametop-qmulti-neg" uplc
+
+(* Reviewer expanded.py boolean shapes over same-top 88s. *)
+let test_r5_sametop_88not _ =
+  let source, _ =
+    build ~id:"c77-r5-sametop-88not" ~ws:ws_st ~linkage:lku
+      ~body:[ "IF NOT FIRST-READY REJECT ELSE ACCEPT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-sametop-88not" source in
+  check_accept_cli ~label:"c77-r5-sametop-88not" uplc
+
+let test_r5_sametop_88and _ =
+  let source, _ =
+    build ~id:"c77-r5-sametop-88and" ~ws:ws_st ~linkage:lku
+      ~body:[ "IF FIRST-READY AND SECOND-READY ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-sametop-88and" source in
+  check_accept_cli ~label:"c77-r5-sametop-88and" uplc
+
+let test_r5_sametop_88or _ =
+  let source, _ =
+    build ~id:"c77-r5-sametop-88or" ~ws:ws_st ~linkage:lku
+      ~body:[ "IF FIRST-READY OR FALSE ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-sametop-88or" source in
+  check_accept_cli ~label:"c77-r5-sametop-88or" uplc
+
+let test_r5_sametop_88eval _ =
+  let source, _ =
+    build ~id:"c77-r5-sametop-88eval" ~ws:ws_st ~linkage:lku
+      ~body:
+        [ "EVALUATE TRUE WHEN FIRST-READY ACCEPT WHEN OTHER REJECT END-EVALUATE." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-sametop-88eval" source in
+  check_accept_cli ~label:"c77-r5-sametop-88eval" uplc
+
+let test_r5_sametop_88until _ =
+  let source, _ =
+    build ~id:"c77-r5-sametop-88until" ~ws:ws_st ~linkage:lku
+      ~body:
+        [ "PERFORM UNTIL FIRST-READY REJECT END-PERFORM."; "ACCEPT." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-sametop-88until" source in
+  check_accept_cli ~label:"c77-r5-sametop-88until" uplc
+
+let test_r5_sametop_88set _ =
+  let source, _ =
+    build ~id:"c77-r5-sametop-88set" ~ws:ws_st ~linkage:lku
+      ~body:
+        [ "SET FIRST-READY TO TRUE.";
+          "IF SECOND-READY ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-sametop-88set" source in
+  check_accept_cli ~label:"c77-r5-sametop-88set" uplc
+
+(* E1 same-top SET twins (P-SET1/P-SET2 shapes). *)
+let test_r5_sametop_set_first _ =
+  let source, _ =
+    build ~id:"c77-r5-sametop-set-first" ~ws:ws_stn ~linkage:lku
+      ~body:
+        [ "SET FIRST-READY TO TRUE.";
+          "IF N OF A = 1 IF N OF B = 2 ACCEPT ELSE REJECT END-IF ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-sametop-set-first" source in
+  check_accept_cli ~label:"c77-r5-sametop-set-first" uplc
+
+let test_r5_sametop_set_second _ =
+  let source, _ =
+    build ~id:"c77-r5-sametop-set-second" ~ws:ws_stn ~linkage:lku
+      ~body:
+        [ "SET SECOND-READY TO TRUE.";
+          "IF N OF B = 2 IF N OF A = 1 ACCEPT ELSE REJECT END-IF ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-sametop-set-second" source in
+  check_accept_cli ~label:"c77-r5-sametop-set-second" uplc
+
+(* Reviewer critical.py top-88: duplicate top-level 01s with 88s. *)
+let test_r5_top_88 _ =
+  let source, _ =
+    build ~id:"c77-r5-top-88" ~ws:ws_top88 ~linkage:lku
+      ~body:[ "IF FIRST-READY ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-top-88" source in
+  check_accept_cli ~label:"c77-r5-top-88" uplc
+
+(* E1 nested direct alias: N OF MID OF G reads G.MID.B (= 1). *)
+let test_r5_deep_alias _ =
+  let source, _ =
+    build ~id:"c77-r5-deep-alias" ~ws:ws_deep ~linkage:lku
+      ~body:[ "IF N OF MID OF G = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-deep-alias" source in
+  check_accept_cli ~label:"c77-r5-deep-alias" uplc
+
+let test_r5_deep_alias_set _ =
+  let source, _ =
+    build ~id:"c77-r5-deep-alias-set" ~ws:ws_deepset ~linkage:lku
+      ~body:
+        [ "SET N-IS-ONE TO TRUE.";
+          "IF N OF MID OF G = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-deep-alias-set" source in
+  check_accept_cli ~label:"c77-r5-deep-alias-set" uplc
+
+(* E1 group-REDEFINES leaf: N OF A OF G is RAW's first digit (= 1). *)
+let test_r5_groupredef_leaf _ =
+  let source, _ =
+    build ~id:"c77-r5-groupredef-leaf" ~ws:ws_gr ~linkage:lku
+      ~body:[ "IF N OF A OF G = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-groupredef-leaf" source in
+  check_accept_cli ~label:"c77-r5-groupredef-leaf" uplc
+
+(* Negative control: the leaf is 1, not 0. *)
+let test_r5_groupredef_zero _ =
+  let source, _ =
+    build ~id:"c77-r5-groupredef-zero" ~ws:ws_gr ~linkage:lku
+      ~body:[ "IF N OF A OF G = 0 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-groupredef-zero" source in
+  check_reject_cli ~label:"c77-r5-groupredef-zero" uplc
+
+(* E1 mixed kinds (reviewer same-top-mixed): S9 twin reads -5. *)
+let test_r5_sametop_mixed _ =
+  let source, _ =
+    build ~id:"c77-r5-sametop-mixed" ~ws:ws_mix ~linkage:lku
+      ~body:[ "IF N OF A = -5 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-sametop-mixed" source in
+  check_accept_cli ~label:"c77-r5-sametop-mixed" uplc
+
+(* E1 three levels with 88s: SET RDY writes G.A.B.N, H untouched. *)
+let test_r5_3lvl_set _ =
+  let source, _ =
+    build ~id:"c77-r5-3lvl-set" ~ws:ws_3lvl ~linkage:lku
+      ~body:
+        [ "SET RDY TO TRUE.";
+          "IF N OF A OF G = 1 IF N OF A OF H = 2 ACCEPT ELSE REJECT END-IF ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-3lvl-set" source in
+  check_accept_cli ~label:"c77-r5-3lvl-set" uplc
+
+(* Reviewer edge_more.py map-binder-value: map iteration over
+   duplicate WS K/V names sums the single entry (7 + 9 = 16). *)
+let test_r5_map_binder _ =
+  let source, _ =
+    build ~id:"c77-r5-map-binder" ~ws:ws_map ~linkage:lk_map
+      ~body:
+        [ "PERFORM VARYING K, V IN M COMPUTE TOTAL = K + V END-PERFORM.";
+          "IF TOTAL = 16 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-map-binder" source in
+  check_accept_datum ~label:"c77-r5-map-binder" ~datum:datum_map uplc
+
+(* E1 fail-closed: the REDEFINES base itself is ambiguous (twin B
+   declarations under A), so the alias read is a located CBL-77. *)
+let test_r5_ambig_base _ =
+  check_cbl77 ~label:"c77-r5-ambig-base"
+    ~message:
+      "B is ambiguous (B OF A OF G (WORKING-STORAGE), B OF A OF G \
+       (WORKING-STORAGE)); qualify it"
+    ~ws:ws_ambb ~linkage:lku
+    ~body:[ "IF N OF A = 1 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N OF A"
+
+(* E2 (blocker 3): LINKAGE H.N X(3)/G.N S9(3); MOVE N OF G unwraps by
+   G.N (S9, -5), not by bare N (which finds H.N X(3)). *)
+let test_r5_link_move _ =
+  let source, _ =
+    build ~id:"c77-r5-link-move" ~ws:ws_linkm ~linkage:lk_link
+      ~body:
+        [ "MOVE N OF G TO M."; "IF M = -5 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-link-move" source in
+  check_accept_datum ~label:"c77-r5-link-move" ~datum:datum_link uplc
+
+(* E2 CALL USING: the qualified X twin unwraps bytestring even though
+   the bare lookup finds the S9 twin first (success vs fault). *)
+let test_r5_link_call _ =
+  let source, _ =
+    build ~id:"c77-r5-link-call" ~ws:ws_linkm2 ~linkage:lk_link2
+      ~body:
+        [ "CALL \"sha256\" USING N OF H2 RETURNING DIGEST."; "ACCEPT." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-link-call" source in
+  check_accept_datum ~label:"c77-r5-link-call" ~datum:datum_link2 uplc
+
+(* E2 FUNCTION twin (reviewer function-qualified-linkage). *)
+let test_r5_link_func _ =
+  let source, _ =
+    build ~id:"c77-r5-link-func" ~ws:ws_linkm ~linkage:lk_link
+      ~body:[ "IF FUNCTION ADD-INTEGER(N OF G, 6) = 1 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-link-func" source in
+  check_accept_datum ~label:"c77-r5-link-func" ~datum:datum_link uplc
+
+(* E3 (blocker 4): the REPLACING selector is scoped to FROM G — N
+   selects G.N (= 1, replaced by 7), not a global bare read. *)
+let test_r5_repl_selector _ =
+  let source, _ =
+    build ~id:"c77-r5-repl-selector" ~ws:ws_repl ~linkage:lku
+      ~body:
+        [ "ASSERT OUTPUT 0 HAS-DATUM FROM G REPLACING N BY 7."; "ACCEPT." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-repl-selector" source in
+  check_accept_txinfo ~label:"c77-r5-repl-selector" ~tx:tx_repl
+    ~datum:"Constr 0 [Constr 0 [I 0]]" uplc
+
+(* Negative control: replacing by 8 does not match the 7-datum. *)
+let test_r5_repl_selector_neg _ =
+  let source, _ =
+    build ~id:"c77-r5-repl-selector-neg" ~ws:ws_repl ~linkage:lku
+      ~body:
+        [ "ASSERT OUTPUT 0 HAS-DATUM FROM G REPLACING N BY 8."; "ACCEPT." ]
+  in
+  let uplc = compile_both ~label:"c77-r5-repl-selector-neg" source in
+  check_reject_txinfo ~label:"c77-r5-repl-selector-neg" ~tx:tx_repl
+    ~datum:"Constr 0 [Constr 0 [I 0]]" uplc
+
+(* E4: suggestions are unique among ALL declarations; each suggestion
+   itself compiles to the G twin it names. *)
+let test_r5_ambig_suggest _ =
+  check_cbl77 ~label:"c77-r5-ambig-suggest"
+    ~message:"N OF G is ambiguous (N OF A OF G, N OF B); qualify it"
+    ~ws:ws_e4 ~linkage:lku
+    ~body:[ "IF N OF G = 2 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N OF G";
+  let src_of body =
+    let source, _ =
+      build ~id:"c77-r5-ambig-suggest" ~ws:ws_e4 ~linkage:lku ~body
+    in
+    source
+  in
+  let uplc1 =
+    compile_both ~label:"c77-r5-ambig-suggest-aofg"
+      (src_of [ "IF N OF A OF G = 1 ACCEPT ELSE REJECT END-IF." ])
+  in
+  check_accept_cli ~label:"c77-r5-ambig-suggest-aofg" uplc1;
+  let uplc2 =
+    compile_both ~label:"c77-r5-ambig-suggest-bofg"
+      (src_of [ "IF N OF B = 2 ACCEPT ELSE REJECT END-IF." ])
+  in
+  check_accept_cli ~label:"c77-r5-ambig-suggest-bofg" uplc2
 
 let suite =
   "reg_CBL77_ambiguous_names"
@@ -1686,6 +2266,38 @@ let suite =
          "r3-q3-link2g" >:: test_r3_q3_link2g;
          "r3-q3-link2h" >:: test_r3_q3_link2h;
          "r3-q3-link3" >:: test_r3_q3_link3;
+         "r5-alias-qual" >:: test_r5_alias_qual;
+         "r5-alias-qual-neg" >:: test_r5_alias_qual_neg;
+         "r5-alias-88" >:: test_r5_alias_88;
+         "r5-alias-set-first" >:: test_r5_alias_set_first;
+         "r5-alias-set-second" >:: test_r5_alias_set_second;
+         "r5-sametop-88" >:: test_r5_sametop_88;
+         "r5-sametop-qual" >:: test_r5_sametop_qual;
+         "r5-sametop-neg" >:: test_r5_sametop_neg;
+         "r5-sametop-qmulti-neg" >:: test_r5_sametop_qmulti_neg;
+         "r5-sametop-88not" >:: test_r5_sametop_88not;
+         "r5-sametop-88and" >:: test_r5_sametop_88and;
+         "r5-sametop-88or" >:: test_r5_sametop_88or;
+         "r5-sametop-88eval" >:: test_r5_sametop_88eval;
+         "r5-sametop-88until" >:: test_r5_sametop_88until;
+         "r5-sametop-88set" >:: test_r5_sametop_88set;
+         "r5-sametop-set-first" >:: test_r5_sametop_set_first;
+         "r5-sametop-set-second" >:: test_r5_sametop_set_second;
+         "r5-top-88" >:: test_r5_top_88;
+         "r5-deep-alias" >:: test_r5_deep_alias;
+         "r5-deep-alias-set" >:: test_r5_deep_alias_set;
+         "r5-groupredef-leaf" >:: test_r5_groupredef_leaf;
+         "r5-groupredef-zero" >:: test_r5_groupredef_zero;
+         "r5-sametop-mixed" >:: test_r5_sametop_mixed;
+         "r5-3lvl-set" >:: test_r5_3lvl_set;
+         "r5-map-binder" >:: test_r5_map_binder;
+         "r5-ambig-base" >:: test_r5_ambig_base;
+         "r5-link-move" >:: test_r5_link_move;
+         "r5-link-call" >:: test_r5_link_call;
+         "r5-link-func" >:: test_r5_link_func;
+         "r5-repl-selector" >:: test_r5_repl_selector;
+         "r5-repl-selector-neg" >:: test_r5_repl_selector_neg;
+         "r5-ambig-suggest" >:: test_r5_ambig_suggest;
          "base-vector" >:: test_base_vector ]
 
 
