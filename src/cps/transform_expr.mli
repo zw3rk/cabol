@@ -470,9 +470,11 @@ type operand_read_site = [ `Compare | `Arith | `Other ]
     the answer resolved in the real lowering context. [`Utxo]
     (lane 38): the Spending ScriptInfo UTXO reference
     (CURRENT-SPENDING-UTXO), read exactly where the lowering binds
-    it. [`Data] (lane 34 round 6): a MAP-OF DATA iteration binder,
-    a SELECT-bound name, or a scalar WS USAGE DATA item no procedure
-    write targets (an unwritten item holds its initial Data term).
+    it. [`Data] (lane 34 round 6, round-8 site rule): a MAP-OF
+    DATA iteration binder or a non-UTXO-REFERENCE SELECT-bound name
+    at a comparison position, or a scalar WS USAGE DATA item no
+    procedure write targets (an unwritten item holds its initial
+    Data term).
     Every existing consumer keeps its outcome: equality tests
     against [`Int] are unaffected, and lane 36's checks never see
     it (the txoutref pre-leg) or stay silent on it. *)

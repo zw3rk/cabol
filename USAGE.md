@@ -519,10 +519,12 @@ table elements) stay lenient, and `Bool` `FUNCTION`s compared with
 `numeric = numeric` still compile.
 
 A proven Data operand compares with neither side either: a `MAP-OF ...
-TO DATA` iteration binder, a `SELECT`-bound name (every `SELECT` form
-binds a Data term), and a scalar `USAGE DATA` item are Data, so
-comparing one with a numeric or alphanumeric literal or item is
-refused the same way:
+TO DATA` iteration binder, a non-`UTXO-REFERENCE` `SELECT`-bound name
+(every other `SELECT` form binds a Data term), and a scalar
+`USAGE DATA` item are Data, so comparing one with a numeric or
+alphanumeric literal or item is refused the same way (at comparison
+positions; `FUNCTION`-argument and arithmetic positions keep their
+own leniency rules):
 
 ```cobol
        01 WS-DATA USAGE DATA.

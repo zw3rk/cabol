@@ -5944,11 +5944,13 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
       controller decision B2) — whose owning table's every write
       stores a proven list.
     - [`Data]: the term is a UPLC Data value: a MAP-OF DATA
-      iteration binder, a SELECT-bound name (every SELECT form
-      binds a Data term), or a scalar WS USAGE DATA item no
-      procedure write targets (an unwritten item holds its initial
-      Data term; a written one follows the write analysis and
-      answers [`Unknown]). A MAP binder or SELECT name that also
+      iteration binder or a non-UTXO-REFERENCE SELECT-bound name at
+      a comparison position (every non-UTXO SELECT form binds a Data
+      term; CBL-74/75 keep lane-38 binder/SELECT leniency at
+      argument/arithmetic positions), or a scalar WS USAGE DATA item
+      no procedure write targets (an unwritten item holds its
+      initial Data term; a written one follows the write analysis
+      and answers [`Unknown]). A MAP binder or SELECT name that also
       spells a duplicated data name still answers here —
       binders/SELECT names are scoping (the shared resolution
       binds them before WS), never ambiguity.
@@ -6373,14 +6375,21 @@ type operand_read_site = [ `Compare | `Arith | `Other ]
       [Transform_perform.transform_perform_varying_map] mirroring
       its own [unwrap_op_for]): BYTESTRING -> Bytes, INTEGER ->
       Int, DATA -> Data; a binder the table does not know (any
-      other iteration form) stays [None] -> Unknown below. Site
-      plays no role: the binder term is what the lowering binds at
-      every site.
-    - SELECT-bound names ([R_select]): every SELECT form binds a
-      raw Data term ([bind_script_hash]/[bind_byte_string] wrap with
-      PBData, [bind_utxo_reference]/[bind_selected_address] wrap
-      with PConstrData, reference-input lookups bind the inline
-      datum) -> Data.
+      other iteration form) stays [None] -> Unknown below. Fires
+      only at [`Compare]: the CBL-74/75 checks keep lane 38's
+      binder leniency at argument/arithmetic positions (their
+      suites pin Unknown there and compile), while CBL-66/67 judge
+      the proven kind at comparison positions.
+    - SELECT-bound names ([R_select]): every non-UTXO-REFERENCE
+      SELECT form binds a raw Data term
+      ([bind_script_hash]/[bind_byte_string] wrap with PBData,
+      [bind_selected_address] wraps with PConstrData,
+      reference-input lookups bind the inline datum) -> Data.
+      UTXO-REFERENCE SELECTs ([ctx.select_utxo_names]) stay [None]
+      -> Unknown: the CBL-67 extension treats (KUtxo, KData) as
+      lenient either way, and lane 38 pins the Unknown hook there.
+      Fires only at [`Compare], for the same CBL-74/75 leniency
+      reason as MAP binders.
     - WS USAGE DATA items (scalar shape only): an UNWRITTEN item
       holds its initial Data term — every lowering path treats the
       name as already-Data (no unwrap on read, MOVE preserves
@@ -6398,17 +6407,19 @@ type operand_read_site = [ `Compare | `Arith | `Other ]
 
     Returns [None] for everything else (the existing rules below
     answer, ending in Unknown). *)
-let lane34_binder_kind ctx op decl =
+let lane34_binder_kind ~site ctx op decl =
   match op, decl with
   | (OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _)),
-    D_bare (R_override _) when is_iteration_binder ctx id -> (
+    D_bare (R_override _)
+    when site = `Compare && is_iteration_binder ctx id -> (
       match List.assoc_opt id ctx.map_binder_types with
       | Some MapBytestring -> Some `Bytes
       | Some MapInteger -> Some `Int
       | Some MapData -> Some `Data
       | None -> None)
-  | (OpIdentifier _ | OpQualified _ | OpQualifiedMulti _),
-    D_bare (R_select _) ->
+  | (OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _)),
+    D_bare (R_select _)
+    when site = `Compare && not (List.mem id ctx.select_utxo_names) ->
       Some `Data
   | (OpIdentifier _ | OpQualified _ | OpQualifiedMulti _),
     (D_bare (R_ws chain) | D_ws_qual chain) -> (
@@ -6454,7 +6465,7 @@ let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
          here, ahead of the Unknown legs below; the hook
          ([lane37_debug_emit] at the end) and every check agree by
          construction — all read this function. *)
-      let lane34_proven = lane34_binder_kind ctx op decl in
+      let lane34_proven = lane34_binder_kind ~site ctx op decl in
       match decl with
       | D_bare (R_ws chain) ->
           (* F1: lane 29's exemption case answers Unknown. *)
@@ -6725,8 +6736,8 @@ let classify_condition_operand_info ?(site : operand_read_site = `Other)
     | AEBinary _ -> { kind = KInt; pic = None }
     | AELengthOf _ -> { kind = KInt; pic = None }
 
-let classify_condition_operand ctx expr =
-  (classify_condition_operand_info ctx expr).kind
+let classify_condition_operand ?(site : operand_read_site = `Other) ctx expr =
+  (classify_condition_operand_info ~site ctx expr).kind
 
 (** True iff [expr] resolves to a CABOL alphanumeric (PIC X / VByteString
     literal). Used by [transform_condition] to dispatch [Equal] /
@@ -7123,7 +7134,13 @@ let check_cbl66_condition_operand ctx ~position expr =
          %s condition"
         position
     in
-    match classify_condition_operand ctx expr with
+    (* A bare condition reads like a comparison (truthiness against
+       TRUE): classify it at the comparison site, so lane-34 binder
+       facts and builtin write-ignoring apply exactly as for an
+       explicit comparison. Write-aware answers are unchanged (the
+       R2 write-ignoring covers builtin names only, and no suite
+       conditions a written builtin). *)
+    match classify_condition_operand ~site:`Compare ctx expr with
     | KBool | KUnknown -> ()
     (* Lane 38: a UTXO reference is never a condition operand on its
        own, but lane 36 never judged one (the txoutref pre-leg answers
@@ -7202,7 +7219,11 @@ let describe_cbl74_arg _ctx op (info : operand_check_info) =
     match info.pic with
     | Some pic ->
         let cls =
-          match info.kind with KBytes -> "alphanumeric" | _ -> "numeric"
+          (* Lane 34 round 8: a Data argument names its own class. *)
+          match info.kind with
+          | KBytes -> "alphanumeric"
+          | KData -> "Data"
+          | _ -> "numeric"
         in
         Printf.sprintf "%s is %s (PIC %s)" name cls pic
     | None -> Cabol_common.Ast_pp.show_operand op
