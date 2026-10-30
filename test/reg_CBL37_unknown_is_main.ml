@@ -1508,7 +1508,7 @@ let cells =
       ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "14:15: error: [CBL-77] N is ambiguous (N, N OF G); qualify it" };
       crule = "lane39 CBL-77 re-pin: F1 exempt comparison: Unknown, 1 as at MAIN"; cbudgets = b1 };
     { cname = "f1-arith-g"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
-      cbody = arith_body "N OF G"; cdatum = default_datum; chook = "N OF G";
+      cbody = arith_body "N OF G"; cdatum = default_datum; chook = "";
       ckind = KUnknown; cout = Identical;
       crule = "lane39 A3: qualified N OF G reads the G table element; byte-identical"; cbudgets = b1 };
     { cname = "f1-cmp-g"; cws = ws_f1; clinkage = linkage_unused;
@@ -1567,16 +1567,16 @@ let cells =
        bare reference. MAIN resolves them the old way and compiles. *)
     { cname = "f1b-arith-t"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N OF T"; cdatum = default_datum; chook = "";
-      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] N is ambiguous (N, N OF T); qualify it" };
-      crule = "lane39: mid-level N OF T reads bare, CBL-77; MAIN compiles"; cbudgets = b1 };
+      ckind = KInt; cout = Identical;
+      crule = "lane39 round-3 (C1): N OF T is unique (only G.T.N has ancestor T); HEAD == MAIN bytes"; cbudgets = b1 };
     { cname = "f1b-arith-g"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N OF G"; cdatum = default_datum; chook = "";
-      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] N is ambiguous (N, N OF T); qualify it" };
-      crule = "lane39: N OF G over a buried N reads bare, CBL-77; MAIN compiles"; cbudgets = b1 };
+      ckind = KInt; cout = Identical;
+      crule = "lane39 round-3 (C1): N OF G is unique (only G.T.N has ancestor G); HEAD == MAIN bytes"; cbudgets = b1 };
     { cname = "f1b-arith-tg"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N OF T OF G"; cdatum = default_datum; chook = "";
-      ckind = KUnknown; cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] N is ambiguous (N, N OF T); qualify it" };
-      crule = "lane39: multi-level N OF T OF G reads bare, CBL-77; MAIN compiles"; cbudgets = b1 };
+      ckind = KInt; cout = Identical;
+      crule = "lane39 round-3 (C1): N OF T OF G is unique (ancestors contain T then G); HEAD == MAIN bytes"; cbudgets = b1 };
     (* Same-kind SHADOW width cells (round 13, N1/G2): every cell
        asserts HEAD == MAIN byte-identically at both levels. A
        last-match width lookup (round 12) changes each w-tgt/w-sptr
@@ -1769,7 +1769,7 @@ let cells =
       cout = Refuse "CBL-67";
       crule = "lane-36 CBL-67: lowered X alias (Bytes, hook) vs numeric, decided refusal"; cbudgets = b1 };
     { cname = "asB-arith-NG"; cws = ws_asB ^ l_ws; clinkage = linkage_unused;
-      cbody = arith_body "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KBytes;
+      cbody = arith_body "N OF G"; cdatum = default_datum; chook = ""; ckind = KBytes;
       cout = Refuse "CBL-75";
       crule = "lane-38 CBL-75 (P2): lowered X alias window (Bytes, hook) in arithmetic; L37F output faults at runtime (error term), decided refusal";
       cbudgets = b1 };
@@ -1846,7 +1846,7 @@ let cells =
       cout = Identical;
       crule = "H1 alias-shadow C cmp NG: lowered 9 alias window, identical"; cbudgets = b1 };
     { cname = "asC-arith-NG"; cws = ws_asC ^ l_ws; clinkage = linkage_unused;
-      cbody = arith_body "N OF G"; cdatum = default_datum; chook = "N OF G"; ckind = KInt;
+      cbody = arith_body "N OF G"; cdatum = default_datum; chook = ""; ckind = KInt;
       cout = Identical;
       crule = "H1 alias-shadow C arith NG: lowered 9 alias window, identical 0"; cbudgets = b1 };
     { cname = "asC-src-NH"; cws = ws_asC ^ out_ws; clinkage = linkage_unused;

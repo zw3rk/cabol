@@ -1183,28 +1183,31 @@ let test_unstring_picx_source _ =
    declarations make the reference ambiguous — CBL-77 with the bare
    candidacy. The shadowed GRP2.N value the old expectation pinned
    ("A,B") is no longer read. *)
+(* Lane 39 round 3 (C1 re-pin): N OF MID and N OF MID OF OUTER are
+   unique (only OUTER.MID.N has MID as an ancestor; GRP2.N does not),
+   so both compile and read 42 (digits "042"). MAIN reads GRP2.N
+   ("A,B") here — the old last-match behavior. *)
+let r5_multi_ws =
+  "       01 OUTER.\n"
+  ^ "           05 MID.\n"
+  ^ "               10 N PIC 9(3) VALUE 42.\n"
+  ^ "       01 GRP2.\n"
+  ^ "           05 N PIC X(3) VALUE \"A,B\".\n"
+  ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n"
+
+let r5_multi_expect = "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+
 let test_r5_multi_qualified_shadowed _ =
   List.iter
     (fun op ->
-      let source =
-        prog ~id:"LANE37"
-          ~ws:
-            ("       01 OUTER.\n"
-           ^ "           05 MID.\n"
-           ^ "               10 N PIC 9(3) VALUE 42.\n"
-           ^ "       01 GRP2.\n"
-           ^ "           05 N PIC X(3) VALUE \"A,B\".\n"
-           ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
-          ~linkage:no_linkage
+      check_value_both ~label:("r5-multi-" ^ op) ~ws:r5_multi_ws
+        ~linkage:no_linkage
+        ~stmts:
           (Printf.sprintf
              {|           STRING %s DELIMITED BY SIZE INTO OUT END-STRING.
            GOBACK RETURNING OUT.
 |} op)
-      in
-      assert_lane37_refused ~needle:("r5-multi-" ^ op) ~keyword:"N OF MID"
-        ~code:"CBL-77"
-        ~message:"N is ambiguous (N OF MID, N OF GRP2); qualify it"
-        source)
+        ~arg:unused_datum_arg ~expect:r5_multi_expect)
     [ "N OF MID"; "N OF MID OF OUTER" ]
 
 (* Round 5 B2 (reviewer probes B2-group-string/unstring/delimiter): N is a subordinate of a
