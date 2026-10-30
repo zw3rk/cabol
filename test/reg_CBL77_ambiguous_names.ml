@@ -415,7 +415,7 @@ let ws_qamb =
 
 let test_r_qual_still_ambiguous _ =
   check_cbl77 ~label:"c77-r-qual-still"
-    ~message:"N is ambiguous (N OF T, N OF U); qualify it"
+    ~message:"N OF G is ambiguous (N OF T, N OF U); qualify it"
     ~ws:ws_qamb ~linkage:lku
     ~body:[ "IF N OF G = 1 ACCEPT ELSE REJECT END-IF." ]
     ~bi:0 ~occ:0 ~refname:"N OF G"

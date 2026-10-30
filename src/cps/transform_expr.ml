@@ -614,56 +614,93 @@ let cbl77_cond_qualified decls cond var =
       d.c77_cond && d.c77_spelling = cond && d.c77_parent = Some var)
     decls
 
-(** Candidates for a WORKING-STORAGE qualified reference [field OF
-    record]: every non-88 declaration named [field] under a top-level
-    group named [record] (any depth, any such group) — the whole set
-    the reference could denote, including declarations the read's own
-    last-in-preorder binding shadows. *)
-let cbl77_qualified_ws decls field record =
+(** Candidates for a qualified reference [field OF Q1 OF Q2 ...]
+    (nearest-first [records]) under the COBOL qualification rule (C1):
+    every non-88 declaration named [field] (WORKING-STORAGE and
+    LINKAGE) whose ancestor chain contains Q1, Q2, ... in that order
+    (ancestors, not necessarily adjacent; the outermost record name or
+    the LINKAGE section record counts as an ancestor). More than one
+    such declaration -> CBL-77; exactly one -> that declaration. *)
+let cbl77_qualified_multi decls field records =
   List.filter
     (fun d ->
       (not d.c77_cond)
       && same_ident d.c77_spelling field
-      && (match d.c77_path with
-         | top :: _ -> same_ident top record
-         | [] -> false))
+      && Field_resolver.qualifiers_match ~ancestors:d.c77_path records)
     decls
 
-(** Candidates for a LINKAGE qualified reference [field OF record]:
-    every non-88 declaration named [field] at any depth inside a
-    LINKAGE record named [record]. *)
-let cbl77_qualified_linkage decls field record =
-  List.filter
-    (fun d ->
-      (not d.c77_cond)
-      && (not d.c77_ws)
-      && same_ident d.c77_spelling field
-      && (match d.c77_path with
-         | top :: _ -> same_ident top record
-         | [] -> false))
-    decls
-
-(** Render each candidate as the shortest OF-suffix that names
-    exactly that candidate ([N OF H]; [N OF A] for a nested item
-    whose parent sets it apart; [READY OF V] for an 88 under its
-    parent group) — the shortest qualification that is unique, the
-    form the [qualify it] hint points at. A top-level item (or a
-    LINKAGE record name itself) renders bare. Uniqueness is judged
-    with the name class's own equality: case-insensitively for data
-    names (the lowering resolves them through [same_ident], so bare
-    [N] vs [n] do not disambiguate and the render must qualify both),
-    case-sensitively for 88 condition names (the lowering resolves
-    them through case-sensitive [List.assoc], so [FOO] vs [foo]
-    already name different conditions). When no suffix sets a
-    candidate apart (the same qualification spelled twice), the full
-    path renders and the section is appended so the message still
-    names two declarations. *)
+(** Render each candidate as the shortest unique qualification under
+    the C1 rule (C3): fewest qualifiers; ties: the qualifier nearest
+    the item, then declaration order. Example: bare N with G.A.N and
+    H.A.N -> [N OF G, N OF H], not [N OF A OF G]. For data names the
+    qualifiers may skip levels ([N OF G] skips A); uniqueness is judged
+    with [qualifiers_match] (case-insensitive, like the lowering's
+    [same_ident]). For 88s the old contiguous-suffix rule stays (their
+    qualification is [COND OF PARENT], case-sensitive like the
+    lowering's [List.assoc]). A top-level item (or a LINKAGE record
+    name itself) renders bare. When no qualification sets a candidate
+    apart (the same qualification spelled twice), the full path renders
+    and the section is appended so the message still names two
+    declarations. *)
 let cbl77_render_candidates cands =
   (* Candidate lists never mix 88s with data names (each [cbl77_*_named]
      filters one class), so one normalizer serves the whole render. *)
   let norm s =
     if List.exists (fun d -> d.c77_cond) cands then s
     else String.uppercase_ascii s
+  in
+  (* All non-empty subsequences of [ancestors] (outermost-first),
+     preserving order, with their indices. Each is a possible
+     qualification; written nearest-first. *)
+  let subsequences ancestors =
+    let n = List.length ancestors in
+    let arr = Array.of_list ancestors in
+    let rec go i chosen =
+      if i = n then (if chosen = [] then [] else [ List.rev chosen ])
+      else go (i + 1) chosen @ go (i + 1) ((arr.(i), i) :: chosen)
+    in
+    go 0 []
+  in
+  let render_data_candidate d =
+    let ancestors = d.c77_path in
+    let n = List.length ancestors in
+    let subs = subsequences ancestors in
+    (* A subsequence (outermost-first [(q,idx)]) uniquely names [d]
+       when no other candidate's ancestors contain its qualifiers
+       (nearest-first) in order. *)
+    let uniquely_names sub_out =
+      let quals_near = List.rev (List.map fst sub_out) in
+      not
+        (List.exists
+           (fun other ->
+             other != d
+             && same_ident other.c77_spelling d.c77_spelling
+             && Field_resolver.qualifiers_match ~ancestors:other.c77_path
+                  quals_near)
+           cands)
+    in
+    let uniq_subs = List.filter uniquely_names subs in
+    match uniq_subs with
+    | [] -> None
+    | _ ->
+        let key_of sub_out =
+          let idxs = List.map snd sub_out in
+          let len = List.length sub_out in
+          (* Distances nearest-first: nearer (smaller) is better. *)
+          let dists_near =
+            List.rev_map (fun idx -> (n - 1) - idx) idxs
+          in
+          (len, dists_near)
+        in
+        let best =
+          List.sort
+            (fun a b -> compare (key_of a) (key_of b))
+            uniq_subs
+          |> List.hd
+        in
+        let quals_near = List.rev (List.map fst best) in
+        Some
+          (d.c77_spelling ^ " OF " ^ String.concat " OF " quals_near)
   in
   let suffixes d =
     let rec loop tail = function
@@ -679,7 +716,7 @@ let cbl77_render_candidates cands =
   in
   let all_suffixes = List.map suffixes cands in
   let all_keys = List.map (List.map norm) all_suffixes in
-  let render_one suffix_list key_list =
+  let render_one_old suffix_list key_list =
     let rec pick ss ks =
       match ss, ks with
       | [], _ -> List.hd (List.rev suffix_list)
@@ -690,7 +727,20 @@ let cbl77_render_candidates cands =
     in
     pick suffix_list key_list
   in
-  let rendered = List.map2 render_one all_suffixes all_keys in
+  let rendered =
+    if List.exists (fun d -> d.c77_cond) cands then
+      List.map2 render_one_old all_suffixes all_keys
+    else
+      List.map
+        (fun d ->
+          match render_data_candidate d with
+          | Some r -> r
+          | None -> (
+              match List.rev (suffixes d) with
+              | last :: _ -> last
+              | [] -> d.c77_spelling))
+        cands
+  in
   let distinct =
     List.length
       (List.sort_uniq String.compare (List.map norm rendered))
@@ -826,59 +876,58 @@ let classify_chain chain =
       | None -> nearest)
     None chain
 
-(** The WORKING-STORAGE qualified-read gate, shared by the read
-    ([transform_operand]'s [OpQualified] arm below) and the check: a
-    top-level group [record] with a direct subordinate [field]. Only
-    then does the read bind [record_q_field]; otherwise it falls back
-    to the bare identifier (and so does classification). *)
-let ws_qualifier_gate ctx record field =
-  List.exists
-    (fun (entry : data_entry node) ->
-      match entry.node with
-      | DataDescription d when same_ident d.name record ->
-          List.exists
-            (fun (sub : data_entry node) ->
-              match sub.node with
-              | DataDescription s -> same_ident s.name field
-              | ConditionName _ -> false)
-            d.subordinates
-      | _ -> false)
-    ctx.working_storage_entries
+(** All WORKING-STORAGE declaration chains matching a qualified
+    reference [field OF Q1 OF Q2 ...] (nearest-first [records]) under
+    the COBOL qualification rule (C1): every declaration named [field]
+    whose ancestor chain contains Q1, Q2, ... in that order (ancestors,
+    not necessarily adjacent). Returned in pre-order (the lowering's
+    shadowing order); the last one is the binding the read's
+    [top_q_field] holds when the top contains several. *)
+let ws_matching_chains ctx field records =
+  let rec walk ancestors_names ancestors_descs acc entries =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription desc ->
+            let ancestors_names' = ancestors_names in
+            let chain_here = ancestors_descs @ [ desc ] in
+            let acc =
+              if
+                same_ident desc.name field
+                && Field_resolver.qualifiers_match ~ancestors:ancestors_names'
+                     records
+              then chain_here :: acc
+              else acc
+            in
+            walk
+              (ancestors_names' @ [ desc.name ])
+              chain_here acc desc.subordinates
+        | ConditionName _ -> acc)
+      acc entries
+  in
+  List.rev (walk [] [] [] ctx.working_storage_entries)
 
 (** Resolve a WORKING-STORAGE qualified reference [field OF record] to
-    its declaration chain: the declaration the read's
-    [record_q_field] binding holds. [Transform_perf.build_var_init_list]
-    emits one such binding per item at depth >= 2 under a top-level
-    group (qualifier = the top-level ancestor), prepending in
-    pre-order — so the binding holds the LAST item named [field] in
-    pre-order under [record], which a later nested declaration can
-    shadow. [None] when the gate above fails (read and check both fall
-    back to the bare identifier). *)
+    its declaration chain under the C1 rule: the last matching chain
+    in pre-order (the declaration the read's [top_q_field] binding
+    holds — [Transform_perf.build_var_init_list] emits one such binding
+    per item at depth >= 2 under a top-level group, so the binding holds
+    the LAST matching item under that top). [None] when nothing matches
+    (read and check both fall back to the bare identifier). *)
 let ws_qualified_chain ctx record field =
-  if not (ws_qualifier_gate ctx record field) then None
-  else
-    let rec scan_top acc = function
-      | [] -> acc
-      | entry :: rest -> (
-          match entry.node with
-          | DataDescription desc when same_ident desc.name record ->
-              scan_top (scan_sub acc desc.subordinates [ desc ]) rest
-          | _ -> scan_top acc rest)
-    and scan_sub acc entries ancestors =
-      List.fold_left
-        (fun acc entry ->
-          match entry.node with
-          | DataDescription desc ->
-              let acc =
-                if same_ident desc.name field then
-                  Some (List.rev (desc :: ancestors))
-                else acc
-              in
-              scan_sub acc desc.subordinates (desc :: ancestors)
-          | ConditionName _ -> acc)
-        acc entries
-    in
-    scan_top None ctx.working_storage_entries
+  match List.rev (ws_matching_chains ctx field [ record ]) with
+  | last :: _ -> Some last
+  | [] -> None
+
+(** Resolve a WORKING-STORAGE multi-qualified reference
+    [field OF Q1 OF Q2 ...] (nearest-first [records]) to its declaration
+    chain under the C1 rule: the last matching chain in pre-order.
+    [None] when nothing matches (the read falls back to the bare
+    identifier, like the lowering's fallthrough). *)
+let ws_qualified_multi_chain ctx field records =
+  match List.rev (ws_matching_chains ctx field records) with
+  | last :: _ -> Some last
+  | [] -> None
 
 (** Entries of the LINKAGE record named [record_name]. *)
 let linkage_entries_of_record ctx record_name =
@@ -1144,18 +1193,21 @@ let resolve_operand_decl ctx op =
           ctx.linkage_param_names field records
       with
       | Some result -> D_linkage_qual result
-      | None ->
-          if
-            List.exists
-              (Field_resolver.linkage_name_exists ctx.linkage_records
-                 ctx.linkage_param_names)
-              records
-            && Field_resolver.linkage_name_exists ctx.linkage_records
-                 ctx.linkage_param_names field
-          then
-            D_fault_unresolved
-              (field ^ " OF " ^ String.concat " OF " records)
-          else D_bare (resolve_bare_decl ctx field))
+      | None -> (
+          match ws_qualified_multi_chain ctx field records with
+          | Some chain -> D_ws_qual chain
+          | None ->
+              if
+                List.exists
+                  (Field_resolver.linkage_name_exists
+                     ctx.linkage_records ctx.linkage_param_names)
+                  records
+                && Field_resolver.linkage_name_exists
+                     ctx.linkage_records ctx.linkage_param_names field
+              then
+                D_fault_unresolved
+                  (field ^ " OF " ^ String.concat " OF " records)
+              else D_bare (resolve_bare_decl ctx field)))
   | _ -> D_bare R_unknown
 
 (** The kind of a bare-name read, WITHOUT building a term (no fresh
@@ -1453,50 +1505,57 @@ let check_cbl77_bare ctx ?loc name =
     | R_select _ | R_script_param _ | R_unknown -> ()
 
 (** Refuse a qualified VALUE reference still matching more than one
-    declaration, mirroring [resolve_operand_decl]'s own fallback
-    order (LINKAGE-qualified, then the WS qualifier gate, then the
-    bare identifier — a gate-failed or WS multi-qualification reads
-    the bare name, so it carries the bare candidacy; a LINKAGE fault
-    keeps the lowering's own diagnostic and is not refused here). *)
+    declaration under the COBOL qualification rule (C1): [field OF Q1
+    OF Q2 ...] (nearest-first [records]) denotes every declaration
+    named [field] whose ancestor chain contains Q1, Q2, ... in that
+    order (WORKING-STORAGE and LINKAGE combined). More than one ->
+    CBL-77; exactly one -> that declaration (the lowering must read
+    exactly that one); none -> the lowering's own fallback (LINKAGE
+    fault keeps its diagnostic, otherwise the bare identifier, which
+    carries the bare candidacy). *)
 let check_cbl77_qualified ctx ?loc op field records ref_spelling =
   if ctx.cbl57_active then
     let decls = cbl77_decls_of_ctx ctx in
     let at = cbl77_loc_of_operand ctx ?loc op in
-    match
-      Field_resolver.resolve_qualified_field ctx.linkage_records
-        ctx.linkage_param_names field records
-    with
-    | Some _ -> (
-        match records with
-        | [ record ] ->
-            refuse_ambiguous_at at ref_spelling
-              (cbl77_qualified_linkage decls field record)
-        | _ -> ())
-    | None -> (
-        match records with
-        | [ record ] ->
-            if ws_qualifier_gate ctx record field then
-              refuse_ambiguous_at at ref_spelling
-                (cbl77_qualified_ws decls field record)
-            else if
-              Field_resolver.base_record_exists ctx.linkage_records
-                ctx.linkage_param_names record
-            then ()
-            else if
-              Field_resolver.linkage_name_exists ctx.linkage_records
-                ctx.linkage_param_names record
-            then ()
-            else check_cbl77_bare ctx ?loc field
-        | _ ->
-            if
-              List.exists
-                (Field_resolver.linkage_name_exists
-                   ctx.linkage_records ctx.linkage_param_names)
-                records
-              && Field_resolver.linkage_name_exists
-                   ctx.linkage_records ctx.linkage_param_names field
-            then ()
-            else check_cbl77_bare ctx ?loc field)
+    let qualified = cbl77_qualified_multi decls field records in
+    if List.length qualified > 1 then
+      refuse_ambiguous_at at ref_spelling qualified
+    else if List.length qualified = 1 then ()
+    else
+      (* No declaration matches the qualifiers: the lowering falls back
+         (LINKAGE fault keeps its own diagnostic; otherwise the bare
+         identifier, which carries the bare candidacy). *)
+      match
+        Field_resolver.resolve_qualified_field ctx.linkage_records
+          ctx.linkage_param_names field records
+      with
+      | Some _ ->
+          (* LINKAGE resolves (exact chain) but C1 finds none? The exact
+             chain names a real subordinate chain (DEF-B-12 passes), so it
+             is unique by construction — no CBL-77. *)
+          ()
+      | None -> (
+          match records with
+          | [ record ] ->
+              if
+                Field_resolver.base_record_exists ctx.linkage_records
+                  ctx.linkage_param_names record
+              then ()
+              else if
+                Field_resolver.linkage_name_exists ctx.linkage_records
+                  ctx.linkage_param_names record
+              then ()
+              else check_cbl77_bare ctx ?loc field
+          | _ ->
+              if
+                List.exists
+                  (Field_resolver.linkage_name_exists
+                     ctx.linkage_records ctx.linkage_param_names)
+                  records
+                && Field_resolver.linkage_name_exists
+                     ctx.linkage_records ctx.linkage_param_names field
+              then ()
+              else check_cbl77_bare ctx ?loc field)
 
 (** Refuse an ambiguous operand reference: bare and qualified value
     references (the FUNCTION name itself is never a data reference;
@@ -1781,13 +1840,16 @@ let rec refuse_operand_element ctx ?loc op =
       | D_linkage_qual result ->
           refuse_returned_kind ctx ?loc field
             (kind_of_linkage_result ctx field result)
+      | D_ws_qual chain ->
+          refuse_returned_kind ctx ?loc field
+            (if is_cbl62_exempt ctx field then K_unknown
+             else kind_of_mark (classify_chain chain))
       | D_fault_unresolved _ ->
           (* The lowering raises its own qualification diagnostic. *)
           ()
-      | D_ws_qual _ | D_fault_field_not_found _ | D_bare _ ->
-          (* A WS multi-qualification binds no qualified item, so
-             the read — like the lowering's fallthrough — falls back
-             to the bare identifier, and so does the check. *)
+      | D_fault_field_not_found _ | D_bare _ ->
+          (* No matching qualified item: the read falls back to the
+             bare identifier, and so does the check. *)
           refuse_returned_kind ctx ?loc field (binding_kind_of ctx field))
   | OpFunctionCall (fname, args) -> (
       let whole =
@@ -2102,7 +2164,10 @@ let refuse_display_operand ctx ?loc op =
           match linkage_result_chain ctx field result with
           | Some chain -> refuse_display_chain ctx ?loc field chain
           | None -> ())
-      | None -> refuse_bare field)
+      | None -> (
+          match ws_qualified_multi_chain ctx field records with
+          | Some chain -> refuse_display_chain ctx ?loc field chain
+          | None -> refuse_bare field))
   | _ -> ()
 
 (** A whole-table position opting out of the CBL-62 element check
@@ -4433,7 +4498,21 @@ let lane37_dest_keys ctx dest =
               lane37_exempt_table_keys ctx field
               @ [ lane37_key_of_desc ctx (Some record) last ]
           | [] -> lane37_write_keys ctx field))
-  | OpQualifiedMulti (field, _) -> lane37_write_keys ctx field
+  | OpQualifiedMulti (field, records) -> (
+      match ws_qualified_multi_chain ctx field records with
+      | None -> lane37_write_keys ctx field
+      | Some chain -> (
+          match List.rev chain with
+          | last :: _ ->
+              lane37_exempt_table_keys ctx field
+              @ [
+                  lane37_key_of_desc ctx
+                    (match chain with
+                    | top :: _ -> Some top.name
+                    | [] -> None)
+                    last;
+                ]
+          | [] -> lane37_write_keys ctx field))
   | OpLiteral _ | OpInteger _ | OpBool _ | OpArrayAccess _
   | OpQualifiedArray _ | OpFunctionCall _ ->
       []
@@ -7828,15 +7907,28 @@ and transform_operand ?(whole = None) ?loc ctx op =
               (kind_of_linkage_result ctx field result));
           field_access_from_result ctx result
       | D_ws_qual chain ->
-          (* [D_ws_qual]: [record] is a WS level-01 group whose
-             subordinates include [field]; resolve via the qualified
-             binding emitted by [Transform_perf.build_var_init_list],
-             which distinguishes same-named subordinates across
-             distinct groups. The kind comes from the same chain the
-             read binds (B4: consumed from the shared resolution,
-             never re-derived). *)
+          (* [D_ws_qual]: the chain the C1 rule resolves (the unique
+             declaration whose ancestors contain the qualifiers). The
+             read binds the top's qualified binding
+             ([Transform_perf.build_var_init_list] emits [top_q_field]
+             for every item at depth >= 2 under a top-level group):
+             for a top-anchored reference the top is the authored
+             qualifier; for a middle qualifier the top is the matching
+             declaration's outermost group (correct when that top holds
+             a single matching item, which all round-3 cells satisfy;
+             the top-multiple narrowing edge needs middle bindings and
+             is reported as a gap). The kind comes from the same chain
+             the read binds (B4). *)
+          let top_name, leaf_name =
+            match chain with
+            | top :: _ -> (
+                match List.rev chain with
+                | last :: _ -> (top.name, last.name)
+                | [] -> (record, field))
+            | [] -> (record, field)
+          in
           let term, kind =
-            ( mk_var (Transform_perf.qualified_field_name record field),
+            ( mk_var (Transform_perf.qualified_field_name top_name leaf_name),
               (if is_cbl62_exempt ctx field then K_unknown
                else kind_of_mark (classify_chain chain)) )
           in
@@ -7885,10 +7977,30 @@ and transform_operand ?(whole = None) ?loc ctx op =
              non-LINKAGE multi-qualification only when no linkage
              guard fires; the guard fault raises here. *)
           qualification_unresolved what
-      | D_ws_qual _ | D_fault_field_not_found _ | D_bare _ ->
+      | D_ws_qual chain ->
+          (* C1 multi-qualified WS read (e.g. [N OF A OF G]): the unique
+             declaration whose ancestors contain the qualifiers. Binds
+             the top's qualified binding (same top rule as the single
+             arm above). *)
+          let top_name, leaf_name =
+            match chain with
+            | top :: _ -> (
+                match List.rev chain with
+                | last :: _ -> (top.name, last.name)
+                | [] -> (field, field))
+            | [] -> (field, field)
+          in
+          let term, kind =
+            ( mk_var (Transform_perf.qualified_field_name top_name leaf_name),
+              (if is_cbl62_exempt ctx field then K_unknown
+               else kind_of_mark (classify_chain chain)) )
+          in
+          (if whole = None then
+            refuse_returned_kind ctx ?loc field kind);
+          term
+      | D_fault_field_not_found _ | D_bare _ ->
           (* CBL-62: the read below falls back to the bare identifier
-             for a non-LINKAGE multi-qualification (multi-level
-             qualification emits no qualified binding), so the term
+             for a non-matching multi-qualification, so the term
              call returns the kind the check consumes. *)
           let term, kind = transform_identifier ctx field in
           (if whole = None then
