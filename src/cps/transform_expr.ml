@@ -654,9 +654,15 @@ let cbl77_qualified_multi decls field records =
     apart (the same qualification spelled twice), the full path renders
     and the section is appended so the message still names two
     declarations. *)
-let cbl77_render_candidates cands =
+let cbl77_render_candidates ?(all : cbl77_decl list option) cands =
   (* Candidate lists never mix 88s with data names (each [cbl77_*_named]
-     filters one class), so one normalizer serves the whole render. *)
+     filters one class), so one normalizer serves the whole render.
+     E4: data suggestions are judged unique among ALL declarations of
+     the name ([all]), not just the narrowed matches ([cands]), so each
+     suggestion itself compiles. *)
+  let all_data =
+    match all with Some a -> a | None -> cands
+  in
   let norm s =
     if List.exists (fun d -> d.c77_cond) cands then s
     else String.uppercase_ascii s
@@ -677,9 +683,8 @@ let cbl77_render_candidates cands =
     let ancestors = d.c77_path in
     let n = List.length ancestors in
     let subs = subsequences ancestors in
-    (* A subsequence (outermost-first [(q,idx)]) uniquely names [d]
-       when no other candidate's ancestors contain its qualifiers
-       (nearest-first) in order. *)
+    (* E4: uniquely names [d] when no other declaration of the same
+       name (among ALL, not just [cands]) contains its qualifiers. *)
     let uniquely_names sub_out =
       let quals_near = List.rev (List.map fst sub_out) in
       not
@@ -689,7 +694,7 @@ let cbl77_render_candidates cands =
              && same_ident other.c77_spelling d.c77_spelling
              && Field_resolver.qualifiers_match ~ancestors:other.c77_path
                   quals_near)
-           cands)
+           all_data)
     in
     let uniq_subs = List.filter uniquely_names subs in
     match uniq_subs with
@@ -767,16 +772,19 @@ let cbl77_render_candidates cands =
 
 (** [N is ambiguous (N OF H, N OF G); qualify it] — the user-approved
     CBL-77 message shape. [ref_spelling] is the reference as authored
-    ([N] or [N OF G]); candidates render in declaration order. *)
-let cbl77_message ref_spelling cands =
+    ([N] or [N OF G]); candidates render in declaration order. [all]
+    is the full same-name declaration list for E4 (defaults to [cands]
+    for 88s and bare data where they coincide). *)
+let cbl77_message ?(all : cbl77_decl list option) ref_spelling cands =
   Printf.sprintf "%s is ambiguous (%s); qualify it" ref_spelling
-    (String.concat ", " (cbl77_render_candidates cands))
+    (String.concat ", " (cbl77_render_candidates ?all cands))
 
 (** Raise [Transform_error.AmbiguousName] at [loc] when [cands] holds
     more than one declaration; otherwise return unit. *)
-let refuse_ambiguous_at loc ref_spelling cands =
+let refuse_ambiguous_at ?(all : cbl77_decl list option) loc ref_spelling cands =
   if List.length cands > 1 then
-    Error.raise (Error.AmbiguousName (loc, cbl77_message ref_spelling cands))
+    Error.raise
+      (Error.AmbiguousName (loc, cbl77_message ?all ref_spelling cands))
 
 (** E3: candidates for a scoped REPLACING selector [field] scoped to
     source record [source] (ASSERT OUTPUT ... FROM [source] REPLACING
@@ -794,7 +802,8 @@ let cbl77_scoped_replace_cands decls source field =
     decls
 
 (** E3: refuse a scoped REPLACING selector only when its own source
-    record holds the name more than once. *)
+    record holds the name more than once. E4: suggestions judged among
+    ALL declarations of the name. *)
 let check_cbl77_replace_field ctx ?loc source field =
   if ctx.cbl57_active then
     let decls = ctx.cbl77_decls in
@@ -806,8 +815,9 @@ let check_cbl77_replace_field ctx ?loc source field =
           | Some l -> l
           | None -> dummy_loc)
     in
-    refuse_ambiguous_at at field
-      (cbl77_scoped_replace_cands decls source field)
+    let cands = cbl77_scoped_replace_cands decls source field in
+    let all = cbl77_data_named decls field in
+    refuse_ambiguous_at ~all at field cands
 
 (** ONE SEAM for CBL-62 reads (round-3 restructure, round-5 one
     derivation): the declaration a read actually resolves to.
@@ -1659,7 +1669,9 @@ let check_cbl77_qualified ctx ?loc op field records ref_spelling =
     let at = cbl77_loc_of_operand ctx ?loc op in
     let qualified = cbl77_qualified_multi decls field records in
     if List.length qualified > 1 then
-      refuse_ambiguous_at at ref_spelling qualified
+      (* E4: suggestions judged among ALL declarations of the name. *)
+      let all = cbl77_data_named decls field in
+      refuse_ambiguous_at ~all at ref_spelling qualified
     else if List.length qualified = 1 then ()
     else
       (* No declaration matches the qualifiers: the lowering falls back
