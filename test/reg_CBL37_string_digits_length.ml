@@ -229,6 +229,11 @@ let lower_lane37_rule ~needle source =
      with Cabol_cps.Transform_error.Error
             (Cabol_cps.Transform_error.StringRule (loc, code, message)) ->
        Some (loc, code, message)
+    | Cabol_cps.Transform_error.Error
+            (Cabol_cps.Transform_error.AmbiguousName (loc, message)) ->
+       (* Lane 39: a CBL-77 refusal carries (loc, bare body); the code
+          rides alongside like a StringRule triple. *)
+       Some (loc, "CBL-77", message)
     | Cabol_cps.Transform_error.Error err ->
         assert_failure
           (Printf.sprintf "%s: expected lane-37 refusal, got: %s" needle
@@ -258,8 +263,16 @@ let assert_lane37_refused ~needle ~keyword ~code ~message source =
       (expected_col + 1) code message
   in
   let actual_full =
-    Cabol_cps.Transform_error.to_string
-      (Cabol_cps.Transform_error.StringRule (loc, actual_code, actual_message))
+    match actual_code with
+    | "CBL-77" ->
+        (* Lane 39: CBL-77 renders through its own error arm (same
+           file:line:col 1-based shape as the StringRule arm). *)
+        Cabol_cps.Transform_error.to_string
+          (Cabol_cps.Transform_error.AmbiguousName (loc, actual_message))
+    | _ ->
+        Cabol_cps.Transform_error.to_string
+          (Cabol_cps.Transform_error.StringRule
+             (loc, actual_code, actual_message))
   in
   assert_equal ~msg:(needle ^ ": located refusal") expected_full actual_full
 
@@ -1164,25 +1177,34 @@ let test_unstring_picx_source _ =
    bare N binding is GRP2's ("A,B", last declaration shadows), never
    OUTER's integer. Base and HEAD both return "A,B" plus padding
    (byte-identical UPLC); the round-4 head exited 6 here. *)
+(* Lane 39 (user decision 2026-10-30): a mid-level qualifier (N OF
+   MID, MID nested under OUTER) and a multi-level one (N OF MID OF
+   OUTER) both read the bare name in the lowering, whose two
+   declarations make the reference ambiguous — CBL-77 with the bare
+   candidacy. The shadowed GRP2.N value the old expectation pinned
+   ("A,B") is no longer read. *)
 let test_r5_multi_qualified_shadowed _ =
   List.iter
     (fun op ->
-      check_value_both ~label:("r5-multi-" ^ op)
-        ~ws:
-          ("       01 OUTER.\n"
-         ^ "           05 MID.\n"
-         ^ "               10 N PIC 9(3) VALUE 42.\n"
-         ^ "       01 GRP2.\n"
-         ^ "           05 N PIC X(3) VALUE \"A,B\".\n"
-         ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
-        ~linkage:no_linkage
-        ~stmts:
+      let source =
+        prog ~id:"LANE37"
+          ~ws:
+            ("       01 OUTER.\n"
+           ^ "           05 MID.\n"
+           ^ "               10 N PIC 9(3) VALUE 42.\n"
+           ^ "       01 GRP2.\n"
+           ^ "           05 N PIC X(3) VALUE \"A,B\".\n"
+           ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+          ~linkage:no_linkage
           (Printf.sprintf
              {|           STRING %s DELIMITED BY SIZE INTO OUT END-STRING.
            GOBACK RETURNING OUT.
 |} op)
-        ~arg:unused_datum_arg
-        ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)")
+      in
+      assert_lane37_refused ~needle:("r5-multi-" ^ op) ~keyword:"N OF MID"
+        ~code:"CBL-77"
+        ~message:"N is ambiguous (N OF MID, N OF GRP2); qualify it"
+        source)
     [ "N OF MID"; "N OF MID OF OUTER" ]
 
 (* Round 5 B2 (reviewer probes B2-group-string/unstring/delimiter): N is a subordinate of a
@@ -2058,35 +2080,51 @@ let f2_ws =
   ^ "             10 N PIC X(3) VALUE \"A,B\".\n"
   ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n"
 
+(* Lane 39 (user decision 2026-10-30): N OF GRP matches two
+   declarations (N directly under GRP and N under MID), so the
+   qualified read is refused with CBL-77 instead of resolving to the
+   last-in-preorder MID.N. The F2 shadow resolution the old
+   expectation pinned no longer applies to an ambiguous name. *)
 let test_f2_shadow_string _ =
-  check_value_both ~label:"f2-shadow-string"
-    ~ws:f2_ws ~linkage:no_linkage
-    ~stmts:
+  let source =
+    prog ~id:"LANE37" ~ws:f2_ws ~linkage:no_linkage
       {|           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.
            GOBACK RETURNING OUT.
 |}
-    ~arg:unused_datum_arg
-    ~expect:"(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+  in
+  assert_lane37_refused ~needle:"f2-shadow-string" ~keyword:"N OF GRP"
+    ~code:"CBL-77"
+    ~message:"N OF GRP is ambiguous (N OF GRP, N OF MID); qualify it"
+    source
 
+(* Lane 39: same qualified-still-ambiguous refusal at the UNSTRING
+   source position. *)
 let test_f2_shadow_unstring _ =
-  check_value_both ~label:"f2-shadow-unstring"
-    ~ws:f2_ws ~linkage:no_linkage
-    ~stmts:
+  let source =
+    prog ~id:"LANE37" ~ws:f2_ws ~linkage:no_linkage
       {|           UNSTRING N OF GRP DELIMITED BY "," INTO OUT
            END-UNSTRING.
            GOBACK RETURNING OUT.
 |}
-    ~arg:unused_datum_arg ~expect:"(con bytestring #41)"
+  in
+  assert_lane37_refused ~needle:"f2-shadow-unstring" ~keyword:"N OF GRP"
+    ~code:"CBL-77"
+    ~message:"N OF GRP is ambiguous (N OF GRP, N OF MID); qualify it"
+    source
 
+(* Lane 39: same qualified-still-ambiguous refusal at the STRING
+   delimiter position. *)
 let test_f2_shadow_delimiter _ =
-  check_value_both ~label:"f2-shadow-delimiter"
-    ~ws:f2_ws ~linkage:no_linkage
-    ~stmts:
+  let source =
+    prog ~id:"LANE37" ~ws:f2_ws ~linkage:no_linkage
       {|           STRING "XA,BY" DELIMITED BY N OF GRP INTO OUT END-STRING.
            GOBACK RETURNING OUT.
 |}
-    ~arg:unused_datum_arg
-    ~expect:"(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+  in
+  assert_lane37_refused ~needle:"f2-shadow-delimiter" ~keyword:"N OF GRP"
+    ~code:"CBL-77"
+    ~message:"N OF GRP is ambiguous (N OF GRP, N OF MID); qualify it"
+    source
 
 (* Round 6 F3 (reviewer probes F3-loop-string/length, controller
    decision 4): a PERFORM VARYING/UNTIL accumulator carries the
@@ -2317,21 +2355,30 @@ let test_pp_tainted_compute_string _ =
    VALUE 7); the lane-37 classifier classifies exactly that term's
    storage, so STRING digits apply to it when proven. HEAD ACCEPTs
    with "007" where base faults "Expected bytestring constant". *)
+(* Round 9 interplay (a), controller decision 3 — lane 39 re-pin
+   (user decision 2026-10-30): a multiply-bound PIC 9 name is refused
+   with CBL-77 instead of keeping the base term. The lane-29
+   exemption the old expectation pinned ("H's N, digits 007") is
+   superseded for data-name references; the qualified form reads
+   exactly one declaration. *)
 let test_interplay_multiply_pic9_string _ =
-  check_value_both ~label:"interplay-multiply-pic9"
-    ~ws:
-      ("       01 G.\n"
-      ^ "       05 N PIC 9(3) VALUE 42.\n"
-      ^ "       01 H.\n"
-      ^ "       05 N PIC 9(3) VALUE 7.\n"
-      ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
-    ~linkage:no_linkage
-    ~stmts:
+  let source =
+    prog ~id:"LANE37"
+      ~ws:
+        ("       01 G.\n"
+        ^ "       05 N PIC 9(3) VALUE 42.\n"
+        ^ "       01 H.\n"
+        ^ "       05 N PIC 9(3) VALUE 7.\n"
+        ^ "       01 OUT PIC X(24) VALUE \"------------------------\".\n")
+      ~linkage:no_linkage
       {|           STRING N DELIMITED BY SIZE INTO OUT END-STRING.
            GOBACK RETURNING OUT.
 |}
-    ~arg:unused_datum_arg
-    ~expect:"(con bytestring #3030372d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)"
+  in
+  assert_lane37_refused ~needle:"interplay-multiply-pic9"
+    ~keyword:"N DELIMITED" ~code:"CBL-77"
+    ~message:"N is ambiguous (N OF G, N OF H); qualify it"
+    source
 
 (* Round 9 interplay (c), controller decision 3: LENGTH OF a
    single-binding numeric table counts the list (3), unchanged — the

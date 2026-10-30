@@ -7172,11 +7172,12 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
     Transform_perf.assign_field_positions entries
   in
 
-  (* PIC width vs VALUE length sanity check (#151 / #158). *)
-  check_pic_value_mismatch data_div.node.working_storage;
-  List.iter (fun (_, _, entries) -> check_pic_value_mismatch entries)
-    data_div.node.linkage_records;
-
+  (* Lane 39: the PIC width vs VALUE length sanity check (#151 /
+     #158) runs in [transform_program_unlocked], after the CBL-77
+     reference pre-pass and the CBL-61/CBL-76 declaration checks (so a
+     numeric item with a non-numeric VALUE still reports CBL-76 at the
+     literal, and an ambiguous reference still reports CBL-77) but
+     before any procedure lowering. See the call site below. *)
   let collect_condition_names entries =
     Utils.ConditionNames.collect_from_entries "" [] entries
   in
@@ -9219,6 +9220,15 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      — nothing the lowering computes. *)
   Transform_expr.check_ws_linkage_clashes ~cbl57_active prog.data;
   Transform_expr.check_cbl76_numeric_values ~cbl57_active prog.data;
+  (* Lane 39: PIC width vs VALUE length sanity check (#151 / #158),
+     moved out of [transform_data_division] (which must run before the
+     reference pre-pass above to build its context). It still runs
+     before any procedure lowering — after CBL-77, CBL-61 and CBL-76 —
+     so declaration diagnostics keep their decided precedence. *)
+  check_pic_value_mismatch prog.data.node.working_storage;
+  List.iter
+    (fun (_, _, entries) -> check_pic_value_mismatch entries)
+    prog.data.node.linkage_records;
 
   (* Lane 37 round 7 (controller decision 1): the write-path
      greatest fixpoint — one flow-insensitive walk over every
