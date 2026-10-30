@@ -8194,16 +8194,20 @@ and transform_operand ?(whole = None) ?loc ctx op =
               (kind_of_linkage_result ctx field result));
           field_access_from_result ctx result
       | D_ws_qual chain ->
-          (* E1: the chain the C1 rule resolves. REDEFINES aliases and
-             group-REDEFINES leaves read through their base extraction
-             (like [R_redefines]), never the alias's own TLet — this
+          (* E1: the chain the C1 rule resolves. For multiply-declared
+             names, REDEFINES aliases and group-REDEFINES leaves read
+             through their base extraction (like [R_redefines]) — this
              fixes the qualified group-REDEFINES leaf regression (BASE2
-             reads the extracted value, HEAD read 0). Otherwise the
+             reads the extracted value 1, HEAD read 0). Singly-declared
+             names keep BASE2's TLet binding byte-identically (D1), even
+             when the declaration is an alias/group-leaf. Otherwise the
              read binds the per-declaration storage
              ([ws_binding_of_chain]). *)
           let alias_term () =
             match List.rev chain with
-            | last :: _ when desc_is_redefines_alias ctx last -> (
+            | last :: _
+              when ws_name_is_multi ctx last.name
+                   && desc_is_redefines_alias ctx last -> (
                 match List.assoc_opt last.name ctx.redefines with
                 | None -> None
                 | Some (_base_field, info) ->
@@ -8276,12 +8280,15 @@ and transform_operand ?(whole = None) ?loc ctx op =
           qualification_unresolved what
       | D_ws_qual chain ->
           (* E1 multi-qualified WS read (e.g. [N OF A OF G]): the unique
-             declaration whose ancestors contain the qualifiers. Aliases
-             read through their base extraction; otherwise binds the
-             per-declaration storage ([ws_binding_of_chain]). *)
+             declaration whose ancestors contain the qualifiers. For
+             multiply-declared names, aliases read through their base
+             extraction; singly-declared names keep BASE2's TLet (D1).
+             Otherwise binds the per-declaration storage. *)
           let alias_term () =
             match List.rev chain with
-            | last :: _ when desc_is_redefines_alias ctx last -> (
+            | last :: _
+              when ws_name_is_multi ctx last.name
+                   && desc_is_redefines_alias ctx last -> (
                 match List.assoc_opt last.name ctx.redefines with
                 | None -> None
                 | Some (_base_field, info) ->
