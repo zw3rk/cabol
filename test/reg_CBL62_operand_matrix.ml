@@ -803,8 +803,8 @@ let shape_ambiguous =
     read = "X";
     sub = "X(2)";
     write = "X";
-    exp_read = RShape ("CBL-77", "X is ambiguous (X OF G, X OF T); qualify it");
-    exp_write = RShape ("CBL-77", "X is ambiguous (X OF G, X OF T); qualify it");
+    exp_read = RShape ("CBL-77", "X is declared twice in record G (X OF G, X OF T); rename one");
+    exp_write = RShape ("CBL-77", "X is declared twice in record G (X OF G, X OF T); rename one");
     slot_value = 7;
     eval_ok = true;
     eval_ok_bare = true;
@@ -826,8 +826,8 @@ let shape_redefines =
     read = "X";
     sub = "X(2)";
     write = "X";
-    exp_read = RShape ("CBL-77", "X is ambiguous (X, X OF G); qualify it");
-    exp_write = RShape ("CBL-77", "X is ambiguous (X, X OF G); qualify it");
+    exp_read = RShape ("CBL-77", "X is also declared as a REDEFINES item (X); rename one");
+    exp_write = RShape ("CBL-77", "X is also declared as a REDEFINES item (X); rename one");
     slot_value = 8;
     eval_ok = true;
     eval_ok_bare = true;
@@ -875,8 +875,8 @@ let shape_redefines_group =
     read = "X";
     sub = "X(2)";
     write = "X";
-    exp_read = RShape ("CBL-77", "X is ambiguous (X OF REC, X OF G); qualify it");
-    exp_write = RShape ("CBL-77", "X is ambiguous (X OF REC, X OF G); qualify it");
+    exp_read = RShape ("CBL-77", "X is also declared as a group-REDEFINES item (X OF REC); rename one");
+    exp_write = RShape ("CBL-77", "X is also declared as a group-REDEFINES item (X OF REC); rename one");
     slot_value = 8;
     eval_ok = true;
     eval_ok_bare = true;
@@ -2837,6 +2837,17 @@ let is_ident_char c =
    on the right and a space, paren or comma on the left (FUNCTION
    arguments follow `(`, csv items follow `,`); returns (line_offset,
    col_0based). *)
+(* User decision 2026-10-30b: G1 refuses duplicate-WS shapes at
+   the second declaration. The three duplicate shapes open the
+   file's WORKING-STORAGE at line 9 with 0-based name column 3, so
+   the refusal span is fixed per shape: (1-based line, 0-based
+   column). *)
+let dup_decl_span = function
+  | "ambiguous" -> Some (12, 3)
+  | "redefines" -> Some (12, 3)
+  | "redefines-group" -> Some (13, 3)
+  | _ -> None
+
 let find_slot body_lines slot_text =
   let nn = String.length slot_text in
   let left_ok line idx =
@@ -3177,10 +3188,16 @@ let test_a t sh _ =
   | R57 ->
       let off, col = find_slot body slot in
       check_cbl57 ~label ~field:slot ~line:(body_start + off) ~col source
-  | RShape (code, message) ->
-      let off, col = find_slot body slot in
-      check_cbl_shape ~label ~code ~message ~line:(body_start + off)
-        ~col source
+  | RShape (code, message) -> (
+      match dup_decl_span sh.sname with
+      | Some (line, col) ->
+          (* User decision 2026-10-30b: G1 refuses at the
+             declaration, not at the reference slot. *)
+          check_cbl_shape ~label ~code ~message ~line ~col source
+      | None ->
+          let off, col = find_slot body slot in
+          check_cbl_shape ~label ~code ~message ~line:(body_start + off)
+            ~col source)
   | Compiles -> (
       match try_compile_uplc ~label ~source with
       | Error msg -> assert_failure (label ^ ": expected compile, got " ^ msg)
@@ -3273,9 +3290,16 @@ let test_b t sh _ =
         | RShape (c, m) -> (c, m)
         | _ -> assert_failure (label ^ ": dup shape lost its CBL-77 pin")
       in
-      let off, col = find_slot body sh.sub in
-      check_cbl_shape ~label ~code ~message ~line:(body_start + off)
-        ~col source)
+      (* User decision 2026-10-30b: G1 refuses at the declaration,
+         not at the subscripted slot. *)
+      let line, col =
+        match dup_decl_span sh.sname with
+        | Some lc -> lc
+        | None ->
+            let off, col = find_slot body sh.sub in
+            (body_start + off, col)
+      in
+      check_cbl_shape ~label ~code ~message ~line ~col source)
   | SubOperand when string_b_decided t sh <> None -> (
       (* Round 9: lane-37 refuses the subscripted numeric operand
          (CBL-70/72 after CBL-62-first) where base compiled+faulted. *)
@@ -4063,16 +4087,20 @@ let whole_tests =
 let dup_whole_pin wid =
   match wid with
   | "eq-ambiguous" | "list-ambiguous" | "serialise-ambiguous" ->
+      (* User decision 2026-10-30b: G1(a) refuses at the second
+         declaration (was: bare-X reference refusal). *)
       Some
-        ( "[CBL-77] X is ambiguous (X OF G, X OF T); qualify it",
+        ( "[CBL-77] X is declared twice in record G (X OF G, X OF T); rename one",
           [ "01 G.";
             "05 X PIC 9 VALUE 8.";
             "05 T OCCURS 3 TIMES.";
             "10 Y PIC 9 VALUE 7.";
             "01 N PIC 9 VALUE 0." ] )
   | "eq-redefines" | "list-redefines" | "serialise-redefines" ->
+      (* User decision 2026-10-30b: G1(b) refuses at the second
+         declaration (was: bare-X reference refusal). *)
       Some
-        ( "[CBL-77] X is ambiguous (X, X OF G); qualify it",
+        ( "[CBL-77] X is also declared as a REDEFINES item (X); rename one",
           [ "01 BASE-N PIC 9 VALUE 8.";
             "01 X REDEFINES BASE-N PIC 9.";
             "01 G OCCURS 3 TIMES.";
@@ -4112,7 +4140,10 @@ let test_whole w _ =
       let base_rc, _base_out = cli_compile_o1 base_exe source in
       assert_equal ~msg:(label ^ " base compiles") 0 base_rc;
       (* Qualified twin (rename for ambiguous shapes): the
-         whole-table FUNCTION keeps ACCEPTing. *)
+         whole-table FUNCTION keeps ACCEPTing. The redefines shapes
+         have no compiling twin (user decision 2026-10-30b): the twin
+         carries the same alias declaration, so G1(b) refuses it at
+         the declaration. *)
       let twin_ws = twin_ws_head @ twin_whole_tail w.wid in
       let twin_body = twin_whole_body w.wid in
       let twin_source, _ =
@@ -4125,11 +4156,18 @@ let test_whole w _ =
       assert_equal ~msg:(label ^ " twin base compiles") 0 twin_base_rc;
       let twin_base_eval, _ = eval_uplc twin_base_out w.arg in
       let twin_rc, twin_out = cli_compile_o1 new_exe twin_source in
-      assert_equal ~msg:(label ^ " twin compiles") 0 twin_rc;
-      check_accept ~label:(label ^ "-q") ~uplc:twin_out ~arg:w.arg;
-      let twin_eval, _ = eval_uplc twin_out w.arg in
-      assert_equal ~msg:(label ^ " twin eval parity") twin_base_eval
-        twin_eval
+      (match w.wid with
+      | "eq-redefines" | "list-redefines" | "serialise-redefines" ->
+          assert_bool (label ^ " twin new refuses") (twin_rc <> 0);
+          assert_bool (label ^ " twin new CBL-77")
+            (str_contains twin_out
+               "[CBL-77] X is also declared as a REDEFINES item (X); rename one")
+      | _ ->
+          assert_equal ~msg:(label ^ " twin compiles") 0 twin_rc;
+          check_accept ~label:(label ^ "-q") ~uplc:twin_out ~arg:w.arg;
+          let twin_eval, _ = eval_uplc twin_out w.arg in
+          assert_equal ~msg:(label ^ " twin eval parity") twin_base_eval
+            twin_eval)
   | None ->
       let new_rc, new_out = cli_compile_o1 new_exe source in
       assert_equal ~msg:(label ^ " new compiles") 0 new_rc;
@@ -4248,7 +4286,7 @@ let test_amb_fp _ =
   assert_bool "amb-fp new refuses" (new_rc <> 0);
   assert_bool "amb-fp new CBL-77"
     (str_contains new_out
-       "[CBL-77] X OF G is ambiguous (X OF G, X OF T); qualify it");
+       "[CBL-77] X is declared twice in record G (X OF G, X OF T); rename one");
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"amb-fp base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
@@ -4560,7 +4598,7 @@ let test_r6_flat_alias_move_source _ =
   assert_bool "r6 flataliassrc new refuses" (new_rc <> 0);
   assert_bool "r6 flataliassrc new CBL-77"
     (str_contains new_out
-       "[CBL-77] X is ambiguous (X OF REC, X); qualify it");
+       "[CBL-77] X is also declared as a group-REDEFINES item (X OF REC); rename one");
   (* Rename twin (table X to Y): the alias MOVE reads 8 — compiles
      and ACCEPTs exactly as base did. *)
   let qsource, _ =
@@ -4605,7 +4643,7 @@ let test_r6_flat_alias_move_dest _ =
   assert_bool "r6 flatliasdst new refuses" (new_rc <> 0);
   assert_bool "r6 flatliasdst new CBL-77"
     (str_contains new_out
-       "[CBL-77] X is ambiguous (X OF REC, X); qualify it");
+       "[CBL-77] X is also declared as a group-REDEFINES item (X OF REC); rename one");
   (* Rename twin (table X to Y): the alias write/read round-trips 9
      — compiles and ACCEPTs exactly as base did. *)
   let qsource, _ =
@@ -4794,7 +4832,7 @@ let test_r10_duplicate_in_loop _ =
   assert_bool "r10 duploop new refuses" (new_rc <> 0);
   assert_bool "r10 duploop new CBL-77"
     (str_contains new_out
-       "[CBL-77] X is ambiguous (X OF REC, X); qualify it");
+       "[CBL-77] X is also declared as a group-REDEFINES item (X OF REC); rename one");
   (* Rename twin (table X to Y): the alias loop write/read compiles
      on both but faults at run time on both (the alias write/read
      round-trip faults, as the twin probes showed) — base-identical,
@@ -5395,7 +5433,7 @@ let test_amb_qual_exempt _ =
   assert_bool "ambqual new refuses" (new_rc <> 0);
   assert_bool "ambqual new CBL-77"
     (str_contains new_out
-       "[CBL-77] X OF G is ambiguous (X OF G, X OF T); qualify it")
+       "[CBL-77] X is declared twice in record G (X OF G, X OF T); rename one")
   (* No compiling twin with this WS: G holds two X (scalar + nested),
      so every qualification is still ambiguous by construction. The
      escape is renaming; qualified-single reads stay covered by the
@@ -5676,16 +5714,14 @@ let test_r4_group_redefines _ =
   assert_bool "r4 groupredef new refuses" (new_rc <> 0);
   assert_bool "r4 groupredef new CBL-77"
     (str_contains new_out
-       "[CBL-77] X is ambiguous (X OF REC, X OF G); qualify it");
+       "[CBL-77] X is also declared as a group-REDEFINES item (X OF REC); rename one");
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 groupredef base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r4 groupredef pluc rc" 0 base_eval;
-  (* Qualified twin: X OF REC compiles (no CBL-77 on a
-     qualified-single reference). Round-5 E1 closes the pre-existing
-     lowering gap: the group-leaf read extracts REC.X from its base
-     (BASE-N = 8), so HEAD ACCEPTs where the older compiler faults.
-     Pin the HEAD value (stronger than the old fault parity). *)
+  (* User decision 2026-10-30b: the twin program carries the same
+     declarations, so G1(b) refuses it at the declaration too (was:
+     qualified-single ACCEPT via round-5 E1 extraction). *)
   let qsource, _ =
     build ~id:"MX-R4-GROUPREDEF-Q" ~ws ~linkage:linkage_unused
       ~body:[ "IF X OF REC IS EQUAL TO 8 ACCEPT ELSE REJECT END-IF." ]
@@ -5693,9 +5729,10 @@ let test_r4_group_redefines _ =
   let q_base_rc, _ = cli_compile_o1 base_exe qsource in
   assert_equal ~msg:"r4 groupredef twin base compiles" 0 q_base_rc;
   let q_rc, q_out = cli_compile_o1 new_exe qsource in
-  assert_equal ~msg:"r4 groupredef qualified compiles" 0 q_rc;
-  let q_eval, _ = eval_uplc q_out unused_datum_arg in
-  assert_equal ~msg:"r4 groupredef twin HEAD ACCEPTs" 0 q_eval
+  assert_bool "r4 groupredef twin new refuses" (q_rc <> 0);
+  assert_bool "r4 groupredef twin new CBL-77"
+    (str_contains q_out
+       "[CBL-77] X is also declared as a group-REDEFINES item (X OF REC); rename one")
 
 (* R4 finding 1b (lane 39): the REDEFINES alias X shares its name
    with the G.X table field, so the bare loop write and read are
@@ -5725,7 +5762,7 @@ let test_r4_redefines_loop _ =
   assert_bool "r4 redloop new refuses" (new_rc <> 0);
   assert_bool "r4 redloop new CBL-77"
     (str_contains new_out
-       "[CBL-77] X is ambiguous (X, X OF G); qualify it");
+       "[CBL-77] X is also declared as a REDEFINES item (X); rename one");
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 redloop base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
@@ -6402,7 +6439,7 @@ let test_redefines_sub_parity _ =
   assert_bool "redefines-sub new refuses" (new_rc <> 0);
   assert_bool "redefines-sub new CBL-77"
     (str_contains new_out
-       "[CBL-77] X is ambiguous (X, X OF G); qualify it");
+       "[CBL-77] X is also declared as a REDEFINES item (X); rename one");
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"redefines-sub base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
@@ -6941,7 +6978,7 @@ let inv_cells =
       idatum = default_datum;
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
-      ihead = Ref "[CBL-77] X OF G is ambiguous";
+      ihead = Ref "[CBL-77] X is declared twice in record G";
       izero = false;
       ibytes = false;
       ibase = true;
@@ -7632,7 +7669,7 @@ let inv_cells_r12 = [
        {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -7661,7 +7698,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -7690,7 +7727,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -7719,7 +7756,7 @@ let inv_cells_r12 = [
        {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -7748,7 +7785,7 @@ let inv_cells_r12 = [
        {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -7776,7 +7813,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] FX is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -7814,7 +7851,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_constr;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -7843,7 +7880,7 @@ let inv_cells_r12 = [
        {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -7872,7 +7909,7 @@ let inv_cells_r12 = [
        {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -7901,7 +7938,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] FX is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -7930,7 +7967,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] FX is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -7959,7 +7996,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] FX is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -7990,7 +8027,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -8025,7 +8062,7 @@ let inv_cells_r12 = [
       ];
       ibody = [];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
@@ -9343,7 +9380,7 @@ let inv_cells_r12 = [
        {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -9371,7 +9408,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -9399,7 +9436,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -9427,7 +9464,7 @@ let inv_cells_r12 = [
        {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -9455,7 +9492,7 @@ let inv_cells_r12 = [
        {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -9482,7 +9519,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] FX is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -9519,7 +9556,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_constr;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -9547,7 +9584,7 @@ let inv_cells_r12 = [
        {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -9575,7 +9612,7 @@ let inv_cells_r12 = [
        {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -9603,7 +9640,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] FX is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -9631,7 +9668,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] FX is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -9659,7 +9696,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] FX is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -9689,7 +9726,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -9723,7 +9760,7 @@ let inv_cells_r12 = [
       ];
       ibody = [];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
@@ -11078,7 +11115,7 @@ let inv_cells_r12 = [
        {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -11115,7 +11152,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -11152,7 +11189,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
@@ -11189,7 +11226,7 @@ let inv_cells_r12 = [
        {|IF N = 3 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -11226,7 +11263,7 @@ let inv_cells_r12 = [
        {|IF N = 8 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -11262,7 +11299,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] FX is ambiguous";
+      ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -11308,7 +11345,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQ-DATA(D, EXPECTED) ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = r12_datum_constr;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -11345,7 +11382,7 @@ let inv_cells_r12 = [
        {|IF N = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -11382,7 +11419,7 @@ let inv_cells_r12 = [
        {|IF F9(1) = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -11419,7 +11456,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION EQUALS-BYTES(FX(1), "AB") ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] FX is ambiguous";
+      ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -11456,7 +11493,7 @@ let inv_cells_r12 = [
        {|IF FUNCTION LENGTH-BYTES(B) > 0 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] FX is ambiguous";
+      ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -11493,7 +11530,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] FX is ambiguous";
+      ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
       ipin_o1 = (1, -1);
       ipin_dflt = (1, -1);
       izero = false;
@@ -11532,7 +11569,7 @@ let inv_cells_r12 = [
        {|ACCEPT.|}
      ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -11575,7 +11612,7 @@ let inv_cells_r12 = [
       ];
       ibody = [];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] F9 is ambiguous";
+      ihead = Ref "[CBL-77] F9 is also declared as a REDEFINES item (F9 OF G)";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
@@ -17385,7 +17422,7 @@ let inv_cells_r12 = [
         {|IF S9T = 7 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
-      ihead = Ref "[CBL-62] S9T is a table field (S9T OCCURS 3)";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -17413,7 +17450,7 @@ let inv_cells_r12 = [
         {|IF S9B = "AB" ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
-      ihead = Ref "[CBL-62] S9B is a table field (S9B OCCURS 3)";
+      ihead = Ref "[CBL-77] F9 is declared twice in record F9";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
@@ -17659,7 +17696,7 @@ let inv_cells_r12 = [
         {|IF X = 7 ACCEPT ELSE REJECT END-IF.|}
       ];
       idatum = default_datum;
-      ihead = Ref "[CBL-77] X is ambiguous";
+      ihead = Ref "[CBL-77] X is also declared as a REDEFINES item (X OF G)";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
