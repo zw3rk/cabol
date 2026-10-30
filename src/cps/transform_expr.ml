@@ -4035,12 +4035,7 @@ let lane37_key_of_decl ctx op decl =
         | None -> None)
   in
   match decl with
-  | D_bare (R_ws chain) -> chain_key None chain
-  | D_ws_qual chain -> (
-      match (nearest_occurs_desc chain, ws_chain_last chain, chain) with
-      | Some t, _, _ -> Some (lane37_key_of_desc ctx None t)
-      | None, Some last, top :: _ -> Some (ws_key (Some top.name) last)
-      | _ -> None)
+  | D_bare (R_ws chain) | D_ws_qual chain -> chain_key None chain
   | D_bare (R_redefines info) ->
       Some (lane37_alias_key ctx info.Redefines_types.base_field)
   | D_bare (R_override _) -> (
@@ -5973,12 +5968,13 @@ let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
           if lane37_exempt_occurs_read ctx op decl then `Unknown
           else chain_kind None chain
       | D_ws_qual chain ->
-          (* F1: lane 29's exemption case answers Unknown. *)
+          (* F1: lane 29's exemption case answers Unknown. The proof
+             key is the bare-style (immediate-parent) key, exactly as
+             for D_bare R_ws — the write-side fixpoint records proofs
+             under that key, so a qualified read of the same
+             declaration looks up the same key at any depth. *)
           if lane37_exempt_occurs_read ctx op decl then `Unknown
-          else (
-          match chain with
-          | top :: _ -> chain_kind (Some top.name) chain
-          | [] -> `Unknown)
+          else chain_kind None chain
       | D_bare (R_redefines info) -> (
           (* J1: the hook judges the lowering's own alias record
              ([lowered_alias_synth_desc]), never a name scan — the
