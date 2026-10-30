@@ -2738,13 +2738,13 @@ let check_plain_write_target ctx ~target name =
     writes the 88 condition's parent flag (resolved through the same
     WS-first [condition_values] merge the lowering uses, which the
     caller passes as [parent]); refuse with the SET message form when
-    that parent classifies as LINKAGE storage. *)
+    that parent classifies as LINKAGE storage. Generated parent writes
+    are never CBL-77 sites (C2: CBL-77 judges SOURCE references only);
+    the 88 name itself was already checked by the pre-pass/seam. *)
 let check_set_parent_write ctx ~target cond parent =
-  (* CBL-77 (decision A4): an ambiguous SET parent is refused here —
-     before the CBL-57 write check below on the same reference. *)
-  check_cbl77_bare ctx
-    ~loc:(write_operand_loc ctx ~target)
-    parent;
+  (* C2: no [check_cbl77_bare] for the generated parent read — a homonym
+     parent (e.g. N under G and H) must not refuse when the 88 itself
+     (e.g. SECOND-READY) is unique. *)
   let refuse base =
     Error.raise
       (Error.LinkageWrite
@@ -9851,13 +9851,42 @@ and transform_condition_body ~position ctx cond =
       TApp (mk_value (VBuiltin "hasCondition"),
         [field_term; mk_value (VString cond_name)])
 
+(** Find the WORKING-STORAGE parent chain owning the 88 condition
+    [cond_name] (exact, case-sensitive, like the lowering's own scan):
+    the DataDescription whose subordinates include that 88. Pre-order
+    first hit; for a unique 88 (the only case reaching here, since an
+    ambiguous 88 refuses above) it is the 88's OWN parent by identity,
+    never a bare-name lookup (C2). [None] when no WS parent contains it
+    (LINKAGE/undeclared — the caller falls back). *)
+and find_ws_88_parent_chain ctx cond_name =
+      let rec scan ancestors_descs entries =
+        List.find_map
+          (fun entry ->
+            match entry.node with
+            | DataDescription desc ->
+                let here =
+                  List.exists
+                    (fun sub ->
+                      match sub.node with
+                      | ConditionName cn -> cn.cn_name = cond_name
+                      | DataDescription _ -> false)
+                    desc.subordinates
+                in
+                if here then Some (ancestors_descs @ [ desc ])
+                else scan (ancestors_descs @ [ desc ]) desc.subordinates
+            | ConditionName _ -> None)
+          entries
+      in
+      scan [] ctx.working_storage_entries
+
 (** Historical 88-level condition-name lowering for [CondIdentifier],
     moved verbatim out of the [CondIdentifier] arm when the
     IS [NOT] OMITTED presence probe (CBL-33 boundary (a)) took over
     the [cond_name = "OMITTED"] spelling with a non-empty target. *)
 and transform_condition_identifier ctx ?loc cond_name var_name =
       (* CBL-77 (decision A4): an ambiguous 88 name is refused here —
-         before the parent read and the CBL-62/CBL-67 checks below. *)
+         before the parent read and the CBL-62/CBL-67 checks below.
+         Generated parent reads below never trigger CBL-77 (C2). *)
       check_cbl77_cond ctx ?loc cond_name var_name;
       (* CBL-62: an 88-level condition name defined under a table field
          reads one element of that field without a subscript — decided
@@ -9867,17 +9896,79 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
         refuse_returned_kind ctx ?loc var kind;
         term
       in
+      (* C2: read the 88's OWN WS parent by identity (its top binding),
+         never a bare-name lookup that would trigger CBL-77 for homonym
+         parents or read the last one. Pattern-bound and override-held
+         parents still observe their shadow/accumulator (A2 + loop
+         contract), via a skipped bare read. *)
+      let checked_term_own_parent () =
+        match find_ws_88_parent_chain ctx cond_name with
+        | None -> (
+            (* No WS parent contains it (LINKAGE/undeclared): keep the
+               historical merge lookup (LINKAGE 88s and undeclared keep
+               their diagnostics; LINKAGE homonym parents are a gap —
+               the bare read keeps its CBL-77, never silently wrong). *)
+            try
+              let var, _ =
+                List.find
+                  (fun (_v, conds) ->
+                    List.exists (fun (c, _) -> c = cond_name) conds)
+                  ctx.condition_values
+              in
+              checked_term var
+            with Not_found ->
+              Error.raise (UndefinedCondition ("<unknown>", cond_name)))
+        | Some chain -> (
+            match (List.hd chain, List.rev chain) with
+            | top, last :: _ -> (
+                let parent_spelling = last.name in
+                if pattern_reads_scalar_shadow ctx parent_spelling then
+                  let term, kind =
+                    transform_identifier ~skip_cbl77:true ctx parent_spelling
+                  in
+                  refuse_returned_kind ctx ?loc parent_spelling kind;
+                  term
+                else
+                  match override_holding_of ctx parent_spelling with
+                  | H_ws_item holding
+                    when List.length holding = List.length chain
+                         && List.for_all2
+                              (fun (a : data_description) (b : data_description) ->
+                                same_ident a.name b.name)
+                              holding chain ->
+                      let term, kind =
+                        transform_identifier ~skip_cbl77:true ctx
+                          parent_spelling
+                      in
+                      refuse_returned_kind ctx ?loc parent_spelling kind;
+                      term
+                  | _ ->
+                      let term =
+                        mk_var
+                          (Transform_perf.qualified_field_name top.name
+                             last.name)
+                      in
+                      let kind =
+                        if is_cbl62_exempt ctx parent_spelling then K_unknown
+                        else kind_of_mark (classify_chain chain)
+                      in
+                      refuse_returned_kind ctx ?loc parent_spelling kind;
+                      term)
+            | _ -> (
+                try
+                  let var, _ =
+                    List.find
+                      (fun (_v, conds) ->
+                        List.exists (fun (c, _) -> c = cond_name) conds)
+                      ctx.condition_values
+                  in
+                  checked_term var
+                with Not_found ->
+                  Error.raise (UndefinedCondition ("<unknown>", cond_name))))
+      in
       let resolved_var_term =
-        if var_name = "" then
-          (try
-             let var, _ = List.find (fun (_v, conds) ->
-               List.exists (fun (c, _) -> c = cond_name) conds
-             ) ctx.condition_values in
-             checked_term var
-           with Not_found ->
-             Error.raise (UndefinedCondition ("<unknown>", cond_name)))
-        else
-          checked_term var_name
+        if var_name = "" then checked_term_own_parent ()
+        else checked_term var_name
       in
       let var_for_conditions =
         if var_name = "" then

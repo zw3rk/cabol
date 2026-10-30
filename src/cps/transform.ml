@@ -4377,13 +4377,12 @@ and transform_set_stmt ctx = function
       in
       match find_condition ctx.condition_values with
       | Some (var_name, true_val) ->
-          (* CBL-57: an 88 writes its parent flag — resolve the parent
-             through the same WS-first condition_values merge the
-             lowering uses (the [find_condition] above), and refuse
-             with the SET form when it is LINKAGE storage. CBL-62
-             second: an 88 under a table field writes one element of
-             that field without a subscript (located at the SET
-             operand, the offending reference). *)
+          (* CBL-57: an 88 writes its parent flag. CBL-62 second: an 88
+             under a table field writes one element without a subscript.
+             C2: the write targets the 88 OWN WS parent by identity via
+             its top binding, never a bare lookup that would trigger
+             CBL-77 for homonym parents or write the last one. When no
+             WS parent contains it, keep the historical bare write. *)
           Transform_expr.check_set_parent_write ctx ~target:0 id var_name;
           Transform_expr.refuse_returned_kind ctx
             ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
@@ -4400,7 +4399,34 @@ and transform_set_stmt ctx = function
                 mk_value (VInt 0)
               with Failure _ -> mk_value (VByteString (Bytes.of_string ""))
           in
-          TLet (var_name, value_term, mk_value VUnit)
+          let rec find_parent_chain ancestors entries =
+            List.find_map
+              (fun (entry : data_entry node) ->
+                match entry.node with
+                | DataDescription desc ->
+                    let chain_here = ancestors @ [ desc ] in
+                    if
+                      List.exists
+                        (fun sub ->
+                          match sub.node with
+                          | ConditionName cn -> cn.cn_name = id
+                          | DataDescription _ -> false)
+                        desc.subordinates
+                    then Some chain_here
+                    else find_parent_chain chain_here desc.subordinates
+                | ConditionName _ -> None)
+              entries
+          in
+          let write_name =
+            match find_parent_chain [] ctx.working_storage_entries with
+            | None -> var_name
+            | Some chain -> (
+                match (chain, List.rev chain) with
+                | top :: _, last :: _ ->
+                    Transform_perf.qualified_field_name top.name last.name
+                | _ -> var_name)
+          in
+          TLet (write_name, value_term, mk_value VUnit)
       | None ->
           let bool_term = if bool_val then mk_value (VBool true) else mk_value (VBool false) in
           TLet (id, bool_term, mk_value VUnit)
