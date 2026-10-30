@@ -653,8 +653,12 @@ let cbl77_qualified_multi decls field records =
     name itself) renders bare. When no qualification sets a candidate
     apart (the same qualification spelled twice), the full path renders
     and the section is appended so the message still names two
-    declarations. *)
-let cbl77_render_candidates ?(all : cbl77_decl list option) cands =
+    declarations. J2 (user decision 2026-10-31, A4 precedence): such
+    indistinguishable twins print ONCE with their count ([SIGNATORY OF
+    TX-INFO OF SCRIPT-CONTEXT (LINKAGE, declared 2 times)]), never as
+    two identical suggestions; singletons keep the bare section
+    annotation. *)
+let cbl77_base_renders ?(all : cbl77_decl list option) cands =
   (* Candidate lists never mix 88s with data names (each [cbl77_*_named]
      filters one class), so one normalizer serves the whole render.
      E4: data suggestions are judged unique among ALL declarations of
@@ -744,40 +748,100 @@ let cbl77_render_candidates ?(all : cbl77_decl list option) cands =
     in
     pick suffix_list key_list
   in
-  let rendered =
+  (* Each candidate's base render with its J2 qualifiability: a data
+     candidate is qualifiable when a qualification denotes exactly it
+     among ALL same-name declarations (E4); an 88 is qualifiable when
+     its shortest unique suffix names it alone among the candidates. *)
+  let rendered, qualifiable =
     if List.exists (fun d -> d.c77_cond) cands then
-      List.map2 render_one_old all_suffixes all_keys
+      let rs = List.map2 render_one_old all_suffixes all_keys in
+      let quals =
+        List.map
+          (fun r ->
+            List.length
+              (List.filter
+                 (fun r' -> String.equal (norm r') (norm r))
+                 rs)
+            = 1)
+          rs
+      in
+      (rs, quals)
     else
-      List.map
-        (fun d ->
-          match render_data_candidate d with
-          | Some r -> r
-          | None -> (
-              match List.rev (suffixes d) with
-              | last :: _ -> last
-              | [] -> d.c77_spelling))
-        cands
+      List.split
+        (List.map
+           (fun d ->
+             match render_data_candidate d with
+             | Some r -> (r, true)
+             | None -> (
+                 match List.rev (suffixes d) with
+                 | last :: _ -> (last, false)
+                 | [] -> (d.c77_spelling, false)))
+           cands)
+  in
+  (rendered, qualifiable)
+
+(** Render the candidate list for a message: base renders when they
+    already tell every candidate apart; otherwise the section-annotated
+    renders with J2 grouping (indistinguishable twins print once with
+    their count). Candidates keep declaration order. *)
+let cbl77_render_candidates ?(all : cbl77_decl list option) cands =
+  let rendered, _ = cbl77_base_renders ?all cands in
+  let norm_render r =
+    if List.exists (fun d -> d.c77_cond) cands then r
+    else String.uppercase_ascii r
   in
   let distinct =
     List.length
-      (List.sort_uniq String.compare (List.map norm rendered))
+      (List.sort_uniq String.compare (List.map norm_render rendered))
     = List.length rendered
   in
   if distinct then rendered
   else
-    List.map2
-      (fun d r ->
-        r ^ if d.c77_ws then " (WORKING-STORAGE)" else " (LINKAGE)")
-      cands rendered
+    let sections =
+      List.map
+        (fun d -> if d.c77_ws then "WORKING-STORAGE" else "LINKAGE")
+        cands
+    in
+    let grouped =
+      List.fold_left
+        (fun acc (r, s) ->
+          let key = norm_render r ^ "\x00" ^ s in
+          match
+            List.find_opt (fun (k, _, _, _) -> String.equal k key) acc
+          with
+          | Some _ ->
+              List.map
+                (fun (k, r0, s0, n) ->
+                  if String.equal k key then (k, r0, s0, n + 1)
+                  else (k, r0, s0, n))
+                acc
+          | None -> acc @ [ (key, r, s, 1) ])
+        [] (List.combine rendered sections)
+    in
+    List.map
+      (fun (_, r, s, n) ->
+        if n = 1 then r ^ " (" ^ s ^ ")"
+        else Printf.sprintf "%s (%s, declared %d times)" r s n)
+      grouped
+
+(** J2: true when at least one candidate has a qualification denoting
+    exactly it; otherwise no qualification can help. *)
+let cbl77_any_qualifiable ?(all : cbl77_decl list option) cands =
+  let _, qualifiable = cbl77_base_renders ?all cands in
+  List.exists (fun q -> q) qualifiable
 
 (** [N is ambiguous (N OF H, N OF G); qualify it] — the user-approved
     CBL-77 message shape. [ref_spelling] is the reference as authored
     ([N] or [N OF G]); candidates render in declaration order. [all]
     is the full same-name declaration list for E4 (defaults to [cands]
-    for 88s and bare data where they coincide). *)
+    for 88s and bare data where they coincide). J2: the advice is
+    "; qualify it" only when at least one candidate is qualifiable,
+    otherwise "; rename one". *)
 let cbl77_message ?(all : cbl77_decl list option) ref_spelling cands =
-  Printf.sprintf "%s is ambiguous (%s); qualify it" ref_spelling
+  Printf.sprintf "%s is ambiguous (%s)%s" ref_spelling
     (String.concat ", " (cbl77_render_candidates ?all cands))
+    (if cbl77_any_qualifiable ?all cands then "; qualify it"
+     else "; rename one")
 
 (** Raise [Transform_error.AmbiguousName] at [loc] when [cands] holds
     more than one declaration; otherwise return unit. *)
