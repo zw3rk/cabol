@@ -1124,6 +1124,7 @@ let base_expected : (string * base_outcome) list =
     ("c77-r3-88until-first", BCompiles);
     ("c77-r3-88until-second", BCompiles);
     ("c77-r3-88toplevel", BCompiles);
+    ("c77-r4-singleparent", BCompiles);
     ("c77-r3-88set-first", BCompiles);
     ("c77-r3-88set-second", BCompiles);
     ("c77-r3-q3-nofaofg", BCompiles);
@@ -1466,6 +1467,32 @@ let test_r3_88toplevel _ =
   let uplc = compile_both ~label:"c77-r3-88toplevel" source in
   check_reject_cli ~label:"c77-r3-88toplevel" uplc
 
+(* D1 regression pin (lane 39 round 4): a singly-declared 88 parent
+   (FLAG is the only such declaration) keeps the pre-round-3 term —
+   the SET writes the same binding the IF reads, so -O1 constant
+   propagation folds the SET value into the comparison (the -O1 UPLC
+   is byte-identical to the round-3 base output, pinned by digest).
+   Reintroducing the round-3 identity read for a single-declaration
+   parent breaks the pin (the SET lands in a dead FLAG_q_FLAG binding
+   and the IF compares the empty initial value) and flips the value
+   check to REJECT. *)
+let r4_singleparent_golden = "0dbeffb23035f51443b1b152a399dd92"
+
+let test_r4_singleparent_term _ =
+  let source, _ =
+    build ~id:"c77-r4-singleparent"
+      ~ws:[ "01 FLAG PIC X."; "88 IS-Y VALUE \"Y\"." ]
+      ~linkage:lku
+      ~body:
+        [ "SET IS-Y TO TRUE."; "IF IS-Y ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r4-singleparent" source in
+  assert_equal ~msg:"c77-r4-singleparent -O1 term pin"
+    ~printer:(fun x -> x)
+    r4_singleparent_golden
+    (Digest.to_hex (Digest.string uplc));
+  check_accept_cli ~label:"c77-r4-singleparent" uplc
+
 (* C2 SET: with G.N = 0, SET FIRST-READY writes the FIRST parent
    (observable 0 -> 1) and leaves the second parent alone. *)
 let ws_88set0 =
@@ -1650,6 +1677,7 @@ let suite =
          "r3-88until-first" >:: test_r3_88until_first;
          "r3-88until-second" >:: test_r3_88until_second;
          "r3-88toplevel" >:: test_r3_88toplevel;
+         "r4-singleparent" >:: test_r4_singleparent_term;
          "r3-88set-first" >:: test_r3_88set_first;
          "r3-88set-second" >:: test_r3_88set_second;
          "r3-q3-nofaofg" >:: test_r3_q3_nofaofg;
