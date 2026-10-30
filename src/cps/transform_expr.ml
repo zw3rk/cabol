@@ -8147,16 +8147,40 @@ and transform_operand ?(whole = None) ?loc ctx op =
               (kind_of_linkage_result ctx field result));
           field_access_from_result ctx result
       | D_ws_qual chain ->
-          (* E1: the chain the C1 rule resolves. The read binds the
-             per-declaration storage ([ws_binding_of_chain]): the
-             historical top binding for singly-declared names (D1),
-             the full declaration path for multiply-declared names
-             (each G.A.N/G.B.N owns its TLet). The kind comes from the
-             same chain the read binds (B4). *)
+          (* E1: the chain the C1 rule resolves. REDEFINES aliases and
+             group-REDEFINES leaves read through their base extraction
+             (like [R_redefines]), never the alias's own TLet — this
+             fixes the qualified group-REDEFINES leaf regression (BASE2
+             reads the extracted value, HEAD read 0). Otherwise the
+             read binds the per-declaration storage
+             ([ws_binding_of_chain]). *)
+          let alias_term () =
+            match List.rev chain with
+            | last :: _ when desc_is_redefines_alias ctx last -> (
+                match List.assoc_opt last.name ctx.redefines with
+                | None -> None
+                | Some (_base_field, info) ->
+                    let base_term, base_kind =
+                      transform_identifier ~skip_cbl77:true ctx
+                        info.Redefines_types.base_field
+                    in
+                    if redefines_window_is_whole info then
+                      Some (base_term, base_kind)
+                    else
+                      Some
+                        ( generate_numeric_extraction base_term
+                            (redefines_base_total_len info)
+                            info.offset info.length,
+                          K_element ))
+            | _ -> None
+          in
           let term, kind =
-            ( mk_var (ws_binding_of_chain ctx chain),
-              (if is_cbl62_exempt ctx field then K_unknown
-               else kind_of_mark (classify_chain chain)) )
+            match alias_term () with
+            | Some (t, k) -> (t, k)
+            | None ->
+                ( mk_var (ws_binding_of_chain ctx chain),
+                  (if is_cbl62_exempt ctx field then K_unknown
+                   else kind_of_mark (classify_chain chain)) )
           in
           (if whole = None then
             refuse_returned_kind ctx ?loc field kind);
@@ -8205,12 +8229,36 @@ and transform_operand ?(whole = None) ?loc ctx op =
           qualification_unresolved what
       | D_ws_qual chain ->
           (* E1 multi-qualified WS read (e.g. [N OF A OF G]): the unique
-             declaration whose ancestors contain the qualifiers. Binds
-             the per-declaration storage ([ws_binding_of_chain]). *)
+             declaration whose ancestors contain the qualifiers. Aliases
+             read through their base extraction; otherwise binds the
+             per-declaration storage ([ws_binding_of_chain]). *)
+          let alias_term () =
+            match List.rev chain with
+            | last :: _ when desc_is_redefines_alias ctx last -> (
+                match List.assoc_opt last.name ctx.redefines with
+                | None -> None
+                | Some (_base_field, info) ->
+                    let base_term, base_kind =
+                      transform_identifier ~skip_cbl77:true ctx
+                        info.Redefines_types.base_field
+                    in
+                    if redefines_window_is_whole info then
+                      Some (base_term, base_kind)
+                    else
+                      Some
+                        ( generate_numeric_extraction base_term
+                            (redefines_base_total_len info)
+                            info.offset info.length,
+                          K_element ))
+            | _ -> None
+          in
           let term, kind =
-            ( mk_var (ws_binding_of_chain ctx chain),
-              (if is_cbl62_exempt ctx field then K_unknown
-               else kind_of_mark (classify_chain chain)) )
+            match alias_term () with
+            | Some (t, k) -> (t, k)
+            | None ->
+                ( mk_var (ws_binding_of_chain ctx chain),
+                  (if is_cbl62_exempt ctx field then K_unknown
+                   else kind_of_mark (classify_chain chain)) )
           in
           (if whole = None then
             refuse_returned_kind ctx ?loc field kind);
