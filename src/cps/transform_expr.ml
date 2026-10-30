@@ -4066,6 +4066,52 @@ let lane37_pic_is_alpha pic =
   String.contains pic 'X' || String.contains pic 'x'
   || String.contains pic 'A' || String.contains pic 'a'
 
+(** Lane 39 E1 representation classes for REDEFINES overlays: an
+    overlay read/write is only well-defined when the alias and its
+    base share a class (both alphanumeric bytes or both numeric).
+    A cross-class overlay (PIC X over PIC S9 and the reverse) has no
+    byte storage in this lowering — the base holds [Data] of the
+    other class — so it keeps the historical own-binding behavior
+    instead of a faulting base read. Mirrors the classifier-side
+    rules ([Transform.string_pic_is_alpha],
+    [Transform.string_pic_is_signed]). *)
+type pic_class = PicAlpha | PicNumeric | PicOther
+
+let pic_class_of_pic pic =
+  if lane37_pic_is_alpha pic then PicAlpha
+  else if
+    String.contains (String.uppercase_ascii pic) 'S'
+    || String.contains pic '9'
+  then PicNumeric
+  else PicOther
+
+(** True iff the same-level REDEFINES overlay of [alias_desc] over
+    [base_desc] may read and write the base storage: both pictures
+    known and of the same representation class. Anything else keeps
+    the alias's own per-declaration binding (the pre-round-5
+    behavior for nested aliases). *)
+let ws_alias_base_compatible alias_desc base_desc =
+  match (alias_desc.picture, base_desc.picture) with
+  | Some apic, Some bpic -> (
+      match (pic_class_of_pic apic, pic_class_of_pic bpic) with
+      | PicAlpha, PicAlpha | PicNumeric, PicNumeric -> true
+      | _ -> false)
+  | _ -> false
+
+(** True iff the registered window [info] may describe a read or
+    write of [leaf_desc]: the window was computed for [info]'s own
+    declaration, so a same-named alias under another parent whose
+    view is representation-incompatible with the window (an S9
+    overlay where the window is X-over-X) must resolve from its own
+    clause instead of silently borrowing the window. Unknown
+    pictures stay compatible (historical behavior). *)
+let ws_alias_window_compatible leaf_desc info =
+  match
+    (leaf_desc.picture, info.Redefines_types.redef_pic)
+  with
+  | Some lpic, Some rpic -> pic_class_of_pic lpic = pic_class_of_pic rpic
+  | _ -> true
+
 (** True iff [d] has the scalar shape provenance can reason about:
     no DATA children (an 88 child is fine), no OCCURS, no MAP-OF,
     not optional, DISPLAY usage. Groups, tables, USAGE DATA/BINARY
@@ -4375,7 +4421,8 @@ let ws_alias_target ctx (chain : data_description list) : ws_alias_target =
       let own_clause =
         match (last.redefines, mapped) with
         | Some clause, Some (_bf, info)
-          when same_ident clause info.Redefines_types.base_field ->
+          when same_ident clause info.Redefines_types.base_field
+               && ws_alias_window_compatible last info ->
             (* The map entry is this declaration's own: shared path. *)
             None
         | Some clause, _ ->
@@ -4392,10 +4439,11 @@ let ws_alias_target ctx (chain : data_description list) : ws_alias_target =
               match List.rev base_chain with
               | base_desc :: _ -> (
                   match ws_nested_alias_info last base_desc with
-                  | Some info ->
+                  | Some info
+                    when ws_alias_base_compatible last base_desc ->
                       AliasBase
                         { base_name = clause; info; siblings = [ base_chain ] }
-                  | None -> AliasNone)
+                  | _ -> AliasNone)
               | [] -> AliasNone)
           | _ :: _ :: _ -> AliasAmbiguous clause
           | [] -> AliasNone)
