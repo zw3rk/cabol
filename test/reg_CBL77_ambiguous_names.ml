@@ -1201,6 +1201,8 @@ let base_expected : (string * base_outcome) list =
     ("c77-r5-link-move", BCompiles);
     ("c77-r5-link-call", BCompiles);
     ("c77-r5-link-func", BCompiles);
+    ("c77-q6-link3-move", BCompiles);
+    ("c77-q6-link3-call", BCompiles);
     ("c77-r5-repl-selector", BCompiles);
     ("c77-r5-repl-selector-neg", BCompiles);
     ("c77-r5-ambig-suggest", BCompiles);
@@ -2363,6 +2365,31 @@ let test_r5_link_func _ =
   let uplc = compile_both ~label:"c77-r5-link-func" source in
   check_accept_datum ~label:"c77-r5-link-func" ~datum:datum_link uplc
 
+(* G3.5: three-part LINKAGE sources dispatch through the shared
+   resolution like the single-qualifier forms: N OF G OF INPUT-DATA
+   unwraps by G.N S9 (not the bare first-match twin). *)
+let test_q6_link3_move _ =
+  let source, _ =
+    build ~id:"c77-q6-link3-move" ~ws:ws_linkm ~linkage:lk_link
+      ~body:
+        [ "MOVE N OF G OF INPUT-DATA TO M.";
+          "IF M = -5 ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-q6-link3-move" source in
+  check_accept_datum ~label:"c77-q6-link3-move" ~datum:datum_link uplc
+
+(* G3.5 CALL counterpart: N OF H2 OF INPUT-DATA unwraps bytestring
+   for the sha256 builtin. *)
+let test_q6_link3_call _ =
+  let source, _ =
+    build ~id:"c77-q6-link3-call" ~ws:ws_linkm2 ~linkage:lk_link2
+      ~body:
+        [ "CALL \"sha256\" USING N OF H2 OF INPUT-DATA RETURNING DIGEST.";
+          "ACCEPT." ]
+  in
+  let uplc = compile_both ~label:"c77-q6-link3-call" source in
+  check_accept_datum ~label:"c77-q6-link3-call" ~datum:datum_link2 uplc
+
 (* E3 (blocker 4): the REPLACING selector is scoped to FROM G — N
    selects G.N (= 1, replaced by 7), not a global bare read. *)
 let test_r5_repl_selector _ =
@@ -2512,6 +2539,8 @@ let suite =
          "r5-link-move" >:: test_r5_link_move;
          "r5-link-call" >:: test_r5_link_call;
          "r5-link-func" >:: test_r5_link_func;
+         "q6-link3-move" >:: test_q6_link3_move;
+         "q6-link3-call" >:: test_q6_link3_call;
          "r5-repl-selector" >:: test_r5_repl_selector;
          "r5-repl-selector-neg" >:: test_r5_repl_selector_neg;
          "r5-ambig-suggest" >:: test_r5_ambig_suggest;
