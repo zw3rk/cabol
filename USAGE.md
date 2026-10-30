@@ -582,7 +582,33 @@ where `G` holds two `N` at different depths) is refused the same
 way. A qualified reference matching exactly one declaration
 compiles, and everything on that reference — the value read, the
 comparison/arithmetic operator dispatch, the later diagnostic
-checks — reads that same declaration. Not ambiguous: a name declared
+checks — reads that same declaration. A data name may be declared
+more than once in `WORKING-STORAGE` only in different `01` (or
+`77`) records, and only for plain items. Declaring it twice inside
+one `01` record is a compile error at the second declaration (also
+`CBL-77`, before every reference check):
+
+```cobol
+       01 G.
+       05 A.
+       10 N PIC 9.
+       05 B.
+       10 N PIC 9.
+```
+
+fails with, for example
+
+```
+prog.cabol:9:15: error: [CBL-77] N is declared twice in record G (N OF A, N OF B); rename one
+```
+
+The same holds when a duplicated `WORKING-STORAGE` name is a
+`REDEFINES` alias or a group-`REDEFINES` leaf (the other declaration
+may be anywhere in `WORKING-STORAGE`), e.g. `N is a REDEFINES item
+and is also declared as N OF H; rename one`. By contrast `01 G`
+and `01 H` each holding a plain `N` stays allowed: `IF N OF G = 5`
+compiles and reads `G.N`, while bare `N` is still `CBL-77`.
+`LINKAGE` duplicates are not restricted. Not ambiguous: a name declared
 once; a reference bound to a non-`DATA` local that shadows `WS`
 names (loop binders, `SELECT`-bound names, `SCRIPT-PARAMETERS`,
 function value parameters); built-in names with exactly one `WS`
