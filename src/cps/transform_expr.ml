@@ -2949,6 +2949,107 @@ let check_set_parent_write ctx ~target cond parent =
         | _ -> ())
     | WorkingStorage | Undeclared -> ()
 
+(** G1 (user decision 2026-10-30, "Restrict WS duplicates"): the
+    WORKING-STORAGE declaration rule. A data name may be declared
+    more than once in WORKING-STORAGE only in DIFFERENT 01 (or 77)
+    records, and only for plain items. It is a compile error at the
+    second declaration's span when (a) the name is declared twice
+    inside one 01 record, or (b) a duplicated WS name is a REDEFINES
+    alias or a group-REDEFINES leaf (the other declaration may be
+    anywhere in WS). LINKAGE duplicates are not restricted; 88s keep
+    the reference checks. Runs before the reference pre-pass below
+    (hence before CBL-61/CBL-76): the first violation in source order
+    raises [AmbiguousName]. No-op off the Cardano target. *)
+let check_cbl77_declarations ctx =
+  if ctx.cbl57_active then
+    let decls = ctx.cbl77_decls in
+    let ws_data =
+      List.filter (fun d -> d.c77_ws && not d.c77_cond) decls
+    in
+    (* Names in first-appearance order. *)
+    let names =
+      List.fold_left
+        (fun acc d ->
+          if List.exists (same_ident d.c77_spelling) acc then acc
+          else acc @ [ d.c77_spelling ])
+        [] ws_data
+    in
+    let render_list ds name =
+      String.concat ", "
+        (cbl77_render_candidates ~all:(cbl77_data_named decls name) ds)
+    in
+    let render_paren ds name =
+      match ds with
+      | [ _ ] -> render_list ds name
+      | _ -> "(" ^ render_list ds name ^ ")"
+    in
+    let redef_kind d = if d.c77_alias then "REDEFINES" else "group-REDEFINES" in
+    let violation_of name =
+      let same =
+        List.filter (fun d -> same_ident d.c77_spelling name) ws_data
+      in
+      if List.length same < 2 then None
+      else
+        let second = List.nth same 1 in
+        (* (a): twice inside one 01 record. *)
+        let in_record =
+          List.filter
+            (fun d ->
+              String.equal (cbl77_record_key d) (cbl77_record_key second))
+            same
+        in
+        if List.length in_record >= 2 then
+          let first_two =
+            [ List.nth in_record 0; List.nth in_record 1 ]
+          in
+          Some
+            ( (List.nth in_record 1).c77_loc,
+              Printf.sprintf "%s is declared twice in record %s (%s); rename one"
+                (List.nth in_record 1).c77_spelling
+                (cbl77_record_display (List.nth in_record 1))
+                (render_list first_two name) )
+        else
+          (* (b): a duplicated WS name is an alias or group-leaf. *)
+          let redefs =
+            List.filter (fun d -> d.c77_alias || d.c77_group_leaf) same
+          in
+          (match redefs with
+          | [] -> None
+          | _ ->
+              if second.c77_alias || second.c77_group_leaf then
+                let others = List.filter (fun d -> d != second) same in
+                Some
+                  ( second.c77_loc,
+                    Printf.sprintf "%s is a %s item and is also declared as %s; rename one"
+                      second.c77_spelling (redef_kind second)
+                      (render_paren others name) )
+              else
+                Some
+                  ( second.c77_loc,
+                    Printf.sprintf "%s is also declared as a %s item (%s); rename one"
+                      second.c77_spelling
+                      (redef_kind (List.hd redefs))
+                      (render_list redefs name) ))
+    in
+    let earlier (l1, _) (l2, _) =
+      l1.Cabol_common.Ast.line_start < l2.Cabol_common.Ast.line_start
+      || (l1.Cabol_common.Ast.line_start = l2.Cabol_common.Ast.line_start
+         && l1.Cabol_common.Ast.col_start <= l2.Cabol_common.Ast.col_start)
+    in
+    (match
+       List.fold_left
+         (fun acc name ->
+           match violation_of name with
+           | None -> acc
+           | Some v -> (
+               match acc with
+               | None -> Some v
+               | Some cur -> Some (if earlier v cur then v else cur)))
+         None names
+     with
+    | None -> ()
+    | Some (loc, msg) -> Error.raise (Error.AmbiguousName (loc, msg)))
+
 (** CBL-77 reference pre-pass (decision A4): walk every PROCEDURE
     DIVISION statement in source order with the binder scopes the
     lowering itself will see, refusing the first ambiguous reference
@@ -2970,7 +3071,10 @@ let check_set_parent_write ctx ~target cond parent =
     names a function, not data, and is excluded. No-op off the
     Cardano target. *)
 let check_cbl77_program ctx prog =
-  if ctx.cbl57_active then
+  if ctx.cbl57_active then (
+    (* G1 (user decision 2026-10-30 "Restrict WS duplicates"): the
+       declaration rule precedes every reference check. *)
+    check_cbl77_declarations ctx;
     let write_loc stmt target =
       match
         List.find_opt (fun (n, _) -> n == stmt) prog.write_span_stmts
@@ -3309,7 +3413,7 @@ let check_cbl77_program ctx prog =
       proc.paragraphs;
     List.iter
       (fun ep -> List.iter (stmts ctx) ep.node.entry_sentences)
-      proc.entry_points
+      proc.entry_points)
 
 (** CBL-61 (user decision 2026-10-25): a data name declared in both
     WORKING-STORAGE and LINKAGE is a located compile error on the

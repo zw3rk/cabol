@@ -61,7 +61,25 @@ type cbl77_decl = {
   c77_path : string list;
   c77_parent : string option;
   c77_cond : bool;
+  c77_loc : Cabol_common.Ast.loc;
+  (** The declaration entry's span (same convention as CBL-61). G1
+      (user decision 2026-10-30 "Restrict WS duplicates") reports the
+      declaration rule at the second declaration's span. *)
+  c77_alias : bool;
+  (** True when the item carries its own REDEFINES clause. *)
+  c77_group_leaf : bool;
+  (** True when the item sits strictly under a redefining entry (an
+      ancestor carries REDEFINES). Together with [c77_alias] this is
+      the structural form of [desc_is_redefines_alias]. *)
 }
+
+(** G1 (user decision 2026-10-30 "Restrict WS duplicates"): the 01
+    (or 77) record a WS declaration belongs to, uppercase (its own
+    spelling for a top-level 01/77). *)
+val cbl77_record_key : cbl77_decl -> string
+
+(** The display spelling of the record a declaration belongs to. *)
+val cbl77_record_display : cbl77_decl -> string
 
 (** Collect every denotable declaration, in declaration order
     (WORKING-STORAGE pre-order, then LINKAGE records in order).
