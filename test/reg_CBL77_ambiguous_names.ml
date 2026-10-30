@@ -916,6 +916,47 @@ let test_r_cond67 _ =
     ~body:[ "IF N = -5 ACCEPT ELSE REJECT END-IF." ]
     ~bi:0 ~occ:0 ~refname:"N"
 
+(* Crossed homonyms (numeric G1.N, alphanumeric G2.N) for the
+   lane-38 precedence pairs: a bare reference still denotes two
+   declarations, so the resolution error (CBL-77) fires before every
+   lane-38 lowering check — the lane-38 compiler (BASE2) reports
+   CBL-74/CBL-75/CBL-67 on the same sources instead (see report). *)
+let ws_crossed =
+  [ "01 G1.";
+    "05 N PIC 9(4) VALUE 0.";
+    "01 G2.";
+    "05 N PIC X(4) VALUE \"abcd\".";
+    "01 M PIC 9(4) VALUE 0." ]
+
+let msg_crossed = "N is ambiguous (N OF G1, N OF G2); qualify it"
+
+(* Bare ambiguous FUNCTION argument: CBL-77, not CBL-74 (BASE2
+   reports `[CBL-74] ADD-INTEGER expects an integer; N is
+   alphanumeric (PIC X(4))` — the last-match read). *)
+let test_r_l38_funcarg _ =
+  check_cbl77 ~label:"c77-r-l38-funcarg" ~message:msg_crossed
+    ~ws:ws_crossed ~linkage:lku
+    ~body:[ "DISPLAY FUNCTION ADD-INTEGER(N, 1)." ]
+    ~bi:0 ~occ:0 ~refname:"N,"
+
+(* Bare ambiguous arithmetic operand in a validator-unwalked position:
+   CBL-77, not CBL-75 (BASE2 reports `[CBL-75] arithmetic operand is
+   a bytestring (N (PIC X(4)))`). *)
+let test_r_l38_arith _ =
+  check_cbl77 ~label:"c77-r-l38-arith" ~message:msg_crossed
+    ~ws:ws_crossed ~linkage:lku
+    ~body:[ "IF N + 1 = 2 ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N + 1"
+
+(* Bare ambiguous UTXO comparison operand: CBL-77, not the CBL-67
+   extension (BASE2 reports `cannot compare alphanumeric N (PIC X(4))
+   with a UTXO reference`). *)
+let test_r_l38_utxo _ =
+  check_cbl77 ~label:"c77-r-l38-utxo" ~message:msg_crossed
+    ~ws:ws_crossed ~linkage:lku
+    ~body:[ "IF N = CURRENT-SPENDING-UTXO ACCEPT ELSE REJECT END-IF." ]
+    ~bi:0 ~occ:0 ~refname:"N ="
+
 (* LINKAGE-duplicate write: HEAD reports CBL-77 (resolution first);
    BASE reports CBL-57. The precedence pair for decision A4. *)
 let test_r_linklink_write _ =
@@ -1017,6 +1058,9 @@ let base_expected : (string * base_outcome) list =
     ("c77-r-table-dup", BCompiles);
     ("c77-r-case-dup", BCompiles);
     ("c77-r-cond67", BCompiles);
+    ("c77-r-l38-funcarg", BCompiles);
+    ("c77-r-l38-arith", BCompiles);
+    ("c77-r-l38-utxo", BCompiles);
     ("c77-r-linklink", BRefuses "[CBL-57]");
     ("c77-r-funcparam-dup", BCompiles);
     ("c77-a-single", BCompiles);
@@ -1121,6 +1165,9 @@ let suite =
          "r-table-dup" >:: test_r_table_dup;
          "r-case-dup" >:: test_r_case_dup;
          "r-cond67" >:: test_r_cond67;
+         "r-l38-funcarg" >:: test_r_l38_funcarg;
+         "r-l38-arith" >:: test_r_l38_arith;
+         "r-l38-utxo" >:: test_r_l38_utxo;
          "r-linklink" >:: test_r_linklink_write;
          "r-funcparam-dup" >:: test_r_funcparam_dup;
          "a-single" >:: test_a_single;
