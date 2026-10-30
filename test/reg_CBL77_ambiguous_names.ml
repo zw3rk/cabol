@@ -202,6 +202,24 @@ let check_cbl77 ~label ~message ~bi ~occ ~refname ~ws ~linkage ~body =
       assert_failure
         (label ^ ": wrong error kind: " ^ Transform_error.to_string err)
 
+(* Pin a G1 declaration refusal (user decision 2026-10-30b "Restrict
+   WS duplicates"): exact message, file, and the SECOND declaration's
+   1-based line [dline] and 0-based column [dcol]. The body is
+   irrelevant (the declaration rule precedes every reference check)
+   but kept for provenance. *)
+let check_cbl77_decl ~label ~message ~ws ~linkage ~body ~dline ~dcol =
+  let source, _ = build ~id:label ~ws ~linkage ~body in
+  register ~label source;
+  match refuse_source ~label ~source with
+  | Transform_error.AmbiguousName (loc, msg) ->
+      assert_equal ~msg:(label ^ " message") message msg;
+      assert_equal ~msg:(label ^ " file") (label ^ ".cabol") loc.filename;
+      assert_equal ~msg:(label ^ " line") dline loc.line_start;
+      assert_equal ~msg:(label ^ " col") dcol loc.col_start
+  | err ->
+      assert_failure
+        (label ^ ": wrong error kind: " ^ Transform_error.to_string err)
+
 (* ---------- R: one refusal cell per A1 position ---------- *)
 
 (* Flagship: the user-approved worked example (H declared first, so
@@ -361,12 +379,16 @@ let ws_redefines =
     "05 X PIC 9 VALUE 7.";
     "01 M PIC 9 VALUE 0." ]
 
+(* User decision 2026-10-30b: the 01 X alias and the plain X under G
+   are the same duplicated WS name with an alias declaration — G1(b)
+   refuses at the second declaration (was: bare-X reference
+   refusal). *)
 let test_r_redefines _ =
-  check_cbl77 ~label:"c77-r-redefines"
-    ~message:"X is ambiguous (X, X OF G); qualify it"
+  check_cbl77_decl ~label:"c77-r-redefines"
+    ~message:"X is also declared as a REDEFINES item (X); rename one"
     ~ws:ws_redefines ~linkage:lku
     ~body:[ "MOVE X TO M."; "IF M = 8 ACCEPT ELSE REJECT END-IF." ]
-    ~bi:0 ~occ:0 ~refname:"X"
+    ~dline:12 ~dcol:3
 
 let ws_grpleaf =
   [ "01 BASE-N PIC 9 VALUE 8.";
@@ -376,12 +398,15 @@ let ws_grpleaf =
     "05 X PIC 9 VALUE 7.";
     "01 M PIC 9 VALUE 0." ]
 
+(* User decision 2026-10-30b: the group leaf X and the plain X are
+   the same duplicated WS name — G1 refuses at the second
+   declaration (was: bare-X reference refusal). *)
 let test_r_group_leaf _ =
-  check_cbl77 ~label:"c77-r-group-leaf"
-    ~message:"X is ambiguous (X OF REC, X OF G); qualify it"
+  check_cbl77_decl ~label:"c77-r-group-leaf"
+    ~message:"X is also declared as a group-REDEFINES item (X OF REC); rename one"
     ~ws:ws_grpleaf ~linkage:lku
     ~body:[ "IF X = 8 ACCEPT ELSE REJECT END-IF." ]
-    ~bi:0 ~occ:0 ~refname:"X"
+    ~dline:13 ~dcol:3
 
 let ws_wsn = [ "01 N PIC 9(4) VALUE 1."; "01 M PIC 9(4) VALUE 0." ]
 
@@ -413,12 +438,15 @@ let ws_qamb =
   [ "01 G."; "05 T."; "10 N PIC 9 VALUE 1."; "05 U."; "10 N PIC 9 VALUE 2.";
     "01 M PIC 9 VALUE 0." ]
 
+(* User decision 2026-10-30b: group G holds two N at different
+   depths — G1(a) refuses at the second declaration (was:
+   qualified-still-ambiguous reference refusal). *)
 let test_r_qual_still_ambiguous _ =
-  check_cbl77 ~label:"c77-r-qual-still"
-    ~message:"N OF G is ambiguous (N OF T, N OF U); qualify it"
+  check_cbl77_decl ~label:"c77-r-qual-still"
+    ~message:"N is declared twice in record G (N OF T, N OF U); rename one"
     ~ws:ws_qamb ~linkage:lku
     ~body:[ "IF N OF G = 1 ACCEPT ELSE REJECT END-IF." ]
-    ~bi:0 ~occ:0 ~refname:"N OF G"
+    ~dline:13 ~dcol:3
 
 let ws_table =
   [ "01 G.";
@@ -1590,13 +1618,15 @@ let test_r3_q3_nofg _ =
    G.T.N (= 1) and ACCEPTs while BASE still faults. The cell now pins
    the value (stronger than the old fault parity); the base pin stays
    BCompiles. *)
+(* User decision 2026-10-30b: the twin program declares N twice
+   in G — G1(a) refuses at the declaration (was: value cell
+   accepting 1). *)
 let test_r3_qual_still_twin _ =
-  let source, _ =
-    build ~id:"c77-r3-qual-still-twin" ~ws:ws_qamb ~linkage:lku
-      ~body:[ "IF N OF T OF G = 1 ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r3-qual-still-twin" source in
-  check_accept_cli ~label:"c77-r3-qual-still-twin" uplc
+  check_cbl77_decl ~label:"c77-r3-qual-still-twin"
+    ~message:"N is declared twice in record G (N OF T, N OF U); rename one"
+    ~ws:ws_qamb ~linkage:lku
+    ~body:[ "IF N OF T OF G = 1 ACCEPT ELSE REJECT END-IF." ]
+    ~dline:13 ~dcol:3
 
 (* ---------- R5: round-5 E1-E5 + reviewer (r2) inputs ---------- *)
 
@@ -1865,180 +1895,218 @@ let test_r3_q3_link3 _ =
 (* ---------- R5 cells ---------- *)
 
 (* E1: a qualified REDEFINES-alias read denotes the base (G.B = 1). *)
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: value cell reading the base (1)). *)
 let test_r5_alias_qual _ =
-  let source, _ =
-    build ~id:"c77-r5-alias-qual" ~ws:ws_alias ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-alias-qual"
+    ~message:"N is also declared as a REDEFINES item (N OF G); rename one"
+    ~ws:ws_alias ~linkage:lku
       ~body:[ "IF N OF G = 1 ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-alias-qual" source in
-  check_accept_cli ~label:"c77-r5-alias-qual" uplc
+    ~dline:14 ~dcol:3
 
 (* Negative control: G holds 1, so N OF G = 2 is false. *)
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: negative control (was: value REJECT)). *)
 let test_r5_alias_qual_neg _ =
-  let source, _ =
-    build ~id:"c77-r5-alias-qual-neg" ~ws:ws_alias ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-alias-qual-neg"
+    ~message:"N is also declared as a REDEFINES item (N OF G); rename one"
+    ~ws:ws_alias ~linkage:lku
       ~body:[ "IF N OF G = 2 ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-alias-qual-neg" source in
-  check_reject_cli ~label:"c77-r5-alias-qual-neg" uplc
+    ~dline:14 ~dcol:3
 
 (* E1: the 88 over the alias observes the base (B = 1). *)
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: value cell observing the base (1)). *)
 let test_r5_alias_88 _ =
-  let source, _ =
-    build ~id:"c77-r5-alias-88" ~ws:ws_alias ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-alias-88"
+    ~message:"N is also declared as a REDEFINES item (N OF G); rename one"
+    ~ws:ws_alias ~linkage:lku
       ~body:[ "IF FIRST-READY ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-alias-88" source in
-  check_accept_cli ~label:"c77-r5-alias-88" uplc
+    ~dline:14 ~dcol:3
 
 (* E1 C2 write half over an alias: SET FIRST-READY writes G's base,
    and H's plain twin is undisturbed. *)
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: value cell SET over the alias). *)
 let test_r5_alias_set_first _ =
-  let source, _ =
-    build ~id:"c77-r5-alias-set-first" ~ws:ws_alias ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-alias-set-first"
+    ~message:"N is also declared as a REDEFINES item (N OF G); rename one"
+    ~ws:ws_alias ~linkage:lku
       ~body:
         [ "SET FIRST-READY TO TRUE.";
           "IF N OF G = 1 IF N OF H = 2 ACCEPT ELSE REJECT END-IF ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-alias-set-first" source in
-  check_accept_cli ~label:"c77-r5-alias-set-first" uplc
+    ~dline:14 ~dcol:3
 
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: value cell SET over the alias). *)
 let test_r5_alias_set_second _ =
-  let source, _ =
-    build ~id:"c77-r5-alias-set-second" ~ws:ws_alias2 ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-alias-set-second"
+    ~message:"N is also declared as a REDEFINES item (N OF G); rename one"
+    ~ws:ws_alias2 ~linkage:lku
       ~body:
         [ "SET SECOND-READY TO TRUE.";
           "IF N OF H = 2 IF N OF G = 1 ACCEPT ELSE REJECT END-IF ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-alias-set-second" source in
-  check_accept_cli ~label:"c77-r5-alias-set-second" uplc
+    ~dline:14 ~dcol:3
 
 (* E1 same-top twins: reviewer critical.py flagship (88 over G.A.N). *)
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: value cell over same-top 88s). *)
 let test_r5_sametop_88 _ =
-  let source, _ =
-    build ~id:"c77-r5-sametop-88" ~ws:ws_st ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-sametop-88"
+    ~message:"N is declared twice in record G (N OF A, N OF B); rename one"
+    ~ws:ws_st ~linkage:lku
       ~body:[ "IF FIRST-READY ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-sametop-88" source in
-  check_accept_cli ~label:"c77-r5-sametop-88" uplc
+    ~dline:14 ~dcol:3
 
 (* E1 same-top qualified read (reviewer same-top-qualified). *)
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: value cell reading N OF A (1)). *)
 let test_r5_sametop_qual _ =
-  let source, _ =
-    build ~id:"c77-r5-sametop-qual" ~ws:ws_stn ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-sametop-qual"
+    ~message:"N is declared twice in record G (N OF A, N OF B); rename one"
+    ~ws:ws_stn ~linkage:lku
       ~body:[ "IF N OF A = 1 ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-sametop-qual" source in
-  check_accept_cli ~label:"c77-r5-sametop-qual" uplc
+    ~dline:14 ~dcol:3
 
 (* Negative controls (reviewer qual-wrong, qmulti-wrong). *)
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: negative control (was: value REJECT)). *)
 let test_r5_sametop_neg _ =
-  let source, _ =
-    build ~id:"c77-r5-sametop-neg" ~ws:ws_stn ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-sametop-neg"
+    ~message:"N is declared twice in record G (N OF A, N OF B); rename one"
+    ~ws:ws_stn ~linkage:lku
       ~body:[ "IF N OF A = 2 ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-sametop-neg" source in
-  check_reject_cli ~label:"c77-r5-sametop-neg" uplc
+    ~dline:14 ~dcol:3
 
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: negative control (was: value REJECT)). *)
 let test_r5_sametop_qmulti_neg _ =
-  let source, _ =
-    build ~id:"c77-r5-sametop-qmulti-neg" ~ws:ws_stn ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-sametop-qmulti-neg"
+    ~message:"N is declared twice in record G (N OF A, N OF B); rename one"
+    ~ws:ws_stn ~linkage:lku
       ~body:[ "IF N OF A OF G = 2 ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-sametop-qmulti-neg" source in
-  check_reject_cli ~label:"c77-r5-sametop-qmulti-neg" uplc
+    ~dline:14 ~dcol:3
 
 (* Reviewer expanded.py boolean shapes over same-top 88s. *)
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: boolean-shape value cell). *)
 let test_r5_sametop_88not _ =
-  let source, _ =
-    build ~id:"c77-r5-sametop-88not" ~ws:ws_st ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-sametop-88not"
+    ~message:"N is declared twice in record G (N OF A, N OF B); rename one"
+    ~ws:ws_st ~linkage:lku
       ~body:[ "IF NOT FIRST-READY REJECT ELSE ACCEPT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-sametop-88not" source in
-  check_accept_cli ~label:"c77-r5-sametop-88not" uplc
+    ~dline:14 ~dcol:3
 
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: boolean-shape value cell). *)
 let test_r5_sametop_88and _ =
-  let source, _ =
-    build ~id:"c77-r5-sametop-88and" ~ws:ws_st ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-sametop-88and"
+    ~message:"N is declared twice in record G (N OF A, N OF B); rename one"
+    ~ws:ws_st ~linkage:lku
       ~body:[ "IF FIRST-READY AND SECOND-READY ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-sametop-88and" source in
-  check_accept_cli ~label:"c77-r5-sametop-88and" uplc
+    ~dline:14 ~dcol:3
 
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: boolean-shape value cell). *)
 let test_r5_sametop_88or _ =
-  let source, _ =
-    build ~id:"c77-r5-sametop-88or" ~ws:ws_st ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-sametop-88or"
+    ~message:"N is declared twice in record G (N OF A, N OF B); rename one"
+    ~ws:ws_st ~linkage:lku
       ~body:[ "IF FIRST-READY OR FALSE ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-sametop-88or" source in
-  check_accept_cli ~label:"c77-r5-sametop-88or" uplc
+    ~dline:14 ~dcol:3
 
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: boolean-shape value cell). *)
 let test_r5_sametop_88eval _ =
-  let source, _ =
-    build ~id:"c77-r5-sametop-88eval" ~ws:ws_st ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-sametop-88eval"
+    ~message:"N is declared twice in record G (N OF A, N OF B); rename one"
+    ~ws:ws_st ~linkage:lku
       ~body:
         [ "EVALUATE TRUE WHEN FIRST-READY ACCEPT WHEN OTHER REJECT END-EVALUATE." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-sametop-88eval" source in
-  check_accept_cli ~label:"c77-r5-sametop-88eval" uplc
+    ~dline:14 ~dcol:3
 
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: boolean-shape value cell). *)
 let test_r5_sametop_88until _ =
-  let source, _ =
-    build ~id:"c77-r5-sametop-88until" ~ws:ws_st ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-sametop-88until"
+    ~message:"N is declared twice in record G (N OF A, N OF B); rename one"
+    ~ws:ws_st ~linkage:lku
       ~body:
         [ "PERFORM UNTIL FIRST-READY REJECT END-PERFORM."; "ACCEPT." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-sametop-88until" source in
-  check_accept_cli ~label:"c77-r5-sametop-88until" uplc
+    ~dline:14 ~dcol:3
 
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: boolean-shape value cell). *)
 let test_r5_sametop_88set _ =
-  let source, _ =
-    build ~id:"c77-r5-sametop-88set" ~ws:ws_st ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-sametop-88set"
+    ~message:"N is declared twice in record G (N OF A, N OF B); rename one"
+    ~ws:ws_st ~linkage:lku
       ~body:
         [ "SET FIRST-READY TO TRUE.";
           "IF SECOND-READY ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-sametop-88set" source in
-  check_accept_cli ~label:"c77-r5-sametop-88set" uplc
+    ~dline:14 ~dcol:3
 
 (* E1 same-top SET twins (P-SET1/P-SET2 shapes). *)
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: value cell SET over same-top twins). *)
 let test_r5_sametop_set_first _ =
-  let source, _ =
-    build ~id:"c77-r5-sametop-set-first" ~ws:ws_stn ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-sametop-set-first"
+    ~message:"N is declared twice in record G (N OF A, N OF B); rename one"
+    ~ws:ws_stn ~linkage:lku
       ~body:
         [ "SET FIRST-READY TO TRUE.";
           "IF N OF A = 1 IF N OF B = 2 ACCEPT ELSE REJECT END-IF ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-sametop-set-first" source in
-  check_accept_cli ~label:"c77-r5-sametop-set-first" uplc
+    ~dline:14 ~dcol:3
 
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: value cell SET over same-top twins). *)
 let test_r5_sametop_set_second _ =
-  let source, _ =
-    build ~id:"c77-r5-sametop-set-second" ~ws:ws_stn ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-sametop-set-second"
+    ~message:"N is declared twice in record G (N OF A, N OF B); rename one"
+    ~ws:ws_stn ~linkage:lku
       ~body:
         [ "SET SECOND-READY TO TRUE.";
           "IF N OF B = 2 IF N OF A = 1 ACCEPT ELSE REJECT END-IF ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-sametop-set-second" source in
-  check_accept_cli ~label:"c77-r5-sametop-set-second" uplc
+    ~dline:14 ~dcol:3
 
 (* Reviewer critical.py top-88: duplicate top-level 01s with 88s. *)
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: value cell over duplicate top-level 01s). *)
 let test_r5_top_88 _ =
-  let source, _ =
-    build ~id:"c77-r5-top-88" ~ws:ws_top88 ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-top-88"
+    ~message:"N is declared twice in record N (N (WORKING-STORAGE), N (WORKING-STORAGE)); rename one"
+    ~ws:ws_top88 ~linkage:lku
       ~body:[ "IF FIRST-READY ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-top-88" source in
-  check_accept_cli ~label:"c77-r5-top-88" uplc
+    ~dline:11 ~dcol:3
 
 (* E1 nested direct alias: N OF MID OF G reads G.MID.B (= 1). *)
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: value cell reading the nested alias (1)). *)
 let test_r5_deep_alias _ =
-  let source, _ =
-    build ~id:"c77-r5-deep-alias" ~ws:ws_deep ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-deep-alias"
+    ~message:"N is also declared as a REDEFINES item (N OF MID); rename one"
+    ~ws:ws_deep ~linkage:lku
       ~body:[ "IF N OF MID OF G = 1 ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-deep-alias" source in
-  check_accept_cli ~label:"c77-r5-deep-alias" uplc
+    ~dline:14 ~dcol:3
 
 let test_r5_deep_alias_set _ =
   let source, _ =
@@ -2051,31 +2119,37 @@ let test_r5_deep_alias_set _ =
   check_accept_cli ~label:"c77-r5-deep-alias-set" uplc
 
 (* E1 group-REDEFINES leaf: N OF A OF G is RAW's first digit (= 1). *)
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: value cell reading the leaf (1)). *)
 let test_r5_groupredef_leaf _ =
-  let source, _ =
-    build ~id:"c77-r5-groupredef-leaf" ~ws:ws_gr ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-groupredef-leaf"
+    ~message:"A is also declared as a group-REDEFINES item (A OF G); rename one"
+    ~ws:ws_gr ~linkage:lku
       ~body:[ "IF N OF A OF G = 1 ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-groupredef-leaf" source in
-  check_accept_cli ~label:"c77-r5-groupredef-leaf" uplc
+    ~dline:14 ~dcol:3
 
 (* Negative control: the leaf is 1, not 0. *)
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: negative control (was: value REJECT)). *)
 let test_r5_groupredef_zero _ =
-  let source, _ =
-    build ~id:"c77-r5-groupredef-zero" ~ws:ws_gr ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-groupredef-zero"
+    ~message:"A is also declared as a group-REDEFINES item (A OF G); rename one"
+    ~ws:ws_gr ~linkage:lku
       ~body:[ "IF N OF A OF G = 0 ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-groupredef-zero" source in
-  check_reject_cli ~label:"c77-r5-groupredef-zero" uplc
+    ~dline:14 ~dcol:3
 
 (* E1 mixed kinds (reviewer same-top-mixed): S9 twin reads -5. *)
+(* User decision 2026-10-30b: this fixture declares a WS name
+   twice in one record (or with an alias/leaf) — G1 refuses at
+   the second declaration (was: value cell reading the S9 twin (-5)). *)
 let test_r5_sametop_mixed _ =
-  let source, _ =
-    build ~id:"c77-r5-sametop-mixed" ~ws:ws_mix ~linkage:lku
+  check_cbl77_decl ~label:"c77-r5-sametop-mixed"
+    ~message:"N is declared twice in record G (N OF A, N OF B); rename one"
+    ~ws:ws_mix ~linkage:lku
       ~body:[ "IF N OF A = -5 ACCEPT ELSE REJECT END-IF." ]
-  in
-  let uplc = compile_both ~label:"c77-r5-sametop-mixed" source in
-  check_accept_cli ~label:"c77-r5-sametop-mixed" uplc
+    ~dline:13 ~dcol:3
 
 (* E1 three levels with 88s: SET RDY writes G.A.B.N, H untouched. *)
 let test_r5_3lvl_set _ =
@@ -2102,14 +2176,18 @@ let test_r5_map_binder _ =
 
 (* E1 fail-closed: the REDEFINES base itself is ambiguous (twin B
    declarations under A), so the alias read is a located CBL-77. *)
+(* User decision 2026-10-30b: the two B declarations are
+   indistinguishable twins in one record — G1(a) refuses at the
+   second declaration (was: identical-candidate reference
+   refusal). *)
 let test_r5_ambig_base _ =
-  check_cbl77 ~label:"c77-r5-ambig-base"
+  check_cbl77_decl ~label:"c77-r5-ambig-base"
     ~message:
-      "B is ambiguous (B OF A OF G (WORKING-STORAGE), B OF A OF G \
-       (WORKING-STORAGE)); qualify it"
+      "B is declared twice in record G (B OF A OF G (WORKING-STORAGE), B OF A OF G \
+       (WORKING-STORAGE)); rename one"
     ~ws:ws_ambb ~linkage:lku
     ~body:[ "IF N OF A = 1 ACCEPT ELSE REJECT END-IF." ]
-    ~bi:0 ~occ:0 ~refname:"N OF A"
+    ~dline:12 ~dcol:3
 
 (* E2 (blocker 3): LINKAGE H.N X(3)/G.N S9(3); MOVE N OF G unwraps by
    G.N (S9, -5), not by bare N (which finds H.N X(3)). *)
@@ -2167,28 +2245,16 @@ let test_r5_repl_selector_neg _ =
 
 (* E4: suggestions are unique among ALL declarations; each suggestion
    itself compiles to the G twin it names. *)
+(* User decision 2026-10-30b: N is declared in G twice (A.N, B.N)
+   with an H.A.N twin — G1(a) refuses at the second declaration, so
+   the qualified-accept sub-cases no longer compile (were: reference
+   refusal plus two value cells). *)
 let test_r5_ambig_suggest _ =
-  check_cbl77 ~label:"c77-r5-ambig-suggest"
-    ~message:"N OF G is ambiguous (N OF A OF G, N OF B); qualify it"
+  check_cbl77_decl ~label:"c77-r5-ambig-suggest"
+    ~message:"N is declared twice in record G (N OF A OF G, N OF B); rename one"
     ~ws:ws_e4 ~linkage:lku
     ~body:[ "IF N OF G = 2 ACCEPT ELSE REJECT END-IF." ]
-    ~bi:0 ~occ:0 ~refname:"N OF G";
-  let src_of body =
-    let source, _ =
-      build ~id:"c77-r5-ambig-suggest" ~ws:ws_e4 ~linkage:lku ~body
-    in
-    source
-  in
-  let uplc1 =
-    compile_both ~label:"c77-r5-ambig-suggest-aofg"
-      (src_of [ "IF N OF A OF G = 1 ACCEPT ELSE REJECT END-IF." ])
-  in
-  check_accept_cli ~label:"c77-r5-ambig-suggest-aofg" uplc1;
-  let uplc2 =
-    compile_both ~label:"c77-r5-ambig-suggest-bofg"
-      (src_of [ "IF N OF B = 2 ACCEPT ELSE REJECT END-IF." ])
-  in
-  check_accept_cli ~label:"c77-r5-ambig-suggest-bofg" uplc2
+    ~dline:13 ~dcol:3
 
 let suite =
   "reg_CBL77_ambiguous_names"
