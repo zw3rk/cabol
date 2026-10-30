@@ -33,6 +33,10 @@ val generate_numeric_extraction :
 (** True when the identifier is registered as a REDEFINES of a base. *)
 val is_redefines_field : Transform_context.context -> string -> bool
 
+(** D1 (lane 39 round 4): true when exactly one denotable DATA DIVISION
+    declaration carries [name] (case-insensitive, 88s excluded). *)
+val cbl77_single_data_declaration : Transform_context.context -> string -> bool
+
 (** DEF-B-03: write path for numeric REDEFINES — splice [value_term]
     into the base field's digits; [None] when the target is not a
     REDEFINES field. *)

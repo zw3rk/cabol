@@ -605,6 +605,18 @@ let cbl77_data_named decls name =
 let cbl77_cond_named decls cond =
   List.filter (fun d -> d.c77_cond && d.c77_spelling = cond) decls
 
+(** D1 (lane 39 round 4): true when exactly one denotable DATA DIVISION
+    declaration carries [name] (case-insensitive, 88s excluded — the
+    same candidacy [check_cbl77_bare] refuses on). The round-3 term
+    shapes (C2 identity reads/writes, C1 top bindings, proof keys,
+    qualified write checks) apply only where a name is declared more
+    than once; a singly-declared name keeps the pre-round-3 term
+    byte-identically (a diagnostics lane never changes unambiguous
+    code). Zero declarations keeps the round-3 behavior (no
+    pre-round-3 declaration term exists to restore). *)
+let cbl77_single_data_declaration ctx name =
+  List.length (cbl77_data_named ctx.cbl77_decls name) = 1
+
 (** Candidates for a qualified 88 reference [cond OF var] (the
     OMITTED landing shape): 88s of that name under parents spelled
     exactly [var], like the lowering's [List.assoc var_name]. *)
@@ -2746,15 +2758,22 @@ let check_plain_write_target ctx ~target name =
     writes: pre-existing backend gap). No-op when CBL-57 is inactive. *)
 let check_qualified_write_target ctx ~target field records =
   if ctx.cbl57_active then
-    match
-      Field_resolver.resolve_qualified_field ctx.linkage_records
-        ctx.linkage_param_names field records
-    with
-    | Some _ ->
-        let spelling = field ^ " OF " ^ String.concat " OF " records in
-        refuse_linkage_write_at ctx ~target ~written:spelling
-          ~linkage:spelling
-    | None -> ()
+    (* D1 (lane 39 round 4): a singly-declared destination keeps the
+       pre-round-3 behavior (no CBL-57 check; the transform's own
+       unimplemented-qualified-write Unsupported below) — the new
+       qualified-LINKAGE write check fires only where the name is
+       declared more than once. *)
+    if cbl77_single_data_declaration ctx field then ()
+    else
+      match
+        Field_resolver.resolve_qualified_field ctx.linkage_records
+          ctx.linkage_param_names field records
+      with
+      | Some _ ->
+          let spelling = field ^ " OF " ^ String.concat " OF " records in
+          refuse_linkage_write_at ctx ~target ~written:spelling
+            ~linkage:spelling
+      | None -> ()
 
 (** [check_set_parent_write ctx ~target cond parent]: the SET lowering
     writes the 88 condition's parent flag (resolved through the same
@@ -4035,7 +4054,19 @@ let lane37_key_of_decl ctx op decl =
         | None -> None)
   in
   match decl with
-  | D_bare (R_ws chain) | D_ws_qual chain -> chain_key None chain
+  | D_bare (R_ws chain) -> chain_key None chain
+  | D_ws_qual chain -> (
+      match ws_chain_last chain with
+      | Some last when cbl77_single_data_declaration ctx last.name ->
+          (* D1 (lane 39 round 4): a singly-declared item keeps the
+             pre-round-3 (top-qualified) proof key, byte-identically —
+             [f8951625c]'s bare-style key applies only where the name
+             is declared more than once. *)
+          (match (nearest_occurs_desc chain, chain) with
+          | Some t, _ -> Some (lane37_key_of_desc ctx None t)
+          | None, top :: _ -> Some (ws_key (Some top.name) last)
+          | None, [] -> None)
+      | _ -> chain_key None chain)
   | D_bare (R_redefines info) ->
       Some (lane37_alias_key ctx info.Redefines_types.base_field)
   | D_bare (R_override _) -> (
@@ -5967,14 +5998,26 @@ let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
           (* F1: lane 29's exemption case answers Unknown. *)
           if lane37_exempt_occurs_read ctx op decl then `Unknown
           else chain_kind None chain
-      | D_ws_qual chain ->
-          (* F1: lane 29's exemption case answers Unknown. The proof
-             key is the bare-style (immediate-parent) key, exactly as
-             for D_bare R_ws — the write-side fixpoint records proofs
-             under that key, so a qualified read of the same
-             declaration looks up the same key at any depth. *)
-          if lane37_exempt_occurs_read ctx op decl then `Unknown
-          else chain_kind None chain
+      | D_ws_qual chain -> (
+          match ws_chain_last chain with
+          | Some last when cbl77_single_data_declaration ctx last.name ->
+              (* D1 (lane 39 round 4): a singly-declared item keeps the
+                 pre-round-3 (top-qualified) kind, byte-identically —
+                 [f8951625c]'s bare-style kind applies only where the
+                 name is declared more than once. *)
+              if lane37_exempt_occurs_read ctx op decl then `Unknown
+              else (
+                match chain with
+                | top :: _ -> chain_kind (Some top.name) chain
+                | [] -> `Unknown)
+          | _ ->
+              (* F1: lane 29's exemption case answers Unknown. The proof
+                 key is the bare-style (immediate-parent) key, exactly as
+                 for D_bare R_ws — the write-side fixpoint records proofs
+                 under that key, so a qualified read of the same
+                 declaration looks up the same key at any depth. *)
+              if lane37_exempt_occurs_read ctx op decl then `Unknown
+              else chain_kind None chain)
       | D_bare (R_redefines info) -> (
           (* J1: the hook judges the lowering's own alias record
              ([lowered_alias_synth_desc]), never a name scan — the
@@ -7936,14 +7979,20 @@ and transform_operand ?(whole = None) ?loc ctx op =
              a single matching item, which all round-3 cells satisfy;
              the top-multiple narrowing edge needs middle bindings and
              is reported as a gap). The kind comes from the same chain
-             the read binds (B4). *)
+             the read binds (B4).
+             D1 (lane 39 round 4): a singly-declared item keeps the
+             pre-round-3 term (the authored qualifier binding),
+             byte-identically — the top binding applies only where the
+             name is declared more than once. *)
           let top_name, leaf_name =
-            match chain with
-            | top :: _ -> (
-                match List.rev chain with
-                | last :: _ -> (top.name, last.name)
-                | [] -> (record, field))
-            | [] -> (record, field)
+            if cbl77_single_data_declaration ctx field then (record, field)
+            else
+              match chain with
+              | top :: _ -> (
+                  match List.rev chain with
+                  | last :: _ -> (top.name, last.name)
+                  | [] -> (record, field))
+              | [] -> (record, field)
           in
           let term, kind =
             ( mk_var (Transform_perf.qualified_field_name top_name leaf_name),
@@ -7996,26 +8045,36 @@ and transform_operand ?(whole = None) ?loc ctx op =
              guard fires; the guard fault raises here. *)
           qualification_unresolved what
       | D_ws_qual chain ->
-          (* C1 multi-qualified WS read (e.g. [N OF A OF G]): the unique
-             declaration whose ancestors contain the qualifiers. Binds
-             the top's qualified binding (same top rule as the single
-             arm above). *)
-          let top_name, leaf_name =
-            match chain with
-            | top :: _ -> (
-                match List.rev chain with
-                | last :: _ -> (top.name, last.name)
-                | [] -> (field, field))
-            | [] -> (field, field)
-          in
-          let term, kind =
-            ( mk_var (Transform_perf.qualified_field_name top_name leaf_name),
-              (if is_cbl62_exempt ctx field then K_unknown
-               else kind_of_mark (classify_chain chain)) )
-          in
-          (if whole = None then
-            refuse_returned_kind ctx ?loc field kind);
-          term
+          if cbl77_single_data_declaration ctx field then (
+            (* D1 (lane 39 round 4): a singly-declared item keeps the
+               pre-round-3 bare fallback, byte-identically — the C1
+               top binding applies only where the name is declared
+               more than once. *)
+            let term, kind = transform_identifier ctx field in
+            (if whole = None then
+              refuse_returned_kind ctx ?loc field kind);
+            term)
+          else (
+            (* C1 multi-qualified WS read (e.g. [N OF A OF G]): the unique
+               declaration whose ancestors contain the qualifiers. Binds
+               the top's qualified binding (same top rule as the single
+               arm above). *)
+            let top_name, leaf_name =
+              match chain with
+              | top :: _ -> (
+                  match List.rev chain with
+                  | last :: _ -> (top.name, last.name)
+                  | [] -> (field, field))
+              | [] -> (field, field)
+            in
+            let term, kind =
+              ( mk_var (Transform_perf.qualified_field_name top_name leaf_name),
+                (if is_cbl62_exempt ctx field then K_unknown
+                 else kind_of_mark (classify_chain chain)) )
+            in
+            (if whole = None then
+              refuse_returned_kind ctx ?loc field kind);
+            term)
       | D_fault_field_not_found _ | D_bare _ ->
           (* CBL-62: the read below falls back to the bare identifier
              for a non-matching multi-qualification, so the term
@@ -9919,28 +9978,40 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
          parents or read the last one. Pattern-bound and override-held
          parents still observe their shadow/accumulator (A2 + loop
          contract), via a skipped bare read. *)
+      (* D1 (lane 39 round 4): the pre-round-3 88 parent read — the
+         historical WS-first merge lookup — kept verbatim for
+         LINKAGE/undeclared parents and, below, for singly-declared
+         WS parents (whose term must equal the pre-round-3 term). *)
+      let base2_parent_read () =
+        try
+          let var, _ =
+            List.find
+              (fun (_v, conds) ->
+                List.exists (fun (c, _) -> c = cond_name) conds)
+              ctx.condition_values
+          in
+          checked_term var
+        with Not_found ->
+          Error.raise (UndefinedCondition ("<unknown>", cond_name))
+      in
       let checked_term_own_parent () =
         match find_ws_88_parent_chain ctx cond_name with
-        | None -> (
+        | None ->
             (* No WS parent contains it (LINKAGE/undeclared): keep the
                historical merge lookup (LINKAGE 88s and undeclared keep
                their diagnostics; LINKAGE homonym parents are a gap —
                the bare read keeps its CBL-77, never silently wrong). *)
-            try
-              let var, _ =
-                List.find
-                  (fun (_v, conds) ->
-                    List.exists (fun (c, _) -> c = cond_name) conds)
-                  ctx.condition_values
-              in
-              checked_term var
-            with Not_found ->
-              Error.raise (UndefinedCondition ("<unknown>", cond_name)))
+            base2_parent_read ()
         | Some chain -> (
             match (List.hd chain, List.rev chain) with
             | top, last :: _ -> (
                 let parent_spelling = last.name in
-                if pattern_reads_scalar_shadow ctx parent_spelling then
+                if cbl77_single_data_declaration ctx parent_spelling then
+                  (* D1: singly-declared parent — the round-3 identity
+                     read applies only where the parent name is declared
+                     more than once. *)
+                  base2_parent_read ()
+                else if pattern_reads_scalar_shadow ctx parent_spelling then
                   let term, kind =
                     transform_identifier ~skip_cbl77:true ctx parent_spelling
                   in
@@ -9985,17 +10056,7 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
                         in
                         refuse_returned_kind ctx ?loc parent_spelling kind;
                         term)
-            | _ -> (
-                try
-                  let var, _ =
-                    List.find
-                      (fun (_v, conds) ->
-                        List.exists (fun (c, _) -> c = cond_name) conds)
-                      ctx.condition_values
-                  in
-                  checked_term var
-                with Not_found ->
-                  Error.raise (UndefinedCondition ("<unknown>", cond_name))))
+            | _ -> base2_parent_read ())
       in
       let resolved_var_term =
         if var_name = "" then checked_term_own_parent ()

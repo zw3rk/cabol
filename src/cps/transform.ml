@@ -4406,7 +4406,9 @@ and transform_set_stmt ctx = function
              C2: the write targets the 88 OWN WS parent by identity via
              its top binding, never a bare lookup that would trigger
              CBL-77 for homonym parents or write the last one. When no
-             WS parent contains it, keep the historical bare write. *)
+             WS parent contains it, keep the historical bare write.
+             D1: singly-declared parents keep the historical merge-key
+             write below. *)
           Transform_expr.check_set_parent_write ctx ~target:0 id var_name;
           Transform_expr.refuse_returned_kind ctx
             ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
@@ -4447,7 +4449,18 @@ and transform_set_stmt ctx = function
             | Some chain -> (
                 match (chain, List.rev chain) with
                 | top :: _, last :: _ ->
-                    Transform_perf.qualified_field_name top.name last.name
+                    (* D1 (lane 39 round 4): a singly-declared parent
+                       keeps the historical merge-key write,
+                       byte-identically — the identity write applies
+                       only where the parent name is declared more than
+                       once. *)
+                    if
+                      Transform_expr.cbl77_single_data_declaration ctx
+                        last.name
+                    then var_name
+                    else
+                      Transform_perf.qualified_field_name top.name
+                        last.name
                 | _ -> var_name)
           in
           TLet (write_name, value_term, mk_value VUnit)
