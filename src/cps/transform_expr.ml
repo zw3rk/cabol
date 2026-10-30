@@ -4018,9 +4018,9 @@ let check_cbl76_numeric_values ~cbl57_active data_div =
       [transform_move_corresponding]): per-leaf verbatim
       rebinds — the destination leaf proves the source leaf's
       kind. The leaf walk IS the lowering's walk (the shared
-      [corr_leaf_paths]/[corr_match_pairs] pairing: an 88-carrying
-      item contributes no leaf there either, and an unmoved pair
-      records no write).
+      [corr_leaf_paths]/[corr_match_pairs] pairing: a dataless
+      88-only group contributes no leaf there either, and an unmoved
+      pair records no write).
     - text literals ([OpLiteral]; [Bytes]) and [STRING INTO]
       targets (transform.ml [~3241]: byte strings) prove [Bytes].
     - [TRUE]/[FALSE] literals and the allow-listed Bool builtins
@@ -4745,13 +4745,34 @@ let corr_group_top = function
     group subordinates — the path runs outermost-first below the
     group (a direct leaf carries the empty path). *)
 let corr_leaf_paths subs =
+  let is_data = function
+    | { node = DataDescription _; _ } -> true
+    | _ -> false
+  in
   let rec go prefix entries =
     List.concat_map
       (fun entry ->
         match entry.node with
-        | DataDescription desc ->
-            if desc.subordinates = [] then [ (desc.name, prefix) ]
-            else go (prefix @ [ desc.name ]) desc.subordinates
+        | DataDescription desc -> (
+            let data_subs = List.filter is_data desc.subordinates in
+            match data_subs with
+            | [] ->
+                (* P6 (lane 40): 88 conditions are not data — an item
+                   whose only subordinates are 88s is still an
+                   elementary leaf when it declares data of its own
+                   (picture, VALUE, usage, or REDEFINES); without such
+                   a marker a condition-only group contributes nothing,
+                   as before. Previously any 88 child silently voided
+                   the pair (a no-op MOVE with a stale read). *)
+                if
+                  desc.subordinates = []
+                  || desc.picture <> None
+                  || desc.value <> None
+                  || desc.usage <> None
+                  || desc.redefines <> None
+                then [ (desc.name, prefix) ]
+                else []
+            | _ -> go (prefix @ [ desc.name ]) data_subs)
         | ConditionName _ -> [])
       entries
   in
@@ -4858,6 +4879,20 @@ let lane37_holding_linkage_pic ctx name =
     cannot drift apart. *)
 let lane37_bind_pic = find_pic
 
+(** Lane 40 P3: the MAP-OF declaration an [EVALUATE MATCHING] arm
+    bind of [name] observes — the FIRST-match declaration
+    ([find_data_desc]: first WS declaration, else the linkage scan),
+    exactly like the bind's picture rule ([lane37_bind_pic]). A
+    same-named MAP declared elsewhere must not switch the bind to
+    raw Data: the bind is not a read, so the shared last-match
+    resolution does not apply. Unique names resolve identically to
+    the historical table lookup. Shared by the proof below and the
+    lowering's bind conversion, so the two cannot drift apart. *)
+let bind_map_decl ctx name =
+  match find_data_desc ctx name with
+  | Some d -> d.map_of
+  | None -> None
+
 (** The proof an [EVALUATE MATCHING] arm bind of [name] stores:
     the PIC-directed conversion the lowering performs at the bind —
     an exact mirror of [transform_evaluate_matching]'s
@@ -4869,7 +4904,7 @@ let lane37_bind_pic = find_pic
     PIC-less and undeclared names bind raw Data — or [None] when the
     bind proves nothing recordable. *)
 let lane37_match_bind_proof ctx name =
-  match List.assoc_opt name ctx.map_fields with
+  match bind_map_decl ctx name with
   | Some _ -> None
   | None -> (
       match lane37_bind_pic ctx name with
@@ -5392,7 +5427,16 @@ let lane37_exempt_occurs_read ctx op decl =
     working_storage_entries. *)
 let lowered_desc_of_decl ctx op decl =
   match decl with
-  | D_bare (R_ws chain) | D_ws_qual chain -> ws_chain_last chain
+  | D_bare (R_ws chain) -> (
+      match operand_field_name op with
+      | Some name when is_pattern_bound ctx name -> (
+          (* Lane 40 P3: a pattern-bound read observes the arm bind
+             (first-match rule) — never the last-match chain. *)
+          match find_data_desc ctx name with
+          | Some _ as found -> found
+          | None -> ws_chain_last chain)
+      | _ -> ws_chain_last chain)
+  | D_ws_qual chain -> ws_chain_last chain
   | D_bare (R_redefines info) -> (
       match operand_field_name op with
       | None -> None
@@ -6396,7 +6440,18 @@ let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
       | D_bare (R_ws chain) ->
           (* F1: lane 29's exemption case answers Unknown. *)
           if lane37_exempt_occurs_read ctx op decl then `Unknown
-          else chain_kind None chain
+          else (
+            match operand_field_name op with
+            | Some name when is_pattern_bound ctx name -> (
+                (* Lane 40 P3: a pattern-bound read observes the arm
+                   bind, converted by the first-match bind rule —
+                   classify by the first-match declaration, never the
+                   last-match chain. Unique names are unaffected
+                   (first and last coincide). *)
+                match find_data_desc ctx name with
+                | Some d -> ws_desc_kind None d
+                | None -> chain_kind None chain)
+            | _ -> chain_kind None chain)
       | D_ws_qual chain ->
           (* F1: lane 29's exemption case answers Unknown. The proof
              key is the bare-style (immediate-parent) key, exactly as

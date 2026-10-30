@@ -298,6 +298,12 @@ val resolve_operand_decl :
 val lane37_bind_pic :
   Transform_context.context -> string -> string option
 
+(** Lane 40 P3: the MAP-OF declaration an [EVALUATE MATCHING] arm
+    bind observes — the first-match declaration, like the bind's
+    picture rule. *)
+val bind_map_decl :
+  Transform_context.context -> string -> Cabol_common.Ast.map_decl option
+
 (** Lane 37 round 15 (controller decision J1): the ONE function
     lane 37's decided checks and values read — only what the lowering
     itself reads, never a name scan. Unknown means MAIN's term and

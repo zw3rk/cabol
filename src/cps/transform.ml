@@ -7060,7 +7060,7 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
      or default to no-unwrap (raw Data) + mark_data_bound when the
      name is declared MAP-OF / unrecognised. *)
   let unwrap_for_bind name =
-    match List.assoc_opt name ctx.map_fields with
+    match Transform_expr.bind_map_decl ctx name with
     | Some _ ->
         Utils.mark_data_bound name;
         None
