@@ -1123,6 +1123,7 @@ let base_expected : (string * base_outcome) list =
     ("c77-r3-88eval2", BCompiles);
     ("c77-r3-88until-first", BCompiles);
     ("c77-r3-88until-second", BCompiles);
+    ("c77-r3-88toplevel", BCompiles);
     ("c77-r3-88set-first", BCompiles);
     ("c77-r3-88set-second", BCompiles);
     ("c77-r3-q3-nofaofg", BCompiles);
@@ -1451,6 +1452,20 @@ let test_r3_88until_second _ =
   let uplc = compile_both ~label:"c77-r3-88until-second" source in
   check_accept_cli ~label:"c77-r3-88until-second" uplc
 
+(* C2 top-level parent: a 01 item has no <top>_q_ binding, so the
+   identity read falls back to the bare path (same term as before
+   C2) instead of referencing a free variable. Guards the
+   r7-m1-unknown regression (BE-CPS-WF free N_q_N). *)
+let test_r3_88toplevel _ =
+  let source, _ =
+    build ~id:"c77-r3-88toplevel"
+      ~ws:[ "01 N VALUE 1."; "88 MATCHED VALUE \"a\"."; "01 M PIC 9 VALUE 0." ]
+      ~linkage:lku
+      ~body:[ "IF MATCHED ACCEPT ELSE REJECT END-IF." ]
+  in
+  let uplc = compile_both ~label:"c77-r3-88toplevel" source in
+  check_reject_cli ~label:"c77-r3-88toplevel" uplc
+
 (* C2 SET: with G.N = 0, SET FIRST-READY writes the FIRST parent
    (observable 0 -> 1) and leaves the second parent alone. *)
 let ws_88set0 =
@@ -1634,6 +1649,7 @@ let suite =
          "r3-88eval2" >:: test_r3_88eval2;
          "r3-88until-first" >:: test_r3_88until_first;
          "r3-88until-second" >:: test_r3_88until_second;
+         "r3-88toplevel" >:: test_r3_88toplevel;
          "r3-88set-first" >:: test_r3_88set_first;
          "r3-88set-second" >:: test_r3_88set_second;
          "r3-q3-nofaofg" >:: test_r3_q3_nofaofg;

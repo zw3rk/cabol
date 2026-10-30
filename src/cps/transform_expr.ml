@@ -9965,17 +9965,30 @@ and transform_condition_identifier ctx ?loc cond_name var_name =
                       refuse_returned_kind ctx ?loc parent_spelling kind;
                       term
                   | _ ->
-                      let term =
-                        mk_var
-                          (Transform_perf.qualified_field_name top.name
-                             last.name)
-                      in
-                      let kind =
-                        if is_cbl62_exempt ctx parent_spelling then K_unknown
-                        else kind_of_mark (classify_chain chain)
-                      in
-                      refuse_returned_kind ctx ?loc parent_spelling kind;
-                      term)
+                      if List.length chain = 1 then
+                        (* Top-level parent: no <top>_q_ binding is
+                           emitted for 01 items, so the identity read
+                           above would reference a free variable.
+                           Fall back to the pre-C2 bare path (check +
+                           bare read): unique names read the only
+                           binding, duplicated top-level names keep
+                           the fail-closed CBL-77 (same gap as a
+                           shadowed REDEFINES base — no binding holds
+                           it). *)
+                        checked_term parent_spelling
+                      else
+                        let term =
+                          mk_var
+                            (Transform_perf.qualified_field_name top.name
+                               last.name)
+                        in
+                        let kind =
+                          if is_cbl62_exempt ctx parent_spelling then
+                            K_unknown
+                          else kind_of_mark (classify_chain chain)
+                        in
+                        refuse_returned_kind ctx ?loc parent_spelling kind;
+                        term)
             | _ -> (
                 try
                   let var, _ =
