@@ -6,28 +6,33 @@
    CBL-75 check classifies at [`Other]; COMPUTE binary sides read
    through [transform_arith_expr], whose name-based Data unwrap ignores
    the write (BASE faults `Expected data constant'), so they keep
-   [`Arith]. A bare dropped Minting built-in under COMPUTE reads
-   through the COMPUTE-arm unwrap, which likewise ignores the write
-   (BASE faults), so it is checked at [`Arith]; any other bare
-   COMPUTE source reads through [transform_operand] and is unchecked
-   (a value copy BASE runs).
+   [`Arith]. A bare COMPUTE operand is never refused (U1, lane 38 R8,
+   review R5 blocker): a program-wide "written somewhere" flag cannot
+   justify a refusal, so the bare operand keeps BASE's outcome in
+   every case (proven-only rule: the read's kind depends on flow, so
+   it is not proven).
 
    Value-level evidence (BASE + pluc, MINTING, -O0/-O1/default;
    scratch probe_forms.py): after `MOVE 1 TO CURRENT-POLICY-ID',
    ADD/SUBTRACT (bare and ON SIZE ERROR) compile on BASE and evaluate
-   to 1/-1; COMPUTE bare and COMPUTE binary (+,-,*,/, scoped or not)
-   compile on BASE and fault `Type mismatch: Expected data constant';
-   COMPUTE bare with no preceding write compiles on BASE and evaluates
-   to the policy bytes. ADD/SUBTRACT GIVING and MULTIPLY/DIVIDE
-   statements do not exist in the grammar (parser.mly has only
-   AddStmt/SubtractStmt/ComputeStmt; the lexer has no GIVING keyword):
-   every spelling is a parse error identical on BASE and HEAD.
+   to 1/-1; COMPUTE binary (+,-,*,/, scoped or not) compiles on BASE
+   and faults `Type mismatch: Expected data constant'; every bare
+   COMPUTE of CURRENT-POLICY-ID (write before the read, write after
+   the read, false conditional write, unused-paragraph write, no
+   write) compiles on BASE and evaluates to the policy bytes.
+   ADD/SUBTRACT GIVING and MULTIPLY/DIVIDE statements do not exist in
+   the grammar (parser.mly has only AddStmt/SubtractStmt/ComputeStmt;
+   the lexer has no GIVING keyword): every spelling is a parse error
+   identical on BASE and HEAD.
 
    On frozen L38R6 the read-site detectors fail (add-direct,
-   sub-direct, add-ose, sub-ose refuse; compute-bare compiles;
-   hook-add prints a Bytes line; hook-compute-bare prints no Bytes
+   sub-direct, add-ose, sub-ose refuse; hook-add prints a Bytes
    line). compute-add/sub/mul/div, compute-bare-nowrite and the four
-   parse-identity cells pass there too (retained pins). *)
+   parse-identity cells pass there too (retained pins). On frozen
+   L38R7 (round-7 HEAD) the U1 detectors fail: compute-bare,
+   compute-write-after-read, compute-false-conditional and
+   compute-unused-paragraph refuse, and hook-compute-bare prints a
+   Bytes line. *)
 
 open OUnit2
 
@@ -61,7 +66,7 @@ let compile exe src opt =
   let cmd =
     Printf.sprintf "%s compile %s -o %s%s" (shell_quote exe)
       (shell_quote cabol) (shell_quote uplc)
-      (if opt = "1" then " -O 1" else "")
+      (if opt = "1" then " -O 1" else if opt = "0" then " -O 0" else "")
   in
   let ic = Unix.open_process_in (cmd ^ " 2>&1") in
   let buf = Buffer.create 256 in
@@ -279,10 +284,10 @@ let r7_sub_ose =
     (fun opt -> assert_same_outcome ~rule:"r7-sub-ose" ~src ~opt)
     [ "1"; "default" ]
 
-(* R7: bare COMPUTE of a dropped built-in reads through the
-   COMPUTE-arm unwrap, which ignores the write (Arith): HEAD refuses
-   CBL-75 at the operand span; BASE compiles but pluc faults
-   `Expected data constant'. Fails on L38R6 (which compiles). *)
+(* U1 (lane 38, R8): re-pinned from the R7 refusal. A program-wide
+   write flag cannot justify a refusal, so the bare COMPUTE operand
+   keeps BASE's outcome: HEAD compiles byte-identically to BASE
+   (pluc: the policy bytes). Fails on L38R7 (which refuses CBL-75). *)
 let r7_compute_bare =
   "r7-compute-bare" >:: fun _ ->
   let src =
@@ -290,13 +295,57 @@ let r7_compute_bare =
       ~stmts:(move1 ^ "           COMPUTE WS-M = CURRENT-POLICY-ID.\n" ^ tail)
   in
   List.iter
-    (fun opt ->
-      assert_base_compiles ~rule:"r7-compute-bare" ~src ~opt;
-      assert_head_refuses ~rule:"r7-compute-bare" ~src ~opt
-        ~message:
-          "18:27: error: [CBL-75] arithmetic operand is a bytestring \
-           (CURRENT-POLICY-ID); COMPUTE needs numbers")
+    (fun opt -> assert_same_outcome ~rule:"r7-compute-bare" ~src ~opt)
     [ "1"; "default" ]
+
+(* U1 (lane 38, R8): the reviewer's write-after-read shape. The write
+   comes after the read, so no flow reaches it; BASE compiles and
+   evaluates the policy bytes, and HEAD must do the same. Fails on
+   L38R7 (which refuses CBL-75). *)
+let r7_compute_write_after_read =
+  "r7-compute-write-after-read" >:: fun _ ->
+  let src =
+    cardano_minting ~ws:ws_items
+      ~stmts:
+        ("           COMPUTE WS-M = CURRENT-POLICY-ID.\n" ^ move1 ^ tail)
+  in
+  List.iter
+    (fun opt ->
+      assert_same_outcome ~rule:"r7-compute-write-after-read" ~src ~opt)
+    [ "0"; "1"; "default" ]
+
+(* U1 (lane 38, R8): the reviewer's false-conditional-write shape. The
+   write cannot execute (WS-N is 0), so the read keeps the built-in
+   binding; BASE compiles and evaluates the policy bytes. Fails on
+   L38R7 (which refuses CBL-75). *)
+let r7_compute_false_conditional =
+  "r7-compute-false-conditional" >:: fun _ ->
+  let src =
+    cardano_minting ~ws:ws_items
+      ~stmts:
+        ("           IF WS-N = 1 MOVE 1 TO CURRENT-POLICY-ID END-IF.\n"
+       ^ "           COMPUTE WS-M = CURRENT-POLICY-ID.\n" ^ tail)
+  in
+  List.iter
+    (fun opt ->
+      assert_same_outcome ~rule:"r7-compute-false-conditional" ~src ~opt)
+    [ "0"; "1"; "default" ]
+
+(* U1 (lane 38, R8): the reviewer's unused-paragraph-write shape. The
+   write sits in a paragraph nothing performs; BASE compiles and
+   evaluates the policy bytes. Fails on L38R7 (which refuses CBL-75). *)
+let r7_compute_unused_paragraph =
+  "r7-compute-unused-paragraph" >:: fun _ ->
+  let src =
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. PROBE.\n       SCRIPT-PURPOSE. MINTING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n"
+    ^ ws_items ^ "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n          05 FILLER PIC X(1).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n"
+    ^ "           COMPUTE WS-M = CURRENT-POLICY-ID.\n" ^ tail
+    ^ "       UNUSED-PARA.\n" ^ move1 ^ "       END CONTRACT PROBE.\n"
+  in
+  List.iter
+    (fun opt ->
+      assert_same_outcome ~rule:"r7-compute-unused-paragraph" ~src ~opt)
+    [ "0"; "1"; "default" ]
 
 (* R7: bare COMPUTE with no preceding write still reads the built-in
    binding (BASE evaluates to the policy bytes): no check fires, HEAD
@@ -431,16 +480,20 @@ let r7_hook_add_unknown =
     ~needle:(Some "CURRENT-POLICY-ID: Unknown")
     ~absent:(Some "CURRENT-POLICY-ID: Bytes")
 
-(* R7: the COMPUTE bare-operand dropped-builtin read classifies Arith
-   (Bytes). Fails on L38R6 (no Bytes line). *)
-let r7_hook_compute_bare_bytes =
-  "r7-hook-compute-bare-bytes" >:: fun _ ->
+(* U1 (lane 38, R8): re-pinned from the R7 Bytes pin. With no
+   bare-COMPUTE refusal there is no Arith read of the operand left to
+   pin: the lowering's reads see the write (Other), so the hook
+   prints Unknown and never Bytes. Fails on L38R7 (Bytes line). *)
+let r7_hook_compute_bare_unknown =
+  "r7-hook-compute-bare-unknown" >:: fun _ ->
   let src =
     cardano_minting ~ws:ws_items
       ~stmts:(move1 ^ "           COMPUTE WS-M = CURRENT-POLICY-ID.\n" ^ tail)
   in
-  assert_hook ~rule:"r7-hook-compute-bare-bytes" ~name:"CURRENT-POLICY-ID"
-    ~src ~needle:(Some "CURRENT-POLICY-ID: Bytes") ~absent:None
+  assert_hook ~rule:"r7-hook-compute-bare-unknown" ~name:"CURRENT-POLICY-ID"
+    ~src
+    ~needle:(Some "CURRENT-POLICY-ID: Unknown")
+    ~absent:(Some "CURRENT-POLICY-ID: Bytes")
 
 let suite =
   "reg_CBL38_r7_read_site"
@@ -450,6 +503,9 @@ let suite =
          r7_add_ose;
          r7_sub_ose;
          r7_compute_bare;
+         r7_compute_write_after_read;
+         r7_compute_false_conditional;
+         r7_compute_unused_paragraph;
          r7_compute_bare_nowrite;
          r7_compute_add;
          r7_compute_sub;
@@ -460,7 +516,7 @@ let suite =
          r7_multiply_stmt_parse;
          r7_divide_stmt_parse;
          r7_hook_add_unknown;
-         r7_hook_compute_bare_bytes;
+         r7_hook_compute_bare_unknown;
        ]
 
 let _ = run_test_tt_main suite
