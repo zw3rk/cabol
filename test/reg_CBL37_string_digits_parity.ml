@@ -2410,7 +2410,9 @@ let row_r8_alias_write_thru =
     head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 
 (* Round-8 D5 r5 reviewer input corr88-both.cabol.
-   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+   base: BaseFault "Type mismatch: Expected bytestring constant".
+   Lane 40 P6: the 88-carrying pair moves, so HEAD carries the
+   source bytes "A,B" (was a silent no-op holding 42). *)
 let row_r8_corr88_both =
   { name = "r8-corr88-both";
     ws =
@@ -2418,10 +2420,12 @@ let row_r8_corr88_both =
     stmts =
       "           MOVE CORRESPONDING SRCG TO DSTG.\n           STRING N OF DSTG DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 
 (* Round-8 D5 r5 reviewer input corr88-dst.cabol.
-   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+   base: BaseFault "Type mismatch: Expected bytestring constant".
+   Lane 40 P6: the 88-carrying pair moves, so HEAD carries the
+   source bytes "A,B" (was a silent no-op holding 42). *)
 let row_r8_corr88_dst =
   { name = "r8-corr88-dst";
     ws =
@@ -2429,10 +2433,12 @@ let row_r8_corr88_dst =
     stmts =
       "           MOVE CORRESPONDING SRCG TO DSTG.\n           STRING N OF DSTG DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 
 (* Round-8 D5 r5 reviewer input corr88-src.cabol.
-   base: BaseFault "Type mismatch: Expected bytestring constant". *)
+   base: BaseFault "Type mismatch: Expected bytestring constant".
+   Lane 40 P6: the 88-carrying pair moves, so HEAD carries the
+   source bytes "A,B" (was a silent no-op holding 42). *)
 let row_r8_corr88_src =
   { name = "r8-corr88-src";
     ws =
@@ -2440,7 +2446,7 @@ let row_r8_corr88_src =
     stmts =
       "           MOVE CORRESPONDING SRCG TO DSTG.\n           STRING N OF DSTG DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseFault "Type mismatch: Expected bytestring constant";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 
 (* Round-8 D5 r5 reviewer input group-store-group.cabol.
    base: BaseFault "Type mismatch: Expected integer constant". *)
