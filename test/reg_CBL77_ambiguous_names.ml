@@ -2259,7 +2259,7 @@ let test_r5_sametop_set_second _ =
    the second declaration (was: value cell over duplicate top-level 01s). *)
 let test_r5_top_88 _ =
   check_cbl77_decl ~label:"c77-r5-top-88"
-    ~message:"N is declared twice in record N (N (WORKING-STORAGE), N (WORKING-STORAGE)); rename one"
+    ~message:"N is declared twice in record N (N (WORKING-STORAGE, declared 2 times)); rename one"
     ~ws:ws_top88 ~linkage:lku
       ~body:[ "IF FIRST-READY ACCEPT ELSE REJECT END-IF." ]
     ~dline:11 ~dcol:3
@@ -2350,8 +2350,8 @@ let test_r5_map_binder _ =
 let test_r5_ambig_base _ =
   check_cbl77_decl ~label:"c77-r5-ambig-base"
     ~message:
-      "B is declared twice in record G (B OF A OF G (WORKING-STORAGE), B OF A OF G \
-       (WORKING-STORAGE)); rename one"
+      "B is declared twice in record G (B OF A OF G (WORKING-STORAGE, \
+       declared 2 times)); rename one"
     ~ws:ws_ambb ~linkage:lku
     ~body:[ "IF N OF A = 1 ACCEPT ELSE REJECT END-IF." ]
     ~dline:12 ~dcol:3

@@ -14,19 +14,26 @@
     wanted key among the signatories accepts, a foreign key and an
     empty signatory list reject with the script error term.
 
-    The collision and control programs below became illegal with
-    CBL-61 (user decision 2026-10-25): each declares SIGNATORY in
-    WORKING-STORAGE ([01 SIGNATORY ... OCCURS 1 TIMES]) and again in
-    LINKAGE, so the name is ambiguous. The eight collision/control
-    tests now pin the located CBL-61 refusal at each level instead of
-    the old accept verdict: the [CBL-61] rule code, the name
-    SIGNATORY, the exact line:col of the reported (first LINKAGE)
-    declaration, and both declaration locations named in the message.
-    The guard-selection coverage the old tests carried is not
-    reachable by a legal program now: without the WORKING-STORAGE
-    SIGNATORY the same earlier-non-OCCURS/later-OCCURS-DYNAMIC shape
-    fails to lower at base with [[BE-CPS-WF] Free variable in CPS
-    (compiler bug): SIGNATORY], so no new guard test is pinned. *)
+    A4 precedence (user decision 2026-10-30, lane 39): a bare
+    reference to an ambiguous name reports CBL-77 before the CBL-61
+    declaration check runs. The collision and control programs below
+    each declare SIGNATORY in WORKING-STORAGE ([01 SIGNATORY ...
+    OCCURS 1 TIMES]) and again in LINKAGE, and read it bare
+    ([LENGTH OF SIGNATORY] at 42:31), so the eight collision/control
+    tests pin the located CBL-77 refusal at each level: the [CBL-77]
+    rule code, the name SIGNATORY, the exact line:col of the bare
+    reference, and the J2 candidate rendering (indistinguishable
+    LINKAGE twins print once with their count; "; rename one" only
+    when no qualification tells any candidate apart). The CBL-61
+    declaration coverage stays alive in the two twin tests below:
+    the same declarations with every SIGNATORY reference removed, so
+    the A4 pre-pass is silent and the CBL-61 refusal still fires at
+    the first LINKAGE declaration (16:17). The guard-selection
+    coverage the old tests carried is not reachable by a legal
+    program now: without the WORKING-STORAGE SIGNATORY the same
+    earlier-non-OCCURS/later-OCCURS-DYNAMIC shape fails to lower at
+    base with [[BE-CPS-WF] Free variable in CPS (compiler bug):
+    SIGNATORY], so no new guard test is pinned. *)
 
 open OUnit2
 open Cabol_parser
@@ -325,16 +332,15 @@ let control_source = {|       IDENTIFICATION DIVISION.
        END CONTRACT MIN-CONTAINS.
 |}
 
-(** CBL-61 refusal pin: the program must be refused before lowering,
-    with exactly one diagnostic located at the first LINKAGE
-    declaration of SIGNATORY, naming every declaration of the name in
-    both sections. No evaluation happens, so pluc is not required. *)
-let test_guard_refusal ~label ~source ~body level _ =
+(** Refusal pin shared by both guards: the program must be refused
+    before lowering, with exactly one diagnostic. No evaluation
+    happens, so pluc is not required. *)
+let test_refusal ~label ~source ~expected_loc ~expected_code level _ =
   let tag = Opt.to_string level in
   let label_tag = label ^ "-" ^ tag in
   let filename = label_tag ^ ".cabol" in
   (* D4 (user decision 2026-10-27): printed columns are 1-based. *)
-  let expected = filename ^ ":16:17: error: [CBL-61] " ^ body in
+  let expected = filename ^ expected_loc ^ expected_code in
   (match Parse.parse_string ~filename source with
   | Error err ->
       assert_failure
@@ -350,28 +356,60 @@ let test_guard_refusal ~label ~source ~body level _ =
       match outcome with
       | `Compiled ->
           assert_failure
-            (Printf.sprintf "%s: expected [CBL-61] refusal, compiled ok"
-               label_tag)
-      | `Refused
-            (Cabol_cps.Transform_error.DuplicateWsLinkage [ _ ] as err) ->
+            (Printf.sprintf "%s: expected refusal, compiled ok" label_tag)
+      | `Refused err -> (
           let actual = Cabol_cps.Transform_error.to_string err in
-          assert_equal ~msg:(label_tag ^ ": CBL-61 refusal text") expected
-            actual
-      | `Refused other ->
-          assert_failure
-            (Printf.sprintf "%s: expected one [CBL-61] diagnostic, got %s"
-               label_tag
-               (Cabol_cps.Transform_error.to_string other))))
+          assert_equal ~msg:(label_tag ^ ": refusal text") expected
+            actual)))
 
 let levels = [ Opt.O0; Opt.O1; Opt.O2; Opt.O3 ]
 
-let collision_body =
+(** J1 CBL-77 pin (A4 precedence): the bare [LENGTH OF SIGNATORY]
+    reference at 42:31 refuses before the CBL-61 declaration check. *)
+let test_ambig_refusal ~label ~source ~body =
+  test_refusal ~label ~source
+    ~expected_loc:":42:31: error: [CBL-77] " ~expected_code:body
+
+(** J1 CBL-61 twin pin: the same declarations with no SIGNATORY
+    reference at all, so the A4 pre-pass is silent and the CBL-61
+    declaration refusal still fires at the first LINKAGE declaration
+    (16:17). *)
+let test_cbl61_twin ~label ~source ~body =
+  test_refusal ~label ~source
+    ~expected_loc:":16:17: error: [CBL-61] " ~expected_code:body
+
+let collision_ambig_body =
+  "SIGNATORY is ambiguous (SIGNATORY (WORKING-STORAGE), SIGNATORY OF \
+   TX-INFO OF SCRIPT-CONTEXT (LINKAGE, declared 2 times)); rename one"
+
+let control_ambig_body =
+  "SIGNATORY is ambiguous (SIGNATORY, SIGNATORY OF TX-INFO); qualify it"
+
+let collision_cbl61_body =
   "SIGNATORY is declared in both WORKING-STORAGE (10:11) and LINKAGE \
    (16:17, 24:17); rename one (an unqualified SIGNATORY is ambiguous)."
 
-let control_body =
+let control_cbl61_body =
   "SIGNATORY is declared in both WORKING-STORAGE (10:11) and LINKAGE \
    (16:17); rename one (an unqualified SIGNATORY is ambiguous)."
+
+(** Twins: the collision/control declarations with every SIGNATORY
+    reference removed ([COMPUTE WS-COUNT = 1] instead of
+    [LENGTH OF SIGNATORY]), so CBL-61 still fires for this shape. *)
+let twin_source source =
+  let needle = "COMPUTE WS-COUNT = LENGTH OF SIGNATORY." in
+  let replacement = "COMPUTE WS-COUNT = 1." in
+  let len_needle = String.length needle in
+  let len_source = String.length source in
+  let rec find i =
+    if i + len_needle > len_source then
+      assert_failure "twin_source: LENGTH OF SIGNATORY not found"
+    else if String.sub source i len_needle = needle then i
+    else find (i + 1)
+  in
+  let i = find 0 in
+  String.sub source 0 i ^ replacement
+  ^ String.sub source (i + len_needle) (len_source - i - len_needle)
 
 let suite =
   "contains-linkage-occurs"
@@ -382,14 +420,28 @@ let suite =
        @ List.map
            (fun level ->
              "collision-" ^ Opt.to_string level
-             >:: test_guard_refusal ~label:"collision"
-                  ~source:collision_source ~body:collision_body level)
+             >:: test_ambig_refusal ~label:"collision"
+                  ~source:collision_source ~body:collision_ambig_body level)
            levels
        @ List.map
            (fun level ->
              "control-" ^ Opt.to_string level
-             >:: test_guard_refusal ~label:"control" ~source:control_source
-                  ~body:control_body level)
+             >:: test_ambig_refusal ~label:"control"
+                  ~source:control_source ~body:control_ambig_body level)
+           levels
+       @ List.map
+           (fun level ->
+             "collision-twin-" ^ Opt.to_string level
+             >:: test_cbl61_twin ~label:"collision-twin"
+                  ~source:(twin_source collision_source)
+                  ~body:collision_cbl61_body level)
+           levels
+       @ List.map
+           (fun level ->
+             "control-twin-" ^ Opt.to_string level
+             >:: test_cbl61_twin ~label:"control-twin"
+                  ~source:(twin_source control_source)
+                  ~body:control_cbl61_body level)
            levels
 
 let () = run_test_tt_main suite
