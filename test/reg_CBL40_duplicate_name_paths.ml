@@ -20,10 +20,11 @@
         control, transitive paragraph nest, author two-paragraph
         nest, THRU range in a loop (range head resets the counter),
         CORR via a THRU range, a loop calling a CORR paragraph.
-        D1 scope: the P1/P2 loop-threading fixes apply only when the
-        program declares a data name twice; all-once programs keep
-        BASE3 threading (p2_uniq_para pins the boundary: HEAD ==
-        BASE3 == 0, the historical staleness).
+        Controller decision 2026-10-31 (correctness over D1): the
+        P1/P2 loop-threading fixes apply to every program, including
+        all-once ones (p2_uniq_para re-pinned: HEAD == 1, BASE3 ==
+        0, the historical staleness; q1_uniq_move/set/vary are the
+        three controller probes, HEAD == 7/1/6, BASE3 == 0).
     P3. Qualified MAP dispatch: CALL map-* USING M OF G unwrapped
         at the first same-named map's value type. Every MAP-OF
         lookup goes through the shared operand resolution.
@@ -121,6 +122,7 @@ let d0 = datum_arg "Constr 0 [I 0]"
 let int0 = "(program 1.1.0 (con integer 0))"
 let int1 = "(program 1.1.0 (con integer 1))"
 let int2 = "(program 1.1.0 (con integer 2))"
+let int6 = "(program 1.1.0 (con integer 6))"
 let int7 = "(program 1.1.0 (con integer 7))"
 let bs41 = "(program 1.1.0 (con bytestring #41))"
 let bs042 = "(program 1.1.0 (con bytestring #303432))"
@@ -572,10 +574,11 @@ DO-SET.
        SET READY TO TRUE.
 |}
 
-(** D1 scope boundary: every name here is declared once (N only
-    under G.A; H carries Q), so the loop keeps BASE3's historical
-    threading and the paragraph SET stays stale (0) — exactly like
-    BASE3. Contrast p2_para_set (N duplicated), which the fix
+(** Unique-name loop threading (controller decision 2026-10-31:
+    correctness over D1): every name here is declared once (N only
+    under G.A; H carries Q), yet the loop threads the paragraph
+    SET to 1. BASE3 keeps the historical cross-iteration staleness
+    (0). Contrast p2_para_set (N duplicated), which the fix also
     threads to 1. *)
 let p2_uniq_para =
   prog ~id:"P2-UNIQ-PARA"
@@ -604,6 +607,82 @@ MIDDLE.
        PERFORM DO-SET.
 DO-SET.
        SET READY TO TRUE.
+|}
+
+(** Q1 controller probes (unique names; correctness over D1): the
+    loop threads every storage binding the body writes, including
+    writes of PERFORMed paragraphs. Mirrors .../dupfix/ctl/u-*.cabol
+    (bare N, as the controller ran them). *)
+let q1_uniq_move =
+  prog ~id:"Q1-UNIQ-MOVE"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A.
+10 N PIC 9 VALUE 0.
+88 READY VALUE 1.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM UNTIL I > 0 PERFORM DO-MOVE ADD 1 TO I END-PERFORM.
+       GOBACK RETURNING N.
+DO-MOVE.
+       MOVE 7 TO N.
+|}
+
+let q1_uniq_set =
+  prog ~id:"Q1-UNIQ-SET"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A.
+10 N PIC 9 VALUE 0.
+88 READY VALUE 1.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM UNTIL I > 0 PERFORM DO-SET ADD 1 TO I END-PERFORM.
+       GOBACK RETURNING N.
+DO-SET.
+       SET READY TO TRUE.
+|}
+
+let q1_uniq_vary =
+  prog ~id:"Q1-UNIQ-VARY"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A.
+10 N PIC 9 VALUE 0.
+88 READY VALUE 1.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 PERFORM DO-ADD END-PERFORM.
+       GOBACK RETURNING N.
+DO-ADD.
+       ADD 2 TO N.
 |}
 
 (** Two paragraphs called in sequence inside one loop iteration;
@@ -1528,7 +1607,19 @@ let suite =
                 ~base2:(`Value int2);
          "p2_uniq_para"
          >:: check_value "p2_uniq_para" ~source:p2_uniq_para ~datum:d0
-                ~head:int0
+                ~head:int1
+                ~base3:(`Value int0) ~base2:(`Value int0);
+         "q1_uniq_move"
+         >:: check_value "q1_uniq_move" ~source:q1_uniq_move ~datum:d0
+                ~head:int7
+                ~base3:(`Value int0) ~base2:(`Value int0);
+         "q1_uniq_set"
+         >:: check_value "q1_uniq_set" ~source:q1_uniq_set ~datum:d0
+                ~head:int1
+                ~base3:(`Value int0) ~base2:(`Value int0);
+         "q1_uniq_vary"
+         >:: check_value "q1_uniq_vary" ~source:q1_uniq_vary ~datum:d0
+                ~head:int6
                 ~base3:(`Value int0) ~base2:(`Value int0);
          "p2_thru_loop"
          >:: check_value "p2_thru_loop" ~source:p2_thru_loop ~datum:d0

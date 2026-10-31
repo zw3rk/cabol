@@ -274,11 +274,26 @@ let substitute_paragraph_markers bodies term =
   let is_ignore_binding x =
     String.length x >= 7 && String.sub x 0 7 = "ignore_"
   in
+  (* A paragraph-call marker, seeing through the source-location
+     wrappers [locate_marker] adds. A loop body consisting of a
+     single paragraph call lowers (via [transform_stmt], not the
+     rest-threading dispatcher) to a bare located marker with no
+     terminal VUnit, so [extend_body_with_recurse] wraps it in a
+     plain TLet; without location transparency that wrapper falls
+     into the general arm below and the paragraph's rebindings stay
+     confined to the RHS — the loop's recursive call then threads
+     stale values (lane 40 Q1: VARYING+paragraph gave 0, UNTIL+single
+     paragraph looped forever). *)
+  let rec marker_target = function
+    | TVar v -> perform_marker_name v
+    | TLocated (_, t) -> marker_target t
+    | _ -> None
+  in
   let rec sub t =
     match t with
     | TLocated (loc, term) -> TLocated (loc, sub term)
-    | TLet (x, TVar v, rest) when perform_marker_name v <> None ->
-        let name = Option.get (perform_marker_name v) in
+    | TLet (x, e, rest) when marker_target e <> None ->
+        let name = Option.get (marker_target e) in
         (match resolve_marker name with
          | Some body ->
              let body' = sub body in
@@ -300,7 +315,7 @@ let substitute_paragraph_markers bodies term =
                   shadowing rule as [CpsPatterns.sequence] and the
                   non-terminal statement wrapper in transform.ml.) *)
              TLet (x, body', rest')
-         | None -> TLet (x, TVar v, sub rest))
+         | None -> TLet (x, sub e, sub rest))
     | TVar v ->
         (match perform_marker_name v with
          | Some name ->
@@ -375,34 +390,13 @@ let parent_of_condition condition_values id =
     snapshot, by storage binding like every direct write form, so a
     loop threads exactly what its body writes. Without [ctx] the
     historical direct-only collection applies. *)
-(* Lane 40 D1 scope: true when the program declares a DATA DIVISION
-   name more than once (case-insensitive like CBL-77, 88 condition
-   names excluded — P1/P2 thread data bindings, and an 88 writes
-   through its data parent). The lane-40 loop-threading fixes (P1
-   CORR-leaf expansion below, P2 paragraph expansion in
-   [collect_named]) apply only then; programs whose names are all
-   declared once keep the historical collection, so their generated
-   code is byte-identical to BASE3 (Rule D1). Limitation, recorded
-   for the backlog: a singly-declared name written by a
-   loop-called paragraph keeps BASE3's cross-iteration staleness;
-   threading it would change unique-name codegen. *)
-let program_has_duplicate_data c =
-  let names =
-    List.filter_map
-      (fun d ->
-        if d.Transform_context.c77_cond then None
-        else
-          Some
-            (String.uppercase_ascii d.Transform_context.c77_spelling))
-      c.Transform_context.cbl77_decls
-  in
-  let sorted = List.sort String.compare names in
-  let rec dup = function
-    | a :: (b :: _ as rest) -> a = b || dup rest
-    | _ -> false
-  in
-  dup sorted
-
+(* Lane 40 (controller decision 2026-10-31: correctness over D1):
+   the P1 CORR-leaf expansion below and the P2 paragraph expansion
+   in [collect_named] apply to every program. A UPLC change in a
+   program with unique names is allowed when it repairs a wrong
+   value shown at value level: a singly-declared name written by a
+   loop-called paragraph kept BASE3's cross-iteration staleness
+   (silent 0 instead of the written value). *)
 let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
   (* G3.3: loop accumulators thread the SET write's storage binding
      (via [Transform_expr.set_condition_write_name]), not the bare
@@ -420,13 +414,9 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
   in
   (* P2 (lane 40): paragraph statement snapshot and declaration-order
      names for THRU expansion; empty without [ctx]. The expansion
-     itself is D1-scoped (see [program_has_duplicate_data]): without
-     duplicate data declarations the historical collection holds. *)
-  let expand_paragraphs =
-    match ctx with
-    | None -> false
-    | Some c -> program_has_duplicate_data c
-  in
+     applies whenever [ctx] is present (controller decision
+     2026-10-31: correctness over D1). *)
+  let expand_paragraphs = Option.is_some ctx in
   let para_stmts =
     match ctx with
     | None -> []
@@ -513,15 +503,11 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
            never writes, so post-loop reads went stale). WS
            destinations only: a LINKAGE or unresolvable destination
            keeps the historical group name, preserving the lowering's
-           own refusal/diagnostic precedence. D1-scoped like P2: in a
-           program without duplicate data declarations the historical
-           group name holds, so unique-name codegen is BASE3-identical
-           (a moving pair already implies a shared — hence duplicate —
-           leaf name, so the scope costs no fixed shape). *)
+           own refusal/diagnostic precedence. Applies to every
+           program (controller decision 2026-10-31: correctness
+           over D1). *)
         match ctx with
         | None -> dest_record :: acc
-        | Some c when not (program_has_duplicate_data c) ->
-            dest_record :: acc
         | Some c -> (
             match
               ( Transform_expr.corr_find_group c src_record,
@@ -548,7 +534,7 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
      [set_parent], CORRESPONDING leaves via the arm above). Unknown
      paragraphs contribute nothing — the lowering raises its own
      diagnostic there. Reached only when [expand_paragraphs] holds
-     (D1 scope: the program declares a data name twice). *)
+     ([ctx] present). *)
   and collect_named acc name =
     if Hashtbl.mem visited name then acc
     else begin
