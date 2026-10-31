@@ -283,11 +283,23 @@ let substitute_paragraph_markers bodies term =
      into the general arm below and the paragraph's rebindings stay
      confined to the RHS — the loop's recursive call then threads
      stale values (lane 40 Q1: VARYING+paragraph gave 0, UNTIL+single
-     paragraph looped forever). *)
+     paragraph looped forever). The splice re-applies the marker's
+     own location wrappers around the pasted body, exactly as the
+     general arm's splice does for ignore-bound markers — call-site
+     attribution (and published source maps) is unchanged; only the
+     value scope is repaired. *)
   let rec marker_target = function
     | TVar v -> perform_marker_name v
     | TLocated (_, t) -> marker_target t
     | _ -> None
+  in
+  (* Location wrappers around a marker RHS, outermost-first. *)
+  let rec marker_locs = function
+    | TLocated (loc, t) -> loc :: marker_locs t
+    | _ -> []
+  in
+  let rewrap locs t =
+    List.fold_right (fun loc acc -> TLocated (loc, acc)) locs t
   in
   let rec sub t =
     match t with
@@ -299,7 +311,8 @@ let substitute_paragraph_markers bodies term =
              let body' = sub body in
              let rest' = sub rest in
              if Utils.has_terminal_unit body' then
-               Utils.replace_terminal_unit body' rest'
+               rewrap (marker_locs e)
+                 (Utils.replace_terminal_unit body' rest')
              else
                (* DEF-B-01: the paragraph body ends in a term with no
                   terminal VUnit — a PERFORM VARYING/UNTIL loop
