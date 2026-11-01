@@ -307,23 +307,54 @@ let rec generate_term_with_origin origin env = function
           param_bindings
           (generate_term_with_origin origin cont_env cont_body)
       in
-      let env' = Env.bind_cont k cont_lambda env in
+      (* Lane 42 W4: a continuation used more than once is emitted
+         once as a UPLC lambda bound at the [TLetCont] site and applied
+         at each use, instead of a freshened copy per use. Sound: the
+         lambda is a value (strict evaluation is effect-free), its free
+         variables are bound outside the site and stay in scope at every
+         use (lexical scoping with fresh binders), and each use applies
+         the same arguments the inline copy received. Sharing applies
+         only when strictly profitable in UPLC nodes:
+         [(uses-1)*|cont| - uses*nargs - 2 > 0]. Single-use bindings
+         keep the historical substituted shape byte-identically (a
+         variable reference would only add overhead there). *)
+      let uses =
+        Cabol_cps.Optimize.count_contapp_uses k body
+        + Cabol_cps.Optimize.count_primapp_uses k body
+      in
+      let share_profitable =
+        uses > 1
+        && (uses - 1) * node_count cont_lambda
+             - uses * List.length param_bindings - 2
+             > 0
+      in
+      let env' =
+        if share_profitable then
+          let kvar = fresh_cps_name ("k_" ^ k) in
+          Env.bind_cont k (Var kvar) env
+        else Env.bind_cont k cont_lambda env
+      in
+      let body' = generate_term_with_origin origin env' body in
+      let body'' =
+        if share_profitable then
+          match Env.lookup_cont k env' with
+          | Var kvar -> Apply (Lambda (kvar, body'), cont_lambda)
+          | _ -> body'
+        else body'
+      in
       (if cont_stats_enabled () then
-         let uses =
-           Cabol_cps.Optimize.count_contapp_uses k body
-           + Cabol_cps.Optimize.count_primapp_uses k body
-         in
          if uses > 1 then
            let line = Cabol_cps.Transform_perform.cont_stats_line cont_body in
            Printf.eprintf
              "cont-stats letcont k=%s uses=%d cps_nodes=%d uplc_nodes=%d \
-              line=%d\n\
+              line=%d shared=%d\n\
               %!"
              k uses
              (Cabol_cps.Transform_perform.cps_node_count cont_body)
              (node_count cont_lambda)
-             line);
-      generate_term_with_origin origin env' body
+             line
+             (if share_profitable then 1 else 0));
+      body''
   | TApp (f, args) -> (
       (* Special case for builtin lambda application *)
       match (Cabol_cps.Cps_ast.strip_locations f, args) with

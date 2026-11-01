@@ -606,11 +606,401 @@ and append_tracked count term after =
                  (match el_opt with Some t -> t | None -> el) )))
   | _ -> None
 
+(** Var-namespace free variables (lane 42 W4): like [free_vars] but
+    continuation names in [TContApp]/[TPrimApp] position are NOT
+    collected. A shared continuation keeps its outer continuation
+    references bound to the enclosing scope; they must never become
+    value parameters (which would mistarget the jump at codegen). *)
+let rec free_cps_vars bound t =
+  match t with
+  | TLocated (_, t) -> free_cps_vars bound t
+  | TValue _ -> VarSet.empty
+  | TVar v ->
+      if VarSet.mem v bound then VarSet.empty else VarSet.singleton v
+  | TLet (x, e, b) ->
+      VarSet.union (free_cps_vars bound e)
+        (free_cps_vars (VarSet.add x bound) b)
+  | TLetCont (_, ps, c, a) ->
+      let bound_c =
+        List.fold_left (fun s p -> VarSet.add p s) bound ps
+      in
+      VarSet.union (free_cps_vars bound_c c) (free_cps_vars bound a)
+  | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) ->
+      free_cps_vars (VarSet.add v bound) inner
+  | TApp (f, args) ->
+      List.fold_left
+        (fun s t -> VarSet.union s (free_cps_vars bound t))
+        (free_cps_vars bound f) args
+  | TContApp (_, args) ->
+      List.fold_left
+        (fun s t -> VarSet.union s (free_cps_vars bound t))
+        VarSet.empty args
+  | TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun s t -> VarSet.union s (free_cps_vars bound t))
+        VarSet.empty args
+  | TIf (c, th, el) ->
+      VarSet.union (free_cps_vars bound c)
+        (VarSet.union (free_cps_vars bound th) (free_cps_vars bound el))
+  | TSelect (e, _) -> free_cps_vars bound e
+  | THalt t -> free_cps_vars bound t
+  | TError _ -> VarSet.empty
+
+(** Final-tree hash-cons groups (lane 42 W4). Push-time recording
+    proved stale: pushed continuations are rewritten beyond
+    recognition before the end of lowering (CU-213: every push with
+    copies>=2 reaches the sweep with occ=0 AND alpha_occ=0 —
+    paragraph substitution and chunk/function assembly rewrite pushed
+    regions, so the recorded pre-rewrite term never matches the final
+    tree, while the final copies match EACH OTHER). The sweep
+    therefore groups what is ACTUALLY repeated in the final tree:
+    one bottom-up pass hashes every subtree (bound value/continuation
+    names by de Bruijn depth, free names by string, locations
+    transparent), counts occurrences per hash, and retains two sample
+    terms per group for an exact alpha-equality check before sharing
+    (hash collisions must never merge different terms). O(size) per
+    pass; passes repeat only after an actual share (each share
+    strictly decreases CPS nodes, so the loop terminates). *)
+type hash_group = {
+  mutable count : int;
+  mutable sample1 : term;
+  mutable sample2 : term option;
+}
+
+let combine_hash h1 h2 = h1 * 65599 + h2
+
+(** Bottom-up alpha-insensitive hash with occurrence recording. The
+    [TApp (lambda, [var; inner])] shape binds [var] in [inner] (loop
+    accumulator/counter lambdas), like [TLet]. *)
+let scan_subtrees table body =
+  let rec scan depth_vals depth_conts t =
+    let h =
+      match t with
+      | TLocated (_, t) -> scan depth_vals depth_conts t
+      | TValue v -> combine_hash 1 (Hashtbl.hash v)
+      | TVar v -> (
+          match List.assoc_opt v depth_vals with
+          | Some d -> combine_hash 2 d
+          | None -> combine_hash 3 (Hashtbl.hash v))
+      | TError e -> combine_hash 4 (Hashtbl.hash e)
+      | TLet (x, e, b) ->
+          let he = scan depth_vals depth_conts e in
+          let env' = (x, 0) :: List.map (fun (n, d) -> (n, d + 1)) depth_vals in
+          combine_hash he (scan env' depth_conts b)
+      | TLetCont (k, ps, c, a) ->
+          let hc_env =
+            (k, 0) :: List.map (fun (n, d) -> (n, d + 1)) depth_conts
+          in
+          let hv_env =
+            List.fold_left
+              (fun e p -> (p, 0) :: List.map (fun (n, d) -> (n, d + 1)) e)
+              depth_vals ps
+          in
+          combine_hash (scan hv_env hc_env c) (scan depth_vals hc_env a)
+      | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) ->
+          let env' = (v, 0) :: List.map (fun (n, d) -> (n, d + 1)) depth_vals in
+          combine_hash 11 (scan env' depth_conts inner)
+      | TApp (f, args) ->
+          List.fold_left
+            (fun acc a -> combine_hash acc (scan depth_vals depth_conts a))
+            (scan depth_vals depth_conts f)
+            args
+      | TContApp (k, args) ->
+          let hk =
+            match List.assoc_opt k depth_conts with
+            | Some d -> combine_hash 5 d
+            | None -> combine_hash 6 (Hashtbl.hash k)
+          in
+          List.fold_left
+            (fun acc a -> combine_hash acc (scan depth_vals depth_conts a))
+            hk args
+      | TPrimApp (op, args, k) ->
+          let hk =
+            match List.assoc_opt k depth_conts with
+            | Some d -> combine_hash 7 d
+            | None -> combine_hash 8 (Hashtbl.hash k)
+          in
+          List.fold_left
+            (fun acc a -> combine_hash acc (scan depth_vals depth_conts a))
+            (combine_hash 9 (combine_hash (Hashtbl.hash op) hk))
+            args
+      | TIf (c, th, el) ->
+          combine_hash
+            (scan depth_vals depth_conts c)
+            (combine_hash
+               (scan depth_vals depth_conts th)
+               (scan depth_vals depth_conts el))
+      | TSelect (e, f) ->
+          combine_hash (scan depth_vals depth_conts e) (Hashtbl.hash f)
+      | THalt t -> combine_hash 10 (scan depth_vals depth_conts t)
+    in
+    (match Hashtbl.find_opt table h with
+    | Some g ->
+        g.count <- g.count + 1;
+        (match g.sample2 with None -> g.sample2 <- Some t | Some _ -> ())
+    | None ->
+        Hashtbl.add table h { count = 1; sample1 = t; sample2 = None });
+    h
+  in
+  scan [] [] body
+
+(** Exact alpha-equality (lane 42 W4): simultaneous traversal pairing
+    bound value variables and bound continuation names positionally;
+    free names must be identical; locations transparent. Guards the
+    hash groups against collisions before any sharing. *)
+let alpha_equal_terms t1 t2 =
+  let rec eq pairs pairs_c t1 t2 =
+    match (t1, t2) with
+    | TLocated (_, t1), _ -> eq pairs pairs_c t1 t2
+    | _, TLocated (_, t2) -> eq pairs pairs_c t1 t2
+    | TValue v1, TValue v2 -> v1 = v2
+    | TVar x, TVar y -> (
+        match List.assoc_opt x pairs with
+        | Some y' -> y' = y
+        | None -> x = y)
+    | TError e1, TError e2 -> e1 = e2
+    | TLet (x, e, b), TLet (x', e', b') ->
+        eq pairs pairs_c e e' && eq ((x, x') :: pairs) pairs_c b b'
+    | TLetCont (k, ps, c, a), TLetCont (k', ps', c', a') -> (
+        match
+          (try
+             List.fold_left2
+               (fun acc p p' ->
+                 match acc with None -> None | Some l -> Some ((p, p') :: l))
+               (Some []) ps ps'
+           with Invalid_argument _ -> None)
+        with
+        | None -> false
+        | Some ppairs ->
+            eq (ppairs @ pairs) ((k, k') :: pairs_c) c c'
+            && eq pairs ((k, k') :: pairs_c) a a')
+    | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]), TApp
+        ( TValue (VBuiltin "lambda"),
+          [ TVar v'; inner' ] ) ->
+        eq ((v, v') :: pairs) pairs_c inner inner'
+    | TApp (f, args), TApp (f', args') -> (
+        match
+          List.fold_left2
+            (fun acc a a' -> acc && eq pairs pairs_c a a')
+            true args args'
+        with
+        | res -> res && eq pairs pairs_c f f'
+        | exception Invalid_argument _ -> false)
+    | TContApp (k, args), TContApp (k', args') ->
+        let kk =
+          match List.assoc_opt k pairs_c with
+          | Some k'' -> k'' = k'
+          | None -> k = k'
+        in
+        kk
+        &&
+        (try List.for_all2 (eq pairs pairs_c) args args'
+         with Invalid_argument _ -> false)
+    | TPrimApp (op, args, k), TPrimApp (op', args', k') ->
+        op = op'
+        &&
+        (match List.assoc_opt k pairs_c with
+        | Some k'' -> k'' = k'
+        | None -> k = k')
+        &&
+        (try List.for_all2 (eq pairs pairs_c) args args'
+         with Invalid_argument _ -> false)
+    | TIf (c, th, el), TIf (c', th', el') ->
+        eq pairs pairs_c c c' && eq pairs pairs_c th th'
+        && eq pairs pairs_c el el'
+    | TSelect (e, f), TSelect (e', f') -> f = f' && eq pairs pairs_c e e'
+    | THalt t, THalt t' -> eq pairs pairs_c t t'
+    | _ -> false
+  in
+  eq [] [] t1 t2
+
+(** Continuation names referenced but not bound within [t] (lane 42
+    W4). A continuation hoisted to program top would leave such a
+    reference unbound (or captured), so groups whose body references
+    an outer continuation are conservatively skipped. *)
+let rec outer_cont_refs bound t =
+  match t with
+  | TLocated (_, t) -> outer_cont_refs bound t
+  | TLet (_, e, b) ->
+      VarSet.union (outer_cont_refs bound e) (outer_cont_refs bound b)
+  | TLetCont (k, _, c, a) ->
+      let bound' = VarSet.add k bound in
+      VarSet.union (outer_cont_refs bound' c) (outer_cont_refs bound' a)
+  | TApp (f, args) ->
+      List.fold_left
+        (fun s t -> VarSet.union s (outer_cont_refs bound t))
+        (outer_cont_refs bound f) args
+  | TContApp (k, args) ->
+      let refs =
+        List.fold_left
+          (fun s t -> VarSet.union s (outer_cont_refs bound t))
+          VarSet.empty args
+      in
+      if VarSet.mem k bound then refs else VarSet.add k refs
+  | TPrimApp (_, args, k) ->
+      let refs =
+        List.fold_left
+          (fun s t -> VarSet.union s (outer_cont_refs bound t))
+          VarSet.empty args
+      in
+      if VarSet.mem k bound then refs else VarSet.add k refs
+  | TIf (c, th, el) ->
+      VarSet.union (outer_cont_refs bound c)
+        (VarSet.union (outer_cont_refs bound th) (outer_cont_refs bound el))
+  | TSelect (e, _) -> outer_cont_refs bound e
+  | THalt t -> outer_cont_refs bound t
+  | TValue _ | TVar _ | TError _ -> VarSet.empty
+
+(** Minimum subtree size (CPS nodes) for a hash-cons share
+    candidate (lane 42 W4). Smaller repeats can never clear the
+    profit gate; the floor only saves recount work. *)
+let min_share_nodes = 6
+
+(** Replace every alpha-equivalent occurrence of [pat] with [by]
+    (lane 42 W4): hash-cons groups are alpha-insensitive (bound names
+    may differ per copy), so matching is exact alpha-equality, not
+    structural identity. A replaced occurrence keeps its outermost
+    source location on the call, so no occurrence loses its map
+    entries to the shared body. Callers ensure [by] contains no [pat]
+    (fresh continuation applications), so one pass terminates with
+    all copies shared. *)
+let rec replace_occurrences pat by term =
+  if alpha_equal_terms pat term then by
+  else
+    match term with
+    | TLocated (loc, t) ->
+        if alpha_equal_terms pat t then TLocated (loc, by)
+        else TLocated (loc, replace_occurrences pat by t)
+    | TLet (x, e, b) ->
+        TLet (x, replace_occurrences pat by e, replace_occurrences pat by b)
+    | TLetCont (k, ps, c, a) ->
+        TLetCont
+          (k, ps, replace_occurrences pat by c, replace_occurrences pat by a)
+    | TApp (f, fargs) ->
+        TApp
+          ( replace_occurrences pat by f,
+            List.map (replace_occurrences pat by) fargs )
+    | TContApp (k, cargs) ->
+        TContApp (k, List.map (replace_occurrences pat by) cargs)
+    | TPrimApp (op, pargs, k) ->
+        TPrimApp (op, List.map (replace_occurrences pat by) pargs, k)
+    | TIf (c, th, el) ->
+        TIf
+          ( replace_occurrences pat by c,
+            replace_occurrences pat by th,
+            replace_occurrences pat by el )
+    | TSelect (e, f) -> TSelect (replace_occurrences pat by e, f)
+    | THalt t -> THalt (replace_occurrences pat by t)
+    | (TValue _ | TVar _ | TError _) as leaf -> leaf
+
+(** Share one repeated continuation at program top (lane 42 W4).
+    Binds [after] once as [TLetCont] around [body] with [after]'s
+    free variables as parameters and replaces every occurrence with
+    a same-variables application. Value-identical: each use site
+    passes the variables the inline copy read (lexical resolution at
+    the same position gives the same bindings), so the shared body
+    evaluates with the same values at the same points; no read or
+    write moves. Continuations are lazy (a bound [TLetCont] body runs
+    only when applied), so hoisting past strict code is effect-free.
+    Returns [body] unchanged unless profitable:
+    [(occ-1)*|after| - occ*(1+|params|) - 1 - 2*occ - 2 > 0]
+    (the margin covers wrapper overhead even if codegen inlines). *)
+let share_after_at_top body after occ =
+  let params = VarSet.elements (free_cps_vars VarSet.empty after) in
+  if not (VarSet.is_empty (outer_cont_refs VarSet.empty after)) then body
+  else
+    let profit =
+      (occ - 1) * cps_node_count after
+      - occ * (1 + List.length params)
+      - 1 - (2 * occ) - 2
+    in
+    if profit <= 0 then body
+    else
+      let k = fresh_cont "shared" in
+      let args = List.map (fun v -> TVar v) params in
+      let body' = replace_occurrences after (TContApp (k, args)) body in
+      let shared = TLetCont (k, params, after, body') in
+      (match after with
+      | TLocated (loc, _) -> TLocated (loc, shared)
+      | _ -> shared)
+
+(** End-of-transform sweep (lane 42 W4): share profitable repeated
+    subterms of the final lowered tree. Groups come from
+    [scan_subtrees] (alpha-insensitive hash-cons: exact or
+    alpha-equivalent repeats group together regardless of any
+    rewriting between push time and here). Largest first so an outer
+    share absorbs inner copies into its single body (inner groups
+    then fail the recount and are skipped). The table is rebuilt
+    after every share, so occurrence counts are always current; each
+    share strictly decreases CPS nodes, so the loop terminates. *)
+let sweep_shared_continuations body =
+  let shared_count = ref 0 in
+  let scanned = ref 0 in
+  let rec loop body =
+    let table = Hashtbl.create 1024 in
+    ignore (scan_subtrees table body);
+    let groups =
+      Hashtbl.fold
+        (fun _ g acc -> if g.count >= 2 then g :: acc else acc)
+        table []
+    in
+    let with_size =
+      List.filter_map
+        (fun g ->
+          let nodes = cps_node_count g.sample1 in
+          if nodes < min_share_nodes then None else Some (nodes, g))
+        groups
+    in
+    let by_size_desc =
+      List.sort (fun (a, _) (b, _) -> compare b a) with_size
+    in
+    match by_size_desc with
+    | [] -> body
+    | _ -> (
+        let rec try_groups = function
+          | [] -> body
+          | (nodes, g) :: rest -> (
+              match g.sample2 with
+              | None -> try_groups rest
+              | Some s2 ->
+                  if not (alpha_equal_terms g.sample1 s2) then
+                    try_groups rest
+                  else
+                    let occ = g.count in
+                    let before = cps_node_count body in
+                    let body' =
+                      share_after_at_top body g.sample1 occ
+                    in
+                    let delta = cps_node_count body' - before in
+                    if delta < 0 then begin
+                      incr shared_count;
+                      (if cont_stats_enabled () then
+                         Printf.eprintf
+                           "cont-stats sweep occ=%d nodes=%d line=%d \
+                            delta=%d\n\
+                            %!"
+                           occ nodes
+                           (cont_stats_line g.sample1)
+                           delta);
+                      loop body'
+                    end else try_groups rest)
+        in
+        incr scanned;
+        try_groups by_size_desc)
+  in
+  let result = loop body in
+  (if cont_stats_enabled () then
+     Printf.eprintf "cont-stats sweep scans=%d shared=%d\n%!" !scanned
+       !shared_count);
+  result
+
 (** Top-level entry: identical tree to the tracked traversal, plus
     one default-off statistics line per spliced continuation (lane
     42 W1). The [site] label names the push shape for the W2 table:
     [extend-recurse], [para-marker], [para-general], [stmt-join],
-    [stmt-join-cached]. *)
+    [stmt-join-cached]. The end-of-transform hash-cons sweep in
+    Transform.transform_program_unlocked binds profitable repeated
+    subterms of the final tree once as a shared continuation. *)
 let append_after_loop_exits ?(site = "stmt-join") term after =
   let count = { copies = 0; loops = 0 } in
   let result = append_tracked count term after in
@@ -618,11 +1008,17 @@ let append_after_loop_exits ?(site = "stmt-join") term after =
      match result with
      | Some _ ->
          Printf.eprintf
-           "cont-stats push site=%s copies=%d loops=%d cps_nodes=%d line=%d\n\
+           "cont-stats push site=%s copies=%d loops=%d cps_nodes=%d line=%d \
+            h=%s\n\
             %!"
            site count.copies count.loops (cps_node_count after)
            (cont_stats_line after)
+           (Digest.to_hex (Digest.string (Marshal.to_string after [])))
      | None -> ());
+  (* Lane 42 W4: the returned tree is lane-41-identical (no wrapping
+     during traversal — that perturbed splice paths and regressed a
+     lane-41 value). Sharing happens in the end-of-transform
+     hash-cons sweep over the final tree. *)
   result
 
 (** Extend a loop body with the recursive call by sequencing it after
