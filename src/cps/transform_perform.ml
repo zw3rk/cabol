@@ -661,8 +661,34 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
         (match dest_var dest with Some v -> v :: acc | None -> acc)
     | ComputeStmt { dest; extra_dests; _ } ->
         dest :: extra_dests @ acc
-    | MoveStmt (_, dest) ->
-        (match dest_var dest with Some v -> v :: acc | None -> acc)
+    | MoveStmt (src, dest) -> (
+        match dest_var dest with
+        | None -> acc
+        | Some v -> (
+            (* Lane 41 L3: a group-to-group MOVE with a byte-copy shape
+               writes every receiving leaf (through
+               [group_move_dest_bindings], mirroring the lowering) in
+               addition to the destination group name. Without [ctx]
+               (or a non-byte-copy shape) keep the historical group
+               name, preserving diagnostic precedence. *)
+            match ctx with
+            | None -> v :: acc
+            | Some c -> (
+                let leaf_writes =
+                  match src.node with
+                  | OpIdentifier src_id -> (
+                      match
+                        Transform_expr.group_move_decide c src_id v
+                      with
+                      | Transform_expr.GmBytes shape ->
+                          List.concat_map
+                            (Transform_expr.group_move_dest_bindings c
+                               shape.Transform_expr.gms_dst_top)
+                            shape.Transform_expr.gms_dst
+                      | _ -> [])
+                  | _ -> []
+                in
+                v :: leaf_writes @ acc)))
     | IfStmt { then_stmts; else_stmts; _ } ->
         let acc = List.fold_left collect acc then_stmts in
         (match else_stmts with

@@ -159,6 +159,31 @@ val corr_match_pairs :
 val corr_storage_binding :
   string option -> string -> string -> string
 
+type group_move_leaf = {
+  gm_name : string;
+  gm_kind : [ `Num of int | `Alpha of int ];
+}
+
+val group_move_leaf_width : group_move_leaf -> int
+
+type group_move_shape = {
+  gms_src_top : string;
+  gms_dst_top : string;
+  gms_src : group_move_leaf list;
+  gms_dst : group_move_leaf list;
+}
+
+type group_move_decision =
+  | GmBytes of group_move_shape
+  | GmHistorical
+  | GmRefuse of string
+
+val group_move_decide :
+  Transform_context.context -> string -> string -> group_move_decision
+
+val group_move_dest_bindings :
+  Transform_context.context -> string -> group_move_leaf -> string list
+
 (** CBL-61 (user decision 2026-10-25): refuse a data name declared in
     both WORKING-STORAGE and LINKAGE, reported at the later
     declaration and naming both. Runs on declarations, before

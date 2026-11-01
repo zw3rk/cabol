@@ -4876,6 +4876,215 @@ let corr_storage_binding top_opt group_name leaf_name =
   | Some top -> Transform_perf.qualified_field_name top leaf_name
   | None -> Transform_perf.qualified_field_name group_name leaf_name
 
+(* {1 Lane 41 L3: group-MOVE byte layout}
+
+   A plain [MOVE G TO H] between WORKING-STORAGE groups is COBOL's
+   alphanumeric group move: the sending group's bytes are copied into
+   the receiving group, then the receiving leaves read from those
+   bytes. The lowering historically bound only the destination group
+   name (whose binding no leaf read consults), so every leaf read
+   after the move saw the pre-move value. When both groups flatten
+   to scalar numeric/alphanumeric DISPLAY leaves of statically known
+   width, the lowering copies leaf by leaf through one concatenated
+   byte string (truncating an over-long source, space-padding a
+   short one); any other shape keeps the historical lowering
+   ([group_move_shape_of] returns [None]). Table shapes never reach
+   here — CBL-62 refuses them at the MOVE operands first. *)
+
+(** One group-MOVE leaf: the authored name and its byte width. *)
+type group_move_leaf = {
+  gm_name : string;
+  gm_kind : [ `Num of int | `Alpha of int ];
+}
+
+(** Byte width of one group-MOVE leaf. *)
+let group_move_leaf_width leaf =
+  match leaf.gm_kind with `Num w | `Alpha w -> w
+
+(** Classify a leaf description for group MOVE: unsigned [9(n)] and
+    [X(n)]/[A(n)] DISPLAY leaves only. Signed, decimal-point,
+    scaled, edited, USAGE-carrying, REDEFINES, OCCURS and PIC-less
+    leaves have no group-MOVE byte form here. *)
+let group_move_leaf_kind (desc : Cabol_common.Ast.data_description) =
+  match desc.usage with
+  | Some _ -> None
+  | None -> (
+      if desc.occurs <> None || desc.occurs_dynamic then None
+      else if desc.redefines <> None then None
+      else
+        match desc.picture with
+        | None -> None
+        | Some pic ->
+            let up = String.uppercase_ascii pic in
+            let bad =
+              String.contains up 'S' || String.contains up 'V'
+              || String.contains up 'P' || String.contains up 'Z'
+              || String.contains up 'B' || String.contains up '0'
+              || String.contains up '*' || String.contains up '$'
+              || String.contains up '-' || String.contains up '+'
+              || String.contains up '/' || String.contains up ','
+              || String.contains up '.' || String.contains up 'E'
+            in
+            if bad then None
+            else
+              let width = Redefines_utils.pic_length pic in
+              if width <= 0 then None
+              else if String.contains up 'X' || String.contains up 'A'
+              then Some (`Alpha width)
+              else if String.contains up '9' then Some (`Num width)
+              else None)
+
+(** Flatten a group's subordinates to group-MOVE leaves in
+    declaration order (88 condition names contribute no bytes; a
+    nested group contributes its own leaves). Mirrors
+    [corr_leaf_paths]' traversal: an item whose only subordinates
+    are 88s is still an elementary leaf when it declares data of its
+    own. Returns [Error reason] naming the first leaf (or nested
+    group) with no group-MOVE byte form. *)
+let group_move_flatten subs =
+  let ( let* ) = Result.bind in
+  let rec go entries =
+    match entries with
+    | [] -> Ok []
+    | entry :: rest -> (
+        match entry.Cabol_common.Ast.node with
+        | Cabol_common.Ast.ConditionName _ -> go rest
+        | Cabol_common.Ast.DataDescription desc -> (
+            let is_data = function
+              | { Cabol_common.Ast.node =
+                     Cabol_common.Ast.DataDescription _; _ } ->
+                  true
+              | _ -> false
+            in
+            let data_subs = List.filter is_data desc.subordinates in
+            (match data_subs with
+             | [] ->
+                 (* Elementary leaf (or a condition-only group holding
+                    data of its own, as in [corr_leaf_paths]). *)
+                 let is_leaf =
+                   desc.subordinates = [] || desc.picture <> None
+                   || desc.value <> None || desc.usage <> None
+                   || desc.redefines <> None
+                 in
+                 if not is_leaf then go rest
+                 else (
+                   match group_move_leaf_kind desc with
+                   | None ->
+                       Error
+                         (Printf.sprintf
+                            "leaf %s has no group-MOVE byte form \
+                             (unsigned PIC 9(n) and PIC X(n)/A(n) \
+                             DISPLAY leaves only)"
+                            desc.name)
+                   | Some kind ->
+                       let* tail = go rest in
+                       Ok ({ gm_name = desc.name; gm_kind = kind } :: tail))
+             | _ -> (
+                 (* Nested group: no OCCURS / REDEFINES / USAGE on the
+                    way down either (a table or overlay group has no
+                    group-MOVE byte form). *)
+                 if
+                   desc.occurs <> None || desc.occurs_dynamic
+                   || desc.redefines <> None || desc.usage <> None
+                 then
+                   Error
+                     (Printf.sprintf
+                        "subgroup %s has no group-MOVE byte form \
+                         (OCCURS, REDEFINES and USAGE groups are not \
+                         byte-copied)"
+                        desc.name)
+                 else
+                   let* here = go data_subs in
+                   let* tail = go rest in
+                   Ok (here @ tail)))))
+  in
+  go subs
+
+(** The byte-copy shape of a group-to-group MOVE, when the lowering
+    can do it at value level. Empty leaf lists are a valid (vacuous)
+    move. *)
+type group_move_shape = {
+  gms_src_top : string;
+  gms_dst_top : string;
+  gms_src : group_move_leaf list;
+  gms_dst : group_move_leaf list;
+}
+
+(** How a plain [MOVE src TO dst] between two names lowers. *)
+type group_move_decision =
+  | GmBytes of group_move_shape
+      (** Both name WS groups with a byte form: copy the bytes. *)
+  | GmHistorical
+      (** Not a WS-group pair (a side is scalar, LINKAGE or
+          unresolvable): keep the historical lowering. *)
+  | GmRefuse of string
+      (** A WS-group pair with no byte form: refuse with a located
+          error naming the offending item. *)
+
+(** Decide the group-MOVE lowering of [MOVE src TO dst]. The caller
+    runs this after the CBL-62 group-operand refusals, so table
+    shapes are already errors and never reach the [GmRefuse]
+    below. *)
+let group_move_decide ctx src_record dest_record =
+  match
+    (corr_find_group ctx src_record, corr_find_group ctx dest_record)
+  with
+  | Some (Corr_ws (src_top, src_subs)), Some (Corr_ws (dst_top, dst_subs)) -> (
+      let top_problem name =
+        match find_group_desc ctx name with
+        | None -> Some "is not a known group"
+        | Some d ->
+            if d.occurs <> None || d.occurs_dynamic then
+              Some "is an OCCURS group"
+            else if d.redefines <> None then Some "is a REDEFINES group"
+            else if d.usage <> None then Some "has a USAGE clause"
+            else None
+      in
+      (match (top_problem src_record, top_problem dest_record) with
+       | Some _, _ ->
+           GmRefuse
+             (Printf.sprintf
+                "group %s %s: group MOVE only byte-copies plain \
+                 WORKING-STORAGE groups"
+                src_record
+                (Option.get (top_problem src_record)))
+       | _, Some _ ->
+           GmRefuse
+             (Printf.sprintf
+                "group %s %s: group MOVE only byte-copies plain \
+                 WORKING-STORAGE groups"
+                dest_record
+                (Option.get (top_problem dest_record)))
+       | None, None -> (
+           match
+             (group_move_flatten src_subs, group_move_flatten dst_subs)
+           with
+           | Ok src, Ok dst ->
+               GmBytes
+                 {
+                   gms_src_top = src_top;
+                   gms_dst_top = dst_top;
+                   gms_src = src;
+                   gms_dst = dst;
+                 }
+           | Error reason, _ ->
+               GmRefuse (Printf.sprintf "group %s: %s" src_record reason)
+           | _, Error reason ->
+               GmRefuse (Printf.sprintf "group %s: %s" dest_record reason))))
+  | _ -> GmHistorical
+
+(** Storage bindings a group-MOVE destination leaf is written
+    through: the top-qualified binding always (what qualified reads
+    consult), plus the bare name for singly-declared leaves (what
+    bare reads — and deep qualified reads through the base-2 gate —
+    consult). Multiply-bound leaves keep the qualified binding only,
+    mirroring MOVE CORRESPONDING; bare reads of those names are
+    CBL-77 errors anyway. *)
+let group_move_dest_bindings ctx dst_top leaf =
+  let qual = Transform_perf.qualified_field_name dst_top leaf.gm_name in
+  if is_cbl62_exempt ctx leaf.gm_name then [ qual ]
+  else [ leaf.gm_name; qual ]
+
 (** The WS description owning the 88 condition name [cn_name]
     (first pre-order hit, like the lowering's WS-first
     [condition_values] merge), or [None] for LINKAGE/undeclared

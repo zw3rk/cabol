@@ -2290,7 +2290,24 @@ and transform_stmt_body ctx stmt =
               [redefines_splice_write], which lowers the REDEFINES base
               through [transform_identifier] and can raise), so the
               check runs after the arm's complete term is built. *)
-           let t = bind_src id in
+           (* Lane 41 L3: a group-to-group MOVE with a byte-copy shape
+              binds the destination group (as before) and then copies
+              the sending bytes leaf by leaf; a WS-group pair with no
+              byte form is a located error. *)
+           let t =
+             match src.node with
+             | OpIdentifier src_id -> (
+                 match Transform_expr.group_move_decide ctx src_id id with
+                 | Transform_expr.GmHistorical -> bind_src id
+                 | Transform_expr.GmBytes shape ->
+                     Utils.CpsPatterns.sequence
+                       [ bind_src id; transform_group_move_bytes ctx shape ]
+                 | Transform_expr.GmRefuse reason ->
+                     Error.raise_located !Utils.current_stmt_loc
+                       (Printf.sprintf "Cannot MOVE group %s to group %s: %s"
+                          src_id id reason))
+             | _ -> bind_src id
+           in
            Transform_expr.check_move_literal_width ctx src dest;
            t
        | OpArrayAccess (arr, indices) ->
@@ -7160,6 +7177,161 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
     bind_primop PFstPair [TVar pair_var] tag_var (
       bind_primop PSndPair [TVar pair_var] fields_var
         arm_chain))
+
+(** Transform a plain group-to-group MOVE with the byte-copy shape
+    (lane 41 L3): concatenate the sending leaves' bytes (numeric
+    leaves contribute their COBOL DISPLAY digits), space-pad to the
+    receiving width, split at the receiving leaves' static offsets
+    and convert back (digits parse to integers, bytes stay bytes),
+    then bind every receiving leaf through
+    [Transform_expr.group_move_dest_bindings]. All offsets, widths
+    and the pad length are compile-time constants; the slices and
+    indices can therefore never run out of range. *)
+and transform_group_move_bytes ctx
+    (shape : Transform_expr.group_move_shape) =
+  let fresh = Utils.fresh_var in
+  let int n = mk_value (VInt n) in
+  (* A qualified leaf read: the same declaration the lowering reads
+     (top-anchored, so nested leaves resolve through their group). *)
+  let read_leaf top leaf =
+    Transform_expr.transform_operand ctx
+      (Cabol_common.Ast.OpQualified
+         (leaf.Transform_expr.gm_name, top))
+  in
+  (* Normalize an integer to [0, modulus): Plutus [PMod] may keep
+     the dividend's sign, so shift a negative remainder up once. *)
+  let normalize value modulus body =
+    let raw = fresh "gm_mod" in
+    let is_neg = fresh "gm_neg" in
+    let shifted = fresh "gm_shift" in
+    bind_primop PMod [ value; int modulus ] raw
+      (bind_primop PLt [ TVar raw; int 0 ] is_neg
+         (TIf
+            ( TVar is_neg,
+              bind_primop PAdd [ TVar raw; int modulus ] shifted
+                (body (TVar shifted)),
+              body (TVar raw) )))
+  in
+  (* Byte form of one sending leaf: its value as bytes ([k] receives
+     the variable holding them). Numeric leaves contribute their
+     low-order digits, zero-padded to the declared width. *)
+  let byte_form top leaf rest =
+    let v = read_leaf top leaf in
+    match leaf.Transform_expr.gm_kind with
+    | `Alpha _ -> rest v
+    | `Num w ->
+        let rec pow10 n acc = if n <= 0 then acc else pow10 (n - 1) (10 * acc) in
+        let empty = fresh "gm_empty" in
+        normalize v (pow10 w 1) (fun m ->
+            let rec digits i rem tail k =
+              if i >= w then k tail
+              else
+                let d = fresh "gm_digit" in
+                let r = fresh "gm_rem" in
+                let b = fresh "gm_byte" in
+                let acc' = fresh "gm_acc" in
+                bind_primop PRemainder [ rem; int 10 ] d
+                  (bind_primop PQuotient [ rem; int 10 ] r
+                     (bind_primop PAdd [ TVar d; int 48 ] b
+                        (bind_primop PConsByteString [ TVar b; tail ] acc'
+                           (digits (i + 1) (TVar r) (TVar acc') k))))
+            in
+            TLet
+              ( empty,
+                mk_value (VByteString Bytes.empty),
+                digits 0 m (TVar empty) (fun bytes -> rest bytes) ))
+  in
+  (* Concatenate every sending leaf's bytes ([body] receives the
+     variable holding them). *)
+  let rec concat top leaves body =
+    match leaves with
+    | [] -> body (mk_value (VByteString Bytes.empty))
+    | leaf :: rest ->
+        byte_form top leaf (fun part ->
+            concat top rest (fun tail ->
+                let joined = fresh "gm_cat" in
+                bind_primop PAppendByteString [ part; tail ] joined
+                  (body (TVar joined))))
+  in
+  (* Convert one slice back to a leaf value ([body] receives the
+     value term). Numeric slices parse decimal digits (Horner);
+     non-digit bytes count as zero. *)
+  let parse_slice src_bytes off leaf body =
+    let w = Transform_expr.group_move_leaf_width leaf in
+    let slice = fresh "gm_slice" in
+    bind_primop PSliceByteString [ int off; int w; src_bytes ] slice
+      (match leaf.Transform_expr.gm_kind with
+       | `Alpha _ -> body (TVar slice)
+       | `Num _ ->
+           let rec horner i acc k =
+             if i >= w then k acc
+             else
+               let byte = fresh "gm_b" in
+               let low = fresh "gm_low" in
+               let high = fresh "gm_high" in
+               let scaled = fresh "gm_s" in
+               let v = fresh "gm_v" in
+               let d = fresh "gm_d" in
+               let next dterm =
+                 bind_primop PMul [ acc; int 10 ] scaled
+                   (bind_primop PAdd [ TVar scaled; dterm ] v
+                      (horner (i + 1) (TVar v) k))
+               in
+               bind_primop PIndexByteString [ TVar slice; int i ] byte
+                 (bind_primop PLt [ TVar byte; int 48 ] low
+                    (bind_primop PLt [ int 57; TVar byte ] high
+                       (TIf
+                          ( TVar low,
+                            next (int 0),
+                            TIf
+                              ( TVar high,
+                                next (int 0),
+                                bind_primop PAdd [ TVar byte; int (-48) ]
+                                  d
+                                  (next (TVar d)) ) ))))
+           in
+           horner 0 (int 0) (fun v -> body v))
+  in
+  (* Split the (padded) bytes across the receiving leaves, binding
+     every leaf through all of its storage bindings. *)
+  let rec split src_bytes off dst_leaves body =
+    match dst_leaves with
+    | [] -> body
+    | leaf :: rest ->
+        let w = Transform_expr.group_move_leaf_width leaf in
+        parse_slice src_bytes off leaf (fun value ->
+            match
+              Transform_expr.group_move_dest_bindings ctx
+                shape.Transform_expr.gms_dst_top leaf
+            with
+            | [] -> split src_bytes (off + w) rest body
+            | name :: names ->
+                TLet
+                  ( name,
+                    value,
+                    List.fold_right
+                      (fun n inner -> TLet (n, value, inner))
+                      names
+                      (split src_bytes (off + w) rest body) ))
+  in
+  let total leaves =
+    List.fold_left
+      (fun acc leaf -> acc + Transform_expr.group_move_leaf_width leaf)
+      0 leaves
+  in
+  let src_total = total shape.Transform_expr.gms_src in
+  let dst_total = total shape.Transform_expr.gms_dst in
+  let pad = dst_total - src_total in
+  concat shape.Transform_expr.gms_src_top shape.Transform_expr.gms_src
+    (fun bytes ->
+      if pad <= 0 then split bytes 0 shape.Transform_expr.gms_dst
+        (mk_value VUnit)
+      else
+        let padded_var = fresh "gm_pad" in
+        let spaces = mk_value (VByteString (Bytes.make pad '\x20')) in
+        bind_primop PAppendByteString [ bytes; spaces ] padded_var
+          (split (TVar padded_var) 0 shape.Transform_expr.gms_dst
+             (mk_value VUnit)))
 
 (** Transform PERFORM statement — see {!Transform_perform}. *)
 and transform_perform_stmt ?site ctx pstmt =
