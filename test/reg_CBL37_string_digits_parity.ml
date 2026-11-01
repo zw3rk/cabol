@@ -3389,7 +3389,8 @@ let drow_r8_link_X3_bytes_compare =
         ( "CBL-67",
           22,
           14,
-          "cannot compare INPUT-N with numeric literal 42\nhint: compare \
+          "cannot compare INPUT-N (alphanumeric) with numeric literal \
+           42\nhint: compare \
            two numerics or two alphanumerics" ) }
 
 (* Round-8 D5 r5 reviewer input link-X3-bytes-return.cabol.
@@ -3437,7 +3438,8 @@ let drow_r8_link_X3_int_compare =
         ( "CBL-67",
           22,
           14,
-          "cannot compare INPUT-N with numeric literal 42\nhint: compare \
+          "cannot compare INPUT-N (alphanumeric) with numeric literal \
+           42\nhint: compare \
            two numerics or two alphanumerics" ) }
 
 (* Round-8 D5 r5 reviewer input link-X3-int-return.cabol.
@@ -3485,7 +3487,8 @@ let drow_r8_link_X3_list_compare =
         ( "CBL-67",
           22,
           14,
-          "cannot compare INPUT-N with numeric literal 42\nhint: compare \
+          "cannot compare INPUT-N (alphanumeric) with numeric literal \
+           42\nhint: compare \
            two numerics or two alphanumerics" ) }
 
 (* Round-8 D5 r5 reviewer input link-X3-list-return.cabol.
