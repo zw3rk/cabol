@@ -622,6 +622,144 @@ DO-INC.
        ADD 5 TO N.
 |})
 
+(** N3 prelude: loop_prelude plus a result cell M for the
+    paragraph-tail reads. *)
+let loop_prelude_m =
+  {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(4) VALUE 0.
+01 M PIC 9(4) VALUE 0.
+01 I PIC 9(4) VALUE 0.
+01 J PIC 9(4) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+|}
+
+(** N3 (reviewer p2_lip_direct_mid): loop first in the PERFORMed
+    paragraph, post-loop MOVE reads the loop's write (7 on HEAD; 0
+    on BASE3/L40 — the caller continuation missed the tail write). *)
+let l2_n3_lip_direct_mid =
+  prog ~id:"L41-N3-LIP-DIRECT-MID"
+    (loop_prelude_m
+   ^ {|MAIN-LOGIC.
+       PERFORM P.
+       GOBACK RETURNING M.
+P.
+       PERFORM UNTIL I > 0 MOVE 7 TO N ADD 1 TO I END-PERFORM.
+       MOVE N TO M.
+|})
+
+(** N3 (reviewer p2_lip_direct_mid_vary): VARYING form of the above
+    (6 on HEAD; 0 on BASE3/L40). *)
+let l2_n3_lip_direct_mid_vary =
+  prog ~id:"L41-N3-LIP-DIRECT-MID-VARY"
+    (loop_prelude_m
+   ^ {|MAIN-LOGIC.
+       PERFORM P.
+       GOBACK RETURNING M.
+P.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 ADD 3 TO N END-PERFORM.
+       MOVE N TO M.
+|})
+
+(** N3 (reviewer p2_lip_para_first_stmt): pre-loop write, loop
+    through a further PERFORM, post-loop ADD (8 on HEAD; 0 on
+    BASE3/L40). *)
+let l2_n3_lip_para_first_stmt =
+  prog ~id:"L41-N3-LIP-PARA-FIRST-STMT"
+    (loop_prelude_m
+   ^ {|MAIN-LOGIC.
+       PERFORM P.
+       GOBACK RETURNING M.
+P.
+       MOVE 1 TO M.
+       PERFORM UNTIL I > 0 PERFORM Q ADD 1 TO I END-PERFORM.
+       ADD N TO M.
+Q.
+       MOVE 7 TO N.
+|})
+
+(** N3 (reviewer p2_lip_para_mid_vary): loop through a further
+    PERFORM mid-paragraph, post-loop MOVE (6 on HEAD; 0 on
+    BASE3/L40). *)
+let l2_n3_lip_para_mid_vary =
+  prog ~id:"L41-N3-LIP-PARA-MID-VARY"
+    (loop_prelude_m
+   ^ {|MAIN-LOGIC.
+       PERFORM P.
+       GOBACK RETURNING M.
+P.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM Q END-PERFORM.
+       MOVE N TO M.
+Q.
+       ADD 3 TO N.
+|})
+
+(** N3 (own variant): two loops in one paragraph, the second and the
+    post-loop MOVE read the first loop's writes (22 on HEAD; 0 on
+    BASE3/L40). *)
+let l2_n3_two_loops =
+  prog ~id:"L41-N3-TWO-LOOPS"
+    (loop_prelude_m
+   ^ {|MAIN-LOGIC.
+       PERFORM P.
+       GOBACK RETURNING M.
+P.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 ADD 1 TO N END-PERFORM.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 ADD 10 TO N END-PERFORM.
+       MOVE N TO M.
+|})
+
+(** N3 (own variant): loop inside a paragraph PERFORMed from inside a
+    loop (6 on HEAD; 0 on BASE3/L40; the round-2 exe already gives
+    6 — the lane-41 gate commit fixed this sub-shape). *)
+let l2_n3_loop_in_para_from_loop =
+  prog ~id:"L41-N3-LOOP-IN-PARA-FROM-LOOP"
+    (loop_prelude_m
+   ^ {|MAIN-LOGIC.
+       PERFORM UNTIL I > 2 PERFORM P ADD 1 TO I END-PERFORM.
+       GOBACK RETURNING M.
+P.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM.
+       MOVE N TO M.
+|})
+
+(** N3 (own variant): VARYING ... IN loop inside a PERFORMed
+    paragraph, post-loop MOVE reads the iteration writes (9 on
+    HEAD; 0 on BASE3/L40). *)
+let l2_n3_varying_in_para =
+  prog ~id:"L41-N3-VARYING-IN-PARA"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(4) VALUE 0.
+01 M PIC 9(4) VALUE 0.
+01 K PIC 9(4).
+01 V PIC 9(4).
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 MP MAP-OF INTEGER TO INTEGER.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM P.
+       GOBACK RETURNING M.
+P.
+       PERFORM VARYING K, V IN MP ADD V TO N END-PERFORM.
+       MOVE N TO M.
+|}
+
+(** Datum for l2_n3_varying_in_para: one map entry 1 -> 9. *)
+let d_map1 = datum_arg "Constr 0 [Map [(I 1, I 9)]]"
+
 (** Group-MOVE cells share this prelude (single-leaf groups). *)
 let group_prelude =
   {|DATA DIVISION.
@@ -991,6 +1129,34 @@ let suite =
          "l2_q3c_func_para"
          >:: check_value "l2_q3c_func_para" ~source:l2_q3c_func_para ~datum:d0
                 ~head:int20 ~base3:(`Value int5) ~baseL40:(`Value int20);
+         (* V1 (round 3): loops inside PERFORMed paragraphs. *)
+         "l2_n3_lip_direct_mid"
+         >:: check_value "l2_n3_lip_direct_mid" ~source:l2_n3_lip_direct_mid
+                ~datum:d0 ~head:int7 ~base3:(`Value int0)
+                ~baseL40:(`Value int0);
+         "l2_n3_lip_direct_mid_vary"
+         >:: check_value "l2_n3_lip_direct_mid_vary"
+                ~source:l2_n3_lip_direct_mid_vary ~datum:d0 ~head:int6
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l2_n3_lip_para_first_stmt"
+         >:: check_value "l2_n3_lip_para_first_stmt"
+                ~source:l2_n3_lip_para_first_stmt ~datum:d0 ~head:int8
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l2_n3_lip_para_mid_vary"
+         >:: check_value "l2_n3_lip_para_mid_vary"
+                ~source:l2_n3_lip_para_mid_vary ~datum:d0 ~head:int6
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l2_n3_two_loops"
+         >:: check_value "l2_n3_two_loops" ~source:l2_n3_two_loops ~datum:d0
+                ~head:int22 ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l2_n3_loop_in_para_from_loop"
+         >:: check_value "l2_n3_loop_in_para_from_loop"
+                ~source:l2_n3_loop_in_para_from_loop ~datum:d0 ~head:int6
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l2_n3_varying_in_para"
+         >:: check_value "l2_n3_varying_in_para" ~source:l2_n3_varying_in_para
+                ~datum:d_map1 ~head:int9 ~base3:(`Value int0)
+                ~baseL40:(`Value int0);
          (* L3: group MOVE. *)
          "l3_q3a_direct"
          >:: check_value "l3_q3a_direct" ~source:l3_q3a_direct ~datum:d0
