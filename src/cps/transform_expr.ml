@@ -4494,7 +4494,15 @@ let lane37_write_keys ctx name =
   match ws with
   | _ :: _ -> ws
   | [] when lane38_is_builtin_name ctx name -> [ lane38_builtin_key name ]
-  | [] -> []
+  (* Lane 34 round 9: a write to a name with no WS homonym (a binder
+     spelling never declared in WS, e.g. a MAP binder with no
+     homonym) still rebinds the name in the lowering (the write
+     targets the binder's TLet), so record it under the empty key —
+     never a storage key — with its spelling instead of vanishing.
+     Without this the write is invisible to the void rule and the
+     binder fact is wrongly kept. The fixpoint ignores the empty key
+     (no storage key is empty) and [written] filters it. *)
+  | [] -> [ "" ]
 
 (** The storage key the operand [op] reads under the shared
     resolution (the pre-pass context carries no overrides, so this
