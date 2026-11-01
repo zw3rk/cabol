@@ -6974,7 +6974,13 @@ let classify_condition_operand ?(site : operand_read_site = `Other) ctx expr =
     unrefused comparison lowers exactly as before — in particular an
     unproven read of a PIC X/A declaration still dispatches to the
     bytestring relops (the seam would answer [KUnknown] there, which
-    must mean base behavior, not the integer relops). *)
+    must mean base behavior, not the integer relops).
+
+    Lane 34 round 9 (N3): the CondCompare arm consults this only
+    when the seam proves neither side (see the [proven_eq] dispatch
+    there) — both sides proven equal takes the proven builtin
+    instead, so a proven kind never lowers through the wrong
+    builtin. *)
 let is_bytestring_expr ctx expr =
   let pic_is_alphanumeric pic =
     String.contains pic 'X' || String.contains pic 'A'
@@ -7058,7 +7064,12 @@ let describe_cbl67_operand op info =
   let named name =
     match info.pic with
     | Some pic -> Printf.sprintf "%s %s (PIC %s)" num_or_alpha name pic
-    | None -> name
+    | None ->
+        (* Lane 34 round 9 (N1/N4): a proven kind with no picture
+           (a binder, a SEARCH index, a PIC-less item) still names
+           the proven kind, so the operand description matches the
+           kind the check decided on. *)
+        Printf.sprintf "%s (%s)" name num_or_alpha
   in
   match op with
   | OpIdentifier id -> named id
@@ -7219,7 +7230,7 @@ let rec refuse_earlier_lane_operand ctx expr =
       refuse_earlier_lane_operand ctx right
   | AELengthOf id -> refuse_length_of_group ctx expr id
 
-let check_cbl67_comparison ctx left right =
+let check_cbl67_comparison ctx ~op left right =
   if ctx.cbl57_active then (
     refuse_earlier_lane_operand ctx left;
     refuse_earlier_lane_operand ctx right;
@@ -7252,6 +7263,23 @@ let check_cbl67_comparison ctx left right =
                  (describe_cbl67_side left li)
                  (describe_cbl67_side right ri)
                  (cbl67_hint left li.kind right ri.kind) ))
+    (* Lane 34 round 9 (N3): Data supports only equality — the
+       lowering has no Data ordering builtin, so a Data-vs-Data
+       ordering comparison would emit the wrong builtin. Located
+       at the left operand (both sides are Data here). *)
+    | (KData, KData) -> (
+        match op with
+        | Equal | NotEqual -> ()
+        | LessThan | NotLessThan | GreaterThan | NotGreaterThan ->
+            Error.raise
+              (Error.StringRule
+                 ( left.loc,
+                   "CBL-67",
+                   Printf.sprintf "cannot compare %s with %s\n%s"
+                     (describe_cbl67_side left li)
+                     (describe_cbl67_side right ri)
+                     "hint: Data supports only equality comparisons; \
+                      use FUNCTION EQUALS-DATA" )))
     | _ -> ())
 
 (** CBL-67 for condition names (lane 36 R7, controller decision M1,
@@ -10507,7 +10535,30 @@ and transform_condition_body ~position ctx cond =
       let y = fresh_var "y" in
       let k = fresh_cont "cmp" in
       let cmp_result = fresh_var "cmp_result" in
-      let either_bs = is_bytestring_expr ctx left || is_bytestring_expr ctx right in
+      (* Lane 34 round 9 (N3): the comparison builtin comes from
+         the operands' proven kinds — the same seam the CBL-67 check
+         above reads — so a proven kind never lowers through the
+         wrong builtin: Bytes -> PEqualsByteString, Data ->
+         PEqualsData, Int -> PEq. Any side Unknown (or any other
+         proven kind) keeps the historical picture dispatch,
+         base-identical. *)
+      let li = classify_condition_operand_info ~site:`Compare ctx left
+      and ri = classify_condition_operand_info ~site:`Compare ctx right in
+      let proven_eq =
+        match (li.kind, ri.kind) with
+        | KBytes, KBytes -> Some `Bytes
+        | KInt, KInt -> Some `Int
+        | KData, KData -> Some `Data
+        | _ -> None
+      in
+      let both_data = proven_eq = Some `Data in
+      let either_bs =
+        match proven_eq with
+        | Some `Bytes -> true
+        | Some _ -> false
+        | None ->
+            is_bytestring_expr ctx left || is_bytestring_expr ctx right
+      in
       let either_txoutref =
         is_txoutref_data_expr ctx left || is_txoutref_data_expr ctx right
       in
@@ -10521,11 +10572,17 @@ and transform_condition_body ~position ctx cond =
       (* CBL-67 (user decision 2026-10-27): refuse an
          alphanumeric-with-numeric comparison before the type dispatch
          below (which would otherwise emit an ill-typed builtin). *)
-      check_cbl67_comparison ctx left right;
+      check_cbl67_comparison ctx ~op left right;
       let left_is_data = is_linkage_field_expr ctx left in
       let right_is_data = is_linkage_field_expr ctx right in
       let wrap_operands body_fn =
         if either_txoutref then
+          body_fn x y
+        else if both_data then
+          (* N3: both sides are proven Data terms already — no
+             unwrap. A linkage-shaped operand never proves Data
+             (LINKAGE USAGE DATA stays Unknown), and array elements
+             never prove Data either, so no unwrap is skipped. *)
           body_fn x y
         else if either_bs then
           (* Symmetric to the integer path: PUnBData a LINKAGE
@@ -10540,7 +10597,7 @@ and transform_condition_body ~position ctx cond =
               body_fn x_ref y_ref))
       in
       let eq_op =
-        if either_txoutref then PEqualsData
+        if either_txoutref || both_data then PEqualsData
         else if either_bs then PEqualsByteString
         else PEq
       in
