@@ -902,17 +902,20 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
          u <> String.uppercase_ascii key_var
          && u <> String.uppercase_ascii value_var)
       mutated in
+  let accumulator_entries =
+    List.map
+      (fun acc ->
+        (* Loop accumulators record the shadowed binding's kind in
+           the installing (parent) context, as above. *)
+        (acc, (acc, Transform_expr.binding_kind_of ctx acc)))
+      accumulators
+  in
   let inner_overrides =
     (* Genuine iteration binders: the per-iteration TLets hold scalar
        key/value values (R5 round-5 ONE DERIVATION). *)
     (key_var, (key_var, K_element))
     :: (value_var, (value_var, K_element))
-    :: List.map
-         (fun acc ->
-           (* Loop accumulators record the shadowed binding's kind in
-              the installing (parent) context, as above. *)
-           (acc, (acc, Transform_expr.binding_kind_of ctx acc)))
-         accumulators
+    :: accumulator_entries
     @ ctx.local_overrides
   in
   (* Mark key_var / value_var as Data-bound when the declaration
@@ -949,8 +952,19 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     if rest_stmts = [] then
       match cps_rest with Some t -> t | None -> mk_value VUnit
     else
-      (* R1: the rest lowers inline (map variant). *)
-      rest_stmts_fn body_ctx rest_stmts
+      (* R1: the rest lowers inline (map variant). Lane 34 round 12
+         (F1, review R6 B1): the rest is placed in the empty-list exit
+         branch, outside the per-iteration key/value TLets, so lower it
+         with the outer binder scope (accumulator overrides kept: the
+         rest sits inside the accumulator lambdas for #157) — a WS
+         homonym read after END-PERFORM classifies by the WS item. *)
+      let rest_ctx = {
+        body_ctx with
+        local_overrides = accumulator_entries @ ctx.local_overrides;
+        iteration_binders = ctx.iteration_binders;
+        lane34_binder_stack = ctx.lane34_binder_stack;
+      } in
+      rest_stmts_fn rest_ctx rest_stmts
   in
   let accumulator_inits =
     List.map (make_accumulator_init ctx) accumulators
