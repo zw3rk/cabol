@@ -37,15 +37,22 @@ val is_total : term -> bool
     item with mixed-kind or unproven writes; a LINKAGE USAGE DATA
     item (its representation is context-dependent); LINKAGE items
     without a proven PIC rule; SCRIPT-PARAMETERS reads; unproven
-    FUNCTION results; binder/SELECT names written anywhere in their
-    scope (the void is flow-insensitive); binder/SELECT names
-    re-bound inside their scope by another binder form (round 10:
-    SEARCH VARYING, an EVALUATE MATCHING arm bind, a nested PERFORM
-    VARYING ... IN install, a PERFORM VARYING counter);
+    FUNCTION results; binder/SELECT names written or re-bound
+    anywhere in the program, spelling compared case-insensitively
+    (round 11: a SEARCH VARYING index, an EVALUATE MATCHING arm
+    bind, a nested PERFORM VARYING ... IN install, a PERFORM
+    VARYING counter — including inside performed paragraphs, which
+    the lowering pastes at the PERFORM site; the void is
+    flow-insensitive); WS group items compared as a whole (round
+    11: groups bind no scalar); binder names read inside a
+    performed paragraph (round 11: the pasted paragraph captures
+    the loop binding while the classifier sees no binder);
     binder/SELECT reads at FUNCTION-argument and arithmetic
     positions (proven only at comparison positions); REDEFINES
     aliases whose picture crosses the base's proven kind;
-    undeclared names; unproven table reads and table elements. See
+    undeclared names (refused at every level — no binding; unlike
+    the paragraph-binder case above, which compiles); unproven
+    table reads and table elements. See
     DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION and
     DEBT-CBL67-UNKNOWN-MIXED-USAGE-DATA in lode/DEBT.md. *)
 

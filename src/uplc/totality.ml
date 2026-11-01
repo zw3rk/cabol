@@ -195,10 +195,11 @@ and is_total_force t =
     base [check_arity] does for any saturated non-may-fail builtin.
     SUCCESS is therefore load-bearing on the front ends: CABOL
     comparison and condition type checks (lane 36; lane 34 rounds
-    9-10 prove comparison-operand kinds — Int/Bytes/Data/Utxo with
+    9-11 prove comparison-operand kinds — Int/Bytes/Data/Utxo with
     mismatch and Data-ordering refusals, binder/SELECT facts voided
-    on writes and re-binds — and lower from the same kinds, so a
-    proven kind never reaches the wrong builtin);
+    on program-wide case-insensitive writes and re-binds — and
+    lower from the same kinds, so a proven kind never reaches the
+    wrong builtin);
     PasCard scalar IF/CASE gates (PASC-P5-E012/E010); AdaBasic typed
     conditions/comparisons (ABAS-E2208/E2206); Karda typed guards
     (KRD-07, E2213, KARD-E2304); CardaLog has no surface

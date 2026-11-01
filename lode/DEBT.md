@@ -2758,21 +2758,28 @@ evaluation; HEAD is the round-10 exe, STAGE is the lane-39 build
    1.1.0 (con unit ()))` (exit 0). STAGE O3 exits 6 — the O0-fail /
    O3-succeed split is the accepted gap.
 
-2. Binder/SELECT name written anywhere in its scope (flow-insensitive
-   void, round-9 N4 extended round 10): `PERFORM VARYING K, V IN M`
-   (bytes map with one entry) / `IF K = 1 ACCEPT ELSE ACCEPT END-IF`
-   / `MOVE 1 TO K` — the write sits after the read and still ends the
-   fact. Outcome: compiles at every level; O0 `Expected integer
+2. Binder/SELECT name written or re-bound anywhere in the program,
+   spelling compared case-insensitively (round-11 Z1, replacing the
+   round-9/10 scope wording): `PERFORM VARYING K, V IN M` (bytes map
+   with one entry) / `IF K = 1 ACCEPT ELSE ACCEPT END-IF` / `MOVE 1
+   TO K` — the write sits after the read and still ends the fact;
+   likewise a `SEARCH T VARYING K`, an `EVALUATE MATCHING` arm bind
+   of `K`, a nested `PERFORM VARYING K, V IN M2`, or a `PERFORM
+   VARYING K` counter anywhere — including inside a performed
+   paragraph, which the lowering pastes at the `PERFORM` site, or
+   spelled a different case (`MOVE 1 TO k`, `SEARCH T VARYING k`).
+   Outcome: compiles at every level; O0 `Expected integer
    constant` (exit 6); O3 unit (exit 0). Accepted gap.
 
-3. Binder/SELECT name re-bound inside its scope (round-10 U1): nested
-   `PERFORM VARYING K, V IN M2` (integer map) inside the bytes-MAP
-   loop, then dead `IF K = 1 ACCEPT ELSE ACCEPT END-IF`. Outcome:
-   compiles at every level; O0 `Expected integer constant` (exit 6);
-   O3 the same fault (exit 6) — the rest term sits inside the
-   fix-combinator, so the optimizer does not erase it. Level-
-   consistent 6/6 on HEAD and STAGE alike (no gap, but Unknown all
-   the same: the fact must not describe the stale inner binding).
+3. Binder/SELECT name re-bound by a different occurrence (round-10 U1,
+   program-wide since round-11 Z1): nested `PERFORM VARYING K, V IN
+   M2` (integer map) inside the bytes-MAP loop, then dead `IF K = 1
+   ACCEPT ELSE ACCEPT END-IF`. Outcome: compiles at every level;
+   O0 `Expected integer constant` (exit 6); O3 the same fault (exit
+   6) — the rest term sits inside the fix-combinator, so the
+   optimizer does not erase it. Level-consistent 6/6 on HEAD and
+   STAGE alike (no gap, but Unknown all the same: the fact must
+   not describe the stale inner binding).
 
 4. Binder/SELECT read at a FUNCTION-argument or arithmetic position
    (lane-38 site gating: proven only at comparison positions).
@@ -2821,8 +2828,31 @@ evaluation; HEAD is the round-10 exe, STAGE is the lane-39 build
     `Q` declared anywhere. Outcome: refused at every level —
     `[BE-CPS-WF] Free variable in CPS` (exit 1). The classifier's
     Unknown never reaches codegen; the lowering has no binding.
+    (Contrast class 13 below: a binder name read inside a performed
+    paragraph also answers Unknown but compiles — the pasted
+    paragraph captures the loop binding at lowering time.)
 
 11. Unproven table read/element: dead `IF T(2) = 1 ACCEPT ELSE ACCEPT
     END-IF` on `01 T PIC 9 OCCURS 3 TIMES` (never proven List).
     Outcome: compiles at every level; O0 and O3 both exit 0 (zero-
     initialised element reads succeed). Level-consistent.
+
+12. WS group item compared as a whole (round-11 Z2a, review R5 B3):
+    `01 G.` / `05 GA PIC X VALUE "a".` then dead `IF G = 1 ACCEPT
+    ELSE ACCEPT END-IF`. Groups bind no scalar storage, so `G`
+    answers Unknown (hook `G: Unknown`); the value form `IF G = "a"`
+    faults on HEAD and STAGE alike at every level (pre-existing,
+    review R5 N2). Outcome: compiles at every level; O0 `Type
+    mismatch: Expected integer constant` (exit 6); O1/O3/default
+    `(program 1.1.0 (con unit ()))` (exit 0). Accepted gap.
+
+13. MAP binder read inside a performed paragraph (round-11 Z2b,
+    review R5 B3): `PERFORM VARYING K, V IN M` (bytes map) /
+    `PERFORM PARA-B` / `END-PERFORM` with `PARA-B. IF K = 1 ACCEPT
+    ELSE ACCEPT END-IF.` The classifier walks each paragraph from
+    no binder, so `K` answers Unknown (hook `K: Unknown`); at
+    lowering time the pasted paragraph captures the loop's `K`.
+    The value form (`IF K = "A" ...`) evaluates unit on HEAD and
+    STAGE. Outcome: compiles at every level; O0 `Type mismatch:
+    Expected integer constant` (exit 6); O1/O3/default `(program
+    1.1.0 (con unit ()))` (exit 0). Accepted gap.

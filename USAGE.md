@@ -521,14 +521,18 @@ with `TRUE`/`FALSE` as today, condition names, `UTXO = UTXO` and
 A proven Data operand compares with neither side either: a `MAP-OF ...
 TO DATA` iteration binder and a non-`UTXO-REFERENCE` `SELECT`-bound name
 (every other `SELECT` form binds a Data term) are Data while the
-lowering reads the original binding — a write to the name, shadowing
-by another binder, or a binder-form re-bind of the name inside its
-scope (`SEARCH VARYING`, an `EVALUATE MATCHING` arm bind, a nested
-`PERFORM VARYING ... IN` install, a `PERFORM VARYING` counter) ends the
+lowering reads the original binding — a write to the name (spelled any
+case), shadowing by another binder, or a binder-form bind of the name
+anywhere in the program (`SEARCH VARYING`, an `EVALUATE MATCHING` arm
+bind, a nested `PERFORM VARYING ... IN` install, a `PERFORM VARYING`
+counter — including inside performed paragraphs, which the lowering
+pastes at the `PERFORM` site) ends the
 fact — so comparing one with a numeric or
 alphanumeric literal or item is refused the same way (at comparison
 positions; `FUNCTION`-argument and arithmetic positions keep their
-own leniency rules). A `SELECT` name assigned `TO UTXO-REFERENCE`
+own leniency rules). A binder name bound by exactly one binder
+occurrence and never written keeps its `MAP-OF` fact; a `SELECT` name
+never written and never binder-bound keeps its `Data`/`Utxo` fact. A `SELECT` name assigned `TO UTXO-REFERENCE`
 binds a TxOutRef Data term on every path, so it proves `Utxo` at
 comparison positions instead (`IF U1 = 1` is refused as a UTXO
 reference compared with a number); a re-bound or written
@@ -559,13 +563,18 @@ in `lode/DEBT.md`). What the front end does not prove stays assumed
 well-typed: a `USAGE DATA` item with mixed-kind or unproven writes, a
 `LINKAGE` `USAGE DATA` item, `LINKAGE` items without a proven `PIC`
 rule, `SCRIPT-PARAMETERS` reads, unproven `FUNCTION` results,
-binder/`SELECT` names written anywhere in their scope (the void is
-flow-insensitive: a write after the read still ends the fact),
-binder/`SELECT` names re-bound inside their scope by another binder
-form, binder/`SELECT` reads at `FUNCTION`-argument and arithmetic
+binder/`SELECT` names written or re-bound anywhere in the program
+(spelling compared case-insensitively, like `SELECT` resolution; the
+void is flow-insensitive: a write after the read still ends the fact),
+`WS` group items compared as a whole (groups bind no scalar), binder
+names read inside a performed paragraph (the pasted paragraph captures
+the loop binding while the classifier sees no binder),
+binder/`SELECT` reads at `FUNCTION`-argument and arithmetic
 positions (proven kinds are compared at comparison positions only), a
 `REDEFINES` alias whose picture crosses its base's proven kind,
-undeclared names, and unproven table reads and table elements.
+undeclared names (refused at every level — no binding; unlike a binder
+name read in a performed paragraph, which compiles), and unproven table
+reads and table elements.
 
 Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
 apply. Register entry: CBL-67 in
