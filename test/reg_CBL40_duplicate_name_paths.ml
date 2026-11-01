@@ -128,6 +128,7 @@ let int7 = "(program 1.1.0 (con integer 7))"
 let int24 = "(program 1.1.0 (con integer 24))"
 let mem_limit = "Memory limit exceeded"
 let bs41 = "(program 1.1.0 (con bytestring #41))"
+let bs_empty = "(program 1.1.0 (con bytestring #))"
 let bs042 = "(program 1.1.0 (con bytestring #303432))"
 let grp7 = "(program 1.1.0 (con data (Constr 0 [I 7])))"
 
@@ -782,6 +783,40 @@ MIDDL2.
        MOVE 0 TO I.
 DO-CORR.
        MOVE CORRESPONDING A TO B.
+|}
+
+(** Lane 40 S2 (review B2): a dataless item carrying only 88s is
+    an elementary CORR leaf unconditionally — condition names are
+    never moved and never block a pair. Reviewer p6_dl_corr_ret:
+    SET ON-A stores integer 1 in F OF G (p6_dl_set_read_g agrees on
+    every exe); the CORR move copies whatever F OF G holds. The
+    SET-vs-MOVE representation gap itself (MOVE "1" TO F gives #31)
+    is backlog, untouched here. *)
+let s2_dl_corr_ret =
+  prog ~id:"S2-DL-CORR-RET"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A.
+10 F.
+88 ON-A VALUE "1".
+01 H.
+05 B.
+10 F.
+88 ON-B VALUE "1".
+01 R PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       SET ON-A TO TRUE.
+       MOVE CORRESPONDING A TO B.
+       GOBACK RETURNING F OF H.
 |}
 
 (** A loop calling a paragraph whose body is a direct CORR: the
@@ -1793,6 +1828,10 @@ let suite =
          "s1_para_thru"
          >:: check_value "s1_para_thru" ~source:s1_para_thru ~datum:d0
                 ~head:int4 ~base3:(`Value int0) ~base2:(`Value int0);
+         (* S2 *)
+         "s2_dl_corr_ret"
+         >:: check_value "s2_dl_corr_ret" ~source:s2_dl_corr_ret ~datum:d0
+                ~head:int1 ~base3:(`Value bs_empty) ~base2:(`Value int1);
          (* P3 *)
          "p3_map_g"
          >:: check_value "p3_map_g" ~source:p3_map_g ~datum:d_map ~head:int7

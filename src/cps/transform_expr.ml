@@ -4821,21 +4821,14 @@ let corr_leaf_paths subs =
             let data_subs = List.filter is_data desc.subordinates in
             match data_subs with
             | [] ->
-                (* P6 (lane 40): 88 conditions are not data — an item
-                   whose only subordinates are 88s is still an
-                   elementary leaf when it declares data of its own
-                   (picture, VALUE, usage, or REDEFINES); without such
-                   a marker a condition-only group contributes nothing,
-                   as before. Previously any 88 child silently voided
-                   the pair (a no-op MOVE with a stale read). *)
-                if
-                  desc.subordinates = []
-                  || desc.picture <> None
-                  || desc.value <> None
-                  || desc.usage <> None
-                  || desc.redefines <> None
-                then [ (desc.name, prefix) ]
-                else []
+                (* S2 (lane 40 r3, review B2): 88 conditions are never
+                   moved and never block a pair — an item with no data
+                   subordinates is an elementary leaf unconditionally,
+                   including a dataless item carrying only 88s (real
+                   storage in CABOL: SET/MOVE write it, reads observe
+                   it). Previously such an item silently voided the
+                   pair (a no-op MOVE with a stale read). *)
+                [ (desc.name, prefix) ]
             | _ -> go (prefix @ [ desc.name ]) data_subs)
         | ConditionName _ -> [])
       entries
