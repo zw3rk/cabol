@@ -122,8 +122,11 @@ let d0 = datum_arg "Constr 0 [I 0]"
 let int0 = "(program 1.1.0 (con integer 0))"
 let int1 = "(program 1.1.0 (con integer 1))"
 let int2 = "(program 1.1.0 (con integer 2))"
+let int4 = "(program 1.1.0 (con integer 4))"
 let int6 = "(program 1.1.0 (con integer 6))"
 let int7 = "(program 1.1.0 (con integer 7))"
+let int24 = "(program 1.1.0 (con integer 24))"
+let mem_limit = "Memory limit exceeded"
 let bs41 = "(program 1.1.0 (con bytestring #41))"
 let bs042 = "(program 1.1.0 (con bytestring #303432))"
 let grp7 = "(program 1.1.0 (con data (Constr 0 [I 7])))"
@@ -810,6 +813,144 @@ DO-CORR.
        MOVE CORRESPONDING A TO B.
 |}
 
+(** Lane 40 S1 (review B1): a loop body that is ONLY [PERFORM p
+    THRU q] must splice the range's writes across iterations, like
+    the multi-statement body path. Reviewer p2_thru_single_vary:
+    VARYING with the tail adding 2 twice. *)
+let s1_thru_single_vary =
+  prog ~id:"S1-THRU-SINGLE-VARY"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9 VALUE 0.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM PA THRU PB END-PERFORM.
+       GOBACK RETURNING N.
+PA.
+       CONTINUE.
+PB.
+       ADD 2 TO N.
+|}
+
+(** Lane 40 S1 (review B1): single-statement THRU body with the
+    loop counter advanced in the range head; the counter must
+    advance or the loop never terminates. Reviewer
+    p2_thru_single_counter_head. *)
+let s1_thru_single_head =
+  prog ~id:"S1-THRU-SINGLE-HEAD"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9 VALUE 0.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM UNTIL I > 1 PERFORM PA THRU PB END-PERFORM.
+       GOBACK RETURNING N.
+PA.
+       ADD 1 TO I.
+PB.
+       ADD 2 TO N.
+|}
+
+(** Lane 40 S1 (review B1): single-statement THRU body under an
+    UNTIL over the accumulated value itself. Reviewer
+    p2_thru_single_until_n. *)
+let s1_thru_single_until_n =
+  prog ~id:"S1-THRU-SINGLE-UNTIL-N"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9 VALUE 0.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM UNTIL N > 3 PERFORM PA THRU PB END-PERFORM.
+       GOBACK RETURNING N.
+PA.
+       CONTINUE.
+PB.
+       ADD 2 TO N.
+|}
+
+(** Lane 40 S1 (review B1): nested THRU ranges — the range head
+    paragraph itself performs a second THRU range. Both ranges'
+    writes thread through the loop (two iterations of 10 + 2). *)
+let s1_nested_thru =
+  prog ~id:"S1-NESTED-THRU"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9 VALUE 0.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM PA THRU PB END-PERFORM.
+       GOBACK RETURNING N.
+PA.
+       PERFORM PX THRU PY.
+PB.
+       ADD 2 TO N.
+PX.
+       CONTINUE.
+PY.
+       ADD 10 TO N.
+|}
+
+(** Lane 40 S1 (review B1): a single PERFORM of a paragraph whose
+    body is itself a THRU range. Already right on L40R2 via the
+    single-paragraph splice (regression pin: byte-identical UPLC
+    before/after S1); stale on both bases. *)
+let s1_para_thru =
+  prog ~id:"S1-PARA-THRU"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9 VALUE 0.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM P END-PERFORM.
+       GOBACK RETURNING N.
+P.
+       PERFORM PA THRU PB.
+PA.
+       CONTINUE.
+PB.
+       ADD 2 TO N.
+|}
 (** Lane 40 P3: qualified MAP dispatch must use the referenced
     declaration's key/value types. Reviewer: G.M INT->INT under
     H.M INT->BYTESTRING. *)
@@ -1633,6 +1774,25 @@ let suite =
          >:: check_value "p2_loop_para_corr" ~source:p2_loop_para_corr
                 ~datum:d0 ~head:int1 ~base3:(`Value int2)
                 ~base2:(`Value int2);
+         (* S1 *)
+         "s1_thru_single_vary"
+         >:: check_value "s1_thru_single_vary" ~source:s1_thru_single_vary
+                ~datum:d0 ~head:int4 ~base3:(`Value int0)
+                ~base2:(`Value int0);
+         "s1_thru_single_head"
+         >:: check_value "s1_thru_single_head" ~source:s1_thru_single_head
+                ~datum:d0 ~head:int4 ~base3:(`Value mem_limit)
+                ~base2:(`Value mem_limit);
+         "s1_thru_single_until_n"
+         >:: check_value "s1_thru_single_until_n"
+                ~source:s1_thru_single_until_n ~datum:d0 ~head:int4
+                ~base3:(`Value mem_limit) ~base2:(`Value mem_limit);
+         "s1_nested_thru"
+         >:: check_value "s1_nested_thru" ~source:s1_nested_thru ~datum:d0
+                ~head:int24 ~base3:(`Value int0) ~base2:(`Value int0);
+         "s1_para_thru"
+         >:: check_value "s1_para_thru" ~source:s1_para_thru ~datum:d0
+                ~head:int4 ~base3:(`Value int0) ~base2:(`Value int0);
          (* P3 *)
          "p3_map_g"
          >:: check_value "p3_map_g" ~source:p3_map_g ~datum:d_map ~head:int7
