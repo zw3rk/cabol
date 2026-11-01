@@ -6805,7 +6805,14 @@ type inv_cell = {
           S1 digit/unBData unwraps on STRING sources (evaluation
           either still faults as base or takes the decided ACCEPT)
           and S3 width on r12-ex-redefines-length; every cell listed
-          in the round-10 report. *)
+          in the round-10 report. Round 41 r5: false on 3 N12
+          halt-drop cells — r12-ex-match-elt-write,
+          r12-ex-match-in-loop, r12-sg-match-in-loop. Their WHEN arms
+          end in ACCEPT (a halt), so the Y1 fix drops the trailing
+          ACCEPT rest that R13 threaded as dead code after the halt;
+          compile/eval pins still hold and pluc values agree with the
+          round-4 exe on match and non-match datums at both levels
+          (lane-41 r5 report). *)
   ibase : bool;
       (** Live-check the base exe against the pins. False for cells
           whose HEAD behavior intentionally differs from base: the
@@ -12128,7 +12135,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12449,7 +12456,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12874,7 +12881,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {

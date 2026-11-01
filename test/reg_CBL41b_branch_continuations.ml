@@ -231,8 +231,9 @@ let contains s ~sub =
 
 (** Base outcome descriptor: [`Value prefix] pins the eval first
     line (prefix match), [`Refuse sub] pins a compile refusal
-    (substring of the normalised first line), [`Compiled] pins
-    compile success. *)
+    (substring of the normalised first line), [`EvalErr sub] pins a
+    runtime evaluator error (substring of the eval first line),
+    [`Compiled] pins compile success. *)
 let check_base label level base_opt desc outcome =
   match base_opt with
   | None -> skip_if true (label ^ ": base exe not provided")
@@ -259,6 +260,14 @@ let check_base label level base_opt desc outcome =
           assert_failure
             (Printf.sprintf "%s: base evaluated (%s), want refusal with %S" tag
                line sub)
+      | `EvalErr sub, `Eval line ->
+          assert_bool
+            (Printf.sprintf "%s: base eval %S lacks error %S" tag line sub)
+            (contains line ~sub)
+      | `EvalErr sub, `Refuse line ->
+          assert_failure
+            (Printf.sprintf "%s: base refused (%s), want runtime error with %S"
+               tag line sub)
       | `Compiled, `Eval _ -> ()
       | `Compiled, `Refuse line ->
           assert_failure
@@ -376,6 +385,25 @@ LINKAGE SECTION.
 05 SCRIPT-INFO.
 10 DATUM.
 15 D USAGE DATA.
+PROCEDURE DIVISION.
+|}
+
+(** Prelude with a REDEFINES numeric over non-numeric bytes, for the
+    dead-step cell: BY K faults if the step ever runs. *)
+let redefines_prelude =
+  {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RAW PIC X(3) VALUE "A,B".
+01 K REDEFINES RAW PIC 9(3).
+01 N PIC 9(3) VALUE 42.
+01 J PIC 9(3) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
 PROCEDURE DIVISION.
 |}
 
@@ -880,6 +908,33 @@ let b_goback_seq2 =
        GOBACK RETURNING N.
 |})
 
+(** IF with an ACCEPT arm: the ADD tail is rest after a halt and must
+    not run (unit; BASE3/R4 thread the tail past the halt and return
+    100). Locks the Y1 halt-drop for branch position. *)
+let b_halt_tail_dropped =
+  prog ~id:"CBL41B-HALT-TAIL-DROPPED"
+    (std_prelude
+   ^ {|MAIN-LOGIC.
+       IF I = 0 ACCEPT ELSE REJECT END-IF.
+       ADD 100 TO N.
+       GOBACK RETURNING N.
+|})
+
+(** VARYING body GOBACKs on the first iteration, so the BY step is
+    dead: K is non-numeric and faults if the step ever runs (1;
+    BASE3/R4 evaluate the dead step and fault with Type mismatch).
+    Locks the Y1 halt-drop for loop bodies. *)
+let b_varying_goback_dead_step =
+  prog ~id:"CBL41B-VARYING-GOBACK-DEAD-STEP"
+    (redefines_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING J FROM 1 BY K UNTIL 1 = 0
+           MOVE J TO N
+           GOBACK RETURNING N
+       END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
 let suite =
   "cbl41b-branch-continuations"
   >::: [
@@ -1008,6 +1063,17 @@ let suite =
          >:: check_value "b_goback_seq2" ~source:b_goback_seq2 ~datum:d0
                 ~head:int0 ~base3:(`Value int100)
                 ~baseR4:(`Value int100);
+         "b_halt_tail_dropped"
+         >:: check_value "b_halt_tail_dropped" ~source:b_halt_tail_dropped
+                ~datum:d0 ~head:unitv
+                ~base3:(`Value "(program 1.1.0 (con integer 100)")
+                ~baseR4:(`Value "(program 1.1.0 (con integer 100)");
+         "b_varying_goback_dead_step"
+         >:: check_value "b_varying_goback_dead_step"
+                ~source:b_varying_goback_dead_step ~datum:d0
+                ~head:"(program 1.1.0 (con integer 1)"
+                ~base3:(`EvalErr "Type mismatch")
+                ~baseR4:(`EvalErr "Type mismatch");
        ]
 
 let () = run_test_tt_main suite

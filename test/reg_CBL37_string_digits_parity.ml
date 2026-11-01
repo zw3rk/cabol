@@ -2621,7 +2621,11 @@ let row_r8_varying_by =
     stmts =
       "           PERFORM VARYING J FROM 1 BY K UNTIL 1 = 0\n               MOVE J TO N\n               GOBACK RETURNING N\n           END-PERFORM.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseFault "Type mismatch: Expected integer constant";
-    head = EvalFault "Type mismatch: Expected integer constant" }
+    (* Lane 41 r5 (N12 halt-drop): the body GOBACKs on the first
+       iteration, so the BY K step is dead and no longer evaluated;
+       the loop correctly returns 1. Base still evaluates the dead
+       step and faults. *)
+    head = Value "(con integer 1)" }
 
 (* Round-8 D5 r5 reviewer input varying-case.cabol.
    base: BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d". *)
@@ -2643,7 +2647,13 @@ let row_r8_varying_from =
     stmts =
       "           PERFORM VARYING J FROM K BY 1 UNTIL 1 = 0\n               MOVE J TO N\n               GOBACK RETURNING N\n           END-PERFORM.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseFault "Type mismatch: Expected integer constant";
-    head = EvalFault "Type mismatch: Expected integer constant" }
+    (* Lane 41 r5 (N12 halt-drop): the body GOBACKs on the first
+       iteration, so the BY step (J + 1 over the "A,B" bytes FROM K
+       copied to J) is dead and no longer evaluated; the loop
+       correctly returns N = "A,B". Base still evaluates the dead
+       step and faults. A live faulty step still faults (verified
+       R4/HEAD parity on a two-iteration loop). *)
+    head = Value "(con bytestring #412c42)" }
 
 let rows = [
   row_a_alias9_partial_bare_len;
