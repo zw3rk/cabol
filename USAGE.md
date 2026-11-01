@@ -521,13 +521,20 @@ with `TRUE`/`FALSE` as today, condition names, `UTXO = UTXO` and
 A proven Data operand compares with neither side either: a `MAP-OF ...
 TO DATA` iteration binder and a non-`UTXO-REFERENCE` `SELECT`-bound name
 (every other `SELECT` form binds a Data term) are Data while the
-lowering reads the original binding — a write to the name, or shadowing
-by another binder, ends the fact — so comparing one with a numeric or
+lowering reads the original binding — a write to the name, shadowing
+by another binder, or a binder-form re-bind of the name inside its
+scope (`SEARCH VARYING`, an `EVALUATE MATCHING` arm bind, a nested
+`PERFORM VARYING ... IN` install, a `PERFORM VARYING` counter) ends the
+fact — so comparing one with a numeric or
 alphanumeric literal or item is refused the same way (at comparison
 positions; `FUNCTION`-argument and arithmetic positions keep their
-own leniency rules). Data compared with Data still compiles, using the
-Data equality builtin; Data ordering (`<`, `>`, `<=`, `>=`) is refused,
-since Data has no ordering builtin:
+own leniency rules). A `SELECT` name assigned `TO UTXO-REFERENCE`
+binds a TxOutRef Data term on every path, so it proves `Utxo` at
+comparison positions instead (`IF U1 = 1` is refused as a UTXO
+reference compared with a number); a re-bound or written
+`UTXO-REFERENCE` name stays `Unknown`. Data compared with Data still
+compiles, using the Data equality builtin; Data ordering (`<`, `>`,
+`<=`, `>=`) is refused, since Data has no ordering builtin:
 
 ```cobol
        01 W USAGE DATA.
@@ -552,7 +559,12 @@ in `lode/DEBT.md`). What the front end does not prove stays assumed
 well-typed: a `USAGE DATA` item with mixed-kind or unproven writes, a
 `LINKAGE` `USAGE DATA` item, `LINKAGE` items without a proven `PIC`
 rule, `SCRIPT-PARAMETERS` reads, unproven `FUNCTION` results,
-binder/`SELECT` reads after a voiding write or a shadowing binder,
+binder/`SELECT` names written anywhere in their scope (the void is
+flow-insensitive: a write after the read still ends the fact),
+binder/`SELECT` names re-bound inside their scope by another binder
+form, binder/`SELECT` reads at `FUNCTION`-argument and arithmetic
+positions (proven kinds are compared at comparison positions only), a
+`REDEFINES` alias whose picture crosses its base's proven kind,
 undeclared names, and unproven table reads and table elements.
 
 Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not

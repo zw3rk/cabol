@@ -2737,3 +2737,92 @@ and the round-9 T3/V2 probe rerun. Fix direction: none proposed —
 proving the join would need a value-level union the classifier does
 not carry, and every proven fact must describe the term the lowering
 actually reads at that site.
+
+### Round-10 extension (2026-11-01, lane 34): one worked example per Unknown class
+
+Round 10 (review-R4 U1-U3) fixes the Unknown list so it matches the
+implementation exactly, and pins one documented-gap cell per class in
+`test/reg_CBL67_binder_select_data.ml` (`t_r10_gap_*`). The accepted
+gap ("Unknown is assumed well-typed", user decision 2026-11-01) is
+exactly the Unknown operand classes whose dead-`IF` probe fails at O0
+and succeeds at O1-O3; every other class pins level-consistent
+outcomes. All probes below use Spending purpose with fixed-pluc
+evaluation; HEAD is the round-10 exe, STAGE is the lane-39 build
+(`cost-run/l39-9f2f437af/cabol.exe`).
+
+1. Mixed-kind WS USAGE DATA (the entry above): input the entry's own
+   program (`MOVE LK-FIELDS TO W. MOVE "a" TO W. IF W = 1 ACCEPT ELSE
+   ACCEPT END-IF.` with the entry's linkage layout and datum `Constr 0
+   [List [], Constr 3 []]`). Outcome: compiles at every level; O0
+   `Type mismatch: Expected integer constant` (exit 6); O3 `(program
+   1.1.0 (con unit ()))` (exit 0). STAGE O3 exits 6 — the O0-fail /
+   O3-succeed split is the accepted gap.
+
+2. Binder/SELECT name written anywhere in its scope (flow-insensitive
+   void, round-9 N4 extended round 10): `PERFORM VARYING K, V IN M`
+   (bytes map with one entry) / `IF K = 1 ACCEPT ELSE ACCEPT END-IF`
+   / `MOVE 1 TO K` — the write sits after the read and still ends the
+   fact. Outcome: compiles at every level; O0 `Expected integer
+   constant` (exit 6); O3 unit (exit 0). Accepted gap.
+
+3. Binder/SELECT name re-bound inside its scope (round-10 U1): nested
+   `PERFORM VARYING K, V IN M2` (integer map) inside the bytes-MAP
+   loop, then dead `IF K = 1 ACCEPT ELSE ACCEPT END-IF`. Outcome:
+   compiles at every level; O0 `Expected integer constant` (exit 6);
+   O3 the same fault (exit 6) — the rest term sits inside the
+   fix-combinator, so the optimizer does not erase it. Level-
+   consistent 6/6 on HEAD and STAGE alike (no gap, but Unknown all
+   the same: the fact must not describe the stale inner binding).
+
+4. Binder/SELECT read at a FUNCTION-argument or arithmetic position
+   (lane-38 site gating: proven only at comparison positions).
+   Arithmetic: unused `COMPUTE N = K + 0` over the bytes-MAP key.
+   Outcome: compiles at every level; O0 `Expected integer constant`
+   (exit 6); O3 unit (exit 0). FUNCTION-argument: `DISPLAY FUNCTION
+   LENGTH-BYTESTRING(SLX)` on a UTXO-REFERENCE SELECT name.
+   Outcome: compiles at every level with hook `SLX: Unknown`; O0
+   `Expected bytestring constant` (exit 6); O3 unit (exit 0). Both
+   are the accepted gap at a non-Compare site — the round-10 U2 proof
+   fires only at Compare sites.
+
+5. REDEFINES alias with a crossing picture (review B4c): `01 B PIC X
+   VALUE "a". 01 R REDEFINES B PIC 9.` then dead `IF R = 1 ACCEPT ELSE
+   ACCEPT END-IF`. Outcome: compiles at every level; O0 `Expected
+   integer constant` (exit 6); O3 unit (exit 0). Accepted gap (the 9X
+   mirror, `R REDEFINES` numeric base with alphanumeric picture vs
+   `"a"`, behaves the same with an expected-bytestring fault).
+
+6. LINKAGE USAGE DATA: `IF LKUD = 1 ACCEPT ELSE ACCEPT END-IF` on a
+   `05 LKUD USAGE DATA` leaf (datum `Constr 0 [List [], Constr 3 []]`).
+   Outcome: compiles at every level; O0 and O3 both `unIData`
+   mismatch (exit 6). Level-consistent.
+
+7. LINKAGE item without a proven PIC rule: `IF LINK-U = 1 ACCEPT ELSE
+   ACCEPT END-IF` on a picless `05 LINK-U` group leaf. Outcome:
+   compiles at every level; O0 and O3 both `unIData` mismatch
+   (exit 6). Level-consistent.
+
+8. SCRIPT-PARAMETERS read: `05 K USAGE DATA` under
+   `SCRIPT-PARAMETERS SECTION`, dead `IF K = 1 ACCEPT ELSE ACCEPT
+   END-IF`. Outcome: compiles at every level with hook `K: Unknown`;
+   O0 and O3 both exit 0 without reducing the compare (script params
+   arrive as leading lambdas, so pluc returns the awaiting
+   application). Level-consistent.
+
+9. Unproven FUNCTION result: `IF FUNCTION SHA2-256(P) = "a" ACCEPT
+   ELSE ACCEPT END-IF`. The classifier answers Unknown for non-Bool
+   FUNCTION calls (the `FUNCTION SHA2-256(P): Unknown` hook) while
+   the CBL-67 check decides from its table (SHA2-256 proves Bytes),
+   so the compare compiles. Outcome: O0 and O3 both exit 0 (the
+   digest never equals `"a"`, so the ELSE branch runs).
+   Level-consistent.
+
+10. Undeclared name: dead `IF Q = 1 ACCEPT ELSE ACCEPT END-IF` with no
+    `Q` declared anywhere. Outcome: refused at every level —
+    `[BE-CPS-WF] Free variable in CPS` (exit 1). The classifier's
+    Unknown never reaches codegen; the lowering has no binding.
+
+11. Unproven table read/element: dead `IF T(2) = 1 ACCEPT ELSE ACCEPT
+    END-IF` on `01 T PIC 9 OCCURS 3 TIMES` (never proven List).
+    Outcome: compiles at every level; O0 and O3 both exit 0 (zero-
+    initialised element reads succeed). Level-consistent.
