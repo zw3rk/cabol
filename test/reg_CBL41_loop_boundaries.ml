@@ -58,6 +58,7 @@ let d0 = datum_arg "Constr 0 [I 0]"
 let int0 = "(program 1.1.0 (con integer 0))"
 let int1 = "(program 1.1.0 (con integer 1))"
 let int2 = "(program 1.1.0 (con integer 2))"
+let int4 = "(program 1.1.0 (con integer 4))"
 let int5 = "(program 1.1.0 (con integer 5))"
 let int6 = "(program 1.1.0 (con integer 6))"
 let int7 = "(program 1.1.0 (con integer 7))"
@@ -760,6 +761,74 @@ P.
 (** Datum for l2_n3_varying_in_para: one map entry 1 -> 9. *)
 let d_map1 = datum_arg "Constr 0 [Map [(I 1, I 9)]]"
 
+(** R4 merge (lane 40 S1 x lane 41 completion-point append): a THRU
+    range as a loop's only statement, where the range itself
+    contains a nested loop. The inner loop's writes must reach the
+    rest of the range and the next outer iteration (24 on HEAD; 0
+    on BASE3/L40; lane 40 alone gives 20 — the inner ADDs are
+    lost — because S1 splices without loop-exit threading). *)
+let l2_r4_thru_nested_loop =
+  prog ~id:"L41-R4-THRU-NESTED-LOOP"
+    (loop_prelude_m
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM PA THRU PB END-PERFORM.
+       GOBACK RETURNING N.
+PA.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM.
+PB.
+       ADD 10 TO N.
+|})
+
+(** R4 merge (lane 40 S1 x lane 41 N3 tail): a THRU-only loop body
+    inside a PERFORMed paragraph, with a tail after the loop that
+    reads the range's write (4 on HEAD; 0 on BASE3/L40, which lose
+    either the range splice or the tail write). *)
+let l2_r4_thru_in_para_tail =
+  prog ~id:"L41-R4-THRU-IN-PARA-TAIL"
+    (loop_prelude_m
+   ^ {|MAIN-LOGIC.
+       PERFORM PC.
+       GOBACK RETURNING M.
+PC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM PA THRU PB END-PERFORM.
+       MOVE N TO M.
+PA.
+       CONTINUE.
+PB.
+       ADD 2 TO N.
+|})
+
+(** R4 merge (lane 40 S1 x lane 41 group MOVE): a group MOVE inside
+    a THRU range called as a loop's only statement; each iteration
+    copies the live sending bytes (6 on HEAD; 0 on BASE3/L40). *)
+let l2_r4_thru_group_move =
+  prog ~id:"L41-R4-THRU-GROUP-MOVE"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A.
+10 N PIC 9 VALUE 5.
+01 H.
+05 B.
+10 M PIC 9 VALUE 0.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM PA THRU PB END-PERFORM.
+       GOBACK RETURNING M.
+PA.
+       MOVE G TO H.
+PB.
+       ADD 1 TO N.
+|}
+
 (** Group-MOVE cells share this prelude (single-leaf groups). *)
 let group_prelude =
   {|DATA DIVISION.
@@ -1157,6 +1226,19 @@ let suite =
          >:: check_value "l2_n3_varying_in_para" ~source:l2_n3_varying_in_para
                 ~datum:d_map1 ~head:int9 ~base3:(`Value int0)
                 ~baseL40:(`Value int0);
+         (* R4 merge: THRU-range loop-body combinations. *)
+         "l2_r4_thru_nested_loop"
+         >:: check_value "l2_r4_thru_nested_loop"
+                ~source:l2_r4_thru_nested_loop ~datum:d0 ~head:int24
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l2_r4_thru_in_para_tail"
+         >:: check_value "l2_r4_thru_in_para_tail"
+                ~source:l2_r4_thru_in_para_tail ~datum:d0 ~head:int4
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l2_r4_thru_group_move"
+         >:: check_value "l2_r4_thru_group_move"
+                ~source:l2_r4_thru_group_move ~datum:d0 ~head:int6
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
          (* L3: group MOVE. *)
          "l3_q3a_direct"
          >:: check_value "l3_q3a_direct" ~source:l3_q3a_direct ~datum:d0
