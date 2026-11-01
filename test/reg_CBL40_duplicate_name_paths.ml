@@ -391,6 +391,161 @@ let check_refuse name ~source ~sub ~base2 _ =
             (run_exe exe ~label:(name ^ "-b2") source_text level "")))
     levels
 
+(** S3 map helpers: extract the "mappings" string from a
+    source-map JSON blob (the VLQ alphabet never contains a quote,
+    so a naive scan to the closing quote is exact) and decode the
+    0-based source lines it attributes anywhere. *)
+let extract_mappings json =
+  let key = "\"mappings\"" in
+  let lj = String.length json and lk = String.length key in
+  let rec find i =
+    if i + lk > lj then failwith "source map has no mappings field"
+    else if String.sub json i lk = key then i + lk
+    else find (i + 1)
+  in
+  let rec colon i =
+    if i >= lj then failwith "source map mappings field has no value"
+    else if json.[i] = ':' then i + 1
+    else colon (i + 1)
+  in
+  let rec quote i =
+    if i >= lj then failwith "source map mappings value not a string"
+    else if json.[i] = '"' then i + 1
+    else quote (i + 1)
+  in
+  let s = quote (colon (find 0)) in
+  let rec close i =
+    if i >= lj then failwith "source map mappings string unterminated"
+    else if json.[i] = '"' then i
+    else close (i + 1)
+  in
+  String.sub json s (close s - s)
+
+let vlq_digit c =
+  match c with
+  | 'A' .. 'Z' -> Char.code c - Char.code 'A'
+  | 'a' .. 'z' -> Char.code c - Char.code 'a' + 26
+  | '0' .. '9' -> Char.code c - Char.code '0' + 52
+  | '+' -> 62
+  | '/' -> 63
+  | _ -> failwith "source map mappings: bad VLQ digit"
+
+(** Decode one signed VLQ value at [pos]; returns (value, next). *)
+let decode_vlq s pos =
+  let rec go shift acc i =
+    let d = vlq_digit s.[i] in
+    let acc = acc lor ((d land 31) lsl shift) in
+    if d land 32 = 0 then (acc, i + 1) else go (shift + 5) acc (i + 1)
+  in
+  let raw, next = go 0 0 pos in
+  ((if raw land 1 = 1 then -(raw lsr 1) else raw lsr 1), next)
+
+(** Every 0-based source line attributed anywhere in [mappings]. *)
+let mappings_src_lines mappings =
+  let seen = Hashtbl.create 64 in
+  let n = String.length mappings in
+  let src = ref 0 in
+  let i = ref 0 in
+  while !i < n do
+    (match mappings.[!i] with
+    | ';' | ',' -> incr i
+    | _ ->
+        let _, j = decode_vlq mappings !i in
+        i := j;
+        if !i < n then (
+          match mappings.[!i] with
+          | ';' | ',' -> ()
+          | _ ->
+              let _, j = decode_vlq mappings !i in
+              i := j;
+              let dl, j = decode_vlq mappings !i in
+              i := j;
+              src := !src + dl;
+              Hashtbl.replace seen !src ();
+              let _, j = decode_vlq mappings !i in
+              i := j;
+              if !i < n then (
+                match mappings.[!i] with
+                | ';' | ',' -> ()
+                | _ ->
+                    let _, j = decode_vlq mappings !i in
+                    i := j)))
+  done;
+  Hashtbl.fold (fun k () acc -> k :: acc) seen []
+
+let read_file_bin path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let n = in_channel_length ic in
+      let b = Bytes.create n in
+      really_input ic b 0 n;
+      Bytes.to_string b)
+
+(** Compile the already-written [source_path] with [exe] at [level]
+    to the caller's out paths; returns (uplc, map) contents. *)
+let compile_map exe source_path level uplc_path map_path =
+  let cmd =
+    Printf.sprintf "%s compile %s -o %s --source-map --source-map-file %s%s"
+      (Filename.quote exe) (Filename.quote source_path)
+      (Filename.quote uplc_path) (Filename.quote map_path)
+      (match level with `O1 -> " -O 1" | `Default -> "")
+  in
+  let ic = Unix.open_process_in (cmd ^ " 2>&1") in
+  (try
+     while true do
+       ignore (input_line ic)
+     done
+   with End_of_file -> ());
+  let status = Unix.close_process_in ic in
+  let rc =
+    match status with
+    | Unix.WEXITED n -> n
+    | _ -> 127
+  in
+  if rc <> 0 then failwith "map-cell compile failed";
+  (read_file_bin uplc_path, read_file_bin map_path)
+
+(** Map cell: from the same source and output paths, HEAD and BASE3
+    emit byte-identical UPLC and byte-identical source maps, and the
+    map attributes the pasted paragraph to [perform_line_0]
+    (0-based source line of the PERFORM call site). *)
+let check_map_same name ~source ~perform_line_0 _ =
+  List.iter
+    (fun (level, lname) ->
+      let tag = name ^ "-" ^ lname in
+      let path = Filename.temp_file ("cbl40_" ^ name) ".cabol" in
+      let uplc_path = path ^ ".uplc" in
+      let map_path = path ^ ".map" in
+      Fun.protect
+        ~finally:(fun () ->
+          List.iter
+            (fun p -> (try Sys.remove p with Sys_error _ -> ()))
+            [ path; uplc_path; map_path ])
+        (fun () ->
+          let oc = open_out_bin path in
+          Fun.protect
+            ~finally:(fun () -> close_out_noerr oc)
+            (fun () -> output_string oc source);
+          let hu, hm = compile_map head_exe path level uplc_path map_path in
+          (match base3_exe with
+          | None -> skip_if true (tag ^ ": BASE3 not provided")
+          | Some exe ->
+              let bu, bm = compile_map exe path level uplc_path map_path in
+              assert_equal ~msg:(tag ^ ": UPLC differs from BASE3")
+                ~printer:(fun s -> s)
+                bu hu;
+              assert_equal ~msg:(tag ^ ": source map differs from BASE3")
+                ~printer:(fun s -> s)
+                bm hm;
+              let lines = mappings_src_lines (extract_mappings hm) in
+              assert_bool
+                (Printf.sprintf "%s: no map entry at PERFORM line (0-based %d)"
+                   tag perform_line_0)
+                (List.mem perform_line_0 lines))))
+    levels
+
 (** Lane 40 P1: the loop must thread the CORR leaf bindings, not the
     destination group name. Reviewer: G.A.N=1, H.B.N=2. *)
 let p1_loop_corr_2 =
@@ -986,6 +1141,51 @@ PA.
 PB.
        ADD 2 TO N.
 |}
+
+(** Lane 40 S3 (review N1): the reviewer's sm6d reproducer —
+    paragraph Q (a VARYING loop followed by an IF) performed once
+    after an IF. The pasted body must stay attributed to the PERFORM
+    call site (1-based line 26, 0-based 25), not the preceding IF
+    (line 23). Embedded byte-for-byte from the reviewer probe so the
+    line numbers are the ones mapcmp reported. *)
+let s3_sm6d =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. REVIEW-PROBE.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 J PIC 9 VALUE 0.
+01 R PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       IF I > 5
+       REJECT BECAUSE "A"
+       END-IF.
+       PERFORM Q.
+       REJECT BECAUSE "X".
+Q.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2
+           ADD 1 TO R
+       END-PERFORM.
+       IF R < 1
+           REJECT BECAUSE "Y"
+       END-IF.
+END CONTRACT REVIEW-PROBE.
+|}
+
 (** Lane 40 P3: qualified MAP dispatch must use the referenced
     declaration's key/value types. Reviewer: G.M INT->INT under
     H.M INT->BYTESTRING. *)
@@ -1832,6 +2032,9 @@ let suite =
          "s2_dl_corr_ret"
          >:: check_value "s2_dl_corr_ret" ~source:s2_dl_corr_ret ~datum:d0
                 ~head:int1 ~base3:(`Value bs_empty) ~base2:(`Value int1);
+         (* S3 *)
+         "s3_sm6d"
+         >:: check_map_same "s3_sm6d" ~source:s3_sm6d ~perform_line_0:25;
          (* P3 *)
          "p3_map_g"
          >:: check_value "p3_map_g" ~source:p3_map_g ~datum:d_map ~head:int7

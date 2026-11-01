@@ -348,8 +348,14 @@ let substitute_paragraph_markers bodies term =
                   (Mutations made inside the body's own statement list
                   do not scope over [rest'] in this fallback — the same
                   shadowing rule as [CpsPatterns.sequence] and the
-                  non-terminal statement wrapper in transform.ml.) *)
-             TLet (x, body', rest')
+                  non-terminal statement wrapper in transform.ml.)
+                  S3 (lane 40 r3, review N1): re-apply the call-site
+                  locations around the pasted body, exactly like the
+                  terminal-unit branch above — otherwise the pasted
+                  paragraph inherits the enclosing statement's
+                  location and published source maps drift while the
+                  UPLC is identical. *)
+             TLet (x, rewrap (marker_locs e) body', rest')
          | None -> TLet (x, sub e, sub rest))
     | TLet (x, e, rest)
       when (not (is_ignore_binding x)) && is_marker_seq e ->
