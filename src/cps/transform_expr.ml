@@ -1718,6 +1718,75 @@ let check_cbl77_bare ctx ?loc name =
     | R_ws _ | R_redefines _ | R_linkage _ -> refuse ()
     | R_select _ | R_script_param _ | R_unknown -> ()
 
+(** Every WORKING-STORAGE item declaration carrying [name]
+    (case-insensitive, pre-order): the full declaration set a
+    MATCHING bind conversion must agree on ([check_cbl77_match_bind]
+    below). *)
+let ws_descs_named ctx name =
+  let rec scan entries acc =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription desc ->
+            let acc =
+              if same_ident desc.name name then desc :: acc else acc
+            in
+            scan desc.subordinates acc
+        | ConditionName _ -> acc)
+      acc entries
+  in
+  List.rev (scan ctx.working_storage_entries [])
+
+(** The bind conversion class of one declaration, mirroring the
+    bind-side rule ([bind_map_decl] then picture, exactly as
+    [transform_evaluate_matching]'s [unwrap_for_bind] and
+    [lane37_match_bind_proof]): a MAP-OF (or otherwise map-declared)
+    name binds raw Data; otherwise the declaration's own picture
+    decides — alphanumeric to bytes, numeric to integer, picture-less
+    to raw Data. *)
+type match_bind_class = Bind_raw | Bind_bytes | Bind_int
+
+let match_bind_class_of_desc d =
+  if d.map_of <> None then Bind_raw
+  else (
+    match d.picture with
+    | Some pic when String.contains pic 'X' || String.contains pic 'A' ->
+        Bind_bytes
+    | Some pic when String.contains pic '9' -> Bind_int
+    | _ -> Bind_raw)
+
+(** S4 (lane 40 r3, review N2, user decision "Refuse ambiguous
+    names"): refuse a MATCHING arm bind whose name denotes more than
+    one DATA DIVISION declaration with CONFLICTING bind conversions
+    (e.g. G.M PIC 9(3) vs H.M MAP-OF) — an ambiguous bare reference —
+    with CBL-77 at the binder's span ([loc]), before the write check
+    and every first-match use of the bind (bind conversion and both
+    pattern-bound read classifications, at -O 1 and default alike).
+    Same-conversion duplicates on every declaration stay what lane 39
+    decided they are (A2): a pattern shadow — scoping, not ambiguity —
+    and keep first-match; LINKAGE binders never reach here (LINKAGE
+    resolves before WS, so the existing seam refuses them
+    byte-identically). A LINKAGE homonym alongside a WS resolve is
+    itself a conflict. No-op off the Cardano target. *)
+let check_cbl77_match_bind ctx ~loc name =
+  if ctx.cbl57_active then
+    let decls = cbl77_data_named ctx.cbl77_decls name in
+    if List.length decls > 1 then (
+      match resolve_bare_decl ctx name with
+      | R_ws _ | R_redefines _
+        when pattern_reads_scalar_shadow ctx name ->
+          let distinct =
+            List.sort_uniq compare
+              (List.map match_bind_class_of_desc
+                 (ws_descs_named ctx name))
+          in
+          let has_linkage =
+            List.exists (fun d -> not d.c77_ws) decls
+          in
+          if has_linkage || List.length distinct > 1 then
+            refuse_ambiguous_at loc name decls
+      | _ -> ())
+
 (** Refuse a qualified VALUE reference still matching more than one
     declaration under the COBOL qualification rule (C1): [field OF Q1
     OF Q2 ...] (nearest-first [records]) denotes every declaration
@@ -4821,21 +4890,14 @@ let corr_leaf_paths subs =
             let data_subs = List.filter is_data desc.subordinates in
             match data_subs with
             | [] ->
-                (* P6 (lane 40): 88 conditions are not data — an item
-                   whose only subordinates are 88s is still an
-                   elementary leaf when it declares data of its own
-                   (picture, VALUE, usage, or REDEFINES); without such
-                   a marker a condition-only group contributes nothing,
-                   as before. Previously any 88 child silently voided
-                   the pair (a no-op MOVE with a stale read). *)
-                if
-                  desc.subordinates = []
-                  || desc.picture <> None
-                  || desc.value <> None
-                  || desc.usage <> None
-                  || desc.redefines <> None
-                then [ (desc.name, prefix) ]
-                else []
+                (* S2 (lane 40 r3, review B2): 88 conditions are never
+                   moved and never block a pair — an item with no data
+                   subordinates is an elementary leaf unconditionally,
+                   including a dataless item carrying only 88s (real
+                   storage in CABOL: SET/MOVE write it, reads observe
+                   it). Previously such an item silently voided the
+                   pair (a no-op MOVE with a stale read). *)
+                [ (desc.name, prefix) ]
             | _ -> go (prefix @ [ desc.name ]) data_subs)
         | ConditionName _ -> [])
       entries

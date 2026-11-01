@@ -7056,6 +7056,16 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
        in
        List.iter
          (fun b ->
+           (* S4 (lane 40 r3, review N2): a MATCHING bind of a name
+              declared more than once with conflicting conversions is
+              an ambiguous bare reference — refuse with CBL-77 at the
+              binder's span before the write check and every
+              first-match use below. *)
+           Transform_expr.check_cbl77_match_bind bind_ctx
+             ~loc:
+               (Transform_expr.write_operand_loc bind_ctx
+                  ~target:!bind_index)
+             b;
            Transform_expr.check_plain_write_target bind_ctx
              ~target:!bind_index b;
            incr bind_index)

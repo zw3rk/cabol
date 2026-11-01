@@ -657,6 +657,28 @@ let substitute_paragraph_markers bodies term =
     | TLocated (_, t) -> marker_target t
     | _ -> None
   in
+  (* S1 (lane 40 r3, review B1): a THRU range lowers (via
+     [transform_perform_thru] and [CpsPatterns.sequence]) to nested
+     [TLet (ignore_, marker, rest)] ending in a bare marker. As a
+     loop body's single statement that sequence goes through
+     [transform_stmt] (not the rest-threading dispatcher), so it
+     carries no terminal VUnit and [extend_body_with_recurse] wraps
+     it in a plain TLet — exactly like the single-paragraph case
+     above, except the RHS is a sequence rather than one marker
+     (statement-located, so the sequence itself sits under a
+     [TLocated]), so neither the direct-marker arm nor the general
+     ignore-bound arm below fires, and the recursive call lands
+     outside the range's rebindings (stale value, or a counter that
+     never advances). Nested THRU ranges and paragraphs that
+     themselves PERFORM a THRU range resolve through the same
+     substitution once the outer sequence splices. *)
+  let rec is_marker_seq = function
+    | t when marker_target t <> None -> true
+    | TLocated (_, t) -> is_marker_seq t
+    | TLet (x, e, rest) when is_ignore_binding x && marker_target e <> None ->
+        is_marker_seq rest
+    | _ -> false
+  in
   (* Location wrappers around a marker RHS, outermost-first. *)
   let rec marker_locs = function
     | TLocated (loc, t) -> loc :: marker_locs t
@@ -692,9 +714,46 @@ let substitute_paragraph_markers bodies term =
                   (Mutations made inside the body's own statement list
                   do not scope over [rest'] in this fallback — the same
                   shadowing rule as [CpsPatterns.sequence] and the
-                  non-terminal statement wrapper in transform.ml.) *)
-             TLet (x, body', rest'))
+                  non-terminal statement wrapper in transform.ml.)
+                  S3 (lane 40 r3, review N1): re-apply the call-site
+                  locations around the pasted body, exactly like the
+                  terminal-unit branch above — otherwise the pasted
+                  paragraph inherits the enclosing statement's
+                  location and published source maps drift while the
+                  UPLC is identical. *)
+             TLet (x, rewrap (marker_locs e) body', rest'))
          | None -> TLet (x, sub e, sub rest))
+    | TLet (x, e, rest)
+      when (not (is_ignore_binding x)) && is_marker_seq e ->
+        (* S1 (lane 40 r3, review B1): splice a THRU marker sequence
+           exactly like the general ignore-bound splice below, so a
+           loop body that is only [PERFORM p THRU q] threads the
+           range's writes across iterations. This arm only sees the
+           [extend_body_with_recurse] wrapper (a non-ignore binder
+           around a marker sequence with no terminal VUnit):
+           ignore-bound sequences keep the general arm's behaviour
+           byte-identically (no location rewrap there, none here).
+           Nested THRU ranges and paragraphs that themselves PERFORM
+           a THRU range resolve through the same substitution once
+           the outer sequence splices. *)
+        let e' = sub e in
+        let rest' = sub rest in
+        (* Lane 41 merge: sequence [rest'] after every completion point
+           of the pasted range via [append_after_loop_exits] — on
+           loop-free ranges this coincides with [replace_terminal_unit],
+           and where the range contains a loop its exits carry [rest']
+           inside accumulator scope so the writes survive. Falls back
+           to the S1 behaviour when no completion point exists. *)
+        (match append_after_loop_exits e' rest' with
+         | Some t ->
+             changed := true;
+             t
+         | None ->
+             if Utils.has_terminal_unit e' then (
+               changed := true;
+               Utils.replace_terminal_unit e' rest')
+             else
+               TLet (x, e', rest'))
     | TVar v ->
         (match perform_marker_name v with
          | Some name ->
