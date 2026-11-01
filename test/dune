@@ -775,6 +775,22 @@
    (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
     (run %{test})))))
 
+; Lane 42: continuation-sharing value parity (hash-cons sweep +
+; codegen emit-once). Same value-level route (real exes, real pluc on
+; PATH), at O1 and default. Each cell pins the HEAD value and
+; requires the outcome identical to L41 (CABOL_CBL42_L41, lane-41
+; base). Without the L41 exe the equality assertions SKIP, never
+; pass. Plus one mechanism cell asserting the sweep fires.
+(test
+ (name reg_CBL42_continuation_sharing)
+ (libraries ounit2 unix)
+ (modules reg_CBL42_continuation_sharing)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
+
 ; Lane 37 round 5 (controller decision, ONE resolution): generated
 ; base-vs-HEAD parity matrix (operand form x declaration x use).
 ; Same value-level route (in-process compile, real pluc on PATH),
