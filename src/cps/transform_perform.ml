@@ -222,15 +222,21 @@ let function_writes_in_body ctx body =
    completion point of [term]: plain [VUnit] leaves exactly as
    [replace_terminal_unit] does, plus loop-exit rests (the loop's OWN
    exits — the iteration path applying the loop's self binder is
-   left alone). Bound positions (TLet/TLetCont values, primop and
-   call arguments) are never entered. Returns [None] when [term]
-   has no completion point (halts, errors, bare tail calls), in
-   which case callers keep the historical [TLet] fallback.
+   left alone). A [TIf] branch with no completion point that does
+   not halt (a bare paragraph marker, a loop the dataflow gate keeps
+   outside, a call) receives [after] via the historical [TLet]
+   fallback, so every non-halting branch runs the rest exactly once
+   (Y1 lane 41 r5, review N12). Bound positions (TLet/TLetCont
+   values, primop and call arguments) are never entered. Returns
+   [None] when [term] has no completion point (both branches halt,
+   bare tail calls), in which case callers keep the historical
+   [TLet] fallback.
 
-   On loop-free terms this is exactly [replace_terminal_unit], so
-   programs without loop-boundary positions keep byte-identical
-   UPLC: [Some t] iff [has_terminal_unit term], with [t] equal to
-   the replaced term. *)
+   On loop-free terms whose every branch completes or halts this is
+   exactly [replace_terminal_unit], so programs without
+   marker/loop/call branch positions keep byte-identical UPLC:
+   [Some t] iff [has_terminal_unit term], with [t] equal to the
+   replaced term. *)
 
 (** Source locations are transparent to codegen and budgets. *)
 let rec strip_located_term = function
@@ -448,6 +454,42 @@ let loop_push_needed fixapp after =
       VarSet.exists (fun b -> base_var_name b = base_var_name v) bound)
     free
 
+(** True iff [term] can never fall through to a completion point: every
+    continuation path (TLet bodies, TLetCont bodies, TIf branches — the
+    same positions [append_after_loop_exits] traverses) ends in a halt
+    ([THalt]: GOBACK/ACCEPT) or a rejection ([TError]: REJECT).
+    Anything else — a paragraph marker (whose pasted body may itself
+    halt or complete), a call, a value, a loop application — completes
+    or transfers, so the rest of the statement list must still run
+    after it. Used by [append_after_loop_exits] to decide which
+    continuation-less branches keep the historical bare shape (halts)
+    and which receive the rest via the TLet fallback (Y1 lane 41 r5,
+    review N12). *)
+let rec branch_halts term =
+  match strip_located_term term with
+  | THalt _ | TError _ -> true
+  | TLet (_, _, body) -> branch_halts body
+  | TLetCont (_, _, cont_body, _) -> branch_halts cont_body
+  | TIf (_, th, el) -> branch_halts th && branch_halts el
+  | _ -> false
+
+(** True iff some continuation path of [term] ends in a halt ([THalt]:
+    GOBACK/ACCEPT) — as opposed to a rejection ([TError]), which
+    codegen compiles to a failing [Error] term. A [THalt] in a [TLet]
+    value slot is erased by codegen ([THalt t] emits just [t]:
+    "Halt just returns the value"), so the UPLC lambda-application
+    for the [TLet] still runs the body. Callers that find no
+    completion point must therefore drop the rest instead of wrapping
+    when this holds (Y1 lane 41 r5: GOBACK-ending paragraphs and bare
+    mid-list halts). *)
+let rec reaches_thalt term =
+  match strip_located_term term with
+  | THalt _ -> true
+  | TLet (_, _, body) -> reaches_thalt body
+  | TLetCont (_, _, cont_body, _) -> reaches_thalt cont_body
+  | TIf (_, th, el) -> reaches_thalt th || reaches_thalt el
+  | _ -> false
+
 (** Splice [after] into the loop's own exit rests inside [fixapp]
     (known to bind [self]): rebuild the [(fix (lambda self. NEXT))]
     spine with NEXT's exits threaded, preserving every wrapper level
@@ -565,16 +607,30 @@ and append_after_loop_exits term after =
       | Some cont_body' -> Some (TLetCont (k, ps, cont_body', arg))
       | None -> None)
   | TIf (c, th, el) -> (
-      match
-        (append_after_loop_exits th after, append_after_loop_exits el after)
-      with
-      | None, None -> None
+      (* Y1 (lane 41 r5, review N12): a branch with no completion point
+         that does not halt — a bare paragraph marker (PERFORM p / THRU
+         as an arm's only statement), a loop the dataflow gate keeps
+         outside, a call — must still run [after] exactly once, so it
+         receives it via the historical TLet fallback. A halting branch
+         (GOBACK/REJECT/ACCEPT) keeps no continuation. Marker branches
+         resolve through [substitute_paragraph_markers]' TLet-marker
+         splice, which threads the rest past the pasted body (or keeps
+         it dead past a GOBACK-ending paragraph). When both branches
+         halt there is no completion point at all, so keep [None] and
+         let the caller wrap the whole term. *)
+      let force branch =
+        if branch_halts branch then branch
+        else TLet (fresh_var "ignore", branch, after)
+      in
+      match (append_after_loop_exits th after, append_after_loop_exits el after) with
+      | None, None when branch_halts th && branch_halts el -> None
+      | None, None -> Some (TIf (c, force th, force el))
       | th_opt, el_opt ->
           Some
             (TIf
                ( c,
-                 (match th_opt with Some t -> t | None -> th),
-                 (match el_opt with Some t -> t | None -> el) )))
+                 (match th_opt with Some t -> t | None -> force th),
+                 (match el_opt with Some t -> t | None -> force el) )))
   | _ -> None
 
 (** Extend a loop body with the recursive call by sequencing it after
@@ -582,10 +638,14 @@ and append_after_loop_exits term after =
     ([replace_terminal_unit]-identical on loop-free bodies), plus
     nested-loop exits inside accumulator scope (lane 41). Falls back
     to TLet wrapping if no completion point exists (e.g., body ends
-    with THalt or a paragraph call with no body). *)
+    with a paragraph call with no body). A body that halts (e.g. a
+    bare GOBACK) never recurses: TLet-wrapping it would still run the
+    recursive call (codegen erases [THalt] in value position), so the
+    body is kept alone (Y1 lane 41 r5). *)
 let extend_body_with_recurse body_term recursive_call =
   match append_after_loop_exits body_term recursive_call with
   | Some t -> t
+  | None when reaches_thalt body_term -> body_term
   | None -> TLet (fresh_var "body_result", body_term, recursive_call)
 
 (** {2 Paragraph reference markers}
@@ -703,6 +763,13 @@ let substitute_paragraph_markers bodies term =
                 below sequences [rest'] outside the loop's scope). *)
              (match append_after_loop_exits body' rest' with
               | Some t -> rewrap (marker_locs e) t
+              | None when reaches_thalt body' ->
+                  (* Y1 (lane 41 r5): the pasted body halts on some path
+                     and completes on none — a GOBACK/ACCEPT-ending
+                     paragraph. The rest must not run, and the TLet
+                     fallback below would still run it (codegen erases
+                     [THalt] in value position), so drop [rest']. *)
+                  rewrap (marker_locs e) body'
               | None ->
                (* DEF-B-01: the paragraph body ends in a term with no
                   terminal VUnit — a PERFORM VARYING/UNTIL loop
@@ -748,6 +815,14 @@ let substitute_paragraph_markers bodies term =
          | Some t ->
              changed := true;
              t
+         | None when reaches_thalt e' ->
+             (* Y1 (lane 41 r5): the pasted range halts on some path
+                and completes on none — a THRU range reaching a
+                GOBACK/ACCEPT-ending paragraph. The rest must not run,
+                and the TLet fallback would still run it (codegen
+                erases [THalt] in value position), so drop [rest']. *)
+             changed := true;
+             e'
          | None ->
              if Utils.has_terminal_unit e' then (
                changed := true;
