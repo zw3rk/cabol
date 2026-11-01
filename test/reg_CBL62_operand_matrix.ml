@@ -3112,10 +3112,13 @@ let is_r11_unproven_sub tid sname =
    these"): the shared classifier proves SELECT-bound names Data, so
    these comparison templates refuse CBL-67 on every SELECT form that
    binds a Data term (was: compiled, then rejected or accepted at run
-   time). SelectUtxo names stay Unknown (their KUnknown carve-out in
-   [classify_condition_operand_info]) and are not covered. The slot is
-   always the SELECT name (SLX here); the other side is the template's
-   fixed numeric. *)
+   time). Round 10 (U2): UTXO-REFERENCE SELECT names prove Utxo at
+   Compare sites instead (their old KUnknown carve-out is gone), so
+   the Read-slot templates comparing SLX with a number refuse with
+   lane 38's CBL-67 UTXO form; the write-then-read set-index shape
+   still compiles (a written UTXO-REFERENCE name stays Unknown).
+   The slot is always the SELECT name (SLX here); the other side is
+   the template's fixed numeric. *)
 let lane34_select_cmp_tids =
   [ "if-cond"; "set-index"; "search-when"; "perform-until";
     "eval-subject"; "eval-thru-low"; "eval-thru-high" ]
@@ -3123,6 +3126,13 @@ let lane34_select_cmp_tids =
 let is_lane34_select_cmp tid sname =
   List.mem tid lane34_select_cmp_tids
   && is_select_sname sname && sname <> "sel-utxo"
+
+let is_lane34_select_utxo_cmp tid sname =
+  sname = "sel-utxo"
+  &&
+  (match tid with
+  | "if-cond" | "search-when" | "eval-subject" -> true
+  | _ -> false)
 
 let lane34_select_data_message tid =
   let hint =
@@ -3185,9 +3195,16 @@ let exp_of t sh =
       | None -> ( match t.kind with
       (* Lane 34 round 6: SELECT-bound Data names refuse mismatched
          comparisons at every read slot (if-cond, set-index trailing
-         IF, search-when, perform-until, evaluate arms). *)
+         IF, search-when, perform-until, evaluate arms). Round 10
+         (U2): UTXO-REFERENCE SELECT names refuse with lane 38's
+         UTXO form instead. *)
       | R when is_lane34_select_cmp t.tid sh.sname ->
           RShape ("CBL-67", lane34_select_data_message t.tid)
+      | R when is_lane34_select_utxo_cmp t.tid sh.sname ->
+          RShape
+            ( "CBL-67",
+              "cannot compare a UTXO reference SLX with numeric 7\n\
+               hint: compare two UTXO references or two non-UTXO values" )
       | R when is_dropping_tid t.tid && sh.sname = "qual" ->
       (* The shared qual shape declares the table first: the dropping
          production flattens `X OF G` to the bare name, which resolves
@@ -3279,8 +3296,10 @@ let test_a t sh _ =
           let off, col =
             (* Lane 34 round 6: SELECT Data refusals locate at the
                comparison the lowering builds (arm value / trailing
-               IF read), not the slot's first occurrence. *)
-            if is_lane34_select_cmp t.tid sh.sname then
+               IF read), not the slot's first occurrence. Round 10
+               (U2): the UTXO form shares the same sites. *)
+            if is_lane34_select_cmp t.tid sh.sname
+               || is_lane34_select_utxo_cmp t.tid sh.sname then
               lane34_select_data_loc t.tid body slot sh.slot_value
             else find_slot body slot
           in
