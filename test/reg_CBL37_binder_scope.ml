@@ -556,16 +556,32 @@ let matching_cases =
            "           EVALUATE MATCHING M\n               WHEN CONSTR 0 (n)\n                   STRING n DELIMITED BY SIZE INTO OUT END-STRING\n           END-EVALUATE.\n           GOBACK RETURNING OUT.\n"
          ~datum:datum_match_int42 ~head_value:"(con bytestring #303432"
          ~base_desc:"Expected bytestring";
-    (* A qualified read inside the arm is never the bind: K OF G
-       reads the group's own item at both sides. *)
+    (* Lane 40 S4 (review N2, before/after): the binder K was
+       declared twice with conflicting conversions (top K PIC 9(3)
+       vs G.K PIC X(3)) and first-match bound it; the arm only ever
+       read the qualified K OF G, and both sides agreed. After S4 the
+       conflicting bind itself is a CBL-77 refusal at the binder's
+       span; the renamed twin below keeps the agreement coverage. *)
     "match-qualified"
-    >:: check_agree "match-qualified"
+    >:: check_head_cbl77 "match-qualified"
          ~ws:
            ("       01 K PIC 9(3) VALUE 42.\n       01 G.\n          05 K PIC X(3) VALUE \"A,B\".\n"
            ^ ws_out)
          ~linkage:linkage_match_datum
          ~body:
            "           EVALUATE MATCHING M\n               WHEN CONSTR 0 (K)\n                   STRING K OF G DELIMITED BY SIZE INTO OUT END-STRING\n           END-EVALUATE.\n           GOBACK RETURNING OUT.\n"
+         ~msg:"[CBL-77] K is ambiguous (K, K OF G); qualify it";
+    (* Lane 40 S4 twin of match-qualified: G.K becomes G.Q, so the
+       binder K is singly-declared and the arm reads the qualified
+       Q OF G — both sides agree exactly as before. *)
+    "match-qualified-uniq"
+    >:: check_agree "match-qualified-uniq"
+         ~ws:
+           ("       01 K PIC 9(3) VALUE 42.\n       01 G.\n          05 Q PIC X(3) VALUE \"A,B\".\n"
+           ^ ws_out)
+         ~linkage:linkage_match_datum
+         ~body:
+           "           EVALUATE MATCHING M\n               WHEN CONSTR 0 (K)\n                   STRING Q OF G DELIMITED BY SIZE INTO OUT END-STRING\n           END-EVALUATE.\n           GOBACK RETURNING OUT.\n"
          ~datum:datum_match_int42;
     (* A raw (PIC-less) bind converts nothing: the arm observes
        Data — base behavior at both sides. *)
