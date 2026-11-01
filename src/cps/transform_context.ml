@@ -421,26 +421,27 @@ type context = {
       the MAP binder itself — following the lowering's own resolution
       order, never a WS-homonym name scan. *)
   lane34_void_spellings : string list;
-  (** Lane 34 round 9: exact-spelled names targeted by at least one
-      non-binder procedure write anywhere in the program (the binder's
-      own binding writes are exempt), from the same write walk the
-      lane-37 fixpoint consumes. A binder/SELECT fact for a listed
-      name has ended: the lowering reads the write's binding, not the
-      original. Case-sensitive, like the lowering's own assoc. *)
-  lane34_rebound_spellings : string list;
-  (** Lane 34 round 10 (U1): exact-spelled names re-bound by a binder
-      form inside an enclosing binding of the same name (a SEARCH
-      VARYING index, an EVALUATE MATCHING arm bind, a nested PERFORM
-      VARYING ... IN key/value install or a PERFORM VARYING counter
-      inside the binder's scope), plus SELECT names bound by any of
-      those forms anywhere (a SELECT's scope is the whole program) —
-      from a dedicated scope walk over the same statements the
-      lane-37 fixpoint walk consumes. A binder/SELECT fact for a
-      listed name is Unknown at every read in that scope: the
-      lowering may read the inner binding, not the original.
-      Case-sensitive, like the lowering's own assoc (binder matching
-      is exact); the SELECT leg matches the authored SELECT spelling
-      case-insensitively, like SELECT resolution itself. *)
+  (** Lane 34 round 9, tested case-insensitively since round 11 (Z1):
+      authored spellings targeted by at least one non-binder
+      procedure write anywhere in the program (the binder's own
+      binding writes are exempt), from the same write walk the
+      lane-37 fixpoint consumes. A binder/SELECT fact for a name
+      matching (case-insensitively, like SELECT resolution) a
+      listed spelling has ended: the lowering reads the write's
+      binding, not the original. *)
+  lane34_rebind_counts : (string * int) list;
+  (** Lane 34 round 11 (Z1): uppercase spelling to program-wide
+      binder-form bind occurrence count — one entry per SEARCH
+      VARYING index, EVALUATE MATCHING arm bind (["_"] excluded),
+      PERFORM VARYING ... IN key/value install and PERFORM VARYING
+      counter occurrence, over every paragraph and entry point body
+      (a performed paragraph's own body is its own unit; the
+      lowering pastes it at the PERFORM site, so its binds count
+      program-wide). A binder name keeps its fact iff its count is
+      at most 1 (its own install, never re-bound); a SELECT name
+      keeps its fact iff its count is 0. Case-insensitive, like
+      SELECT resolution itself (the lowering's own assoc is exact,
+      so this over-voids — sound). *)
   lane34_data_kinds
     : (string * [ `Int | `Bytes | `Data | `Unknown ]) list;
   (** Lane 34 round 9: written scalar WS USAGE DATA storage key to its
@@ -545,7 +546,7 @@ let empty_context =
     iteration_binders = [];
     lane34_binder_stack = [];
     lane34_void_spellings = [];
-    lane34_rebound_spellings = [];
+    lane34_rebind_counts = [];
     lane34_data_kinds = [];
     string_digits_use = ref None;
     lane37_kinds = [];

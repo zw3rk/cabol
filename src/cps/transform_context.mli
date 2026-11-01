@@ -184,12 +184,12 @@ type context = {
   lane34_binder_stack : (Cabol_common.Ast.identifier * binder_install) list;
       (** Lane 34 round 9: binder install stack. See the [.ml] comment. *)
   lane34_void_spellings : string list;
-      (** Lane 34 round 9: exact-spelled names with a non-binder
-          procedure write. See the [.ml] comment. *)
-  lane34_rebound_spellings : string list;
-      (** Lane 34 round 10 (U1): exact-spelled names re-bound by a
-          binder form inside an enclosing same-name binding, plus
-          SELECT names bound by a binder form anywhere. See the [.ml]
+      (** Lane 34 round 9: authored spellings with a non-binder
+          procedure write (tested case-insensitively since round 11).
+          See the [.ml] comment. *)
+  lane34_rebind_counts : (string * int) list;
+      (** Lane 34 round 11 (Z1): uppercase spelling to program-wide
+          binder-form bind occurrence count. See the [.ml]
           comment. *)
   lane34_data_kinds
     : (string * [ `Int | `Bytes | `Data | `Unknown ]) list;
