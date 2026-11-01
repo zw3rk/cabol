@@ -278,6 +278,141 @@ let rec tail_applies_var lv t =
   | TLetCont (_, _, cont_body, _) -> tail_applies_var lv cont_body
   | _ -> false
 
+let perform_marker_prefix = "__cabol_perform_"
+
+let perform_marker name = TVar (perform_marker_prefix ^ name)
+
+(** True iff [v] is a paragraph-call sentinel; returns the paragraph
+    name when so. *)
+let perform_marker_name (v : string) =
+  let p = perform_marker_prefix in
+  let pl = String.length p in
+  if String.length v > pl && String.sub v 0 pl = p
+  then Some (String.sub v pl (String.length v - pl))
+  else None
+
+module VarSet = Set.Make (String)
+
+(** Storage base name: sees through [_q_] qualification
+    ([GROUP_q_LEAF] and [LEAF] name the same storage). *)
+let base_var_name v =
+  let sep = "_q_" in
+  let slen = String.length sep in
+  let n = String.length v in
+  let rec last i acc =
+    if i + slen > n then acc
+    else if String.sub v i slen = sep then last (i + 1) (Some (i + slen))
+    else last (i + 1) acc
+  in
+  match last 0 None with
+  | None -> v
+  | Some p -> String.sub v p (n - p)
+
+(** Lambda-bound names anywhere in a term: the loop kernel's
+    accumulator/counter parameters. MAP key/value iteration binders
+    are TLet-bound, never lambda-bound, so they are excluded here:
+    pushing a continuation that reads an iteration name into the loop
+    would rebind its meaning to the in-flight entry. *)
+let rec lambda_params t acc =
+  match strip_located_term t with
+  | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) ->
+      lambda_params inner (VarSet.add v acc)
+  | TApp (f, args) ->
+      List.fold_left
+        (fun a t -> lambda_params t a)
+        (lambda_params f acc) args
+  | TLet (_, e, b) ->
+      lambda_params b (lambda_params e acc)
+  | TLetCont (_, _, c, a) ->
+      lambda_params a (lambda_params c acc)
+  | TIf (c, th, el) ->
+      lambda_params el (lambda_params th (lambda_params c acc))
+  | TContApp (_, args) ->
+      List.fold_left (fun a t -> lambda_params t a) acc args
+  | TPrimApp (_, args, _) ->
+      List.fold_left (fun a t -> lambda_params t a) acc args
+  | TSelect (e, _) -> lambda_params e acc
+  | THalt x -> lambda_params x acc
+  | _ -> acc
+
+(** True free variables of a term (paragraph markers included: they
+    are never bound). *)
+let rec free_vars bound t =
+  match t with
+  | TLocated (_, t) -> free_vars bound t
+  | TValue _ -> VarSet.empty
+  | TVar v ->
+      if VarSet.mem v bound then VarSet.empty else VarSet.singleton v
+  | TLet (x, e, b) ->
+      VarSet.union (free_vars bound e)
+        (free_vars (VarSet.add x bound) b)
+  | TLetCont (k, ps, c, a) ->
+      let bound_k = VarSet.add k bound in
+      let bound_c =
+        List.fold_left (fun s p -> VarSet.add p s) bound_k ps
+      in
+      VarSet.union (free_vars bound_c c) (free_vars bound_k a)
+  | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) ->
+      free_vars (VarSet.add v bound) inner
+  | TApp (f, args) ->
+      List.fold_left
+        (fun s t -> VarSet.union s (free_vars bound t))
+        (free_vars bound f) args
+  | TContApp (k, args) ->
+      List.fold_left
+        (fun s t -> VarSet.union s (free_vars bound t))
+        (if VarSet.mem k bound then VarSet.empty else VarSet.singleton k)
+        args
+  | TPrimApp (_, args, k) ->
+      List.fold_left
+        (fun s t -> VarSet.union s (free_vars bound t))
+        (if VarSet.mem k bound then VarSet.empty else VarSet.singleton k)
+        args
+  | TIf (c, th, el) ->
+      VarSet.union (free_vars bound c)
+        (VarSet.union (free_vars bound th) (free_vars bound el))
+  | TSelect (e, _) -> free_vars bound e
+  | THalt x -> free_vars bound x
+  | TError _ -> VarSet.empty
+
+(** True iff a term still calls an unresolved paragraph marker (whose
+    body may read anything). *)
+let rec contains_marker t =
+  match t with
+  | TLocated (_, t) -> contains_marker t
+  | TVar v -> perform_marker_name v <> None
+  | TValue _ -> false
+  | TLet (_, e, b) -> contains_marker e || contains_marker b
+  | TLetCont (_, _, c, a) -> contains_marker c || contains_marker a
+  | TApp (f, args) ->
+      contains_marker f || List.exists contains_marker args
+  | TContApp (_, args) -> List.exists contains_marker args
+  | TPrimApp (_, args, _) -> List.exists contains_marker args
+  | TIf (c, th, el) ->
+      contains_marker c || contains_marker th || contains_marker el
+  | TSelect (e, _) -> contains_marker e
+  | THalt x -> contains_marker x
+  | TError _ -> false
+
+(** Dataflow gate for entering a loop's fix spine: push [after] into
+    the loop's exits only when it can observe the loop's accumulator
+    state — an unresolved paragraph call, or a free variable sharing
+    a storage base name with one of the kernel's lambda parameters.
+    Otherwise the historical outside-scope sequencing is observably
+    identical (same values on every path) and is kept, so programs
+    whose values this lane does not repair keep byte-identical UPLC.
+    A loop-free [after] that merely replaces unit terminals never
+    reaches this gate. *)
+let loop_push_needed fixapp after =
+  contains_marker after
+  ||
+  let bound = lambda_params fixapp VarSet.empty in
+  let free = free_vars VarSet.empty after in
+  VarSet.exists
+    (fun v ->
+      VarSet.exists (fun b -> base_var_name b = base_var_name v) bound)
+    free
+
 (** Splice [after] into the loop's own exit rests inside [fixapp]
     (known to bind [self]): rebuild the [(fix (lambda self. NEXT))]
     spine with NEXT's exits threaded, preserving every wrapper level
@@ -379,12 +514,16 @@ and append_after_loop_exits term after =
           (* The continuation is a tail call: [after] can only belong
              after the whole term when this [TLet] is itself a loop
              application whose exits carry it. Bound positions are
-             never entered otherwise. *)
+             never entered otherwise. The dataflow gate keeps the
+             historical outside-scope shape when [after] cannot
+             observe the loop's accumulator state. *)
           match loop_self_of e with
-          | Some self when tail_applies_var x body -> (
-              match splice_loop_exits self after e with
-              | Some e' -> Some (TLet (x, e', body))
-              | None -> None)
+          | Some self when tail_applies_var x body ->
+              if loop_push_needed e after then (
+                match splice_loop_exits self after e with
+                | Some e' -> Some (TLet (x, e', body))
+                | None -> None)
+              else None
           | _ -> None))
   | TLetCont (k, ps, cont_body, arg) -> (
       match append_after_loop_exits cont_body after with
@@ -427,19 +566,6 @@ let extend_body_with_recurse body_term recursive_call =
     The marker is [TVar "__cabol_perform_<name>"]. The double-
     underscore prefix is not a valid COBOL identifier so it can't
     collide with user names. *)
-
-let perform_marker_prefix = "__cabol_perform_"
-
-let perform_marker name = TVar (perform_marker_prefix ^ name)
-
-(** True iff [v] is a paragraph-call sentinel; returns the paragraph
-    name when so. *)
-let perform_marker_name (v : string) =
-  let p = perform_marker_prefix in
-  let pl = String.length p in
-  if String.length v > pl && String.sub v 0 pl = p
-  then Some (String.sub v pl (String.length v - pl))
-  else None
 
 (** Walk a CPS term and replace [perform_marker name] occurrences with
     the corresponding entry in [bodies].
