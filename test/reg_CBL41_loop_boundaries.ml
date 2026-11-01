@@ -70,6 +70,7 @@ let int13 = "(program 1.1.0 (con integer 13))"
 let int20 = "(program 1.1.0 (con integer 20))"
 let int21 = "(program 1.1.0 (con integer 21))"
 let int22 = "(program 1.1.0 (con integer 22))"
+let int24 = "(program 1.1.0 (con integer 24))"
 let int28 = "(program 1.1.0 (con integer 28))"
 let int212 = "(program 1.1.0 (con integer 212))"
 let int1200 = "(program 1.1.0 (con integer 1200))"
@@ -388,6 +389,19 @@ let l1_nest_ij =
     (loop_prelude
    ^ {|MAIN-LOGIC.
        PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 PERFORM VARYING J FROM 1 BY 1 UNTIL J > 4 ADD 1 TO N END-PERFORM END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** The loop_test golden nest: a simple 1..3 loop (6) followed by the
+    nested 1..3 I/J loops adding J (18), totalling 24 on HEAD. The old
+    lowering lost the nested contribution (6 on BASE3/L40); the
+    test/golden loop_test goldens pin the repaired 24-value UPLC. *)
+let l1_looptest_nest =
+  prog ~id:"L41-LOOPTEST-NEST"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD I TO N END-PERFORM.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3 ADD J TO N END-PERFORM END-PERFORM.
        GOBACK RETURNING N.
 |})
 
@@ -919,6 +933,10 @@ let suite =
          "l1_nest_samei"
          >:: check_value "l1_nest_samei" ~source:l1_nest_samei ~datum:d0
                 ~head:int2 ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l1_looptest_nest"
+         >:: check_value "l1_looptest_nest" ~source:l1_looptest_nest
+                ~datum:d0 ~head:int24 ~base3:(`Value int6)
+                ~baseL40:(`Value int6);
          "l1_nest_until"
          >:: check_value "l1_nest_until" ~source:l1_nest_until ~datum:d0
                 ~head:int9 ~base3:(`Value memlimit) ~baseL40:(`Value memlimit);
