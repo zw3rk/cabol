@@ -138,6 +138,10 @@ let grp7 = "(program 1.1.0 (con data (Constr 0 [I 7])))"
     prefix (the exact expansion is in the P3 cell comment). *)
 let bs042d = "(program 1.1.0 (con bytestring #303432"
 
+(** Full value: "42" followed by three "-" separators (width-2
+    formatting of 42). Asserted by prefix. *)
+let bs422d = "(program 1.1.0 (con bytestring #34322d2d2d))"
+
 let fault_unBData = "Type mismatch: unBData((I 7)) failed"
 let fault_unIData = "Type mismatch: unIData((Constr 0 [I 7])) failed"
 let fault_unConstr = "Type mismatch: unConstrData((B #00)) failed"
@@ -577,6 +581,41 @@ let check_refuse_new name ~source ~datum ~sub ~base3 ~base2 _ =
       | Some exe ->
           check_base tag level base2_exe base2
             (run_exe exe ~label:(name ^ "-b2") source level datum)))
+    levels
+
+(** Lane 40 T1: identical declarations bind first-match, so both
+    declaration orders must produce byte-identical UPLC (HEAD, both
+    levels). Value agreement is pinned by the two [check_value]
+    cells; this cell pins the order-independence of the bytes. *)
+let check_uplc_ident name ~source_first ~source_second _ =
+  List.iter
+    (fun (level, lname) ->
+      let tag = name ^ "-" ^ lname in
+      let with_path source f =
+        let path = Filename.temp_file ("cbl40_" ^ name) ".cabol" in
+        Fun.protect
+          ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+          (fun () ->
+            let oc = open_out_bin path in
+            Fun.protect
+              ~finally:(fun () -> close_out_noerr oc)
+              (fun () -> output_string oc source);
+            f path)
+      in
+      let uplc label source =
+        with_path source (fun path ->
+            match compile_path head_exe path level with
+            | 0, _, Some u -> u
+            | rc, out, _ ->
+                assert_failure
+                  (Printf.sprintf "%s: HEAD %s compile failed (rc=%d): %s" tag
+                     label rc (first_line out)))
+      in
+      let u1 = uplc "first" source_first in
+      let u2 = uplc "second" source_second in
+      assert_equal ~msg:(tag ^ ": HEAD UPLC differs across declaration order")
+        ~printer:(fun s -> s)
+        u1 u2)
     levels
 
 (** Lane 40 P1: the loop must thread the CORR leaf bindings, not the
@@ -1858,6 +1897,189 @@ MAIN-LOGIC.
        GOBACK RETURNING OUT.
 |}
 
+(** Lane 40 T1 (review B3): same-conversion duplicates whose
+    pictures differ are ambiguous — G.M PIC 9(3) vs H.M PIC 9(2):
+    first-match binds "042--" in this order and "42---" swapped.
+    After T1 both orders refuse CBL-77 at the binder's span. *)
+let t1_bind_w3_w2 =
+  prog ~id:"T1-BIND-W3-W2"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(3).
+01 H.
+05 M PIC 9(2).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 T1 (review B3): declaration-order swap of
+    [t1_bind_w3_w2] — G.M PIC 9(2), H.M PIC 9(3). After T1 this
+    order refuses with the same CBL-77 at the binder's span. *)
+let t1_bind_w2_w3 =
+  prog ~id:"T1-BIND-W2-W3"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(2).
+01 H.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 T1 (review B3): G.M PIC S9(3) vs H.M PIC 9(3) — the
+    accept/refuse flips with declaration order under first-match
+    (this order: CBL-69; swapped: accepted). After T1 both orders
+    refuse CBL-77 at the binder's span. *)
+let t1_bind_signed_first =
+  prog ~id:"T1-BIND-SIGNED-FIRST"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC S9(3).
+01 H.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 T1 (review B3): declaration-order swap of
+    [t1_bind_signed_first] — G.M PIC 9(3), H.M PIC S9(3). After T1
+    this order refuses with the same CBL-77 at the binder's span. *)
+let t1_bind_signed_second =
+  prog ~id:"T1-BIND-SIGNED-SECOND"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(3).
+01 H.
+05 M PIC S9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 T1: identical-declaration duplicates keep first-match —
+    G.M PIC 9(3), H.M PIC 9(3): "042--" on every exe, both orders,
+    byte-identical UPLC across the swap (pinned by
+    [check_uplc_ident] below). *)
+let t1_bind_ident_gh =
+  prog ~id:"T1-BIND-IDENT-GH"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(3).
+01 H.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 T1: declaration-order swap of [t1_bind_ident_gh] — the
+    H record is declared first. Identical declarations, so the same
+    "042--" on every exe. *)
+let t1_bind_ident_hg =
+  prog ~id:"T1-BIND-IDENT-HG"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 H.
+05 M PIC 9(3).
+01 G.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
 (** Shared skeleton for the bare-N refusal probes: N duplicated
     across G.A and H.B (the CBL-77 message names the immediate
     parents A and B). *)
@@ -2329,6 +2551,35 @@ let suite =
          >:: check_value "s4_map_uniq" ~source:s4_map_uniq ~datum:d_bind
                 ~head:bs042d
                 ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         (* T1 (review B3) *)
+         "t1_bind_w3_w2"
+         >:: check_refuse_new "t1_bind_w3_w2" ~source:t1_bind_w3_w2
+                ~datum:d_bind ~sub:amb_m_pat
+                ~base3:(`Value bs422d) ~base2:(`Value bs422d);
+         "t1_bind_w2_w3"
+         >:: check_refuse_new "t1_bind_w2_w3" ~source:t1_bind_w2_w3
+                ~datum:d_bind ~sub:amb_m_pat
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "t1_bind_signed_first"
+         >:: check_refuse_new "t1_bind_signed_first"
+                ~source:t1_bind_signed_first ~datum:d_bind ~sub:amb_m_pat
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "t1_bind_signed_second"
+         >:: check_refuse_new "t1_bind_signed_second"
+                ~source:t1_bind_signed_second ~datum:d_bind ~sub:amb_m_pat
+                ~base3:(`Refuse "CBL-69") ~base2:(`Refuse "CBL-69");
+         "t1_bind_ident_gh"
+         >:: check_value "t1_bind_ident_gh" ~source:t1_bind_ident_gh
+                ~datum:d_bind ~head:bs042d
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "t1_bind_ident_hg"
+         >:: check_value "t1_bind_ident_hg" ~source:t1_bind_ident_hg
+                ~datum:d_bind ~head:bs042d
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "t1_bind_ident_swap"
+         >:: check_uplc_ident "t1_bind_ident_swap"
+                ~source_first:t1_bind_ident_gh
+                ~source_second:t1_bind_ident_hg;
          (* refusals *)
          "r_bare_read"
          >:: check_refuse "r_bare_read" ~source:r_bare_read ~sub:amb_n
