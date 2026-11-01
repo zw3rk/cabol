@@ -115,6 +115,8 @@ let d_link =
 
 let d_wsdiv2 = datum_arg "Constr 0 [Constr 0 [I 42]]"
 
+let d_bind = datum_arg "Constr 0 [Constr 0 [I 42]]"
+
 (** Datum for the UNUSED-linkage audit probes: INPUT-DATA/UNUSED is
     PIC 9 holding 0. *)
 let d0 = datum_arg "Constr 0 [I 0]"
@@ -544,6 +546,37 @@ let check_map_same name ~source ~perform_line_0 _ =
                 (Printf.sprintf "%s: no map entry at PERFORM line (0-based %d)"
                    tag perform_line_0)
                 (List.mem perform_line_0 lines))))
+    levels
+
+(** Refusal cell for a NEW round-3 refusal: HEAD refuses with [sub]
+    (substring of the normalised first line) at both levels, while
+    the bases still compile — BASE3 / BASE2 outcomes are the recorded
+    [base3] / [base2] (values need [datum], as in a value cell). *)
+let check_refuse_new name ~source ~datum ~sub ~base3 ~base2 _ =
+  require_pluc ();
+  List.iter
+    (fun (level, lname) ->
+      let tag = name ^ "-" ^ lname in
+      let h = run_exe head_exe ~label:(name ^ "-h") source level datum in
+      (match h with
+      | `Refuse line ->
+          assert_bool
+            (Printf.sprintf "%s: HEAD refusal %S lacks %S" tag line sub)
+            (contains line ~sub)
+      | `Eval line ->
+          assert_failure
+            (Printf.sprintf "%s: HEAD evaluated (%s), want refusal with %S" tag
+               line sub));
+      (match base3_exe with
+      | None -> skip_if true (tag ^ ": BASE3 not provided")
+      | Some exe ->
+          check_base tag level base3_exe base3
+            (run_exe exe ~label:(name ^ "-b3") source level datum));
+      (match base2_exe with
+      | None -> skip_if true (tag ^ ": BASE2 not provided")
+      | Some exe ->
+          check_base tag level base2_exe base2
+            (run_exe exe ~label:(name ^ "-b2") source level datum)))
     levels
 
 (** Lane 40 P1: the loop must thread the CORR leaf bindings, not the
@@ -1640,11 +1673,12 @@ MAIN-LOGIC.
        GOBACK RETURNING N OF G.
 |}
 
-(** Audit P3 binders: a MATCHING bind over a WS-duplicate name
-    observes the FIRST declaration (M OF G, PIC 9(3)): the bind
-    formats the integer 42 as "042", then the twenty preloaded
-    dashes follow. The bases resolve the bind to the LAST
-    declaration (M OF H, PIC X(3)) and fault holding raw Data. *)
+(** Lane 40 S4 (review N2, before/after): a MATCHING bind over a
+    WS-duplicate name with CONFLICTING conversions (M OF G PIC 9(3)
+    vs M OF H PIC X(3)) was a first-match value (HEAD bound M OF G:
+    "042" + twenty dashes; both bases faulted holding raw Data).
+    After S4 it is a CBL-77 refusal at the binder's span, and the
+    renamed twin below keeps the value coverage. *)
 let a_bind_wsdiv2 =
   prog ~id:"A-BIND-WSDIV2"
     {|DATA DIVISION.
@@ -1670,6 +1704,158 @@ WHEN CONSTR 0 (m)
 STRING m DELIMITED BY SIZE INTO OUT END-STRING
 END-EVALUATE.
 GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 S4: renamed twin of [a_bind_wsdiv2] keeping the value
+    coverage — H.M becomes H.K, so the binder is singly-declared and
+    binds M OF G on every exe (byte-identical UPLC everywhere). *)
+let s4_abind_uniq =
+  prog ~id:"S4-ABIND-UNIQ"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(3).
+01 H.
+05 K PIC X(3).
+01 OUT PIC X(23) VALUE "-----------------------".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+EVALUATE MATCHING D
+WHEN CONSTR 0 (m)
+STRING m DELIMITED BY SIZE INTO OUT END-STRING
+END-EVALUATE.
+GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 S4 (review N2, before/after): reviewer p3_bind_pic_first
+    (G.M PIC 9(3), H.M MAP-OF) was a first-match value on HEAD
+    ("042--") and a run-time fault on both bases; after S4 it is a
+    CBL-77 refusal at the binder's span. *)
+let s4_bind_pic_first =
+  prog ~id:"S4-BIND-PIC-FIRST"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(3).
+01 H.
+05 M MAP-OF INTEGER TO INTEGER.
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 S4: renamed twin of [s4_bind_pic_first] — H.M becomes
+    H.K, so the binder binds the unique M OF G (byte-identical UPLC
+    to the old first-match value on every exe). *)
+let s4_pic_uniq =
+  prog ~id:"S4-PIC-UNIQ"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(3).
+01 H.
+05 K MAP-OF INTEGER TO INTEGER.
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 S4 (review N2, before/after): reviewer p3_bind_map_first
+    (declarations swapped: G.M MAP-OF, H.M PIC 9(3)) was a run-time
+    fault on HEAD and a first-match value on both bases; after S4 it
+    is the same CBL-77 refusal at the binder's span. *)
+let s4_bind_map_first =
+  prog ~id:"S4-BIND-MAP-FIRST"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M MAP-OF INTEGER TO INTEGER.
+01 H.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 S4: renamed twin of [s4_bind_map_first] — G.M becomes
+    G.K, so the binder binds the unique M OF H (byte-identical UPLC
+    to the old first-match value on every exe). *)
+let s4_map_uniq =
+  prog ~id:"S4-MAP-UNIQ"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 K MAP-OF INTEGER TO INTEGER.
+01 H.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
 |}
 
 (** Shared skeleton for the bare-N refusal probes: N duplicated
@@ -1943,6 +2129,7 @@ MAIN-LOGIC.
 
 let amb_n = "[CBL-77] N is ambiguous (N OF A, N OF B); qualify it"
 let amb_m = "[CBL-77] M is ambiguous (M OF G, M OF H); qualify it"
+let amb_m_pat = "[CBL-77] m is ambiguous (M OF G, M OF H); qualify it"
 
 let suite =
   "CBL40"
@@ -2116,10 +2303,32 @@ let suite =
                 ~head:int1
                 ~base3:(`Value int1) ~base2:(`Value int1);
          "a_bind_wsdiv2"
-         >:: check_value "a_bind_wsdiv2" ~source:a_bind_wsdiv2 ~datum:d_wsdiv2
-                ~head:bs042d
+         >:: check_refuse_new "a_bind_wsdiv2" ~source:a_bind_wsdiv2
+                ~datum:d_wsdiv2 ~sub:amb_m_pat
                 ~base3:(`Value fault_bsconst)
                 ~base2:(`Value fault_bsconst);
+         (* S4 *)
+         "s4_abind_uniq"
+         >:: check_value "s4_abind_uniq" ~source:s4_abind_uniq ~datum:d_bind
+                ~head:bs042d
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "s4_bind_pic_first"
+         >:: check_refuse_new "s4_bind_pic_first" ~source:s4_bind_pic_first
+                ~datum:d_bind ~sub:amb_m_pat
+                ~base3:(`Value fault_bsconst)
+                ~base2:(`Value fault_bsconst);
+         "s4_pic_uniq"
+         >:: check_value "s4_pic_uniq" ~source:s4_pic_uniq ~datum:d_bind
+                ~head:bs042d
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "s4_bind_map_first"
+         >:: check_refuse_new "s4_bind_map_first" ~source:s4_bind_map_first
+                ~datum:d_bind ~sub:amb_m_pat
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "s4_map_uniq"
+         >:: check_value "s4_map_uniq" ~source:s4_map_uniq ~datum:d_bind
+                ~head:bs042d
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
          (* refusals *)
          "r_bare_read"
          >:: check_refuse "r_bare_read" ~source:r_bare_read ~sub:amb_n

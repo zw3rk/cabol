@@ -115,6 +115,15 @@ val check_set_parent_write :
   Transform_context.context ->
   target:int -> string -> string -> unit
 
+(** S4 (lane 40 r3, review N2): refuse a MATCHING arm bind whose name
+    denotes more than one DATA DIVISION declaration with conflicting
+    bind conversions, with CBL-77 at the binder's span ([loc]).
+    Same-conversion duplicates keep first-match (lane 39 A2). No-op
+    when CBL-57 is inactive. *)
+val check_cbl77_match_bind :
+  Transform_context.context ->
+  loc:Cabol_common.Ast.loc -> string -> unit
+
 (** The [target]-th written-operand location of the innermost
     statement (recorded by the parser, looked up by statement-node
     identity with the statement-location fallback): the exact span
