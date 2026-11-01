@@ -605,8 +605,18 @@ let cells =
       ws = w_LOOPK;
       linkage = "";
       body = searchwhen "K = \"A\"" "MOVE \"T\" TO OUT";
-      expect = Identical;
-      rule = "use-site hook Unknown (SEARCH binder); WS homonym not judged";
+      expect =
+        HeadRefuses
+          {
+            code = "CBL-67";
+            message =
+              "16:23: error: [CBL-67] cannot compare K (numeric) with \
+               alphanumeric literal \"A\"";
+          };
+      rule =
+        "lane 34 round 9 (N4): SEARCH VARYING K binds the integer index \
+         TLet the lowering reads, so the WHEN comparison is decided on \
+         Int and refuses; MAIN assumes Unknown and compiles";
     };
     (* CBL-66: = TRUE on definite non-Bool vs Unknown/binder reads. *)
     {
@@ -670,8 +680,19 @@ let cells =
       ws = w_LOOPK;
       linkage = "";
       body = searchwhen "K = TRUE" "MOVE \"T\" TO OUT";
-      expect = Identical;
-      rule = "use-site hook Unknown (SEARCH binder); WS homonym not judged";
+      expect =
+        HeadRefuses
+          {
+            code = "CBL-66";
+            message =
+              "16:17: error: [CBL-66] SEARCH WHEN condition must be a \
+               condition (comparison, condition name, Bool function); got \
+               an integer expression";
+          };
+      rule =
+        "lane 34 round 9 (N4): SEARCH VARYING K binds the integer index \
+         TLet the lowering reads, so WHEN K = TRUE is an integer \
+         expression and refuses; MAIN assumes Unknown and compiles";
     };
     (* CBL-68: crossed widths, bare and qualified. *)
     {
