@@ -6434,12 +6434,14 @@ type operand_read_site = [ `Compare | `Arith | `Other ]
 
     - MAP iteration binders ([R_override] + [is_iteration_binder]):
       the key/value kind the lowering's iteration binds from the
-      map's declared MAP-OF key/value types ([ctx.map_binder_types],
-      installed next to the binders by
+      map's declared MAP-OF key/value types ([ctx.lane34_binder_stack]
+      [B_map] entries, installed next to the binders by
       [Transform_perform.transform_perform_varying_map] mirroring
       its own [unwrap_op_for]): BYTESTRING -> Bytes, INTEGER ->
-      Int, DATA -> Data; a binder the table does not know (any
-      other iteration form) stays [None] -> Unknown below. Fires
+      Int, DATA -> Data; a binder the stack does not know (any
+      other iteration form, or a shadowing [B_search]/[B_counter]
+      install innermost — the lowering reads the index/counter,
+      never the MAP TLet) stays [None] -> Unknown below. Fires
       only at [`Compare]: the CBL-74/75 checks keep lane 38's
       binder leniency at argument/arithmetic positions (their
       suites pin Unknown there and compile), while CBL-66/67 judge
@@ -6476,11 +6478,11 @@ let lane34_binder_kind ~site ctx op decl =
   | (OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _)),
     D_bare (R_override _)
     when site = `Compare && is_iteration_binder ctx id -> (
-      match List.assoc_opt id ctx.map_binder_types with
-      | Some MapBytestring -> Some `Bytes
-      | Some MapInteger -> Some `Int
-      | Some MapData -> Some `Data
-      | None -> None)
+      match List.assoc_opt id ctx.lane34_binder_stack with
+      | Some (B_map MapBytestring) -> Some `Bytes
+      | Some (B_map MapInteger) -> Some `Int
+      | Some (B_map MapData) -> Some `Data
+      | Some (B_search | B_counter) | None -> None)
   | (OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _)),
     D_bare (R_select _)
     when site = `Compare && not (List.mem id ctx.select_utxo_names) ->

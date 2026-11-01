@@ -4537,7 +4537,13 @@ and transform_search_unrolled ctx table_name varying when_clauses at_end =
          TLets hold scalar integers (R5 round-5 ONE DERIVATION). *)
       local_overrides =
         (index_var, (index_var, K_element)) :: ctx.local_overrides;
-      iteration_binders = index_var :: ctx.iteration_binders }
+      iteration_binders = index_var :: ctx.iteration_binders;
+      (* Lane 34 round 9: record the SEARCH install on the binder
+         stack — the index shadows any outer MAP binder of the same
+         spelling (the lowering reads the index TLet, so the MAP fact
+         must end here). *)
+      lane34_binder_stack =
+        (index_var, B_search) :: ctx.lane34_binder_stack }
   in
   let not_found_branch = transform_stmts inner_ctx at_end in
   let test_at index continue =

@@ -60,6 +60,22 @@ type binding_kind =
   | K_table of string * int option
   | K_element
   | K_unknown
+
+type binder_install =
+  | B_map of map_type
+  | B_search
+  | B_counter
+(** Lane 34 round 9 (controller decision 2026-11-01, "Prove more,
+    refuse the rest"): which binder installed the innermost flow-local
+    binding for a name. [B_map] carries the declared MAP-OF element
+    type of a [PERFORM VARYING key, value IN map] iteration binder;
+    [B_search] marks a [SEARCH ... VARYING] index (the lowering binds
+    an integer); [B_counter] marks a [PERFORM VARYING] counter (the
+    fix-combinator parameter shadows any outer binder). Innermost
+    first, installed next to [local_overrides]/[iteration_binders] on
+    the loop-body context only, so shadowing restores by
+    construction. Replaces [map_binder_types]: the stack answers
+    which binder a read observes, not just the MAP type. *)
 (** The kind of value a name binding denotes (R5 round-5 ONE
     DERIVATION): [K_table (occurs_name, count)] for a table (a
     list-valued binding: OCCURS, OCCURS DYNAMIC, G1 subordinate lists,
@@ -392,16 +408,33 @@ type context = {
       accumulator is a lost-write vehicle and is refused. Scoped by
       construction: installed with [{ ctx with ... }] on the body
       context only. *)
-  map_binder_types : (identifier * map_type) list;
-  (** Lane 34 round 6 (controller decision 2026-10-29, "Front end
-      proves these"): the declared MAP-OF element type of each
-      [PERFORM VARYING key, value IN map] iteration binder in scope
-      (key gets the map's key type, value the value type; innermost
-      first, installed next to [local_overrides]/[iteration_binders]
-      on the loop-body context only). Lets the shared classifier
-      answer the kind the lowering's iteration binds (BYTESTRING ->
-      Bytes, INTEGER -> Int, DATA -> Data) following the lowering's
-      own resolution order — never a WS-homonym name scan. *)
+  lane34_binder_stack : (identifier * binder_install) list;
+  (** Lane 34 round 9 (controller decision 2026-11-01, "Prove more,
+      refuse the rest"): the binder install stack — which binder
+      installed the innermost flow-local binding for each name
+      ([B_map] with the declared MAP-OF element type, [B_search] for a
+      SEARCH index, [B_counter] for a PERFORM VARYING counter).
+      Innermost first, installed next to
+      [local_overrides]/[iteration_binders] on the loop-body context
+      only. Lets the shared classifier answer the kind the lowering's
+      read observes — a MAP fact only while the innermost install is
+      the MAP binder itself — following the lowering's own resolution
+      order, never a WS-homonym name scan. *)
+  lane34_void_spellings : string list;
+  (** Lane 34 round 9: exact-spelled names targeted by at least one
+      non-binder procedure write anywhere in the program (the binder's
+      own binding writes are exempt), from the same write walk the
+      lane-37 fixpoint consumes. A binder/SELECT fact for a listed
+      name has ended: the lowering reads the write's binding, not the
+      original. Case-sensitive, like the lowering's own assoc. *)
+  lane34_data_kinds
+    : (string * [ `Int | `Bytes | `Data | `Unknown ]) list;
+  (** Lane 34 round 9: written scalar WS USAGE DATA storage key to its
+      write-join kind — the join of every targeting write's source
+      kind with the native empty-bytestring initial value (all Bytes
+      -> Bytes, all Int -> Int, all Data -> Data, mixed or unknown ->
+      Unknown). Computed once per program in
+      [collect_lane37_storage_kinds]; the classifier consults it. *)
   string_digits_use : (string * Cabol_common.Ast.loc) option ref;
   (** Lane 37 (user decision 2026-10-27): first-use record for the
       shared COBOL-digits formatter. [None] until a STRING statement
@@ -495,7 +528,9 @@ let empty_context =
     read_operand_spans = [];
     read_qual_chains = [];
     iteration_binders = [];
-    map_binder_types = [];
+    lane34_binder_stack = [];
+    lane34_void_spellings = [];
+    lane34_data_kinds = [];
     string_digits_use = ref None;
     lane37_kinds = [];
     pattern_binders = [];

@@ -44,6 +44,13 @@ type binding_kind =
   | K_table of string * int option
   | K_element
   | K_unknown
+
+type binder_install =
+  | B_map of Cabol_common.Ast.map_type
+  | B_search
+  | B_counter
+(** Lane 34 round 9: which binder installed the innermost flow-local
+    binding for a name. See the [.ml] comment. *)
 (** The kind of value a name binding denotes (R5 round-5 ONE
     DERIVATION): [K_table (occurs_name, count)] for a table (a
     list-valued binding: OCCURS, OCCURS DYNAMIC, G1 subordinate lists,
@@ -174,10 +181,15 @@ type context = {
       (** Genuine flow-local iteration binders (SEARCH VARYING index,
           PERFORM VARYING MAP key+value); loop accumulators are NOT
           listed. See the [.ml] comment. *)
-  map_binder_types : (Cabol_common.Ast.identifier * Cabol_common.Ast.map_type) list;
-      (** Lane 34 round 6: declared MAP-OF element type of each
-          [PERFORM VARYING key, value IN map] iteration binder in
-          scope. See the [.ml] comment. *)
+  lane34_binder_stack : (Cabol_common.Ast.identifier * binder_install) list;
+      (** Lane 34 round 9: binder install stack. See the [.ml] comment. *)
+  lane34_void_spellings : string list;
+      (** Lane 34 round 9: exact-spelled names with a non-binder
+          procedure write. See the [.ml] comment. *)
+  lane34_data_kinds
+    : (string * [ `Int | `Bytes | `Data | `Unknown ]) list;
+      (** Lane 34 round 9: written scalar WS USAGE DATA storage key to
+          its write-join kind. See the [.ml] comment. *)
   string_digits_use : (string * Cabol_common.Ast.loc) option ref;
       (** Lane 37 (user decision 2026-10-27): first-use record for the
           shared COBOL-digits formatter. See the [.ml] comment. *)
