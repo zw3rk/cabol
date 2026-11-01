@@ -394,19 +394,52 @@ let rec contains_marker t =
   | THalt x -> contains_marker x
   | TError _ -> false
 
+(** TLet-bound names anywhere in a term (N3: a performed paragraph's
+    own tail already spliced into the loop's exits binds its writes —
+    e.g. [M] in [MOVE N TO M] — inside the fix spine, not as lambda
+    parameters). Freshly-minted loop-local temps can never collide
+    with a separately-generated continuation's free variables, and
+    loop-body writes are already kernel lambda parameters, so only a
+    genuine exit-rest (paragraph-tail) write can newly match. *)
+let rec tlet_bound t acc =
+  match strip_located_term t with
+  | TLet (x, e, b) -> tlet_bound b (tlet_bound e (VarSet.add x acc))
+  | TLetCont (_, ps, c, a) ->
+      let acc = List.fold_left (fun s p -> VarSet.add p s) acc ps in
+      tlet_bound a (tlet_bound c acc)
+  | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) ->
+      tlet_bound inner (VarSet.add v acc)
+  | TApp (f, args) ->
+      List.fold_left
+        (fun s t -> tlet_bound t s)
+        (tlet_bound f acc) args
+  | TContApp (_, args) ->
+      List.fold_left (fun s t -> tlet_bound t s) acc args
+  | TPrimApp (_, args, _) ->
+      List.fold_left (fun s t -> tlet_bound t s) acc args
+  | TIf (c, th, el) -> tlet_bound el (tlet_bound th (tlet_bound c acc))
+  | TSelect (e, _) -> tlet_bound e acc
+  | THalt x -> tlet_bound x acc
+  | _ -> acc
+
 (** Dataflow gate for entering a loop's fix spine: push [after] into
     the loop's exits only when it can observe the loop's accumulator
-    state — an unresolved paragraph call, or a free variable sharing
-    a storage base name with one of the kernel's lambda parameters.
-    Otherwise the historical outside-scope sequencing is observably
-    identical (same values on every path) and is kept, so programs
-    whose values this lane does not repair keep byte-identical UPLC.
-    A loop-free [after] that merely replaces unit terminals never
-    reaches this gate. *)
+    state — an unresolved paragraph call, a free variable sharing
+    a storage base name with one of the kernel's lambda parameters,
+    or (N3) a free variable sharing a base name with a TLet binding
+    inside the spine: a performed paragraph's own tail already
+    spliced into the loop's exits (a loop anywhere inside the
+    paragraph — first, middle, or last statement — followed by
+    writes the caller continuation reads). Otherwise the historical
+    outside-scope sequencing is observably identical (same values on
+    every path) and is kept, so programs whose values this lane does
+    not repair keep byte-identical UPLC. A loop-free [after] that
+    merely replaces unit terminals never reaches this gate. *)
 let loop_push_needed fixapp after =
   contains_marker after
   ||
   let bound = lambda_params fixapp VarSet.empty in
+  let bound = tlet_bound fixapp bound in
   let free = free_vars VarSet.empty after in
   VarSet.exists
     (fun v ->
