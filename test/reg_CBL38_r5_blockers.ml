@@ -141,7 +141,7 @@ let assert_same_outcome ~rule ~src ~opt =
 (* Lane 34 round 9 (N3): HEAD names a proven-Bytes PIC-less operand
    with its kind while the base keeps the old wording, so these cells
    pin each side's own message. *)
-let assert_both_refuse ~rule ~src ~opt ~code ~message ?(base_message = message) =
+let assert_both_refuse ~rule ~src ~opt ~code ~message ~base_message =
   (match compile base_exe src opt with
   | Compiled _ -> assert_failure (rule ^ ": BASE compiled, want " ^ code)
   | Failed (rc, err) ->

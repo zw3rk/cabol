@@ -3203,10 +3203,11 @@ let exp_of t sh =
       Compiles
   | R -> sh.exp_read
   | W when is_lane34_select_cmp t.tid sh.sname ->
-      (* set-index (kind W): the SET target is a write but the
-         trailing IF reads the SELECT-bound Data name, which CBL-67
-         refuses — same pin as the R cells. *)
-      RShape ("CBL-67", lane34_select_data_message t.tid)
+      (* Lane 34 round 9 (N4): the SET target is a write to the SELECT
+         name, so the SELECT fact ends there; the trailing IF reads
+         Unknown and compiles. Only set-index has kind W among these
+         tids, so this arm is exactly the write-then-read shape. *)
+      Compiles
   | W -> (
       match sh.sname with
       | "redefines" -> (
