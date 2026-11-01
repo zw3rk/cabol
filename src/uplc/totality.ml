@@ -194,8 +194,10 @@ and is_total_force t =
     the optimizer may erase the failing condition — exactly as the
     base [check_arity] does for any saturated non-may-fail builtin.
     SUCCESS is therefore load-bearing on the front ends: CABOL
-    comparison and condition type checks (lane 36); PasCard scalar
-    IF/CASE gates (PASC-P5-E012/E010); AdaBasic typed
+    comparison and condition type checks (lane 36; lane 34 round 9
+    proves comparison-operand kinds — Int/Bytes/Data with mismatch
+    and Data-ordering refusals — and lowers from the same kinds);
+    PasCard scalar IF/CASE gates (PASC-P5-E012/E010); AdaBasic typed
     conditions/comparisons (ABAS-E2208/E2206); Karda typed guards
     (KRD-07, E2213, KARD-E2304); CardaLog has no surface
     conditionals; CABOL VALIDATE/EP conditions are
@@ -371,7 +373,10 @@ and is_total_case scrutinee branches =
     scrutinee — exactly as the base [check_arity] does for any
     saturated non-may-fail builtin. SUCCESS is therefore
     load-bearing on the front ends: CABOL comparison and condition
-    type checks (lane 36); PasCard scalar IF/CASE gates
+    type checks (lane 36; lane 34 round 9 proves comparison-operand
+    kinds — Int/Bytes/Data with mismatch and Data-ordering
+    refusals — and lowers from the same kinds); PasCard scalar
+    IF/CASE gates
     (PASC-P5-E012/E010); AdaBasic typed conditions/comparisons
     (ABAS-E2208/E2206); Karda typed guards (KRD-07, E2213,
     KARD-E2304); CardaLog has no surface conditionals; CABOL

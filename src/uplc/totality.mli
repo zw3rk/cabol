@@ -23,12 +23,24 @@ val is_total : term -> bool
     c1-halt [IF WS-N = "a"]: this lane widens the assumption's
     effect to the enclosing conditional). The precondition is made
     true by the front ends: CABOL comparison and condition type
-    checks (lane 36); PasCard scalar IF/CASE gates (PASC-P5-E012/
+    checks (lane 36, extended lane 34 round 9: at comparison
+    positions a proven Int/Bytes/Data operand refuses a mismatched
+    proven kind — Data ordering included, which has no builtin —
+    and the comparison lowering picks the builtin from the same
+    proven kinds, so a proven kind never reaches the wrong
+    builtin); PasCard scalar IF/CASE gates (PASC-P5-E012/
     E010); AdaBasic typed conditions/comparisons (ABAS-E2208/
     E2206); Karda typed guards (KRD-07, E2213, KARD-E2304);
     CardaLog has no surface conditionals; CABOL VALIDATE/EP
-    conditions are compiler-generated Bools. See
-    DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION in lode/DEBT.md. *)
+    conditions are compiler-generated Bools. What the front ends do
+    NOT prove stays assumed well-typed ([Unknown]): a WS USAGE DATA
+    item with mixed-kind or unproven writes; a LINKAGE USAGE DATA
+    item (its representation is context-dependent); LINKAGE items
+    without a proven PIC rule; SCRIPT-PARAMETERS reads; unproven
+    FUNCTION results; binder/SELECT reads after a voiding write or
+    a shadowing binder; undeclared names; unproven table reads and
+    table elements. See DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION
+    and DEBT-CBL67-UNKNOWN-MIXED-USAGE-DATA in lode/DEBT.md. *)
 
 val bool_returning_builtin : Uplc_ast.default_fun -> bool
 (** Builtins statically known to return Bool. Single definition shared

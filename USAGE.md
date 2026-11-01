@@ -513,33 +513,49 @@ prog.cabol:15:15: error: [CBL-67] cannot compare a UTXO reference CURRENT-SPENDI
 hint: compare two UTXO references or two non-UTXO values
 ```
 
-instead. Operands denoting run-time `Data` (LINKAGE/DATA items,
-table elements) stay lenient, and `Bool` `FUNCTION`s compared with
-`TRUE`/`FALSE` as today, condition names, `UTXO = UTXO` and
+instead. Operands denoting run-time `Data` (`LINKAGE` `USAGE DATA`
+items, table elements) stay lenient, and `Bool` `FUNCTION`s compared
+with `TRUE`/`FALSE` as today, condition names, `UTXO = UTXO` and
 `numeric = numeric` still compile.
 
 A proven Data operand compares with neither side either: a `MAP-OF ...
-TO DATA` iteration binder, a non-`UTXO-REFERENCE` `SELECT`-bound name
-(every other `SELECT` form binds a Data term), and a scalar
-`USAGE DATA` item are Data, so comparing one with a numeric or
+TO DATA` iteration binder and a non-`UTXO-REFERENCE` `SELECT`-bound name
+(every other `SELECT` form binds a Data term) are Data while the
+lowering reads the original binding — a write to the name, or shadowing
+by another binder, ends the fact — so comparing one with a numeric or
 alphanumeric literal or item is refused the same way (at comparison
 positions; `FUNCTION`-argument and arithmetic positions keep their
-own leniency rules):
+own leniency rules). Data compared with Data still compiles, using the
+Data equality builtin; Data ordering (`<`, `>`, `<=`, `>=`) is refused,
+since Data has no ordering builtin:
 
 ```cobol
-       01 WS-DATA USAGE DATA.
-           IF WS-DATA = 1
+       01 W USAGE DATA.
+           MOVE "a" TO W.
+           IF W = 1
 ```
 
 fails with, for example
 
 ```
-prog.cabol:14:15: error: [CBL-67] cannot compare Data item WS-DATA with numeric literal 1
-hint: compare a PIC 9 or PIC X item, or use FUNCTION EQUALS-DATA
+prog.cabol:15:15: error: [CBL-67] cannot compare W (alphanumeric) with numeric literal 1
+hint: compare two numerics or two alphanumerics
 ```
 
-Data compared with Data still compiles. Under
-`COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
+A scalar `USAGE DATA` item holds its native empty-bytestring initial
+value, so an unwritten item compares as alphanumeric (`IF W = ""`
+compiles with the value the lowering reads; `IF W = 1` is refused as
+above). A written item takes the kind of its writes: all-Bytes writes
+stay Bytes, while mixed-kind or unproven writes stay `Unknown` and
+lenient (the accepted gap — see `DEBT-CBL67-UNKNOWN-MIXED-USAGE-DATA`
+in `lode/DEBT.md`). What the front end does not prove stays assumed
+well-typed: a `USAGE DATA` item with mixed-kind or unproven writes, a
+`LINKAGE` `USAGE DATA` item, `LINKAGE` items without a proven `PIC`
+rule, `SCRIPT-PARAMETERS` reads, unproven `FUNCTION` results,
+binder/`SELECT` reads after a voiding write or a shadowing binder,
+undeclared names, and unproven table reads and table elements.
+
+Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
 apply. Register entry: CBL-67 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 

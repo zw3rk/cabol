@@ -2694,3 +2694,46 @@ passes a `DeBruijn` binder through but never creates one), and no
 frontend emits DeBruijn. So the factor refusal costs the corpus
 nothing, and none of the open rows above can fire on compiled
 programs — only on parsed or hand-built mixed terms.
+
+### DEBT-CBL67-UNKNOWN-MIXED-USAGE-DATA: mixed-kind WS USAGE DATA stays Unknown (open, accepted 2026-11-01)
+
+A scalar WS USAGE DATA item written from sources of more than one
+representation kind — or from an unproven source — answers Unknown at
+comparison positions and stays lenient ("Unknown is assumed
+well-typed", user decision 2026-11-01 "Prove more, refuse the rest").
+The lane-34 round-9 write join proves all-Bytes writes (Bytes: the
+native empty-bytestring initial value always joins, so all-Int and
+all-Data joins are unreachable), and joins anything else — a
+LINKAGE USAGE DATA field, an integer, a DATA binder, a SELECT name,
+an unproven name — to Unknown. When the Unknown hides an ill-typed
+comparison, O0 fails at run time and the optimizer succeeds:
+
+```cobol
+       01 W USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+       10 LK-DATUM.
+          15 LK-FIELDS USAGE DATA.
+          15 LK-EXPECTED USAGE DATA.
+           MOVE LK-FIELDS TO W.
+           MOVE "a" TO W.
+           IF W = 1 ACCEPT ELSE ACCEPT END-IF.
+```
+
+`W` has one unproven write (the datum field) and one Bytes write:
+kind Unknown at every level; all four levels compile. Fixed-pluc
+evaluation (Spending, datum `Constr 0 [List [], Constr 3 []]`):
+O0 `Type mismatch: Expected integer constant` (exit 6);
+O1/O3/default `(program 1.1.0 (con unit ()))` (exit 0). The optimizer
+fires because the ill-typed integer-builtin application is classed
+total under the well-typed-builtin-argument precondition
+(DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION): exactly the accepted
+"Unknown is assumed well-typed" gap, pinned by
+`test/reg_CBL67_binder_select_data.ml` (mixed-write Unknown cells)
+and the round-9 T3/V2 probe rerun. Fix direction: none proposed —
+proving the join would need a value-level union the classifier does
+not carry, and every proven fact must describe the term the lowering
+actually reads at that site.
