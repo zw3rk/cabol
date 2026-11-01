@@ -185,7 +185,7 @@ let hint_data =
    homonym declares the opposite kind (PIC S9); the binder wins. *)
 let t_map_key _ =
   assert_cbl67_refused_at ~label:"c67-map-key" ~needle:"K = 1"
-    ~message:("cannot compare K with numeric literal 1" ^ hint_generic)
+    ~message:("cannot compare K (alphanumeric) with numeric literal 1" ^ hint_generic)
     (map_program ~contract:"C67-MAP-KEY" ~ws:ws_bytes_homonyms
        ~map_line:"M MAP-OF BYTESTRING TO BYTESTRING" ~key_var:"K"
        ~value_var:"V" ~map_name:"M" "K = 1")
@@ -193,7 +193,7 @@ let t_map_key _ =
 (* Round-5 T3 flip 2: MAP value binder (BYTESTRING) against 1. *)
 let t_map_value _ =
   assert_cbl67_refused_at ~label:"c67-map-value" ~needle:"V = 1"
-    ~message:("cannot compare V with numeric literal 1" ^ hint_generic)
+    ~message:("cannot compare V (alphanumeric) with numeric literal 1" ^ hint_generic)
     (map_program ~contract:"C67-MAP-VALUE" ~ws:ws_bytes_homonyms
        ~map_line:"M MAP-OF BYTESTRING TO BYTESTRING" ~key_var:"K"
        ~value_var:"V" ~map_name:"M" "V = 1")
@@ -215,11 +215,13 @@ let t_select_keyhash_alpha _ =
        ~selects:"       SELECT SLX ASSIGN TO KEY-HASH \"4142\".\n"
        "SLX = \"a\"")
 
-(* Round-5 T3 flip 5: scalar WS USAGE DATA item against 1. *)
+(* Round-5 T3 flip 5: unwritten scalar WS USAGE DATA item against 1
+   (round 9, N2: the native empty-bytestring initial reads Bytes). *)
 let t_ws_usage_data _ =
   assert_cbl67_refused_at ~label:"c67-wsdata" ~needle:"WS-DATA = 1"
     ~message:
-      ("cannot compare Data item WS-DATA with numeric literal 1" ^ hint_data)
+      ("cannot compare WS-DATA (alphanumeric) with numeric literal 1"
+      ^ hint_generic)
     (ws_program ~contract:"C67-WSDATA" ~ws:ws_usage_data
        ~linkage:linkage_block "WS-DATA = 1")
 
@@ -228,7 +230,8 @@ let t_mapint_value_alpha _ =
   assert_cbl67_refused_at ~label:"c67-mapint-value" ~needle:"= \"a\""
     ~needle_offset:4
     ~message:
-      ("cannot compare VI with alphanumeric literal \"a\"" ^ hint_generic)
+      ("cannot compare VI (numeric) with alphanumeric literal \"a\""
+      ^ hint_generic)
     (map_program ~contract:"C67-MAPINT" ~ws:ws_int_homonyms
        ~map_line:"MI MAP-OF INTEGER TO INTEGER" ~key_var:"KI"
        ~value_var:"VI" ~map_name:"MI" "VI = \"a\"")
@@ -238,7 +241,8 @@ let t_mapint_key_alpha _ =
   assert_cbl67_refused_at ~label:"c67-mapint-key" ~needle:"= \"a\""
     ~needle_offset:4
     ~message:
-      ("cannot compare KI with alphanumeric literal \"a\"" ^ hint_generic)
+      ("cannot compare KI (numeric) with alphanumeric literal \"a\""
+      ^ hint_generic)
     (map_program ~contract:"C67-MAPINT-K" ~ws:ws_int_homonyms
        ~map_line:"MI MAP-OF INTEGER TO INTEGER" ~key_var:"KI"
        ~value_var:"VI" ~map_name:"MI" "KI = \"a\"")
@@ -252,11 +256,12 @@ let t_mapdata_value _ =
        ~value_var:"VD" ~map_name:"MD" "VD = 1")
 
 (* A MAP binder shadows a WS USAGE DATA item of the same spelling:
-   the binder's kind (Bytes) wins over the item's Data. *)
+   the binder's kind (Bytes) wins over the item's initial Bytes. *)
 let t_binder_shadows_ws_data _ =
   assert_cbl67_refused_at ~label:"c67-shadow" ~needle:"WS-DATA = 1"
     ~message:
-      ("cannot compare WS-DATA with numeric literal 1" ^ hint_generic)
+      ("cannot compare WS-DATA (alphanumeric) with numeric literal 1"
+      ^ hint_generic)
     (map_program ~contract:"C67-SHADOW" ~ws:ws_shadow_data_binder
        ~map_line:"M MAP-OF BYTESTRING TO BYTESTRING" ~key_var:"WS-DATA"
        ~value_var:"V" ~map_name:"M" "WS-DATA = 1")
@@ -388,7 +393,7 @@ let t_cli_map _ =
   assert_cli_refused_every_level ~label:"c67-cli-map" ~hook_name:"K"
     ~hook_kind:"Bytes" ~needle:"K = 1"
     ~message:
-      ("cannot compare K with numeric literal 1" ^ hint_generic)
+      ("cannot compare K (alphanumeric) with numeric literal 1" ^ hint_generic)
     (map_program ~contract:"C67-CLI-MAP" ~ws:ws_bytes_homonyms
        ~map_line:"M MAP-OF BYTESTRING TO BYTESTRING" ~key_var:"K"
        ~value_var:"V" ~map_name:"M" "K = 1")
@@ -403,9 +408,10 @@ let t_cli_select _ =
 
 let t_cli_wsdata _ =
   assert_cli_refused_every_level ~label:"c67-cli-wsdata"
-    ~hook_name:"WS-DATA" ~hook_kind:"Data" ~needle:"WS-DATA = 1"
+    ~hook_name:"WS-DATA" ~hook_kind:"Bytes" ~needle:"WS-DATA = 1"
     ~message:
-      ("cannot compare Data item WS-DATA with numeric literal 1" ^ hint_data)
+      ("cannot compare WS-DATA (alphanumeric) with numeric literal 1"
+      ^ hint_generic)
     (ws_program ~contract:"C67-CLI-WD" ~ws:ws_usage_data
        ~linkage:linkage_block "WS-DATA = 1")
 
@@ -413,10 +419,448 @@ let t_cli_mapint _ =
   assert_cli_refused_every_level ~label:"c67-cli-mapint" ~hook_name:"KI"
     ~hook_kind:"Int" ~needle:"= \"a\"" ~needle_offset:4
     ~message:
-      ("cannot compare KI with alphanumeric literal \"a\"" ^ hint_generic)
+      ("cannot compare KI (numeric) with alphanumeric literal \"a\""
+      ^ hint_generic)
     (map_program ~contract:"C67-CLI-MI" ~ws:ws_int_homonyms
        ~map_line:"MI MAP-OF INTEGER TO INTEGER" ~key_var:"KI"
        ~value_var:"VI" ~map_name:"MI" "KI = \"a\"")
+
+(* ---------- Lane 34 round 9 (N1/N2/N4 shapes): CLI compile cells ---------- *)
+
+(* CLI route, success direction: the real executable compiles at every
+   level O0..O3 (exit 0), with optional hook-kind presence/absence
+   assertions on the use-site prints. *)
+let compile_via_cli ~label ?(hook_names = []) source level =
+  let path = Filename.temp_file "c67-bsr9" ".cabol" in
+  let oc = open_out path in
+  output_string oc source;
+  close_out oc;
+  let uplc_path = path ^ ".uplc" in
+  let err_path = Filename.temp_file "c67-bsr9" ".err" in
+  let pid =
+    Unix.create_process_env cabol_exe
+      (Array.of_list
+         [ cabol_exe; "compile"; path; "-o"; uplc_path; "-O";
+           string_of_int level ])
+      (Array.append
+         [| "CABOL_DEBUG_OPERAND_KIND=" ^ String.concat "," hook_names |]
+         (Unix.environment ()))
+      Unix.stdin Unix.stdout
+      (Unix.openfile err_path [ Unix.O_WRONLY ] 0o600)
+  in
+  let status =
+    match snd (Unix.waitpid [] pid) with
+    | Unix.WEXITED code -> code
+    | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + s
+  in
+  assert_bool
+    (Printf.sprintf "%s O%d: CLI must exit 0" label level)
+    (status = 0);
+  (uplc_path, err_path)
+
+let assert_cli_compiles_every_level ~label ?(hook_present = [])
+    ?(hook_absent = []) source =
+  let hook_names =
+    List.sort_uniq String.compare
+      (List.map fst (hook_present @ hook_absent))
+  in
+  List.iter
+    (fun level ->
+      let _uplc, err_path =
+        compile_via_cli ~label ~hook_names source level
+      in
+      let ic = open_in err_path in
+      let err =
+        Fun.protect
+          ~finally:(fun () -> close_in_noerr ic)
+          (fun () ->
+            let n = in_channel_length ic in
+            let buf = Bytes.create n in
+            really_input ic buf 0 n;
+            Bytes.to_string buf)
+      in
+      List.iter
+        (fun (name, kind) ->
+          assert_bool
+            (Printf.sprintf "%s O%d: expected hook line %s: %s in stderr:\n%s"
+               label level name kind err)
+            (contains err (name ^ ": " ^ kind)))
+        hook_present;
+      List.iter
+        (fun (name, kind) ->
+          assert_bool
+            (Printf.sprintf
+               "%s O%d: unexpected hook line %s: %s in stderr:\n%s" label
+               level name kind err)
+            (not (contains err (name ^ ": " ^ kind))))
+        hook_absent)
+    [ 0; 1; 2; 3 ]
+
+(* ---------- Lane 34 round 9 (N3 values): pluc evaluation cells ---------- *)
+
+let require_pluc () =
+  if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
+    assert_failure
+      "reg_CBL67_binder_select_data requires pluc on PATH; refusing to \
+       silently skip"
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let n = in_channel_length ic in
+      let buf = Bytes.create n in
+      really_input ic buf 0 n;
+      Bytes.to_string buf)
+
+let eval_uplc uplc_path arg =
+  let stdout_path = Filename.temp_file "c67-bsr9" ".out" in
+  let stderr_path = Filename.temp_file "c67-bsr9" ".err" in
+  Fun.protect
+    ~finally:(fun () ->
+      (try Sys.remove stdout_path with Sys_error _ -> ());
+      (try Sys.remove stderr_path with Sys_error _ -> ()))
+    (fun () ->
+      let status =
+        Sys.command
+          (Printf.sprintf "pluc --timeout 60 %s --arg %s > %s 2>%s"
+             (Filename.quote uplc_path) (Filename.quote arg)
+             (Filename.quote stdout_path)
+             (Filename.quote stderr_path))
+      in
+      (status, read_file stdout_path ^ "\n[stderr]\n" ^ read_file stderr_path))
+
+let txinfo_r9 =
+  "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], \
+   Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 \
+   [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map \
+   [], List [], Constr 1 [], I 0]"
+
+(* Spending context whose datum is [datum_data] (UPLC Data text). *)
+let spending_arg_r9 datum_data =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I \
+     0], Constr 0 [%s]]]))"
+    txinfo_r9 datum_data
+
+(* Datum for programs that never read LINKAGE. *)
+let unused_datum_arg_r9 = spending_arg_r9 "Constr 0 [Constr 0 [I 0]]"
+
+let map_bytes_datum_r9 = function
+  | `True -> spending_arg_r9 "Constr 0 [Map [(B #41, B #41)]]"
+  | `False -> spending_arg_r9 "Constr 0 [Map [(B #414243, B #56)]]"
+
+let map_data_datum_r9 = function
+  | `True -> spending_arg_r9 "Constr 0 [Map [(I 1, I 1)]]"
+  | `False -> spending_arg_r9 "Constr 0 [Map [(I 1, I 2)]]"
+
+let map_int_datum_r9 = spending_arg_r9 "Constr 0 [Map [(I 1, I 2)]]"
+
+(* The comparison must evaluate to true (ACCEPT branch, exit 0). *)
+let assert_pluc_accepts ~label uplc_path arg =
+  let status, out = eval_uplc uplc_path arg in
+  assert_bool
+    (Printf.sprintf "%s: expected ACCEPT (status 0), got %d out %s" label
+       status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status = 0)
+
+(* The comparison must evaluate to false (REJECT error term): a
+   non-zero exit whose stderr names the error term — not a builtin
+   type mismatch, which would hide the wrong builtin. *)
+let assert_pluc_rejects ~label uplc_path arg =
+  let status, out = eval_uplc uplc_path arg in
+  assert_bool
+    (Printf.sprintf "%s: expected REJECT (non-zero status), got %d out %s"
+       label status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status <> 0);
+  assert_bool
+    (Printf.sprintf "%s: expected the REJECT error term, got %s" label
+       (String.sub out 0 (min 200 (String.length out))))
+    (contains out "Encountered error term")
+
+let assert_value_at_levels ~label ~expect ~arg source =
+  require_pluc ();
+  List.iter
+    (fun level ->
+      let uplc_path, _ = compile_via_cli ~label source level in
+      match expect with
+      | `Accept -> assert_pluc_accepts ~label uplc_path arg
+      | `Reject -> assert_pluc_rejects ~label uplc_path arg)
+    [ 0; 1; 2; 3 ]
+
+(* ---------- Lane 34 round 9: reviewer's three N4 inputs + N1/N2 shapes ---------- *)
+
+let ws_w_only = "       01 W USAGE DATA.\n"
+
+(* Statements before the final IF, for write-then-read shapes. *)
+let ws_write_program ~contract ~ws ~linkage ~selects ~stmts =
+  "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. " ^ contract
+  ^ ".\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ selects
+  ^ "       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n"
+  ^ ws ^ linkage
+  ^ "       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n" ^ stmts
+  ^ "\n           ACCEPT.\n       END CONTRACT " ^ contract ^ ".\n"
+
+let select_keyhash_slx =
+  "       ON-CHAIN-IO SECTION.\n       REFERENCE-SCRIPT-CONTROL.\n       SELECT SLX ASSIGN TO KEY-HASH \"4142\".\n"
+
+(* A MAP loop with explicit body statements (MOVE before the IF,
+   SEARCH inside the loop), for the round-9 write/shadow shapes. *)
+let map_stmts_program ~contract ~ws ~linkage ~key_var ~value_var ~map_name
+    ~stmts =
+  "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. " ^ contract
+  ^ ".\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n"
+  ^ ws ^ linkage
+  ^ "       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           PERFORM VARYING "
+  ^ key_var ^ ", " ^ value_var ^ " IN " ^ map_name ^ "\n" ^ stmts
+  ^ "\n           END-PERFORM.\n           ACCEPT.\n       END CONTRACT "
+  ^ contract ^ ".\n"
+
+let ws_map_search =
+  "       01 K PIC 9.\n       01 V PIC X.\n       01 T PIC 9 OCCURS 1 \
+   TIMES VALUE 7.\n"
+
+(* The reviewer's exact map-write homonyms: K numeric, V alphanumeric. *)
+let ws_reviewer_mapkv = "       01 K PIC 9.\n       01 V PIC X.\n"
+
+(* Reviewer probe map-write (round-9 N4 input 1): the MOVE rebinds the
+   binder, so the MAP fact ends and the read compiles. STAGE (L39):
+   rc=0 at every level, hook K:Unknown, evaluates Unit. *)
+let t_r9_map_write_compiles _ =
+  assert_cli_compiles_every_level ~label:"c67-r9-map-write"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    (map_stmts_program ~contract:"C67-R9-MAP-WRITE" ~ws:ws_reviewer_mapkv
+       ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+       ~key_var:"K" ~value_var:"V" ~map_name:"M"
+       ~stmts:
+         "           MOVE 1 TO K\n\
+         \           IF K = 1 ACCEPT ELSE ACCEPT END-IF")
+
+(* A write to a binder spelling never declared in WS still rebinds
+   the binder's TLet in the lowering, so the MAP fact ends here too
+   (the write is recorded under the empty key, never vanishing).
+   STAGE (L39): rc=0 at every level, hook K:Unknown. *)
+let t_r9_undeclared_binder_write_compiles _ =
+  assert_cli_compiles_every_level ~label:"c67-r9-undeclared-write"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    (map_stmts_program ~contract:"C67-R9-UNDECLARED-WRITE" ~ws:""
+       ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+       ~key_var:"K" ~value_var:"V" ~map_name:"M"
+       ~stmts:
+         "           MOVE 1 TO K\n\
+         \           IF K = 1 ACCEPT ELSE ACCEPT END-IF")
+
+(* Reviewer probe map-search (round-9 N4 input 2): SEARCH VARYING K
+   shadows the MAP binder with an integer index; the hook says Int.
+   STAGE (L39): rc=0 at every level, hook K:Unknown, evaluates
+   Unit. *)
+let t_r9_map_search_int _ =
+  assert_cli_compiles_every_level ~label:"c67-r9-map-search"
+    ~hook_present:[ ("K", "Int") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    (map_stmts_program ~contract:"C67-R9-MAP-SEARCH" ~ws:ws_map_search
+       ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+       ~key_var:"K" ~value_var:"V" ~map_name:"M"
+       ~stmts:
+         "           SEARCH T VARYING K\n\
+         \           WHEN 1 = 1\n\
+         \           IF K = 1 ACCEPT ELSE ACCEPT END-IF\n\
+         \           END-SEARCH")
+
+(* Reviewer probe select-write (round-9 N4 input 3): MOVE 1 TO SLX
+   writes the WS homonym while the read resolves to the SELECT
+   binding — the SELECT fact ends and the read compiles with STAGE's
+   value. STAGE (L39): rc=0 at every level, hook SLX:Unknown,
+   evaluates Unit. *)
+let t_r9_select_write_compiles _ =
+  assert_cli_compiles_every_level ~label:"c67-r9-select-write"
+    ~hook_present:[ ("SLX", "Unknown") ]
+    ~hook_absent:[ ("SLX", "Data") ]
+    (ws_write_program ~contract:"C67-R9-SELECT-WRITE" ~ws:ws_select_homonym
+       ~linkage:linkage_block ~selects:select_keyhash_slx
+       ~stmts:
+         "           MOVE 1 TO SLX.\n\
+         \           IF SLX = 1 ACCEPT ELSE ACCEPT END-IF")
+
+(* Nested PERFORM VARYING counter shadows an outer MAP binder of the
+   same spelling: the fix-combinator parameter, not the MAP TLet, is
+   read, so the MAP fact ends and the read compiles. STAGE (L39):
+   rc=0 at every level, hook K:Unknown. *)
+let t_r9_nested_counter_compiles _ =
+  assert_cli_compiles_every_level ~label:"c67-r9-nested-counter"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    (map_stmts_program ~contract:"C67-R9-NESTED-COUNTER"
+       ~ws:ws_int_homonyms
+       ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+       ~key_var:"K" ~value_var:"V" ~map_name:"M"
+       ~stmts:
+         "           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 1\n\
+         \           IF K = 1 ACCEPT ELSE ACCEPT END-IF\n\
+         \           END-PERFORM")
+
+(* Round-9 N1: `MOVE "a" TO W` proves Bytes, so `IF W = 1` refuses at
+   every level with the proven-kind wording. STAGE (L39): rc=0 at
+   every level (hook W:Unknown) — the divergence this cell pins. *)
+let t_r9_written_bytes_refuses _ =
+  assert_cli_refused_every_level ~label:"c67-r9-written-bytes"
+    ~hook_name:"W" ~hook_kind:"Bytes" ~needle:"W = 1"
+    ~message:
+      ("cannot compare W (alphanumeric) with numeric literal 1"
+      ^ hint_generic)
+    (ws_write_program ~contract:"C67-R9-WRITTEN-BYTES" ~selects:"" ~ws:ws_w_only
+       ~linkage:linkage_block
+       ~stmts:
+         "           MOVE \"a\" TO W.\n\
+         \           IF W = 1 ACCEPT ELSE ACCEPT END-IF.")
+
+(* Round-9 N1: `MOVE "a" TO W` then `IF W = "a"` compiles at every
+   level (Bytes = Bytes) with the right value. STAGE (L39): rc=0 at
+   every level, hook W:Unknown, evaluates Unit as well. *)
+let t_r9_written_bytes_value _ =
+  let source =
+    ws_write_program ~contract:"C67-R9-WRITTEN-VALUE" ~selects:"" ~ws:ws_w_only
+      ~linkage:linkage_block
+      ~stmts:
+        "           MOVE \"a\" TO W.\n\
+        \           IF W = \"a\" ACCEPT ELSE REJECT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r9-written-value"
+    ~hook_present:[ ("W", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r9-written-value" ~expect:`Accept
+    ~arg:unused_datum_arg_r9 source
+
+(* Round-9 N1: `MOVE 1 TO W` joins Int with the native Bytes initial,
+   so W stays Unknown and compiles at every level. STAGE (L39): rc=0
+   at every level, hook W:Unknown. *)
+let t_r9_written_int_compiles _ =
+  assert_cli_compiles_every_level ~label:"c67-r9-written-int"
+    ~hook_present:[ ("W", "Unknown") ]
+    ~hook_absent:[ ("W", "Bytes"); ("W", "Int") ]
+    (ws_write_program ~contract:"C67-R9-WRITTEN-INT" ~selects:"" ~ws:ws_w_only
+       ~linkage:linkage_block
+       ~stmts:
+         "           MOVE 1 TO W.\n\
+         \           IF W = 1 ACCEPT ELSE ACCEPT END-IF.")
+
+(* Round-9 N1 accepted gap: a datum-field write plus an alphanumeric
+   write join to Unknown and compile at every level (O0 fails at run
+   time, O1/O3/default succeed — DEBT-CBL67-UNKNOWN-MIXED-USAGE-DATA).
+   STAGE (L39): rc=0 at every level, hook W:Unknown. *)
+let linkage_datafields =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n          05 TX.\n             10 FILLER PIC X.\n          05 SCRIPT-INFO.\n             10 LK-DATUM.\n                15 LK-FIELDS USAGE DATA.\n                15 LK-EXPECTED USAGE DATA.\n"
+
+let t_r9_mixed_writes_compiles _ =
+  assert_cli_compiles_every_level ~label:"c67-r9-mixed-writes"
+    ~hook_present:[ ("W", "Unknown") ]
+    ~hook_absent:[ ("W", "Bytes") ]
+    (ws_write_program ~contract:"C67-R9-MIXED-WRITES" ~selects:"" ~ws:ws_w_only
+       ~linkage:linkage_datafields
+       ~stmts:
+         "           MOVE LK-FIELDS TO W.\n\
+         \           MOVE \"a\" TO W.\n\
+         \           IF W = 1 ACCEPT ELSE ACCEPT END-IF.")
+
+(* Round-9 N2: an unwritten item compared with "" compiles at every
+   level (Bytes = Bytes) with the right value. STAGE (L39): rc=0 at
+   every level, hook W:Unknown, evaluates Unit as well. *)
+let t_r9_unwritten_empty_value _ =
+  let source =
+    ws_write_program ~contract:"C67-R9-EMPTY-VALUE" ~selects:"" ~ws:ws_w_only
+      ~linkage:linkage_block ~stmts:"           IF W = \"\" ACCEPT ELSE REJECT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r9-empty-value"
+    ~hook_present:[ ("W", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r9-empty-value" ~expect:`Accept
+    ~arg:unused_datum_arg_r9 source
+
+(* Round-9 N3: binder-vs-binder on MAP-OF BYTESTRING TO BYTESTRING.
+   STAGE (L39): rc=0, evaluates exit 6 (Type mismatch: Expected
+   integer constant) at every level — the wrong builtin this cell
+   pins fixed. *)
+let t_r9_bb_true _ =
+  assert_value_at_levels ~label:"c67-r9-bb-true" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True)
+    (map_stmts_program ~contract:"C67-R9-BB-TRUE" ~ws:"" ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+       ~key_var:"K" ~value_var:"V" ~map_name:"M"
+       ~stmts:"           IF K = V ACCEPT ELSE REJECT END-IF")
+
+let t_r9_bb_false _ =
+  assert_value_at_levels ~label:"c67-r9-bb-false" ~expect:`Reject
+    ~arg:(map_bytes_datum_r9 `False)
+    (map_stmts_program ~contract:"C67-R9-BB-FALSE" ~ws:"" ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+       ~key_var:"K" ~value_var:"V" ~map_name:"M"
+       ~stmts:"           IF K = V ACCEPT ELSE REJECT END-IF")
+
+(* Round-9 N3: binder vs alphanumeric literal. STAGE (L39): agrees
+   (the literal already selected the bytestring builtin); exit 0 for
+   the true case at every level. *)
+let t_r9_bb_lit_true _ =
+  assert_value_at_levels ~label:"c67-r9-bb-lit-true" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True)
+    (map_stmts_program ~contract:"C67-R9-BB-LIT" ~ws:"" ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+       ~key_var:"K" ~value_var:"V" ~map_name:"M"
+       ~stmts:"           IF K = \"A\" ACCEPT ELSE REJECT END-IF")
+
+(* Round-9 N3: binder vs WS alphanumeric item. STAGE (L39): agrees;
+   exit 0 for the true case at every level. *)
+let t_r9_bb_ws_true _ =
+  assert_value_at_levels ~label:"c67-r9-bb-ws-true" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True)
+    (map_stmts_program ~contract:"C67-R9-BB-WS"
+       ~ws:"       01 W PIC X(1) VALUE \"A\".\n" ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+       ~key_var:"K" ~value_var:"V" ~map_name:"M"
+       ~stmts:"           IF K = W ACCEPT ELSE REJECT END-IF")
+
+(* Round-9 N3: binder-vs-binder on MAP-OF INTEGER TO INTEGER.
+   STAGE (L39): agrees; exit 0 at every level. *)
+let t_r9_ii_true _ =
+  assert_value_at_levels ~label:"c67-r9-ii-true" ~expect:`Accept
+    ~arg:map_int_datum_r9
+    (map_stmts_program ~contract:"C67-R9-II-TRUE" ~ws:ws_int_homonyms
+       ~linkage:(linkage_map_block "MI MAP-OF INTEGER TO INTEGER") ~key_var:"KI" ~value_var:"VI"
+       ~map_name:"MI" ~stmts:"           IF KI = 1 ACCEPT ELSE REJECT END-IF")
+
+(* Round-9 N3: binder-vs-binder on MAP-OF DATA TO DATA. STAGE (L39):
+   rc=0, evaluates exit 6 (Type mismatch: Expected integer
+   constant) at every level — the wrong builtin this cell pins
+   fixed. *)
+let t_r9_dd_true _ =
+  assert_value_at_levels ~label:"c67-r9-dd-true" ~expect:`Accept
+    ~arg:(map_data_datum_r9 `True)
+    (map_stmts_program ~contract:"C67-R9-DD-TRUE" ~ws:""
+       ~linkage:(linkage_map_block "MD MAP-OF DATA TO DATA") ~key_var:"KD" ~value_var:"VD"
+       ~map_name:"MD" ~stmts:"           IF KD = VD ACCEPT ELSE REJECT END-IF")
+
+let t_r9_dd_false _ =
+  assert_value_at_levels ~label:"c67-r9-dd-false" ~expect:`Reject
+    ~arg:(map_data_datum_r9 `False)
+    (map_stmts_program ~contract:"C67-R9-DD-FALSE" ~ws:""
+       ~linkage:(linkage_map_block "MD MAP-OF DATA TO DATA") ~key_var:"KD" ~value_var:"VD"
+       ~map_name:"MD" ~stmts:"           IF KD = VD ACCEPT ELSE REJECT END-IF")
+
+(* Round-9 N3: Data ordering has no builtin — refused at every level
+   with the equality-only hint. STAGE (L39): rc=0 at every level,
+   then exit 6 at run time — the guaranteed fault this cell pins
+   refused. *)
+let t_r9_data_ordering_refuses _ =
+  assert_cli_refused_every_level ~label:"c67-r9-dd-order"
+    ~hook_name:"KD" ~hook_kind:"Data" ~needle:"KD < VD"
+    ~message:
+      ("cannot compare Data item KD with Data item VD\n\
+        hint: Data supports only equality comparisons; use FUNCTION \
+        EQUALS-DATA")
+    (map_program ~contract:"C67-R9-DD-ORDER" ~ws:ws_bytes_homonyms
+       ~map_line:"MD MAP-OF DATA TO DATA" ~key_var:"KD" ~value_var:"VD"
+       ~map_name:"MD" "KD < VD")
 
 let suite =
   "cbl67_binder_select_data" >::: [
@@ -435,6 +879,24 @@ let suite =
     "CLI refuses SELECT name at O0..O3 with hook" >:: t_cli_select;
     "CLI refuses WS USAGE DATA at O0..O3 with hook" >:: t_cli_wsdata;
     "CLI refuses MAP-OF INTEGER binder at O0..O3 with hook" >:: t_cli_mapint;
+    "r9 N4 MAP write ends fact, compiles" >:: t_r9_map_write_compiles;
+    "r9 N4 undeclared binder write ends fact" >:: t_r9_undeclared_binder_write_compiles;
+    "r9 N4 SEARCH shadows MAP binder with Int" >:: t_r9_map_search_int;
+    "r9 N4 SELECT write ends fact, compiles" >:: t_r9_select_write_compiles;
+    "r9 N4 nested counter shadows MAP binder" >:: t_r9_nested_counter_compiles;
+    "r9 N1 written all-Bytes refuses" >:: t_r9_written_bytes_refuses;
+    "r9 N1 written all-Bytes compiles with value" >:: t_r9_written_bytes_value;
+    "r9 N1 Int write stays Unknown, compiles" >:: t_r9_written_int_compiles;
+    "r9 N1 mixed writes stay Unknown, compile" >:: t_r9_mixed_writes_compiles;
+    "r9 N2 unwritten empty compiles with value" >:: t_r9_unwritten_empty_value;
+    "r9 N3 binder-vs-binder true (bytes)" >:: t_r9_bb_true;
+    "r9 N3 binder-vs-binder false (bytes)" >:: t_r9_bb_false;
+    "r9 N3 binder vs literal true" >:: t_r9_bb_lit_true;
+    "r9 N3 binder vs WS item true" >:: t_r9_bb_ws_true;
+    "r9 N3 binder-vs-key true (integers)" >:: t_r9_ii_true;
+    "r9 N3 binder-vs-binder true (data)" >:: t_r9_dd_true;
+    "r9 N3 binder-vs-binder false (data)" >:: t_r9_dd_false;
+    "r9 N3 Data ordering refused" >:: t_r9_data_ordering_refuses;
   ]
 
 let () = run_test_tt_main suite
