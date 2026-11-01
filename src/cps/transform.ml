@@ -6856,11 +6856,18 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                   in
                   let s_term = transform_stmt cached_ctx s in
                   let rest_term = go cached_ctx rest in
+                  (* Lane 41: sequence the rest after every completion
+                     point (plain terminals as before, nested-loop exits
+                     inside accumulator scope); the TLet fallback is
+                     unchanged. *)
                   let body =
-                    if Utils.has_terminal_unit s_term then
-                      Utils.replace_terminal_unit s_term rest_term
-                    else
-                      TLet (Utils.fresh_var "ignore", s_term, rest_term)
+                    match
+                      Transform_perform.append_after_loop_exits s_term
+                        rest_term
+                    with
+                    | Some t -> t
+                    | None ->
+                        TLet (Utils.fresh_var "ignore", s_term, rest_term)
                   in
                   TLet (cache_var, pair_term, body)
               | _ -> (
@@ -6889,10 +6896,18 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
               | _ ->
                   let s_term = transform_stmt ctx s in
                   let rest_term = go ctx rest in
-                  if Utils.has_terminal_unit s_term then
-                    Utils.replace_terminal_unit s_term rest_term
-                  else
-                    TLet (Utils.fresh_var "ignore", s_term, rest_term))))))))
+                  (* Lane 41: sequence the rest after every completion
+                     point (plain terminals as before, nested-loop exits
+                     inside accumulator scope); the TLet fallback is
+                     unchanged. *)
+                  (match
+                     Transform_perform.append_after_loop_exits s_term
+                       rest_term
+                   with
+                   | Some t -> t
+                   | None ->
+                       TLet
+                         (Utils.fresh_var "ignore", s_term, rest_term)))))))))
         in
         let with_leaf_cache ctx =
           let linkage_leaf_candidates =

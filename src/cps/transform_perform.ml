@@ -202,14 +202,217 @@ let function_writes_in_body ctx body =
     |> List.filter (fun w -> not (is_linkage w))
     |> List.sort_uniq String.compare
 
-(** Extend a loop body with the recursive call by replacing its
-    terminal VUnit. Falls back to TLet wrapping if no terminal VUnit
-    exists (e.g., body ends with THalt or a paragraph call). *)
+(* {1 Completion-point append (lane 41: loop-boundary write threading)}
+
+   A loop body (or a pasted paragraph body, or a statement that
+   follows a loop) must continue with [after] once it completes. The
+   historical splicer ([Utils.replace_terminal_unit]) only sees
+   [TValue VUnit] leaves reachable along continuation positions
+   (TLet bodies, TLetCont bodies, TIf branches) — never loop exits:
+   a loop application [TLet (loop, fix (... exit rest ...), call)]
+   keeps its exit rest inside the fix-combinator lambda (an argument
+   position), so [has_terminal_unit] is false for a body ending in a
+   nested loop and the fallback [TLet]-wrap sequences [after] outside
+   the loop's accumulator scope. Every write the nested loop made
+   was then lost (stale accumulator parameters): nested loops gave 0,
+   UNTIL loops over loop bodies never terminated, and pasted
+   paragraphs ending in a loop lost even pre-loop writes.
+
+   [append_after_loop_exits after term] sequences [after] at every
+   completion point of [term]: plain [VUnit] leaves exactly as
+   [replace_terminal_unit] does, plus loop-exit rests (the loop's OWN
+   exits — the iteration path applying the loop's self binder is
+   left alone). Bound positions (TLet/TLetCont values, primop and
+   call arguments) are never entered. Returns [None] when [term]
+   has no completion point (halts, errors, bare tail calls), in
+   which case callers keep the historical [TLet] fallback.
+
+   On loop-free terms this is exactly [replace_terminal_unit], so
+   programs without loop-boundary positions keep byte-identical
+   UPLC: [Some t] iff [has_terminal_unit term], with [t] equal to
+   the replaced term. *)
+
+(** Source locations are transparent to codegen and budgets. *)
+let rec strip_located_term = function
+  | TLocated (_, t) -> strip_located_term t
+  | t -> t
+
+(** True iff [t] applies [TVar name] as a function head anywhere.
+    Loop self binders are [fresh_var]-minted, so user source cannot
+    spell them and no shadowing bookkeeping is needed. *)
+let rec contains_self_app name t =
+  match t with
+  | TLocated (_, t) -> contains_self_app name t
+  | TApp (TVar v, _) -> v = name
+  | TApp (f, args) ->
+      contains_self_app name f || List.exists (contains_self_app name) args
+  | TLet (_, e, b) -> contains_self_app name e || contains_self_app name b
+  | TLetCont (_, _, c, a) ->
+      contains_self_app name c || contains_self_app name a
+  | TIf (c, th, el) ->
+      contains_self_app name c || contains_self_app name th
+      || contains_self_app name el
+  | TContApp (_, args) -> List.exists (contains_self_app name) args
+  | TPrimApp (_, args, _) -> List.exists (contains_self_app name) args
+  | TSelect (e, _) -> contains_self_app name e
+  | THalt t -> contains_self_app name t
+  | _ -> false
+
+(** If [e] is a loop fixpoint application [(fix (lambda self. ...))],
+    return the self binder name. Loops are the only producers of
+    [fix] applications. *)
+let loop_self_of e =
+  match strip_located_term e with
+  | TApp (TValue (VBuiltin "fix"), [ selflam ]) -> (
+      match strip_located_term selflam with
+      | TApp (TValue (VBuiltin "lambda"), [ TVar self; _ ]) -> Some self
+      | _ -> None)
+  | _ -> None
+
+(** True iff [tail] invokes the loop bound by [TLet (lv, fix, tail)]:
+    a direct application, possibly under the VARYING-IN-MAP
+    variant's [PUnMapData] bind. *)
+let rec tail_applies_var lv t =
+  match strip_located_term t with
+  | TApp (TVar v, _) -> v = lv
+  | TLetCont (_, _, cont_body, _) -> tail_applies_var lv cont_body
+  | _ -> false
+
+(** Splice [after] into the loop's own exit rests inside [fixapp]
+    (known to bind [self]): rebuild the [(fix (lambda self. NEXT))]
+    spine with NEXT's exits threaded, preserving every wrapper level
+    (dropping the [fix] application would unbind the loop's self
+    reference). Source locations rewrap exactly at every level. *)
+let rec splice_loop_exits self after fixapp =
+  match fixapp with
+  | TLocated (loc, t) ->
+      Option.map
+        (fun t' -> TLocated (loc, t'))
+        (splice_loop_exits self after t)
+  | TApp (fix_head, [ selflam ]) -> (
+      match rebuild_selflam self after selflam with
+      | Some selflam' -> Some (TApp (fix_head, [ selflam' ]))
+      | None -> None)
+  | _ -> None
+
+(** Rebuild the [(lambda self. NEXT)] level with NEXT's exits
+    threaded. *)
+and rebuild_selflam self after t =
+  match t with
+  | TLocated (loc, t) ->
+      Option.map
+        (fun t' -> TLocated (loc, t'))
+        (rebuild_selflam self after t)
+  | TApp (lam_head, [ TVar self'; next ]) when self' = self -> (
+      match splice_kernel self after next with
+      | Some next' -> Some (TApp (lam_head, [ TVar self; next' ]))
+      | None -> None)
+  | _ -> None
+
+(** Thread the loop kernel: accumulator/counter/list lambdas and
+    iteration binds are transparent; at each check [TIf] the branch
+    that does not apply [self] is an exit rest (spliced via
+    [append_after_loop_exits], which itself threads nested loops),
+    and the search continues into the [self]-applying branch (an
+    exit-flag wrapper hides the until check underneath; the until
+    core's own rest lives in its non-self branch). A [TIf] with no
+    self-applying branch, or with two, is not a loop exit: it — and
+    everything below it on this path — is left alone. *)
+and splice_kernel self after t =
+  match t with
+  | TLocated (loc, t) ->
+      Option.map
+        (fun t' -> TLocated (loc, t'))
+        (splice_kernel self after t)
+  | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) -> (
+      match splice_kernel self after inner with
+      | Some inner' ->
+          Some (TApp (TValue (VBuiltin "lambda"), [ TVar v; inner' ]))
+      | None -> None)
+  | TLet (x, e, body) -> (
+      match splice_kernel self after body with
+      | Some body' -> Some (TLet (x, e, body'))
+      | None -> None)
+  | TLetCont (k, ps, cont_body, arg) -> (
+      match splice_kernel self after cont_body with
+      | Some cont_body' -> Some (TLetCont (k, ps, cont_body', arg))
+      | None -> None)
+  | TIf (c, th, el) -> (
+      let th_self = contains_self_app self th
+      and el_self = contains_self_app self el in
+      let splice_exit other other_is_then self_branch =
+        let other_changed, other' =
+          match append_after_loop_exits other after with
+          | Some t -> (true, t)
+          | None -> (false, other)
+        in
+        let self_changed, self_branch' =
+          match splice_kernel self after self_branch with
+          | Some t -> (true, t)
+          | None -> (false, self_branch)
+        in
+        if other_changed || self_changed then
+          Some
+            (if other_is_then then TIf (c, other', self_branch')
+             else TIf (c, self_branch', other'))
+        else None
+      in
+      match (th_self, el_self) with
+      | false, true -> splice_exit th true el
+      | true, false -> splice_exit el false th
+      | _ -> None)
+  | _ -> None
+
+(** Append [after] at every completion point of [term]. See the
+    section header. *)
+and append_after_loop_exits term after =
+  match term with
+  | TLocated (loc, t) ->
+      Option.map
+        (fun t' -> TLocated (loc, t'))
+        (append_after_loop_exits t after)
+  | TValue VUnit -> Some after
+  | TLet (x, e, body) -> (
+      match append_after_loop_exits body after with
+      | Some body' -> Some (TLet (x, e, body'))
+      | None -> (
+          (* The continuation is a tail call: [after] can only belong
+             after the whole term when this [TLet] is itself a loop
+             application whose exits carry it. Bound positions are
+             never entered otherwise. *)
+          match loop_self_of e with
+          | Some self when tail_applies_var x body -> (
+              match splice_loop_exits self after e with
+              | Some e' -> Some (TLet (x, e', body))
+              | None -> None)
+          | _ -> None))
+  | TLetCont (k, ps, cont_body, arg) -> (
+      match append_after_loop_exits cont_body after with
+      | Some cont_body' -> Some (TLetCont (k, ps, cont_body', arg))
+      | None -> None)
+  | TIf (c, th, el) -> (
+      match
+        (append_after_loop_exits th after, append_after_loop_exits el after)
+      with
+      | None, None -> None
+      | th_opt, el_opt ->
+          Some
+            (TIf
+               ( c,
+                 (match th_opt with Some t -> t | None -> th),
+                 (match el_opt with Some t -> t | None -> el) )))
+  | _ -> None
+
+(** Extend a loop body with the recursive call by sequencing it after
+    every completion point: plain terminals as before
+    ([replace_terminal_unit]-identical on loop-free bodies), plus
+    nested-loop exits inside accumulator scope (lane 41). Falls back
+    to TLet wrapping if no completion point exists (e.g., body ends
+    with THalt or a paragraph call with no body). *)
 let extend_body_with_recurse body_term recursive_call =
-  if has_terminal_unit body_term then
-    replace_terminal_unit body_term recursive_call
-  else
-    TLet (fresh_var "body_result", body_term, recursive_call)
+  match append_after_loop_exits body_term recursive_call with
+  | Some t -> t
+  | None -> TLet (fresh_var "body_result", body_term, recursive_call)
 
 (** {2 Paragraph reference markers}
 
@@ -310,24 +513,26 @@ let substitute_paragraph_markers bodies term =
          | Some body ->
              let body' = sub body in
              let rest' = sub rest in
-             if Utils.has_terminal_unit body' then
-               rewrap (marker_locs e)
-                 (Utils.replace_terminal_unit body' rest')
-             else
+             (* Lane 41: sequence [rest'] after every completion point
+                of the pasted body — plain terminals as before, plus
+                loop exits inside accumulator scope (a paragraph ending
+                in a loop kept its writes otherwise: the TLet fallback
+                below sequences [rest'] outside the loop's scope). *)
+             (match append_after_loop_exits body' rest' with
+              | Some t -> rewrap (marker_locs e) t
+              | None ->
                (* DEF-B-01: the paragraph body ends in a term with no
                   terminal VUnit — a PERFORM VARYING/UNTIL loop
                   application (whose terminal is the TApp invocation,
                   transform_perform.ml), a paragraph transitively ending
-                  in one, or a THalt. [replace_terminal_unit] returns
-                  such a body unchanged, which silently discarded
-                  [rest'] — every statement after [PERFORM P.] vanished
-                  from the program. Keep the TLet wrapper instead: the
+                  in one, or a THalt. [append_after_loop_exits] returns
+                  [None], which keeps the TLet wrapper instead: the
                   body still runs to completion, then [rest'] runs.
                   (Mutations made inside the body's own statement list
                   do not scope over [rest'] in this fallback — the same
                   shadowing rule as [CpsPatterns.sequence] and the
                   non-terminal statement wrapper in transform.ml.) *)
-             TLet (x, body', rest')
+             TLet (x, body', rest'))
          | None -> TLet (x, sub e, sub rest))
     | TVar v ->
         (match perform_marker_name v with
@@ -340,11 +545,16 @@ let substitute_paragraph_markers bodies term =
     | TLet (x, e, body) ->
         let e' = sub e in
         let body' = sub body in
-        if is_ignore_binding x
-           && Utils.has_terminal_unit e' then begin
-          changed := true;
-          Utils.replace_terminal_unit e' body'
-        end else
+        (* Lane 41: as above — sequence [body'] after every completion
+           point of [e'], threading nested-loop exits (loop-free terms
+           behave exactly as before). *)
+        if is_ignore_binding x then
+          match append_after_loop_exits e' body' with
+          | Some t ->
+              changed := true;
+              t
+          | None -> TLet (x, e', body')
+        else
           TLet (x, e', body')
     | TLetCont (k, params, cont_body, arg) ->
         TLetCont (k, params, sub cont_body, sub arg)

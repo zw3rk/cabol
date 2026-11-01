@@ -20,6 +20,8 @@ type transform_stmts_fn =
 val has_terminal_unit : Cps_ast.term -> bool
 val replace_terminal_unit :
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term
+val append_after_loop_exits :
+  Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
 val extend_body_with_recurse :
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term
 val perform_marker_prefix : string
