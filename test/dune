@@ -759,6 +759,22 @@
    (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
     (run %{test})))))
 
+; Lane 41: loop-boundary write threading (nested loops, loops inside
+; PERFORMed paragraphs, group MOVE between WS groups). Same value-level
+; route (real exes, real pluc on PATH), at O1 and default. HEAD pins
+; plus recorded BASE3 (CABOL_CBL41_BASE3, r13 weight baseline) and L40
+; (CABOL_CBL41_L40, lane-40 base) outcomes. Without a base exe its
+; assertions SKIP, never pass.
+(test
+ (name reg_CBL41_loop_boundaries)
+ (libraries ounit2 unix)
+ (modules reg_CBL41_loop_boundaries)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
+
 ; Lane 37 round 5 (controller decision, ONE resolution): generated
 ; base-vs-HEAD parity matrix (operand form x declaration x use).
 ; Same value-level route (in-process compile, real pluc on PATH),

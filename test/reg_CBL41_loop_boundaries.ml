@@ -1,0 +1,1032 @@
+(** Lane 41 regression suite: loop-boundary write threading.
+
+    L1 (nested loops): the inner loop's writes (accumulators, counters,
+    any storage) flow to the rest of the outer body, to later
+    iterations and after the outer loop, for PERFORM UNTIL / VARYING /
+    VARYING-IN-MAP, depth 2 and 3, distinct and shared counters, inline
+    and paragraph loops. L2 (loops inside PERFORMed paragraphs): a
+    paragraph containing a loop keeps every write before, in and after
+    the loop, once / from a loop / through THRU, on the shared-function
+    and inline paths. L3 (group MOVE): plain MOVE between WS groups of
+    different structure copies the sending bytes into the receiving
+    leaves; unsupported shapes refuse with a located error.
+
+    Each cell pins HEAD (CABOL_REVIEW_CLI) at -O 1 and default and
+    records BASE3 (CABOL_CBL41_BASE3, r13 weight baseline) and L40
+    (CABOL_CBL41_L40, lane-40 base) outcomes. Run with
+    CABOL_REVIEW_CLI (HEAD exe), CABOL_CBL41_BASE3, CABOL_CBL41_L40
+    and pluc on PATH; without a base exe its assertions SKIP, never
+    pass. *)
+
+open OUnit2
+
+let head_exe = Sys.getenv_opt "CABOL_REVIEW_CLI"
+
+let base3_exe = Sys.getenv_opt "CABOL_CBL41_BASE3"
+
+let baseL40_exe = Sys.getenv_opt "CABOL_CBL41_L40"
+
+let require_pluc () =
+  if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
+    failwith
+      "reg_CBL41_loop_boundaries requires pluc on PATH; refusing to pass \
+       without the real evaluator"
+
+let require_head () =
+  match head_exe with
+  | None ->
+      failwith
+        "reg_CBL41_loop_boundaries requires CABOL_REVIEW_CLI (HEAD exe)"
+  | Some exe -> exe
+
+let txinfo =
+  "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 \
+   [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 \
+   []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 \
+   [], I 0]"
+
+(** Datum builder mirroring the lane-41 probes: INPUT-DATA/UNUSED is
+    PIC 9 holding 0. *)
+let datum_arg d =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I 0], \
+     Constr 0 [%s]]]))"
+    txinfo d
+
+let d0 = datum_arg "Constr 0 [I 0]"
+
+let int0 = "(program 1.1.0 (con integer 0))"
+let int1 = "(program 1.1.0 (con integer 1))"
+let int2 = "(program 1.1.0 (con integer 2))"
+let int5 = "(program 1.1.0 (con integer 5))"
+let int6 = "(program 1.1.0 (con integer 6))"
+let int7 = "(program 1.1.0 (con integer 7))"
+let int8 = "(program 1.1.0 (con integer 8))"
+let int9 = "(program 1.1.0 (con integer 9))"
+let int10 = "(program 1.1.0 (con integer 10))"
+let int11 = "(program 1.1.0 (con integer 11))"
+let int12 = "(program 1.1.0 (con integer 12))"
+let int13 = "(program 1.1.0 (con integer 13))"
+let int20 = "(program 1.1.0 (con integer 20))"
+let int21 = "(program 1.1.0 (con integer 21))"
+let int22 = "(program 1.1.0 (con integer 22))"
+let int28 = "(program 1.1.0 (con integer 28))"
+let int212 = "(program 1.1.0 (con integer 212))"
+let int1200 = "(program 1.1.0 (con integer 1200))"
+let bs4142 = "(program 1.1.0 (con bytestring #4142))"
+let bs41422020 = "(program 1.1.0 (con bytestring #41422020))"
+let bs414243 = "(program 1.1.0 (con bytestring #414243))"
+let bs4344 = "(program 1.1.0 (con bytestring #4344))"
+let bs5a5a = "(program 1.1.0 (con bytestring #5a5a))"
+let bs5a5a5a = "(program 1.1.0 (con bytestring #5a5a5a))"
+let bs5a5a5a5a = "(program 1.1.0 (con bytestring #5a5a5a5a))"
+let unitv = "(program 1.1.0 (con unit ())"
+let memlimit = "Memory limit exceeded"
+
+let prog ~id source =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. %s.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+%s
+END CONTRACT %s.
+|}
+    id source id
+
+(** Replace every occurrence of [sub] in [s] with [rep] (no Str
+    dependency): temp paths differ per compile, so refusal lines are
+    compared with the source path normalised away. *)
+let replace_all s ~sub ~rep =
+  let ls = String.length s and lsub = String.length sub in
+  if lsub = 0 then s
+  else (
+    let buf = Buffer.create (String.length s) in
+    let rec go i =
+      if i + lsub > ls then Buffer.add_substring buf s i (ls - i)
+      else if String.sub s i lsub = sub then (
+        Buffer.add_string buf rep;
+        go (i + lsub))
+      else (
+        Buffer.add_char buf s.[i];
+        go (i + 1))
+    in
+    go 0;
+    Buffer.contents buf)
+
+let first_line s =
+  match String.split_on_char '\n' s with
+  | h :: _ -> String.trim h
+  | [] -> ""
+
+(** Compile [path] with [exe] at [level]; [None] uplc on failure.
+    [env_prefix] is prepended to the shell command (child-only
+    environment, so OUnit's environment check stays quiet). *)
+let compile_path ?(env_prefix = "") exe path level =
+  let out = path ^ ".uplc" in
+  let cmd =
+    Printf.sprintf "%s%s compile %s -o %s%s" env_prefix (Filename.quote exe)
+      (Filename.quote path) (Filename.quote out)
+      (match level with `O1 -> " -O 1" | `Default -> "")
+  in
+  let ic = Unix.open_process_in (cmd ^ " 2>&1") in
+  let buf = Buffer.create 256 in
+  (try
+     while true do
+       Buffer.add_string buf (input_line ic);
+       Buffer.add_char buf '\n'
+     done
+   with End_of_file -> ());
+  let status = Unix.close_process_in ic in
+  let rc =
+    match status with
+    | Unix.WEXITED n -> n
+    | _ -> 127
+  in
+  let uplc =
+    if rc = 0 then (
+      let ic = open_in_bin out in
+      Fun.protect
+        ~finally:(fun () -> close_in_noerr ic)
+        (fun () ->
+          let n = in_channel_length ic in
+          let b = Bytes.create n in
+          really_input ic b 0 n;
+          Some (Bytes.to_string b)))
+    else None
+  in
+  (try Sys.remove out with Sys_error _ -> ());
+  (rc, Buffer.contents buf, uplc)
+
+let eval_uplc uplc_text datum =
+  let uplc_path = Filename.temp_file "cbl41_eval_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc uplc_text);
+      let cmd =
+        Printf.sprintf "pluc --timeout 60 %s --arg '%s' 2>&1"
+          (Filename.quote uplc_path) datum
+      in
+      let ic = Unix.open_process_in cmd in
+      let buf = Buffer.create 256 in
+      (try
+         while true do
+           Buffer.add_string buf (input_line ic);
+           Buffer.add_char buf '\n'
+         done
+       with End_of_file -> ());
+      let status = Unix.close_process_in ic in
+      let rc =
+        match status with
+        | Unix.WEXITED n -> n
+        | _ -> 127
+      in
+      (rc, Buffer.contents buf))
+
+(** Run one exe: write the source once per cell (same path for all
+    three exes), compile at [level], evaluate on success. Returns
+    [`Eval of line | `Refuse of normalised-line]. *)
+let run_exe ?(env_prefix = "") exe ~label source level datum =
+  let path = Filename.temp_file ("cbl41_" ^ label) ".cabol" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc source);
+      let rc, out, uplc = compile_path ~env_prefix exe path level in
+      let norm = replace_all (first_line out) ~sub:path ~rep:"SRC" in
+      match (rc, uplc) with
+      | 0, Some u -> (
+          let erc, eout = eval_uplc u datum in
+          match (erc, first_line eout) with
+          | 0, "" -> `Eval "<empty stdout>"
+          | _, line -> `Eval line)
+      | _ -> `Refuse norm)
+
+(** Run one exe with the shared-function path forced
+    ([CABOL_DEBUG_PERFORM_CALL_BUDGET=0], child process only). *)
+let run_exe_forced_function exe ~label source level datum =
+  run_exe
+    ~env_prefix:"CABOL_DEBUG_PERFORM_CALL_BUDGET=0 "
+    exe ~label source level datum
+
+let levels = [ (`Default, "default"); (`O1, "o1") ]
+
+let starts_with s ~prefix =
+  String.length s >= String.length prefix
+  && String.sub s 0 (String.length prefix) = prefix
+
+let contains s ~sub =
+  let ls = String.length s and lsub = String.length sub in
+  if lsub = 0 then true
+  else (
+    let rec go i =
+      if i + lsub > ls then false
+      else if String.sub s i lsub = sub then true
+      else go (i + 1)
+    in
+    go 0)
+
+(** Base outcome descriptor: [`Value prefix] pins the eval first
+    line (prefix match), [`Refuse sub] pins a compile refusal
+    (substring of the normalised first line), [`Compiled] pins
+    compile success. *)
+let check_base label level base_opt desc outcome =
+  match base_opt with
+  | None -> skip_if true (label ^ ": base exe not provided")
+  | Some exe -> (
+      let tag =
+        Printf.sprintf "%s-%s" label
+          (match level with `O1 -> "o1" | `Default -> "default")
+      in
+      ignore exe;
+      match (desc, outcome) with
+      | `Value prefix, `Eval line ->
+          assert_bool
+            (Printf.sprintf "%s: base value %S lacks prefix %S" tag line prefix)
+            (starts_with line ~prefix)
+      | `Value prefix, `Refuse line ->
+          assert_failure
+            (Printf.sprintf "%s: base refused (%s), want value prefix %S" tag
+               line prefix)
+      | `Refuse sub, `Refuse line ->
+          assert_bool
+            (Printf.sprintf "%s: base refusal %S lacks %S" tag line sub)
+            (contains line ~sub)
+      | `Refuse sub, `Eval line ->
+          assert_failure
+            (Printf.sprintf "%s: base evaluated (%s), want refusal with %S" tag
+               line sub)
+      | `Compiled, `Eval _ -> ()
+      | `Compiled, `Refuse line ->
+          assert_failure
+            (Printf.sprintf "%s: base refused (%s), want COMPILED" tag line))
+
+(** Value cell: HEAD evaluates to [head] (prefix) at both levels;
+    BASE3/L40 outcomes are recorded, never gating HEAD. *)
+let check_value name ~source ~datum ~head ~base3 ~baseL40
+    ?(force_function = false) _ =
+  require_pluc ();
+  let _head = require_head () in
+  List.iter
+    (fun (level, lname) ->
+      let tag = name ^ "-" ^ lname in
+      let run =
+        if force_function then run_exe_forced_function
+        else run_exe ~env_prefix:""
+      in
+      let h =
+        run _head ~label:(name ^ "-h") source level datum
+      in
+      (match h with
+      | `Eval line ->
+          assert_bool
+            (Printf.sprintf "%s: HEAD value %S lacks prefix %S" tag line head)
+            (starts_with line ~prefix:head)
+      | `Refuse line ->
+          assert_failure
+            (Printf.sprintf "%s: HEAD refused (%s), want value %S" tag line
+               head));
+      (match base3_exe with
+      | None -> skip_if true (tag ^ ": BASE3 not provided")
+      | Some exe ->
+          check_base tag level base3_exe base3
+            (run exe ~label:(name ^ "-b3") source level datum));
+      (match baseL40_exe with
+      | None -> skip_if true (tag ^ ": L40 not provided")
+      | Some exe ->
+          check_base tag level baseL40_exe baseL40
+            (run exe ~label:(name ^ "-bL") source level datum)))
+    levels
+
+(** Refusal cell: HEAD refuses with [sub]; BASE3/L40 outcomes are
+    recorded, never gating HEAD. *)
+let check_refuse name ~source ~sub ~base3 ~baseL40 _ =
+  require_pluc ();
+  let _head = require_head () in
+  List.iter
+    (fun (level, lname) ->
+      let tag = name ^ "-" ^ lname in
+      let h = run_exe _head ~label:(name ^ "-h") source level "" in
+      (match h with
+      | `Refuse line ->
+          assert_bool
+            (Printf.sprintf "%s: HEAD refusal %S lacks %S" tag line sub)
+            (contains line ~sub)
+      | `Eval line ->
+          assert_failure
+            (Printf.sprintf "%s: HEAD evaluated (%s), want refusal with %S" tag
+               line sub));
+      (match base3_exe with
+      | None -> skip_if true (tag ^ ": BASE3 not provided")
+      | Some exe ->
+          check_base tag level base3_exe base3
+            (run_exe exe ~label:(name ^ "-b3") source level ""));
+      (match baseL40_exe with
+      | None -> ()
+      | Some exe ->
+          check_base tag level baseL40_exe baseL40
+            (run_exe exe ~label:(name ^ "-bL") source level "")))
+    levels
+
+(** Shared WORKING-STORAGE / LINKAGE prelude for the loop cells. *)
+let loop_prelude =
+  {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(4) VALUE 0.
+01 I PIC 9(4) VALUE 0.
+01 J PIC 9(4) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+|}
+
+(** Controller probe: paragraph with a pre-loop ADD and an inner
+    VARYING loop (7 on HEAD; 0 on BASE3/L40 — even the ADD was
+    lost). *)
+let l1_para_loop =
+  prog ~id:"L41-PARA-LOOP"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM DO-INC.
+       GOBACK RETURNING N.
+DO-INC.
+       ADD 5 TO N.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM.
+|})
+
+(** Controller probe: the same paragraph performed from inside a
+    loop (21 on HEAD; 0 on BASE3/L40). *)
+let l1_loop_para_loop =
+  prog ~id:"L41-LOOP-PARA-LOOP"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM UNTIL I > 2 PERFORM DO-INC ADD 1 TO I END-PERFORM.
+       GOBACK RETURNING N.
+DO-INC.
+       ADD 5 TO N.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM.
+|})
+
+(** Controller probe: nested VARYING loops, distinct counters (12 on
+    HEAD; 0 on BASE3/L40). *)
+let l1_nest_ij =
+  prog ~id:"L41-NEST-IJ"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 PERFORM VARYING J FROM 1 BY 1 UNTIL J > 4 ADD 1 TO N END-PERFORM END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** Controller probe: nested loops sharing one counter (2 on HEAD —
+    the inner loop leaves I = 3, the outer increment makes 4 and
+    ends; 0 on BASE3/L40). *)
+let l1_nest_samei =
+  prog ~id:"L41-NEST-SAMEI"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 ADD 1 TO N END-PERFORM END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** Controller probe: nested UNTIL loops (9 on HEAD; out-of-memory
+    non-termination on BASE3/L40 — the stale counter never
+    advances). *)
+let l1_nest_until =
+  prog ~id:"L41-NEST-UNTIL"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM UNTIL I > 2 ADD 1 TO I MOVE 0 TO J PERFORM UNTIL J > 2 ADD 1 TO J ADD 1 TO N END-PERFORM END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** Depth-3 nesting, bounds 2 (8 on HEAD; 0 on BASE3/L40). *)
+let l1_depth3 =
+  prog ~id:"L41-DEPTH3"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2 ADD 1 TO N END-PERFORM END-PERFORM END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** Minimal depth-2 nest, bounds 1 (1 on HEAD; 0 on BASE3/L40). *)
+let l1_mini =
+  prog ~id:"L41-MINI"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1 PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 ADD 1 TO N END-PERFORM END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** q3b: nested loop over a paragraph-style counter walk (2 on HEAD;
+    0 on BASE3/L40). *)
+let l1_nested_counter =
+  prog ~id:"L41-NESTED-COUNTER"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 ADD 1 TO N END-PERFORM END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** q3b2: shared counter written by the inner body too — the body
+    increment and the VARYING step compose (1 on HEAD; 0 on
+    BASE3/L40). *)
+let l1_q3b2 =
+  prog ~id:"L41-Q3B2"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A.
+10 N PIC 9 VALUE 0.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 ADD 1 TO N ADD 1 TO I END-PERFORM END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** q3b10: shared counter, bounds 10 — the inner run leaves I = 11
+    so the outer exits after one iteration (10 on HEAD; 0 on
+    BASE3/L40). *)
+let l1_q3b10 =
+  prog ~id:"L41-Q3B10"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A.
+10 N PIC 9 VALUE 0.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 10 PERFORM VARYING I FROM 1 BY 1 UNTIL I > 10 ADD 1 TO N END-PERFORM END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Nested loop in the middle of an outer body (6 on HEAD; 0 on
+    BASE3/L40). *)
+let l1_midloop =
+  prog ~id:"L41-MIDLOOP"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM P-OUTER.
+       GOBACK RETURNING N.
+P-OUTER.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2 ADD 1 TO N END-PERFORM END-PERFORM.
+|})
+
+(** Loop as an IF arm inside a loop body (212 on HEAD; the program
+    evaluates to unit on BASE3/L40). *)
+let l1_ifloop =
+  prog ~id:"L41-IFLOOP"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 IF I = 1 PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM ELSE ADD 10 TO N END-IF ADD 100 TO N END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** Loop in the middle of a loop body (22 on HEAD; 0 on
+    BASE3/L40). *)
+let l1_loopif =
+  prog ~id:"L41-LOOPIF"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 ADD 1 TO N END-PERFORM ADD 10 TO N END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** Loop as an EVALUATE arm inside a loop body (12 on HEAD; unit on
+    BASE3/L40). *)
+let l1_evaloop =
+  prog ~id:"L41-EVALOOP"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 EVALUATE I WHEN 1 PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM WHEN OTHER ADD 10 TO N END-EVALUATE END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** PERFORM THRU across a loop-bearing paragraph (13 on HEAD; 11 on
+    BASE3/L40 — the loop's writes were lost). *)
+let l1_thruloop =
+  prog ~id:"L41-THRULOOP"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM A-PARA THRU C-PARA.
+       GOBACK RETURNING N.
+A-PARA.
+       ADD 1 TO N.
+B-PARA.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM.
+C-PARA.
+       ADD 10 TO N.
+|})
+
+(** GOBACK inside a loop body halts (2 everywhere). *)
+let l1_gobackloop =
+  prog ~id:"L41-GOBACKLOOP"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 5 IF I = 3 GOBACK RETURNING N ELSE ADD 1 TO N END-IF END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** EXIT PERFORM inside a loop body ends the loop (2 everywhere). *)
+let l1_exitloop =
+  prog ~id:"L41-EXITLOOP"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 5 IF I = 3 EXIT PERFORM ELSE ADD 1 TO N END-IF END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** Loop in the middle of a PERFORMed paragraph: writes before, in
+    and after the loop all survive (13 on HEAD; 0 on BASE3/L40). *)
+let l2_midpara =
+  prog ~id:"L41-MIDPARA"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM P-MID.
+       GOBACK RETURNING N.
+P-MID.
+       ADD 1 TO N.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM.
+       ADD 10 TO N.
+|})
+
+(** q3c2: paragraph performed once then from inside a loop (28 on
+    HEAD; 0 on BASE3/L40). The forced-function cell below pins the
+    shared-function path at 28 on all three exes. *)
+let l2_q3c2 =
+  prog ~id:"L41-Q3C2"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM DO-INC.
+       PERFORM UNTIL I > 2 PERFORM DO-INC ADD 1 TO I END-PERFORM.
+       GOBACK RETURNING N.
+DO-INC.
+       ADD 5 TO N.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM.
+|})
+
+(** q3c-func-para: paragraph without a loop, loop of paragraphs
+    (20 on HEAD/L40; 5 on BASE3 — lane 40's paragraph-write
+    threading, preserved). *)
+let l2_q3c_func_para =
+  prog ~id:"L41-Q3C-FUNC-PARA"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM DO-INC.
+       PERFORM UNTIL I > 2 PERFORM DO-INC ADD 1 TO I END-PERFORM.
+       GOBACK RETURNING N.
+DO-INC.
+       ADD 5 TO N.
+|})
+
+(** Group-MOVE cells share this prelude (single-leaf groups). *)
+let group_prelude =
+  {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A.
+10 N PIC 9 VALUE 1.
+01 H.
+05 B.
+10 M PIC 9 VALUE 2.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+|}
+
+(** q3a: MOVE G TO H, straight line (1 on HEAD; 2 on BASE3/L40). *)
+let l3_q3a_direct =
+  prog ~id:"L41-Q3A-DIRECT"
+    (group_prelude ^ {|MAIN-LOGIC.
+       MOVE G TO H.
+       GOBACK RETURNING M.
+|})
+
+(** q3a in a loop (1 on HEAD; 2 on BASE3/L40). *)
+let l3_q3a_group_move =
+  prog ~id:"L41-Q3A-GROUP-MOVE"
+    (group_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1 MOVE G TO H END-PERFORM.
+       GOBACK RETURNING M.
+|})
+
+(** Group MOVE in a varying loop, leaf threading (1 on HEAD; 2 on
+    BASE3/L40). *)
+let l3_gm_loop =
+  prog ~id:"L41-GM-LOOP"
+    (group_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 MOVE G TO H ADD 1 TO I END-PERFORM.
+       GOBACK RETURNING M.
+|})
+
+(** Equal alphanumeric widths (AB on HEAD; CD on BASE3/L40). *)
+let l3_gm_aeq =
+  prog ~id:"L41-GM-AEQ"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A PIC X(2) VALUE "AB".
+01 H.
+05 B PIC X(2) VALUE "CD".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE G TO H.
+       GOBACK RETURNING B.
+|}
+
+(** Wider sending alphanumeric (AB on HEAD; ZZ on BASE3/L40). *)
+let l3_gm_awide =
+  prog ~id:"L41-GM-AWIDE"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A PIC X(4) VALUE "ABCD".
+01 H.
+05 B PIC X(2) VALUE "ZZ".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE G TO H.
+       GOBACK RETURNING B.
+|}
+
+(** Narrower sending alphanumeric, space-padded (AB + 2 spaces on
+    HEAD; ZZZZ on BASE3/L40). *)
+let l3_gm_anarrow =
+  prog ~id:"L41-GM-ANARROW"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A PIC X(2) VALUE "AB".
+01 H.
+05 B PIC X(4) VALUE "ZZZZ".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE G TO H.
+       GOBACK RETURNING B.
+|}
+
+(** Wider sending numeric: leftmost bytes (12 on HEAD; 0 on
+    BASE3/L40). *)
+let l3_gm_nwide =
+  prog ~id:"L41-GM-NWIDE"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A PIC 9(4) VALUE 1234.
+01 H.
+05 B PIC 9(2) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE G TO H.
+       GOBACK RETURNING B.
+|}
+
+(** Narrower sending numeric, space-padded (1200 on HEAD; 0 on
+    BASE3/L40 — trailing spaces parse as zero). *)
+let l3_gm_nnarrow =
+  prog ~id:"L41-GM-NNARROW"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A PIC 9(2) VALUE 12.
+01 H.
+05 B PIC 9(4) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE G TO H.
+       GOBACK RETURNING B.
+|}
+
+(** Mixed leaves, resplit across the boundary: AB12 into X(1) + 9(3)
+    (D = 12 on HEAD — B is not a digit; 0 on BASE3/L40). *)
+let l3_gm_multi =
+  prog ~id:"L41-GM-MULTI"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A PIC X(2) VALUE "AB".
+05 C PIC 9(2) VALUE 12.
+01 H.
+05 B PIC X(1) VALUE "Z".
+05 D PIC 9(3) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE G TO H.
+       GOBACK RETURNING D.
+|}
+
+(** Multiply-declared leaf: qualified read after the move (1 on
+    HEAD; 2 on BASE3/L40). *)
+let l3_gm_dup =
+  prog ~id:"L41-GM-DUP"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 N PIC 9 VALUE 1.
+01 H.
+05 N PIC 9 VALUE 2.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE G TO H.
+       GOBACK RETURNING N OF H.
+|}
+
+(** Direct-child alphanumeric leaves (ABC on HEAD; ZZZ on
+    BASE3/L40). *)
+let l3_gm_direct =
+  prog ~id:"L41-GM-DIRECT"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 X PIC X(3) VALUE "ABC".
+01 H.
+05 Y PIC X(3) VALUE "ZZZ".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE G TO H.
+       GOBACK RETURNING Y OF H.
+|}
+
+(** Signed leaf: no byte form, located refusal (compiles silently on
+    BASE3/L40). *)
+let l3_gm_refuse =
+  prog ~id:"L41-GM-REFUSE"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A PIC S9(4) VALUE 0.
+01 H.
+05 B PIC 9(4) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE G TO H.
+       GOBACK RETURNING B.
+|}
+
+(** Control: single loop (2 everywhere). *)
+let c_one_loop =
+  prog ~id:"L41-ONE-LOOP"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 ADD 1 TO N END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** Control: ADD then loop at top level (7 everywhere). *)
+let c_add_then_loop =
+  prog ~id:"L41-ADD-THEN-LOOP"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       ADD 5 TO N.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 ADD 1 TO N END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** Control: paragraph without a loop (5 everywhere). *)
+let c_para_add =
+  prog ~id:"L41-PARA-ADD"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM DO-ADD.
+       GOBACK RETURNING N.
+DO-ADD.
+       ADD 5 TO N.
+|})
+
+(** Control: straight line (5 everywhere). *)
+let c_straight =
+  prog ~id:"L41-STRAIGHT"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       ADD 5 TO N.
+       GOBACK RETURNING N.
+|})
+
+let suite =
+  "cbl41-loop-boundaries"
+  >::: [
+         (* L1: nested loops. *)
+         "l1_para_loop"
+         >:: check_value "l1_para_loop" ~source:l1_para_loop ~datum:d0
+                ~head:int7 ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l1_loop_para_loop"
+         >:: check_value "l1_loop_para_loop" ~source:l1_loop_para_loop
+                ~datum:d0 ~head:int21 ~base3:(`Value int0)
+                ~baseL40:(`Value int0);
+         "l1_nest_ij"
+         >:: check_value "l1_nest_ij" ~source:l1_nest_ij ~datum:d0 ~head:int12
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l1_nest_samei"
+         >:: check_value "l1_nest_samei" ~source:l1_nest_samei ~datum:d0
+                ~head:int2 ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l1_nest_until"
+         >:: check_value "l1_nest_until" ~source:l1_nest_until ~datum:d0
+                ~head:int9 ~base3:(`Value memlimit) ~baseL40:(`Value memlimit);
+         "l1_depth3"
+         >:: check_value "l1_depth3" ~source:l1_depth3 ~datum:d0 ~head:int8
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l1_mini"
+         >:: check_value "l1_mini" ~source:l1_mini ~datum:d0 ~head:int1
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l1_nested_counter"
+         >:: check_value "l1_nested_counter" ~source:l1_nested_counter
+                ~datum:d0 ~head:int2 ~base3:(`Value int0)
+                ~baseL40:(`Value int0);
+         "l1_q3b2"
+         >:: check_value "l1_q3b2" ~source:l1_q3b2 ~datum:d0 ~head:int1
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l1_q3b10"
+         >:: check_value "l1_q3b10" ~source:l1_q3b10 ~datum:d0 ~head:int10
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l1_midloop"
+         >:: check_value "l1_midloop" ~source:l1_midloop ~datum:d0 ~head:int6
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l1_loopif"
+         >:: check_value "l1_loopif" ~source:l1_loopif ~datum:d0 ~head:int22
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l1_ifloop"
+         >:: check_value "l1_ifloop" ~source:l1_ifloop ~datum:d0 ~head:int212
+                ~base3:(`Value unitv) ~baseL40:(`Value unitv);
+         "l1_evaloop"
+         >:: check_value "l1_evaloop" ~source:l1_evaloop ~datum:d0 ~head:int12
+                ~base3:(`Value unitv) ~baseL40:(`Value unitv);
+         "l1_thruloop"
+         >:: check_value "l1_thruloop" ~source:l1_thruloop ~datum:d0
+                ~head:int13 ~base3:(`Value int11) ~baseL40:(`Value int11);
+         "l1_gobackloop"
+         >:: check_value "l1_gobackloop" ~source:l1_gobackloop ~datum:d0
+                ~head:int2 ~base3:(`Value int2) ~baseL40:(`Value int2);
+         "l1_exitloop"
+         >:: check_value "l1_exitloop" ~source:l1_exitloop ~datum:d0
+                ~head:int2 ~base3:(`Value int2) ~baseL40:(`Value int2);
+         (* L2: loops inside PERFORMed paragraphs. *)
+         "l2_midpara"
+         >:: check_value "l2_midpara" ~source:l2_midpara ~datum:d0
+                ~head:int13 ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l2_q3c2"
+         >:: check_value "l2_q3c2" ~source:l2_q3c2 ~datum:d0 ~head:int28
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l2_q3c2_forced_function"
+         >:: check_value "l2_q3c2_forced_function" ~source:l2_q3c2 ~datum:d0
+                ~head:int28 ~base3:(`Value int28) ~baseL40:(`Value int28)
+                ~force_function:true;
+         "l2_q3c_func_para"
+         >:: check_value "l2_q3c_func_para" ~source:l2_q3c_func_para ~datum:d0
+                ~head:int20 ~base3:(`Value int5) ~baseL40:(`Value int20);
+         (* L3: group MOVE. *)
+         "l3_q3a_direct"
+         >:: check_value "l3_q3a_direct" ~source:l3_q3a_direct ~datum:d0
+                ~head:int1 ~base3:(`Value int2) ~baseL40:(`Value int2);
+         "l3_q3a_group_move"
+         >:: check_value "l3_q3a_group_move" ~source:l3_q3a_group_move
+                ~datum:d0 ~head:int1 ~base3:(`Value int2)
+                ~baseL40:(`Value int2);
+         "l3_gm_loop"
+         >:: check_value "l3_gm_loop" ~source:l3_gm_loop ~datum:d0 ~head:int1
+                ~base3:(`Value int2) ~baseL40:(`Value int2);
+         "l3_gm_aeq"
+         >:: check_value "l3_gm_aeq" ~source:l3_gm_aeq ~datum:d0 ~head:bs4142
+                ~base3:(`Value bs4344) ~baseL40:(`Value bs4344);
+         "l3_gm_awide"
+         >:: check_value "l3_gm_awide" ~source:l3_gm_awide ~datum:d0
+                ~head:bs4142 ~base3:(`Value bs5a5a) ~baseL40:(`Value bs5a5a);
+         "l3_gm_anarrow"
+         >:: check_value "l3_gm_anarrow" ~source:l3_gm_anarrow ~datum:d0
+                ~head:bs41422020 ~base3:(`Value bs5a5a5a5a)
+                ~baseL40:(`Value bs5a5a5a5a);
+         "l3_gm_nwide"
+         >:: check_value "l3_gm_nwide" ~source:l3_gm_nwide ~datum:d0
+                ~head:int12 ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l3_gm_nnarrow"
+         >:: check_value "l3_gm_nnarrow" ~source:l3_gm_nnarrow ~datum:d0
+                ~head:int1200 ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l3_gm_multi"
+         >:: check_value "l3_gm_multi" ~source:l3_gm_multi ~datum:d0
+                ~head:int12 ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l3_gm_dup"
+         >:: check_value "l3_gm_dup" ~source:l3_gm_dup ~datum:d0 ~head:int1
+                ~base3:(`Value int2) ~baseL40:(`Value int2);
+         "l3_gm_direct"
+         >:: check_value "l3_gm_direct" ~source:l3_gm_direct ~datum:d0
+                ~head:bs414243 ~base3:(`Value bs5a5a5a)
+                ~baseL40:(`Value bs5a5a5a);
+         "l3_gm_refuse"
+         >:: check_refuse "l3_gm_refuse" ~source:l3_gm_refuse
+                ~sub:"Cannot MOVE group" ~base3:`Compiled ~baseL40:`Compiled;
+         (* Controls. *)
+         "c_one_loop"
+         >:: check_value "c_one_loop" ~source:c_one_loop ~datum:d0 ~head:int2
+                ~base3:(`Value int2) ~baseL40:(`Value int2);
+         "c_add_then_loop"
+         >:: check_value "c_add_then_loop" ~source:c_add_then_loop ~datum:d0
+                ~head:int7 ~base3:(`Value int7) ~baseL40:(`Value int7);
+         "c_para_add"
+         >:: check_value "c_para_add" ~source:c_para_add ~datum:d0 ~head:int5
+                ~base3:(`Value int5) ~baseL40:(`Value int5);
+         "c_straight"
+         >:: check_value "c_straight" ~source:c_straight ~datum:d0 ~head:int5
+                ~base3:(`Value int5) ~baseL40:(`Value int5);
+       ]
+
+let () = run_test_tt_main suite
+
