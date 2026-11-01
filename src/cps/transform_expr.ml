@@ -5040,22 +5040,33 @@ let group_move_decide ctx src_record dest_record =
             else if d.usage <> None then Some "has a USAGE clause"
             else None
       in
-      (match (top_problem src_record, top_problem dest_record) with
-       | Some _, _ ->
-           GmRefuse
-             (Printf.sprintf
-                "group %s %s: group MOVE only byte-copies plain \
-                 WORKING-STORAGE groups"
-                src_record
-                (Option.get (top_problem src_record)))
-       | _, Some _ ->
-           GmRefuse
-             (Printf.sprintf
-                "group %s %s: group MOVE only byte-copies plain \
-                 WORKING-STORAGE groups"
-                dest_record
-                (Option.get (top_problem dest_record)))
-       | None, None -> (
+      (* Only actual groups (items with subordinates) take the
+         byte-copy/refuse paths; scalars keep the historical
+         lowering even when they resolve here (a USAGE DATA scalar
+         source, for example, is not a group MOVE). *)
+      let has_subs name =
+        match find_group_desc ctx name with
+        | Some d -> d.subordinates <> []
+        | None -> false
+      in
+      if not (has_subs src_record && has_subs dest_record) then GmHistorical
+      else (
+        match (top_problem src_record, top_problem dest_record) with
+        | Some _, _ ->
+            GmRefuse
+              (Printf.sprintf
+                 "group %s %s: group MOVE only byte-copies plain \
+                  WORKING-STORAGE groups"
+                 src_record
+                 (Option.get (top_problem src_record)))
+        | _, Some _ ->
+            GmRefuse
+              (Printf.sprintf
+                 "group %s %s: group MOVE only byte-copies plain \
+                  WORKING-STORAGE groups"
+                 dest_record
+                 (Option.get (top_problem dest_record)))
+        | None, None -> (
            match
              (group_move_flatten src_subs, group_move_flatten dst_subs)
            with
