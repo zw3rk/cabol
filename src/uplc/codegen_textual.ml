@@ -21,6 +21,14 @@ let sanitize_name name =
 
 let plutus_v3_uplc_version = (1, 1, 0)
 
+(** Default-off continuation statistics (lane 42 W1): with
+    [CABOL_DEBUG_CONT_STATS=1], every [TLetCont] continuation used
+    more than once reports its use count, one-copy sizes, and source
+    line to stderr. Normal builds (flag unset) only pay one
+    environment lookup per continuation binding. *)
+let cont_stats_enabled () =
+  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+
 (** Helper to extract field path from nested TSelect *)
 let rec extract_field_path term =
   match term with
@@ -300,6 +308,21 @@ let rec generate_term_with_origin origin env = function
           (generate_term_with_origin origin cont_env cont_body)
       in
       let env' = Env.bind_cont k cont_lambda env in
+      (if cont_stats_enabled () then
+         let uses =
+           Cabol_cps.Optimize.count_contapp_uses k body
+           + Cabol_cps.Optimize.count_primapp_uses k body
+         in
+         if uses > 1 then
+           let line = Cabol_cps.Transform_perform.cont_stats_line cont_body in
+           Printf.eprintf
+             "cont-stats letcont k=%s uses=%d cps_nodes=%d uplc_nodes=%d \
+              line=%d\n\
+              %!"
+             k uses
+             (Cabol_cps.Transform_perform.cps_node_count cont_body)
+             (node_count cont_lambda)
+             line);
       generate_term_with_origin origin env' body
   | TApp (f, args) -> (
       (* Special case for builtin lambda application *)

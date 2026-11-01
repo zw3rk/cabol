@@ -403,6 +403,66 @@ let rec contains_marker t =
     whose values this lane does not repair keep byte-identical UPLC.
     A loop-free [after] that merely replaces unit terminals never
     reaches this gate. *)
+
+(** CPS node count. [TLocated] is transparent so source maps do not
+    move the budget; every other node counts 1 plus its children.
+    (Moved up from the pasted-size section: the lane-42 statistics
+    wrapper below needs it, and OCaml needs the definition first.) *)
+let rec cps_node_count term =
+  let sum counts = List.fold_left ( + ) 0 counts in
+  match term with
+  | TLocated (_, t) -> cps_node_count t
+  | TValue _ | TVar _ | TError _ -> 1
+  | TLet (_, e, b) -> 1 + cps_node_count e + cps_node_count b
+  | TLetCont (_, _, c, a) -> 1 + cps_node_count c + cps_node_count a
+  | TApp (f, args) -> 1 + cps_node_count f + sum (List.map cps_node_count args)
+  | TContApp (_, args) -> 1 + sum (List.map cps_node_count args)
+  | TPrimApp (_, args, _) -> 1 + sum (List.map cps_node_count args)
+  | TIf (c, t, e) -> 1 + cps_node_count c + cps_node_count t + cps_node_count e
+  | TSelect (e, _) -> 1 + cps_node_count e
+  | THalt t -> 1 + cps_node_count t
+
+(* {1 Continuation-sharing statistics (lane 42 W1)}
+
+   Default-off per-compile diagnostic ([CABOL_DEBUG_CONT_STATS=1]
+   prints one [cont-stats push ...] line per top-level
+   [append_after_loop_exits] call that splices a continuation). Each
+   line reports the call site, how many completion points received a
+   copy of the continuation ([copies]), how many loop terms had their
+   exits threaded ([loops]), the CPS node count of one copy, and the
+   source line of the pushed continuation. Output goes to stderr;
+   normal builds (flag unset) are unaffected: the counters ride on
+   the existing traversal and the tree is built identically. *)
+
+let cont_stats_enabled () =
+  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+
+type push_count = { mutable copies : int; mutable loops : int }
+(** Per top-level push: [copies] counts [TValue VUnit] completion
+    points where the continuation is spliced (one textual copy each);
+    [loops] counts loop terms whose exits were threaded. *)
+
+(** First source line in preorder with a real filename, or 0 for
+    fully synthesized terms (e.g. a loop's recursive call). Used for
+    the lane-42 statistics attribution. *)
+let rec cont_stats_line term =
+  let rec find = function
+    | [] -> 0
+    | t :: rest -> ( match cont_stats_line t with 0 -> find rest | n -> n)
+  in
+  match term with
+  | TLocated (loc, t) ->
+      if loc.filename <> "" then loc.line_start else cont_stats_line t
+  | TLet (_, a, b) -> find [ a; b ]
+  | TLetCont (_, _, c, b) -> find [ c; b ]
+  | TApp (f, args) -> find (f :: args)
+  | TContApp (_, args) -> find args
+  | TPrimApp (_, args, _) -> find args
+  | TIf (c, t, e) -> find [ c; t; e ]
+  | TSelect (r, _) -> cont_stats_line r
+  | THalt t -> cont_stats_line t
+  | TValue _ | TVar _ | TError _ -> 0
+
 let loop_push_needed fixapp after =
   contains_marker after
   ||
@@ -418,28 +478,28 @@ let loop_push_needed fixapp after =
     spine with NEXT's exits threaded, preserving every wrapper level
     (dropping the [fix] application would unbind the loop's self
     reference). Source locations rewrap exactly at every level. *)
-let rec splice_loop_exits self after fixapp =
+let rec splice_loop_exits count self after fixapp =
   match fixapp with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (splice_loop_exits self after t)
+        (splice_loop_exits count self after t)
   | TApp (fix_head, [ selflam ]) -> (
-      match rebuild_selflam self after selflam with
+      match rebuild_selflam count self after selflam with
       | Some selflam' -> Some (TApp (fix_head, [ selflam' ]))
       | None -> None)
   | _ -> None
 
 (** Rebuild the [(lambda self. NEXT)] level with NEXT's exits
     threaded. *)
-and rebuild_selflam self after t =
+and rebuild_selflam count self after t =
   match t with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (rebuild_selflam self after t)
+        (rebuild_selflam count self after t)
   | TApp (lam_head, [ TVar self'; next ]) when self' = self -> (
-      match splice_kernel self after next with
+      match splice_kernel count self after next with
       | Some next' -> Some (TApp (lam_head, [ TVar self; next' ]))
       | None -> None)
   | _ -> None
@@ -453,23 +513,23 @@ and rebuild_selflam self after t =
     core's own rest lives in its non-self branch). A [TIf] with no
     self-applying branch, or with two, is not a loop exit: it — and
     everything below it on this path — is left alone. *)
-and splice_kernel self after t =
+and splice_kernel count self after t =
   match t with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (splice_kernel self after t)
+        (splice_kernel count self after t)
   | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) -> (
-      match splice_kernel self after inner with
+      match splice_kernel count self after inner with
       | Some inner' ->
           Some (TApp (TValue (VBuiltin "lambda"), [ TVar v; inner' ]))
       | None -> None)
   | TLet (x, e, body) -> (
-      match splice_kernel self after body with
+      match splice_kernel count self after body with
       | Some body' -> Some (TLet (x, e, body'))
       | None -> None)
   | TLetCont (k, ps, cont_body, arg) -> (
-      match splice_kernel self after cont_body with
+      match splice_kernel count self after cont_body with
       | Some cont_body' -> Some (TLetCont (k, ps, cont_body', arg))
       | None -> None)
   | TIf (c, th, el) -> (
@@ -477,12 +537,12 @@ and splice_kernel self after t =
       and el_self = contains_self_app self el in
       let splice_exit other other_is_then self_branch =
         let other_changed, other' =
-          match append_after_loop_exits other after with
+          match append_tracked count other after with
           | Some t -> (true, t)
           | None -> (false, other)
         in
         let self_changed, self_branch' =
-          match splice_kernel self after self_branch with
+          match splice_kernel count self after self_branch with
           | Some t -> (true, t)
           | None -> (false, self_branch)
         in
@@ -500,15 +560,17 @@ and splice_kernel self after t =
 
 (** Append [after] at every completion point of [term]. See the
     section header. *)
-and append_after_loop_exits term after =
+and append_tracked count term after =
   match term with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (append_after_loop_exits t after)
-  | TValue VUnit -> Some after
+        (append_tracked count t after)
+  | TValue VUnit ->
+      count.copies <- count.copies + 1;
+      Some after
   | TLet (x, e, body) -> (
-      match append_after_loop_exits body after with
+      match append_tracked count body after with
       | Some body' -> Some (TLet (x, e, body'))
       | None -> (
           (* The continuation is a tail call: [after] can only belong
@@ -520,18 +582,20 @@ and append_after_loop_exits term after =
           match loop_self_of e with
           | Some self when tail_applies_var x body ->
               if loop_push_needed e after then (
-                match splice_loop_exits self after e with
-                | Some e' -> Some (TLet (x, e', body))
+                match splice_loop_exits count self after e with
+                | Some e' ->
+                    count.loops <- count.loops + 1;
+                    Some (TLet (x, e', body))
                 | None -> None)
               else None
           | _ -> None))
   | TLetCont (k, ps, cont_body, arg) -> (
-      match append_after_loop_exits cont_body after with
+      match append_tracked count cont_body after with
       | Some cont_body' -> Some (TLetCont (k, ps, cont_body', arg))
       | None -> None)
   | TIf (c, th, el) -> (
       match
-        (append_after_loop_exits th after, append_after_loop_exits el after)
+        (append_tracked count th after, append_tracked count el after)
       with
       | None, None -> None
       | th_opt, el_opt ->
@@ -542,6 +606,25 @@ and append_after_loop_exits term after =
                  (match el_opt with Some t -> t | None -> el) )))
   | _ -> None
 
+(** Top-level entry: identical tree to the tracked traversal, plus
+    one default-off statistics line per spliced continuation (lane
+    42 W1). The [site] label names the push shape for the W2 table:
+    [extend-recurse], [para-marker], [para-general], [stmt-join],
+    [stmt-join-cached]. *)
+let append_after_loop_exits ?(site = "stmt-join") term after =
+  let count = { copies = 0; loops = 0 } in
+  let result = append_tracked count term after in
+  (if cont_stats_enabled () then
+     match result with
+     | Some _ ->
+         Printf.eprintf
+           "cont-stats push site=%s copies=%d loops=%d cps_nodes=%d line=%d\n\
+            %!"
+           site count.copies count.loops (cps_node_count after)
+           (cont_stats_line after)
+     | None -> ());
+  result
+
 (** Extend a loop body with the recursive call by sequencing it after
     every completion point: plain terminals as before
     ([replace_terminal_unit]-identical on loop-free bodies), plus
@@ -549,7 +632,9 @@ and append_after_loop_exits term after =
     to TLet wrapping if no completion point exists (e.g., body ends
     with THalt or a paragraph call with no body). *)
 let extend_body_with_recurse body_term recursive_call =
-  match append_after_loop_exits body_term recursive_call with
+  match
+    append_after_loop_exits ~site:"extend-recurse" body_term recursive_call
+  with
   | Some t -> t
   | None -> TLet (fresh_var "body_result", body_term, recursive_call)
 
@@ -644,7 +729,7 @@ let substitute_paragraph_markers bodies term =
                 loop exits inside accumulator scope (a paragraph ending
                 in a loop kept its writes otherwise: the TLet fallback
                 below sequences [rest'] outside the loop's scope). *)
-             (match append_after_loop_exits body' rest' with
+             (match append_after_loop_exits ~site:"para-marker" body' rest' with
               | Some t -> rewrap (marker_locs e) t
               | None ->
                (* DEF-B-01: the paragraph body ends in a term with no
@@ -675,7 +760,7 @@ let substitute_paragraph_markers bodies term =
            point of [e'], threading nested-loop exits (loop-free terms
            behave exactly as before). *)
         if is_ignore_binding x then
-          match append_after_loop_exits e' body' with
+          match append_after_loop_exits ~site:"para-general" e' body' with
           | Some t ->
               changed := true;
               t
@@ -1520,22 +1605,6 @@ let transform_perform_stmt (transform_stmts : transform_stmts_fn)
     whose expansion never finishes. Call graphs with PERFORM cycles
     do not converge; their numbers saturate and are flagged cyclic
     (the main pipeline still rejects them as today). *)
-
-(** CPS node count. [TLocated] is transparent so source maps do not
-    move the budget; every other node counts 1 plus its children. *)
-let rec cps_node_count term =
-  let sum counts = List.fold_left ( + ) 0 counts in
-  match term with
-  | TLocated (_, t) -> cps_node_count t
-  | TValue _ | TVar _ | TError _ -> 1
-  | TLet (_, e, b) -> 1 + cps_node_count e + cps_node_count b
-  | TLetCont (_, _, c, a) -> 1 + cps_node_count c + cps_node_count a
-  | TApp (f, args) -> 1 + cps_node_count f + sum (List.map cps_node_count args)
-  | TContApp (_, args) -> 1 + sum (List.map cps_node_count args)
-  | TPrimApp (_, args, _) -> 1 + sum (List.map cps_node_count args)
-  | TIf (c, t, e) -> 1 + cps_node_count c + cps_node_count t + cps_node_count e
-  | TSelect (e, _) -> 1 + cps_node_count e
-  | THalt t -> 1 + cps_node_count t
 
 (** Count paragraph-marker occurrences in a stage-1 body. Counts in
     every position, matching [substitute_paragraph_markers] which

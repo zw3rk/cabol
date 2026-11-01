@@ -34,6 +34,25 @@ let reset_per_call_state () =
   Cabol_uplc.Uplc_ast.reset_names ();
   Cabol_uplc.Optimize.clear_span_keeper_decls ()
 
+(** Default-off continuation statistics (lane 42 W1): with
+    [CABOL_DEBUG_CONT_STATS=1], each pipeline stage reports one
+    [cont-stats stage ...] line with the term size. Normal builds
+    (flag unset) only pay one environment lookup per call. *)
+let cont_stats_enabled () =
+  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+
+let note_cps_stage name level (prog : Cps_ast.program) =
+  if cont_stats_enabled () then
+    Printf.eprintf "cont-stats stage %s level=%s cps_nodes=%d\n%!" name
+      (Cabol_common.Optimization_level.to_string level)
+      (Transform_perform.cps_node_count prog.body)
+
+let note_uplc_stage name level term =
+  if cont_stats_enabled () then
+    Printf.eprintf "cont-stats stage %s level=%s uplc_nodes=%d\n%!" name
+      (Cabol_common.Optimization_level.to_string level)
+      (Cabol_uplc.Uplc_ast.node_count term)
+
 (* ------------------------------------------------------------------ *)
 (* BE-E010 — TSelect rejection under [No_fields] (ADR-039)             *)
 (* ------------------------------------------------------------------ *)
@@ -417,10 +436,12 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
       else []
     in
     add opt_diags;
+    note_cps_stage "cps-in" optimization input.program;
     let final_prog =
       Phase_timings.with_phase Phase_timings.Cps_optimize (fun () ->
         Optimize.optimize_at_level optimization input.program)
     in
+    note_cps_stage "post-cps-opt" optimization final_prog;
 
     (* 5. CPS well-formedness (always on). *)
     let cps_check =
@@ -458,6 +479,7 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
       match uplc_prog_or_err with
       | Error diags -> outcome_error diags
       | Ok uplc_prog ->
+          note_uplc_stage "post-codegen" optimization uplc_prog.term;
           (* 6b. R4-P0 parameter application — substitute the declared
              leading binders with the sidecar's raw Data values as
              constants, PRE-optimize, so constant folding treats the
@@ -524,6 +546,7 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
                       Cabol_uplc.Optimize.optimize_at_level optimization
                         uplc_prog.term))
             in
+            note_uplc_stage "post-uplc-opt" optimization optimized_term;
             let uplc_prog =
               { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term }
             in

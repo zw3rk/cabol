@@ -21,7 +21,10 @@ val has_terminal_unit : Cps_ast.term -> bool
 val replace_terminal_unit :
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term
 val append_after_loop_exits :
-  Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
+  ?site:string -> Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
+(* First source line in preorder with a real filename, or 0 for fully
+   synthesized terms. Lane-42 statistics attribution. *)
+val cont_stats_line : Cps_ast.term -> int
 val extend_body_with_recurse :
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term
 val perform_marker_prefix : string

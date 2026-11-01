@@ -6879,8 +6879,8 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                      unchanged. *)
                   let body =
                     match
-                      Transform_perform.append_after_loop_exits s_term
-                        rest_term
+                      Transform_perform.append_after_loop_exits
+                        ~site:"stmt-join-cached" s_term rest_term
                     with
                     | Some t -> t
                     | None ->
@@ -6918,8 +6918,8 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                      inside accumulator scope); the TLet fallback is
                      unchanged. *)
                   (match
-                     Transform_perform.append_after_loop_exits s_term
-                       rest_term
+                     Transform_perform.append_after_loop_exits
+                       ~site:"stmt-join" s_term rest_term
                    with
                    | Some t -> t
                    | None ->

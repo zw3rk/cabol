@@ -21,6 +21,19 @@ let disabled_passes () =
 let pass_enabled name = not (List.mem name (disabled_passes ()))
 let gate name pass term = if pass_enabled name then pass term else term
 
+(** Default-off continuation statistics (lane 42 W1): with
+    [CABOL_DEBUG_CONT_STATS=1], the fixpoint loops below report one
+    [cont-stats cps-pass ...] line per round with the CPS node count.
+    Normal builds (flag unset) only pay one environment lookup per
+    round. *)
+let cont_stats_enabled () =
+  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+
+let note_cps_pass tag round term =
+  if cont_stats_enabled () then
+    Printf.eprintf "cont-stats cps-pass %s round=%d nodes=%d\n%!" tag round
+      (Transform_perform.cps_node_count term)
+
 (** Optimization statistics (DEAD-2: the [dead_code_eliminated] field
     is gone — it was written once by [reset_stats] and never updated
     or read anywhere in [src/] or [test/]). *)
@@ -553,13 +566,17 @@ let optimize_all_passes term =
   |> optimize_array_accesses (* Array access optimization *)
 
 (** Run multiple optimization passes until fixed point *)
-let rec optimize_fixpoint term =
-  let term' = optimize_all_passes term in
-  if semantic_equal term term' then term' else optimize_fixpoint term'
+let optimize_fixpoint ?(tag = "fixpoint") term =
+  let rec go round term =
+    note_cps_pass tag round term;
+    let term' = optimize_all_passes term in
+    if semantic_equal term term' then term' else go (round + 1) term'
+  in
+  go 0 term
 
 let optimize_program_fixpoint prog =
   reset_stats ();
-  let optimized = { prog with body = optimize_fixpoint prog.body } in
+  let optimized = { prog with body = optimize_fixpoint ~tag:"o2" prog.body } in
   if stats.substitutions > 0 || stats.constants_folded > 0 || 
      stats.field_accesses_optimized > 0 || stats.array_accesses_optimized > 0 then
     Printf.eprintf "CPS optimizations: %d substitutions, %d constants folded, %d field accesses, %d array accesses\n"
@@ -1305,12 +1322,13 @@ and inline_cont k params cont_body term =
   | (TValue _ | TVar _ | TError _) as t -> t
 
 (** Run shrinking reductions to fixpoint *)
-let shrink_fixpoint term =
-  let rec go term =
+let shrink_fixpoint ?(tag = "shrink") term =
+  let rec go round term =
+    note_cps_pass tag round term;
     let term' = shrink_term term in
-    if semantic_equal term term' then term' else go term'
+    if semantic_equal term term' then term' else go (round + 1) term'
   in
-  go term
+  go 0 term
 
 (** Serializes whole-level optimization (RESOURCE-1). [stats] is one
     process-global record and every level resets it before its passes
@@ -1358,9 +1376,9 @@ let optimize_at_level level prog =
       reset_stats ();
       let body =
         prog.body
-        |> optimize_fixpoint    (* O2 passes first *)
+        |> optimize_fixpoint ~tag:"o3-pre"    (* O2 passes first *)
         |> gate "notelim" eliminate_not (* Eliminate NOT patterns before shrinking *)
         |> gate "shrink" shrink_fixpoint (* Then CPS shrinking reductions *)
-        |> optimize_fixpoint    (* Re-run O2 to clean up after shrinking *)
+        |> optimize_fixpoint ~tag:"o3-post"    (* Re-run O2 to clean up after shrinking *)
       in
       { prog with body })
