@@ -1349,11 +1349,14 @@ let test_f10_nested_if _ =
   check_parses_and_evaluates ~label:"f10-nested-default-O3" default_o3
 
 (* Pre-existing pasted-form defects the reviewer found and this change
-   leaves (recorded, not fixed): EXIT PERFORM as a loop-body tail
-   keeps writes in forced mode while the pasted form loses them;
+   left (recorded, not fixed here): EXIT PERFORM as a loop-body tail
+   kept writes in forced mode while the pasted form lost them;
    non-terminal paragraphs lose writes in the pasted form. Forced-mode
    behavior here matches the round-1 table and must not change
-   silently. *)
+   silently. Lane 40 (loop write threading for every program) repairs
+   the EXIT PERFORM case in the pasted form: WS-X is 4 when the loop
+   exits (1 before the loop, +1 per iteration, exit at 4), so the
+   default mode now accepts 4 like the forced mode. *)
 let left_exit_source =
   probe_source
     ("PERFORM CHANGE.\nPERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 10\nPERFORM CHANGE\nIF WS-X >= 4\nEXIT PERFORM\nEND-IF\nEND-PERFORM.\n"
@@ -1362,7 +1365,7 @@ let left_exit_source =
 
 let test_left_exit_perform _ =
   run_modes ~label:"left-exit" ~source:left_exit_source
-    ~default_checks:[ (4, false); (5, false) ]
+    ~default_checks:[ (4, true); (5, false) ]
     ~forced_checks:[ (4, true); (5, false) ]
 
 let left_tail_loop_source =
