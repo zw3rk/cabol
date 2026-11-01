@@ -221,14 +221,16 @@ val check_cbl77_program :
     (flow-insensitive). Returns storage key to proven
     representation proofs plus X2 built-in dropped names (uppercase)
     plus every targeted storage key (lane 34 round 8: written keys
-    for the WS-USAGE-DATA gate). Pure: reads declarations from
+    for the WS-USAGE-DATA gate) plus the lane-34 round-9 void
+    spellings and written-DATA join. Pure: reads declarations from
     [context], writes nothing. *)
 val collect_lane37_storage_kinds :
   Transform_context.context ->
   Cabol_common.Ast.paragraph Cabol_common.Ast.node list ->
   Cabol_common.Ast.sentence list list ->
   (string * [ `Int | `Bytes | `Bool | `List ] list) list * string list
-  * string list
+  * string list * string list
+  * (string * [ `Int | `Bytes | `Data | `Unknown ]) list
 
 val find_pic :
   Transform_context.context ->

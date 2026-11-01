@@ -479,9 +479,10 @@ type context = {
       procedure write, from the same write walk the lane-37 fixpoint
       consumes ([Transform_expr.collect_lane37_storage_kinds] third
       return). A scalar WS USAGE DATA item whose key is listed holds
-      a written value, so the lane-34 Data fact does not apply (the
-      write analysis, which never proves usage-DATA storage,
-      answers); an unlisted item holds its initial Data term. *)
+      a written value, so the lane-34 N1 join
+      ([lane34_data_kinds], same walk's fifth return) answers; an
+      unlisted item holds its native empty-bytestring initial value
+      (round 9, N2: Bytes, no longer the Data term). *)
 }
 
 (** Empty context for initialization *)

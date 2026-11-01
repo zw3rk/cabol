@@ -9400,7 +9400,11 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      this (unknown = base behavior). Target-independent
      representation fact; each refusal site keeps its own Cardano
      gating, so Midnight is unchanged. *)
-  let lane37_kinds, lane38_builtin_dropped, lane37_written_keys =
+  let ( lane37_kinds,
+        lane38_builtin_dropped,
+        lane37_written_keys,
+        lane34_void_spellings,
+        lane34_data_kinds ) =
     Transform_expr.collect_lane37_storage_kinds ctx
       prog.procedure.node.paragraphs
       (List.map
@@ -9409,7 +9413,14 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
          prog.procedure.node.entry_points)
   in
   let ctx =
-    { ctx with lane37_kinds; lane38_builtin_dropped; lane37_written_keys }
+    {
+      ctx with
+      lane37_kinds;
+      lane38_builtin_dropped;
+      lane37_written_keys;
+      lane34_void_spellings;
+      lane34_data_kinds;
+    }
   in
   (* Lane 37 round 8 (controller decision 2a): pre-pass observation
      point for the debug hook — stderr only, never the term. *)
