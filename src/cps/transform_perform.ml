@@ -852,9 +852,36 @@ let rec outer_cont_refs bound t =
   | TValue _ | TVar _ | TError _ -> VarSet.empty
 
 (** Minimum subtree size (CPS nodes) for a hash-cons share
-    candidate (lane 42 W4). Smaller repeats can never clear the
-    profit gate; the floor only saves recount work. *)
-let min_share_nodes = 6
+    candidate (lane 42 W4). Below ~24 nodes the O3 fixpoint beta and
+    the CPS optimizer inline the shared lambda back at most use
+    sites (CU-163: a 12-use 9-node group reaches codegen with 4
+    uses; CU-228: one 20-node share nets +9 UPLC bytes): sharing
+    smaller groups churns through the optimizers with ~zero or
+    negative effect while adding nesting depth. *)
+let min_share_nodes = 24
+
+(** Maximum CPS nesting depth of a term (lane 42 W4): every
+    constructor adds one level, locations are transparent. The
+    sweep budgets shares against this (see [sweep_shared_continuations]). *)
+let rec cps_max_depth t =
+  match t with
+  | TLocated (_, t) -> cps_max_depth t
+  | TValue _ | TVar _ | TError _ -> 0
+  | TLet (_, e, b) -> 1 + max (cps_max_depth e) (cps_max_depth b)
+  | TLetCont (_, _, c, a) -> 1 + max (cps_max_depth c) (cps_max_depth a)
+  | TApp (f, args) ->
+      1
+      + max
+          (cps_max_depth f)
+          (List.fold_left (fun m a -> max m (cps_max_depth a)) 0 args)
+  | TContApp (_, args) ->
+      1 + List.fold_left (fun m a -> max m (cps_max_depth a)) 0 args
+  | TPrimApp (_, args, _) ->
+      1 + List.fold_left (fun m a -> max m (cps_max_depth a)) 0 args
+  | TIf (c, th, el) ->
+      1 + max (cps_max_depth c) (max (cps_max_depth th) (cps_max_depth el))
+  | TSelect (e, _) -> 1 + cps_max_depth e
+  | THalt t -> 1 + cps_max_depth t
 
 (** Replace every alpha-equivalent occurrence of [pat] with [by]
     (lane 42 W4): hash-cons groups are alpha-insensitive (bound names
@@ -924,18 +951,35 @@ let share_after_at_top body after occ =
       | TLocated (loc, _) -> TLocated (loc, shared)
       | _ -> shared)
 
-(** End-of-transform sweep (lane 42 W4): share profitable repeated
-    subterms of the final lowered tree. Groups come from
+(** Continuation-sharing sweep (lane 42 W4): share profitable
+    repeated subterms of the lowered tree. Runs at the CPS optimizer
+    entry ([Optimize.optimize_at_level]), once all threading,
+    substitution, functions and chunks are complete. Groups come from
     [scan_subtrees] (alpha-insensitive hash-cons: exact or
-    alpha-equivalent repeats group together regardless of any
-    rewriting between push time and here). Largest first so an outer
-    share absorbs inner copies into its single body (inner groups
-    then fail the recount and are skipped). The table is rebuilt
-    after every share, so occurrence counts are always current; each
-    share strictly decreases CPS nodes, so the loop terminates. *)
-let sweep_shared_continuations body =
+    alpha-equivalent repeats group together). Largest first so an
+    outer share absorbs inner copies into its single body. The table
+    is rebuilt after every share, so occurrence counts are always
+    current; each share strictly decreases CPS nodes, so the loop
+    terminates.
+
+    [depth_cap] bounds the resulting CPS nesting depth (sub-O3
+    levels only: without the O3 float, top-hoisted shares add ~2
+    UPLC text levels each, and pluc refuses terms nested past 1024
+    — CU-059 sits at 956 under L41, so even a handful of shares
+    breaks its -O 1 flat encoding). Each share adds exactly one
+    nesting level, so at most [depth_cap - depth_before] shares run
+    (zero when the base tree is already at the cap: the program
+    keeps lane-41 bytes, which flat-encode). [None] shares fully
+    (O3: the optimizer compresses depth far below the limit). *)
+let sweep_shared_continuations ?(depth_cap : int option = None) body =
   let shared_count = ref 0 in
   let scanned = ref 0 in
+  let budget =
+    match depth_cap with
+    | None -> max_int
+    | Some cap -> max 0 (cap - cps_max_depth body)
+  in
+  let remaining = ref budget in
   let rec loop body =
     let table = Hashtbl.create 1024 in
     ignore (scan_subtrees table body);
@@ -972,7 +1016,8 @@ let sweep_shared_continuations body =
                       share_after_at_top body g.sample1 occ
                     in
                     let delta = cps_node_count body' - before in
-                    if delta < 0 then begin
+                    if delta < 0 && !remaining > 0 then begin
+                      decr remaining;
                       incr shared_count;
                       (if cont_stats_enabled () then
                          Printf.eprintf
@@ -988,18 +1033,19 @@ let sweep_shared_continuations body =
         incr scanned;
         try_groups by_size_desc)
   in
+  let depth_before = if cont_stats_enabled () then cps_max_depth body else 0 in
   let result = loop body in
   (if cont_stats_enabled () then
-     Printf.eprintf "cont-stats sweep scans=%d shared=%d\n%!" !scanned
-       !shared_count);
+     Printf.eprintf "cont-stats sweep scans=%d shared=%d depth_before=%d depth_after=%d\n%!"
+       !scanned !shared_count depth_before (cps_max_depth result));
   result
 
 (** Top-level entry: identical tree to the tracked traversal, plus
     one default-off statistics line per spliced continuation (lane
     42 W1). The [site] label names the push shape for the W2 table:
     [extend-recurse], [para-marker], [para-general], [stmt-join],
-    [stmt-join-cached]. The end-of-transform hash-cons sweep in
-    Transform.transform_program_unlocked binds profitable repeated
+    [stmt-join-cached]. The hash-cons sweep at the CPS optimizer
+    entry ([Optimize.optimize_at_level]) binds profitable repeated
     subterms of the final tree once as a shared continuation. *)
 let append_after_loop_exits ?(site = "stmt-join") term after =
   let count = { copies = 0; loops = 0 } in

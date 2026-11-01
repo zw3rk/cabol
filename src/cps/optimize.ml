@@ -1352,6 +1352,30 @@ let with_optimize_lock f =
   Mutex.lock optimize_mutex;
   Fun.protect ~finally:(fun () -> Mutex.unlock optimize_mutex) f
 
+(** Lane-42 continuation-sharing depth cap (sub-O3 levels only):
+    without the O3 float, top-hoisted shares add ~2 UPLC text levels
+    each, and pluc refuses terms nested past 1024 (CU-059 sits at 956
+    under L41). Cap CPS depth at 940/2.2 = 427, where 940 is the
+    UPLC-text safety line and 2.2 conservatively bounds the observed
+    O1/O2 codegen depth expansion (max 2.13 on corpus). Programs
+    already at the cap keep lane-41 bytes, which flat-encode. *)
+let sweep_depth_cap = 427
+
+(** Lane-42 continuation sharing (runs first, at the optimizer
+    entry, once all threading/substitution/functions/chunks are
+    complete): O3 shares fully (the optimizer compresses depth far
+    below the pluc limit); O1/O2 share within [sweep_depth_cap];
+    O0 (no CPS optimizations) does not share. *)
+let sweep_at_level level body =
+  match level with
+  | Cabol_common.Optimization_level.O0 -> body
+  | Cabol_common.Optimization_level.O1 | Cabol_common.Optimization_level.O2
+    ->
+      Transform_perform.sweep_shared_continuations
+        ~depth_cap:(Some sweep_depth_cap) body
+  | Cabol_common.Optimization_level.O3 ->
+      Transform_perform.sweep_shared_continuations body
+
 (** Apply optimizations based on level *)
 let optimize_at_level level prog =
   with_optimize_lock (fun () ->
@@ -1359,11 +1383,16 @@ let optimize_at_level level prog =
   | Cabol_common.Optimization_level.O0 -> prog  (* No CPS optimizations *)
   | Cabol_common.Optimization_level.O1 ->
       reset_stats ();
-      let optimized = { prog with body = optimize_term prog.body } in
+      let optimized =
+        { prog with body = optimize_term (sweep_at_level level prog.body) }
+      in
       if stats.substitutions > 0 then
         Printf.eprintf "CPS optimizations: %d substitutions\n" stats.substitutions;
       optimized
-  | Cabol_common.Optimization_level.O2 -> optimize_program_fixpoint prog  (* All optimizations with fixpoint *)
+  | Cabol_common.Optimization_level.O2 ->
+      optimize_program_fixpoint
+        { prog with body = sweep_at_level level prog.body }
+      (* All optimizations with fixpoint *)
   | Cabol_common.Optimization_level.O3 ->
       (* O3: All O2 passes + NOT elimination + shrinking reductions *)
       (* Ruling 25 (C16): successful O3 compiles are silent; the O3
@@ -1375,7 +1404,7 @@ let optimize_at_level level prog =
          so the silence contract covers O3 only.) *)
       reset_stats ();
       let body =
-        prog.body
+        sweep_at_level level prog.body
         |> optimize_fixpoint ~tag:"o3-pre"    (* O2 passes first *)
         |> gate "notelim" eliminate_not (* Eliminate NOT patterns before shrinking *)
         |> gate "shrink" shrink_fixpoint (* Then CPS shrinking reductions *)

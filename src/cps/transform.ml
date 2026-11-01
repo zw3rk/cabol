@@ -9894,10 +9894,12 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
        one argument the V3 ledger applies. [Apply_params.apply_leading]
        removes exactly this leading prefix. *)
     params = List.map fst ctx.script_params @ ["ctx"];
-    (* Lane 42 W4: share profitable repeated subterms (loop-exit
-       continuations duplicated per exit) at program top, once all
-       threading, substitution, functions and chunks are complete. *)
-    body = Transform_perform.sweep_shared_continuations v3_body;
+    (* Lane 42 W4: continuation sharing lives in the level-aware CPS
+       optimizer ([Optimize.optimize_at_level] entry), not here: the
+       depth budget that keeps sub-O3 artifacts flat-encodable
+       depends on the optimization level, which the transform does
+       not know. This tree is lane-41-identical. *)
+    body = v3_body;
     var_encodings;
   }
 

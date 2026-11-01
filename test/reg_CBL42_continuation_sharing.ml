@@ -13,11 +13,11 @@
 
     Cells: four lane-41 controller shapes (the [c42_gm_loop] cell is
     the at-push-time regression canary: the rejected W4 design
-    yielded 2 here instead of 1), four multi-use-continuation
+    yielded 2 here instead of 1), five multi-use-continuation
     probes (paragraph performed twice, sequential loops, multi-exit
-    loop, nested loops with a shared tail), and one mechanism cell
-    asserting the sweep fires (a shared group) on a multi-use
-    probe. *)
+    loop, nested loops with a shared tail, fat multi-exit tail), and
+    one mechanism cell asserting the sweep fires (a shared group) on
+    the fat-tail probe. *)
 
 open OUnit2
 
@@ -61,6 +61,7 @@ let int12 = "(program 1.1.0 (con integer 12))"
 let int13 = "(program 1.1.0 (con integer 13))"
 let int24 = "(program 1.1.0 (con integer 24))"
 let int32 = "(program 1.1.0 (con integer 32))"
+let int38 = "(program 1.1.0 (con integer 38))"
 let int103 = "(program 1.1.0 (con integer 103))"
 
 let prog ~id source =
@@ -314,6 +315,25 @@ let c42_nested_shared =
        GOBACK RETURNING N.
 |})
 
+(** Fat-tail multi-exit probe for the mechanism cell: two EXIT
+    PERFORMs plus the UNTIL exit share one ~50-node tail, which the
+    sweep binds once. *)
+let c42_fat_tail =
+  prog ~id:"C42-FATTAIL"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 10 IF I = 3 EXIT PERFORM ELSE IF I = 7 EXIT PERFORM ELSE ADD 1 TO N END-IF END-IF END-PERFORM.
+       ADD 1 TO N.
+       ADD 2 TO N.
+       ADD 3 TO N.
+       ADD 4 TO N.
+       ADD 5 TO N.
+       ADD 6 TO N.
+       ADD 7 TO N.
+       ADD 8 TO N.
+       GOBACK RETURNING N.
+|})
+
 (** Value cell: HEAD evaluates to [head] (prefix) and its outcome
     is identical to L41's at both levels — full first-line equality,
     so any sharing perturbation (moved read/write, dropped exit,
@@ -346,7 +366,7 @@ let check_equal name ~source ~datum ~head _ =
     levels
 
 (** Mechanism cell: the sweep shares a repeated continuation on the
-    twice-performed-paragraph probe (compile-only, default level,
+    fat-tail multi-exit probe (compile-only, default level,
     default-off stats flag in the child process only). *)
 let check_sweep_fires _ =
   let head_exe = require_head () in
@@ -357,7 +377,7 @@ let check_sweep_fires _ =
       let oc = open_out_bin path in
       Fun.protect
         ~finally:(fun () -> close_out_noerr oc)
-        (fun () -> output_string oc c42_twice_performed);
+        (fun () -> output_string oc c42_fat_tail);
       let rc, out, _ =
         compile_path ~env_prefix:"CABOL_DEBUG_CONT_STATS=1 " head_exe path
           `Default
@@ -395,6 +415,8 @@ let suite =
          "c42_nested_shared"
          >:: check_equal "c42_nested_shared" ~source:c42_nested_shared
               ~datum:d0 ~head:int24;
+         "c42_fat_tail" >:: check_equal "c42_fat_tail" ~source:c42_fat_tail
+           ~datum:d0 ~head:int38;
          "c42_sweep_fires" >:: check_sweep_fires;
        ]
 
