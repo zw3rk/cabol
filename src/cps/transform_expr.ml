@@ -1737,37 +1737,59 @@ let ws_descs_named ctx name =
   in
   List.rev (scan ctx.working_storage_entries [])
 
-(** The bind conversion class of one declaration, mirroring the
-    bind-side rule ([bind_map_decl] then picture, exactly as
-    [transform_evaluate_matching]'s [unwrap_for_bind] and
-    [lane37_match_bind_proof]): a MAP-OF (or otherwise map-declared)
-    name binds raw Data; otherwise the declaration's own picture
-    decides — alphanumeric to bytes, numeric to integer, picture-less
-    to raw Data. *)
-type match_bind_class = Bind_raw | Bind_bytes | Bind_int
+(** The full declaration identity a MATCHING arm bind depends on
+    (lane 40 r4, review B3, user decision "Refuse ambiguous names"):
+    everything the lowering and the checks read through the
+    first-match declaration. The bind conversion reads MAP-OF
+    presence ([bind_map_decl]) and the picture string
+    ([transform_evaluate_matching]'s [unwrap_for_bind],
+    [lane37_match_bind_proof] — a '9' picture also carries the sign
+    the CBL-69 STRING check reads, so S9(3) vs 9(3) differ here);
+    other checks consult usage, OCCURS (static and DYNAMIC), the
+    MAP-OF key/value types, REDEFINES-ness, and the subordinate 88
+    conditions (the WS-first [condition_values] merge reads the
+    first declaration's 88s for same-named items). Level number,
+    parentage and VALUE are deliberately excluded: the bind takes
+    its value from the datum, so lane 39's A2 identical-declaration
+    duplicates (`05 X PIC 9` and `01 X PIC 9`) keep first-match
+    byte-identically. A class difference in the old three-way rule
+    implies a key difference here, so the new refusals are a
+    superset of the old. *)
+let match_bind_key_of_desc d =
+  let upcase = String.uppercase_ascii in
+  let conds =
+    List.filter_map
+      (fun sub ->
+        match sub.node with
+        | ConditionName cn -> Some (upcase cn.cn_name, cn.cn_value)
+        | DataDescription _ -> None)
+      d.subordinates
+  in
+  ( d.picture,
+    d.usage,
+    (match d.occurs with
+    | None -> None
+    | Some (n, idx) -> Some (n, Option.map upcase idx)),
+    d.occurs_dynamic,
+    d.map_of,
+    Option.map upcase d.redefines,
+    conds )
 
-let match_bind_class_of_desc d =
-  if d.map_of <> None then Bind_raw
-  else (
-    match d.picture with
-    | Some pic when String.contains pic 'X' || String.contains pic 'A' ->
-        Bind_bytes
-    | Some pic when String.contains pic '9' -> Bind_int
-    | _ -> Bind_raw)
-
-(** S4 (lane 40 r3, review N2, user decision "Refuse ambiguous
+(** S4 (lane 40 r4, review B3, user decision "Refuse ambiguous
     names"): refuse a MATCHING arm bind whose name denotes more than
-    one DATA DIVISION declaration with CONFLICTING bind conversions
-    (e.g. G.M PIC 9(3) vs H.M MAP-OF) — an ambiguous bare reference —
-    with CBL-77 at the binder's span ([loc]), before the write check
-    and every first-match use of the bind (bind conversion and both
-    pattern-bound read classifications, at -O 1 and default alike).
-    Same-conversion duplicates on every declaration stay what lane 39
-    decided they are (A2): a pattern shadow — scoping, not ambiguity —
-    and keep first-match; LINKAGE binders never reach here (LINKAGE
-    resolves before WS, so the existing seam refuses them
-    byte-identically). A LINKAGE homonym alongside a WS resolve is
-    itself a conflict. No-op off the Cardano target. *)
+    one DATA DIVISION declaration unless every same-named
+    declaration is identical for [match_bind_key_of_desc] above
+    (e.g. G.M PIC 9(3) vs H.M PIC 9(2), or S9(3) vs 9(3)) — an
+    ambiguous bare reference — with CBL-77 at the binder's span
+    ([loc]), before the write check and every first-match use of
+    the bind (bind conversion and both pattern-bound read
+    classifications, at -O 1 and default alike). Identical
+    declarations keep what lane 39 decided they are (A2): a pattern
+    shadow — scoping, not ambiguity — and keep first-match;
+    LINKAGE binders never reach here (LINKAGE resolves before WS,
+    so the existing seam refuses them byte-identically). A LINKAGE
+    homonym alongside a WS resolve is itself a conflict. No-op off
+    the Cardano target. *)
 let check_cbl77_match_bind ctx ~loc name =
   if ctx.cbl57_active then
     let decls = cbl77_data_named ctx.cbl77_decls name in
@@ -1777,7 +1799,7 @@ let check_cbl77_match_bind ctx ~loc name =
         when pattern_reads_scalar_shadow ctx name ->
           let distinct =
             List.sort_uniq compare
-              (List.map match_bind_class_of_desc
+              (List.map match_bind_key_of_desc
                  (ws_descs_named ctx name))
           in
           let has_linkage =
