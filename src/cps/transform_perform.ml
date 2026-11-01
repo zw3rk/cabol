@@ -397,18 +397,20 @@ let rec contains_marker t =
 (** TLet-bound names anywhere in a term (N3: a performed paragraph's
     own tail already spliced into the loop's exits binds its writes —
     e.g. [M] in [MOVE N TO M] — inside the fix spine, not as lambda
-    parameters). Freshly-minted loop-local temps can never collide
-    with a separately-generated continuation's free variables, and
-    loop-body writes are already kernel lambda parameters, so only a
-    genuine exit-rest (paragraph-tail) write can newly match. *)
+    parameters). Only [TLet] bindings count: [TLetCont] parameters are
+    never added — user-named continuation parameters are iteration
+    binders (MAP key/value, MATCHING, SEARCH), and pushing a
+    continuation that reads such a name would rebind its meaning to
+    the in-flight entry (the round-1 exclusion); freshly-minted
+    continuation parameters can never collide with a
+    separately-generated continuation's free variables anyway.
+    Lambda binders stay covered by [lambda_params]. Loop-body writes
+    are already kernel lambda parameters, so only a genuine
+    exit-rest (paragraph-tail) [TLet] write can newly match. *)
 let rec tlet_bound t acc =
   match strip_located_term t with
   | TLet (x, e, b) -> tlet_bound b (tlet_bound e (VarSet.add x acc))
-  | TLetCont (_, ps, c, a) ->
-      let acc = List.fold_left (fun s p -> VarSet.add p s) acc ps in
-      tlet_bound a (tlet_bound c acc)
-  | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) ->
-      tlet_bound inner (VarSet.add v acc)
+  | TLetCont (_, _, c, a) -> tlet_bound a (tlet_bound c acc)
   | TApp (f, args) ->
       List.fold_left
         (fun s t -> tlet_bound t s)
