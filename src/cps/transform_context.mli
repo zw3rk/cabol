@@ -186,6 +186,11 @@ type context = {
   lane34_void_spellings : string list;
       (** Lane 34 round 9: exact-spelled names with a non-binder
           procedure write. See the [.ml] comment. *)
+  lane34_rebound_spellings : string list;
+      (** Lane 34 round 10 (U1): exact-spelled names re-bound by a
+          binder form inside an enclosing same-name binding, plus
+          SELECT names bound by a binder form anywhere. See the [.ml]
+          comment. *)
   lane34_data_kinds
     : (string * [ `Int | `Bytes | `Data | `Unknown ]) list;
       (** Lane 34 round 9: written scalar WS USAGE DATA storage key to

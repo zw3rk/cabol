@@ -9404,6 +9404,7 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
         lane38_builtin_dropped,
         lane37_written_keys,
         lane34_void_spellings,
+        lane34_rebound_spellings,
         lane34_data_kinds ) =
     Transform_expr.collect_lane37_storage_kinds ctx
       prog.procedure.node.paragraphs
@@ -9419,6 +9420,7 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       lane38_builtin_dropped;
       lane37_written_keys;
       lane34_void_spellings;
+      lane34_rebound_spellings;
       lane34_data_kinds;
     }
   in

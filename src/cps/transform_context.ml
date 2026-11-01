@@ -427,6 +427,20 @@ type context = {
       lane-37 fixpoint consumes. A binder/SELECT fact for a listed
       name has ended: the lowering reads the write's binding, not the
       original. Case-sensitive, like the lowering's own assoc. *)
+  lane34_rebound_spellings : string list;
+  (** Lane 34 round 10 (U1): exact-spelled names re-bound by a binder
+      form inside an enclosing binding of the same name (a SEARCH
+      VARYING index, an EVALUATE MATCHING arm bind, a nested PERFORM
+      VARYING ... IN key/value install or a PERFORM VARYING counter
+      inside the binder's scope), plus SELECT names bound by any of
+      those forms anywhere (a SELECT's scope is the whole program) —
+      from a dedicated scope walk over the same statements the
+      lane-37 fixpoint walk consumes. A binder/SELECT fact for a
+      listed name is Unknown at every read in that scope: the
+      lowering may read the inner binding, not the original.
+      Case-sensitive, like the lowering's own assoc (binder matching
+      is exact); the SELECT leg matches the authored SELECT spelling
+      case-insensitively, like SELECT resolution itself. *)
   lane34_data_kinds
     : (string * [ `Int | `Bytes | `Data | `Unknown ]) list;
   (** Lane 34 round 9: written scalar WS USAGE DATA storage key to its
@@ -531,6 +545,7 @@ let empty_context =
     iteration_binders = [];
     lane34_binder_stack = [];
     lane34_void_spellings = [];
+    lane34_rebound_spellings = [];
     lane34_data_kinds = [];
     string_digits_use = ref None;
     lane37_kinds = [];

@@ -5357,6 +5357,126 @@ and lane37_writes_of_opt_list ctx (scope : lane37_scope) = function
   | Some bodies -> lane37_writes_of_stmts ctx scope bodies
   | None -> []
 
+(** Lane 34 round 10 (U1): every bind a binder form installs, with the
+    enclosing pre-pass scope at the bind — a [(scope, spelling)] pair
+    per SEARCH VARYING index (gated on unrolled positions exactly like
+    the write walk: with no position the lowering emits no index TLet),
+    per EVALUATE MATCHING arm bind (["_" ] binds nothing), per nested
+    PERFORM VARYING ... IN key/value install and per PERFORM VARYING
+    counter. Ordinary writes (MOVE, SET, COMPUTE, CALL RETURNING, ...)
+    are not binds: they already void through [lane34_void_spellings].
+    Scope pushes mirror [lane37_writes_of_stmt] arm for arm, so a bind
+    recorded with an enclosing same-name entry is a re-bind inside
+    that binder's scope; each paragraph (and entry point) starts at
+    [[]] — a performed paragraph lowers as its own function, so its
+    binds never re-bind another paragraph's binder. The proof carried
+    by [ScopeMatch] is unused here (only names are compared), hence
+    [None]. *)
+let rec lane34_rebinds_of_stmt ctx (scope : lane37_scope) st =
+  match st.node with
+  | SearchStmt (SearchBasic { table_name; varying; at_end; when_clauses; _ })
+    ->
+      let when_scope, at_end_scope, positions =
+        lane37_search_scopes ctx scope table_name varying
+      in
+      let index_var =
+        match varying with Some v -> v | None -> table_name ^ "_IDX"
+      in
+      (if positions then [ (scope, index_var) ] else [])
+      @ lane34_rebinds_of_stmts ctx at_end_scope at_end
+      @ (if positions then
+           List.concat_map
+             (fun (_, body) -> lane34_rebinds_of_stmts ctx when_scope body)
+             when_clauses
+         else [])
+  | SearchStmt
+      (SearchAll { table_name; at_end; when_clause = (_, body); _ }) ->
+      let when_scope, at_end_scope, positions =
+        lane37_search_scopes ctx scope table_name None
+      in
+      let index_var = table_name ^ "_IDX" in
+      (if positions then [ (scope, index_var) ] else [])
+      @ lane34_rebinds_of_stmts ctx at_end_scope at_end
+      @ (if positions then lane34_rebinds_of_stmts ctx when_scope body
+         else [])
+  | PerformStmt (PerformVarying { varying; from; by; body; _ }) ->
+      (scope, varying)
+      :: lane34_rebinds_of_stmts ctx
+           (ScopeCounter (varying, from.node, by.node) :: scope)
+           body
+  | PerformStmt (PerformUntil { body; _ }) ->
+      lane34_rebinds_of_stmts ctx scope body
+  | PerformStmt (PerformVaryingMap { key_var; value_var; body; _ }) ->
+      (scope, key_var) :: (scope, value_var)
+      :: lane34_rebinds_of_stmts ctx
+           (ScopeMap (key_var, value_var) :: scope)
+           body
+  | PerformStmt (PerformParagraph _ | PerformThru _) -> []
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      lane34_rebinds_of_stmts ctx scope then_stmts
+      @ (match else_stmts with
+        | Some bodies -> lane34_rebinds_of_stmts ctx scope bodies
+        | None -> [])
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.concat_map
+        (fun (_, body) -> lane34_rebinds_of_stmts ctx scope body)
+        when_clauses
+      @ (match when_other with
+        | Some bodies -> lane34_rebinds_of_stmts ctx scope bodies
+        | None -> [])
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.concat_map
+        (fun arm ->
+          List.filter_map
+            (fun b ->
+              if String.equal b "_" then None else Some (scope, b))
+            arm.arm_binds
+          @ lane34_rebinds_of_stmts ctx
+              (List.fold_left
+                 (fun sc b ->
+                   if String.equal b "_" then sc
+                   else ScopeMatch (b, None) :: sc)
+                 scope arm.arm_binds)
+              arm.arm_stmts)
+        arms
+      @ (match when_other with
+        | Some bodies -> lane34_rebinds_of_stmts ctx scope bodies
+        | None -> [])
+  | AddStmt { on_size_error; not_on_size_error; _ }
+  | SubtractStmt { on_size_error; not_on_size_error; _ } ->
+      lane34_rebinds_of_opt_list ctx scope on_size_error
+      @ lane34_rebinds_of_opt_list ctx scope not_on_size_error
+  | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+      lane34_rebinds_of_opt_list ctx scope on_size_error
+      @ lane34_rebinds_of_opt_list ctx scope not_on_size_error
+  | MoveStmt _ | MoveDisclosureStmt _ | MoveCorresponding _ | InspectStmt _
+  | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
+  | RejectTransactionStmt _ | GobackStmt _ | AcceptStmt | DisplayStmt _
+  | StringStmt _ | UnstringStmt _ | SetStmt _ | CallStmt _
+  | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
+      []
+
+and lane34_rebinds_of_stmts ctx (scope : lane37_scope) stmts =
+  List.concat_map (lane34_rebinds_of_stmt ctx scope) stmts
+
+and lane34_rebinds_of_opt_list ctx (scope : lane37_scope) = function
+  | Some bodies -> lane34_rebinds_of_stmts ctx scope bodies
+  | None -> []
+
+(** Lane 34 round 10 (U1): true iff the binder scope [scope] already
+    binds [name] — a same-spelled SEARCH index, MAP key/value, PERFORM
+    VARYING counter or MATCHING arm bind entry encloses the re-bind
+    site. Case-sensitive: the lowering's override assoc (and the void
+    rule) match exactly. *)
+let lane34_scope_binds_name scope name =
+  List.exists
+    (function
+      | ScopeSearch v -> String.equal v name
+      | ScopeMap (k, vv) -> String.equal k name || String.equal vv name
+      | ScopeCounter (v, _, _) -> String.equal v name
+      | ScopeMatch (b, _) -> String.equal b name)
+    scope
+
 (** All WS scalar descriptions merged by storage key (every
     nesting level; LINKAGE lives outside this table — LINKAGE
     leaves never prove through writes). *)
@@ -6099,7 +6219,43 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
   let lane34_data =
     lane34_data_kinds_of_writes ctx by_key kinds writes written
   in
-  (kinds, dropped, written, lane34_void, lane34_data)
+  (* Lane 34 round 10 (U1): the re-bound spellings — every binder-form
+     bind whose enclosing scope already binds the same name (a SEARCH
+     VARYING index, a MATCHING arm bind, a nested PERFORM VARYING ...
+     IN key/value install or a PERFORM VARYING counter inside the
+     binder's scope), plus the authored spelling of every SELECT name
+     a binder form binds anywhere (a SELECT's scope is the whole
+     program). Each paragraph and entry point walks from [[]], so a
+     performed paragraph's binds never re-bind another paragraph's
+     binder — they lower as separate functions. *)
+  let lane34_rebound =
+    let rebinds =
+      List.concat_map
+        (fun (p : paragraph node) ->
+          lane34_rebinds_of_stmts ctx [] (List.concat p.node.sentences))
+        paragraphs
+      @ List.concat_map
+          (fun sentences ->
+            lane34_rebinds_of_stmts ctx [] (List.concat sentences))
+          entry_sentence_lists
+    in
+    let select_names =
+      ctx.select_utxo_names @ ctx.select_script_names
+      @ ctx.reference_input_names
+    in
+    List.sort_uniq String.compare
+      (List.filter_map
+         (fun (scope, spelling) ->
+           if lane34_scope_binds_name scope spelling then Some spelling
+           else
+             (* SELECT resolution is case-insensitive ([select_binding]
+                via [same_ident]); answer the authored SELECT
+                spelling so the fact check — which reads the operand
+                spelling — matches it. *)
+             List.find_opt (same_ident spelling) select_names)
+         rebinds)
+  in
+  (kinds, dropped, written, lane34_void, lane34_rebound, lane34_data)
 
 (** Lane 37 round 7 (controller decision 1 + addendum B), round 9
     (controller decision 2): ONE entry point to the run-time
@@ -6584,13 +6740,15 @@ type operand_read_site = [ `Compare | `Arith | `Other ]
       [bind_selected_address] wraps with PConstrData,
       reference-input lookups bind the inline datum) -> Data — but
       only while the lowering reads the original binding: any
-      procedure write to the name ends the fact ([None], the write's
-      own TLet shadows the SELECT wrapper). UTXO-REFERENCE SELECTs
-      ([ctx.select_utxo_names]) stay [None] -> Unknown: the CBL-67
-      extension treats (KUtxo, KData) as lenient either way, and
-      lane 38 pins the Unknown hook there. Fires only at
+      procedure write to the name, or any binder-form re-bind of
+      the name anywhere (round 10, U1: a SELECT's scope is the
+      whole program), ends the fact ([None]). A SELECT name
+      assigned TO UTXO-REFERENCE binds a TxOutRef Data term on
+      every path -> [Utxo] (round 10, U2: lane 38's CBL-67 UTXO
+      refusal judges it at Compare sites). Fires only at
       [`Compare], for the same CBL-74/75 leniency reason as MAP
-      binders.
+      binders (FUNCTION-argument and arithmetic sites stay
+      Unknown).
     - WS USAGE DATA items (scalar shape only): an UNWRITTEN item
       holds its native empty-bytestring initial value
       ([Transform_perf.scalar_default] binds empty bytes for every
@@ -6610,11 +6768,15 @@ type operand_read_site = [ `Compare | `Arith | `Other ]
 
     Every fact above holds only where the lowering reads the
     binder's original binding: a write to the name (any write form
-    the shared walk records with the name's spelling) or shadowing
-    by another binder ([B_search]/[B_counter] innermost on the
-    stack, a SELECT of the same name via resolution) ends it. A
-    SEARCH index ([B_search] innermost, unwritten) binds the
-    unrolled integer literals -> Int.
+    the shared walk records with the name's spelling), shadowing by
+    another binder ([B_search]/[B_counter] innermost on the stack, a
+    SELECT of the same name via resolution), or a binder-form
+    re-bind of the name inside its scope (round 10, U1: a SEARCH
+    VARYING index, a MATCHING arm bind, a nested VARYING ... IN
+    install or a counter that re-binds the name makes the fact
+    Unknown at every read in that whole scope) ends it. A SEARCH
+    index ([B_search] innermost, live) binds the unrolled integer
+    literals -> Int.
 
     Returns [None] for everything else (the existing rules below
     answer, ending in Unknown). *)
@@ -6625,11 +6787,22 @@ let lane34_binder_kind ~site ctx op decl =
   let voided id =
     List.exists (String.equal id) ctx.lane34_void_spellings
   in
+  (* Lane 34 round 10 (U1): true iff a binder form re-binds [id]
+     inside its scope (SEARCH VARYING, MATCHING arm bind, nested
+     VARYING ... IN, counter) or [id] is a SELECT name a binder form
+     binds anywhere. The lowering may then read the inner binding,
+     not the original, so the fact is Unknown at every read in that
+     scope. A re-bound or written UTXO-REFERENCE SELECT name stays
+     Unknown too (U1 applies before the U2 proof below). *)
+  let rebound id =
+    List.exists (String.equal id) ctx.lane34_rebound_spellings
+  in
+  let live id = not (voided id) && not (rebound id) in
   match op, decl with
   | (OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _)),
     D_bare (R_override _)
     when site = `Compare && is_iteration_binder ctx id
-         && not (voided id) -> (
+         && live id -> (
       match List.assoc_opt id ctx.lane34_binder_stack with
       | Some (B_map MapBytestring) -> Some `Bytes
       | Some (B_map MapInteger) -> Some `Int
@@ -6638,10 +6811,14 @@ let lane34_binder_kind ~site ctx op decl =
       | Some B_counter | None -> None)
   | (OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _)),
     D_bare (R_select _)
-    when site = `Compare
-         && (not (List.mem id ctx.select_utxo_names))
-         && not (voided id) ->
-      Some `Data
+    when site = `Compare && live id ->
+      (* Lane 34 round 10 (U2): a SELECT name assigned TO
+         UTXO-REFERENCE binds a TxOutRef Data term on every path, so
+         it proves [Utxo] at Compare sites (lane 38's CBL-67 UTXO
+         refusal judges it); every other SELECT form still binds raw
+         Data. Other sites ([`Arith], [`Other] — FUNCTION arguments,
+         DISPLAY, GOBACK) stay Unknown: lane 38 leniency. *)
+      if List.mem id ctx.select_utxo_names then Some `Utxo else Some `Data
   | (OpIdentifier _ | OpQualified _ | OpQualifiedMulti _),
     (D_bare (R_ws chain) | D_ws_qual chain) -> (
       match ws_chain_last chain with
