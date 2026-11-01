@@ -1718,56 +1718,160 @@ let check_cbl77_bare ctx ?loc name =
     | R_ws _ | R_redefines _ | R_linkage _ -> refuse ()
     | R_select _ | R_script_param _ | R_unknown -> ()
 
-(** Every WORKING-STORAGE item declaration carrying [name]
-    (case-insensitive, pre-order): the full declaration set a
-    MATCHING bind conversion must agree on ([check_cbl77_match_bind]
-    below). *)
-let ws_descs_named ctx name =
-  let rec scan entries acc =
+(** Every WORKING-STORAGE declaration chain carrying [name]
+    (case-insensitive, pre-order, outermost group first, the named
+    item itself last): the full declaration context set a MATCHING
+    bind conversion must agree on ([check_cbl77_match_bind] below).
+    Chains, not bare descriptors: the lowering and the checks read a
+    declaration's OCCURS ancestry through its resolved chain (see
+    [match_bind_key_of_chain]). *)
+let ws_chains_named ctx name =
+  let rec scan entries path acc =
     List.fold_left
       (fun acc entry ->
         match entry.node with
         | DataDescription desc ->
+            let path' = path @ [ desc ] in
             let acc =
-              if same_ident desc.name name then desc :: acc else acc
+              if same_ident desc.name name then path' :: acc else acc
             in
-            scan desc.subordinates acc
+            scan desc.subordinates path' acc
         | ConditionName _ -> acc)
       acc entries
   in
-  List.rev (scan ctx.working_storage_entries [])
+  List.rev (scan ctx.working_storage_entries [] [])
 
-(** The bind conversion class of one declaration, mirroring the
-    bind-side rule ([bind_map_decl] then picture, exactly as
-    [transform_evaluate_matching]'s [unwrap_for_bind] and
-    [lane37_match_bind_proof]): a MAP-OF (or otherwise map-declared)
-    name binds raw Data; otherwise the declaration's own picture
-    decides — alphanumeric to bytes, numeric to integer, picture-less
-    to raw Data. *)
-type match_bind_class = Bind_raw | Bind_bytes | Bind_int
+(** The full declaration identity a MATCHING arm bind depends on
+    (lane 40 r4, review B3, user decision "Refuse ambiguous names"):
+    everything the lowering and the checks read through the
+    first-match declaration. The bind conversion reads MAP-OF
+    presence ([bind_map_decl]) and the picture string
+    ([transform_evaluate_matching]'s [unwrap_for_bind],
+    [lane37_match_bind_proof] — a '9' picture also carries the sign
+    the CBL-69 STRING check reads, so S9(3) vs 9(3) differ here);
+    other checks consult usage, OCCURS (static and DYNAMIC), the
+    MAP-OF key/value types, REDEFINES-ness, and the subordinate 88
+    conditions (the WS-first [condition_values] merge reads the
+    first declaration's 88s for same-named items). Level number,
+    parentage and VALUE are deliberately excluded: the bind takes
+    its value from the datum, so lane 39's A2 identical-declaration
+    duplicates (`05 X PIC 9` and `01 X PIC 9`) keep first-match
+    byte-identically. A class difference in the old three-way rule
+    implies a key difference here, so the new refusals are a
+    superset of the old. *)
+let match_bind_key_of_desc d =
+  let upcase = String.uppercase_ascii in
+  let conds =
+    List.filter_map
+      (fun sub ->
+        match sub.node with
+        | ConditionName cn -> Some (upcase cn.cn_name, cn.cn_value)
+        | DataDescription _ -> None)
+      d.subordinates
+  in
+  ( d.picture,
+    d.usage,
+    (match d.occurs with
+    | None -> None
+    | Some (n, idx) -> Some (n, Option.map upcase idx)),
+    d.occurs_dynamic,
+    d.map_of,
+    Option.map upcase d.redefines,
+    conds )
 
-let match_bind_class_of_desc d =
-  if d.map_of <> None then Bind_raw
-  else (
-    match d.picture with
-    | Some pic when String.contains pic 'X' || String.contains pic 'A' ->
-        Bind_bytes
-    | Some pic when String.contains pic '9' -> Bind_int
-    | _ -> Bind_raw)
+(** The OCCURS-ancestry context a MATCHING arm bind depends on
+    (lane 40 r5, review B4): [operand_runtime_kind] answers
+    [Unknown] for a pattern-bound read whose LAST-match chain has an
+    OCCURS item-or-ancestor anywhere in it
+    ([lane37_exempt_occurs_read], via [lane37_exempt_chain_anywhere]),
+    and the STRING shape rule ([Transform.ws_string_desc_shape])
+    then formats the integer bind as bytes — while the bind itself
+    follows the FIRST-match declaration. So two same-key
+    declarations still lower order-dependently when their chains
+    disagree here (e.g. G.M under `OCCURS 2 TIMES` vs a plain H.M:
+    "042--" in one order, a run-time fault in the other). The
+    context is what those readers read: the nearest OCCURS
+    item-or-ancestor's count ([None] for OCCURS DYNAMIC or absent)
+    and its DYNAMIC flag — the same mark rule as
+    [nearest_occurs_desc], so the flag is set exactly when that
+    function returns [Some _]. Ancestor names, levels and INDEXED BY
+    spellings are excluded like any other parentage: no reader
+    consults them. Picture spellings are deliberately not
+    normalised ([PIC 9(3)] vs [999] keep refusing, review N18). *)
+let match_bind_occurs_ctxt chain =
+  match nearest_occurs_desc chain with
+  | None -> (None, false)
+  | Some t ->
+      let count =
+        match t.occurs with
+        | Some (n, _) when n > 0 -> Some n
+        | _ -> None
+      in
+      (count, t.occurs_dynamic)
 
-(** S4 (lane 40 r3, review N2, user decision "Refuse ambiguous
-    names"): refuse a MATCHING arm bind whose name denotes more than
-    one DATA DIVISION declaration with CONFLICTING bind conversions
-    (e.g. G.M PIC 9(3) vs H.M MAP-OF) — an ambiguous bare reference —
-    with CBL-77 at the binder's span ([loc]), before the write check
-    and every first-match use of the bind (bind conversion and both
-    pattern-bound read classifications, at -O 1 and default alike).
-    Same-conversion duplicates on every declaration stay what lane 39
-    decided they are (A2): a pattern shadow — scoping, not ambiguity —
-    and keep first-match; LINKAGE binders never reach here (LINKAGE
-    resolves before WS, so the existing seam refuses them
-    byte-identically). A LINKAGE homonym alongside a WS resolve is
-    itself a conflict. No-op off the Cardano target. *)
+(** The data-subordinate subtree a group MATCHING arm bind depends
+    on (lane 40 r5, review N17): `MOVE CORRESPONDING m TO RG` pairs
+    the FIRST declaration's subordinates by name, so two
+    picture-less groups with different subordinates (e.g. `10 A
+    PIC 9(3)` vs `10 B PIC X(3). 10 C PIC 9`) lower
+    order-dependently under an equal bare key. Each entry is the
+    subordinate's relative name path from the bound item, its
+    [match_bind_key_of_desc], and its own OCCURS-ancestry context
+    (the full chain from the WORKING-STORAGE root) — recursively,
+    so nested groups and nested 88s (carried by each level's base
+    key) agree too. Document order, un-sorted: a subordinate-order
+    difference keeps refusing (extra refusals are accepted, review
+    N18). *)
+let rec match_bind_subtree_keys rel chain d =
+  List.concat_map
+    (fun sub ->
+      match sub.node with
+      | ConditionName _ -> []
+      | DataDescription dd ->
+          let rel' = rel @ [ String.uppercase_ascii dd.name ] in
+          let chain' = chain @ [ dd ] in
+          ( rel',
+            match_bind_key_of_desc dd,
+            match_bind_occurs_ctxt chain' )
+          :: match_bind_subtree_keys rel' chain' dd)
+    d.subordinates
+
+(** The full MATCHING-bind identity (lane 40 r5, review B4 + N17):
+    the declaration's own descriptor ([match_bind_key_of_desc]),
+    its pre-order chain's OCCURS ancestry
+    ([match_bind_occurs_ctxt]), and, for a group binder, its
+    data-subordinate subtree ([match_bind_subtree_keys]). Two
+    declarations are identical only if all three agree. [None] only
+    for an empty chain, which [ws_chains_named] never yields (every
+    pushed path ends in the matched item). *)
+let match_bind_key_of_chain chain =
+  match List.rev chain with
+  | [] -> None
+  | leaf :: _ ->
+      Some
+        ( match_bind_key_of_desc leaf,
+          match_bind_occurs_ctxt chain,
+          match_bind_subtree_keys [] chain leaf )
+
+(** S4 (lane 40 r4, review B3; lane 40 r5, review B4 + N17; user
+    decision "Refuse ambiguous names"): refuse a MATCHING arm bind
+    whose name denotes more than one DATA DIVISION declaration
+    unless every same-named declaration is identical for
+    [match_bind_key_of_chain] above — the declaration's own
+    descriptor, its chain's OCCURS ancestry (e.g. G.M under an
+    OCCURS parent vs a plain H.M), and its group subordinate
+    subtree (e.g. G.M's `10 A PIC 9(3)` vs H.M's `10 B ... 10 C
+    ...`) — an ambiguous bare reference — with CBL-77 at the
+    binder's span ([loc]), before the write check and every
+    first-match use of the bind (bind conversion and both
+    pattern-bound read classifications, at -O 1 and default
+    alike). Identical declarations under identical contexts (both
+    plain, or both under the same OCCURS shape) keep what lane 39
+    decided they are (A2): a pattern shadow — scoping, not
+    ambiguity — and keep first-match; LINKAGE binders never reach
+    here (LINKAGE resolves before WS, so the existing seam refuses
+    them byte-identically). A LINKAGE homonym alongside a WS
+    resolve is itself a conflict. No-op off the Cardano target. *)
 let check_cbl77_match_bind ctx ~loc name =
   if ctx.cbl57_active then
     let decls = cbl77_data_named ctx.cbl77_decls name in
@@ -1777,8 +1881,8 @@ let check_cbl77_match_bind ctx ~loc name =
         when pattern_reads_scalar_shadow ctx name ->
           let distinct =
             List.sort_uniq compare
-              (List.map match_bind_class_of_desc
-                 (ws_descs_named ctx name))
+              (List.filter_map match_bind_key_of_chain
+                 (ws_chains_named ctx name))
           in
           let has_linkage =
             List.exists (fun d -> not d.c77_ws) decls
