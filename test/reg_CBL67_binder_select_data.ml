@@ -656,13 +656,16 @@ let t_r9_undeclared_binder_write_compiles _ =
          "           MOVE 1 TO K\n\
          \           IF K = 1 ACCEPT ELSE ACCEPT END-IF")
 
-(* Reviewer probe map-search (round-9 N4 input 2): SEARCH VARYING K
-   shadows the MAP binder with an integer index; the hook says Int.
-   STAGE (L39): rc=0 at every level, hook K:Unknown, evaluates
-   Unit. *)
+(* Round-10 U1 re-pin (was round-9 N4 input 2): SEARCH VARYING K
+   re-binds the MAP binder inside its scope, so the MAP Bytes fact is
+   Unknown at every read in the whole scope — including the WHEN-body
+   read, which observes the index at run time but is no longer proven.
+   The comparison compiles (Unknown is assumed well-typed) with
+   STAGE's value; the hook's remaining Int lines are the pre-pass and
+   non-Compare reads of the WS homonym, not the Compare decision. *)
 let t_r9_map_search_int _ =
   assert_cli_compiles_every_level ~label:"c67-r9-map-search"
-    ~hook_present:[ ("K", "Int") ]
+    ~hook_present:[ ("K", "Unknown") ]
     ~hook_absent:[ ("K", "Bytes") ]
     (map_stmts_program ~contract:"C67-R9-MAP-SEARCH" ~ws:ws_map_search
        ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
@@ -862,6 +865,557 @@ let t_r9_data_ordering_refuses _ =
        ~map_line:"MD MAP-OF DATA TO DATA" ~key_var:"KD" ~value_var:"VD"
        ~map_name:"MD" "KD < VD")
 
+(* ---------- Lane 34 round 10: review-R4 U1/U2 cells ---------- *)
+
+(* Evaluate [uplc_path] with [arg]: the pluc exit code and full
+   output (stdout plus stderr, where faults are reported). *)
+let pluc_exit_first uplc_path arg = eval_uplc uplc_path arg
+
+(* Compile [source] at O0 and O3, evaluate both with [arg], and pin
+   the two pluc exit codes (with the O0 fault text when [needle0] is
+   given): the documented-gap shape — one cell per U3 Unknown class
+   pins its O0/O3 outcomes so a future change is visible. *)
+let assert_o0_o3_outcomes ~label ~arg ~o0 ~o3 ?(needle0 = "") source =
+  require_pluc ();
+  let uplc0, _ = compile_via_cli ~label source 0 in
+  let s0, out0 = pluc_exit_first uplc0 arg in
+  assert_equal ~msg:(label ^ ": O0 exit") ~printer:string_of_int o0 s0;
+  (if needle0 <> "" then
+     assert_bool
+       (Printf.sprintf "%s: O0 fault must name %s, got %s" label needle0
+          (String.sub out0 0 (min 400 (String.length out0))))
+       (contains out0 needle0));
+  let uplc3, _ = compile_via_cli ~label source 3 in
+  let s3, _ = pluc_exit_first uplc3 arg in
+  assert_equal ~msg:(label ^ ": O3 exit") ~printer:string_of_int o3 s3
+
+(* Compile [source] at 0, 1, 2, 3 and pin the same pluc fault
+   ([needle] in the first output line) at every level: the
+   historical-dispatch outcome when Unknown hides an ill-typed
+   comparison the optimizer does not erase. *)
+let assert_faults_at_all_levels ~label ~arg ~needle source =
+  require_pluc ();
+  List.iter
+    (fun level ->
+      let uplc, _ = compile_via_cli ~label source level in
+      let status, out = eval_uplc uplc arg in
+      assert_bool
+        (Printf.sprintf "%s O%d: expected a fault, got exit %d" label
+           level status)
+        (status <> 0);
+      assert_bool
+        (Printf.sprintf "%s O%d: fault must name %s, got %s" label level
+           needle
+           (String.sub out 0 (min 400 (String.length out))))
+        (contains out needle))
+    [ 0; 1; 2; 3 ]
+
+(* The reviewer's exact B1 WS: the searched table only (K/V undeclared,
+   like the battery inputs). *)
+let ws_search_table_only =
+  "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+
+(* Reviewer B1 (round-10 U1): SEARCH T VARYING K inside the MAP scope
+   re-binds K, so the MAP Bytes fact is Unknown at every read — the
+   read after END-SEARCH observes the integer index and the program
+   compiles at every level with STAGE's ACCEPT value. *)
+let t_r10_search_after_int_value _ =
+  let source =
+    map_stmts_program ~contract:"C67-R10-SEARCH-AFTER"
+      ~ws:ws_search_table_only
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           SEARCH T VARYING K\n\
+         \           AT END CONTINUE\n\
+         \           WHEN T(K) = 7 CONTINUE\n\
+         \           END-SEARCH\n\
+         \           IF K = 1 ACCEPT ELSE REJECT END-IF"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-search-after"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r10-search-after" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Reviewer B1 dead twin (n4x-search-after-int-d): both branches
+   ACCEPT, so the value is Unit either way; the compile is what the
+   cell pins. *)
+let t_r10_search_after_int_dead _ =
+  let source =
+    map_stmts_program ~contract:"C67-R10-SEARCH-AFTER-D"
+      ~ws:ws_search_table_only
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           SEARCH T VARYING K\n\
+         \           AT END CONTINUE\n\
+         \           WHEN T(K) = 7 CONTINUE\n\
+         \           END-SEARCH\n\
+         \           IF K = 1 ACCEPT ELSE ACCEPT END-IF"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-search-after-d"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r10-search-after-d" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Reviewer B1 nested-IF twin (n4x-search-after-nested-int-v): the
+   re-bound read sits inside a following IF, still in the MAP scope. *)
+let t_r10_search_after_nested_value _ =
+  let source =
+    map_stmts_program ~contract:"C67-R10-SEARCH-NESTED"
+      ~ws:ws_search_table_only
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           SEARCH T VARYING K\n\
+         \           AT END CONTINUE\n\
+         \           WHEN T(K) = 7 CONTINUE\n\
+         \           END-SEARCH\n\
+         \           IF 1 = 1\n\
+         \           IF K = 1 ACCEPT ELSE REJECT END-IF\n\
+         \           END-IF"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-search-nested"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r10-search-nested" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Reviewer B1 WS-homonym twin (n4x-search-after-ws9-int-v): a WS K
+   does not save the MAP fact — the SEARCH re-bind ends it anyway. *)
+let t_r10_search_after_ws9_value _ =
+  let source =
+    map_stmts_program ~contract:"C67-R10-SEARCH-WS9"
+      ~ws:
+        "       01 K PIC 9 VALUE 5.\n       01 T PIC 9 OCCURS 2 TIMES \
+         VALUE 7.\n"
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           SEARCH T VARYING K\n\
+         \           AT END CONTINUE\n\
+         \           WHEN T(K) = 7 CONTINUE\n\
+         \           END-SEARCH\n\
+         \           IF K = 1 ACCEPT ELSE REJECT END-IF"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-search-ws9"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r10-search-ws9" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Reviewer B1 AT-END twin (n4x-search-atend-after-int-v): the not-found
+   SEARCH still binds the index (K = 2), observed after END-SEARCH. *)
+let t_r10_search_atend_after_value _ =
+  let source =
+    map_stmts_program ~contract:"C67-R10-SEARCH-ATEND"
+      ~ws:ws_search_table_only
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           SEARCH T VARYING K\n\
+         \           AT END CONTINUE\n\
+         \           WHEN T(K) = 8 CONTINUE\n\
+         \           END-SEARCH\n\
+         \           IF K = 2 ACCEPT ELSE REJECT END-IF"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-search-atend"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r10-search-atend" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+let select_keyhash_k =
+  "       ON-CHAIN-IO SECTION.\n       REFERENCE-SCRIPT-CONTROL.\n       SELECT K ASSIGN TO KEY-HASH \"4142\".\n"
+
+(* Reviewer B1 SELECT twin (n4x-search-after-sel-int-v): a SEARCH
+   VARYING re-bind of a SELECT name ends the SELECT Data fact — a
+   SELECT's scope is the whole program. *)
+let t_r10_search_after_sel_value _ =
+  let source =
+    ws_write_program ~contract:"C67-R10-SEARCH-SEL" ~ws:ws_search_table_only
+      ~linkage:linkage_block ~selects:select_keyhash_k
+      ~stmts:
+        "           SEARCH T VARYING K\n\
+         \           AT END CONTINUE\n\
+         \           WHEN T(K) = 7 CONTINUE\n\
+         \           END-SEARCH.\n\
+         \           IF K = 1 ACCEPT ELSE REJECT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-search-sel"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Data") ]
+    source;
+  assert_value_at_levels ~label:"c67-r10-search-sel" ~expect:`Accept
+    ~arg:unused_datum_arg_r9 source
+
+(* LINKAGE with the MATCHING scrutinee plus both maps (reviewer B2/B3
+   layout: LD, the bytes map M and the integer map M2). *)
+let linkage_ld_maps =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 LD USAGE DATA.\n             15 M MAP-OF BYTESTRING TO BYTESTRING.\n             15 M2 MAP-OF INTEGER TO INTEGER.\n"
+
+let linkage_two_maps =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 M MAP-OF BYTESTRING TO BYTESTRING.\n             15 M2 MAP-OF INTEGER TO INTEGER.\n"
+
+(* Datum for the LD+M+M2 layout: LD is Constr 0 [I 5], M holds one
+   bytes entry, M2 one integer entry. *)
+let datum_ld_maps =
+  spending_arg_r9
+    "Constr 0 [Constr 0 [I 5], Map [(B #41, B #41)], Map [(I 1, I 1)]]"
+
+let datum_two_maps =
+  spending_arg_r9 "Constr 0 [Map [(B #41, B #41)], Map [(I 1, I 1)]]"
+
+(* Reviewer B2 (round-10 U1): the MATCHING arm bind of K re-binds the
+   MAP binder inside its scope, so the MAP Bytes fact is Unknown at
+   every read — the arm-body read unwraps to the integer 5 and the
+   program compiles at every level with STAGE's ACCEPT value. *)
+let t_r10_match_bind_ws9_value _ =
+  let source =
+    map_stmts_program ~contract:"C67-R10-MATCH-BIND"
+      ~ws:"       01 K PIC 9 VALUE 0.\n" ~linkage:linkage_ld_maps
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           EVALUATE MATCHING LD\n\
+         \           WHEN CONSTR 0 (K)\n\
+         \           IF K = 5 ACCEPT ELSE REJECT END-IF\n\
+         \           WHEN OTHER CONTINUE\n\
+         \           END-EVALUATE"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-match-bind"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r10-match-bind" ~expect:`Accept
+    ~arg:datum_ld_maps source
+
+(* Reviewer B3 (round-10 U1): the nested MAP loop re-binds K, so the
+   outer MAP Bytes fact is Unknown at every read after the inner
+   loop — the read observes the outer bytes key "A" and the program
+   compiles at every level with STAGE's ACCEPT value. *)
+let t_r10_nested_map_after_bytes_value _ =
+  let source =
+    map_stmts_program ~contract:"C67-R10-NESTED-MAP" ~ws:""
+      ~linkage:linkage_two_maps ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           PERFORM VARYING K, V IN M2\n\
+         \           CONTINUE\n\
+         \           END-PERFORM\n\
+         \           IF K = \"A\" ACCEPT ELSE REJECT END-IF"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-nested-map"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Int"); ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r10-nested-map" ~expect:`Accept
+    ~arg:datum_two_maps source
+
+(* Wrong-builtin dual 1 (review B1): `IF K = "A"` after the SEARCH
+   re-bind is Unknown, so the historical picture dispatch (not a
+   proven-kind builtin) lowers it — the integer index faults with an
+   expected-bytestring mismatch at every level, exactly like STAGE.
+   The proven fact never reaches the wrong builtin (U1). *)
+let t_r10_search_after_bytes_faults _ =
+  let source =
+    map_stmts_program ~contract:"C67-R10-SEARCH-BYTES"
+      ~ws:ws_search_table_only
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           SEARCH T VARYING K\n\
+         \           AT END CONTINUE\n\
+         \           WHEN T(K) = 7 CONTINUE\n\
+         \           END-SEARCH\n\
+         \           IF K = \"A\" ACCEPT ELSE REJECT END-IF"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-search-bytes"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_faults_at_all_levels ~label:"c67-r10-search-bytes"
+    ~arg:(map_bytes_datum_r9 `True)
+    ~needle:"Expected bytestring constant" source
+
+(* Wrong-builtin dual 2 (review B3): `IF K = 1` after the nested MAP
+   re-bind is Unknown, so the historical dispatch lowers it — the
+   bytes key faults with an expected-integer mismatch at every level,
+   exactly like STAGE. *)
+let t_r10_nested_map_after_int_faults _ =
+  let source =
+    map_stmts_program ~contract:"C67-R10-NESTED-INT" ~ws:""
+      ~linkage:linkage_two_maps ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           PERFORM VARYING K, V IN M2\n\
+         \           CONTINUE\n\
+         \           END-PERFORM\n\
+         \           IF K = 1 ACCEPT ELSE REJECT END-IF"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-nested-int"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Int") ]
+    source;
+  assert_faults_at_all_levels ~label:"c67-r10-nested-int"
+    ~arg:datum_two_maps ~needle:"Expected integer constant" source
+
+let select_utxo_u1 =
+  "       ON-CHAIN-IO SECTION.\n       REFERENCE-INPUT-CONTROL.\n       SELECT U1 ASSIGN TO UTXO-REFERENCE \"0000000000000000000000000000000000000000000000000000000000000000#0\".\n"
+
+(* Reviewer B4b fixed (round-10 U2): a SELECT name assigned TO
+   UTXO-REFERENCE binds a TxOutRef Data term on every path, so it
+   proves Utxo at Compare sites — `IF U1 = 1` refuses with lane 38's
+   CBL-67 UTXO form at every level (was: Unknown, compiled, faulted
+   at run time). *)
+let t_r10_sel_utxo_vs_int_refuses _ =
+  assert_cli_refused_every_level ~label:"c67-r10-sel-utxo"
+    ~hook_name:"U1" ~hook_kind:"Utxo" ~needle:"U1 = 1"
+    ~message:
+      ("cannot compare a UTXO reference U1 with numeric 1\n\
+        hint: compare two UTXO references or two non-UTXO values")
+    (ws_write_program ~contract:"C67-R10-SEL-UTXO" ~ws:""
+       ~linkage:linkage_block ~selects:select_utxo_u1
+       ~stmts:"           IF U1 = 1 ACCEPT ELSE ACCEPT END-IF.")
+
+(* ---------- Lane 34 round 10: U3 documented-gap cells ---------- *)
+(* One cell per Unknown class pins its O0/O3 outcomes, so a future
+   change is visible. The accepted gap ("Unknown is assumed
+   well-typed", user decision 2026-11-01) is exactly the Unknown
+   operand classes that fail at O0 and succeed at O1-O3; the rest pin
+   level-consistent outcomes. *)
+
+(* Mixed-kind WS USAGE DATA (DEBT-CBL67-UNKNOWN-MIXED-USAGE-DATA): a
+   datum-field write plus an alphanumeric write join to Unknown; the
+   ill-typed integer builtin faults at O0 and is erased at O3. The
+   linkage layout is the DEBT entry's own, so the recorded datum
+   decodes LK-FIELDS. *)
+let linkage_gap_mixed =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n          05 FILLER PIC X(1).\n          05 FILLER PIC X(1).\n          05 SCRIPT-INFO.\n             10 LK-DATUM.\n                15 LK-FIELDS USAGE DATA.\n                15 LK-EXPECTED USAGE DATA.\n"
+
+let t_r10_gap_mixed_data_outcomes _ =
+  let source =
+    ws_write_program ~contract:"C67-R10-GAP-MIXED" ~selects:""
+      ~ws:"       01 W USAGE DATA.\n" ~linkage:linkage_gap_mixed
+      ~stmts:
+        "           MOVE LK-FIELDS TO W.\n\
+        \           MOVE \"a\" TO W.\n\
+        \           IF W = 1 ACCEPT ELSE ACCEPT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-gap-mixed"
+    ~hook_present:[ ("W", "Unknown") ]
+    ~hook_absent:[ ("W", "Bytes") ]
+    source;
+  assert_o0_o3_outcomes ~label:"c67-r10-gap-mixed"
+    ~arg:(spending_arg_r9 "Constr 0 [List [], Constr 3 []]")
+    ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
+
+(* Binder written anywhere in its scope (flow-insensitive — the write
+   sits after the read): review B4a. O0 faults, O1+ erases. *)
+let t_r10_gap_write_anywhere_outcomes _ =
+  let source =
+    map_stmts_program ~contract:"C67-R10-GAP-WRITE" ~ws:""
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           IF K = 1 ACCEPT ELSE ACCEPT END-IF\n\
+         \           MOVE 1 TO K"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-gap-write"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_o0_o3_outcomes ~label:"c67-r10-gap-write"
+    ~arg:(map_bytes_datum_r9 `True)
+    ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
+
+(* Re-bound binder (U1): the nested MAP re-bind leaves K Unknown; the
+   dead IF on the bytes key faults at O0 and is NOT erased at O3
+   (the rest term sits inside the fix-combinator) — level-consistent
+   6/6, exactly like STAGE. *)
+let t_r10_gap_rebound_outcomes _ =
+  let source =
+    map_stmts_program ~contract:"C67-R10-GAP-REBIND" ~ws:""
+      ~linkage:linkage_two_maps ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           PERFORM VARYING K, V IN M2\n\
+         \           CONTINUE\n\
+         \           END-PERFORM\n\
+         \           IF K = 1 ACCEPT ELSE ACCEPT END-IF"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-gap-rebind"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Int") ]
+    source;
+  assert_o0_o3_outcomes ~label:"c67-r10-gap-rebind" ~arg:datum_two_maps
+    ~o0:6 ~o3:6 ~needle0:"Expected integer constant" source
+
+(* REDEFINES crossing picture (review B4c): R over an alphanumeric
+   base with a numeric picture answers Unknown; the dead IF faults at
+   O0 and is erased at O3. *)
+let t_r10_gap_redefines_outcomes _ =
+  let source =
+    ws_write_program ~contract:"C67-R10-GAP-REDEF" ~selects:""
+      ~ws:"       01 B PIC X VALUE \"a\".\n       01 R REDEFINES B PIC 9.\n"
+      ~linkage:linkage_block
+      ~stmts:"           IF R = 1 ACCEPT ELSE ACCEPT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-gap-redef"
+    ~hook_present:[ ("R", "Unknown") ]
+    source;
+  assert_o0_o3_outcomes ~label:"c67-r10-gap-redef" ~arg:unused_datum_arg_r9
+    ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
+
+(* LINKAGE USAGE DATA: unwrapped by the other operand's kind, so it
+   stays Unknown; the dead numeric IF faults at O0 and O3 alike. *)
+let t_r10_gap_linkage_data_outcomes _ =
+  let source =
+    ws_write_program ~contract:"C67-R10-GAP-LKUD" ~selects:"" ~ws:""
+      ~linkage:linkage_usage_data
+      ~stmts:"           IF LKUD = 1 ACCEPT ELSE ACCEPT END-IF."
+  in
+  assert_o0_o3_outcomes ~label:"c67-r10-gap-lkud"
+    ~arg:(spending_arg_r9 "Constr 0 [List [], Constr 3 []]")
+    ~o0:6 ~o3:6 ~needle0:"unIData" source
+
+(* LINKAGE item without a proven PIC rule: Unknown; the dead numeric
+   IF faults at O0 and O3 alike. *)
+let t_r10_gap_linkage_nopic_outcomes _ =
+  let source =
+    ws_write_program ~contract:"C67-R10-GAP-LKNOPIC" ~selects:"" ~ws:""
+      ~linkage:
+        "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n          05 FILLER PIC X(1).\n          05 LINK-U.\n             10 FILLER PIC X.\n"
+      ~stmts:"           IF LINK-U = 1 ACCEPT ELSE ACCEPT END-IF."
+  in
+  assert_o0_o3_outcomes ~label:"c67-r10-gap-lknopic"
+    ~arg:unused_datum_arg_r9 ~o0:6 ~o3:6 ~needle0:"unIData" source
+
+(* SCRIPT-PARAMETERS read: Unknown; the dead IF compiles and evaluates
+   the same at O0 and O3 (params arrive as leading lambdas, so pluc
+   exits 0 without reducing the compare). *)
+let t_r10_gap_scriptparam_outcomes _ =
+  let source =
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. C67-R10-GAP-SP.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       SCRIPT-PARAMETERS SECTION.\n       05 K USAGE DATA.\n       WORKING-STORAGE SECTION.\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           IF K = 1 ACCEPT ELSE ACCEPT END-IF.\n           ACCEPT.\n       END CONTRACT C67-R10-GAP-SP.\n"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-gap-sp"
+    ~hook_present:[ ("K", "Unknown") ]
+    source;
+  assert_o0_o3_outcomes ~label:"c67-r10-gap-sp" ~arg:unused_datum_arg_r9
+    ~o0:0 ~o3:0 source
+
+(* Unproven FUNCTION result: the classifier answers Unknown for
+   non-Bool FUNCTION calls (the hook), while the CBL-67 check decides
+   from the table — SHA2-256 proves Bytes, so `= "a"` compiles and
+   evaluates the same at O0 and O3. *)
+let t_r10_gap_func_unknown_outcomes _ =
+  let source =
+    ws_write_program ~contract:"C67-R10-GAP-FUNC" ~selects:""
+      ~ws:"       01 P PIC X VALUE \"a\".\n" ~linkage:linkage_block
+      ~stmts:"           IF FUNCTION SHA2-256(P) = \"a\" ACCEPT ELSE ACCEPT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-gap-func"
+    ~hook_present:[ ("FUNCTION SHA2-256(P)", "Unknown") ]
+    source;
+  assert_o0_o3_outcomes ~label:"c67-r10-gap-func" ~arg:unused_datum_arg_r9
+    ~o0:0 ~o3:0 source
+
+(* Undeclared name: Unknown to the classifier, but the lowering has no
+   binding for it — refused (BE-CPS-WF free variable) at every level. *)
+let t_r10_gap_undeclared_refuses _ =
+  let source =
+    ws_write_program ~contract:"C67-R10-GAP-UNDECL" ~selects:"" ~ws:""
+      ~linkage:linkage_block
+      ~stmts:"           IF Q = 1 ACCEPT ELSE ACCEPT END-IF."
+  in
+  let path = Filename.temp_file "c67-r10-gap" ".cabol" in
+  let oc = open_out path in
+  output_string oc source;
+  close_out oc;
+  List.iter
+    (fun level ->
+      let err_path = Filename.temp_file "c67-r10-gap" ".err" in
+      let pid =
+        Unix.create_process_env cabol_exe
+          (Array.of_list
+             [ cabol_exe; "compile"; path; "-o"; path ^ ".uplc"; "-O";
+               string_of_int level ])
+          (Unix.environment ()) Unix.stdin Unix.stdout
+          (Unix.openfile err_path [ Unix.O_WRONLY ] 0o600)
+      in
+      let status =
+        match snd (Unix.waitpid [] pid) with
+        | Unix.WEXITED code -> code
+        | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + s
+      in
+      assert_bool
+        (Printf.sprintf "c67-r10-gap-undecl O%d: CLI must exit non-zero"
+           level)
+        (status <> 0);
+      let ic = open_in err_path in
+      let err =
+        Fun.protect
+          ~finally:(fun () -> close_in_noerr ic)
+          (fun () ->
+            let n = in_channel_length ic in
+            let buf = Bytes.create n in
+            really_input ic buf 0 n;
+            Bytes.to_string buf)
+      in
+      assert_bool
+        (Printf.sprintf
+           "c67-r10-gap-undecl O%d: expected free-variable refusal, got:\n%s"
+           level err)
+        (contains err "Free variable in CPS"))
+    [ 0; 1; 2; 3 ]
+
+(* Unproven table element: the owning table proves no List, so the
+   element is Unknown; the dead IF evaluates the same at O0 and O3. *)
+let t_r10_gap_table_elem_outcomes _ =
+  let source =
+    ws_write_program ~contract:"C67-R10-GAP-ELEM" ~selects:""
+      ~ws:"       01 T PIC 9 OCCURS 3 TIMES.\n" ~linkage:linkage_block
+      ~stmts:"           IF T(2) = 1 ACCEPT ELSE ACCEPT END-IF."
+  in
+  assert_o0_o3_outcomes ~label:"c67-r10-gap-elem" ~arg:unused_datum_arg_r9
+    ~o0:0 ~o3:0 source
+
+(* Site gating (lane-38 leniency kept): a MAP binder at an arithmetic
+   position stays Unknown and compiles — the unused COMPUTE over the
+   bytes key faults at O0 (integer add over bytestring) and is erased
+   at O3. *)
+let t_r10_gap_arith_binder_outcomes _ =
+  let source =
+    map_stmts_program ~contract:"C67-R10-GAP-ARITH"
+      ~ws:"       01 N PIC 9.\n"
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:"           COMPUTE N = K + 0"
+  in
+  assert_o0_o3_outcomes ~label:"c67-r10-gap-arith"
+    ~arg:(map_bytes_datum_r9 `True)
+    ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
+
+(* Site gating for UTXO-REFERENCE at a FUNCTION-argument position: the
+   U2 proof fires only at Compare sites, so LENGTH-BYTESTRING(SLX)
+   stays Unknown and compiles — faulting at O0, erased at O3. *)
+let t_r10_gap_utxo_funcarg_outcomes _ =
+  let source =
+    ws_write_program ~contract:"C67-R10-GAP-UFUNC" ~ws:""
+      ~linkage:linkage_block
+      ~selects:
+        "       ON-CHAIN-IO SECTION.\n       REFERENCE-INPUT-CONTROL.\n       SELECT SLX ASSIGN TO UTXO-REFERENCE \"0000000000000000000000000000000000000000000000000000000000000000#2\".\n"
+      ~stmts:"           DISPLAY FUNCTION LENGTH-BYTESTRING(SLX)."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r10-gap-ufunc"
+    ~hook_present:[ ("SLX", "Unknown") ]
+    source;
+  assert_o0_o3_outcomes ~label:"c67-r10-gap-ufunc" ~arg:unused_datum_arg_r9
+    ~o0:6 ~o3:0 ~needle0:"Expected bytestring constant" source
+
 let suite =
   "cbl67_binder_select_data" >::: [
     "MAP key binder refused" >:: t_map_key;
@@ -881,7 +1435,7 @@ let suite =
     "CLI refuses MAP-OF INTEGER binder at O0..O3 with hook" >:: t_cli_mapint;
     "r9 N4 MAP write ends fact, compiles" >:: t_r9_map_write_compiles;
     "r9 N4 undeclared binder write ends fact" >:: t_r9_undeclared_binder_write_compiles;
-    "r9 N4 SEARCH shadows MAP binder with Int" >:: t_r9_map_search_int;
+    "r9 N4 SEARCH re-bind voids MAP binder (Unknown)" >:: t_r9_map_search_int;
     "r9 N4 SELECT write ends fact, compiles" >:: t_r9_select_write_compiles;
     "r9 N4 nested counter shadows MAP binder" >:: t_r9_nested_counter_compiles;
     "r9 N1 written all-Bytes refuses" >:: t_r9_written_bytes_refuses;
@@ -897,6 +1451,29 @@ let suite =
     "r9 N3 binder-vs-binder true (data)" >:: t_r9_dd_true;
     "r9 N3 binder-vs-binder false (data)" >:: t_r9_dd_false;
     "r9 N3 Data ordering refused" >:: t_r9_data_ordering_refuses;
+    "r10 U1 SEARCH-after rebind compiles with value" >:: t_r10_search_after_int_value;
+    "r10 U1 SEARCH-after rebind dead compiles" >:: t_r10_search_after_int_dead;
+    "r10 U1 SEARCH-after nested rebind compiles" >:: t_r10_search_after_nested_value;
+    "r10 U1 SEARCH-after WS homonym compiles" >:: t_r10_search_after_ws9_value;
+    "r10 U1 SEARCH AT-END after rebind compiles" >:: t_r10_search_atend_after_value;
+    "r10 U1 SEARCH rebind of SELECT compiles" >:: t_r10_search_after_sel_value;
+    "r10 U1 MATCHING arm rebind compiles" >:: t_r10_match_bind_ws9_value;
+    "r10 U1 nested MAP rebind compiles" >:: t_r10_nested_map_after_bytes_value;
+    "r10 U1 SEARCH-after bytes dual faults" >:: t_r10_search_after_bytes_faults;
+    "r10 U1 nested MAP int dual faults" >:: t_r10_nested_map_after_int_faults;
+    "r10 U2 UTXO-REFERENCE SELECT vs int refuses" >:: t_r10_sel_utxo_vs_int_refuses;
+    "r10 U3 gap mixed DATA outcomes" >:: t_r10_gap_mixed_data_outcomes;
+    "r10 U3 gap write-anywhere outcomes" >:: t_r10_gap_write_anywhere_outcomes;
+    "r10 U3 gap rebound outcomes" >:: t_r10_gap_rebound_outcomes;
+    "r10 U3 gap REDEFINES outcomes" >:: t_r10_gap_redefines_outcomes;
+    "r10 U3 gap LINKAGE DATA outcomes" >:: t_r10_gap_linkage_data_outcomes;
+    "r10 U3 gap LINKAGE no-PIC outcomes" >:: t_r10_gap_linkage_nopic_outcomes;
+    "r10 U3 gap SCRIPT-PARAMETERS outcomes" >:: t_r10_gap_scriptparam_outcomes;
+    "r10 U3 gap FUNCTION Unknown outcomes" >:: t_r10_gap_func_unknown_outcomes;
+    "r10 U3 gap undeclared refuses" >:: t_r10_gap_undeclared_refuses;
+    "r10 U3 gap table element outcomes" >:: t_r10_gap_table_elem_outcomes;
+    "r10 U3 gap arithmetic binder outcomes" >:: t_r10_gap_arith_binder_outcomes;
+    "r10 U3 gap UTXO funcarg outcomes" >:: t_r10_gap_utxo_funcarg_outcomes;
   ]
 
 let () = run_test_tt_main suite
