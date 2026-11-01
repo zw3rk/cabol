@@ -1416,6 +1416,380 @@ let t_r10_gap_utxo_funcarg_outcomes _ =
   assert_o0_o3_outcomes ~label:"c67-r10-gap-ufunc" ~arg:unused_datum_arg_r9
     ~o0:6 ~o3:0 ~needle0:"Expected bytestring constant" source
 
+(* ---------- Lane 34 round 11: review-R5 Z1/Z2 cells ---------- *)
+
+(* A MAP loop whose body PERFORMs a paragraph, then reads the binder:
+   the reviewer's B1 layout (the paragraph is pasted at the PERFORM
+   site by the lowering). *)
+let para_map_program ~contract ~ws ~linkage ~key_var ~value_var ~map_name
+    ~stmts ~paras =
+  cardano_prefix ~contract
+  ^ "       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n"
+  ^ ws ^ linkage
+  ^ "       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           PERFORM VARYING "
+  ^ key_var ^ ", " ^ value_var ^ " IN " ^ map_name ^ "\n" ^ stmts
+  ^ "\n           END-PERFORM.\n           ACCEPT.\n" ^ paras
+  ^ "       END CONTRACT " ^ contract ^ ".\n"
+
+(* Round-11 Z1 (review R5 B1): a SEARCH T VARYING K inside the
+   performed PARA-B re-binds the MAP binder program-wide (the
+   lowering pastes the paragraph at the PERFORM site, so the
+   caller's rest statements read the index TLet). K is Unknown, the
+   read after PARA-B observes the integer index, and the program
+   compiles at every level with STAGE's ACCEPT value (L34R10
+   refused it with the stale Bytes fact). *)
+let t_r11_para_search_after_value _ =
+  let source =
+    para_map_program ~contract:"C67-R11-PARA-SEARCH"
+      ~ws:ws_search_table_only
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           PERFORM PARA-B\n\
+        \           IF K = 1 ACCEPT ELSE REJECT END-IF"
+      ~paras:
+        "       PARA-B.\n\
+        \           SEARCH T VARYING K\n\
+        \           AT END CONTINUE\n\
+        \           WHEN T(K) = 7 CONTINUE\n\
+        \           END-SEARCH.\n"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r11-para-search"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r11-para-search" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* B1 with a WS K homonym (reviewer's para-search-ws9-int-v): the WS
+   item does not save the MAP fact — the paragraph SEARCH re-binds
+   it program-wide. The hook's Int lines are the pre-pass and
+   non-Compare WS-homonym reads, not the Compare decision (round-10
+   U1 note). *)
+let t_r11_para_search_ws9_value _ =
+  let source =
+    para_map_program ~contract:"C67-R11-PARA-WS9"
+      ~ws:
+        "       01 K PIC 9 VALUE 5.\n       01 T PIC 9 OCCURS 2 TIMES \
+         VALUE 7.\n"
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           PERFORM PARA-B\n\
+        \           IF K = 1 ACCEPT ELSE REJECT END-IF"
+      ~paras:
+        "       PARA-B.\n\
+        \           SEARCH T VARYING K\n\
+        \           AT END CONTINUE\n\
+        \           WHEN T(K) = 7 CONTINUE\n\
+        \           END-SEARCH.\n"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r11-para-ws9"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r11-para-ws9" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* B1 not-found twin (reviewer's para-search-atend-int-v): the
+   AT-END SEARCH still binds the index (K = 2), observed after the
+   pasted paragraph. *)
+let t_r11_para_search_atend_value _ =
+  let source =
+    para_map_program ~contract:"C67-R11-PARA-ATEND"
+      ~ws:ws_search_table_only
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           PERFORM PARA-B\n\
+        \           IF K = 2 ACCEPT ELSE REJECT END-IF"
+      ~paras:
+        "       PARA-B.\n\
+        \           SEARCH T VARYING K\n\
+        \           AT END CONTINUE\n\
+        \           WHEN T(K) = 8 CONTINUE\n\
+        \           END-SEARCH.\n"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r11-para-atend"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r11-para-atend" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* B1 THRU twin (reviewer's thru-search-int-v): the SEARCH sits in
+   PARA-C of a PERFORM ... THRU range — a performed range body
+   counts like any paragraph. *)
+let t_r11_para_search_thru_value _ =
+  let source =
+    para_map_program ~contract:"C67-R11-PARA-THRU"
+      ~ws:ws_search_table_only
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           PERFORM PARA-B THRU PARA-C\n\
+        \           IF K = 1 ACCEPT ELSE REJECT END-IF"
+      ~paras:
+        "       PARA-B.\n\
+        \           CONTINUE.\n\
+        \       PARA-C.\n\
+        \           SEARCH T VARYING K\n\
+        \           AT END CONTINUE\n\
+        \           WHEN T(K) = 7 CONTINUE\n\
+        \           END-SEARCH.\n"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r11-para-thru"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r11-para-thru" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Round-11 Z1 (review R5 B2): a SEARCH VARYING re-bind of a SELECT
+   name under a case-variant spelling ends the SELECT Data fact —
+   membership is case-insensitive like SELECT resolution. The read
+   observes the integer index: compiles at every level with STAGE's
+   ACCEPT value (L34R10 refused it with the stale Data fact). *)
+let t_r11_case_sel_search_lower_value _ =
+  let source =
+    ws_write_program ~contract:"C67-R11-CASE-SEL" ~ws:ws_search_table_only
+      ~linkage:linkage_block ~selects:select_keyhash_slx
+      ~stmts:
+        "           SEARCH T VARYING slx\n\
+        \           AT END CONTINUE\n\
+        \           WHEN T(slx) = 7 CONTINUE\n\
+        \           END-SEARCH.\n\
+        \           IF slx = 1 ACCEPT ELSE REJECT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r11-case-sel"
+    ~hook_present:[ ("slx", "Unknown") ]
+    ~hook_absent:[ ("slx", "Data") ]
+    source;
+  assert_value_at_levels ~label:"c67-r11-case-sel" ~expect:`Accept
+    ~arg:unused_datum_arg_r9 source
+
+(* Round-11 Z1 (review R5 N1): a lower-case read of a
+   UTXO-REFERENCE SELECT name proves Utxo (membership is
+   case-insensitive), so it refuses with lane 38's CBL-67 UTXO form
+   at every level — not the Data form (L34R10 answered Data). *)
+let t_r11_utxo_lower_refuses _ =
+  assert_cli_refused_every_level ~label:"c67-r11-utxo-lower"
+    ~hook_name:"u1" ~hook_kind:"Utxo" ~needle:"u1 = 1"
+    ~message:
+      ("cannot compare a UTXO reference u1 with numeric 1\n\
+        hint: compare two UTXO references or two non-UTXO values")
+    (ws_write_program ~contract:"C67-R11-UTXO-LOWER" ~ws:""
+       ~linkage:linkage_block ~selects:select_utxo_u1
+       ~stmts:"           IF u1 = 1 ACCEPT ELSE ACCEPT END-IF.")
+
+(* Z1 void-set case variant: a different-case write (`MOVE 1 TO k`)
+   ends the MAP fact — the void test is case-insensitive. The dead
+   IF faults at O0 and is erased at O3 (STAGE still faults at O3):
+   the accepted gap, same documented class as
+   t_r10_gap_write_anywhere_outcomes. *)
+let t_r11_case_void_lower_compiles _ =
+  let source =
+    map_stmts_program ~contract:"C67-R11-CASE-VOID" ~ws:""
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           MOVE 1 TO k\n\
+        \           IF K = 1 ACCEPT ELSE ACCEPT END-IF"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r11-case-void"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_o0_o3_outcomes ~label:"c67-r11-case-void"
+    ~arg:(map_bytes_datum_r9 `True)
+    ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
+
+(* Z1 re-bind-set case variant: a different-case SEARCH index
+   (`SEARCH T VARYING k`) re-binds the MAP binder — the re-bind
+   test is case-insensitive. The lowercase SEARCH binds `k`, so the
+   `K` read still observes the outer bytes key and faults exactly
+   like STAGE at every level (level-consistent). *)
+let t_r11_case_rebind_lower_compiles _ =
+  let source =
+    map_stmts_program ~contract:"C67-R11-CASE-REBIND"
+      ~ws:ws_search_table_only
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           SEARCH T VARYING k\n\
+        \           AT END CONTINUE\n\
+        \           WHEN T(k) = 7 CONTINUE\n\
+        \           END-SEARCH\n\
+        \           IF K = 1 ACCEPT ELSE ACCEPT END-IF"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r11-case-rebind"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_faults_at_all_levels ~label:"c67-r11-case-rebind"
+    ~arg:(map_bytes_datum_r9 `True) ~needle:"Expected integer constant"
+    source
+
+let select_scripthash_sh zeros =
+  "       ON-CHAIN-IO SECTION.\n       REFERENCE-SCRIPT-CONTROL.\n       SELECT SH ASSIGN TO SCRIPT-HASH \""
+  ^ zeros ^ "\".\n"
+
+let select_refinput_ri zeros =
+  "       ON-CHAIN-IO SECTION.\n       REFERENCE-INPUT-CONTROL.\n       SELECT RI ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH \""
+  ^ zeros ^ "\".\n"
+
+(* Z1 select_script_names case variant: a lower-case read of a
+   SCRIPT-HASH SELECT name keeps the Data fact (SELECT resolution
+   is case-insensitive) and refuses the Data form. *)
+let t_r11_case_script_lower_refuses _ =
+  assert_cli_refused_every_level ~label:"c67-r11-case-script"
+    ~hook_name:"sh" ~hook_kind:"Data" ~needle:"sh = 1"
+    ~message:("cannot compare Data item sh with numeric literal 1" ^ hint_data)
+    (ws_write_program ~contract:"C67-R11-CASE-SH" ~ws:""
+       ~linkage:linkage_block
+       ~selects:(select_scripthash_sh (String.make 56 '0'))
+       ~stmts:"           IF sh = 1 ACCEPT ELSE ACCEPT END-IF.")
+
+(* Z1 reference_input_names case variant: a lower-case read of a
+   REFERENCE-INPUT SELECT name keeps the Data fact and refuses the
+   Data form. *)
+let t_r11_case_refinput_lower_refuses _ =
+  assert_cli_refused_every_level ~label:"c67-r11-case-refinput"
+    ~hook_name:"ri" ~hook_kind:"Data" ~needle:"ri = 1"
+    ~message:("cannot compare Data item ri with numeric literal 1" ^ hint_data)
+    (ws_write_program ~contract:"C67-R11-CASE-RI" ~ws:""
+       ~linkage:linkage_block
+       ~selects:(select_refinput_ri (String.make 56 '0'))
+       ~stmts:"           IF ri = 1 ACCEPT ELSE ACCEPT END-IF.")
+
+(* Z1 paragraph re-bind per binder form: an EVALUATE MATCHING arm
+   bind of K inside the performed paragraph re-binds the MAP
+   binder program-wide. The MAIN read observes the outer bytes key
+   through the historical dispatch and faults exactly like STAGE at
+   every level (level-consistent). *)
+let t_r11_para_match_dead_faults _ =
+  let source =
+    para_map_program ~contract:"C67-R11-PARA-MATCH" ~ws:""
+      ~linkage:linkage_ld_maps ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           PERFORM PARA-B\n\
+        \           IF K = 1 ACCEPT ELSE ACCEPT END-IF"
+      ~paras:
+        "       PARA-B.\n\
+        \           EVALUATE MATCHING LD\n\
+        \           WHEN CONSTR 0 (K)\n\
+        \           CONTINUE\n\
+        \           WHEN OTHER CONTINUE\n\
+        \           END-EVALUATE.\n"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r11-para-match"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_faults_at_all_levels ~label:"c67-r11-para-match" ~arg:datum_ld_maps
+    ~needle:"Expected integer constant" source
+
+(* Z1 paragraph re-bind per binder form: a nested PERFORM VARYING
+   ... IN with the same key/value inside the performed paragraph
+   re-binds the MAP binder program-wide (faults like STAGE). *)
+let t_r11_para_nested_map_dead_faults _ =
+  let source =
+    para_map_program ~contract:"C67-R11-PARA-NESTED" ~ws:""
+      ~linkage:linkage_two_maps ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           PERFORM PARA-B\n\
+        \           IF K = 1 ACCEPT ELSE ACCEPT END-IF"
+      ~paras:
+        "       PARA-B.\n\
+        \           PERFORM VARYING K, V IN M2\n\
+        \           CONTINUE\n\
+        \           END-PERFORM.\n"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r11-para-nested"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_faults_at_all_levels ~label:"c67-r11-para-nested"
+    ~arg:datum_two_maps ~needle:"Expected integer constant" source
+
+(* Z1 paragraph re-bind per binder form: a PERFORM VARYING counter
+   with the same spelling inside the performed paragraph re-binds
+   the MAP binder program-wide (faults like STAGE). *)
+let t_r11_para_counter_dead_faults _ =
+  let source =
+    para_map_program ~contract:"C67-R11-PARA-COUNTER" ~ws:""
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:
+        "           PERFORM PARA-B\n\
+        \           IF K = 1 ACCEPT ELSE ACCEPT END-IF"
+      ~paras:
+        "       PARA-B.\n\
+        \           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 1\n\
+        \           CONTINUE\n\
+        \           END-PERFORM.\n"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r11-para-counter"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_faults_at_all_levels ~label:"c67-r11-para-counter"
+    ~arg:(map_bytes_datum_r9 `True) ~needle:"Expected integer constant"
+    source
+
+(* Z1 kept fact (the "front end proves these" common case, as
+   decided): a binder bound by exactly one binder occurrence and
+   never written keeps its MAP-OF fact — `IF K = 1` on a bytes map
+   refuses with the proven-kind wording at every level. *)
+let t_r11_single_binder_keeps_fact _ =
+  assert_cli_refused_every_level ~label:"c67-r11-single"
+    ~hook_name:"K" ~hook_kind:"Bytes" ~needle:"K = 1"
+    ~message:
+      ("cannot compare K (alphanumeric) with numeric literal 1" ^ hint_generic)
+    (map_program ~contract:"C67-R11-SINGLE" ~ws:ws_bytes_homonyms
+       ~map_line:"M MAP-OF BYTESTRING TO BYTESTRING" ~key_var:"K"
+       ~value_var:"V" ~map_name:"M" "K = 1")
+
+(* Round-11 Z2a gap cell (review R5 B3): a WS group item compared
+   as a whole answers Unknown (groups bind no scalar); the dead IF
+   faults at O0 and is erased at O1/O3/default — the accepted gap. *)
+let t_r11_gap_group_outcomes _ =
+  let source =
+    ws_write_program ~contract:"C67-R11-GAP-GROUP" ~selects:""
+      ~ws:"       01 G.\n          05 GA PIC X VALUE \"a\".\n"
+      ~linkage:linkage_block
+      ~stmts:"           IF G = 1 ACCEPT ELSE ACCEPT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r11-gap-group"
+    ~hook_present:[ ("G", "Unknown") ]
+    source;
+  assert_o0_o3_outcomes ~label:"c67-r11-gap-group" ~arg:unused_datum_arg_r9
+    ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
+
+(* Round-11 Z2b gap cell (review R5 B3): a MAP binder read inside a
+   performed paragraph answers Unknown (the classifier walks each
+   paragraph from no binder; the pasted paragraph captures the loop
+   binding at lowering time). The dead IF faults at O0 and is
+   erased at O1/O3/default — the accepted gap. Unlike an
+   undeclared name (t_r10_gap_undeclared_refuses), this compiles. *)
+let t_r11_gap_mapK_in_para_outcomes _ =
+  let source =
+    para_map_program ~contract:"C67-R11-GAP-PARA" ~ws:""
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M"
+      ~stmts:"           PERFORM PARA-B"
+      ~paras:
+        "       PARA-B.\n\
+        \           IF K = 1 ACCEPT ELSE ACCEPT END-IF.\n"
+  in
+  assert_cli_compiles_every_level ~label:"c67-r11-gap-para"
+    ~hook_present:[ ("K", "Unknown") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_o0_o3_outcomes ~label:"c67-r11-gap-para"
+    ~arg:(map_bytes_datum_r9 `True)
+    ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
+
 let suite =
   "cbl67_binder_select_data" >::: [
     "MAP key binder refused" >:: t_map_key;
@@ -1474,6 +1848,37 @@ let suite =
     "r10 U3 gap table element outcomes" >:: t_r10_gap_table_elem_outcomes;
     "r10 U3 gap arithmetic binder outcomes" >:: t_r10_gap_arith_binder_outcomes;
     "r10 U3 gap UTXO funcarg outcomes" >:: t_r10_gap_utxo_funcarg_outcomes;
+    "r11 Z1 paragraph SEARCH rebind compiles with value"
+      >:: t_r11_para_search_after_value;
+    "r11 Z1 paragraph SEARCH WS homonym compiles with value"
+      >:: t_r11_para_search_ws9_value;
+    "r11 Z1 paragraph AT-END SEARCH compiles with value"
+      >:: t_r11_para_search_atend_value;
+    "r11 Z1 THRU paragraph SEARCH compiles with value"
+      >:: t_r11_para_search_thru_value;
+    "r11 Z1 case-variant SELECT SEARCH rebind compiles with value"
+      >:: t_r11_case_sel_search_lower_value;
+    "r11 Z1 lowercase UTXO-REFERENCE SELECT vs int refuses"
+      >:: t_r11_utxo_lower_refuses;
+    "r11 Z1 case-variant write ends fact, compiles"
+      >:: t_r11_case_void_lower_compiles;
+    "r11 Z1 case-variant SEARCH rebind compiles"
+      >:: t_r11_case_rebind_lower_compiles;
+    "r11 Z1 lowercase SCRIPT-HASH SELECT vs int refuses"
+      >:: t_r11_case_script_lower_refuses;
+    "r11 Z1 lowercase REFERENCE-INPUT SELECT vs int refuses"
+      >:: t_r11_case_refinput_lower_refuses;
+    "r11 Z1 paragraph MATCHING rebind faults like STAGE"
+      >:: t_r11_para_match_dead_faults;
+    "r11 Z1 paragraph nested MAP rebind faults like STAGE"
+      >:: t_r11_para_nested_map_dead_faults;
+    "r11 Z1 paragraph counter rebind faults like STAGE"
+      >:: t_r11_para_counter_dead_faults;
+    "r11 Z1 singly-bound binder keeps MAP-OF fact"
+      >:: t_r11_single_binder_keeps_fact;
+    "r11 Z2a gap WS group item outcomes" >:: t_r11_gap_group_outcomes;
+    "r11 Z2b gap paragraph binder-read outcomes"
+      >:: t_r11_gap_mapK_in_para_outcomes;
   ]
 
 let () = run_test_tt_main suite
