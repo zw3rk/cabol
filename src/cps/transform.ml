@@ -4584,7 +4584,13 @@ and transform_search_unrolled ctx table_name varying when_clauses at_end =
          TLets hold scalar integers (R5 round-5 ONE DERIVATION). *)
       local_overrides =
         (index_var, (index_var, K_element)) :: ctx.local_overrides;
-      iteration_binders = index_var :: ctx.iteration_binders }
+      iteration_binders = index_var :: ctx.iteration_binders;
+      (* Lane 34 round 9: record the SEARCH install on the binder
+         stack — the index shadows any outer MAP binder of the same
+         spelling (the lowering reads the index TLet, so the MAP fact
+         must end here). *)
+      lane34_binder_stack =
+        (index_var, B_search) :: ctx.lane34_binder_stack }
   in
   let not_found_branch = transform_stmts inner_ctx at_end in
   let test_at index continue =
@@ -9664,7 +9670,12 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      this (unknown = base behavior). Target-independent
      representation fact; each refusal site keeps its own Cardano
      gating, so Midnight is unchanged. *)
-  let lane37_kinds, lane38_builtin_dropped =
+  let ( lane37_kinds,
+        lane38_builtin_dropped,
+        lane37_written_keys,
+        lane34_void_spellings,
+        lane34_rebind_counts,
+        lane34_data_kinds ) =
     Transform_expr.collect_lane37_storage_kinds ctx
       prog.procedure.node.paragraphs
       (List.map
@@ -9672,7 +9683,17 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
            e.node.entry_sentences)
          prog.procedure.node.entry_points)
   in
-  let ctx = { ctx with lane37_kinds; lane38_builtin_dropped } in
+  let ctx =
+    {
+      ctx with
+      lane37_kinds;
+      lane38_builtin_dropped;
+      lane37_written_keys;
+      lane34_void_spellings;
+      lane34_rebind_counts;
+      lane34_data_kinds;
+    }
+  in
   (* Lane 37 round 8 (controller decision 2a): pre-pass observation
      point for the debug hook — stderr only, never the term. *)
   Transform_expr.lane37_debug_emit_prepass ctx;

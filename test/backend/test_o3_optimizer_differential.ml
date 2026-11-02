@@ -35,7 +35,22 @@
     [late_case_list] and [late_case_data] programs) plus a table of
     [is_total] unit assertions for the new chooseData/Case rules, so a
     regression of any of the three totality rules fails fast even when
-    the generator happens to miss the shape.
+    the generator happens to miss the shape. Lane 34 adds the forced-
+    ifThenElse and known-Bool-case rules the same way: unit pins for
+    each rule and its near-misses, fixed seeds in discriminating
+    wrappers, and generator atoms for both shapes. Lane 34 round 2
+    restricts the forced-ifThenElse condition to KNOWN Bool by shape
+    (Bool constant or saturated bool-returning-builtin application):
+    total-non-Bool conditions are unit-pinned non-total, sit in the
+    generator pool, and have dead-binding and strict fixed seeds, so
+    the default run catches a relapse to the round-1 rule. Lane 34
+    round 3 (review n3) adds explicit generator arms for the
+    one-branch and three-branch Bool-builtin cases, a variable
+    scrutinee, and the known-Bool forced ifThenElse with a failing
+    delayed branch, each in a discriminating dead-binding wrapper,
+    so the DEFAULT run reaches every new rule and every near-miss
+    (the one-branch Bool-case rule was previously reached only by
+    the fixed witness r4-case-bool-1branch).
 
     Seeded and reproducible. [O3_DIFF_SEEDS]/[O3_DIFF_START] resize the
     run (suite default 200 seeds, 0..199; the lane ran 0..999 in
@@ -102,6 +117,19 @@ let choose7_emission d extra =
   apply_n choose_head
     (d :: List.map (fun c -> U.Lambda (fresh "cd", int c)) [ 0; 1; 2; 3; 4 ] @ [ extra ])
 
+(* Rule (a): force of a saturated forced-ifThenElse with a total
+   condition and Delays of total terms. *)
+let ite_force cond t e = force (apply_n (force1 U.IfThenElse) [ cond; delay t; delay e ])
+
+let less x y = app (app (U.Builtin U.LessThanInteger) x) y
+
+(* A total non-Bool builtin application (bytestring length of "a" is 1). *)
+let len_of t = app (U.Builtin U.LengthOfByteString) t
+let bs s = U.Constant (U.ByteString (Bytes.of_string s))
+
+(* Rule (b'): case on a saturated Bool-returning builtin. *)
+let case_bool_builtin x y b0 b1 = case (less x y) [ b0; b1 ]
+
 (* Failing atoms: well-typed-argument builtins that abort at runtime. *)
 let fail_div_zero = divide (int 1) (int 0)
 let fail_head_empty = head_of nil_int
@@ -115,6 +143,29 @@ let fail_choose7_partial = choose7_partial (idata 0) (int 0)
 let fail_choose7_const =
   apply_n choose_head [ idata 0; int 0; int 1; int 2; int 3; int 4; int 0 ]
 
+(* Rule (a) near-misses: each must stay non-total. *)
+let fail_ite_bad_branch = ite_force (less (int 1) (int 2)) (int 2) fail_div_zero
+let fail_ite_bad_cond = ite_force fail_div_zero (int 2) (int 3)
+let fail_ite_nondelay_branch = force (apply_n (force1 U.IfThenElse) [ tru; int 1; int 2 ])
+
+(* Rule (a) round-2 near-misses: the condition is total but NOT known
+   Bool by shape — an integer constant, a variable (see the unit pin),
+   a total integer sum, a total non-Bool builtin application — under a
+   forced ifThenElse with total delayed branches. Each must stay
+   non-total: the reference evaluator (and pluc) fail with
+   "ifThenElse: non-bool condition", so a dead binding must keep the
+   term (the round-1 rule erased it and flipped reject to accept). *)
+let fail_ite_int_cond = ite_force (int 1) (int 2) (int 3)
+let fail_ite_add_cond = ite_force (add (int 1) (int 2)) (int 2) (int 3)
+let fail_ite_len_cond = ite_force (len_of (bs "a")) (int 2) (int 3)
+
+(* Rule (b') near-misses: each must stay non-total. *)
+let fail_case_bool_1branch = case (less (int 1) (int 2)) [ int 1 ]
+let fail_case_bool_3branch = case (less (int 1) (int 2)) [ int 1; int 2; int 3 ]
+let fail_case_bool_badtail = case (less (int 1) (int 2)) [ int 1; fail_div_zero ]
+let fail_case_nonbool_scrut = case (add (int 1) (int 2)) [ int 1; int 2 ]
+let fail_case_bool_partial = case (app (U.Builtin U.LessThanInteger) (int 1)) [ int 1; int 2 ]
+
 let fail_atoms =
   [|
     fail_div_zero;
@@ -127,6 +178,17 @@ let fail_atoms =
     fail_case_index;
     fail_choose7_partial;
     fail_choose7_const;
+    fail_ite_bad_branch;
+    fail_ite_bad_cond;
+    fail_ite_nondelay_branch;
+    fail_ite_int_cond;
+    fail_ite_add_cond;
+    fail_ite_len_cond;
+    fail_case_bool_1branch;
+    fail_case_bool_3branch;
+    fail_case_bool_badtail;
+    fail_case_nonbool_scrut;
+    fail_case_bool_partial;
   |]
 
 (* Total atoms of varied values. *)
@@ -152,6 +214,8 @@ let ok_atoms =
     list_head_value;
     apply_n choose_head [ idata 0; int 0; int 1; int 2; int 3; int 4 ];
     force (delay (int 5));
+    ite_force (less (int 1) (int 2)) (int 2) (int 3);
+    case_bool_builtin (int 1) (int 2) (int 4) (int 5);
   |]
 
 (* Discriminating wrappers: redexes whose argument is evaluated eagerly
@@ -382,7 +446,7 @@ let gen_shared rng =
            (choose7_emission (app (U.Builtin U.IData) (var b)) (int 0)))
 
 let gen_term rng =
-  match Random.State.int rng 5 with
+  match Random.State.int rng 6 with
   | 4 -> gen_shared rng
   | 0 ->
       (match Random.State.int rng 7 with
@@ -395,7 +459,7 @@ let gen_term rng =
           wrappers.(i) f)
   | 1 -> w_pair_var_branch (U.Lambda (fresh "a", U.Lambda (fresh "b", fail_div_zero)))
   | 2 -> w_var_head (int 0)
-  | _ ->
+  | 3 ->
       (* Case with a lambda branch over a constant scrutinee, in a dead
          branch; plus bare (non-redex) failing atoms to pin verdicts. *)
       let scrut =
@@ -416,6 +480,27 @@ let gen_term rng =
       in
       let inner = case scrut branches in
       if Random.State.bool rng then w_dead_false inner else inner
+  | _ -> (
+      (* Round-3 reach arms (review n3): every new rule and every
+         near-miss in a discriminating dead-binding wrapper: the
+         one-branch and three-branch Bool-builtin cases, a variable
+         scrutinee, the known-Bool forced ifThenElse with a failing
+         delayed branch, plus firing controls (a known-Bool
+         ifThenElse and a two-branch Bool-builtin case).
+         The variable scrutinee is bound by an enclosing lambda
+         (terms are closed by construction); argument 5 makes the
+         case fail at runtime (index out of range), so a rule that
+         wrongly calls any of the near-miss shapes total diverges
+         from unopt. *)
+      match Random.State.int rng 6 with
+      | 0 -> w_unused fail_case_bool_1branch
+      | 1 -> w_unused fail_case_bool_3branch
+      | 2 ->
+          let v = fresh "vs" in
+          app (U.Lambda (v, w_unused (case (var v) [ int 1; int 2 ]))) (int 5)
+      | 3 -> w_unused fail_ite_bad_branch
+      | 4 -> w_unused (ite_force (less (int 1) (int 2)) (int 2) (int 3))
+      | _ -> w_unused (case_bool_builtin (int 1) (int 2) (int 4) (int 5)))
 
 (* Fixed seeds: every blocking reviewer witness, hand-encoded. *)
 
@@ -460,6 +545,18 @@ let fixed_r2_case_data = w_dead_false fail_case_data
    its value on every side. *)
 let fixed_emission_ok = w_dead_false (choose7_emission (idata 3) (int 99))
 
+(* Lane-34 controls: the newly-total shapes keep their value on every
+   side, and the near-miss shapes keep their failures. *)
+let fixed_r4_ite_force = w_unused (ite_force (less (int 1) (int 2)) (int 2) (int 3))
+let fixed_r4_ite_bad_branch = w_unused fail_ite_bad_branch
+(* Round-2 controls: the total-non-Bool-condition near-miss keeps its
+   failure in a dead binding (dropped only if total — the round-1
+   rule erased it and flipped reject to accept) and in a strict
+   position (all sides fail alike). *)
+let fixed_r4_ite_add_cond_dead = w_unused fail_ite_add_cond
+let fixed_r4_ite_add_cond_strict = w_strict fail_ite_add_cond
+let fixed_r4_case_bool = w_unused (case_bool_builtin (int 1) (int 2) (int 4) (int 5))
+let fixed_r4_case_bool_1branch = w_unused fail_case_bool_1branch
 (* Round-2 shared-subtree witnesses (bare lambdas: the comparator
    probes closures with 5 and 9, and the parameters survive every pass
    as free variables). Swap: [big_add2 5 9 = big_add2 9 5 = 38]: 76.
@@ -486,6 +583,12 @@ let fixed_seeds =
     ("r2-case-list-var-head", w_var_head (int 0));
     ("r2-case-data", fixed_r2_case_data);
     ("r2-emission-ok", fixed_emission_ok);
+    ("r4-ite-force", fixed_r4_ite_force);
+    ("r4-ite-bad-branch", fixed_r4_ite_bad_branch);
+    ("r4-ite-add-cond-dead", fixed_r4_ite_add_cond_dead);
+    ("r4-ite-add-cond-strict", fixed_r4_ite_add_cond_strict);
+    ("r4-case-bool", fixed_r4_case_bool);
+    ("r4-case-bool-1branch", fixed_r4_case_bool_1branch);
     ("r8-shared-swap", fixed_shared_swap);
     ("r8-shared-asym", fixed_shared_asym);
   ]
@@ -529,6 +632,55 @@ let test_totality_rules _ =
           U.Lambda (h, U.Lambda (t, var h)));
          int 0;
        ]);
+  (* Rule (a) (round 2): force of a saturated forced-ifThenElse
+     whose condition is total AND known Bool by shape (a Bool
+     constant, or a saturated bool-returning-builtin application)
+     with Delays of total terms is total. Round 1 also accepted any
+     total condition; that erased failing non-bool conditions, so the
+     pins below lock the restriction. *)
+  assert_total "forced ifThenElse, comparison cond"
+    (ite_force (less (int 1) (int 2)) (int 2) (int 3));
+  assert_total "forced ifThenElse, Bool constant cond"
+    (ite_force tru (int 2) (int 3));
+  assert_total "forced ifThenElse, nullList cond"
+    (ite_force (app (force1 U.NullList) nil_int) (int 2) (int 3));
+  assert_nontotal "forced ifThenElse, Var cond"
+    (ite_force (var (fresh "c")) (int 2) (int 3));
+  assert_nontotal "forced ifThenElse, integer constant cond" fail_ite_int_cond;
+  assert_nontotal "forced ifThenElse, total non-Bool sum cond" fail_ite_add_cond;
+  assert_nontotal "forced ifThenElse, total non-Bool builtin cond" fail_ite_len_cond;
+  assert_nontotal "forced ifThenElse, failing delayed branch" fail_ite_bad_branch;
+  assert_nontotal "forced ifThenElse, failing condition" fail_ite_bad_cond;
+  assert_nontotal "forced ifThenElse, non-Delay branch" fail_ite_nondelay_branch;
+  assert_nontotal "force of variable" (force (var (fresh "v")));
+  (* Rule (b'): case on a saturated Bool-returning builtin with two
+     total branches is total. *)
+  assert_total "case on lessThanInteger, two total branches"
+    (case_bool_builtin (int 1) (int 2) (int 4) (int 5));
+  assert_total "case on nullList, two total branches"
+    (case (app (force1 U.NullList) nil_int) [ int 4; int 5 ]);
+  (* Lane 34 round 5 (lane-36 landing guard, front-end independent):
+     ill-typed builtin arguments stay classed total — the
+     well-typed-argument precondition. [equalsInteger] on a
+     bytestring and an integer (the reviewer's `equalsInteger #78 1`;
+     [bs "x"] is the byte 0x78) and [nullList] on an integer (the
+     reviewer's `nullList 1`) are saturated Bool-returning builtins,
+     so rules (a)/(b') treat them exactly like well-typed
+     conditions/scrutinees. This pins the optimizer-side soundness
+     boundary: it holds only because the front end (CBL-66/CBL-67)
+     can no longer emit such terms. *)
+  assert_total "forced ifThenElse, ill-typed equalsInteger cond"
+    (ite_force
+       (app (app (U.Builtin U.EqualsInteger) (bs "x")) (int 1))
+       (int 2) (int 3));
+  assert_total "case on ill-typed nullList scrutinee, two total branches"
+    (case (app (force1 U.NullList) (int 1)) [ int 4; int 5 ]);
+  assert_nontotal "case on Bool builtin, one branch" fail_case_bool_1branch;
+  assert_nontotal "case on Bool builtin, three branches" fail_case_bool_3branch;
+  assert_nontotal "case on Bool builtin, failing branch" fail_case_bool_badtail;
+  assert_nontotal "case on non-Bool builtin" fail_case_nonbool_scrut;
+  assert_nontotal "case on partial Bool builtin" fail_case_bool_partial;
+  assert_nontotal "case on variable scrutinee" (case (var (fresh "v")) [ int 1; int 2 ]);
   assert_bool "cse agrees with optimize" (Cabol_uplc.Cse.is_total fail_case_data = Opt.is_total fail_case_data)
 
 (* Outcome comparison. *)

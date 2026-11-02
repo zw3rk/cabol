@@ -170,6 +170,11 @@ type expectation =
   | HeadRefuses of { code : string; message : string; hint : string }
   | BothRefuse of { head_message : string; base_message : string }
   | Identical
+  | HeadBuiltin of { o1 : string * string; default : string * string }
+  (** Lane 34 round 9 (N3): both compilers compile, but HEAD lowers
+      the comparison from the operands' proven kinds while L37F used
+      the picture dispatch. The per-opt (head, base) needles name the
+      two sides of that builtin swap. *)
   | HeadCBL77 of { message : string }
   (** Lane 39 (CBL-77, user decision 2026-10-30): HEAD refuses the
       cell's bare duplicate reference as CBL-77 while the L37F base
@@ -230,15 +235,16 @@ let n2_g1_occurs_after = "12:11: error: [CBL-77] N is a REDEFINES item and is al
 let n2_g1_grpleaf_after = "13:11: error: [CBL-77] N is a group-REDEFINES item and is also declared as N OF H; rename one"
 
 let n3_pol67 =
-  "12:15: error: [CBL-67] cannot compare CURRENT-POLICY-ID with numeric \
-   literal 1"
+  "12:15: error: [CBL-67] cannot compare CURRENT-POLICY-ID (alphanumeric) \
+   with numeric literal 1"
 
 let n3_pol66_head =
   "12:15: error: [CBL-66] IF condition must be a condition (comparison, \
    condition name, Bool function); got an alphanumeric expression"
 
 let n3_pay67 =
-  "20:15: error: [CBL-67] cannot compare DATUM with numeric literal 1"
+  "20:15: error: [CBL-67] cannot compare DATUM (alphanumeric) with numeric \
+   literal 1"
 
 let n3_pay66_head =
   "20:15: error: [CBL-66] IF condition must be a condition (comparison, \
@@ -728,8 +734,11 @@ let cells =
       linkage = lk_pay_9;
       body = if7 "DATUM = 1";
       hook = "DATUM: Int";
-      expect = Identical;
-      rule = "LINKAGE homonym shadows the builtin: the homonym's answer";
+      expect = HeadBuiltin { o1 = ("x_1_int", "x_1_bs"); default = ("unIData", "equalsByteString") };
+      rule =
+        "LINKAGE homonym shadows the builtin: the homonym's answer; lane 34 \
+         round 9 (N3) lowers the proven-Int comparison with \
+         equalsInteger/unIData where L37F used equalsByteString/unBData";
     };
   ]
 
@@ -778,6 +787,29 @@ let run_cell (c : cell) _ =
           unlink_quiet h_uplc;
           unlink_quiet b_uplc;
           assert_bool (tag ^ ": UPLC bytes differ") eq
+      | HeadBuiltin { o1; default } ->
+          assert_equal ~msg:(tag ^ " compile rc") b_rc h_rc;
+          assert_equal ~msg:(tag ^ ": HEAD refuses") 0 h_rc;
+          assert_equal ~msg:(tag ^ ": L37F refuses") 0 b_rc;
+          let hn, bn = if opt = "o1" then o1 else default in
+          let read_all path =
+            let ic = open_in_bin path in
+            let n = in_channel_length ic in
+            let s = really_input_string ic n in
+            close_in ic;
+            s
+          in
+          let h_text = read_all h_uplc and b_text = read_all b_uplc in
+          unlink_quiet h_uplc;
+          unlink_quiet b_uplc;
+          assert_bool (tag ^ ": HEAD builtin " ^ hn) (contains hn h_text);
+          assert_bool (tag ^ ": L37F builtin " ^ bn) (contains bn b_text);
+          assert_bool
+            (tag ^ ": HEAD still emits " ^ bn)
+            (not (contains bn h_text));
+          assert_bool
+            (tag ^ ": L37F emits " ^ hn)
+            (not (contains hn b_text))
       | HeadCBL77 { message } ->
           assert_bool (tag ^ ": HEAD compiles, want CBL-77") (h_rc <> 0);
           assert_equal ~msg:(tag ^ ": code") "[CBL-77]"

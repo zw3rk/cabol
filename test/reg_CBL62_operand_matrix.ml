@@ -554,20 +554,32 @@ let write_temp_cabol ~label source =
     (fun () -> output_string oc source);
   path
 
-let run_cli exe args =
+(** Lane 34 round 7 (controller decision Y2): [~extra_env] prefixes
+    the child command with [env] assignments, so the totprec switch
+    below affects only that compiler run. The test process
+    environment is never mutated (OUnit2 fails tests that change
+    it). *)
+let run_cli ?(extra_env = []) exe args =
   let out_path = Filename.temp_file "reg_cbl62mx_cli_" ".out" in
   Fun.protect
     ~finally:(fun () -> try Sys.remove out_path with Sys_error _ -> ())
     (fun () ->
       let cmd =
         String.concat " "
-          (Filename.quote exe :: List.map Filename.quote args
-         @ [ ">"; Filename.quote out_path; "2>&1" ])
+          ((if extra_env = [] then []
+            else
+              [ "env" ]
+              @ List.map Filename.quote extra_env)
+          @ [ Filename.quote exe ]
+          @ List.map Filename.quote args
+          @ [ ">"; Filename.quote out_path; "2>&1" ])
       in
       let status = Sys.command cmd in
       (status, read_file out_path))
 
-let cli_compile_o1 exe source =
+let totprec_env = [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ]
+
+let cli_compile_o1 ?(totprec = false) exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -578,14 +590,18 @@ let cli_compile_o1 exe source =
           try Sys.remove uplc_path with Sys_error _ -> ())
         (fun () ->
           let status, out =
-            run_cli exe [ "compile"; path; "-O"; "1"; "-o"; uplc_path ]
+            run_cli exe
+              ~extra_env:
+                (if totprec then [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ]
+                 else [])
+              [ "compile"; path; "-O"; "1"; "-o"; uplc_path ]
           in
           if status = 0 then (status, read_file uplc_path)
           else (status, out)))
 
 (* Default optimization level (no -O flag): the invariant test pins
    base outcomes at both -O1 and default, so HEAD must match at both. *)
-let cli_compile_default exe source =
+let cli_compile_default ?(totprec = false) exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -596,14 +612,17 @@ let cli_compile_default exe source =
           try Sys.remove uplc_path with Sys_error _ -> ())
         (fun () ->
           let status, out =
-            run_cli exe [ "compile"; path; "-o"; uplc_path ]
+            run_cli exe
+              ~extra_env:(if totprec then totprec_env else [])
+              [ "compile"; path; "-o"; uplc_path ]
           in
           if status = 0 then (status, read_file uplc_path)
           else (status, out)))
 
 (* Copybook variant: the source and its COPY book live in one fresh
    directory (COPY resolves next to the source file). *)
-let cli_compile_opt_copybook exe ~opt source ~copy_name ~copy_content =
+let cli_compile_opt_copybook ?(totprec = false) exe ~opt source ~copy_name
+    ~copy_content =
   let dir =
     Filename.concat (Filename.get_temp_dir_name ())
       (Printf.sprintf "cbl62inv_%d_%d" (Unix.getpid ())
@@ -632,6 +651,7 @@ let cli_compile_opt_copybook exe ~opt source ~copy_name ~copy_content =
         (fun () ->
           let status, out =
             run_cli exe
+              ~extra_env:(if totprec then totprec_env else [])
               ([ "compile"; src_path; "-o"; uplc_path ] @ opt)
           in
           if status = 0 then (status, read_file uplc_path)
@@ -3088,6 +3108,66 @@ let is_r11_unproven_sub tid sname =
       | _ -> false)
   | _ -> false
 
+(* Lane 34 round 6 (controller decision 2026-10-29, "Front end proves
+   these"): the shared classifier proves SELECT-bound names Data, so
+   these comparison templates refuse CBL-67 on every SELECT form that
+   binds a Data term (was: compiled, then rejected or accepted at run
+   time). Round 10 (U2): UTXO-REFERENCE SELECT names prove Utxo at
+   Compare sites instead (their old KUnknown carve-out is gone), so
+   the Read-slot templates comparing SLX with a number refuse with
+   lane 38's CBL-67 UTXO form; the write-then-read set-index shape
+   still compiles (a written UTXO-REFERENCE name stays Unknown).
+   The slot is always the SELECT name (SLX here); the other side is
+   the template's fixed numeric. *)
+let lane34_select_cmp_tids =
+  [ "if-cond"; "set-index"; "search-when"; "perform-until";
+    "eval-subject"; "eval-thru-low"; "eval-thru-high" ]
+
+let is_lane34_select_cmp tid sname =
+  List.mem tid lane34_select_cmp_tids
+  && is_select_sname sname && sname <> "sel-utxo"
+
+let is_lane34_select_utxo_cmp tid sname =
+  sname = "sel-utxo"
+  &&
+  (match tid with
+  | "if-cond" | "search-when" | "eval-subject" -> true
+  | _ -> false)
+
+let lane34_select_data_message tid =
+  let hint =
+    "\nhint: compare a PIC 9 or PIC X item, or use FUNCTION EQUALS-DATA"
+  in
+  match tid with
+  | "if-cond" | "search-when" | "eval-subject" ->
+      "cannot compare Data item SLX with numeric literal 7" ^ hint
+  | "set-index" ->
+      "cannot compare Data item SLX with numeric literal 9" ^ hint
+  | "perform-until" ->
+      "cannot compare numeric N (PIC 9) with Data item SLX" ^ hint
+  | "eval-thru-low" | "eval-thru-high" ->
+      "cannot compare numeric EV (PIC 9) with Data item SLX" ^ hint
+  | _ -> invalid_arg "lane34_select_data_message"
+
+(* Lane-34 SELECT Data refusals locate at the comparison the lowering
+   builds, which is not always the slot's first body occurrence:
+   - eval-subject: the EVALUATE desugar localizes each arm comparison
+     at the arm value, so the refusal sits on the WHEN literal (the
+     body's only occurrence of the arm value [valu]);
+   - set-index: the SET target is a write (no comparison runs there);
+     the refusal sits on the trailing IF's read, i.e. the slot's first
+     occurrence at/after the second body line. *)
+let lane34_select_data_loc tid body slot valu =
+  match tid with
+  | "eval-subject" -> find_slot body (string_of_int valu)
+  | "set-index" -> (
+      match body with
+      | _ :: rest ->
+          let off, col = find_slot rest slot in
+          (off + 1, col)
+      | [] -> assert_failure "matrix: set-index body has no SET line")
+  | _ -> find_slot body slot
+
 (* (a) cell: unsubscripted refuses (or compiles for the redefines
    positive control). *)
 let exp_of t sh =
@@ -3113,7 +3193,19 @@ let exp_of t sh =
       match string_a_lane37 t sh with
       | Some exp -> exp
       | None -> ( match t.kind with
-  | R when is_dropping_tid t.tid && sh.sname = "qual" ->
+      (* Lane 34 round 6: SELECT-bound Data names refuse mismatched
+         comparisons at every read slot (if-cond, set-index trailing
+         IF, search-when, perform-until, evaluate arms). Round 10
+         (U2): UTXO-REFERENCE SELECT names refuse with lane 38's
+         UTXO form instead. *)
+      | R when is_lane34_select_cmp t.tid sh.sname ->
+          RShape ("CBL-67", lane34_select_data_message t.tid)
+      | R when is_lane34_select_utxo_cmp t.tid sh.sname ->
+          RShape
+            ( "CBL-67",
+              "cannot compare a UTXO reference SLX with numeric 7\n\
+               hint: compare two UTXO references or two non-UTXO values" )
+      | R when is_dropping_tid t.tid && sh.sname = "qual" ->
       (* The shared qual shape declares the table first: the dropping
          production flattens `X OF G` to the bare name, which resolves
          to the scalar H.X — compiles (the table-last order is
@@ -3127,6 +3219,12 @@ let exp_of t sh =
          three cases (like an OCCURS item itself). *)
       Compiles
   | R -> sh.exp_read
+  | W when is_lane34_select_cmp t.tid sh.sname ->
+      (* Lane 34 round 9 (N4): the SET target is a write to the SELECT
+         name, so the SELECT fact ends there; the trailing IF reads
+         Unknown and compiles. Only set-index has kind W among these
+         tids, so this arm is exactly the write-then-read shape. *)
+      Compiles
   | W -> (
       match sh.sname with
       | "redefines" -> (
@@ -3195,7 +3293,16 @@ let test_a t sh _ =
              declaration, not at the reference slot. *)
           check_cbl_shape ~label ~code ~message ~line ~col source
       | None ->
-          let off, col = find_slot body slot in
+          let off, col =
+            (* Lane 34 round 6: SELECT Data refusals locate at the
+               comparison the lowering builds (arm value / trailing
+               IF read), not the slot's first occurrence. Round 10
+               (U2): the UTXO form shares the same sites. *)
+            if is_lane34_select_cmp t.tid sh.sname
+               || is_lane34_select_utxo_cmp t.tid sh.sname then
+              lane34_select_data_loc t.tid body slot sh.slot_value
+            else find_slot body slot
+          in
           check_cbl_shape ~label ~code ~message ~line:(body_start + off)
             ~col source)
   | Compiles -> (
@@ -6948,6 +7055,39 @@ let run_inv_cell c _ =
         | Ref _ ->
             assert_failure ("inv-" ^ c.iname ^ ": ibytes on a refusal cell")
         | Par ->
+            (* Lane 34 round 7 (controller decision Y2): the rules-on
+               assertion — HEAD with the precision rules on has the
+               same rc and the same pluc verdict as the base exe. *)
+            let rules_on tag (head_rc, head_out) (base_rc, base_out) =
+              let label =
+                Printf.sprintf "inv-%s-%s-ruleson" c.iname tag
+              in
+              assert_equal ~msg:(label ^ " rc = base rc") base_rc head_rc;
+              if head_rc = 0 then (
+                let h_status, _ = eval_inv head_out c.idatum in
+                let b_status, _ = eval_inv base_out c.idatum in
+                assert_equal
+                  ~msg:(label ^ " pluc verdict = base verdict")
+                  b_status h_status)
+            in
+            rules_on "o1" head_o1 base_o1;
+            rules_on "dflt" head_dflt base_dflt;
+            (* Byte identity with the switch set: HEAD must reproduce
+               the pre-lane-34 base bytes exactly. *)
+            let head_sw_o1 =
+              match c.icopy with
+              | None -> cli_compile_o1 ~totprec:true new_exe source
+              | Some (copy_name, copy_content) ->
+                  cli_compile_opt_copybook ~totprec:true new_exe
+                    ~opt:[ "-O"; "1" ] source ~copy_name ~copy_content
+            in
+            let head_sw_dflt =
+              match c.icopy with
+              | None -> cli_compile_default ~totprec:true new_exe source
+              | Some (copy_name, copy_content) ->
+                  cli_compile_opt_copybook ~totprec:true new_exe ~opt:[]
+                    source ~copy_name ~copy_content
+            in
             let cmp tag (head_rc, head_uplc) (base_rc, base_uplc) =
               if head_rc = 0 && base_rc = 0 then
                 assert_bool
@@ -6955,8 +7095,8 @@ let run_inv_cell c _ =
                  ^ " UPLC byte-identical to base")
                   (head_uplc = base_uplc)
             in
-            cmp "o1" head_o1 base_o1;
-            cmp "dflt" head_dflt base_dflt))
+            cmp "o1" head_sw_o1 base_o1;
+            cmp "dflt" head_sw_dflt base_dflt))
 
 (* Presence witness: every multiply-bound form the pre-pass counts is
    named here (WS/LINKAGE/copybook duplicates incl. table columns, 88
@@ -8869,6 +9009,8 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
+      (* Lane 39: Ref cells carry no UPLC (CBL-77 precedes); the Y2
+         ibytes=true restoration applied when this cell compiled. *)
       ibytes = false;
       ibase = true;
     };
@@ -10567,6 +10709,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
+      (* Lane 34 round 7: byte-identity holds with CABOL_DEBUG_UPLC_DISABLE=totprec. *)
       ibytes = true;
       ibase = true;
     };
@@ -12945,11 +13088,14 @@ let inv_cells_r12 = [
        {|IF F9 = 7 ACCEPT ELSE REJECT END-IF.|}
      ];
       idatum = default_datum;
-      ihead = Par;
+      (* Lane 34 round 6 (controller decision 2026-10-29): SELECT F9
+         shadows the OCCURS table and binds a Data term, so the
+         comparison is CBL-67 (was: compiled, rejected at run time). *)
+      ihead = Ref "[CBL-67] cannot compare Data item F9 with numeric literal 7";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13377,11 +13523,14 @@ let inv_cells_r12 = [
       ];
       ibody = [];
       idatum = default_datum;
-      ihead = Par;
+      (* Lane 34 round 6 (controller decision 2026-10-29): SELECT F9
+         shadows the OCCURS table and binds a Data term, so the
+         comparison is CBL-67 (was: compiled, rejected at run time). *)
+      ihead = Ref "[CBL-67] cannot compare Data item F9 with numeric literal 7";
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {

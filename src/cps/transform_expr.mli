@@ -253,13 +253,19 @@ val check_cbl77_program :
 (** Lane 37 round 7 (controller decision 1): the write-path
     greatest fixpoint over [paragraphs] and [entry_sentences]
     (flow-insensitive). Returns storage key to proven
-    representation proofs plus X2 built-in dropped names (uppercase).
-    Pure: reads declarations from [context], writes nothing. *)
+    representation proofs plus X2 built-in dropped names (uppercase)
+    plus every targeted storage key (lane 34 round 8: written keys
+    for the WS-USAGE-DATA gate) plus the lane-34 round-9 void
+    spellings and written-DATA join plus the lane-34 round-11
+    program-wide re-bind counts. Pure: reads declarations from
+    [context], writes nothing. *)
 val collect_lane37_storage_kinds :
   Transform_context.context ->
   Cabol_common.Ast.paragraph Cabol_common.Ast.node list ->
   Cabol_common.Ast.sentence list list ->
   (string * [ `Int | `Bytes | `Bool | `List ] list) list * string list
+  * string list * string list * (string * int) list
+  * (string * [ `Int | `Bytes | `Data | `Unknown ]) list
 
 val find_pic :
   Transform_context.context ->
@@ -462,14 +468,16 @@ type operand_read_site = [ `Compare | `Arith | `Other ]
       PIC 9/S9-shaped with an integer initial binding and whose
       every procedure write stores a proven integer; a
       PIC-converted binder (SEARCH index, integer PERFORM VARYING
-      counter, integer EVALUATE MATCHING bind); or a LINKAGE
+      counter, integer EVALUATE MATCHING bind); a MAP-OF INTEGER
+      iteration binder (lane 34 round 6); or a LINKAGE
       PIC 9/S9 scalar leaf (a read-only datum the typed lowerings
       unwrap by PIC).
     - [`Bytes]: typed use sites receive a UPLC ByteString: an
       alphanumeric literal, a scalar WS storage with an
       alphanumeric-or-absent picture, bytes initial binding and
       all-bytes writes, a PIC-converted alphanumeric MATCHING
-      bind, or a LINKAGE PIC X scalar leaf.
+      bind, a MAP-OF BYTESTRING iteration binder (lane 34 round
+      6), or a LINKAGE PIC X scalar leaf.
     - [`Bool]: the term is a UPLC Bool: a TRUE/FALSE literal or an
       allow-listed Bool builtin.
     - [`List]: typed list uses receive a UPLC list: an
@@ -478,12 +486,20 @@ type operand_read_site = [ `Compare | `Arith | `Other ]
       owning table's every write stores a proven list. A
       subscripted element read answers its element kind instead
       (see below).
+    - [`Data]: the term is a UPLC Data value: a MAP-OF DATA
+      iteration binder, a SELECT-bound name (every SELECT form
+      binds a Data term), or a scalar WS USAGE DATA item (lane 34
+      round 6). Data = Data comparisons keep compiling; a Data
+      operand compared with a proven numeric or alphanumeric is
+      CBL-67.
     - [`Unknown]: no guarantee — write-unproven storages,
       unproven table reads (never [Int]/[Bytes]/[Bool]), unproven
       table elements (Plutus Data until the use site unwraps),
-      LINKAGE items without a proven PIC rule,
-      SCRIPT-PARAMETERS/USAGE-DATA reads (Data), unproven FUNCTION
-      results, raw (unconverted) binders, undeclared names, and
+      LINKAGE items without a proven PIC rule (LINKAGE USAGE DATA
+      included: unwrapped by the other operand's kind),
+      SCRIPT-PARAMETER reads (Data), unproven FUNCTION
+      results, raw (unconverted) binders other than MAP-OF
+      iteration binders, undeclared names, and
       refusal shapes. A subscripted element read whose owning
       table keeps the [List] proof answers the element
       declaration's kind ([Int] for numeric, [Bytes] for
@@ -504,14 +520,19 @@ type operand_read_site = [ `Compare | `Arith | `Other ]
     the answer resolved in the real lowering context. [`Utxo]
     (lane 38): the Spending ScriptInfo UTXO reference
     (CURRENT-SPENDING-UTXO), read exactly where the lowering binds
-    it. Every existing consumer keeps its outcome: equality tests
+    it. [`Data] (lane 34 round 6, round-8 site rule): a MAP-OF
+    DATA iteration binder or a non-UTXO-REFERENCE SELECT-bound name
+    at a comparison position, or a scalar WS USAGE DATA item no
+    procedure write targets (an unwritten item holds its initial
+    Data term).
+    Every existing consumer keeps its outcome: equality tests
     against [`Int] are unaffected, and lane 36's checks never see
     it (the txoutref pre-leg) or stay silent on it. *)
 val operand_runtime_kind :
   ?site:operand_read_site ->
   Transform_context.context ->
   Cabol_common.Ast.operand ->
-  [ `Int | `Bytes | `Bool | `List | `Utxo | `Unknown ]
+  [ `Int | `Bytes | `Bool | `List | `Data | `Utxo | `Unknown ]
 
 (** Lane 37 round 4: true iff the description's bound value is a
     UPLC integer (mirror of [Transform_perf.scalar_default]). *)

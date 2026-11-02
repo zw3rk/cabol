@@ -869,6 +869,21 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+; Lane 34 round 6 (controller decision 2026-10-29): MAP iteration
+; binders, SELECT-bound names and WS USAGE DATA items prove their
+; kinds; CBL-67 refuses their mismatched comparisons at every level.
+(test
+ (name reg_CBL67_binder_select_data)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL67_binder_select_data)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; Lane 36 R6 (F3 homonym cells): same-named items, REDEFINES aliases,
 ; group-REDEFINES leaves and MAP/loop binders shadowing CBL-66/67/68
 ; operands, bare and qualified. HEAD vs MAIN (CABOL_MATRIX_BASE) compile

@@ -266,8 +266,11 @@ let t_x2_policy_write _ =
   in
   assert_hook ~label:"x2-pol" ~name:"CURRENT-POLICY-ID" ~kind:"Unknown"
     source;
+  (* Lane 34 round 9 (N3): a proven-Bytes PIC-less operand names its
+     kind, so the operand description matches the kind the check
+     decided on; the base pin below keeps the old wording. *)
   assert_head_refuses ~label:"x2-pol" ~code:"[CBL-67]"
-    ~message:"cannot compare CURRENT-POLICY-ID with numeric literal 1"
+    ~message:"cannot compare CURRENT-POLICY-ID (alphanumeric) with numeric literal 1"
     source;
   assert_head_refuses ~label:"x2-pol-hint" ~code:"[CBL-67]"
     ~message:"hint: compare two numerics or two alphanumerics" source;

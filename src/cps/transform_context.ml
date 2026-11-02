@@ -60,6 +60,22 @@ type binding_kind =
   | K_table of string * int option
   | K_element
   | K_unknown
+
+type binder_install =
+  | B_map of map_type
+  | B_search
+  | B_counter
+(** Lane 34 round 9 (controller decision 2026-11-01, "Prove more,
+    refuse the rest"): which binder installed the innermost flow-local
+    binding for a name. [B_map] carries the declared MAP-OF element
+    type of a [PERFORM VARYING key, value IN map] iteration binder;
+    [B_search] marks a [SEARCH ... VARYING] index (the lowering binds
+    an integer); [B_counter] marks a [PERFORM VARYING] counter (the
+    fix-combinator parameter shadows any outer binder). Innermost
+    first, installed next to [local_overrides]/[iteration_binders] on
+    the loop-body context only, so shadowing restores by
+    construction. Replaces [map_binder_types]: the stack answers
+    which binder a read observes, not just the MAP type. *)
 (** The kind of value a name binding denotes (R5 round-5 ONE
     DERIVATION): [K_table (occurs_name, count)] for a table (a
     list-valued binding: OCCURS, OCCURS DYNAMIC, G1 subordinate lists,
@@ -396,6 +412,48 @@ type context = {
       accumulator is a lost-write vehicle and is refused. Scoped by
       construction: installed with [{ ctx with ... }] on the body
       context only. *)
+  lane34_binder_stack : (identifier * binder_install) list;
+  (** Lane 34 round 9 (controller decision 2026-11-01, "Prove more,
+      refuse the rest"): the binder install stack — which binder
+      installed the innermost flow-local binding for each name
+      ([B_map] with the declared MAP-OF element type, [B_search] for a
+      SEARCH index, [B_counter] for a PERFORM VARYING counter).
+      Innermost first, installed next to
+      [local_overrides]/[iteration_binders] on the loop-body context
+      only. Lets the shared classifier answer the kind the lowering's
+      read observes — a MAP fact only while the innermost install is
+      the MAP binder itself — following the lowering's own resolution
+      order, never a WS-homonym name scan. *)
+  lane34_void_spellings : string list;
+  (** Lane 34 round 9, tested case-insensitively since round 11 (Z1):
+      authored spellings targeted by at least one non-binder
+      procedure write anywhere in the program (the binder's own
+      binding writes are exempt), from the same write walk the
+      lane-37 fixpoint consumes. A binder/SELECT fact for a name
+      matching (case-insensitively, like SELECT resolution) a
+      listed spelling has ended: the lowering reads the write's
+      binding, not the original. *)
+  lane34_rebind_counts : (string * int) list;
+  (** Lane 34 round 11 (Z1): uppercase spelling to program-wide
+      binder-form bind occurrence count — one entry per SEARCH
+      VARYING index, EVALUATE MATCHING arm bind (["_"] excluded),
+      PERFORM VARYING ... IN key/value install and PERFORM VARYING
+      counter occurrence, over every paragraph and entry point body
+      (a performed paragraph's own body is its own unit; the
+      lowering pastes it at the PERFORM site, so its binds count
+      program-wide). A binder name keeps its fact iff its count is
+      at most 1 (its own install, never re-bound); a SELECT name
+      keeps its fact iff its count is 0. Case-insensitive, like
+      SELECT resolution itself (the lowering's own assoc is exact,
+      so this over-voids — sound). *)
+  lane34_data_kinds
+    : (string * [ `Int | `Bytes | `Data | `Unknown ]) list;
+  (** Lane 34 round 9: written scalar WS USAGE DATA storage key to its
+      write-join kind — the join of every targeting write's source
+      kind with the native empty-bytestring initial value (all Bytes
+      -> Bytes, all Int -> Int, all Data -> Data, mixed or unknown ->
+      Unknown). Computed once per program in
+      [collect_lane37_storage_kinds]; the classifier consults it. *)
   string_digits_use : (string * Cabol_common.Ast.loc) option ref;
   (** Lane 37 (user decision 2026-10-27): first-use record for the
       shared COBOL-digits formatter. [None] until a STRING statement
@@ -435,6 +493,15 @@ type context = {
       name that any statement writes gets the written kind only where
       X1 would keep it, else Unknown. Computed once per program in
       [collect_lane37_storage_kinds]; the classifier consults it. *)
+  lane37_written_keys : string list;
+  (** Lane 34 round 8: every storage key targeted by at least one
+      procedure write, from the same write walk the lane-37 fixpoint
+      consumes ([Transform_expr.collect_lane37_storage_kinds] third
+      return). A scalar WS USAGE DATA item whose key is listed holds
+      a written value, so the lane-34 N1 join
+      ([lane34_data_kinds], same walk's fifth return) answers; an
+      unlisted item holds its native empty-bytestring initial value
+      (round 9, N2: Bytes, no longer the Data term). *)
 }
 
 (** Empty context for initialization *)
@@ -482,11 +549,16 @@ let empty_context =
     read_operand_spans = [];
     read_qual_chains = [];
     iteration_binders = [];
+    lane34_binder_stack = [];
+    lane34_void_spellings = [];
+    lane34_rebind_counts = [];
+    lane34_data_kinds = [];
     string_digits_use = ref None;
     lane37_kinds = [];
     pattern_binders = [];
     cbl62_multiply_bound = [];
     lane38_builtin_dropped = [];
+    lane37_written_keys = [];
   }
 
 (** {2 LINKAGE ScriptContext pieces}

@@ -4667,7 +4667,15 @@ let lane37_write_keys ctx name =
   match ws with
   | _ :: _ -> ws
   | [] when lane38_is_builtin_name ctx name -> [ lane38_builtin_key name ]
-  | [] -> []
+  (* Lane 34 round 9: a write to a name with no WS homonym (a binder
+     spelling never declared in WS, e.g. a MAP binder with no
+     homonym) still rebinds the name in the lowering (the write
+     targets the binder's TLet), so record it under the empty key —
+     never a storage key — with its spelling instead of vanishing.
+     Without this the write is invisible to the void rule and the
+     binder fact is wrongly kept. The fixpoint ignores the empty key
+     (no storage key is empty) and [written] filters it. *)
+  | [] -> [ "" ]
 
 (** The storage key the operand [op] reads under the shared
     resolution (the pre-pass context carries no overrides, so this
@@ -5770,6 +5778,101 @@ and lane37_writes_of_opt_list ctx (scope : lane37_scope) = function
   | Some bodies -> lane37_writes_of_stmts ctx scope bodies
   | None -> []
 
+(** Lane 34 round 11 (Z1, controller decision "shrink the seam"):
+    every spelling a binder form binds, anywhere in the program — one
+    uppercase entry per binder occurrence, so multiplicity counts.
+    SEARCH VARYING index (gated on unrolled positions exactly like
+    the write walk: with no position the lowering emits no index
+    TLet), EVALUATE MATCHING arm bind (["_" ] binds nothing), PERFORM
+    VARYING ... IN key/value install and PERFORM VARYING counter.
+    Ordinary writes (MOVE, SET, COMPUTE, CALL RETURNING, ...) are not
+    binds: they already void through [lane34_void_spellings]. No
+    scopes are tracked: every paragraph and entry point body
+    contributes its own occurrences, and a performed paragraph's body
+    is walked as its own unit — the lowering pastes it at the PERFORM
+    site ([Transform_perform.substitute_paragraph_markers] splices
+    the caller's rest statements through [replace_terminal_unit]), so
+    a bind inside a performed paragraph re-binds every same-spelled
+    binder program-wide (review R5 B1). The round-10 comment premise
+    "a performed paragraph lowers as its own function" was false and
+    is dropped: no binding scope is modelled anymore. *)
+let rec lane34_binds_of_stmt ctx st =
+  match st.node with
+  | SearchStmt (SearchBasic { table_name; varying; at_end; when_clauses; _ })
+    ->
+      let index_var =
+        match varying with Some v -> v | None -> table_name ^ "_IDX"
+      in
+      (if lane37_search_has_positions ctx table_name then
+         [ String.uppercase_ascii index_var ]
+       else [])
+      @ lane34_binds_of_stmts ctx at_end
+      @ List.concat_map
+          (fun (_, body) -> lane34_binds_of_stmts ctx body)
+          when_clauses
+  | SearchStmt
+      (SearchAll { table_name; at_end; when_clause = (_, body); _ }) ->
+      let index_var = table_name ^ "_IDX" in
+      (if lane37_search_has_positions ctx table_name then
+         [ String.uppercase_ascii index_var ]
+       else [])
+      @ lane34_binds_of_stmts ctx at_end
+      @ lane34_binds_of_stmts ctx body
+  | PerformStmt (PerformVarying { varying; body; _ }) ->
+      String.uppercase_ascii varying :: lane34_binds_of_stmts ctx body
+  | PerformStmt (PerformUntil { body; _ }) ->
+      lane34_binds_of_stmts ctx body
+  | PerformStmt (PerformVaryingMap { key_var; value_var; body; _ }) ->
+      String.uppercase_ascii key_var
+      :: String.uppercase_ascii value_var
+      :: lane34_binds_of_stmts ctx body
+  | PerformStmt (PerformParagraph _ | PerformThru _) -> []
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      lane34_binds_of_stmts ctx then_stmts
+      @ (match else_stmts with
+        | Some bodies -> lane34_binds_of_stmts ctx bodies
+        | None -> [])
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.concat_map
+        (fun (_, body) -> lane34_binds_of_stmts ctx body)
+        when_clauses
+      @ (match when_other with
+        | Some bodies -> lane34_binds_of_stmts ctx bodies
+        | None -> [])
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.concat_map
+        (fun arm ->
+          List.filter_map
+            (fun b ->
+              if String.equal b "_" then None
+              else Some (String.uppercase_ascii b))
+            arm.arm_binds
+          @ lane34_binds_of_stmts ctx arm.arm_stmts)
+        arms
+      @ (match when_other with
+        | Some bodies -> lane34_binds_of_stmts ctx bodies
+        | None -> [])
+  | AddStmt { on_size_error; not_on_size_error; _ }
+  | SubtractStmt { on_size_error; not_on_size_error; _ } ->
+      lane34_binds_of_opt_list ctx on_size_error
+      @ lane34_binds_of_opt_list ctx not_on_size_error
+  | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+      lane34_binds_of_opt_list ctx on_size_error
+      @ lane34_binds_of_opt_list ctx not_on_size_error
+  | MoveStmt _ | MoveDisclosureStmt _ | MoveCorresponding _ | InspectStmt _
+  | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
+  | RejectTransactionStmt _ | GobackStmt _ | AcceptStmt | DisplayStmt _
+  | StringStmt _ | UnstringStmt _ | SetStmt _ | CallStmt _
+  | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
+      []
+
+and lane34_binds_of_stmts ctx stmts =
+  List.concat_map (lane34_binds_of_stmt ctx) stmts
+
+and lane34_binds_of_opt_list ctx = function
+  | Some bodies -> lane34_binds_of_stmts ctx bodies
+  | None -> []
+
 (** All WS scalar descriptions merged by storage key (every
     nesting level; LINKAGE lives outside this table — LINKAGE
     leaves never prove through writes). *)
@@ -6295,6 +6398,126 @@ let lane37_fixpoint ctx stored_kinds writes =
   in
   fix stored_kinds
 
+(** Lane 34 round 9, case-insensitive since round 11 (Z1): the
+    write spellings whose binder/SELECT fact has ended — every
+    non-binder write spelling in the shared write walk. The stored
+    list keeps the authored spellings; the fact test compares
+    case-insensitively ([same_ident], like SELECT resolution): the
+    lowering's own assoc is exact, so a different-case write
+    over-voids — sound (Unknown never refuses), per the round-11
+    smallest-sound-rule decision. The binder's own binding writes
+    ([true]: the SEARCH index TLet, the PERFORM counter [W_copy2],
+    MATCHING binds) never void — in-region reads observe the
+    binding. Program-global over the same list as the write fixpoint
+    (flow-insensitive: any procedure write counts). *)
+let lane34_void_spellings_of_writes writes =
+  List.sort_uniq String.compare
+    (List.filter_map
+       (fun (_, _, _, spelling, binder) ->
+         match (spelling, binder) with
+         | Some s, false -> Some s
+         | _ -> None)
+       writes)
+
+(** Lane 34 round 9: true iff [d] is a scalar WS USAGE DATA
+    description the N1/N2 rule reasons about — the same scalar gate
+    the classifier arm uses (an 88 child is fine), plus USAGE DATA.
+    Groups, tables, MAP-OF and OPTIONAL items bind list/group
+    terms, not the native scalar, and never prove a kind. *)
+let lane34_data_desc_shape (d : data_description) =
+  (not (has_data_children d))
+  && d.occurs = None && (not d.occurs_dynamic)
+  && d.map_of = None && (not d.optional_item)
+  && d.usage = Some Data
+
+(** Lane 34 round 9: the representation kinds (in the N1 join
+    lattice [Int]/[Bytes]) one write stores — the fixpoint's own
+    [W_copy] rule over the final proofs (directly-proven literal and
+    FUNCTION sources through [lane38_copy_keeps_proof], named reads
+    through their storage's proven proofs), so the join and the
+    fixpoint can never disagree on a write. [] when the source is
+    unproven (another DATA item, a DATA binder, a LINKAGE leaf, an
+    unknown name): unproven sources join to Unknown. *)
+let lane34_data_source_kinds proofs_of writes ctx scope op =
+  let ps = lane37_operand_proofs proofs_of writes ctx scope op in
+  let has_int = List.mem `Int ps || lane38_copy_keeps_proof op `Int in
+  let has_bytes = List.mem `Bytes ps || lane38_copy_keeps_proof op `Bytes in
+  (if has_int then [ `Int ] else [])
+  @ (if has_bytes then [ `Bytes ] else [])
+
+(** Lane 34 round 9: the representation kinds one write entry
+    stores — the fixpoint's rule per write form ([W_copy2] keeps a
+    kind only when both operands prove it; [W_always] stores its
+    kind; [W_never] (CALL RETURNING, UNSTRING INTO, ...) proves
+    nothing). *)
+let lane34_data_write_kinds proofs_of writes ctx (scope, w) =
+  match w with
+  | W_copy op -> lane34_data_source_kinds proofs_of writes ctx scope op
+  | W_copy2 (a, b) ->
+      let ka = lane34_data_source_kinds proofs_of writes ctx scope a in
+      let kb = lane34_data_source_kinds proofs_of writes ctx scope b in
+      List.filter (fun k -> List.mem k kb) ka
+  | W_always q -> (
+      match q with `Int -> [ `Int ] | `Bytes -> [ `Bytes ] | _ -> [])
+  | W_never -> []
+
+(** Lane 34 round 9 (N1): written scalar WS USAGE DATA storage key
+    to its write-join kind — the join of every targeting write's
+    stored kinds with the native empty-bytestring initial value
+    ([Transform_perf.scalar_default] binds empty bytes for every
+    USAGE DATA description, ignoring VALUE/OCCURS-excluded shapes).
+    All Bytes -> Bytes; all Int -> Int; all Data -> Data (both
+    unreachable today — the native initial always joins Bytes, so
+    only the Bytes singleton survives); mixed or unknown ->
+    Unknown. Keys whose scalar descriptions are not all USAGE DATA
+    (e.g. a REDEFINES alias keying to a non-DATA base) get no entry:
+    the classifier arm falls back to Unknown there. *)
+let lane34_data_kinds_of_writes ctx by_key fixpoint_kinds writes written =
+  let proofs_of = fixpoint_kinds in
+  List.filter_map
+    (fun key ->
+      match List.assoc_opt key by_key with
+      | None -> None
+      | Some ds -> (
+          let scalar_ds =
+            List.filter
+              (fun (d : data_description) -> not (has_data_children d))
+              ds
+          in
+          match scalar_ds with
+          | [] -> None
+          | _ when not (List.for_all lane34_data_desc_shape scalar_ds) ->
+              None
+          | _ -> (
+              let relevant =
+                List.filter_map
+                  (fun (scope, k, w, _, _) ->
+                    if String.equal k key then Some (scope, w) else None)
+                  writes
+              in
+              match relevant with
+              | [] -> None
+              | _ -> (
+                  let per_write =
+                    List.map
+                      (lane34_data_write_kinds proofs_of writes ctx)
+                      relevant
+                  in
+                  if List.exists (fun ks -> ks = []) per_write then
+                    Some (key, `Unknown)
+                  else
+                    let kinds = `Bytes :: List.concat per_write in
+                    let joined = List.sort_uniq compare kinds in
+                    let kind =
+                      match joined with
+                      | [ `Bytes ] -> `Bytes
+                      | [ `Int ] -> `Int
+                      | [ `Data ] -> `Data
+                      | _ -> `Unknown
+                    in
+                    Some (key, kind)))))
+    written
+
 (** The write-path pre-pass (controller decision 1): every
     paragraph and entry point body, flow-insensitive, to the
     greatest fixpoint for write chains. Returns storage key to
@@ -6422,7 +6645,56 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
             else []);
          ])
   in
-  (kinds, dropped)
+  (* Lane 34 round 8: every storage key the same write walk targets
+     (flow-insensitive: any procedure write counts). A written WS
+     USAGE DATA item follows the write analysis instead of the
+     lane-34 Data fact. *)
+  let written =
+    List.sort_uniq String.compare
+      (List.filter_map
+         (fun (_, k, _, _, _) -> if k = "" then None else Some k)
+         writes)
+  in
+  (* Lane 34 round 9: the void spellings and the written-DATA join,
+     from the same write walk (flow-insensitive, any procedure write
+     counts). *)
+  let lane34_void = lane34_void_spellings_of_writes writes in
+  let lane34_data =
+    lane34_data_kinds_of_writes ctx by_key kinds writes written
+  in
+  (* Lane 34 round 11 (Z1): the program-wide binder-form bind
+     counts — uppercase spelling to occurrence count over every
+     paragraph and entry point body ([lane34_binds_of_stmts]; a
+     performed paragraph's own body is its own unit, and its binds
+     count program-wide like every other occurrence, since the
+     lowering pastes the paragraph at the PERFORM site — the
+     round-10 "separate functions" premise was false). A binder name
+     bound by a DIFFERENT occurrence (count 2 or more: its own
+     install plus another, anywhere in the program) and a SELECT
+     name bound by any occurrence (count 1 or more: a SELECT's scope
+     is the whole program) lose their fact — the lowering may read
+     the other binding, not the original. Case-insensitive, like
+     SELECT resolution (review R5 B2); the lowering's own assoc is
+     exact, so this over-voids — sound, per the controller's
+     smallest-sound-rule decision. *)
+  let lane34_rebind_counts =
+    let binds =
+      List.concat_map
+        (fun (p : paragraph node) ->
+          lane34_binds_of_stmts ctx (List.concat p.node.sentences))
+        paragraphs
+      @ List.concat_map
+          (fun sentences -> lane34_binds_of_stmts ctx (List.concat sentences))
+          entry_sentence_lists
+    in
+    List.fold_left
+      (fun acc spelling ->
+        match List.assoc_opt spelling acc with
+        | None -> (spelling, 1) :: acc
+        | Some n -> (spelling, n + 1) :: List.remove_assoc spelling acc)
+      [] binds
+  in
+  (kinds, dropped, written, lane34_void, lane34_rebind_counts, lane34_data)
 
 (** Lane 37 round 7 (controller decision 1 + addendum B), round 9
     (controller decision 2): ONE entry point to the run-time
@@ -6462,15 +6734,28 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
       ancestor or its own OCCURS, read unsubscripted (round 11,
       controller decision B2) — whose owning table's every write
       stores a proven list.
-    - [`Unknown]: no guarantee — write-unproven storages,
-      unproven table reads (never [Int]/[Bytes]/[Bool]), unproven
-      table elements (Plutus Data until the use site unwraps),
-      LINKAGE items without a proven PIC rule,
-      SCRIPT-PARAMETERS/USAGE-DATA reads (Data), unproven FUNCTION
-      results, raw (unconverted) binders, undeclared names, and
-      refusal shapes. A subscripted element read whose owning
-      table keeps the [List] proof answers the element
-      declaration's kind ([Int] for numeric, [Bytes] for
+    - [`Data]: the term is a UPLC Data value: a MAP-OF DATA
+      iteration binder or a non-UTXO-REFERENCE SELECT-bound name at
+      a comparison position (every non-UTXO SELECT form binds a Data
+      term; CBL-74/75 keep lane-38 binder/SELECT leniency at
+      argument/arithmetic positions), or a scalar WS USAGE DATA item
+      no procedure write targets (an unwritten item holds its
+      initial Data term; a written one follows the write analysis
+      and answers [`Unknown]). A MAP binder or SELECT name that also
+      spells a duplicated data name still answers here —
+      binders/SELECT names are scoping (the shared resolution
+      binds them before WS), never ambiguity.
+    - [`Unknown]: no guarantee — write-unproven storages (including
+      written WS USAGE DATA items, which the write analysis never
+      proves), unproven table reads (never [Int]/[Bytes]/[Bool]),
+      unproven table elements (Plutus Data until the use site
+      unwraps), LINKAGE items without a proven PIC rule
+      (LINKAGE USAGE DATA stays here: the comparison lowering
+      unwraps it by the other operand's kind), SCRIPT-PARAMETERS
+      reads, unproven FUNCTION results, raw (unconverted) binders,
+      undeclared names, and refusal shapes. A subscripted element
+      read whose owning table keeps the [List] proof answers the
+      element declaration's kind ([Int] for numeric, [Bytes] for
       alphanumeric scalar shapes).
 
     WS bindings hold native values, so a WS answer also describes
@@ -6542,6 +6827,7 @@ let lane37_debug_print display kind =
     | `Bytes -> "Bytes"
     | `Bool -> "Bool"
     | `List -> "List"
+    | `Data -> "Data"
     | `Utxo -> "Utxo"
     | `Unknown -> "Unknown")
 
@@ -6860,6 +7146,159 @@ let lane37_element_kind ctx op arr =
     site of the lowering read it guards. *)
 type operand_read_site = [ `Compare | `Arith | `Other ]
 
+(** Lane 34 round 6 (controller decision 2026-10-29, "Front end proves
+    these"), round 8 merge: binder/SELECT/DATA facts for the shared
+    classifier ([operand_runtime_kind] below) — ONE small helper,
+    kept separate so lane 38's parallel extension of the same
+    classifier merges cleanly. Answers the kind of the TERM THE
+    LOWERING PRODUCES for that operand at that site, following the
+    lowering's own resolution order: the [decl] argument is the
+    shared resolution (never a name scan, so a WS homonym of a
+    binder or SELECT name does not decide it). A MAP binder or
+    SELECT name that also spells a duplicated data name still
+    answers here: binders/SELECT names are scoping (the shared
+    resolution binds them before WS), never CBL-77 ambiguity.
+
+    - MAP iteration binders ([R_override] + [is_iteration_binder]):
+      the key/value kind the lowering's iteration binds from the
+      map's declared MAP-OF key/value types ([ctx.lane34_binder_stack]
+      [B_map] entries, installed next to the binders by
+      [Transform_perform.transform_perform_varying_map] mirroring
+      its own [unwrap_op_for]): BYTESTRING -> Bytes, INTEGER ->
+      Int, DATA -> Data; a binder the stack does not know (any
+      other iteration form, or a shadowing [B_search]/[B_counter]
+      install innermost — the lowering reads the index/counter,
+      never the MAP TLet) stays [None] -> Unknown below. Fires
+      only at [`Compare]: the CBL-74/75 checks keep lane 38's
+      binder leniency at argument/arithmetic positions (their
+      suites pin Unknown there and compile), while CBL-66/67 judge
+      the proven kind at comparison positions.
+    - SELECT-bound names ([R_select]): every non-UTXO-REFERENCE
+      SELECT form binds a raw Data term
+      ([bind_script_hash]/[bind_byte_string] wrap with PBData,
+      [bind_selected_address] wraps with PConstrData,
+      reference-input lookups bind the inline datum) -> Data — but
+      only while the lowering reads the original binding: any
+      procedure write to the name (any case), or any binder-form
+      bind of the name anywhere in the program (round 11, Z1: a
+      SELECT's scope is the whole program — one occurrence ends
+      the fact), ends the fact ([None]). A SELECT name assigned
+      TO UTXO-REFERENCE binds a TxOutRef Data term on every
+      path -> [Utxo] (round 10, U2: lane 38's CBL-67 UTXO refusal
+      judges it at Compare sites). Fires only at [`Compare], for
+      the same CBL-74/75 leniency reason as MAP binders
+      (FUNCTION-argument and arithmetic sites stay Unknown).
+    - WS USAGE DATA items (scalar shape only): an UNWRITTEN item
+      holds its native empty-bytestring initial value
+      ([Transform_perf.scalar_default] binds empty bytes for every
+      USAGE DATA description) -> Bytes. A WRITTEN item (its storage
+      key is in [ctx.lane37_written_keys]) gets the N1 write join
+      ([ctx.lane34_data_kinds]): all Bytes writes -> Bytes, all Int
+      -> Int, all Data -> Data (the latter two unreachable while
+      the native initial joins Bytes), mixed or unknown -> Unknown.
+      A written key with no join entry (a non-DATA description
+      sharing the key) falls through -> [None] -> Unknown below.
+      Non-scalar shapes (OCCURS lists, groups, MAP-OF, OPTIONAL)
+      bind list/group terms, not the native scalar -> [None].
+    - A LINKAGE USAGE DATA item stays [None] -> Unknown: the
+      comparison lowering unwraps it by the other operand's kind
+      ([maybe_unwrap_int]/[maybe_unwrap_bs]), so its term type is
+      context-dependent — a datum of the right kind runs.
+
+    Every fact above holds only where the lowering reads the
+    binder's original binding: a write to the name (any write form
+    the shared walk records, spelling compared case-insensitively),
+    shadowing by another binder ([B_search]/[B_counter] innermost on
+    the stack, a SELECT of the same name via resolution), or a
+    binder-form bind of the name anywhere in the program (round 11,
+    Z1: a SEARCH VARYING index, a MATCHING arm bind, a nested
+    VARYING ... IN install or a counter — including inside
+    performed paragraphs, which the lowering pastes at the PERFORM
+    site — makes the fact Unknown at every read everywhere) ends
+    it. A MAP binder name bound by exactly one binder occurrence
+    and never written keeps its MAP-OF kind (the "front end proves
+    these" common case) at reads inside the loop body; statements
+    after the loop's END-PERFORM lower with the outer binder scope
+    (round 12, F1: the rest sits in the empty-list exit outside the
+    per-iteration TLets), so a WS homonym there classifies by the WS
+    item, exactly as the lowering reads it. A SELECT name never
+    written and never binder-bound keeps its Data/Utxo kind.
+    A SEARCH index ([B_search] innermost, live) binds the unrolled
+    integer literals -> Int.
+
+    Returns [None] for everything else (the existing rules below
+    answer, ending in Unknown). *)
+let lane34_binder_kind ~site ctx op decl =
+  (* True iff a procedure write to [id] — spelled any case — ends
+     the binder/SELECT fact: the lowering reads the write's
+     binding, not the original. Case-insensitive ([same_ident],
+     like SELECT resolution) since round 11 (Z1): the lowering's
+     own assoc is exact, so this over-voids — sound (Unknown never
+     refuses). *)
+  let voided id =
+    List.exists (fun s -> same_ident s id) ctx.lane34_void_spellings
+  in
+  (* Lane 34 round 11 (Z1): the program-wide binder-form bind count
+     for [id] (uppercase key over [ctx.lane34_rebind_counts]). The
+     lowering may read a different occurrence's binding, not the
+     original. A re-bound or written UTXO-REFERENCE SELECT name
+     stays Unknown too (Z1 applies before the U2 proof below). *)
+  let rebind_count id =
+    Option.value ~default:0
+      (List.assoc_opt (String.uppercase_ascii id) ctx.lane34_rebind_counts)
+  in
+  (* A binder name keeps its fact iff bound by exactly one binder
+     occurrence (its own install) and never written; a SELECT name
+     keeps its fact iff never binder-bound and never written. *)
+  let live_binder id = not (voided id) && rebind_count id <= 1 in
+  let live_select id = not (voided id) && rebind_count id = 0 in
+  match op, decl with
+  | (OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _)),
+    D_bare (R_override _)
+    when site = `Compare && is_iteration_binder ctx id
+         && live_binder id -> (
+      match List.assoc_opt id ctx.lane34_binder_stack with
+      | Some (B_map MapBytestring) -> Some `Bytes
+      | Some (B_map MapInteger) -> Some `Int
+      | Some (B_map MapData) -> Some `Data
+      | Some B_search -> Some `Int
+      | Some B_counter | None -> None)
+  | (OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _)),
+    D_bare (R_select _)
+    when site = `Compare && live_select id ->
+      (* Lane 34 round 10 (U2): a SELECT name assigned TO
+         UTXO-REFERENCE binds a TxOutRef Data term on every path, so
+         it proves [Utxo] at Compare sites (lane 38's CBL-67 UTXO
+         refusal judges it); every other SELECT form still binds raw
+         Data. Other sites ([`Arith], [`Other] — FUNCTION arguments,
+         DISPLAY, GOBACK) stay Unknown: lane 38 leniency.
+         Case-insensitive since round 11 (Z1, review R5 N1), like
+         SELECT resolution itself. *)
+      if List.exists (same_ident id) ctx.select_utxo_names then Some `Utxo
+      else Some `Data
+  | (OpIdentifier _ | OpQualified _ | OpQualifiedMulti _),
+    (D_bare (R_ws chain) | D_ws_qual chain) -> (
+      match ws_chain_last chain with
+      | Some d
+        when (not (has_data_children d))
+             && d.occurs = None && (not d.occurs_dynamic)
+             && d.map_of = None && (not d.optional_item)
+             && d.usage = Some Data -> (
+          let key = lane37_key_of_desc ctx None d in
+          if List.mem key ctx.lane37_written_keys then
+            (* The join entry answers; a join-Unknown (or a key the
+               join does not cover) falls through to the Unknown
+               legs below — the same answer, keeping this helper's
+               historically open kind shape. *)
+            (match List.assoc_opt key ctx.lane34_data_kinds with
+            | Some `Bytes -> Some `Bytes
+            | Some `Int -> Some `Int
+            | Some `Data -> Some `Data
+            | Some `Unknown | None -> None)
+          else Some `Bytes)
+      | _ -> None)
+  | _ -> None
+
 let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
   let kind =
     match op with
@@ -6886,22 +7325,30 @@ let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
             | Some last -> ws_desc_kind record_opt last
             | None -> `Unknown)
       in
+      (* Lane 34 round 6/8: proven binder/SELECT/DATA kinds answer
+         here, ahead of the Unknown legs below; the hook
+         ([lane37_debug_emit] at the end) and every check agree by
+         construction — all read this function. *)
+      let lane34_proven = lane34_binder_kind ~site ctx op decl in
       match decl with
       | D_bare (R_ws chain) ->
           (* F1: lane 29's exemption case answers Unknown. *)
           if lane37_exempt_occurs_read ctx op decl then `Unknown
-          else (
-            match operand_field_name op with
-            | Some name when is_pattern_bound ctx name -> (
-                (* Lane 40 P3: a pattern-bound read observes the arm
-                   bind, converted by the first-match bind rule —
-                   classify by the first-match declaration, never the
-                   last-match chain. Unique names are unaffected
-                   (first and last coincide). *)
-                match find_data_desc ctx name with
-                | Some d -> ws_desc_kind None d
-                | None -> chain_kind None chain)
-            | _ -> chain_kind None chain)
+          else
+            (match lane34_proven with
+             | Some proven -> proven
+             | None -> (
+                 match operand_field_name op with
+                 | Some name when is_pattern_bound ctx name -> (
+                     (* Lane 40 P3: a pattern-bound read observes the arm
+                        bind, converted by the first-match bind rule —
+                        classify by the first-match declaration, never the
+                        last-match chain. Unique names are unaffected
+                        (first and last coincide). *)
+                     match find_data_desc ctx name with
+                     | Some d -> ws_desc_kind None d
+                     | None -> chain_kind None chain)
+                 | _ -> chain_kind None chain))
       | D_ws_qual chain ->
           (* F1: lane 29's exemption case answers Unknown. The proof
              key is the bare-style (immediate-parent) key, exactly as
@@ -6912,7 +7359,10 @@ let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
              [resolve_operand_decl] (D1), so this arm only sees
              multiply-declared names. *)
           if lane37_exempt_occurs_read ctx op decl then `Unknown
-          else chain_kind None chain
+          else
+            (match lane34_proven with
+             | Some proven -> proven
+             | None -> chain_kind None chain)
       | D_bare (R_redefines info) -> (
           (* J1: the hook judges the lowering's own alias record
              ([lowered_alias_synth_desc]), never a name scan — the
@@ -6924,6 +7374,12 @@ let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
                 (lowered_alias_synth_desc id info)
                 info.Redefines_types.base_field)
       | D_bare (R_override _) -> (
+          (* Lane 34 round 6/8/9: live binder facts (MAP key/value
+             kind, SEARCH index Int) take the kind the lowering's
+             read observes. *)
+          match lane34_proven with
+          | Some proven -> proven
+          | None -> (
           match operand_field_name op with
           | None -> `Unknown
           | Some name -> (
@@ -6942,7 +7398,7 @@ let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
                   match lane37_cached_linkage_base ctx name with
                   | Some base -> lane37_linkage_kind ctx base
                   | None -> lane37_linkage_kind ctx name)
-              | H_other -> `Unknown))
+              | H_other -> `Unknown)))
       | D_bare (R_linkage _) | D_linkage_qual _ -> (
           (* B4/F3: the kind comes from the declaration the read
              binds (the resolved linkage chain). When the chain no
@@ -6952,7 +7408,11 @@ let operand_runtime_kind ?(site : operand_read_site = `Other) ctx op =
           match lane37_linkage_leaf_of_decl ctx op decl with
           | Some d -> lane37_linkage_desc_kind d
           | None -> `Unknown)
-      | D_bare (R_script_param _ | R_select _) -> `Unknown
+      | D_bare (R_script_param _ | R_select _) -> (
+          (* Lane 34 round 6/8: SELECT-bound names read raw Data terms. *)
+          match lane34_proven with
+          | Some proven -> proven
+          | None -> `Unknown)
       | D_bare R_unknown -> (
           (* N3 (lane 36 R8, the one-classifier rule): CURRENT-POLICY-ID
              and the minting payload symbols answer Bytes exactly where
@@ -7097,6 +7557,9 @@ let operand_check_info ?(site : operand_read_site = `Other) ctx op
       | `Bytes -> KBytes
       | `Bool -> KBool
       | `List -> KList
+      (* Lane 34 round 6/8: raw-Data terms refuse mismatched
+         comparisons in CBL-67; Data = Data keeps compiling. *)
+      | `Data -> KData
       | `Utxo -> KUtxo
       | `Unknown -> KUnknown
     in
@@ -7149,8 +7612,8 @@ let classify_condition_operand_info ?(site : operand_read_site = `Other)
     | AEBinary _ -> { kind = KInt; pic = None }
     | AELengthOf _ -> { kind = KInt; pic = None }
 
-let classify_condition_operand ctx expr =
-  (classify_condition_operand_info ctx expr).kind
+let classify_condition_operand ?(site : operand_read_site = `Other) ctx expr =
+  (classify_condition_operand_info ~site ctx expr).kind
 
 (** True iff [expr] resolves to a CABOL alphanumeric (PIC X / VByteString
     literal). Used by [transform_condition] to dispatch [Equal] /
@@ -7164,7 +7627,13 @@ let classify_condition_operand ctx expr =
     unrefused comparison lowers exactly as before — in particular an
     unproven read of a PIC X/A declaration still dispatches to the
     bytestring relops (the seam would answer [KUnknown] there, which
-    must mean base behavior, not the integer relops). *)
+    must mean base behavior, not the integer relops).
+
+    Lane 34 round 9 (N3): the CondCompare arm consults this only
+    when the seam proves neither side (see the [proven_eq] dispatch
+    there) — both sides proven equal takes the proven builtin
+    instead, so a proven kind never lowers through the wrong
+    builtin. *)
 let is_bytestring_expr ctx expr =
   let pic_is_alphanumeric pic =
     String.contains pic 'X' || String.contains pic 'A'
@@ -7212,11 +7681,32 @@ let is_bytestring_expr ctx expr =
     target. Both sides must classify definite numeric vs alphanumeric
     ([KBytes] vs [KInt]) and disagree; [KUnknown] stays lenient, and
     so does every other proven kind ([KBool], [KList], FUNCTION
-    result kinds) — a table is never refused as Int/Bytes. The
-    diagnostic is located at the alphanumeric side when it is on the
-    left, else at the right operand. No-op when CBL-57 is inactive
-    (non-Cardano target). *)
+    result kinds) — a table is never refused as Int/Bytes. (Lane 34
+    round 6/8: a proven Data operand ([KData]) refuses against a
+    proven numeric or alphanumeric the same way; Data = Data keeps
+    compiling. The diagnostic is located at the Data side of a Data
+    pair.) The diagnostic is located at the alphanumeric side when it
+    is on the left, else at the right operand. No-op when CBL-57 is
+    inactive (non-Cardano target). *)
 let describe_cbl67_operand op info =
+  (* Lane 34 round 6/8: a Data operand names its Data item (no PIC:
+     Data has no picture semantics), or the Data FUNCTION result. *)
+  if info.kind = KData then
+    match op with
+    | OpIdentifier id -> "Data item " ^ id
+    | OpQualified (field, _) | OpQualifiedMulti (field, _) ->
+        "Data item " ^ field
+    | OpArrayAccess (arr, _) | OpQualifiedArray (arr, _, _) ->
+        "Data item " ^ arr
+    | OpFunctionCall (fname, args) ->
+        Printf.sprintf "Data result of FUNCTION %s(%s)" fname
+          (String.concat ", "
+             (List.map Cabol_common.Ast_pp.show_operand args))
+    | OpLiteral s -> Printf.sprintf "Data literal \"%s\"" s
+    | OpInteger n -> Printf.sprintf "Data literal %d" n
+    | OpBool b ->
+        Printf.sprintf "Data Boolean literal %s" (if b then "TRUE" else "FALSE")
+  else
   let num_or_alpha =
     match info.kind with KBytes -> "alphanumeric" | _ -> "numeric"
   in
@@ -7227,7 +7717,12 @@ let describe_cbl67_operand op info =
   let named name =
     match info.pic with
     | Some pic -> Printf.sprintf "%s %s (PIC %s)" num_or_alpha name pic
-    | None -> name
+    | None ->
+        (* Lane 34 round 9 (N1/N4): a proven kind with no picture
+           (a binder, a SEARCH index, a PIC-less item) still names
+           the proven kind, so the operand description matches the
+           kind the check decided on. *)
+        Printf.sprintf "%s (%s)" name num_or_alpha
   in
   match op with
   | OpIdentifier id -> named id
@@ -7251,14 +7746,19 @@ let describe_cbl67_side expr info =
       | KBytes -> "an alphanumeric expression"
       | _ -> "an integer expression")
 
-let cbl67_hint left right =
-  let numeric_looking s = int_of_string_opt s <> None in
-  match left.node, right.node with
-  | (AEOperand (OpIdentifier _), AEOperand (OpLiteral s))
-  | (AEOperand (OpLiteral s), AEOperand (OpIdentifier _))
-    when numeric_looking s ->
-      Printf.sprintf "hint: compare with %s, or use a PIC X item" s
-  | _ -> "hint: compare two numerics or two alphanumerics"
+let cbl67_hint left li right ri =
+  (* Lane 34 round 6/8: a Data operand compares with neither a proven
+     numeric nor a proven alphanumeric; EQUALS-DATA compares Data. *)
+  if li = KData || ri = KData then
+    "hint: compare a PIC 9 or PIC X item, or use FUNCTION EQUALS-DATA"
+  else
+    let numeric_looking s = int_of_string_opt s <> None in
+    match left.node, right.node with
+    | (AEOperand (OpIdentifier _), AEOperand (OpLiteral s))
+    | (AEOperand (OpLiteral s), AEOperand (OpIdentifier _))
+      when numeric_looking s ->
+        Printf.sprintf "hint: compare with %s, or use a PIC X item" s
+    | _ -> "hint: compare two numerics or two alphanumerics"
 
 (** Source location of a LENGTH OF operand: the operand's own span when
     it carries a file, else the enclosing statement start (or
@@ -7383,7 +7883,7 @@ let rec refuse_earlier_lane_operand ctx expr =
       refuse_earlier_lane_operand ctx right
   | AELengthOf id -> refuse_length_of_group ctx expr id
 
-let check_cbl67_comparison ctx left right =
+let check_cbl67_comparison ctx ~op left right =
   if ctx.cbl57_active then (
     refuse_earlier_lane_operand ctx left;
     refuse_earlier_lane_operand ctx right;
@@ -7394,8 +7894,20 @@ let check_cbl67_comparison ctx left right =
     let li = classify_condition_operand_info ~site:`Compare ctx left
     and ri = classify_condition_operand_info ~site:`Compare ctx right in
     match (li.kind, ri.kind) with
-    | (KBytes, KInt) | (KInt, KBytes) ->
-        let loc = if li.kind = KBytes then left.loc else right.loc in
+    | (KBytes, KInt) | (KInt, KBytes)
+    (* Lane 34 round 6/8 (controller decision 2026-10-29): a Data
+       operand compares with neither a proven numeric nor a proven
+       alphanumeric; Data = Data keeps compiling. No new check site:
+       the same refusal, extended to the proven Data pairs. The
+       diagnostic is located at the Data side of a Data pair. *)
+    | (KData, KInt) | (KInt, KData)
+    | (KData, KBytes) | (KBytes, KData) ->
+        let loc =
+          if li.kind = KData then left.loc
+          else if ri.kind = KData then right.loc
+          else if li.kind = KBytes then left.loc
+          else right.loc
+        in
         Error.raise
           (Error.StringRule
              ( loc,
@@ -7403,7 +7915,24 @@ let check_cbl67_comparison ctx left right =
                Printf.sprintf "cannot compare %s with %s\n%s"
                  (describe_cbl67_side left li)
                  (describe_cbl67_side right ri)
-                 (cbl67_hint left right) ))
+                 (cbl67_hint left li.kind right ri.kind) ))
+    (* Lane 34 round 9 (N3): Data supports only equality — the
+       lowering has no Data ordering builtin, so a Data-vs-Data
+       ordering comparison would emit the wrong builtin. Located
+       at the left operand (both sides are Data here). *)
+    | (KData, KData) -> (
+        match op with
+        | Equal | NotEqual -> ()
+        | LessThan | NotLessThan | GreaterThan | NotGreaterThan ->
+            Error.raise
+              (Error.StringRule
+                 ( left.loc,
+                   "CBL-67",
+                   Printf.sprintf "cannot compare %s with %s\n%s"
+                     (describe_cbl67_side left li)
+                     (describe_cbl67_side right ri)
+                     "hint: Data supports only equality comparisons; \
+                      use FUNCTION EQUALS-DATA" )))
     | _ -> ())
 
 (** CBL-67 for condition names (lane 36 R7, controller decision M1,
@@ -7509,7 +8038,13 @@ let check_cbl66_condition_operand ctx ~position expr =
          %s condition"
         position
     in
-    match classify_condition_operand ctx expr with
+    (* A bare condition reads like a comparison (truthiness against
+       TRUE): classify it at the comparison site, so lane-34 binder
+       facts and builtin write-ignoring apply exactly as for an
+       explicit comparison. Write-aware answers are unchanged (the
+       R2 write-ignoring covers builtin names only, and no suite
+       conditions a written builtin). *)
+    match classify_condition_operand ~site:`Compare ctx expr with
     | KBool | KUnknown -> ()
     (* Lane 38: a UTXO reference is never a condition operand on its
        own, but lane 36 never judged one (the txoutref pre-leg answers
@@ -7536,8 +8071,14 @@ let check_cbl66_condition_operand ctx ~position expr =
     and LINKAGE-carrying resolutions (a LINKAGE leaf is decoded at
     run time; the read binds Data). The constructors below are
     resolution data ([resolve_operand_decl], [override_holding_of]),
-    never a name scan. SELECT names, script parameters, binders and
-    unknown names are [KUnknown] already. Literals, Booleans,
+    never a name scan. Script parameters and unknown names are
+    [KUnknown] already; SELECT names, MAP binders and (unwritten) WS
+    USAGE DATA items now carry their proven lane-34 kinds (Data, the
+    map key/value kind, Data), so a definite mismatch at a typed
+    FUNCTION or arithmetic position refuses exactly where the
+    lowering would fault. A written WS USAGE DATA item stays
+    [KUnknown] through the shared answer (the write analysis never
+    proves it), keeping the CBL-74 USAGE-DATA near-miss. Literals, Booleans,
     FUNCTION results (the Type_checker result table), arithmetic and
     LENGTH OF keep their syntactic kinds (the [operand_check_info]
     legs). [KUtxo] is proven: only the shared classifier's Spending
@@ -7582,7 +8123,11 @@ let describe_cbl74_arg _ctx op (info : operand_check_info) =
     match info.pic with
     | Some pic ->
         let cls =
-          match info.kind with KBytes -> "alphanumeric" | _ -> "numeric"
+          (* Lane 34 round 8: a Data argument names its own class. *)
+          match info.kind with
+          | KBytes -> "alphanumeric"
+          | KData -> "Data"
+          | _ -> "numeric"
         in
         Printf.sprintf "%s is %s (PIC %s)" name cls pic
     | None -> Cabol_common.Ast_pp.show_operand op
@@ -7849,7 +8394,7 @@ let cbl67_l38_hint left right lk rk =
       "hint: compare two UTXO references or two non-UTXO values"
   | None when lk = KBool || rk = KBool ->
       "hint: compare two numbers or two Bools"
-  | None -> cbl67_hint left right
+  | None -> cbl67_hint left lk right rk
 
 (** CBL-67 extension (user decision 2026-10-27): Bool and UTXO
     references are definite kinds of their own — a Bool compared with
@@ -10643,7 +11188,30 @@ and transform_condition_body ~position ctx cond =
       let y = fresh_var "y" in
       let k = fresh_cont "cmp" in
       let cmp_result = fresh_var "cmp_result" in
-      let either_bs = is_bytestring_expr ctx left || is_bytestring_expr ctx right in
+      (* Lane 34 round 9 (N3): the comparison builtin comes from
+         the operands' proven kinds — the same seam the CBL-67 check
+         above reads — so a proven kind never lowers through the
+         wrong builtin: Bytes -> PEqualsByteString, Data ->
+         PEqualsData, Int -> PEq. Any side Unknown (or any other
+         proven kind) keeps the historical picture dispatch,
+         base-identical. *)
+      let li = classify_condition_operand_info ~site:`Compare ctx left
+      and ri = classify_condition_operand_info ~site:`Compare ctx right in
+      let proven_eq =
+        match (li.kind, ri.kind) with
+        | KBytes, KBytes -> Some `Bytes
+        | KInt, KInt -> Some `Int
+        | KData, KData -> Some `Data
+        | _ -> None
+      in
+      let both_data = proven_eq = Some `Data in
+      let either_bs =
+        match proven_eq with
+        | Some `Bytes -> true
+        | Some _ -> false
+        | None ->
+            is_bytestring_expr ctx left || is_bytestring_expr ctx right
+      in
       let either_txoutref =
         is_txoutref_data_expr ctx left || is_txoutref_data_expr ctx right
       in
@@ -10657,11 +11225,17 @@ and transform_condition_body ~position ctx cond =
       (* CBL-67 (user decision 2026-10-27): refuse an
          alphanumeric-with-numeric comparison before the type dispatch
          below (which would otherwise emit an ill-typed builtin). *)
-      check_cbl67_comparison ctx left right;
+      check_cbl67_comparison ctx ~op left right;
       let left_is_data = is_linkage_field_expr ctx left in
       let right_is_data = is_linkage_field_expr ctx right in
       let wrap_operands body_fn =
         if either_txoutref then
+          body_fn x y
+        else if both_data then
+          (* N3: both sides are proven Data terms already — no
+             unwrap. A linkage-shaped operand never proves Data
+             (LINKAGE USAGE DATA stays Unknown), and array elements
+             never prove Data either, so no unwrap is skipped. *)
           body_fn x y
         else if either_bs then
           (* Symmetric to the integer path: PUnBData a LINKAGE
@@ -10676,7 +11250,7 @@ and transform_condition_body ~position ctx cond =
               body_fn x_ref y_ref))
       in
       let eq_op =
-        if either_txoutref then PEqualsData
+        if either_txoutref || both_data then PEqualsData
         else if either_bs then PEqualsByteString
         else PEq
       in

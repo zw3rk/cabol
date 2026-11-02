@@ -121,7 +121,11 @@ nested redex-argument position — so they leave `[(lam p B) x]` redexes
 with a plain-variable argument behind after the fixpoint's beta
 already ran; a variable is total, so the inherited soundness gates
 (strictness, capture, the Blaster rule against duplicating non-total
-multi-use decoders) inline each one. O0/O1/O2 output is unchanged.
+multi-use decoders) inline each one. The lane-34 totality precision
+rules behind those gates (force of a known-Bool `ifThenElse` with total
+delay branches; `case` on a total known-Bool builtin application) are
+off with `CABOL_DEBUG_UPLC_DISABLE=totprec`, which reproduces the
+pre-lane-34 optimizer bytes. O0/O1/O2 output is unchanged.
 
 At O3 only, last after CSE and builtin sharing, one size-driven code
 factoring pass runs over the shared UPLC optimizer seam, so all five
@@ -464,7 +468,9 @@ prog.cabol:16:16: error: [CBL-67] cannot compare alphanumeric N (PIC X) with num
 hint: use 88 MATCHED VALUE "1", or a PIC 9 parent
 ```
 
-instead, located at the condition-name reference. `Bool` and UTXO
+instead, located at the condition-name reference. Such comparisons used
+to compile and reject at run time. Comparisons of two numerics and of
+two alphanumerics still compile. `Bool` and UTXO
 references are definite kinds of their own: a `Bool` compared with a
 number, or a UTXO reference compared with a non-UTXO value, is
 refused at every comparison position —
@@ -507,11 +513,74 @@ prog.cabol:15:15: error: [CBL-67] cannot compare a UTXO reference CURRENT-SPENDI
 hint: compare two UTXO references or two non-UTXO values
 ```
 
-instead. Operands denoting run-time `Data` (LINKAGE/DATA items,
-table elements) stay lenient, and `Bool` `FUNCTION`s compared with
-`TRUE`/`FALSE` as today, condition names, `UTXO = UTXO` and
-`numeric = numeric` still compile. Under
-`COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
+instead. Operands denoting run-time `Data` (`LINKAGE` `USAGE DATA`
+items, table elements) stay lenient, and `Bool` `FUNCTION`s compared
+with `TRUE`/`FALSE` as today, condition names, `UTXO = UTXO` and
+`numeric = numeric` still compile.
+
+A proven Data operand compares with neither side either: a `MAP-OF ...
+TO DATA` iteration binder and a non-`UTXO-REFERENCE` `SELECT`-bound name
+(every other `SELECT` form binds a Data term) are Data while the
+lowering reads the original binding — a write to the name (spelled any
+case), shadowing by another binder, or a binder-form bind of the name
+anywhere in the program (`SEARCH VARYING`, an `EVALUATE MATCHING` arm
+bind, a nested `PERFORM VARYING ... IN` install, a `PERFORM VARYING`
+counter — including inside performed paragraphs, which the lowering
+pastes at the `PERFORM` site) ends the
+fact — so comparing one with a numeric or
+alphanumeric literal or item is refused the same way (at comparison
+positions; `FUNCTION`-argument and arithmetic positions keep their
+own leniency rules). A binder name bound by exactly one binder
+occurrence and never written keeps its `MAP-OF` fact; a `SELECT` name
+never written and never binder-bound keeps its `Data`/`Utxo` fact. A `SELECT` name assigned `TO UTXO-REFERENCE`
+binds a TxOutRef Data term on every path, so it proves `Utxo` at
+comparison positions instead (`IF U1 = 1` is refused as a UTXO
+reference compared with a number); a re-bound or written
+`UTXO-REFERENCE` name stays `Unknown`. Data compared with Data still
+compiles, using the Data equality builtin; Data ordering (`<`, `>`,
+`<=`, `>=`) is refused, since Data has no ordering builtin:
+
+```cobol
+       01 W USAGE DATA.
+           MOVE "a" TO W.
+           IF W = 1
+```
+
+fails with, for example
+
+```
+prog.cabol:15:15: error: [CBL-67] cannot compare W (alphanumeric) with numeric literal 1
+hint: compare two numerics or two alphanumerics
+```
+
+A scalar `USAGE DATA` item holds its native empty-bytestring initial
+value, so an unwritten item compares as alphanumeric (`IF W = ""`
+compiles with the value the lowering reads; `IF W = 1` is refused as
+above). A written item takes the kind of its writes: all-Bytes writes
+stay Bytes, while mixed-kind or unproven writes stay `Unknown` and
+lenient (the accepted gap — see `DEBT-CBL67-UNKNOWN-MIXED-USAGE-DATA`
+in `lode/DEBT.md`). What the front end does not prove stays assumed
+well-typed: a `USAGE DATA` item with mixed-kind or unproven writes, a
+`LINKAGE` `USAGE DATA` item, `LINKAGE` items without a proven `PIC`
+rule, `SCRIPT-PARAMETERS` reads, unproven `FUNCTION` results,
+binder/`SELECT` names written or re-bound anywhere in the program
+(spelling compared case-insensitively, like `SELECT` resolution; the
+void is flow-insensitive: a write after the read still ends the fact),
+`WS` group items compared as a whole (groups bind no scalar), binder
+names read inside a performed paragraph (the pasted paragraph captures
+the loop binding while the classifier sees no binder), a `WS` item
+used as a `SEARCH VARYING` index, read after `END-SEARCH` (the index
+bind ends the `PIC` fact — `Unknown` at every read — while the
+comparison lowering keeps the historical picture dispatch, so the dead
+read faults at `O0` and is erased at `O1`/`O3`/default),
+binder/`SELECT` reads at `FUNCTION`-argument and arithmetic
+positions (proven kinds are compared at comparison positions only), a
+`REDEFINES` alias whose picture crosses its base's proven kind,
+undeclared names (refused at every level — no binding; unlike a binder
+name read in a performed paragraph, which compiles), and unproven table
+reads and table elements.
+
+Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
 apply. Register entry: CBL-67 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
