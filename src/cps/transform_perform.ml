@@ -478,7 +478,17 @@ let rec kernel_exits self t acc =
       | false, true -> kernel_exits self el (th :: acc)
       | true, false -> kernel_exits self th (el :: acc)
       | false, false -> th :: el :: acc
-      | true, true -> acc)
+      | true, true ->
+          (* Lane 41 r9, review B4: a two-self [TIf] is a join, not an
+             exit — but either arm may still complete past its own
+             recursion (a per-iteration nested computation before the
+             tail call). Collecting the whole arms as exits dilutes an
+             all-halting walk (e05 must drop); dropping both arms
+             deletes a genuine completing path (order_listing's
+             per-order validation). Descend into both arms and collect
+             only the sub-exits the recursion does not dominate, the
+             same treatment the one-self cases give the self arm. *)
+          kernel_exits self th (kernel_exits self el acc))
   | _ -> acc
 
 let loop_exit_rests self fixapp =
