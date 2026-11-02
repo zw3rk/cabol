@@ -1790,6 +1790,260 @@ let t_r11_gap_mapK_in_para_outcomes _ =
     ~arg:(map_bytes_datum_r9 `True)
     ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
 
+(* ---------- Lane 34 round 12: review-R6 F1/F2 cells ---------- *)
+
+(* Round-12 F1 (review R6 B1): a MAP loop followed by reads after
+   END-PERFORM. The rest lowers with the outer binder scope (the rest
+   sits in the empty-list exit outside the per-iteration TLets), so a
+   WS homonym classifies by the WS item — HEAD == STAGE at value
+   level. *)
+let map_after_program ~contract ~ws ~linkage ~key_var ~value_var ~map_name
+    ~body ~rest =
+  cardano_prefix ~contract
+  ^ "       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n"
+  ^ ws ^ linkage
+  ^ "       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           PERFORM VARYING "
+  ^ key_var ^ ", " ^ value_var ^ " IN " ^ map_name ^ "\n" ^ body
+  ^ "\n           END-PERFORM.\n" ^ rest
+  ^ "\n           ACCEPT.\n       END CONTRACT " ^ contract ^ ".\n"
+
+(* Round-12 F1 in-paragraph shape (review R6 B1 z1e
+   ws-k-map-after-in-para-int-v): the loop and the read both sit
+   inside PARA-B, performed from MAIN. *)
+let para_loop_after_program ~contract ~ws ~linkage ~key_var ~value_var
+    ~map_name ~body ~rest =
+  cardano_prefix ~contract
+  ^ "       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n"
+  ^ ws ^ linkage
+  ^ "       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           PERFORM PARA-B.\n           ACCEPT.\n       PARA-B.\n           PERFORM VARYING "
+  ^ key_var ^ ", " ^ value_var ^ " IN " ^ map_name ^ "\n" ^ body
+  ^ "\n           END-PERFORM.\n" ^ rest ^ "\n       END CONTRACT " ^ contract
+  ^ ".\n"
+
+(* Round-12 F1 (review R6 B1 z1d ws-k-map-after-int-v): `01 K PIC 9`
+   read after END-PERFORM classifies by the WS item (Int); the
+   `IF K = 5` value program evaluates like STAGE at every level. *)
+let t_r12_k_map_after_int_value _ =
+  let source =
+    map_after_program ~contract:"C67-R12-K-AFTER" ~ws:"       01 K PIC 9 VALUE 5.\n"
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M" ~body:"           CONTINUE"
+      ~rest:"           IF K = 5 ACCEPT ELSE REJECT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r12-k-after"
+    ~hook_present:[ ("K", "Int") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r12-k-after" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Round-12 F1 (review R6 B1 z1d ws-x-map2-after-bytes-v): `01 K PIC X`
+   over the integer map, read after END-PERFORM, classifies Bytes;
+   `IF K = "a"` evaluates like STAGE at every level. *)
+let t_r12_x_map2_after_bytes_value _ =
+  let source =
+    map_after_program ~contract:"C67-R12-X-MAP2-AFTER"
+      ~ws:"       01 K PIC X VALUE \"a\".\n" ~linkage:linkage_two_maps
+      ~key_var:"K" ~value_var:"V" ~map_name:"M2" ~body:"           CONTINUE"
+      ~rest:"           IF K = \"a\" ACCEPT ELSE REJECT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r12-x-map2-after"
+    ~hook_present:[ ("K", "Bytes") ]
+    ~hook_absent:[ ("K", "Int") ]
+    source;
+  assert_value_at_levels ~label:"c67-r12-x-map2-after" ~expect:`Accept
+    ~arg:datum_two_maps source
+
+(* Round-12 F1 PIC X twin of the headline shape: `01 K PIC X` over the
+   bytes map, read after END-PERFORM, classifies Bytes by the WS item. *)
+let t_r12_x_map_after_bytes_value _ =
+  let source =
+    map_after_program ~contract:"C67-R12-X-AFTER"
+      ~ws:"       01 K PIC X VALUE \"a\".\n"
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M" ~body:"           CONTINUE"
+      ~rest:"           IF K = \"a\" ACCEPT ELSE REJECT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r12-x-after"
+    ~hook_present:[ ("K", "Bytes") ]
+    ~hook_absent:[ ("K", "Int") ]
+    source;
+  assert_value_at_levels ~label:"c67-r12-x-after" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Round-12 F1 stale-proof record (review R6 B1 z1d
+   ws-x-map2-after-int-v): `01 K PIC X` over the integer map, read
+   after END-PERFORM, proves Bytes by the WS item — so `IF K = 1` is
+   refused at every level instead of lowering a stale Int proof
+   through the integer builtin. *)
+let t_r12_x_map2_after_int_refuses _ =
+  assert_cli_refused_every_level ~label:"c67-r12-x-map2-after-int"
+    ~hook_name:"K" ~hook_kind:"Bytes" ~needle:"K = 1"
+    ~message:
+      ("cannot compare alphanumeric K (PIC X) with numeric literal 1"
+      ^ hint_generic)
+    (map_after_program ~contract:"C67-R12-X-MAP2-AFTER-INT"
+       ~ws:"       01 K PIC X VALUE \"a\".\n" ~linkage:linkage_two_maps
+       ~key_var:"K" ~value_var:"V" ~map_name:"M2" ~body:"           CONTINUE"
+       ~rest:"           IF K = 1 ACCEPT ELSE REJECT END-IF.")
+
+(* Round-12 F1 (review R6 B1 z1e ws-v-map-after-int-v): the value
+   binder `01 V PIC 9` read after END-PERFORM classifies Int. *)
+let t_r12_v_map_after_int_value _ =
+  let source =
+    map_after_program ~contract:"C67-R12-V-AFTER" ~ws:"       01 V PIC 9 VALUE 5.\n"
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M" ~body:"           CONTINUE"
+      ~rest:"           IF V = 5 ACCEPT ELSE REJECT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r12-v-after"
+    ~hook_present:[ ("V", "Int") ]
+    ~hook_absent:[ ("V", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r12-v-after" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Round-12 F1 (review R6 B1 z1e ws-k-map-after-gap-int-v): a MOVE
+   between END-PERFORM and the read changes nothing — K still
+   classifies by the WS item. *)
+let t_r12_k_map_after_gap_int_value _ =
+  let source =
+    map_after_program ~contract:"C67-R12-K-GAP"
+      ~ws:"       01 K PIC 9 VALUE 5.\n       01 W PIC 9 VALUE 0.\n"
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M" ~body:"           CONTINUE"
+      ~rest:
+        "           MOVE 1 TO W.\n           IF K = 5 ACCEPT ELSE REJECT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r12-k-gap"
+    ~hook_present:[ ("K", "Int") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r12-k-gap" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Round-12 F1 (review R6 B1 z1e ws-k-map-after-body-int-v): a
+   non-empty loop body changes nothing for the rest scope. *)
+let t_r12_k_map_after_body_int_value _ =
+  let source =
+    map_after_program ~contract:"C67-R12-K-BODY" ~ws:"       01 K PIC 9 VALUE 5.\n"
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M" ~body:"           DISPLAY V"
+      ~rest:"           IF K = 5 ACCEPT ELSE REJECT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r12-k-body"
+    ~hook_present:[ ("K", "Int") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r12-k-body" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Round-12 F1 (review R6 B1 z1e ws-k-map-after-eval-int-v): an
+   EVALUATE on the post-loop WS read evaluates like STAGE. *)
+let t_r12_k_map_after_eval_int_value _ =
+  let source =
+    map_after_program ~contract:"C67-R12-K-EVAL" ~ws:"       01 K PIC 9 VALUE 5.\n"
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M" ~body:"           CONTINUE"
+      ~rest:
+        "           EVALUATE K\n           WHEN 5 ACCEPT\n           WHEN OTHER REJECT\n           END-EVALUATE."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r12-k-eval"
+    ~hook_present:[ ("K", "Int") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r12-k-eval" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Round-12 F1 (review R6 B1 z1e ws-k-map-after-until-int-v): a
+   PERFORM UNTIL on the post-loop WS read evaluates like STAGE. *)
+let t_r12_k_map_after_until_int_value _ =
+  let source =
+    map_after_program ~contract:"C67-R12-K-UNTIL"
+      ~ws:"       01 K PIC 9 VALUE 5.\n       01 W PIC 9 VALUE 0.\n"
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M" ~body:"           CONTINUE"
+      ~rest:
+        "           PERFORM UNTIL K = 5 MOVE 5 TO W END-PERFORM.\n           IF W = 0 ACCEPT ELSE REJECT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r12-k-until"
+    ~hook_present:[ ("K", "Int"); ("W", "Int") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r12-k-until" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Round-12 F1 (review R6 B1 z1e ws-k-map-after-in-para-int-v): the
+   loop and the read both sit inside PARA-B — the read still
+   classifies by the WS item. *)
+let t_r12_k_map_after_in_para_int_value _ =
+  let source =
+    para_loop_after_program ~contract:"C67-R12-K-IN-PARA"
+      ~ws:"       01 K PIC 9 VALUE 5.\n"
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M" ~body:"           CONTINUE"
+      ~rest:"           IF K = 5 ACCEPT ELSE REJECT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r12-k-in-para"
+    ~hook_present:[ ("K", "Int") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r12-k-in-para" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Round-12 F1 (review R6 B1 z1f ws-k-map-after-vs-table-v): a
+   post-loop WS read against a table element evaluates like STAGE. *)
+let t_r12_k_map_after_vs_table_value _ =
+  let source =
+    map_after_program ~contract:"C67-R12-K-VS-TABLE"
+      ~ws:"       01 K PIC 9 VALUE 7.\n       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M" ~body:"           CONTINUE"
+      ~rest:"           IF K = T(1) ACCEPT ELSE REJECT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r12-k-vs-table"
+    ~hook_present:[ ("K", "Int") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r12-k-vs-table" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Round-12 F1 (review R6 B1 z1f ws-k-map-after-table-vs-k-v): the
+   mirrored operand order evaluates like STAGE. *)
+let t_r12_k_map_after_table_vs_k_value _ =
+  let source =
+    map_after_program ~contract:"C67-R12-K-TABLE-VS"
+      ~ws:"       01 K PIC 9 VALUE 7.\n       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+      ~key_var:"K" ~value_var:"V" ~map_name:"M" ~body:"           CONTINUE"
+      ~rest:"           IF T(1) = K ACCEPT ELSE REJECT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r12-k-table-vs"
+    ~hook_present:[ ("K", "Int") ]
+    ~hook_absent:[ ("K", "Bytes") ]
+    source;
+  assert_value_at_levels ~label:"c67-r12-k-table-vs" ~expect:`Accept
+    ~arg:(map_bytes_datum_r9 `True) source
+
+(* Round-12 F2 gap cell (review R6 B2): a WS PIC X item used as a
+   SEARCH VARYING index, read after END-SEARCH. The index bind ends
+   the PIC fact (Unknown at every read) while the comparison lowering
+   keeps the historical picture dispatch — the dead IF faults at O0
+   and is erased at O1/O3/default, the accepted gap. *)
+let t_r12_gap_search_varying_outcomes _ =
+  let source =
+    ws_write_program ~contract:"C67-R12-GAP-SEARCH" ~selects:""
+      ~ws:"       01 K PIC X VALUE \"a\".\n       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+      ~linkage:linkage_block
+      ~stmts:
+        "           SEARCH T VARYING K\n           AT END CONTINUE\n           WHEN T(K) = 7 CONTINUE\n           END-SEARCH.\n           IF K = \"a\" ACCEPT ELSE ACCEPT END-IF."
+  in
+  assert_cli_compiles_every_level ~label:"c67-r12-gap-search"
+    ~hook_present:[ ("K", "Unknown") ]
+    source;
+  assert_o0_o3_outcomes ~label:"c67-r12-gap-search" ~arg:unused_datum_arg_r9
+    ~o0:6 ~o3:0 ~needle0:"Expected bytestring constant" source
+
 let suite =
   "cbl67_binder_select_data" >::: [
     "MAP key binder refused" >:: t_map_key;
@@ -1879,6 +2133,21 @@ let suite =
     "r11 Z2a gap WS group item outcomes" >:: t_r11_gap_group_outcomes;
     "r11 Z2b gap paragraph binder-read outcomes"
       >:: t_r11_gap_mapK_in_para_outcomes;
+    "r12 F1 WS key read after END-PERFORM evaluates" >:: t_r12_k_map_after_int_value;
+    "r12 F1 WS key over int map after END-PERFORM evaluates"
+      >:: t_r12_x_map2_after_bytes_value;
+    "r12 F1 PIC X twin over bytes map evaluates" >:: t_r12_x_map_after_bytes_value;
+    "r12 F1 stale-proof read refused (Bytes, not Int)" >:: t_r12_x_map2_after_int_refuses;
+    "r12 F1 WS value read after END-PERFORM evaluates" >:: t_r12_v_map_after_int_value;
+    "r12 F1 gap MOVE before read evaluates" >:: t_r12_k_map_after_gap_int_value;
+    "r12 F1 non-empty loop body read evaluates" >:: t_r12_k_map_after_body_int_value;
+    "r12 F1 EVALUATE on post-loop read evaluates" >:: t_r12_k_map_after_eval_int_value;
+    "r12 F1 PERFORM UNTIL on post-loop read evaluates" >:: t_r12_k_map_after_until_int_value;
+    "r12 F1 loop and read inside paragraph evaluates"
+      >:: t_r12_k_map_after_in_para_int_value;
+    "r12 F1 WS read vs table element evaluates" >:: t_r12_k_map_after_vs_table_value;
+    "r12 F1 table element vs WS read evaluates" >:: t_r12_k_map_after_table_vs_k_value;
+    "r12 F2 gap SEARCH-VARYING index outcomes" >:: t_r12_gap_search_varying_outcomes;
   ]
 
 let () = run_test_tt_main suite
