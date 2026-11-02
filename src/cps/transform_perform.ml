@@ -1354,7 +1354,11 @@ let substitute_paragraph_markers bodies term =
         (* Lane 41: as above — sequence [body'] after every completion
            point of [e'], threading nested-loop exits (loop-free terms
            behave exactly as before). *)
-        if is_ignore_binding x then
+        let is_extend_or_ignore =
+          is_ignore_binding x
+          || (String.length x >= 12 && String.sub x 0 12 = "body_result_")
+        in
+        if is_extend_or_ignore then
           match append_after_loop_exits e' body' with
           | Some t ->
               changed := true;
@@ -1374,8 +1378,27 @@ let substitute_paragraph_markers bodies term =
                   changed := true;
                   e'
               | None -> refuse_halt_erase ~site:"general" [])
-        else
-          TLet (x, e', body')
+        else (
+          match loop_self_of e' with
+          | Some _ when tail_applies_var x body' -> TLet (x, e', body')
+          | _ when contains_marker e' || not (may_halt e') ->
+              TLet (x, e', body')
+          | _ -> (
+              (* Lane 41 r10, K4: a non-ignore, non-loop binding (an
+                 [extend_body_with_recurse] wrap whose markers resolved
+                 to a halting body, e.g. SEARCH pasted into a MAP loop)
+                 may halt while the continuation runs. Same invariant:
+                 thread, drop, or refuse — never wrap. Loop bindings
+                 (fix spine applied by their bound var) are values whose
+                 kernel halts run only on invocation, so they stay. *)
+              match thread_rest_join e' body' with
+              | Some t ->
+                  changed := true;
+                  t
+              | None when branch_halts e' ->
+                  changed := true;
+                  e'
+              | None -> refuse_halt_erase ~site:"general-nonignore" []))
     | TLetCont (k, params, cont_body, arg) ->
         TLetCont (k, params, sub cont_body, sub arg)
     | TApp (f, args) -> TApp (sub f, List.map sub args)
