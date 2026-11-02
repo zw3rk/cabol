@@ -437,6 +437,40 @@ let rec cps_node_count term =
 let cont_stats_enabled () =
   Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
 
+(** Sweep phase timers (lane 42 R4 P1): accumulated [Sys.time] CPU
+    seconds per [sweep_shared_continuations] invocation ([scan]:
+    [scan_subtrees]; [groups]: group filter/sort; [trial]: each
+    [try_groups] trial including its node counts; [share]:
+    [share_after_at_top] within a trial; [replace]:
+    [replace_occurrences] within a share; [total]: the whole sweep).
+    Reset at sweep entry, printed only under [CABOL_DEBUG_CONT_STATS=1].
+    When the flag is unset the clock is never read and no line is
+    printed, so the tree is built identically. *)
+let sweep_t_scan = ref 0.0
+let sweep_t_groups = ref 0.0
+let sweep_t_trial = ref 0.0
+let sweep_t_share = ref 0.0
+let sweep_t_replace = ref 0.0
+let sweep_t_total = ref 0.0
+let sweep_n_trials = ref 0
+
+let sweep_timeit r f =
+  if not (cont_stats_enabled ()) then f ()
+  else
+    let t0 = Sys.time () in
+    let y = f () in
+    r := !r +. (Sys.time () -. t0);
+    y
+
+let sweep_timers_reset () =
+  sweep_t_scan := 0.0;
+  sweep_t_groups := 0.0;
+  sweep_t_trial := 0.0;
+  sweep_t_share := 0.0;
+  sweep_t_replace := 0.0;
+  sweep_t_total := 0.0;
+  sweep_n_trials := 0
+
 type push_count = { mutable copies : int; mutable loops : int }
 (** Per top-level push: [copies] counts [TValue VUnit] completion
     points where the continuation is spliced (one textual copy each);
@@ -978,7 +1012,10 @@ let share_after_at_top body after occ =
     else
       let k = fresh_cont "shared" in
       let args = List.map (fun v -> TVar v) params in
-      let body' = replace_occurrences after (TContApp (k, args)) body in
+      let body' =
+        sweep_timeit sweep_t_replace (fun () ->
+            replace_occurrences after (TContApp (k, args)) body)
+      in
       let shared = TLetCont (k, params, after, body') in
       (match after with
       | TLocated (loc, _) -> TLocated (loc, shared)
@@ -1019,21 +1056,23 @@ let sweep_shared_continuations ?(depth_cap : int option = None)
   let remaining = ref budget in
   let rec loop body =
     let table = Hashtbl.create 1024 in
-    ignore (scan_subtrees table body);
-    let groups =
-      Hashtbl.fold
-        (fun _ g acc -> if g.count >= 2 then g :: acc else acc)
-        table []
-    in
-    let with_size =
-      List.filter_map
-        (fun g ->
-          let nodes = cps_node_count g.sample1 in
-          if nodes < floor then None else Some (nodes, g))
-        groups
-    in
+    ignore
+      (sweep_timeit sweep_t_scan (fun () -> scan_subtrees table body));
     let by_size_desc =
-      List.sort (fun (a, _) (b, _) -> compare b a) with_size
+      sweep_timeit sweep_t_groups (fun () ->
+          let groups =
+            Hashtbl.fold
+              (fun _ g acc -> if g.count >= 2 then g :: acc else acc)
+              table []
+          in
+          let with_size =
+            List.filter_map
+              (fun g ->
+                let nodes = cps_node_count g.sample1 in
+                if nodes < floor then None else Some (nodes, g))
+              groups
+          in
+          List.sort (fun (a, _) (b, _) -> compare b a) with_size)
     in
     match by_size_desc with
     | [] -> body
@@ -1048,11 +1087,16 @@ let sweep_shared_continuations ?(depth_cap : int option = None)
                     try_groups rest
                   else
                     let occ = g.count in
-                    let before = cps_node_count body in
-                    let body' =
-                      share_after_at_top body g.sample1 occ
+                    incr sweep_n_trials;
+                    let body', delta =
+                      sweep_timeit sweep_t_trial (fun () ->
+                          let before = cps_node_count body in
+                          let body' =
+                            sweep_timeit sweep_t_share (fun () ->
+                                share_after_at_top body g.sample1 occ)
+                          in
+                          (body', cps_node_count body' - before))
                     in
-                    let delta = cps_node_count body' - before in
                     if delta < 0 && !remaining > 0 then begin
                       decr remaining;
                       incr shared_count;
@@ -1070,11 +1114,18 @@ let sweep_shared_continuations ?(depth_cap : int option = None)
         incr scanned;
         try_groups by_size_desc)
   in
+  sweep_timers_reset ();
   let depth_before = if cont_stats_enabled () then cps_max_depth body else 0 in
-  let result = loop body in
-  (if cont_stats_enabled () then
+  let result = sweep_timeit sweep_t_total (fun () -> loop body) in
+  (if cont_stats_enabled () then (
      Printf.eprintf "cont-stats sweep scans=%d shared=%d depth_before=%d depth_after=%d\n%!"
-       !scanned !shared_count depth_before (cps_max_depth result));
+       !scanned !shared_count depth_before (cps_max_depth result);
+     Printf.eprintf
+       "cont-stats sweep-time scan=%.3f groups=%.3f trials=%d trial=%.3f \
+        share=%.3f replace=%.3f total=%.3f\n\
+        %!"
+       !sweep_t_scan !sweep_t_groups !sweep_n_trials !sweep_t_trial
+       !sweep_t_share !sweep_t_replace !sweep_t_total));
   result
 
 (** Top-level entry: identical tree to the tracked traversal, plus
