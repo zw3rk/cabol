@@ -176,6 +176,36 @@ let eval_uplc uplc_text datum =
       in
       (rc, Buffer.contents buf))
 
+(** Evaluate a closed program (no argument). Returns [(rc, first-line)]. *)
+let eval_closed uplc_text =
+  let uplc_path = Filename.temp_file "cbl43_eval0_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc uplc_text);
+      let cmd =
+        Printf.sprintf "pluc --timeout 60 %s 2>&1"
+          (Filename.quote uplc_path)
+      in
+      let ic = Unix.open_process_in cmd in
+      let buf = Buffer.create 256 in
+      (try
+         while true do
+           Buffer.add_string buf (input_line ic);
+           Buffer.add_char buf '\n'
+         done
+       with End_of_file -> ());
+      let status = Unix.close_process_in ic in
+      let rc =
+        match status with
+        | Unix.WEXITED n -> n
+        | _ -> 127
+      in
+      (rc, first_line (Buffer.contents buf)))
+
 (** Flat bytes of emitted UPLC text through the real [pluc]. *)
 let flat_bytes uplc_text =
   let uplc_path = Filename.temp_file "cbl43_flat_" ".uplc" in
@@ -300,6 +330,107 @@ MAIN-LOGIC.
        GOBACK RETURNING Q.
 |}
 
+(** T1 program-level probe (B1): two copies of the same asset-sum idiom
+    with swapped argument order (P,T) vs (T,P). Mode must be params
+    (ordered slot lists differ), so every call computes its own copy and
+    the value is 100010000, as L42R5. *)
+let c43_permu_probe =
+  prog ~id:"C43-PERMU"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(8) VALUE 0.
+01 P PIC 9(8) VALUE 0.
+01 T PIC 9(8) VALUE 0.
+01 A1 PIC 9(4) VALUE 1.
+01 A3 PIC 9(4) VALUE 3.
+01 S1 PIC 9(8) VALUE 0.
+01 S2 PIC 9(8) VALUE 0.
+01 S3 PIC 9(8) VALUE 0.
+01 S4 PIC 9(8) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 Z1 PIC 9.
+15 Z2 PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       COMPUTE P = Z1 * 3 + 1.
+       COMPUTE T = Z2 * 3 + 1.
+       COMPUTE S1 = FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT (A1, P, T).
+       COMPUTE S2 = FUNCTION VALUE-SPENT-OF-ASSET (T, P).
+       COMPUTE S3 = FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT (A3, P, T).
+       COMPUTE N = S1 * 1000000 + S2 * 10000 + S3 * 100.
+       GOBACK RETURNING N.
+|}
+
+(** fee/argw.txt, exact bytes (three outputs, assets 1..3). *)
+let c43_permu_argw =
+  "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [Constr 0 [B #00], I 8], Constr 0 [Constr 0 [Constr 1 [I 8], Constr 1 []], Map [(I 7, Map [(I 16, I 100)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [Constr 0 [B #00], I 9], Constr 0 [Constr 0 [Constr 1 [I 9], Constr 1 []], Map [(I 7, Map [(I 16, I 100)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [I 1], Constr 1 []], Map [(I 7, Map [(I 16, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [I 2], Constr 1 []], Map [(I 7, Map [(I 16, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [I 3], Constr 1 []], Map [(I 7, Map [(I 16, I 100)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0], Constr 0 [], Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [I 2, I 5]]]]))"
+
+let c43_permu_value = "(program 1.1.0 (con integer 100010000))"
+
+(** T2 program-level probe (B2): four copies with alternating (P,T)
+    vs (T,P) argument order at 64 outputs. *)
+let c43_permv2_probe =
+  prog ~id:"C43-PERMV"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(8) VALUE 0.
+01 P PIC 9(8) VALUE 0.
+01 T PIC 9(8) VALUE 0.
+01 A1 PIC 9(4) VALUE 1.
+01 A2 PIC 9(4) VALUE 2.
+01 A3 PIC 9(4) VALUE 3.
+01 A4 PIC 9(4) VALUE 4.
+01 S1 PIC 9(8) VALUE 0.
+01 S2 PIC 9(8) VALUE 0.
+01 S3 PIC 9(8) VALUE 0.
+01 S4 PIC 9(8) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 Z1 PIC 9.
+15 Z2 PIC 9.
+15 Z3 PIC 9.
+15 Z4 PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       COMPUTE P = Z1 * 3 + 1.
+       COMPUTE T = Z2 * 3 + 1.
+       COMPUTE S1 = FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT (A1, P, T).
+       COMPUTE S2 = FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT (A2, T, P).
+       COMPUTE S3 = FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT (A3, P, T).
+       COMPUTE S4 = FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT (A4, T, P).
+       COMPUTE N = S1 * 1000000 + S2 * 10000 + S3 * 100 + S4.
+       GOBACK RETURNING N.
+|}
+
+(** fee/arg64.txt reproduced byte-for-byte (lane record): 64 outputs
+    cycling asset ids 1..4 inside a fixed skeleton. *)
+let c43_arg64_prefix =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List ["
+
+let c43_arg64_suffix =
+  "], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map [], List [], Constr 1 [], I 0], Constr 0 [], Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [I 2, I 5, I 1, I 1]]]]))"
+
+let c43_output_asset n =
+  Printf.sprintf
+    "Constr 0 [Constr 0 [Constr 1 [I %d], Constr 1 []], Map [(I 7, Map [(I 16, I 100)])], Constr 0 [], Constr 1 []]"
+    n
+
+let c43_arg64 =
+  c43_arg64_prefix
+  ^ String.concat ", " (List.init 64 (fun i -> c43_output_asset ((i mod 4) + 1)))
+  ^ c43_arg64_suffix
+
+let c43_permv2_value = "(program 1.1.0 (con integer 1600160000))"
+
 let starts_with s ~prefix =
   String.length s >= String.length prefix
   && String.sub s 0 (String.length prefix) = prefix
@@ -346,7 +477,7 @@ let check_fires _ =
       | None -> assert_failure "value probe emitted no UPLC"
       | Some u ->
           let hb = flat_bytes u in
-          assert_equal ~msg:"HEAD flat bytes pinned" 710 hb;
+          assert_equal ~msg:"HEAD flat bytes pinned" 729 hb;
           match l42_exe with
           | None -> skip_if true "c43_fires: L42R5 not provided"
           | Some exe ->
@@ -429,6 +560,133 @@ let check_disable _ =
                 ~msg:"disable output must equal L42R5 bytes" u2 u
           | _ -> assert_failure "missing UPLC for disable comparison")
 
+(** T1 term-level cell: Share_post_factor called directly on the
+    big(a,b,c)*1000 + big(b,a,c) shape (from drv/perm_drv.ml):
+    3148009 before and after. *)
+let check_perm_drv _ =
+  let _ = require_pluc () in
+  let module A = Cabol_uplc.Uplc_ast in
+  let v s = A.Var (A.Name (s, 1)) in
+  let n s = A.Name (s, 1) in
+  let i k = A.Constant (A.Integer (Z.of_int k)) in
+  let app2 b x y = A.Apply (A.Apply (A.Builtin b, x), y) in
+  let big a b c =
+    app2 A.AddInteger
+      (app2 A.AddInteger
+         (app2 A.MultiplyInteger
+            (app2 A.AddInteger
+               (app2 A.MultiplyInteger (app2 A.SubtractInteger a b) (i 100))
+               (app2 A.QuotientInteger
+                  (app2 A.SubtractInteger
+                     (app2 A.MultiplyInteger a (i 7))
+                     (app2 A.MultiplyInteger b (i 3)))
+                  (app2 A.AddInteger c (i 1))))
+            (i 10))
+         (app2 A.QuotientInteger a b))
+      (app2 A.MultiplyInteger (app2 A.SubtractInteger a b)
+         (app2 A.SubtractInteger a b))
+  in
+  let body =
+    app2 A.AddInteger
+      (app2 A.MultiplyInteger (big (v "a") (v "b") (v "c")) (i 1000))
+      (big (v "b") (v "a") (v "c"))
+  in
+  let lam_abc =
+    A.Lambda (n "a", A.Lambda (n "b", A.Lambda (n "c", body)))
+  in
+  let core = A.Apply (A.Apply (A.Apply (lam_abc, i 5), i 2), i 1) in
+  let show t =
+    Cabol_uplc.Uplc_pp.string_of_program { A.version = (1, 1, 0); A.term = t }
+  in
+  let before_u = show core in
+  let after_u =
+    show
+      (Cabol_uplc.Share_post_factor.share_post_factor ~is_z:(fun _ -> false)
+         core)
+  in
+  let want = "(program 1.1.0 (con integer 3148009))" in
+  let r1, l1 = eval_closed before_u in
+  assert_equal ~msg:"perm_drv before must evaluate" 0 r1;
+  assert_bool
+    (Printf.sprintf "perm_drv before value %S lacks prefix %S" l1 want)
+    (starts_with l1 ~prefix:want);
+  let r2, l2 = eval_closed after_u in
+  assert_equal ~msg:"perm_drv after must evaluate" 0 r2;
+  assert_bool
+    (Printf.sprintf "perm_drv after value %S lacks prefix %S" l2 want)
+    (starts_with l2 ~prefix:want)
+
+(** Split pluc eval stdout into (value line, cpu, mem). *)
+let parse_budget out =
+  let lines =
+    List.filter
+      (fun l -> String.trim l <> "")
+      (String.split_on_char '\n' out)
+  in
+  match lines with
+  | value :: budget :: _ -> (
+      match
+        Scanf.sscanf budget "({cpu: %d | mem: %d})" (fun c m -> (c, m))
+      with
+      | (c, m) -> (value, c, m)
+      | exception _ -> (value, -1, -1))
+  | [ value ] -> (value, -1, -1)
+  | [] -> ("<empty>", -1, -1)
+
+let fee_of_bytes bytes cpu mem =
+  float_of_int bytes *. 44.0
+  +. float_of_int mem *. 0.0577
+  +. float_of_int cpu *. 0.0000721
+
+(** T2 fee cell: at 64 outputs fee(HEAD) <= fee(L42R5). States whether
+    the take was refused (HEAD bytes identical to L42R5) or taken. *)
+let check_permv2_fee _ =
+  let _ = require_pluc () in
+  let head_exe = require_head () in
+  let eval_fee uplc =
+    let erc, eout = eval_uplc uplc c43_arg64 in
+    assert_equal ~msg:"permv2 must evaluate" 0 erc;
+    let value, cpu, mem = parse_budget eout in
+    (value, cpu, mem, flat_bytes uplc)
+  in
+  let path = Filename.temp_file "cbl43_permv2_" ".cabol" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc c43_permv2_probe);
+      let compile_eval exe =
+        let rc, _, uplc = compile_path exe path `Default in
+        assert_equal ~msg:"permv2 must compile" 0 rc;
+        match uplc with
+        | None -> assert_failure "permv2 emitted no UPLC"
+        | Some u -> (u, eval_fee u)
+      in
+      let h_u, (h_value, h_cpu, h_mem, h_bytes) = compile_eval head_exe in
+  assert_bool
+    (Printf.sprintf "permv2 HEAD value %S lacks prefix %S" h_value
+       c43_permv2_value)
+    (starts_with h_value ~prefix:c43_permv2_value);
+  assert_bool "permv2 HEAD budget must parse"
+    (h_cpu >= 0 && h_mem >= 0 && h_bytes > 0);
+  match l42_exe with
+  | None -> skip_if true "c43_permv2_fee: L42R5 not provided"
+  | Some exe ->
+      let l_u, (l_value, l_cpu, l_mem, l_bytes) = compile_eval exe in
+      assert_equal ~msg:"permv2 value HEAD <> L42R5" l_value h_value;
+      let h_fee = fee_of_bytes h_bytes h_cpu h_mem in
+      let l_fee = fee_of_bytes l_bytes l_cpu l_mem in
+      let how =
+        if h_u = l_u then "refused (HEAD bytes identical to L42R5)"
+        else "taken (HEAD bytes differ from L42R5)"
+      in
+      assert_bool
+        (Printf.sprintf "permv2 fee HEAD %.1f > L42R5 %.1f (%s)" h_fee l_fee
+           how)
+        (h_fee <= l_fee))
+
 let suite =
   "cbl43-uplc-sharing"
   >::: [
@@ -461,6 +719,16 @@ let suite =
                      (`O1, "o1-reject", dz1 0, divzero);
                    ]);
          "c43_disable_switch" >:: check_disable;
+         "c43_permu_value"
+         >:: (fun _ ->
+               check_pair "c43_permu" ~source:c43_permu_probe
+                 ~cases:
+                   [
+                     (`Default, "argw", c43_permu_argw, c43_permu_value);
+                     (`O1, "o1-argw", c43_permu_argw, c43_permu_value);
+                   ]);
+         "c43_perm_drv" >:: check_perm_drv;
+         "c43_permv2_fee" >:: check_permv2_fee;
        ]
 
 let () = run_test_tt_main suite

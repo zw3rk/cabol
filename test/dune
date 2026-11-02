@@ -799,7 +799,7 @@
 ; SKIP, never pass.
 (test
  (name reg_CBL43_uplc_sharing)
- (libraries ounit2 unix)
+ (libraries ounit2 unix cabol_uplc zarith)
  (modules reg_CBL43_uplc_sharing)
  (deps ../src/cabol.exe)
  (action
