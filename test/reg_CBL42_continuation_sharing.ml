@@ -657,6 +657,40 @@ let check_e4_latency _ =
            c42_e4_latency_bound_s)
         (dt < float_of_int c42_e4_latency_bound_s))
 
+(** Compile-time latency guard, default level (lane 42 R5): compiles
+    [c42_e4 250] at default level under a generous kill bound and
+    asserts the wall clock stays below it. Uniform loop code at
+    default is the lane-42 R5 regression class (repeated full-pattern
+    alpha tests in the fused walk); the -O 1 cell above does not cover
+    it. A latency guard, not a value assertion (no pluc, no L41): it
+    fails only if compilation stops being fast. Bound: 120s
+    (measured 5-8s for HEAD on a loaded host in R5 Q1/Q3, 11-14s for
+    L42R3; same ~15x headroom philosophy as the -O 1 cell). *)
+let c42_e4_latency_default_bound_s = 120
+
+let check_e4_latency_default _ =
+  let head_exe = require_head () in
+  let path = Filename.temp_file "cbl42_e4d_" ".cabol" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc (c42_e4 250));
+      let t0 = Unix.gettimeofday () in
+      let rc, out, _ =
+        compile_path ~timeout_s:c42_e4_latency_default_bound_s head_exe
+          path `Default
+      in
+      let dt = Unix.gettimeofday () -. t0 in
+      assert_equal ~msg:("e4_250 default must compile; log: " ^ first_line out)
+        0 rc;
+      assert_bool
+        (Printf.sprintf "e4_250 default took %.1fs, bound %ds" dt
+           c42_e4_latency_default_bound_s)
+        (dt < float_of_int c42_e4_latency_default_bound_s))
+
 let contains_sub s ~sub =
   let ls = String.length s and lsub = String.length sub in
   if lsub = 0 then true
@@ -851,6 +885,7 @@ let suite =
                   (`Default, "dflt-f3z0", dz 3 0, int5);
                 ];
          "c42_e4_latency" >:: check_e4_latency;
+         "c42_e4_latency_default" >:: check_e4_latency_default;
        ]
 
 let () = run_test_tt_main suite
