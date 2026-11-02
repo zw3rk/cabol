@@ -39,23 +39,30 @@
     own slot variables positionally. Only [Lambda]/[Apply] nodes are
     introduced.
 
-    Multiplicity bound (the only new analysis). For a group whose
-    factoring summed multiplicity is [Some], that total is reused. For
-    a [None] group, every occurrence must lie under one common strict
-    ancestor [A] ([Case]/[Apply]/[Force]: each evaluates its strict
-    children at most once per own evaluation, and at most one case
-    branch runs). [A]'s own evaluations are bounded structurally from
-    the root: lets, branches, scrutinees, strict arguments and forces
-    cost one per enclosing evaluation; a lambda entered anywhere but a
-    beta-redex head or the program root is an escaping value of unknown
-    application count and refuses; entering a [Delay] body refuses (its
-    forcing is unknown); an argument-position lambda whose enclosing
-    call head is the Z fixpoint combinator (the sanctioned loop form,
-    supplied as [~is_z]) counts the policy 33 contacts per level,
-    nested levels multiplying — the same N = 32 policy number as the
-    factoring guard. The group total is count × mult(A) (coarse but
-    sound: every occurrence evaluates at most as often as [A]
-    evaluates). Anything else refuses.
+    Multiplicity bound (the only new analysis). Every occurrence must
+    lie under one common strict ancestor [A] ([Case]/[Apply]/[Force]:
+    each evaluates its strict children at most once per own
+    evaluation, and at most one case branch runs), and [A]'s own
+    evaluations are bounded structurally from the root. But the
+    charged call count is NOT count x mult(A): each occurrence's FULL
+    root-first path is walked, so loops, forwarded closures and
+    forced delays on the ancestor-to-occurrence suffixes are charged
+    (or refuse) per occurrence, and the group total is the sum of the
+    per-occurrence path bounds. The walk rules: lets, branches,
+    scrutinees and forces cost one per counted evaluation; a lambda
+    entered anywhere but a beta-redex head, the program root, or a
+    straight-line nesting is an escaping value of unknown application
+    count and refuses (forwarded closures); entering a [Delay] body
+    refuses (its forcing is unknown) except single-forced branch
+    thunks; an argument-position lambda whose enclosing call head is
+    the Z fixpoint combinator — inline (supplied as [~is_z]) or
+    let-bound on the walked path (the same constructor recognition
+    the factoring flow analysis uses) — counts the policy 33 contacts
+    per level, nested levels multiplying (the R7 policy number of the
+    factoring guard). The shared definition sits at [A], so its
+    binding steps are charged mult(A) times. Like the factoring guard
+    this is the project's typical-transaction policy, not a data-bound
+    proof. Anything else refuses.
 
     Decision. A share is taken only when the model saving clears a
     128-bit noise margin (the flat model tracks measured sizes within
@@ -649,34 +656,44 @@ let bound_trace = ref ("", "")
 
 (** Bound of one ancestor's evaluations per script run, walked
     structurally from the core root. The walk tracks [pure]: no
-    strict-argument ([X]) or loop-unfolding ([Z]) step has been
-    crossed, so the current node's value is constructed at most once
-    per enclosing evaluation. Lets, branches, scrutinees and forces
-    cost one per enclosing evaluation and preserve [pure]; [X] and
-    [Z] clear it. Entering a lambda body ([B]) is allowed when the
-    lambda is applied at most once per enclosing evaluation: the
-    program entry ([None] previous), a beta-redex body ([F]
-    previous), a case-branch body ([R] previous, including the nested
-    branch-lambda spine via [br]: each branch lambda is applied to its
-    constructor fields exactly once per dispatch), or [pure] (a
-    straight-line nesting of lambdas applied by the enclosing chain
-    at most once per enclosing evaluation). A lambda in strict
-    argument position ([X] into [Lambda]) refuses: the closure value
-    is built once per enclosing evaluation but its body runs per
-    downstream application, which the path cannot bound (forwarded
-    closures — the lane-41 loop-exit pile). Entering a delay body
-    refuses (its forcing is unknown) except single-forced branch
-    thunks: immediately under a [Force], or an argument of a
-    builtin-headed spine (direct or via a prelude forced-builtin
-    alias) directly under a [Force] — builtins receive thunk values
-    without running them, so the selected branch runs at most once
-    per enclosing evaluation (any other builtin behaviour on a thunk
-    errors or ignores it, both covered); the single-entry permission
-    is consumed immediately, so nested delays need their own proof. An
-    argument-position lambda whose enclosing call head is the Z
-    fixpoint combinator (the sanctioned loop form) counts the policy
-    33 contacts per level, nested levels multiplying. Anything else
-    ([None]) refuses: the bound must be an upper bound. *)
+    strict-argument ([X]) step has been crossed since the last loop
+    entry, so the current node's value is constructed at most once
+    per counted evaluation. Lets, branches, scrutinees and forces
+    cost one per counted evaluation and preserve [pure]; [X] clears
+    it. Entering a lambda body ([B]) is allowed when the lambda is
+    applied at most once per counted evaluation: the program entry
+    ([None] previous), a beta-redex body ([F] previous), a
+    case-branch body ([R] previous, including the nested branch-lambda
+    spine via [br]: each branch lambda is applied to its constructor
+    fields exactly once per dispatch), or [pure] (a straight-line
+    nesting of lambdas applied by the enclosing chain at most once
+    per counted evaluation). A lambda in strict argument position
+    ([X] into [Lambda]) refuses: the closure value is built once per
+    counted evaluation but its body runs per downstream application,
+    which the path cannot bound (forwarded closures — the lane-41
+    loop-exit pile). Entering a delay body refuses (its forcing is
+    unknown) except single-forced branch thunks: immediately under a
+    [Force], or an argument of a builtin-headed spine (direct or via
+    a prelude forced-builtin alias) directly under a [Force] —
+    builtins receive thunk values without running them, so the
+    selected branch runs at most once per counted evaluation (any
+    other builtin behaviour on a thunk errors or ignores it, both
+    covered); the single-entry permission is consumed immediately, so
+    nested delays need their own proof. An argument-position lambda
+    whose enclosing call head is the Z fixpoint combinator (the
+    sanctioned loop form, inline or let-bound: [zenv] records every
+    beta-redex binding on the walked path whose value is the Z shape
+    or an alias of one, exactly the constructor recognition the
+    factoring flow analysis uses) counts the policy 33 contacts per
+    level, nested levels multiplying; entering the step body resets
+    [pure] because the multiplied multiplicity now counts body
+    evaluations, relative to which straight-line values are again
+    once each. Anything else ([None]) refuses: the bound must be an
+    upper bound. Like the factoring guard this is the project's
+    typical-transaction policy (33 contacts per Z level), not a
+    data-bound proof: a walk over more than 32 elements really does
+    evaluate the body more often, and a take only ships when the fee
+    rule below still holds at policy charging. *)
 
 let bound_head = function
   | TLocated _ -> "loc"
@@ -692,6 +709,15 @@ let bound_head = function
 
 let step_name = function F -> "F" | X -> "X" | B -> "B" | S -> "S" | R i -> Printf.sprintf "R%d" i | Bang -> "!"
 
+(** True when [f] is a use of a let-bound Z constructor: a variable
+    bound by a beta-redex on the walked path whose value is the Z
+    shape or an alias of such a name. [zenv] maps each redex-bound
+    name on the path to whether its value qualifies; well-scoped
+    terms resolve every use through a binding on its own path, so no
+    global single-binding assumption is needed. *)
+let is_zbound_var zenv f =
+  match view f with Var n -> (try List.assoc n zenv with Not_found -> false) | _ -> false
+
 let bound_mult ~is_z prelude_set core steps =
   let cap = 1_000_000_000_000 in
   let mul a b = if a = 0 || b = 0 then Some 0 else if a > cap / b then None else Some (a * b) in
@@ -699,35 +725,58 @@ let bound_mult ~is_z prelude_set core steps =
     if stats_enabled () then bound_trace := (string_of_int walked, why ^ " at " ^ step_name s ^ " into " ^ bound_head (view node));
     None
   in
-  (* [pure] means no strict-argument or loop-unfolding step has been
-     crossed on the path, so the current node's value is constructed
-     at most once per enclosing evaluation and a lambda met here is
-     applied by the enclosing straight-line chain (once per run at
-     the program entry, once per enclosing evaluation in a beta
-     redex). An argument position hands the
-     value to an unknown callee: the flag clears and stays cleared
-     (a beta-redex body is allowed instead by the previous-step rule:
-     the redex body runs once per enclosing evaluation whatever the
-     context). Entering a delay body refuses (forcing unknown). *)
-  let rec go mult pure sfhead sfok br prev node steps walked =
+  (* [pure] means no strict-argument step has been crossed since the
+     last loop entry, so the current node's value is constructed at
+     most once per counted evaluation and a lambda met here is applied
+     by the enclosing straight-line chain (once per run at the program
+     entry, once per counted evaluation in a beta redex). An argument
+     position hands the value to an unknown callee: the flag clears and
+     stays cleared (a beta-redex body is allowed instead by the
+     previous-step rule: the redex body runs once per counted
+     evaluation whatever the context). Entering a delay body refuses
+     (forcing unknown). [zenv] records each beta-redex-bound name on
+     the walked path with whether its bound value is the Z shape or an
+     alias of one (see [is_zbound_var]). *)
+  let rec go mult pure sfhead sfok br prev node steps walked zenv =
     match steps with
     | [] -> Some (mult, node)
     | s :: rest -> (
         match view node with
         | Apply (f, x) -> (
             match s with
-            | F -> go mult pure sfhead false false (Some s) f rest (walked + 1)
+            | F ->
+                let zenv' =
+                  match view f with
+                  | Lambda (n, _) ->
+                      let v =
+                        if is_z x then true
+                        else
+                          match view x with
+                          | Var m -> (try List.assoc m zenv with Not_found -> false)
+                          | _ -> false
+                      in
+                      (n, v) :: zenv
+                  | _ -> zenv
+                in
+                go mult pure sfhead false false (Some s) f rest (walked + 1) zenv'
             | X -> (
                 match view x with
-                | Lambda _ when is_z f -> (
+                | Lambda _ when is_z f || is_zbound_var zenv f -> (
                     match mul mult Factor_model.factor_loop_contacts with
                     | None -> fail walked s node "cap"
-                    | Some m -> go m false false false false (Some s) x rest (walked + 1))
+                    | Some m ->
+                        (* Loop entry: the step lambda value is built once
+                           per Z-site evaluation, so [pure] resets — the
+                           multiplied multiplicity now counts body
+                           evaluations, relative to which straight-line
+                           values are again once each. Nested Z levels
+                           multiply on their own entry. *)
+                        go m true false false false (Some s) x rest (walked + 1) zenv)
                 | Lambda _ -> fail walked s node "escape-lam"
                 | Delay _ ->
-                    if sfhead then go mult pure false true false (Some s) x rest (walked + 1)
+                    if sfhead then go mult pure false true false (Some s) x rest (walked + 1) zenv
                     else fail walked s node "delay-arg"
-                | _ -> go mult false false false false (Some s) x rest (walked + 1))
+                | _ -> go mult false false false false (Some s) x rest (walked + 1) zenv)
             | _ -> fail walked s node "bad-app-step")
         | Lambda (_, b) -> (
             match s with
@@ -738,7 +787,7 @@ let bound_mult ~is_z prelude_set core steps =
                   | Some B -> pure || br
                   | Some _ -> pure
                 in
-                if enter then go mult pure false false br (Some s) b rest (walked + 1)
+                if enter then go mult pure false false br (Some s) b rest (walked + 1) zenv
                 else (
                   (match node with
                   | Lambda (n, _) ->
@@ -749,7 +798,7 @@ let bound_mult ~is_z prelude_set core steps =
             | _ -> fail walked s node "bad-lam-step")
         | Case (sc, bs) -> (
             match s with
-            | S -> go mult pure false false false (Some s) sc rest (walked + 1)
+            | S -> go mult pure false false false (Some s) sc rest (walked + 1) zenv
             | R i -> (
                 match List.nth_opt bs i with
                 | Some b ->
@@ -758,7 +807,7 @@ let bound_mult ~is_z prelude_set core steps =
                     | Lambda _ -> true
                     | _ -> false
                   in
-                  go mult pure false false br' (Some s) b rest (walked + 1)
+                  go mult pure false false br' (Some s) b rest (walked + 1) zenv
                 | None -> fail walked s node "bad-branch")
             | _ -> fail walked s node "bad-case-step")
         | Force t -> (
@@ -774,21 +823,21 @@ let bound_mult ~is_z prelude_set core steps =
                   in
                   spine t
                 in
-                go mult pure head_ok false false (Some s) t rest (walked + 1)
+                go mult pure head_ok false false (Some s) t rest (walked + 1) zenv
             | _ -> fail walked s node "bad-force-step")
         | Delay t -> (
             match s with
             | B -> (
                 match prev with
-                | Some Bang -> go mult pure false false false (Some s) t rest (walked + 1)
+                | Some Bang -> go mult pure false false false (Some s) t rest (walked + 1) zenv
                 | _ ->
-                    if sfok then go mult pure false false false (Some s) t rest (walked + 1)
+                    if sfok then go mult pure false false false (Some s) t rest (walked + 1) zenv
                     else fail walked s node "in-delay")
             | _ -> fail walked s node "bad-delay-step")
         | TLocated _ -> fail walked s node "loc" (* unreachable: [view] strips *)
         | Var _ | Constant _ | Builtin _ | Error -> fail walked s node "leaf")
   in
-  go 1 true false false false None core steps 0
+  go 1 true false false false None core steps 0 []
 
 (** Decision for one group: share mode and bounded total, or refusal.
     Mode [A0] shares scope-agreed occurrences (identical free-name
@@ -842,6 +891,21 @@ and ancestor_bound ~is_z prelude_set core g =
       | _, (Case _ | Apply _ | Force _) -> (Some (m, node), anc)
       | _ -> (None, anc))
 
+(** Per-occurrence absolute evaluations per script run: walk every
+    occurrence's FULL root-first path (the old code walked only the
+    common prefix and charged [count x mult(A)], blind to loops,
+    forwarded closures and forced delays on the ancestor-to-occurrence
+    suffixes — the B2 fee rise). Each occurrence evaluates at most its
+    own path bound often; the added call steps are the sum over
+    occurrences. Any unbounded suffix step refuses the whole group. *)
+and occurrence_total ~is_z prelude_set core g =
+  let rec go acc = function
+    | [] -> Some acc
+    | (p, _, _) :: rest -> (
+        match bound_mult ~is_z prelude_set core p with None -> None | Some (m, _) -> go (acc + m) rest)
+  in
+  go 0 g.occs
+
 (** Scope-agreed mode: every occurrence resolves the same free names
     to binders dominating the ancestor, with no shadowing below it. *)
 and decide_agreed ~is_z _prelude prelude_set core _key g free =
@@ -849,24 +913,27 @@ and decide_agreed ~is_z _prelude prelude_set core _key g free =
   let anc = common_prefix paths in
   match ancestor_bound ~is_z prelude_set core g with
   | None, _ -> Refuse "unbounded-ancestor"
-  | Some (m, _), _ ->
-      let above = binders_along core anc [] in
-      let in_scope name = List.mem name above || NSet.mem name prelude_set in
-      if not (NSet.for_all in_scope free) then Refuse "free-escapes-ancestor"
-      else
-        let shadowed =
-          List.exists
-            (fun path ->
-              let seg = List.filteri (fun i _ -> i >= List.length anc) path in
-              match
-                (try Some (binders_along (descend core anc) seg []) with Not_found -> None)
-              with
-              | None -> true
-              | Some binders -> NSet.exists (fun n -> List.mem n binders) free)
-            paths
-        in
-        if shadowed then Refuse "shadowed-below-ancestor"
-        else decide_fee g free [] m true anc
+  | Some (m, _), _ -> (
+      match occurrence_total ~is_z prelude_set core g with
+      | None -> Refuse "unbounded-path"
+      | Some total ->
+          let above = binders_along core anc [] in
+          let in_scope name = List.mem name above || NSet.mem name prelude_set in
+          if not (NSet.for_all in_scope free) then Refuse "free-escapes-ancestor"
+          else
+            let shadowed =
+              List.exists
+                (fun path ->
+                  let seg = List.filteri (fun i _ -> i >= List.length anc) path in
+                  match
+                    (try Some (binders_along (descend core anc) seg []) with Not_found -> None)
+                  with
+                  | None -> true
+                  | Some binders -> NSet.exists (fun n -> List.mem n binders) free)
+                paths
+            in
+            if shadowed then Refuse "shadowed-below-ancestor"
+            else decide_fee g free [] m total true anc)
 
 (** Full-parameter mode: occurrences resolve free names differently;
     the differing variables become parameters, factoring-style. *)
@@ -874,30 +941,37 @@ and decide_param ~is_z _prelude prelude_set core _key g _first_set =
   let paths = List.map (fun (p, _, _) -> p) g.occs in
   match ancestor_bound ~is_z prelude_set core g with
   | None, _ -> Refuse "unbounded-ancestor"
-  | Some (m, _), anc ->
-      let params = g.slots in
-      let binders = binders_of g.first in
-      if List.exists (fun p -> NSet.mem p binders) params then Refuse "unhygienic-param"
-      else
-        let prelude_used = NSet.inter (NSet.of_list params) prelude_set in
-        (* Slots never contain prelude names by construction; defensive. *)
-        if not (NSet.is_empty prelude_used) then Refuse "prelude-param"
-        else
-          let shadowed_prelude =
-            let free, _ = free_of g.first in
-            let used_prelude = NSet.inter free prelude_set in
-            List.exists
-              (fun path ->
-                let binders = try binders_along core path [] with Not_found -> [] in
-                NSet.exists (fun n -> List.mem n binders) used_prelude)
-              paths
-          in
-          if shadowed_prelude then Refuse "shadowed-prelude" else decide_fee g (NSet.of_list params) params m false anc
+  | Some (m, _), anc -> (
+      match occurrence_total ~is_z prelude_set core g with
+      | None -> Refuse "unbounded-path"
+      | Some total ->
+          let params = g.slots in
+          let binders = binders_of g.first in
+          if List.exists (fun p -> NSet.mem p binders) params then Refuse "unhygienic-param"
+          else
+            let prelude_used = NSet.inter (NSet.of_list params) prelude_set in
+            (* Slots never contain prelude names by construction; defensive. *)
+            if not (NSet.is_empty prelude_used) then Refuse "prelude-param"
+            else
+              let shadowed_prelude =
+                let free, _ = free_of g.first in
+                let used_prelude = NSet.inter free prelude_set in
+                List.exists
+                  (fun path ->
+                    let binders = try binders_along core path [] with Not_found -> [] in
+                    NSet.exists (fun n -> List.mem n binders) used_prelude)
+                paths
+              in
+              if shadowed_prelude then Refuse "shadowed-prelude"
+              else decide_fee g (NSet.of_list params) params m total false anc)
 
 (** Saving and fee gates shared by both modes. [body_bits] is the
     first occurrence's exact standalone width, measured once at
-    census time. *)
-and decide_fee g _free params mult mode_a anc =
+    census time. [mult] is the ancestor's own evaluations per run
+    (the shared definition is bound there, so its binding steps are
+    paid [mult] times); [total] is the summed per-occurrence path
+    bound (each call site pays its own evaluations). *)
+and decide_fee g _free params mult total mode_a anc =
   let n = g.count in
   let body_bits = g.bits in
   let k = max 1 (List.length params) in
@@ -907,8 +981,10 @@ and decide_fee g _free params mult mode_a anc =
   if saving < saving_noise_margin_bits then Refuse "saving-below-margin"
   else
     let fee_saved = (float_of_int saving /. 8.0) *. Factor_model.factor_lovelace_per_byte in
-    let total = n * mult in
-    let steps = Factor_model.factor_defn_binding_steps k + (Factor_model.factor_steps_per_call k * total) in
+    let steps =
+      (mult * Factor_model.factor_defn_binding_steps k)
+      + (Factor_model.factor_steps_per_call k * total)
+    in
     let fee_added = float_of_int steps *. Factor_model.factor_lovelace_per_cek_step in
     if fee_saved >= fee_added then Take { mode_a; saving; total; ancestor = anc; mult } else Refuse "fee"
 
