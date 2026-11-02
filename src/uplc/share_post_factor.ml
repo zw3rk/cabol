@@ -28,7 +28,16 @@
     [f] and the parameters are globally fresh and scope agreement is
     verified by complete-name resolution (same-text/different-unique
     binders never conflate; shadowing between [A] and any occurrence
-    refuses the group). Only [Lambda]/[Apply] nodes are introduced.
+    refuses the group). In scope-agreed mode the body is shared
+    verbatim (no parameters), which is sound only because that mode
+    additionally requires every occurrence's ordered free-variable
+    slot list to equal the first one's: with the same shape key, the
+    occurrences are then the same term up to locations and
+    alpha-equal binders, so one body computes every copy. Same
+    free-name SET with different slot order ([E[a,b]] vs [E[b,a]])
+    must share in params mode instead, which passes each occurrence's
+    own slot variables positionally. Only [Lambda]/[Apply] nodes are
+    introduced.
 
     Multiplicity bound (the only new analysis). For a group whose
     factoring summed multiplicity is [Some], that total is reused. For
@@ -346,13 +355,16 @@ type step = F | X | B | S | R of int | Bang
 
 (** One repeated group: first occurrence, syntactic count, every
     occurrence as a root-first step path plus its term (physical
-    references, never copied), the first occurrence's free-variable
-    slots in first-appearance order, and its exact standalone flat
-    width in bits. *)
+    references, never copied) plus its OWN free-variable slots in
+    first-appearance order (slot order is positionally significant:
+    [E[a,b]] and [E[b,a]] share a key and a free-name set but compute
+    different values), the first occurrence's free-variable slots in
+    first-appearance order, and its exact standalone flat width in
+    bits. *)
 type group = {
   first : term;
   count : int;
-  occs : (step list * term) list;
+  occs : (step list * term * name list) list;
   slots : name list;
   bits : int;
 }
@@ -528,7 +540,9 @@ let locate_groups prelude core =
   let _ = walk [] core in
   (* Gate occurrences on exact standalone bits; the surviving first is
      the pre-order-first passing occurrence and the surviving order is
-     reverse pre-order, exactly as the old per-subterm gate recorded. *)
+     reverse pre-order, exactly as the old per-subterm gate recorded.
+     Per-occurrence slots survive (the agreed/params decision reads
+     every occurrence's ordered slot list, not just the first's). *)
   GroupMap.fold
     (fun key g acc ->
       if g.r_count < 2 then
@@ -538,7 +552,7 @@ let locate_groups prelude core =
         | [] -> acc (* unreachable: count >= 1 *)
         | (_, p, t, sl) :: _ ->
             GroupMap.add key
-              { first = t; count = g.r_count; occs = [ (p, t) ]; slots = sl; bits = -1 }
+              { first = t; count = g.r_count; occs = [ (p, t, sl) ]; slots = sl; bits = -1 }
               acc
       else
         let measured =
@@ -560,7 +574,7 @@ let locate_groups prelude core =
         | (_, _, t0, sl0, b0) :: _ as asc ->
             let occs =
               List.map
-                (fun (_, p, t, _, _) -> (p, t))
+                (fun (_, p, t, sl, _) -> (p, t, sl))
                 (List.sort
                    (fun (a, _, _, _, _) (b, _, _, _, _) -> compare b a)
                    asc)
@@ -793,7 +807,7 @@ let saving_noise_margin_bits = 128
 let rec decide_group ~is_z prelude prelude_set core _key g =
   if g.count < 2 then Refuse "single"
   else
-    let frees = List.map (fun (_, t) -> free_of t) g.occs in
+    let frees = List.map (fun (_, t, _) -> free_of t) g.occs in
     if List.exists snd frees then Refuse "free-debruijn-index"
     else
       let sets = List.map fst frees in
@@ -801,11 +815,24 @@ let rec decide_group ~is_z prelude prelude_set core _key g =
       if not (List.for_all (NSet.equal first_set) sets) then
         (* Different free-variable resolution per site: full params. *)
         decide_param ~is_z prelude prelude_set core _key g first_set
-      else decide_agreed ~is_z prelude prelude_set core _key g first_set
+      else
+        (* Same free-name SET is not enough for the scope-agreed mode:
+           [E[a,b]] and [E[b,a]] share a key and a set but compute
+           different values (the B1 value change). Agree only when every
+           occurrence's ordered slot list equals the first one's (same
+           complete names in the same positions: with the same shape key
+           the occurrences are then the same term up to locations and
+           alpha-equal binders, so one body computes every copy);
+           otherwise share in params mode, which passes each
+           occurrence's own slot variables positionally. *)
+        let slot_lists = List.map (fun (_, _, sl) -> sl) g.occs in
+        if List.for_all (fun sl -> sl = g.slots) slot_lists then
+          decide_agreed ~is_z prelude prelude_set core _key g first_set
+        else decide_param ~is_z prelude prelude_set core _key g first_set
 
 (** Common ancestor bound shared by both modes. *)
 and ancestor_bound ~is_z prelude_set core g =
-  let paths = List.map fst g.occs in
+  let paths = List.map (fun (p, _, _) -> p) g.occs in
   let anc = common_prefix paths in
   match bound_mult ~is_z prelude_set core anc with
   | None -> (None, anc)
@@ -818,7 +845,7 @@ and ancestor_bound ~is_z prelude_set core g =
 (** Scope-agreed mode: every occurrence resolves the same free names
     to binders dominating the ancestor, with no shadowing below it. *)
 and decide_agreed ~is_z _prelude prelude_set core _key g free =
-  let paths = List.map fst g.occs in
+  let paths = List.map (fun (p, _, _) -> p) g.occs in
   let anc = common_prefix paths in
   match ancestor_bound ~is_z prelude_set core g with
   | None, _ -> Refuse "unbounded-ancestor"
@@ -844,7 +871,7 @@ and decide_agreed ~is_z _prelude prelude_set core _key g free =
 (** Full-parameter mode: occurrences resolve free names differently;
     the differing variables become parameters, factoring-style. *)
 and decide_param ~is_z _prelude prelude_set core _key g _first_set =
-  let paths = List.map fst g.occs in
+  let paths = List.map (fun (p, _, _) -> p) g.occs in
   match ancestor_bound ~is_z prelude_set core g with
   | None, _ -> Refuse "unbounded-ancestor"
   | Some (m, _), anc ->
@@ -1059,7 +1086,7 @@ let rec share_core ~is_z prelude_set used core =
        GroupMap.iter
          (fun key g ->
           if g.count >= 2 then begin
-            let lcp_steps = common_prefix (List.map fst g.occs) in
+            let lcp_steps = common_prefix (List.map (fun (p, _, _) -> p) g.occs) in
             bound_trace := ("-", "-");
             let fate =
               match decide_group ~is_z prelude_set prelude_set !current key g with
@@ -1067,7 +1094,7 @@ let rec share_core ~is_z prelude_set used core =
                   let fsets =
                     String.concat " "
                       (List.map
-                         (fun (_, occ) ->
+                         (fun (_, occ, _) ->
                            let free, _ = free_of occ in
                            "{" ^ String.concat "," (List.map Uplc_ast.string_of_name (NSet.elements free)) ^ "}")
                          g.occs)
