@@ -18,9 +18,12 @@
     loop, nested loops with a shared tail, fat multi-exit tail), and
     one mechanism cell asserting the sweep fires (a shared group) on
     the giant-tail probe ([c42_big_tail]: the R2 floor leaves the fat
-    tail alone, so the mechanism probe carries a ~3600-node tail), and
-    one latency guard compiling the R4 e4 probe at -O 1 under a 60s
-    bound (no value assertion). *)
+    tail alone, so the mechanism probe carries a ~3600-node tail),
+    two latency guards compiling the R4 e4 probe at -O 1 (60s) and
+    default (120s), and two R7 artifact-gate pins ([c42_b14],
+    [c42_b15]): the sweep fires at default, the value is pinned
+    (234 / 4), HEAD matches L41 at both levels, and the default flat
+    size does not exceed MAINX's bytes. *)
 
 open OUnit2
 
@@ -79,6 +82,8 @@ let int15750 = "(program 1.1.0 (con integer 15750))"
 let int160500 = "(program 1.1.0 (con integer 160500))"
 let int25680 = "(program 1.1.0 (con integer 25680))"
 let int3000 = "(program 1.1.0 (con integer 3000))"
+let int234 = "(program 1.1.0 (con integer 234))"
+let int4 = "(program 1.1.0 (con integer 4))"
 let divzero = "Evaluation error: Division by zero"
 
 let dflag f = datum_arg (Printf.sprintf "Constr 0 [I %d]" f)
@@ -702,6 +707,169 @@ let contains_sub s ~sub =
     in
     go 0)
 
+(** R7 gate-pin probes (lane 42 R6 finding, loop-exit group MOVEs):
+    the CPS sweep pre-empts the UPLC O3 factor pass on these shapes,
+    so without the artifact gate the default artifact grows ~8.7x
+    (b14) and ~6.8x (b15) versus lane 41 with identical values. b14
+    truncates B=1234 into D PIC 9(3), yielding 234; b15 threads B
+    through G2 and back with a leaf overwrite, yielding 4. Sources
+    mirror the review probes
+    (loops-probes/r4/r1battery/b/b14-numeric-big-value.cabol and
+    r1battery/b2/b15-dest-leaf-then-read-group-src.cabol) with only
+    the CONTRACT-ID changed (the name does not reach the artifact). *)
+let c42_b14 =
+  prog ~id:"C42-B14"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G1.
+   05 A PIC 9(2) VALUE 7.
+   05 B PIC 9(4) VALUE 1234.
+01 G2.
+   05 C PIC 9(3) VALUE 0.
+   05 D PIC 9(3) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE G1 TO G2.
+       GOBACK RETURNING D.
+|}
+
+let c42_b15 =
+  prog ~id:"C42-B15"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G1.
+   05 A PIC X(2) VALUE "AB".
+   05 B PIC 9(3) VALUE 1.
+01 G2.
+   05 C PIC X(3) VALUE "ZZZ".
+   05 D PIC 9(2) VALUE 99.
+01 I PIC 9 VALUE 0.
+01 M PIC 9(3) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE G1 TO G2.
+       MOVE 4 TO D.
+       MOVE G2 TO G1.
+       GOBACK RETURNING B.
+|}
+
+(** Flat size in bytes of an in-memory UPLC text via the real [pluc]
+    flat encoding (the same measure the R7 survey pins). *)
+let flat_size_of_uplc uplc_text =
+  let path = Filename.temp_file "cbl42_flat_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc uplc_text);
+      let cmd =
+        Printf.sprintf "pluc --echo --output-format flat %s 2>/dev/null | wc -c"
+          (Filename.quote path)
+      in
+      let ic = Unix.open_process_in cmd in
+      let buf = Buffer.create 16 in
+      (try
+         while true do
+           Buffer.add_string buf (input_line ic);
+         done
+       with End_of_file -> ());
+      let status = Unix.close_process_in ic in
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ -> assert_failure "pluc flat encoding failed");
+      int_of_string (String.trim (Buffer.contents buf)))
+
+(** Gate-pin cell (lane 42 R7): the sweep must fire (a
+    [cont-stats sweep occ=] line in the child compile (only at
+    cases carrying [fires=true]), so the cell exercises the gate
+    rather than a sweep-free shape. HEAD's evaluated value must have
+    prefix [head] and match L41, and at levels carrying [max_flat]
+    HEAD's flat size must not exceed it (MAINX's flat bytes for the
+    same source). [cases] lists (level, level-name, datum,
+    pinned-head, flat pin or None, assert-firing). *)
+let check_gate_cell name ~source ~cases _ =
+  require_pluc ();
+  let head_exe = require_head () in
+  List.iter
+    (fun (level, lname, datum, head, max_flat, fires) ->
+      let tag = name ^ "-" ^ lname in
+      let path = Filename.temp_file ("cbl42_" ^ name) ".cabol" in
+      Fun.protect
+        ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+        (fun () ->
+          let oc = open_out_bin path in
+          Fun.protect
+            ~finally:(fun () -> close_out_noerr oc)
+            (fun () -> output_string oc source);
+          let rc, out, uplc =
+            compile_path ~env_prefix:"CABOL_DEBUG_CONT_STATS=1 " head_exe
+              path level
+          in
+          assert_equal ~msg:(tag ^ ": HEAD must compile") 0 rc;
+          if fires then
+            assert_bool
+              (tag ^ ": sweep must fire (>= 1 share); log: " ^ first_line out)
+              (contains_sub out ~sub:"cont-stats sweep occ=");
+          let hline =
+            match uplc with
+            | Some u ->
+                (match max_flat with
+                | None -> ()
+                | Some pin ->
+                    let flat = flat_size_of_uplc u in
+                    assert_bool
+                      (Printf.sprintf "%s: HEAD flat %d exceeds pin %d" tag
+                         flat pin)
+                      (flat <= pin));
+                let _, eout = eval_uplc u datum in
+                `Eval (first_line eout)
+            | None ->
+                `Refuse (replace_all (first_line out) ~sub:path ~rep:"SRC")
+          in
+          let show = function
+            | `Eval line -> "eval:" ^ line
+            | `Refuse line -> "refuse:" ^ line
+          in
+          (match hline with
+          | `Eval line ->
+              assert_bool
+                (Printf.sprintf "%s: HEAD value %S lacks prefix %S" tag line
+                   head)
+                (starts_with line ~prefix:head)
+          | `Refuse line ->
+              assert_failure
+                (Printf.sprintf "%s: HEAD refused (%s), want value %S" tag line
+                   head));
+          (match l41_exe with
+          | None -> skip_if true (tag ^ ": L41 not provided")
+          | Some exe ->
+              let b = run_exe exe ~label:(name ^ "-bL") source level datum in
+              let show_b = function
+                | `Eval line -> "eval:" ^ line
+                | `Refuse line -> "refuse:" ^ line
+              in
+              assert_equal
+                ~msg:(Printf.sprintf "%s: HEAD %S <> L41 %S" tag (show hline)
+                        (show_b b))
+                (show hline) (show_b b))))
+    cases
+
 (** Firing value cell (lane 42 R3, review N1): the sweep must fire
     (>= 1 [cont-stats sweep occ=] line via the default-off stats
     hook in the child compile) AND HEAD/L41 outcomes must be
@@ -886,6 +1054,20 @@ let suite =
                 ];
          "c42_e4_latency" >:: check_e4_latency;
          "c42_e4_latency_default" >:: check_e4_latency_default;
+         "c42_b14_gate"
+         >:: check_gate_cell "c42_b14_gate" ~source:c42_b14
+              ~cases:
+                [
+                  (`Default, "dflt", d0, int234, Some 1141, true);
+                  (`O1, "o1", d0, int234, None, false);
+                ];
+         "c42_b15_gate"
+         >:: check_gate_cell "c42_b15_gate" ~source:c42_b15
+              ~cases:
+                [
+                  (`Default, "dflt", d0, int4, Some 1103, true);
+                  (`O1, "o1", d0, int4, None, false);
+                ];
        ]
 
 let () = run_test_tt_main suite
