@@ -1209,14 +1209,33 @@ let extend_body_with_recurse body_term recursive_call =
       | Some t -> t
       | None when branch_halts body_term ->
           (* Lane 41 r9: the body never completes, so the recursion is
-             dead — but dropping it makes the kernel self-less, which
-             dilutes the exit classification downstream into a spurious
-             all-halt ([c67-r10-gap-write]: the caller rest would drop
-             instead of wrap, breaking the pinned O1+ erasure). Keep
-             the historical r8 wrap: the dead recursion preserves the
-             self-ful kernel shape and the byte-identical output. *)
-          trace_drop "extend-wrap-dead-rec";
-          TLet (fresh_var "body_result", body_term, recursive_call)
+             dead. Dropping it keeps the kernel self-less (the R7 shape,
+             and session-1 r9); wrapping it keeps the kernel self-ful
+             (the r8 shape). Wrapping is required where the historical
+             output depends on it ([c67-r10-gap-write]: the wrap feeds
+             the pinned O1+ erasure), but wrapping a dead recursion
+             applied to unit arguments cannot terminate: its arguments
+             are constant and the body never completes to change any
+             other state, so erasing the halt loops forever
+             ([e08b]: R8 wraps and exhausts the pluc arena, R7 drops to
+             5/6). Drop exactly in that no-progress case; otherwise
+             keep the historical r8 wrap. *)
+          let rec_args =
+            match strip_located_term recursive_call with
+            | TApp (_, args) ->
+                List.map strip_located_term args
+            | _ -> [ recursive_call ]
+          in
+          if
+            List.for_all
+              (function TValue VUnit -> true | _ -> false)
+              rec_args
+          then (
+            trace_drop "extend-drop-no-progress";
+            body_term)
+          else (
+            trace_drop "extend-wrap-dead-rec";
+            TLet (fresh_var "body_result", body_term, recursive_call))
       | None ->
           (match Sys.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
            | Some "1" ->
