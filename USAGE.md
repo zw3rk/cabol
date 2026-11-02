@@ -568,7 +568,11 @@ binder/`SELECT` names written or re-bound anywhere in the program
 void is flow-insensitive: a write after the read still ends the fact),
 `WS` group items compared as a whole (groups bind no scalar), binder
 names read inside a performed paragraph (the pasted paragraph captures
-the loop binding while the classifier sees no binder),
+the loop binding while the classifier sees no binder), a `WS` item
+used as a `SEARCH VARYING` index, read after `END-SEARCH` (the index
+bind ends the `PIC` fact — `Unknown` at every read — while the
+comparison lowering keeps the historical picture dispatch, so the dead
+read faults at `O0` and is erased at `O1`/`O3`/default),
 binder/`SELECT` reads at `FUNCTION`-argument and arithmetic
 positions (proven kinds are compared at comparison positions only), a
 `REDEFINES` alias whose picture crosses its base's proven kind,

@@ -2856,3 +2856,39 @@ evaluation; HEAD is the round-10 exe, STAGE is the lane-39 build
     STAGE. Outcome: compiles at every level; O0 `Type mismatch:
     Expected integer constant` (exit 6); O1/O3/default `(program
     1.1.0 (con unit ()))` (exit 0). Accepted gap.
+
+### Round-12 extension (2026-11-02, lane 34): one worked example for the review-R6 B2 class
+
+14. WS item used as a `SEARCH VARYING` index, read after
+    `END-SEARCH` (round-12 F2, review R6 B2): `01 K PIC X VALUE
+    "a".` / `01 T PIC 9 OCCURS 2 TIMES VALUE 7.` / `SEARCH T
+    VARYING K AT END CONTINUE WHEN T(K) = 7 CONTINUE END-SEARCH.`
+    / dead `IF K = "a" ACCEPT ELSE ACCEPT END-IF.` The index bind
+    ends the `PIC` fact, so `K` answers Unknown (hook `K:
+    Unknown`) at every read; the comparison lowering keeps the
+    historical picture dispatch (bytestring, from the `"a"`
+    literal), so the dead `IF` faults at `O0` and the optimizer
+    erases it above:
+
+```cobol
+       01 K PIC X VALUE "a".
+       01 T PIC 9 OCCURS 2 TIMES VALUE 7.
+           SEARCH T VARYING K
+           AT END CONTINUE
+           WHEN T(K) = 7 CONTINUE
+           END-SEARCH.
+           IF K = "a" ACCEPT ELSE ACCEPT END-IF.
+```
+
+    Outcome: compiles at every level; O0 `Type mismatch: Expected
+    bytestring constant` (exit 6); O1/O3/default `(program 1.1.0
+    (con unit ()))` (exit 0). Accepted gap — pinned by
+    `test/reg_CBL67_binder_select_data.ml` (`t_r12_gap_search_varying_outcomes`).
+    The value forms (`z1/ws-x-search-then-{int,bytes}-v`: `IF K =
+    "a"` / `IF K = 1` with `ACCEPT ELSE REJECT`) fault identically
+    on HEAD and STAGE at every level (`Expected bytestring
+    constant`, exit 6 — `K` holds the integer index while the
+    dispatch keeps the `PIC X` bytestring builtin); the `01 K PIC 9`
+    mirror (`IF K = 1`, review R6 B2 control
+    `z1/ws-9-search-then-int-v`) keeps its `Int` fact and evaluates
+    unit like STAGE.

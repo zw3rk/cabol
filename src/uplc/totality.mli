@@ -46,9 +46,14 @@ val is_total : term -> bool
     flow-insensitive); WS group items compared as a whole (round
     11: groups bind no scalar); binder names read inside a
     performed paragraph (round 11: the pasted paragraph captures
-    the loop binding while the classifier sees no binder);
-    binder/SELECT reads at FUNCTION-argument and arithmetic
-    positions (proven only at comparison positions); REDEFINES
+    the loop binding while the classifier sees no binder); a WS
+    item used as a SEARCH VARYING index, read after END-SEARCH
+    (round 12: the index bind ends the PIC fact — Unknown at every
+    read — while the comparison lowering keeps the historical
+    picture dispatch, so the dead read faults at O0 and is erased
+    at O1/O3/default); binder/SELECT reads at
+    FUNCTION-argument and arithmetic positions (proven only at
+    comparison positions); REDEFINES
     aliases whose picture crosses the base's proven kind;
     undeclared names (refused at every level — no binding; unlike
     the paragraph-binder case above, which compiles); unproven

@@ -6752,10 +6752,14 @@ type operand_read_site = [ `Compare | `Arith | `Other ]
     site — makes the fact Unknown at every read everywhere) ends
     it. A MAP binder name bound by exactly one binder occurrence
     and never written keeps its MAP-OF kind (the "front end proves
-    these" common case); a SELECT name never written and never
-    binder-bound keeps its Data/Utxo kind. A SEARCH index
-    ([B_search] innermost, live) binds the unrolled integer
-    literals -> Int.
+    these" common case) at reads inside the loop body; statements
+    after the loop's END-PERFORM lower with the outer binder scope
+    (round 12, F1: the rest sits in the empty-list exit outside the
+    per-iteration TLets), so a WS homonym there classifies by the WS
+    item, exactly as the lowering reads it. A SELECT name never
+    written and never binder-bound keeps its Data/Utxo kind.
+    A SEARCH index ([B_search] innermost, live) binds the unrolled
+    integer literals -> Int.
 
     Returns [None] for everything else (the existing rules below
     answer, ending in Unknown). *)
