@@ -169,7 +169,6 @@
                                                                     (lam pv11_list_h_22041
                                                                     (lam pv11_list_t_22042
                                                                     (error)))
-                                                                    [(lam postshare_22097
                                                                     (case
                                                                     [(builtin equalsInteger)
                                                                     [Z_22017
@@ -196,8 +195,11 @@
                                                                     [f_tailList_22092
                                                                     rid_lst_5_21831]]
                                                                     (case
-                                                                    [postshare_22097
+                                                                    [(builtin equalsData)
+                                                                    [f_headList_22091
                                                                     pv11_pair_b_22026]
+                                                                    [(builtin bData)
+                                                                    (con bytestring #babababababababababababababababababababababababababababa)]]
                                                                     [rid_self_4_21830
                                                                     [f_tailList_22092
                                                                     rid_lst_5_21831]]
@@ -392,8 +394,11 @@
                                                                     [f_tailList_22092
                                                                     rid_lst_89_21876]]
                                                                     (case
-                                                                    [postshare_22097
+                                                                    [(builtin equalsData)
+                                                                    [f_headList_22091
                                                                     pv11_pair_b_22030]
+                                                                    [(builtin bData)
+                                                                    (con bytestring #babababababababababababababababababababababababababababa)]]
                                                                     [rid_self_88_21875
                                                                     [f_tailList_22092
                                                                     rid_lst_89_21876]]
@@ -430,13 +435,7 @@
                                                                     rid_lst_89_21876]]]]]]]]
                                                                     (error))))
                                                                     [(builtin unListData)
-                                                                    pv11_list_h_22081]]]))
-                                                                    (lam pv11_pair_b_22098
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_22091
-                                                                    pv11_pair_b_22098]
-                                                                    [(builtin bData)
-                                                                    (con bytestring #babababababababababababababababababababababababababababa)]])])))
+                                                                    pv11_list_h_22081]]]))))
                                                                     (error))))))))))
                                                                     (error)))
                                                                     [f_headList_22091

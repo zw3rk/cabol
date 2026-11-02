@@ -175,7 +175,6 @@
                                                                     [(lam WS_AMOUNT_A1_19077
                                                                     [(lam WS_AMOUNT_A2_19110
                                                                     [(lam WS_AMOUNT_B1_19143
-                                                                    [(lam postshare_19286
                                                                     [(lam WS_AMOUNT_XX_19176
                                                                     [(lam WS_AMOUNT_AX_19209
                                                                     (case
@@ -220,39 +219,7 @@
                                                                     [lookup_self_209_19177
                                                                     [f_tailList_19280
                                                                     lookup_lst_210_19178]]
-                                                                    [postshare_19286
-                                                                    Z_19215
-                                                                    lookup_head_p_212_19180]))
-                                                                    [f_headList_19279
-                                                                    lookup_lst_210_19178]]
-                                                                    (con integer 0))))
-                                                                    voa_cached_outer_1_19044]])
                                                                     [Z_19215
-                                                                    (lam lookup_self_170_19144
-                                                                    (lam lookup_lst_171_19145
-                                                                    (case
-                                                                    [f_nullList_19281
-                                                                    lookup_lst_171_19145]
-                                                                    [(lam lookup_head_p_173_19147
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_19282
-                                                                    lookup_head_p_173_19147]
-                                                                    [(builtin bData)
-                                                                    (con bytestring #5a5a)]]
-                                                                    [lookup_self_170_19144
-                                                                    [f_tailList_19280
-                                                                    lookup_lst_171_19145]]
-                                                                    [postshare_19286
-                                                                    Z_19215
-                                                                    lookup_head_p_173_19147]))
-                                                                    [f_headList_19279
-                                                                    lookup_lst_171_19145]]
-                                                                    (con integer 0))))
-                                                                    voa_cached_outer_1_19044]])
-                                                                    (lam Z_19287
-                                                                    (lam lookup_head_p_212_19288
-                                                                    [Z_19287
                                                                     (lam lookup_self_194_19187
                                                                     (lam lookup_lst_195_19188
                                                                     (case
@@ -276,7 +243,56 @@
                                                                     (con integer 0))))
                                                                     [(builtin unMapData)
                                                                     [f_sndPair_19283
-                                                                    lookup_head_p_212_19288]]]))])
+                                                                    lookup_head_p_212_19180]]]))
+                                                                    [f_headList_19279
+                                                                    lookup_lst_210_19178]]
+                                                                    (con integer 0))))
+                                                                    voa_cached_outer_1_19044]])
+                                                                    [Z_19215
+                                                                    (lam lookup_self_170_19144
+                                                                    (lam lookup_lst_171_19145
+                                                                    (case
+                                                                    [f_nullList_19281
+                                                                    lookup_lst_171_19145]
+                                                                    [(lam lookup_head_p_173_19147
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_fstPair_19282
+                                                                    lookup_head_p_173_19147]
+                                                                    [(builtin bData)
+                                                                    (con bytestring #5a5a)]]
+                                                                    [lookup_self_170_19144
+                                                                    [f_tailList_19280
+                                                                    lookup_lst_171_19145]]
+                                                                    [Z_19215
+                                                                    (lam lookup_self_155_19154
+                                                                    (lam lookup_lst_156_19155
+                                                                    (case
+                                                                    [f_nullList_19281
+                                                                    lookup_lst_156_19155]
+                                                                    [(lam lookup_head_p_158_19157
+                                                                    (case
+                                                                    [(builtin equalsData)
+                                                                    [f_fstPair_19282
+                                                                    lookup_head_p_158_19157]
+                                                                    [(builtin bData)
+                                                                    (con bytestring #5151)]]
+                                                                    [lookup_self_155_19154
+                                                                    [f_tailList_19280
+                                                                    lookup_lst_156_19155]]
+                                                                    [(builtin unIData)
+                                                                    [f_sndPair_19283
+                                                                    lookup_head_p_158_19157]]))
+                                                                    [f_headList_19279
+                                                                    lookup_lst_156_19155]]
+                                                                    (con integer 0))))
+                                                                    [(builtin unMapData)
+                                                                    [f_sndPair_19283
+                                                                    lookup_head_p_173_19147]]]))
+                                                                    [f_headList_19279
+                                                                    lookup_lst_171_19145]]
+                                                                    (con integer 0))))
+                                                                    voa_cached_outer_1_19044]])
                                                                     [Z_19215
                                                                     (lam lookup_self_131_19111
                                                                     (lam lookup_lst_132_19112
