@@ -69,9 +69,15 @@
     ~1 %; this margin is unrelated to the factoring pass's removed
     48-bit margin) AND the fee rule holds: bytes*44 covers added
     steps (definition binding 3 per [A] evaluation plus 3k per call
-    times the bounded total) at 6.9236 lovelace/step. Greedy
-    largest-saving-first with recomputation after each take, like the
-    factoring pass.
+    times the bounded total) at 6.9236 lovelace/step. The estimator
+    plus margin is only a pre-filter: every applied take is then
+    verified with the real flat encoder ([Flat_encode], bit-exact
+    against the ledger decoder) and undone unless the full program
+    bytes strictly shrink, so shipped shrinking is measured, not
+    modeled; unmeasurable terms fail closed (the take is undone).
+    Greedy largest-saving-first with recomputation after each take,
+    like the factoring pass; vetoed takes are skipped in later
+    rounds.
 
     Source maps: the call keeps the occurrence's outermost location on
     its head and each argument keeps its occurrence-site span; the
@@ -1033,9 +1039,14 @@ let occurrence_var_locs params term =
   go [] term;
   !table
 
-(** Fresh name with [stem] occurring nowhere in [used]. The global
-    counter is monotonic, so names made by different rounds or passes
-    never collide; the membership check covers program names. *)
+(** Fresh name with [stem] occurring nowhere in [used]. [used] is the
+    name set of the ORIGINAL term only (all_names over program +
+    prelude, taken once at entry); names minted during the pass (the
+    shared [f], its parameters, the agreed-mode dummy) are never added
+    back, so hygiene relies on [fresh_name]'s global counter being
+    monotonic within the compile: it never resets, so a name minted
+    here can never collide with a name minted later (or earlier).
+    True today; re-check if the counter ever becomes pass-local. *)
 let fresh_avoiding used stem =
   let rec go () =
     let n = fresh_name stem in
@@ -1149,14 +1160,28 @@ let rec splice term steps replacement =
       | TLocated (loc, inner) -> TLocated (loc, splice inner steps replacement)
       | Var _ | Constant _ | Builtin _ | Error -> raise Not_found)
 
+(** Full program bytes through the real flat encoder ([Flat_encode]),
+    used to verify every take: the prelude is constant across a take,
+    but the comparison is on the real artifact. [None] fails closed
+    (the caller undoes the take); compiler-produced terms always
+    measure. *)
+let measure_flat_bytes prelude core =
+  let full = List.fold_left (fun acc (name, defn) -> Apply (Lambda (name, acc), defn)) core (List.rev prelude) in
+  match Flat_encode.encode_term full with None -> None | Some b -> Some (Bytes.length b)
+
 (** Greedy largest-saving-first sharing over one core, recomputing
     after each take (overlapping groups resolve without
-    double-counting). Bounded defensively. *)
-let rec share_core ~is_z prelude_set used core =
+    double-counting). Bounded defensively. Every take is verified
+    with the real flat encoder and undone unless the full program
+    bytes strictly shrink; undone keys are skipped in later rounds so
+    a vetoed take is never re-picked. *)
+let rec share_core ~is_z prelude prelude_set used core =
   let bound = ref 0 in
   let current = ref core in
+  let cur_len = ref (measure_flat_bytes prelude core) in
+  let skipped = ref [] in
   let continue = ref true in
-  while !continue && !bound < 64 do
+  while !continue && !bound < 64 && !cur_len <> None do
     let table = locate_groups prelude_set !current in
     (if stats_enabled () && !bound = 0 then
        GroupMap.iter
@@ -1234,7 +1259,7 @@ let rec share_core ~is_z prelude_set used core =
     let best = ref None in
     GroupMap.iter
       (fun key g ->
-        if g.count >= 2 then
+        if g.count >= 2 && not (List.mem key !skipped) then
           match decide_group ~is_z prelude_set prelude_set !current key g with
           | Take t -> (
               match !best with
@@ -1250,7 +1275,19 @@ let rec share_core ~is_z prelude_set used core =
             g.bits
             g.count t.saving t.total
             (if t.mode_a then "agreed" else "params");
-        current := apply_take_full prelude_set used !current key g t;
+        let candidate = apply_take_full prelude_set used !current key g t in
+        let after_len = measure_flat_bytes prelude candidate in
+        let before_len = match !cur_len with Some l -> l | None -> max_int in
+        (match after_len with
+        | Some l when l < before_len ->
+            current := candidate;
+            cur_len := Some l;
+            if stats_enabled () then
+              Printf.eprintf "postshare verify-shrinks round=%d bytes=%d->%d\n%!" !bound before_len l
+        | _ ->
+            skipped := key :: !skipped;
+            if stats_enabled () then
+              Printf.eprintf "postshare verify-undo round=%d bits=%d saving=%d\n%!" !bound g.bits t.saving);
         incr bound)
   done;
   !current
@@ -1289,6 +1326,6 @@ let share_post_factor ~is_z term =
   else
     let prelude_set = NSet.of_list (List.map fst prelude) in
     let used = all_names term in
-    let core' = share_core ~is_z prelude_set used core in
+    let core' = share_core ~is_z prelude prelude_set used core in
     if core' == core then term
     else List.fold_left (fun acc (name, defn) -> Apply (Lambda (name, acc), defn)) core' (List.rev prelude)
