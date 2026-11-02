@@ -24,6 +24,8 @@ val append_after_loop_exits :
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
 val branch_halts : Cps_ast.term -> bool
 val reaches_thalt : Cps_ast.term -> bool
+val halt_needs_drop : Cps_ast.term -> bool
+val rest_is_benign : Cps_ast.term -> bool
 val extend_body_with_recurse :
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term
 val perform_marker_prefix : string

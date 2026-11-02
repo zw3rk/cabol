@@ -535,6 +535,111 @@ and loop_exits_halt_info self fixapp =
       else `None
   | _ -> `None
 
+(** Wrap-safety for sequencing a rest after a halt (lane 41 r8 merge
+    of lane 34): [TLet]-wrapping [s] with a rest preserves semantics
+    (the rest never runs past a taken halt) AND the historical
+    pre-lane-41 [TLet] shape that O3 totprec erasure needs — UNLESS
+    [s] can deliver a bare halt as a value. Codegen erases [THalt] in
+    value position ([THalt t] emits just [t]), so wrapping a
+    value-position halt would run the rest past it (lane 41 r5 Y1:
+    bare mid-list GOBACK/ACCEPT, or a statement tail of them). A halt
+    under a branch ([TIf] arms) or inside a loop's fix spine
+    propagates past any wrapped rest, so wrapping stays safe there —
+    and preserves the historical shape (lane-34 gap cells: a dead
+    faulting [IF] in value position is erased at O1+; bare it is
+    kept). Rejections ([TError]) propagate through application, so
+    wrapping stays safe there too. Implies [reaches_thalt]; strictly
+    narrower (composite halts wrap). *)
+let rec halt_needs_drop s =
+  match strip_located_term s with
+  | THalt _ -> true
+  | TError _ -> false
+  | TLet (x, e, body) ->
+      halt_needs_drop body
+      ||
+      (match loop_self_of e with
+       | Some self when tail_applies_var x body ->
+           loop_exits_halt_info self e = `All
+       | _ -> false)
+  | TLetCont (_, _, cont_body, _) -> halt_needs_drop cont_body
+  | _ -> false
+
+(** Rests safe to sequence after a halt in a [TLet] wrapper (lane 41
+    r8 merge): [VUnit] or a bare halt — the wrapper preserves the
+    historical pre-lane-41 [TLet] shape that O3 totprec erasure needs
+    (lane-34 gap cells: a dead faulting [IF] in value position is
+    erased at O1+; bare it is kept), while executing the rest is
+    unobservable next to the halt (unit/VUnit outcomes agree with the
+    historical pins). Anything else — a completing computation, a
+    rejection, a call — stays dropped so dead rest stays dead (lane
+    41 r5 Y1/N12 halt-drop values and r6 D9 f5 byte-identity). *)
+let rest_is_benign rest =
+  match strip_located_term rest with
+  | TValue VUnit -> true
+  | THalt _ -> true
+  | _ -> false
+
+(** A bare application in rest position (lane 41 r8 merge): this is a
+    loop's own recursive call threaded here by
+    [extend_body_with_recurse] (user statements never lower to a bare
+    application — loops, paragraphs and calls all wrap in [TLet]).
+    Dropping it would strand the recursion (the loop could never
+    recurse); wrapping preserves [extend]'s decision, and the halt
+    tier above still drops it past a bare halt. Only consulted at the
+    paragraph-marker splice, where [extend]-placed continuations flow
+    through — statement sequencing keeps dead user calls dropped. *)
+let is_bare_call rest =
+  match strip_located_term rest with
+  | TApp _ -> true
+  | _ -> false
+
+(** Outermost kernel lambda parameters of a fix spine
+    [(fix (lambda self. (lambda p. ...)))] in source order, self
+    first: the iteration driver (numeric counter, map entry list)
+    sits at position 1 when the loop threads one. *)
+let rec kernel_params t =
+  match strip_located_term t with
+  | TApp (TValue (VBuiltin "fix"), [ selflam ]) -> kernel_params selflam
+  | TApp (TValue (VBuiltin "lambda"), [ TVar p; inner ]) ->
+      p :: kernel_params inner
+  | _ -> []
+
+(** Kernel parameters rebound directly around a recursive
+    self-application ([TLet (p, _, self-app)]): the numeric loop's
+    per-iteration counter increment. Such a parameter is an iteration
+    driver, not threaded accumulator state: pushing a caller rest
+    into the exits on its name alone would rebind the rest's reading
+    to the in-flight iteration value (lane 41 r8 merge: lane-34 Z1
+    voids a paragraph counter rebind precisely so the outer binder
+    is read). Accumulator parameters are threaded only through call
+    arguments and are never rebound this way; nested loops carry
+    their own [self], so only this spine's drivers match. *)
+let rebound_drivers self params t =
+  let rec walk acc t =
+    match strip_located_term t with
+    | TLet (x, e, b) ->
+        let acc =
+          match strip_located_term b with
+          | TApp (f, _) -> (
+              match strip_located_term f with
+              | TVar s when s = self && List.mem x params ->
+                  VarSet.add x acc
+              | _ -> acc)
+          | _ -> acc
+        in
+        walk (walk acc e) b
+    | TLetCont (_, _, c, a) -> walk (walk acc c) a
+    | TApp (f, args) ->
+        List.fold_left walk (walk acc f) args
+    | TContApp (_, args) -> List.fold_left walk acc args
+    | TPrimApp (_, args, _) -> List.fold_left walk acc args
+    | TIf (c, th, el) -> walk (walk (walk acc c) th) el
+    | TSelect (e, _) -> walk acc e
+    | THalt x -> walk acc x
+    | _ -> acc
+  in
+  walk VarSet.empty t
+
 (** Dataflow gate for entering a loop's fix spine: push [after] into
     the loop's exits only when it can observe the loop's accumulator
     state — an unresolved paragraph call, a free variable sharing
@@ -567,6 +672,23 @@ let loop_push_needed fixapp after =
   ||
   let bound = lambda_params fixapp VarSet.empty in
   let bound = tlet_bound fixapp bound in
+  (* Lane 41 r8 merge: drop iteration drivers rebound around the
+     recursive call (the numeric counter's increment) from the
+     name-sharing push. Such a name denotes in-flight iteration
+     state, not threaded accumulator state: pushing a caller rest
+     that reads it rebinds the rest's meaning from the outer binder
+     (lane-34 Z1 voids a paragraph counter rebind precisely so the
+     outer binder is read) to the counter. [self], accumulators and
+     [TLet]-spine bindings keep justifying the push as before. *)
+  let bound =
+    match loop_self_of fixapp with
+    | Some self -> (
+        match kernel_params fixapp with
+        | _ :: _ as params ->
+            VarSet.diff bound (rebound_drivers self params fixapp)
+        | [] -> bound)
+    | None -> bound
+  in
   let free = free_vars VarSet.empty after in
   VarSet.exists
     (fun v ->
@@ -751,10 +873,12 @@ let rec wrap_trailing_marker body_term =
     ([replace_terminal_unit]-identical on loop-free bodies), plus
     nested-loop exits inside accumulator scope (lane 41). Falls back
     to TLet wrapping if no completion point exists (e.g., body ends
-    with a paragraph call with no body). A body that halts (e.g. a
-    bare GOBACK) never recurses: TLet-wrapping it would still run the
-    recursive call (codegen erases [THalt] in value position), so the
-    body is kept alone (Y1 lane 41 r5). *)
+    with a paragraph call with no body). A body delivering a bare halt
+    as a value (e.g. a bare GOBACK) never recurses: TLet-wrapping it
+    would still run the recursive call (codegen erases [THalt] in
+    value position), so the body is kept alone (Y1 lane 41 r5,
+    narrowed lane 41 r8 via [halt_needs_drop]: a composite halting
+    body wraps instead, preserving the historical shape). *)
 let extend_body_with_recurse body_term recursive_call =
   let body_term =
     match strip_located_term body_term with
@@ -766,7 +890,7 @@ let extend_body_with_recurse body_term recursive_call =
   in
   match append_after_loop_exits body_term recursive_call with
   | Some t -> t
-  | None when reaches_thalt body_term -> body_term
+  | None when halt_needs_drop body_term -> body_term
   | None -> TLet (fresh_var "body_result", body_term, recursive_call)
 
 (** {2 Paragraph reference markers}
@@ -884,12 +1008,31 @@ let substitute_paragraph_markers bodies term =
                 below sequences [rest'] outside the loop's scope). *)
              (match append_after_loop_exits body' rest' with
               | Some t -> rewrap (marker_locs e) t
-              | None when reaches_thalt body' ->
-                  (* Y1 (lane 41 r5): the pasted body halts on some path
-                     and completes on none — a GOBACK/ACCEPT-ending
-                     paragraph. The rest must not run, and the TLet
-                     fallback below would still run it (codegen erases
-                     [THalt] in value position), so drop [rest']. *)
+              | None when halt_needs_drop body' ->
+                  (* Y1 (lane 41 r5), narrowed lane 41 r8: the pasted
+                     body delivers a bare halt as a value — a
+                     GOBACK/ACCEPT-ending paragraph (tail), or a loop
+                     application whose every exit halts. The rest must
+                     not run, and the TLet fallback below would still
+                     run it (codegen erases [THalt] in value position),
+                     so drop [rest']. *)
+                  rewrap (marker_locs e) body'
+              | None when is_ignore_binding x && reaches_thalt body'
+                    && not (rest_is_benign rest')
+                    && not (is_bare_call rest') ->
+                  (* Lane 41 r8: the body halts on every path while the
+                     caller rest is a completing computation, a
+                     rejection, or a call — running it past the halt
+                     would change values (Y1/N12 halt-drop, D9 f5
+                     byte-identity), so it stays dropped.
+                     [VUnit]/bare halts fall through to the historical
+                     wrapper, whose shape O3 totprec erasure needs
+                     (lane-34 gap cells), as do bare applications
+                     ([extend_body_with_recurse]'s threaded recursion —
+                     dropping it would strand the loop). A non-ignore
+                     binder carries [extend]'s own continuation, not
+                     caller rest, so it always falls through and the
+                     recursion is preserved. *)
                   rewrap (marker_locs e) body'
               | None ->
                (* DEF-B-01: the paragraph body ends in a term with no
@@ -936,12 +1079,16 @@ let substitute_paragraph_markers bodies term =
          | Some t ->
              changed := true;
              t
-         | None when reaches_thalt e' ->
-             (* Y1 (lane 41 r5): the pasted range halts on some path
-                and completes on none — a THRU range reaching a
-                GOBACK/ACCEPT-ending paragraph. The rest must not run,
-                and the TLet fallback would still run it (codegen
-                erases [THalt] in value position), so drop [rest']. *)
+         | None when halt_needs_drop e' ->
+             (* Y1 (lane 41 r5), narrowed lane 41 r8: the pasted range
+                delivers a bare halt as a value — a THRU range reaching
+                a GOBACK/ACCEPT-ending paragraph (tail), or an
+                all-halt-exits loop. The rest must not run, and the
+                TLet fallback would still run it (codegen erases
+                [THalt] in value position), so drop [rest']. This arm
+                only sees [extend_body_with_recurse]'s own
+                continuation, never caller rest, so anything else
+                falls through and the recursion is preserved. *)
              changed := true;
              e'
          | None ->

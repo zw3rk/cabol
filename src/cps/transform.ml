@@ -6890,13 +6890,21 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                     with
                     | Some t -> t
                     | None
-                      when Transform_perform.reaches_thalt s_term ->
-                        (* Y1 (lane 41 r5): [s] halts on some path and
-                           completes on none — a bare GOBACK/ACCEPT with
-                           more statements after it. The rest must not
-                           run, and TLet-wrapping it would still run it
-                           (codegen erases [THalt] in value position),
-                           so drop it. *)
+                      when Transform_perform.halt_needs_drop s_term ->
+                        (* Y1 (lane 41 r5), narrowed lane 41 r8: [s]
+                           delivers a bare halt as a value. The rest
+                           must not run, and TLet-wrapping it would
+                           still run it (codegen erases [THalt] in value
+                           position), so drop it. *)
+                        s_term
+                    | None
+                      when Transform_perform.reaches_thalt s_term
+                           && not
+                                (Transform_perform.rest_is_benign
+                                   rest_term) ->
+                        (* Lane 41 r8: [s] halts on every path while
+                           the rest is non-benign — it stays dropped
+                           (values). *)
                         s_term
                     | None ->
                         TLet (Utils.fresh_var "ignore", s_term, rest_term)
@@ -6938,13 +6946,21 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                    with
                    | Some t -> t
                    | None
-                     when Transform_perform.reaches_thalt s_term ->
-                       (* Y1 (lane 41 r5): [s] halts on some path and
-                          completes on none — a bare GOBACK/ACCEPT with
-                          more statements after it. The rest must not
-                          run, and TLet-wrapping it would still run it
-                          (codegen erases [THalt] in value position),
-                          so drop it. *)
+                     when Transform_perform.halt_needs_drop s_term ->
+                       (* Y1 (lane 41 r5), narrowed lane 41 r8: [s]
+                          delivers a bare halt as a value. The rest
+                          must not run, and TLet-wrapping it would
+                          still run it (codegen erases [THalt] in value
+                          position), so drop it. *)
+                       s_term
+                   | None
+                     when Transform_perform.reaches_thalt s_term
+                          && not
+                               (Transform_perform.rest_is_benign
+                                  rest_term) ->
+                       (* Lane 41 r8: [s] halts on every path while the
+                          rest is non-benign — it stays dropped
+                          (values). *)
                        s_term
                    | None ->
                        TLet
