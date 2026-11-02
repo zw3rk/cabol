@@ -935,6 +935,84 @@ let b_varying_goback_dead_step =
        GOBACK RETURNING N.
 |})
 
+let d_in3 = datum_arg "Constr 0 [I 3]"
+
+let d_in2 = datum_arg "Constr 0 [I 2]"
+
+(** Lane 41 r7 (review B2): halts after or inside a loop in a
+    PERFORMed paragraph stand when the caller has a rest. N/M/I/J/K
+    working storage; INPUT-N selects the datum-driven arms. *)
+let r7_halt_prelude =
+  {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+|}
+
+(** A16h: ACCEPT after a loop in a PERFORMed paragraph (accept on
+    HEAD; MAIN/BASE3/R4 reject — the caller REJECT ran past the
+    halt). *)
+let b_r7_loop_accept =
+  prog ~id:"CBL41B-R7-LOOP-ACCEPT"
+    (r7_halt_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM PA.
+       REJECT.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       ACCEPT.
+|})
+
+(** A16i: conditional ACCEPT after a loop, datum 3 (accept on HEAD;
+    MAIN/BASE3/R4 reject). *)
+let b_r7_loop_if_accept =
+  prog ~id:"CBL41B-R7-LOOP-IF-ACCEPT"
+    (r7_halt_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM PA.
+       REJECT.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       IF N = INPUT-N ACCEPT END-IF.
+|})
+
+(** A16n: REJECT/ACCEPT choice after a loop, datum 2 (accept on
+    HEAD; MAIN/BASE3/R4 reject). *)
+let b_r7_loop_reject_accept =
+  prog ~id:"CBL41B-R7-LOOP-REJECT-ACCEPT"
+    (r7_halt_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM PA.
+       REJECT.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       IF N < INPUT-N REJECT ELSE ACCEPT END-IF.
+|})
+
+(** A16g control: REJECT after a loop in a PERFORMed paragraph
+    (reject everywhere). *)
+let b_r7_loop_reject_ctrl =
+  prog ~id:"CBL41B-R7-LOOP-REJECT-CTRL"
+    (r7_halt_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM PA.
+       REJECT.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       REJECT.
+|})
+
 let suite =
   "cbl41b-branch-continuations"
   >::: [
@@ -1074,6 +1152,28 @@ let suite =
                 ~head:"(program 1.1.0 (con integer 1)"
                 ~base3:(`EvalErr "Type mismatch")
                 ~baseR4:(`EvalErr "Type mismatch");
+         (* Lane 41 r7 (review B2): halts after or inside a loop in a
+            PERFORMed paragraph stand; the caller rest is dead. *)
+         "b_r7_loop_accept"
+         >:: check_value "b_r7_loop_accept" ~source:b_r7_loop_accept
+                ~datum:d0 ~head:unitv
+                ~base3:(`EvalErr "Evaluation error")
+                ~baseR4:(`EvalErr "Evaluation error");
+         "b_r7_loop_if_accept"
+         >:: check_value "b_r7_loop_if_accept" ~source:b_r7_loop_if_accept
+                ~datum:d_in3 ~head:unitv
+                ~base3:(`EvalErr "Evaluation error")
+                ~baseR4:(`EvalErr "Evaluation error");
+         "b_r7_loop_reject_accept"
+         >:: check_value "b_r7_loop_reject_accept"
+                ~source:b_r7_loop_reject_accept ~datum:d_in2 ~head:unitv
+                ~base3:(`EvalErr "Evaluation error")
+                ~baseR4:(`EvalErr "Evaluation error");
+         "b_r7_loop_reject_ctrl"
+         >:: check_reject "b_r7_loop_reject_ctrl"
+                ~source:b_r7_loop_reject_ctrl ~datum:d0
+                ~base3:(`EvalErr "Evaluation error")
+                ~baseR4:(`EvalErr "Evaluation error");
        ]
 
 let () = run_test_tt_main suite

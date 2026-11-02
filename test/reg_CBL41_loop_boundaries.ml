@@ -1123,6 +1123,465 @@ let c_straight =
        GOBACK RETURNING N.
 |})
 
+let int3 = "(program 1.1.0 (con integer 3))"
+
+let int36 = "(program 1.1.0 (con integer 36))"
+
+let int99 = "(program 1.1.0 (con integer 99))"
+
+let int100 = "(program 1.1.0 (con integer 100))"
+
+let bs585930 = "(program 1.1.0 (con bytestring #585930))"
+
+let d_in3 = datum_arg "Constr 0 [I 3]"
+
+(** Lane 41 r7 (review B1): group-MOVE source leaves read live. Shared
+    sending group G1 (A X(2) "AB", B 9(3) 1), receiving group G2 (C
+    X(3) "ZZZ", D 9(2) 99). *)
+let r7_gm_prelude =
+  {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G1.
+   05 A PIC X(2) VALUE "AB".
+   05 B PIC 9(3) VALUE 1.
+01 G2.
+   05 C PIC X(3) VALUE "ZZZ".
+   05 D PIC 9(2) VALUE 99.
+01 I PIC 9 VALUE 0.
+01 M PIC 9(3) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+|}
+
+(** B08 variant: B starts at 0, no M. *)
+let r7_gm_prelude_b0 =
+  {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G1.
+   05 A PIC X(2) VALUE "AB".
+   05 B PIC 9(3) VALUE 0.
+01 G2.
+   05 C PIC X(3) VALUE "ZZZ".
+   05 D PIC 9(2) VALUE 99.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+|}
+
+(** B12 variant: B starts at 1, no M. *)
+let r7_gm_prelude_nom =
+  {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G1.
+   05 A PIC X(2) VALUE "AB".
+   05 B PIC 9(3) VALUE 1.
+01 G2.
+   05 C PIC X(3) VALUE "ZZZ".
+   05 D PIC 9(2) VALUE 99.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+|}
+
+(** B08b: ADD then group MOVE reads the written leaf (6 on HEAD;
+    1 on L41R6; 99 on MAIN). *)
+let l3_r7_gm_straight_add =
+  prog ~id:"L41-R7-GM-STRAIGHT-ADD"
+    (r7_gm_prelude
+   ^ {|MAIN-LOGIC.
+       ADD 5 TO B.
+       MOVE G1 TO G2.
+       GOBACK RETURNING D.
+|})
+
+(** B08e: MOVE to a leaf then group MOVE (7 on HEAD; 1 on L41R6;
+    99 on MAIN). *)
+let l3_r7_gm_move_leaf =
+  prog ~id:"L41-R7-GM-MOVE-LEAF"
+    (r7_gm_prelude
+   ^ {|MAIN-LOGIC.
+       MOVE 7 TO B.
+       MOVE G1 TO G2.
+       GOBACK RETURNING D.
+|})
+
+(** B08f: MOVE to an alphanumeric leaf then group MOVE ("XY0" on
+    HEAD; #414230 on L41R6; "ZZZ" on MAIN). *)
+let l3_r7_gm_move_leaf_x =
+  prog ~id:"L41-R7-GM-MOVE-LEAF-X"
+    (r7_gm_prelude
+   ^ {|MAIN-LOGIC.
+       MOVE "XY" TO A.
+       MOVE G1 TO G2.
+       GOBACK RETURNING C.
+|})
+
+(** B08: group MOVE inside a loop reads the accumulating leaf
+    (6 on HEAD; 0 on L41R6; 99 on MAIN). *)
+let l3_r7_gm_in_loop =
+  prog ~id:"L41-R7-GM-IN-LOOP"
+    (r7_gm_prelude_b0
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         ADD I TO B
+         MOVE G1 TO G2
+       END-PERFORM.
+       GOBACK RETURNING D.
+|})
+
+(** B12: group MOVE after a loop in a paragraph (21 on HEAD;
+    1 on L41R6; 99 on MAIN). *)
+let l3_r7_gm_after_loop =
+  prog ~id:"L41-R7-GM-AFTER-LOOP"
+    (r7_gm_prelude_nom
+   ^ {|MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING D.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 ADD 10 TO B END-PERFORM.
+       MOVE G1 TO G2.
+|})
+
+(** B12b: ADD then group MOVE in a paragraph (21 on HEAD;
+    1 on L41R6; 99 on MAIN). *)
+let l3_r7_gm_para_add =
+  prog ~id:"L41-R7-GM-PARA-ADD"
+    (r7_gm_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING D.
+PA.
+       ADD 20 TO B.
+       MOVE G1 TO G2.
+|})
+
+(** B15: group round trip G1->G2, write, G2->G1 (4 on HEAD;
+    1 on L41R6 and MAIN). *)
+let l3_r7_gm_roundtrip =
+  prog ~id:"L41-R7-GM-ROUNDTRIP"
+    (r7_gm_prelude
+   ^ {|MAIN-LOGIC.
+       MOVE G1 TO G2.
+       MOVE 4 TO D.
+       MOVE G2 TO G1.
+       GOBACK RETURNING B.
+|})
+
+(** Lane 41 r7 (review B2/B3): loop-boundary halt and recursion
+    threading. N/M/I/J/K working storage; INPUT-N selects the
+    datum-driven arms. *)
+let r7_loop_prelude =
+  {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+|}
+
+(** A16: GOBACK after a loop in a PERFORMed paragraph (3 on HEAD;
+    99 on L41R6; 99 on MAIN). *)
+let l2_r7_halt_after_loop =
+  prog ~id:"L41-R7-HALT-AFTER-LOOP"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** A16d: caller writes after a halted loop paragraph (3 on HEAD;
+    100 on L41R6 and MAIN). *)
+let l2_r7_halt_add_after =
+  prog ~id:"L41-R7-HALT-ADD-AFTER"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM PA.
+       ADD 100 TO N.
+       GOBACK RETURNING N.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** A16e: GOBACK inside a loop in a PERFORMed paragraph (2 on HEAD;
+    99 on L41R6 and MAIN). *)
+let l2_r7_halt_in_loop =
+  prog ~id:"L41-R7-HALT-IN-LOOP"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N IF I = 2 GOBACK RETURNING N END-IF END-PERFORM.
+|})
+
+(** A16f: conditional GOBACK after a loop, datum 3 (3 on HEAD;
+    99 on L41R6 and MAIN). *)
+let l2_r7_halt_if_after =
+  prog ~id:"L41-R7-HALT-IF-AFTER"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       IF N = INPUT-N GOBACK RETURNING N END-IF.
+|})
+
+(** A16m: rejecting caller after a GOBACK paragraph (7 on HEAD;
+    0 on L41R6 and MAIN). *)
+let l2_r7_halt_reject_caller =
+  prog ~id:"L41-R7-HALT-REJECT-CALLER"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM PA.
+       IF N = 3 REJECT END-IF.
+       GOBACK RETURNING N.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       GOBACK RETURNING 7.
+|})
+
+(** A16k: MOVE then GOBACK after a loop (3 on HEAD; 99 on L41R6
+    and MAIN). *)
+let l2_r7_halt_move_after =
+  prog ~id:"L41-R7-HALT-MOVE-AFTER"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       MOVE N TO M.
+       GOBACK RETURNING M.
+|})
+
+(** A16b control: GOBACK paragraph without a loop (3 on HEAD and
+    L41R6; 99 on BASE3/L40 — repaired by the r5 halt-drop). *)
+let c_r7_goback_noloop =
+  prog ~id:"L41-R7-GOBACK-NOLOOP"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       ADD 3 TO N.
+       GOBACK RETURNING N.
+|})
+
+(** A16c control: inline loop then two GOBACKs (3 on HEAD and
+    L41R6; 99 on BASE3/L40 — repaired by lane 41). *)
+let c_r7_inline_mid =
+  prog ~id:"L41-R7-INLINE-MID"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       GOBACK RETURNING N.
+       GOBACK RETURNING 99.
+|})
+
+(** A16l control: GOBACK paragraph, no caller rest (3 everywhere). *)
+let c_r7_no_rest =
+  prog ~id:"L41-R7-NO-REST"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM PA.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** A07e: UNTIL body [write; PERFORM paragraph loop] (6 on HEAD;
+    non-termination on L41R6 and MAIN). *)
+let l1_r7_until_inner_para =
+  prog ~id:"L41-R7-UNTIL-INNER-PARA"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM UNTIL I >= 3 ADD 1 TO I PERFORM INNER END-PERFORM.
+       GOBACK RETURNING N.
+INNER.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM.
+|})
+
+(** A07f: UNTIL body ending in a paragraph UNTIL loop (12 on HEAD;
+    non-termination on L41R6 and MAIN). *)
+let l1_r7_until_inner_until =
+  prog ~id:"L41-R7-UNTIL-INNER-UNTIL"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM UNTIL I >= 3 ADD 1 TO I PERFORM INNER END-PERFORM.
+       GOBACK RETURNING N.
+INNER.
+       MOVE 0 TO J.
+       PERFORM UNTIL J > 1 ADD 1 TO J ADD I TO N END-PERFORM.
+|})
+
+(** A07l: UNTIL body ending in PERFORM THRU (36 on HEAD;
+    non-termination on L41R6 and MAIN). *)
+let l1_r7_until_thru =
+  prog ~id:"L41-R7-UNTIL-THRU"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM UNTIL I >= 3 ADD 1 TO I PERFORM INNER THRU INNER2 END-PERFORM.
+       GOBACK RETURNING N.
+INNER.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM.
+INNER2.
+       ADD 10 TO N.
+|})
+
+(** A07m: UNTIL nest inside a PERFORMed paragraph (6 on HEAD;
+    non-termination on L41R6 and MAIN). *)
+let l1_r7_outer_para =
+  prog ~id:"L41-R7-OUTER-PARA"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM OUTER.
+       GOBACK RETURNING N.
+OUTER.
+       PERFORM UNTIL I >= 3 ADD 1 TO I PERFORM INNER END-PERFORM.
+INNER.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM.
+|})
+
+(** A07h: VARYING body [write; PERFORM paragraph loop] (3 on HEAD;
+    0 on L41R6 and MAIN). *)
+let l1_r7_varying_addk_para =
+  prog ~id:"L41-R7-VARYING-ADDK-PARA"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO K PERFORM INNER END-PERFORM.
+       GOBACK RETURNING K.
+INNER.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM.
+|})
+
+(** A07i: minimal UNTIL body [write; PERFORM scalar paragraph]
+    (6 on HEAD; non-termination on L41R6 and MAIN). *)
+let l1_r7_until_addi =
+  prog ~id:"L41-R7-UNTIL-ADDI"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM UNTIL I >= 3 ADD 1 TO I PERFORM INNER END-PERFORM.
+       GOBACK RETURNING N.
+INNER.
+       ADD 2 TO N.
+|})
+
+(** A07o: VARYING body [write; PERFORM scalar paragraph], return K
+    (3 on HEAD; 0 on L41R6 and MAIN). *)
+let l1_r7_varying_addk_noloop =
+  prog ~id:"L41-R7-VARYING-ADDK-NOLOOP"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO K PERFORM INNER END-PERFORM.
+       GOBACK RETURNING K.
+INNER.
+       ADD 2 TO N.
+|})
+
+(** A07p: VARYING body [write; PERFORM scalar paragraph], return N
+    (6 on HEAD; 0 on L41R6 and MAIN). *)
+let l1_r7_varying_addk_retn =
+  prog ~id:"L41-R7-VARYING-ADDK-RETN"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO K PERFORM INNER END-PERFORM.
+       GOBACK RETURNING N.
+INNER.
+       ADD 2 TO N.
+|})
+
+(** A07b control: UNTIL outer, inline inner loop (12 on L41R6 and
+    HEAD; non-termination on BASE3/L40). *)
+let c_r7_until_inline =
+  prog ~id:"L41-R7-UNTIL-INLINE"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM UNTIL I >= 3 ADD 1 TO I PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD I TO N END-PERFORM END-PERFORM.
+       GOBACK RETURNING N.
+|})
+
+(** A07c control: write after the PERFORM (6 on L41R6 and HEAD;
+    0 on MAIN). *)
+let c_r7_para_add_after =
+  prog ~id:"L41-R7-PARA-ADD-AFTER"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM UNTIL I >= 3 PERFORM INNER ADD 1 TO I END-PERFORM.
+       GOBACK RETURNING N.
+INNER.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD I TO N END-PERFORM.
+|})
+
+(** A07d control: VARYING body is only PERFORM (12 on L41R6 and
+    HEAD; 0 on MAIN). *)
+let c_r7_varying_para =
+  prog ~id:"L41-R7-VARYING-PARA"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 PERFORM INNER END-PERFORM.
+       GOBACK RETURNING N.
+INNER.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD I TO N END-PERFORM.
+|})
+
+(** A07k control: write, PERFORM, write (6 on L41R6 and HEAD;
+    0 on MAIN). *)
+let c_r7_para_then_add =
+  prog ~id:"L41-R7-PARA-THEN-ADD"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM UNTIL I >= 3 ADD 1 TO I PERFORM INNER ADD 1 TO K END-PERFORM.
+       GOBACK RETURNING N.
+INNER.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM.
+|})
+
+(** A07q control: VARYING body [write; PERFORM; CONTINUE]
+    (3 on L41R6, HEAD and MAIN). *)
+let c_r7_para_continue =
+  prog ~id:"L41-R7-PARA-CONTINUE"
+    (r7_loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO K PERFORM INNER CONTINUE END-PERFORM.
+       GOBACK RETURNING K.
+INNER.
+       ADD 2 TO N.
+|})
+
 let suite =
   "cbl41-loop-boundaries"
   >::: [
@@ -1279,6 +1738,95 @@ let suite =
          "l3_gm_refuse"
          >:: check_refuse "l3_gm_refuse" ~source:l3_gm_refuse
                 ~sub:"Cannot MOVE group" ~base3:`Compiled ~baseL40:`Compiled;
+         (* Lane 41 r7 (review B3): loop bodies ending in a paragraph
+            call recurse with live bindings. *)
+         "l1_r7_until_inner_para"
+         >:: check_value "l1_r7_until_inner_para"
+                ~source:l1_r7_until_inner_para ~datum:d0 ~head:int6
+                ~base3:(`Value memlimit) ~baseL40:(`Value memlimit);
+         "l1_r7_until_inner_until"
+         >:: check_value "l1_r7_until_inner_until"
+                ~source:l1_r7_until_inner_until ~datum:d0 ~head:int12
+                ~base3:(`Value memlimit) ~baseL40:(`Value memlimit);
+         "l1_r7_until_thru"
+         >:: check_value "l1_r7_until_thru" ~source:l1_r7_until_thru
+                ~datum:d0 ~head:int36 ~base3:(`Value memlimit)
+                ~baseL40:(`Value memlimit);
+         "l1_r7_outer_para"
+         >:: check_value "l1_r7_outer_para" ~source:l1_r7_outer_para
+                ~datum:d0 ~head:int6 ~base3:(`Value memlimit)
+                ~baseL40:(`Value memlimit);
+         "l1_r7_varying_addk_para"
+         >:: check_value "l1_r7_varying_addk_para"
+                ~source:l1_r7_varying_addk_para ~datum:d0 ~head:int3
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l1_r7_until_addi"
+         >:: check_value "l1_r7_until_addi" ~source:l1_r7_until_addi
+                ~datum:d0 ~head:int6 ~base3:(`Value memlimit)
+                ~baseL40:(`Value memlimit);
+         "l1_r7_varying_addk_noloop"
+         >:: check_value "l1_r7_varying_addk_noloop"
+                ~source:l1_r7_varying_addk_noloop ~datum:d0 ~head:int3
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l1_r7_varying_addk_retn"
+         >:: check_value "l1_r7_varying_addk_retn"
+                ~source:l1_r7_varying_addk_retn ~datum:d0 ~head:int6
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         (* Lane 41 r7 (review B2): halts after or inside a loop in a
+            PERFORMed paragraph stand; completing exits keep the rest. *)
+         "l2_r7_halt_after_loop"
+         >:: check_value "l2_r7_halt_after_loop"
+                ~source:l2_r7_halt_after_loop ~datum:d0 ~head:int3
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r7_halt_add_after"
+         >:: check_value "l2_r7_halt_add_after"
+                ~source:l2_r7_halt_add_after ~datum:d0 ~head:int3
+                ~base3:(`Value int100) ~baseL40:(`Value int100);
+         "l2_r7_halt_in_loop"
+         >:: check_value "l2_r7_halt_in_loop" ~source:l2_r7_halt_in_loop
+                ~datum:d0 ~head:int2 ~base3:(`Value int99)
+                ~baseL40:(`Value int99);
+         "l2_r7_halt_if_after"
+         >:: check_value "l2_r7_halt_if_after" ~source:l2_r7_halt_if_after
+                ~datum:d_in3 ~head:int3 ~base3:(`Value int99)
+                ~baseL40:(`Value int99);
+         "l2_r7_halt_reject_caller"
+         >:: check_value "l2_r7_halt_reject_caller"
+                ~source:l2_r7_halt_reject_caller ~datum:d0 ~head:int7
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l2_r7_halt_move_after"
+         >:: check_value "l2_r7_halt_move_after"
+                ~source:l2_r7_halt_move_after ~datum:d0 ~head:int3
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         (* Lane 41 r7 (review B1): group-MOVE source leaves read live. *)
+         "l3_r7_gm_straight_add"
+         >:: check_value "l3_r7_gm_straight_add"
+                ~source:l3_r7_gm_straight_add ~datum:d0 ~head:int6
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l3_r7_gm_move_leaf"
+         >:: check_value "l3_r7_gm_move_leaf" ~source:l3_r7_gm_move_leaf
+                ~datum:d0 ~head:int7 ~base3:(`Value int99)
+                ~baseL40:(`Value int99);
+         "l3_r7_gm_move_leaf_x"
+         >:: check_value "l3_r7_gm_move_leaf_x" ~source:l3_r7_gm_move_leaf_x
+                ~datum:d0 ~head:bs585930 ~base3:(`Value bs5a5a5a)
+                ~baseL40:(`Value bs5a5a5a);
+         "l3_r7_gm_in_loop"
+         >:: check_value "l3_r7_gm_in_loop" ~source:l3_r7_gm_in_loop
+                ~datum:d0 ~head:int6 ~base3:(`Value int99)
+                ~baseL40:(`Value int99);
+         "l3_r7_gm_after_loop"
+         >:: check_value "l3_r7_gm_after_loop" ~source:l3_r7_gm_after_loop
+                ~datum:d0 ~head:int21 ~base3:(`Value int99)
+                ~baseL40:(`Value int99);
+         "l3_r7_gm_para_add"
+         >:: check_value "l3_r7_gm_para_add" ~source:l3_r7_gm_para_add
+                ~datum:d0 ~head:int21 ~base3:(`Value int99)
+                ~baseL40:(`Value int99);
+         "l3_r7_gm_roundtrip"
+         >:: check_value "l3_r7_gm_roundtrip" ~source:l3_r7_gm_roundtrip
+                ~datum:d0 ~head:int4 ~base3:(`Value int1)
+                ~baseL40:(`Value int1);
          (* Controls. *)
          "c_one_loop"
          >:: check_value "c_one_loop" ~source:c_one_loop ~datum:d0 ~head:int2
@@ -1292,6 +1840,37 @@ let suite =
          "c_straight"
          >:: check_value "c_straight" ~source:c_straight ~datum:d0 ~head:int5
                 ~base3:(`Value int5) ~baseL40:(`Value int5);
+         (* Lane 41 r7 controls: unchanged by B1/B2/B3. *)
+         "c_r7_goback_noloop"
+         >:: check_value "c_r7_goback_noloop" ~source:c_r7_goback_noloop
+                ~datum:d0 ~head:int3 ~base3:(`Value int99)
+                ~baseL40:(`Value int99);
+         "c_r7_inline_mid"
+         >:: check_value "c_r7_inline_mid" ~source:c_r7_inline_mid ~datum:d0
+                ~head:int3 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "c_r7_no_rest"
+         >:: check_value "c_r7_no_rest" ~source:c_r7_no_rest ~datum:d0
+                ~head:int3 ~base3:(`Value int3) ~baseL40:(`Value int3);
+         "c_r7_until_inline"
+         >:: check_value "c_r7_until_inline" ~source:c_r7_until_inline
+                ~datum:d0 ~head:int12 ~base3:(`Value memlimit)
+                ~baseL40:(`Value memlimit);
+         "c_r7_para_add_after"
+         >:: check_value "c_r7_para_add_after" ~source:c_r7_para_add_after
+                ~datum:d0 ~head:int6 ~base3:(`Value int0)
+                ~baseL40:(`Value int0);
+         "c_r7_varying_para"
+         >:: check_value "c_r7_varying_para" ~source:c_r7_varying_para
+                ~datum:d0 ~head:int12 ~base3:(`Value int0)
+                ~baseL40:(`Value int0);
+         "c_r7_para_then_add"
+         >:: check_value "c_r7_para_then_add" ~source:c_r7_para_then_add
+                ~datum:d0 ~head:int6 ~base3:(`Value int0)
+                ~baseL40:(`Value int0);
+         "c_r7_para_continue"
+         >:: check_value "c_r7_para_continue" ~source:c_r7_para_continue
+                ~datum:d0 ~head:int3 ~base3:(`Value int3)
+                ~baseL40:(`Value int3);
        ]
 
 let () = run_test_tt_main suite
