@@ -4939,7 +4939,37 @@ let factor_entry_mults facts rec_set core bound_of =
   in
   entries
 
-let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
+(** Outcome of one repeated group in [best_factor_candidate]: taken
+    with its bit saving (the round winner is the max), or refused with
+    the rule that refused it. Observed by the default-off share-stats
+    hook ([CABOL_DEBUG_UPLC_SHARE_STATS=1]); never read when unset. *)
+type factor_candidate_fate =
+  | Fate_take of int
+  | Fate_refuse of string
+
+(** Default-off share-stats hook: [CABOL_DEBUG_UPLC_SHARE_STATS=1]
+    prints one stderr line per repeated UPLC group (bit size, byte
+    size, occurrence count, recoverable bytes, free-variable count,
+    summed execution multiplicity, and the rule that took or refused
+    it). Unset: one environment lookup per call, no output, no term
+    change. Used by lane 43 (post-factor UPLC sharing) to find the
+    duplicates the factoring pass leaves behind. *)
+let share_stats_enabled () =
+  Sys.getenv_opt "CABOL_DEBUG_UPLC_SHARE_STATS" = Some "1"
+
+(** Per-occurrence execution context of every candidate subterm visit:
+    group key to innermost-first [(multiplicity, in_rec_body,
+    poisoned_flow)]. Debug-only ([CABOL_DEBUG_UPLC_SHARE_STATS=1]):
+    reset and filled by [best_factor_candidate], read by
+    [factor_report_round] to name the carrier behind a [None]
+    multiplicity. Unset: never filled, never read. *)
+let share_stats_occ = ref FactorGroupMap.empty
+
+let best_factor_candidate
+    ?(collect :
+      term * int * bool * int option * factor_candidate_fate -> unit =
+      fun _ -> ())
+    prelude_names core =
   (* Round-5 multiplicity analysis (review R3): entries with value
      flow (alias/carrier sharing, derived closures, callee invocation
      counts), absolute invocation counts for escaping literals, and
@@ -5043,6 +5073,7 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
     | _ -> None
   in
   let counts = ref FactorGroupMap.empty in
+  let debug_stats = share_stats_enabled () in
   (* [in_rec] tracks recursive/re-entered bodies; [mult] is the
      dynamic execution multiplicity at this point ([None] poisons).
      At a recursive lambda the path multiplicity times the policy
@@ -5070,7 +5101,21 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
             (n + 1, first, rec_ || in_rec, total')
         | None -> (1, term, in_rec, mult)
       in
-      counts := FactorGroupMap.add key entry !counts
+      counts := FactorGroupMap.add key entry !counts;
+      (* Debug-only occurrence context for the share-stats hook. *)
+      if debug_stats then begin
+        let prev =
+          match FactorGroupMap.find_opt key !share_stats_occ with
+          | None -> []
+          | Some prev -> prev
+        in
+        let poisoned =
+          match flow with FlowPoison -> true | FlowInherit -> false
+        in
+        share_stats_occ :=
+          FactorGroupMap.add key ((mult, in_rec, poisoned) :: prev)
+            !share_stats_occ
+      end
     end;
     (match view term with
     | Apply (f, x) -> (
@@ -5182,6 +5227,7 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
        here for exhaustiveness. *)
     | TLocated _ -> ())
   in
+  if debug_stats then share_stats_occ := FactorGroupMap.empty;
   walk false (Some 1) FlowInherit core;
   (* Binders in core that shadow prelude names: any candidate using those
      prelude names freely cannot be shared (occurrences would resolve to
@@ -5192,17 +5238,18 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
   in
   let best = ref None in
   FactorGroupMap.iter
-    (fun key (count, first, _any_rec, total_mult) ->
+    (fun key (count, first, any_rec, total_mult) ->
       if count >= 2 then begin
-        collect (first, count, total_mult);
-        (* F1: occurrences inside a recursive/re-entered body run many
+        (* Fate of this group for the default-off share-stats hook
+           ([CABOL_DEBUG_UPLC_SHARE_STATS=1]): the same pure checks
+           that decide the round winner, observed without changing it.
+           (F1: occurrences inside a recursive/re-entered body run many
            times per syntactic site (hot-loop +2.65%). Factoring there
            is allowed only when the round-4 policy fee rule holds (see
            the round-4 note above):
              bytes_saved * 44 >= added_steps * 6.9236 * multiplicity,
            with per-occurrence policy multiplicities plus the definition
-           binding once. Unknown multiplicity (or overflow): refuse. *)
-        begin
+           binding once. Unknown multiplicity (or overflow): refuse.) *)
         let free = free_name_set first in
         (* F3: prelude names stay free in the shared definition only if
            no occurrence shadows them. If core binds a prelude name that
@@ -5211,7 +5258,6 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
         let uses_shadowed =
           not (ExactNameSet.is_empty (ExactNameSet.inter free shadowed_prelude))
         in
-        if not uses_shadowed then begin
         (* Free de Bruijn indices are position-dependent: the same
            index at two occurrence sites can mean different binders,
            yet normalization keeps them literally. Only [Name]
@@ -5221,7 +5267,6 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
             (function DeBruijn _ -> true | Name _ -> false)
             free
         in
-        if not has_db then begin
         let params =
           if param_free then snd (factor_shape prelude_names first)
           else
@@ -5235,54 +5280,60 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
             (fun p -> not (ExactNameSet.mem p binders))
             params
         in
-        if hygienic then begin
-          (* A closed candidate still takes one dummy unit parameter
-             (see [apply_factor_candidate]), so cost it as one
-             parameter; the unit-constant argument is slightly cheaper
-             than a variable (absorbed by the float comparison). *)
-          let k_cost = max 1 k in
-          let body_bits = factor_flat_bits first in
-          let call_bits = 12 + (16 * k_cost) in
-          let def_bits = 8 + (4 * k_cost) + body_bits in
-          let saving =
-            (count * body_bits) - def_bits - (count * call_bits)
-          in
-          if saving > 0 then begin
-            let fee_saved =
-              (float_of_int saving /. 8.0) *. factor_lovelace_per_byte
-            in
-            (* Round-4 fee rule (F1c): the measured added steps per
-               call (3k for k parameters) times the summed
-               occurrence multiplicities, plus the measured
-               definition binding (3 steps) once — in every
-               branch, including non-recursive candidates and
-               closed-body dummy parameters. Unknown ([None]):
-               refuse. The round-1 rule is the special case
-               [total = count] with the binding omitted. *)
-            let covered =
-              match total_mult with
-              | None -> false
-              | Some total ->
-                  let steps =
-                    factor_defn_binding_steps k_cost
-                    + (factor_steps_per_call k_cost * total)
-                  in
-                  let fee_added =
-                    float_of_int steps *. factor_lovelace_per_cek_step
-                  in
-                  fee_saved >= fee_added
-            in
-            if covered then
-              match !best with
-              | None -> best := Some (key, first, count, params, saving)
-              | Some (_, _, _, _, best_saving) ->
-                  if saving > best_saving then
-                    best := Some (key, first, count, params, saving)
-          end
-        end
-        end
-        end
-        end
+        (* A closed candidate still takes one dummy unit parameter
+           (see [apply_factor_candidate]), so cost it as one
+           parameter; the unit-constant argument is slightly cheaper
+           than a variable (absorbed by the float comparison). *)
+        let k_cost = max 1 k in
+        let body_bits = factor_flat_bits first in
+        let call_bits = 12 + (16 * k_cost) in
+        let def_bits = 8 + (4 * k_cost) + body_bits in
+        let saving =
+          (count * body_bits) - def_bits - (count * call_bits)
+        in
+        (* Round-4 fee rule (F1c): the measured added steps per
+           call (3k for k parameters) times the summed
+           occurrence multiplicities, plus the measured
+           definition binding (3 steps) once — in every
+           branch, including non-recursive candidates and
+           closed-body dummy parameters. Unknown ([None]):
+           refuse. The round-1 rule is the special case
+           [total = count] with the binding omitted. *)
+        let fee_saved =
+          (float_of_int saving /. 8.0) *. factor_lovelace_per_byte
+        in
+        let fate =
+          if uses_shadowed then Fate_refuse "shadowed-prelude"
+          else if has_db then Fate_refuse "free-debruijn-index"
+          else if not hygienic then Fate_refuse "unhygienic-param"
+          else if saving <= 0 then
+            Fate_refuse (Printf.sprintf "saving-nonpositive/saving_bits=%d" saving)
+          else
+            match total_mult with
+            | None -> Fate_refuse "mult-None"
+            | Some total ->
+                let steps =
+                  factor_defn_binding_steps k_cost
+                  + (factor_steps_per_call k_cost * total)
+                in
+                let fee_added =
+                  float_of_int steps *. factor_lovelace_per_cek_step
+                in
+                if fee_saved >= fee_added then Fate_take saving
+                else
+                  Fate_refuse
+                    (Printf.sprintf "fee/saved=%.1f/added=%.1f/total=%d"
+                       fee_saved fee_added total)
+        in
+        collect (first, count, any_rec, total_mult, fate);
+        (match fate with
+        | Fate_refuse _ -> ()
+        | Fate_take _ -> (
+            match !best with
+            | None -> best := Some (key, first, count, params, saving)
+            | Some (_, _, _, _, best_saving) ->
+                if saving > best_saving then
+                  best := Some (key, first, count, params, saving)))
       end)
     !counts;
   !best
@@ -5295,12 +5346,183 @@ let factor_observe_candidates prelude_names core =
   let acc = ref [] in
   ignore
     (best_factor_candidate
-       ~collect:(fun c -> acc := c :: !acc)
+       ~collect:(fun (first, count, _any_rec, total, _fate) ->
+         acc := (first, count, total) :: !acc)
        prelude_names core);
   List.sort
     (fun (f1, _, _) (f2, _, _) ->
       compare (factor_flat_bits f2) (factor_flat_bits f1))
     !acc
+
+(** Head-constructor sketch of a term to depth 3 for share-stats
+    lines: identifies the duplicated shape without dumping kilobytes. *)
+let rec share_stats_sketch depth term =
+  if depth <= 0 then ".."
+  else
+    match view term with
+    | TLocated (_, inner) -> share_stats_sketch depth inner
+    | Var n -> string_of_name n
+    | Constant _ -> "const"
+    | Builtin b -> string_of_builtin b
+    | Error -> "error"
+    | Lambda (_, body) -> "lam(" ^ share_stats_sketch (depth - 1) body ^ ")"
+    | Apply (f, x) ->
+        "app(" ^ share_stats_sketch (depth - 1) f ^ " "
+        ^ share_stats_sketch (depth - 1) x ^ ")"
+    | Delay t -> "delay(" ^ share_stats_sketch (depth - 1) t ^ ")"
+    | Force t -> "force(" ^ share_stats_sketch (depth - 1) t ^ ")"
+    | Case (s, bs) ->
+        "case(" ^ share_stats_sketch (depth - 1) s ^ "|"
+        ^ String.concat ";" (List.map (share_stats_sketch (depth - 1)) bs)
+        ^ ")"
+
+(** Occurrence paths of every repeated group key: child steps from
+    the core root (F function child, X argument, B lambda body,
+    D delay body, ! force body, S scrutinee, R<n> nth branch),
+    innermost-first, at most 6 paths per group. Debug-only
+    ([CABOL_DEBUG_UPLC_SHARE_STATS=1]): one walk computing one
+    grouping key per subterm. *)
+let share_stats_locate prelude_names core =
+  let param_free = factor_param_free () in
+  let key_of sub =
+    if param_free then GParam (fst (factor_shape prelude_names sub))
+    else GExact (Cse.normalize_term sub)
+  in
+  let table = ref FactorGroupMap.empty in
+  let add key path =
+    let paths =
+      match FactorGroupMap.find_opt key !table with
+      | None -> []
+      | Some paths -> paths
+    in
+    if List.length paths < 6 then
+      table := FactorGroupMap.add key (paths @ [ path ]) !table
+  in
+  let rec walk path term =
+    add (key_of term) path;
+    match view term with
+    | TLocated (_, inner) -> walk path inner
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+    | Lambda (_, body) -> walk ("B" :: path) body
+    | Apply (f, x) ->
+        walk ("F" :: path) f;
+        walk ("X" :: path) x
+    | Delay t -> walk ("D" :: path) t
+    | Force t -> walk ("!" :: path) t
+    | Case (s, bs) ->
+        walk ("S" :: path) s;
+        List.iteri
+          (fun i b -> walk ((Printf.sprintf "R%d" i) :: path) b)
+          bs
+  in
+  walk [] core;
+  !table
+
+(** Report one greedy factoring round: every repeated group,
+    largest-first, with its fate. The round winner reads TAKEN; other
+    saving-positive groups read deferred-outbid (they may vanish next
+    round if they overlap the winner); the rest name their refusal
+    rule. [rec] marks groups with an occurrence inside a
+    recursive/re-entered body. The top 8 groups by bits also carry
+    occurrence paths (innermost-first child steps). Runs the decision
+    a second time purely diagnostically (the decision is pure: no
+    global state, identical result). *)
+let factor_report_round ~round ~where prelude_names core =
+  if share_stats_enabled () then begin
+    let acc = ref [] in
+    let winner =
+      best_factor_candidate
+        ~collect:(fun (first, count, any_rec, total, fate) ->
+          acc := (first, count, any_rec, total, fate) :: !acc)
+        prelude_names core
+    in
+    let rows =
+      List.sort
+        (fun (f1, _, _, _, _) (f2, _, _, _, _) ->
+          compare (factor_flat_bits f2) (factor_flat_bits f1))
+        !acc
+    in
+    let winner_first =
+      match winner with
+      | None -> None
+      | Some (_, wfirst, _, _, _) -> Some wfirst
+    in
+    let param_free = factor_param_free () in
+    let key_of sub =
+      if param_free then GParam (fst (factor_shape prelude_names sub))
+      else GExact (Cse.normalize_term sub)
+    in
+    let locations = share_stats_locate prelude_names core in
+    let rank = ref 0 in
+    Printf.eprintf "share-stats %s round=%d groups=%d\n%!" where round
+      (List.length rows);
+    List.iter
+      (fun (first, count, any_rec, total, fate) ->
+        incr rank;
+        let bits = factor_flat_bits first in
+        let bytes = float_of_int bits /. 8.0 in
+        let recoverable = float_of_int ((count - 1) * bits) /. 8.0 in
+        let fnames =
+          List.map string_of_name (ExactNameSet.elements (free_name_set first))
+        in
+        let shown =
+          let rec take n xs =
+            if n <= 0 then []
+            else match xs with [] -> [] | x :: rest -> x :: take (n - 1) rest
+          in
+          let head = take 8 fnames in
+          let tail = List.length fnames - List.length head in
+          if tail > 0 then head @ [ Printf.sprintf "+%d-more" tail ] else head
+        in
+        let mult =
+          match total with None -> "None" | Some m -> string_of_int m
+        in
+        let fate_s =
+          match fate with
+          | Fate_take s -> (
+              match winner_first with
+              | Some w when w == first ->
+                  Printf.sprintf "TAKEN/saving_bits=%d" s
+              | _ -> Printf.sprintf "deferred-outbid/saving_bits=%d" s)
+          | Fate_refuse r -> "REFUSED:" ^ r
+        in
+        let occ_s =
+          if !rank > 8 then "-"
+          else
+            match FactorGroupMap.find_opt (key_of first) !share_stats_occ with
+            | None -> "?"
+            | Some occs ->
+                String.concat " "
+                  (List.map
+                     (fun (m, r, p) ->
+                       Printf.sprintf "(mult=%s,rec=%b,poison=%b)"
+                         (match m with None -> "None" | Some m -> string_of_int m)
+                         r p)
+                     (List.rev occs))
+        in
+        let paths_s =
+          if !rank > 8 then "-"
+          else
+            match FactorGroupMap.find_opt (key_of first) locations with
+            | None -> "?"
+            | Some paths ->
+                String.concat " "
+                  (List.map
+                     (fun p -> "[" ^ String.concat "" (List.rev p) ^ "]")
+                     paths)
+        in
+        Printf.eprintf
+          "share-stats %s round=%d bits=%d bytes=%.1f count=%d \
+           recoverable_bytes=%.1f free=%d rec=%b mult=%s %s sketch=%s \
+           fvars=%s occs=%s paths=%s\n\
+           %!"
+          where round bits bytes count recoverable (List.length fnames)
+          any_rec mult fate_s
+          (share_stats_sketch 3 first)
+          (String.concat "," shown)
+          occ_s paths_s)
+      rows
+  end
 
 (** First free-occurrence span of each parameter inside one matched
     occurrence, by complete name identity (a binder that is exactly the
@@ -5515,6 +5737,7 @@ let factor_core prelude_names used core =
   let current = ref core in
   let continue = ref true in
   while !continue && !bound < 64 do
+    factor_report_round ~round:!bound ~where:"factor" prelude_names !current;
     (match best_factor_candidate prelude_names !current with
     | None -> continue := false
     | Some candidate ->
@@ -5562,6 +5785,7 @@ let factor_repeated_subtrees term =
     in
     let used = factor_all_names term in
     let core' = factor_core prelude_names used core in
+    factor_report_round ~round:(-1) ~where:"final" prelude_names core';
     if core' == core then term else wrap_factor_prelude prelude core'
 
 (** Beta2 span keeper (round 2, O3-only): zero-byte declaration-span
