@@ -7219,12 +7219,29 @@ and transform_group_move_bytes ctx
     (shape : Transform_expr.group_move_shape) =
   let fresh = Utils.fresh_var in
   let int n = mk_value (VInt n) in
-  (* A qualified leaf read: the same declaration the lowering reads
-     (top-anchored, so nested leaves resolve through their group). *)
+  (* A sending-leaf read through the live binding: the same lookup a
+     plain [MOVE B TO X] uses, so earlier writes to the leaf stay
+     visible (lane 41 r7, review B1). A qualified read resolves to
+     the declaration's qualified binding, which scalar writes never
+     update, so it would keep the declared VALUE. When the plain name
+     is ambiguous a bare read would be a CBL-77 error, so keep the
+     qualified declaration read: it refuses unless the qualifiers
+     resolve to the one live declaration (CBL-77, LINKAGE faults and
+     the bare fallback inside [transform_operand]), and that binding
+     is maintained by every legal writer (scalar writes to an
+     ambiguous name are refused, group/MOVE-CORRESPONDING destination
+     writes bind it), so it is live exactly then. *)
   let read_leaf top leaf =
-    Transform_expr.transform_operand ctx
-      (Cabol_common.Ast.OpQualified
-         (leaf.Transform_expr.gm_name, top))
+    if
+      Transform_expr.cbl77_single_data_declaration ctx
+        leaf.Transform_expr.gm_name
+    then
+      Transform_expr.transform_operand ctx
+        (Cabol_common.Ast.OpIdentifier leaf.Transform_expr.gm_name)
+    else
+      Transform_expr.transform_operand ctx
+        (Cabol_common.Ast.OpQualified
+           (leaf.Transform_expr.gm_name, top))
   in
   (* Normalize an integer to [0, modulus): Plutus [PMod] may keep
      the dividend's sign, so shift a negative remainder up once. *)
