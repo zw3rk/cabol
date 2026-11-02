@@ -791,6 +791,22 @@
    (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
     (run %{test})))))
 
+; Lane 43: post-factor UPLC sharing value regression suite. Same
+; value-level route (real exes, real pluc on PATH), at O1 and default.
+; Each cell compiles the probe with HEAD and with the frozen lane-42
+; base (CABOL_CBL43_L42R5) and requires identical outcomes plus the
+; pinned HEAD value. Without the L42R5 exe the equality assertions
+; SKIP, never pass.
+(test
+ (name reg_CBL43_uplc_sharing)
+ (libraries ounit2 unix)
+ (modules reg_CBL43_uplc_sharing)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
+
 ; Lane 37 round 5 (controller decision, ONE resolution): generated
 ; base-vs-HEAD parity matrix (operand form x declaration x use).
 ; Same value-level route (in-process compile, real pluc on PATH),
