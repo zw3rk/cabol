@@ -64,6 +64,23 @@ let int24 = "(program 1.1.0 (con integer 24))"
 let int32 = "(program 1.1.0 (con integer 32))"
 let int38 = "(program 1.1.0 (con integer 38))"
 let int103 = "(program 1.1.0 (con integer 103))"
+let int5 = "(program 1.1.0 (con integer 5))"
+let int960 = "(program 1.1.0 (con integer 960))"
+let int480 = "(program 1.1.0 (con integer 480))"
+let int3360 = "(program 1.1.0 (con integer 3360))"
+let int6000 = "(program 1.1.0 (con integer 6000))"
+let int21000 = "(program 1.1.0 (con integer 21000))"
+let int1680 = "(program 1.1.0 (con integer 1680))"
+let int2520 = "(program 1.1.0 (con integer 2520))"
+let int10500 = "(program 1.1.0 (con integer 10500))"
+let int15750 = "(program 1.1.0 (con integer 15750))"
+let int160500 = "(program 1.1.0 (con integer 160500))"
+let int25680 = "(program 1.1.0 (con integer 25680))"
+let int3000 = "(program 1.1.0 (con integer 3000))"
+let divzero = "Evaluation error: Division by zero"
+
+let dflag f = datum_arg (Printf.sprintf "Constr 0 [I %d]" f)
+let dz f z = datum_arg (Printf.sprintf "Constr 0 [I %d, I %d]" f z)
 
 let prog ~id source =
   Printf.sprintf
@@ -390,6 +407,254 @@ let c42_big_tail =
    ^ {|       GOBACK RETURNING N.
 |})
 
+(** EVALUATE-FLAG prelude (lane 42 R3, review B1/N1): mirrors the
+    probe-A generator (WS I VALUE 7, FLAG in INPUT-DATA). *)
+let flag_prelude =
+  {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(8) VALUE 0.
+01 S PIC 9(8) VALUE 0.
+01 I PIC 9(4) VALUE 7.
+01 J PIC 9(4) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 FLAG PIC 9.
+PROCEDURE DIVISION.
+|}
+
+(** EVALUATE-FLAG prelude with a zero divisor field (lane 42 R3,
+    review N1 / probe B): the shared body ends in a divide by Z. *)
+let flagz_prelude =
+  {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(8) VALUE 0.
+01 S PIC 9(8) VALUE 0.
+01 I PIC 9(4) VALUE 7.
+01 J PIC 9(4) VALUE 0.
+01 Q PIC 9(8) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 FLAG PIC 9.
+15 Z PIC 9.
+PROCEDURE DIVISION.
+|}
+
+let n_adds n stmt =
+  let buf = Buffer.create (n * 24) in
+  for _ = 1 to n do
+    Buffer.add_string buf stmt
+  done;
+  Buffer.contents buf
+
+(** Review-B1 three-loop EVALUATE shape (lane 42 R3): WHEN 1 / WHEN 2
+    loop over J reading the free WS item I, WHEN OTHER loops over I
+    itself. [n] ADDs per loop body (probe A: 80 at -O 1, 500 at
+    default). *)
+let c42_b1 n =
+  let body = n_adds n "           ADD I TO N\n" in
+  prog ~id:"C42-B1"
+    (flag_prelude
+   ^ {|MAIN-LOGIC.
+       EVALUATE FLAG
+           WHEN 1
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+|}
+   ^ body
+   ^ {|       END-PERFORM
+           WHEN 2
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+|}
+   ^ body
+   ^ {|       END-PERFORM
+           WHEN OTHER
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+|}
+   ^ body
+   ^ {|       END-PERFORM
+       END-EVALUATE.
+       GOBACK RETURNING N.
+|})
+
+(** Two loops with textually identical bodies reading different WS
+    versions (lane 42 R3): both bind J and read free I, but the WHEN
+    1 branch bumps I to 100+7 before its loop, so the two loop
+    subterms are alpha-equal with the same EVALUATE-join rest while
+    reading I at different values — the shared continuation must
+    carry I as a parameter. [n] ADDs per body (80 at -O 1, 500 above
+    the default floor). Sequential loops cannot share (different
+    rests), so both sit under one EVALUATE. *)
+let c42_two_versions n =
+  let body = n_adds n "           ADD I TO N\n" in
+  prog ~id:"C42-TWOVERSIONS"
+    (flag_prelude
+   ^ {|MAIN-LOGIC.
+       EVALUATE FLAG
+           WHEN 1
+       ADD 100 TO I
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+|}
+   ^ body
+   ^ {|       END-PERFORM
+           WHEN 2
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+|}
+   ^ body
+   ^ {|       END-PERFORM
+           WHEN OTHER
+           ADD 5 TO N
+       END-EVALUATE.
+       GOBACK RETURNING N.
+|})
+
+(** Same rest after a loop in a paragraph PERFORMed twice (lane 42
+    R3): COUNT-UP holds one EVALUATE statement with three loop
+    branches (the B1 shape) and is PERFORMed twice sequentially.
+    Each inlined copy keeps the B1 within-copy sharing (the two
+    J loops are non-nested alternatives under the same join), so
+    the sweep fires in both copies while the paragraph threading
+    is exercised twice. (A single EVALUATE statement is never
+    chunk-split, so the branches survive as one shareable unit;
+    sequential copies would nest and not share, and a paragraph
+    PERFORMed inside an EVALUATE branch returns unit on both
+    compilers — pre-existing, out of scope.) [n] ADDs per loop
+    body (80 at -O 1, 500 above the default floor). *)
+let c42_para_tail n =
+  let body = n_adds n "           ADD I TO N\n" in
+  prog ~id:"C42-PARATAIL"
+    (flag_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM COUNT-UP.
+       PERFORM COUNT-UP.
+       GOBACK RETURNING N.
+COUNT-UP.
+       EVALUATE FLAG
+           WHEN 1
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+|}
+   ^ body
+   ^ {|       END-PERFORM
+           WHEN 2
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+|}
+   ^ body
+   ^ {|       END-PERFORM
+           WHEN OTHER
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+|}
+   ^ body
+   ^ {|       END-PERFORM
+       END-EVALUATE.
+|})
+
+(** Probe-B failing-builtin shape (lane 42 R3): two J loops whose
+    bodies end in [COMPUTE Q = N / Z]; WHEN OTHER runs no loop.
+    [n] ADDs per body (80 at -O 1, 500 above the default floor). *)
+let c42_divz n =
+  let body = n_adds n "           ADD I TO N\n" in
+  prog ~id:"C42-DIVZ"
+    (flagz_prelude
+   ^ {|MAIN-LOGIC.
+       EVALUATE FLAG
+           WHEN 1
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+|}
+   ^ body
+   ^ {|           COMPUTE Q = N / Z
+       END-PERFORM
+           WHEN 2
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+|}
+   ^ body
+   ^ {|           COMPUTE Q = N / Z
+       END-PERFORM
+           WHEN OTHER
+           ADD 5 TO N
+       END-EVALUATE.
+       ADD Q TO N.
+       GOBACK RETURNING N.
+|})
+
+let contains_sub s ~sub =
+  let ls = String.length s and lsub = String.length sub in
+  if lsub = 0 then true
+  else (
+    let rec go i =
+      if i + lsub > ls then false
+      else if String.sub s i lsub = sub then true
+      else go (i + 1)
+    in
+    go 0)
+
+(** Firing value cell (lane 42 R3, review N1): the sweep must fire
+    (>= 1 [cont-stats sweep occ=] line via the default-off stats
+    hook in the child compile) AND HEAD/L41 outcomes must be
+    identical with the pinned HEAD first line. [cases] lists
+    (level, datum, pinned-head) so one shape covers its levels and
+    every datum. *)
+let check_firing_equal name ~source ~cases _ =
+  require_pluc ();
+  let head_exe = require_head () in
+  List.iter
+    (fun (level, lname, datum, head) ->
+      let tag = name ^ "-" ^ lname in
+      let path = Filename.temp_file ("cbl42_" ^ name) ".cabol" in
+      Fun.protect
+        ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+        (fun () ->
+          let oc = open_out_bin path in
+          Fun.protect
+            ~finally:(fun () -> close_out_noerr oc)
+            (fun () -> output_string oc source);
+          let rc, out, uplc =
+            compile_path ~env_prefix:"CABOL_DEBUG_CONT_STATS=1 " head_exe
+              path level
+          in
+          assert_equal ~msg:(tag ^ ": HEAD must compile") 0 rc;
+          assert_bool
+            (tag ^ ": sweep must fire (>= 1 share); log: " ^ first_line out)
+            (contains_sub out ~sub:"cont-stats sweep occ=");
+          let hline =
+            match uplc with
+            | Some u ->
+                let _, eout = eval_uplc u datum in
+                `Eval (first_line eout)
+            | None -> `Refuse (replace_all (first_line out) ~sub:path ~rep:"SRC")
+          in
+          let show = function
+            | `Eval line -> "eval:" ^ line
+            | `Refuse line -> "refuse:" ^ line
+          in
+          (match hline with
+          | `Eval line ->
+              assert_bool
+                (Printf.sprintf "%s: HEAD value %S lacks prefix %S" tag line head)
+                (starts_with line ~prefix:head)
+          | `Refuse line ->
+              assert_failure
+                (Printf.sprintf "%s: HEAD refused (%s), want value %S" tag line
+                   head));
+          (match l41_exe with
+          | None -> skip_if true (tag ^ ": L41 not provided")
+          | Some exe ->
+              let b = run_exe exe ~label:(name ^ "-bL") source level datum in
+              let show_b = function
+                | `Eval line -> "eval:" ^ line
+                | `Refuse line -> "refuse:" ^ line
+              in
+              assert_equal
+                ~msg:(Printf.sprintf "%s: HEAD %S <> L41 %S" tag (show hline)
+                        (show_b b))
+                (show hline) (show_b b))))
+    cases
+
 (** Mechanism cell: the sweep shares a repeated continuation on the
     giant-tail multi-exit probe (compile-only, default level,
     default-off stats flag in the child process only). *)
@@ -443,6 +708,73 @@ let suite =
          "c42_fat_tail" >:: check_equal "c42_fat_tail" ~source:c42_fat_tail
            ~datum:d0 ~head:int38;
          "c42_sweep_fires" >:: check_sweep_fires;
+         "c42_b1_o1"
+         >:: check_firing_equal "c42_b1_o1" ~source:(c42_b1 80)
+              ~cases:
+                [
+                  (`O1, "o1-f1", dflag 1, int1680);
+                  (`O1, "o1-f2", dflag 2, int1680);
+                  (`O1, "o1-f3", dflag 3, int480);
+                ];
+         "c42_b1_dflt"
+         >:: check_firing_equal "c42_b1_dflt" ~source:(c42_b1 500)
+              ~cases:
+                [
+                  (`Default, "dflt-f1", dflag 1, int10500);
+                  (`Default, "dflt-f2", dflag 2, int10500);
+                  (`Default, "dflt-f3", dflag 3, int3000);
+                ];
+         "c42_two_versions_o1"
+         >:: check_firing_equal "c42_two_versions_o1"
+              ~source:(c42_two_versions 80)
+              ~cases:
+                [
+                  (`O1, "o1-f1", dflag 1, int25680);
+                  (`O1, "o1-f2", dflag 2, int1680);
+                  (`O1, "o1-f3", dflag 3, int5);
+                ];
+         "c42_two_versions_dflt"
+         >:: check_firing_equal "c42_two_versions_dflt"
+              ~source:(c42_two_versions 500)
+              ~cases:
+                [
+                  (`Default, "dflt-f1", dflag 1, int160500);
+                  (`Default, "dflt-f2", dflag 2, int10500);
+                  (`Default, "dflt-f3", dflag 3, int5);
+                ];
+         "c42_para_tail_o1"
+         >:: check_firing_equal "c42_para_tail_o1" ~source:(c42_para_tail 80)
+              ~cases:
+                [
+                  (`O1, "o1-f1", dflag 1, int3360);
+                  (`O1, "o1-f2", dflag 2, int3360);
+                  (`O1, "o1-f3", dflag 3, int960);
+                ];
+         "c42_para_tail_dflt"
+         >:: check_firing_equal "c42_para_tail_dflt"
+              ~source:(c42_para_tail 500)
+              ~cases:
+                [
+                  (`Default, "dflt-f1", dflag 1, int21000);
+                  (`Default, "dflt-f2", dflag 2, int21000);
+                  (`Default, "dflt-f3", dflag 3, int6000);
+                ];
+         "c42_divz_o1"
+         >:: check_firing_equal "c42_divz_o1" ~source:(c42_divz 80)
+              ~cases:
+                [
+                  (`O1, "o1-f1z0", dz 1 0, divzero);
+                  (`O1, "o1-f1z2", dz 1 2, int2520);
+                  (`O1, "o1-f3z0", dz 3 0, int5);
+                ];
+         "c42_divz_dflt"
+         >:: check_firing_equal "c42_divz_dflt" ~source:(c42_divz 500)
+              ~cases:
+                [
+                  (`Default, "dflt-f1z0", dz 1 0, divzero);
+                  (`Default, "dflt-f1z2", dz 1 2, int15750);
+                  (`Default, "dflt-f3z0", dz 3 0, int5);
+                ];
        ]
 
 let () = run_test_tt_main suite
