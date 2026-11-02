@@ -2169,9 +2169,9 @@ let nulltest_to_list_case term = map_with_env [] try_nulltest_to_list term
     one let ([Apply] + [Lambda], 8 bits), parameter lambdas (4 bits
     each) and, per call, the head variable (12 bits) plus one [Apply]
     and one argument per parameter (16 bits each). A candidate is taken
-    only when that saving clears a 48-bit margin (about 6 bytes: the
-    flat model tracks the measured sizes within ~1 %, and the margin
-    absorbs constant/case-shape approximation error). Candidates are
+    only when that saving is positive (the 48-bit margin from the
+    round-2 model was removed in R4: the fee rule now carries the
+    conservatism). Candidates are
     chosen greedily, largest saving first, and counts are recomputed
     from scratch after each choice, so overlapping candidates resolve
     without double-counting (same-key occurrences can never nest: a
@@ -5842,6 +5842,8 @@ let optimize_o3_term ~factor term =
     after_fb
     |> timed ~round:0 "factor" (gate "factor" factor_repeated_subtrees) (* Size-driven code factoring last: *)
     |> note_uplc_pass "o3-factor" (* O0/O1/O2 never reach it *)
+    |> timed ~round:0 "postshare" (gate "postshare" (Share_post_factor.share_post_factor ~is_z:is_z_combinator))
+    |> note_uplc_pass "o3-postshare" (* Post-factor UPLC sharing, lane 43; O0/O1/O2 never reach it *)
   else after_fb
 
 (** O3 with the factoring pass disabled (paired factoring control). *)

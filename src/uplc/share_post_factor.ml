@@ -1,4 +1,955 @@
-(** Post-factor UPLC sharing (lane 43, option D): stub. The real pass
-    lands next; this identity keeps the module split verifiable. *)
+(** Post-factor UPLC sharing (lane 43, option D).
 
-let share_post_factor term = term
+    Runs last in the O3 pipeline, after
+    {!Optimize.factor_repeated_subtrees}. It shares the repeated UPLC
+    subterms the factoring CEK guard strands: loop-exit continuation
+    subterms whose occurrence multiplicity the factoring flow analysis
+    cannot bound ([None]), plus saving-positive fee-refused groups whose
+    parameter spine shrinks under scope agreement.
+
+    The cost model is literally shared: bit widths, fee prices and step
+    costs come from {!Factor_model}. What differs from the factoring
+    pass is only the multiplicity bound (ancestor-bounded, below) and
+    the rewrite scope (at the occurrences' common ancestor, not the
+    prelude top).
+
+    Soundness argument. Sharing introduces exactly one new definition
+    [f = (lam p1 ... (lam pn body))] as a *value* (a lambda; a closed
+    body additionally takes a dummy unit parameter, exactly like the
+    factoring pass) bound at the occurrences' common ancestor [A], plus
+    one call per occurrence site with the occurrence's own free
+    variables (variables are values: cannot fail or diverge). Hence:
+    the shared body evaluates exactly where and as often as the copy
+    it replaces ran — same value, same failure, same effect order
+    (error/trace/failing builtins fire exactly when and as often as
+    before); laziness is preserved because [Delay]- and
+    [Lambda]-headed subterms are never candidates and the call always
+    lands at the strict-headed occurrence site; hygiene holds because
+    [f] and the parameters are globally fresh and scope agreement is
+    verified by complete-name resolution (same-text/different-unique
+    binders never conflate; shadowing between [A] and any occurrence
+    refuses the group). Only [Lambda]/[Apply] nodes are introduced.
+
+    Multiplicity bound (the only new analysis). For a group whose
+    factoring summed multiplicity is [Some], that total is reused. For
+    a [None] group, every occurrence must lie under one common strict
+    ancestor [A] ([Case]/[Apply]/[Force]: each evaluates its strict
+    children at most once per own evaluation, and at most one case
+    branch runs). [A]'s own evaluations are bounded structurally from
+    the root: lets, branches, scrutinees, strict arguments and forces
+    cost one per enclosing evaluation; a lambda entered anywhere but a
+    beta-redex head or the program root is an escaping value of unknown
+    application count and refuses; entering a [Delay] body refuses (its
+    forcing is unknown); an argument-position lambda whose enclosing
+    call head is the Z fixpoint combinator (the sanctioned loop form,
+    supplied as [~is_z]) counts the policy 33 contacts per level,
+    nested levels multiplying — the same N = 32 policy number as the
+    factoring guard. The group total is count × mult(A) (coarse but
+    sound: every occurrence evaluates at most as often as [A]
+    evaluates). Anything else refuses.
+
+    Decision. A share is taken only when the model saving clears a
+    128-bit noise margin (the flat model tracks measured sizes within
+    ~1 %; this margin is unrelated to the factoring pass's removed
+    48-bit margin) AND the fee rule holds: bytes*44 covers added
+    steps (definition binding 3 per [A] evaluation plus 3k per call
+    times the bounded total) at 6.9236 lovelace/step. Greedy
+    largest-saving-first with recomputation after each take, like the
+    factoring pass.
+
+    Source maps: the call keeps the occurrence's outermost location on
+    its head and each argument keeps its occurrence-site span; the
+    shared body keeps the first occurrence's spans. No new node kinds,
+    so the map stays valid V3. *)
+
+open Uplc_ast
+
+(** Structural view: [TLocated] is transparent everywhere below. *)
+let rec view = function TLocated (_, t) -> view t | t -> t
+
+(** Split one outer location wrapper, if present. *)
+let strip_outer_loc = function TLocated (loc, t) -> (Some loc, t) | t -> (None, t)
+
+(** Re-wrap a bare term in an outer location, if there was one. *)
+let with_outer_loc outer bare =
+  match outer with None -> bare | Some loc -> TLocated (loc, bare)
+
+(** Complete-name set (structural comparison: de Bruijn by index, names
+    by text then unique — the same order as the factoring key). *)
+module NSet = Set.Make (struct
+  type t = name
+
+  let compare = Stdlib.compare
+end)
+
+(** Trivial leaves never pay back a shared definition. *)
+let is_trivial term =
+  match view term with Var _ | Constant _ | Builtin _ | Error -> true | _ -> false
+
+(** Lazy-headed subterms are never candidates: abstracting a [Delay] or
+    [Lambda] occurrence would move evaluation from lazy to strict. *)
+let is_lazy_head term =
+  match view term with Delay _ | Lambda _ -> true | _ -> false
+
+(** Grouping key: alpha-insensitive shape with free-variable slots.
+    Mirrors the factoring pass's parameterized key ([Optimize] keeps
+    the original): bound variables canonicalize per root (one counter
+    per call, so sibling scopes never collide); free de Bruijn indices
+    stay literal (position-dependent: refused as parameters later);
+    prelude names stay literal (visible at the shared definition site);
+    every other free name becomes a first-appearance slot. Two roots
+    share a key exactly when they have the same shape over the same
+    free-variable structure. [TLocated] wrappers are absent from keys.
+    Slot assignment order (function before argument, scrutinee before
+    branches) matches the occurrence-slot reader below, so calls pass
+    arguments positionally. *)
+type skey =
+  | SKBound of int
+  | SKPrelude of name
+  | SKSlot of int
+  | SKFreeDb of int
+  | SKConst of constant
+  | SKBuiltin of default_fun
+  | SKError
+  | SKLambda of int * skey
+  | SKApply of skey * skey
+  | SKDelay of skey
+  | SKForce of skey
+  | SKCase of skey * skey list
+
+let rec compare_skey a b =
+  match (a, b) with
+  | SKBound x, SKBound y -> Int.compare x y
+  | SKBound _, _ -> -1 | _, SKBound _ -> 1
+  | SKPrelude x, SKPrelude y -> Stdlib.compare x y
+  | SKPrelude _, _ -> -1 | _, SKPrelude _ -> 1
+  | SKSlot x, SKSlot y -> Int.compare x y
+  | SKSlot _, _ -> -1 | _, SKSlot _ -> 1
+  | SKFreeDb x, SKFreeDb y -> Int.compare x y
+  | SKFreeDb _, _ -> -1 | _, SKFreeDb _ -> 1
+  | SKConst x, SKConst y -> Stdlib.compare x y
+  | SKConst _, _ -> -1 | _, SKConst _ -> 1
+  | SKBuiltin x, SKBuiltin y -> Stdlib.compare x y
+  | SKBuiltin _, _ -> -1 | _, SKBuiltin _ -> 1
+  | SKError, SKError -> 0
+  | SKError, _ -> -1 | _, SKError -> 1
+  | SKLambda (i1, b1), SKLambda (i2, b2) ->
+      let c = Int.compare i1 i2 in
+      if c <> 0 then c else compare_skey b1 b2
+  | SKLambda _, _ -> -1 | _, SKLambda _ -> 1
+  | SKApply (f1, x1), SKApply (f2, x2) ->
+      let c = compare_skey f1 f2 in
+      if c <> 0 then c else compare_skey x1 x2
+  | SKApply _, _ -> -1 | _, SKApply _ -> 1
+  | SKDelay t1, SKDelay t2 -> compare_skey t1 t2
+  | SKDelay _, _ -> -1 | _, SKDelay _ -> 1
+  | SKForce t1, SKForce t2 -> compare_skey t1 t2
+  | SKForce _, _ -> -1 | _, SKForce _ -> 1
+  | SKCase (c1, bs1), SKCase (c2, bs2) ->
+      let c = compare_skey c1 c2 in
+      if c <> 0 then c
+      else
+        let rec lists a b =
+          match (a, b) with
+          | [], [] -> 0 | [], _ -> -1 | _, [] -> 1
+          | x1 :: r1, x2 :: r2 ->
+              let d = compare_skey x1 x2 in
+              if d <> 0 then d else lists r1 r2
+        in
+        lists bs1 bs2
+
+module GroupMap = Map.Make (struct
+  type t = skey
+
+  let compare = compare_skey
+end)
+
+(** Shape key plus free-variable slots of a candidate root (see [skey]
+    for the atom mapping). *)
+let shape_of prelude term =
+  let counter = ref 0 in
+  let slots = ref [] in
+  let slot_of name =
+    let rec index i = function
+      | [] -> None
+      | slot :: _ when slot = name -> Some i
+      | _ :: rest -> index (i + 1) rest
+    in
+    match index 0 !slots with
+    | Some i -> i
+    | None ->
+        slots := !slots @ [ name ];
+        List.length !slots - 1
+  in
+  let rec go bound_env = function
+    | TLocated (_, t) -> go bound_env t
+    | Var (Name _ as name) -> (
+        match List.assoc_opt name bound_env with
+        | Some canonical -> SKBound canonical
+        | None ->
+            if NSet.mem name prelude then SKPrelude name else SKSlot (slot_of name))
+    | Var (DeBruijn i) -> SKFreeDb i
+    | Lambda ((Name _ as name), body) ->
+        let canonical = !counter in
+        incr counter;
+        SKLambda (canonical, go ((name, canonical) :: bound_env) body)
+    | Lambda (DeBruijn i, body) -> SKLambda (i, go bound_env body)
+    | Apply (f, x) ->
+        let f' = go bound_env f in
+        let x' = go bound_env x in
+        SKApply (f', x')
+    | Delay t -> SKDelay (go bound_env t)
+    | Force t -> SKForce (go bound_env t)
+    | Case (scrutinee, branches) ->
+        let scrutinee' = go bound_env scrutinee in
+        let branches' = List.map (go bound_env) branches in
+        SKCase (scrutinee', branches')
+    | Constant c -> SKConst c
+    | Builtin b -> SKBuiltin b
+    | Error -> SKError
+  in
+  let key = go [] term in
+  (key, !slots)
+
+(** Child steps from the core root (function child, argument, lambda
+    body, scrutinee, nth branch, force body). Location wrappers carry
+    no step. Delay bodies carry no step either: any path that would
+    descend into one refuses later, so no group is located through a
+    delay. *)
+type step = F | X | B | S | R of int | Bang
+
+(** One repeated group: first occurrence, syntactic count, and every
+    occurrence as a root-first step path plus its term (physical
+    references, never copied). *)
+type group = { first : term; count : int; occs : (step list * term) list }
+
+(** All names occurring anywhere in a term (binders and variables,
+    free or bound). Fresh shared names avoid every one. *)
+let all_names term =
+  let found = ref NSet.empty in
+  let rec walk = function
+    | TLocated (_, t) -> walk t
+    | Lambda (name, body) ->
+        found := NSet.add name !found;
+        walk body
+    | Apply (f, x) ->
+        walk f;
+        walk x
+    | Delay t -> walk t
+    | Force t -> walk t
+    | Case (scrutinee, branches) ->
+        walk scrutinee;
+        List.iter walk branches
+    | Var (Name _ as name) -> found := NSet.add name !found
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  in
+  walk term;
+  !found
+
+(** Free complete names of one occurrence plus whether it mentions a
+    free de Bruijn index (position-dependent: never a parameter). *)
+let free_of term =
+  let free = ref NSet.empty in
+  let has_db = ref false in
+  let rec go bound = function
+    | TLocated (_, t) -> go bound t
+    | Var (Name _ as name) -> if not (List.mem name bound) then free := NSet.add name !free
+    | Var (DeBruijn _) -> has_db := true
+    | Lambda (name, body) -> go (name :: bound) body
+    | Apply (f, x) ->
+        go bound f;
+        go bound x
+    | Delay t -> go bound t
+    | Force t -> go bound t
+    | Case (scrutinee, branches) ->
+        go bound scrutinee;
+        List.iter (go bound) branches
+    | Constant _ | Builtin _ | Error -> ()
+  in
+  go [] term;
+  (!free, !has_db)
+
+(** Binders occurring anywhere in a term (complete names). *)
+let binders_of term =
+  let found = ref NSet.empty in
+  let rec walk = function
+    | TLocated (_, t) -> walk t
+    | Lambda (name, body) ->
+        found := NSet.add name !found;
+        walk body
+    | Apply (f, x) ->
+        walk f;
+        walk x
+    | Delay t -> walk t
+    | Force t -> walk t
+    | Case (scrutinee, branches) ->
+        walk scrutinee;
+        List.iter walk branches
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+  in
+  walk term;
+  !found
+
+(** A forced-builtin prelude definition: [(force (builtin b))],
+    possibly doubly forced, looking through locations. Mirrors the
+    factoring pass's shape (the prelude sits outermost by the time
+    this pass runs). *)
+let is_prelude_defn term =
+  match strip_outer_loc term with
+  | _, Force (Builtin _) -> true
+  | _, Force t -> (match view t with Force (Builtin _) -> true | _ -> false)
+  | _ -> false
+
+(** Peel the outermost forced-builtin prelude lets, outermost first.
+    The shared definitions go just inside them, where the prelude
+    names stay in scope. *)
+let split_prelude term =
+  let rec go acc term =
+    match strip_outer_loc term with
+    | _, Apply (Lambda (name, body), defn) when is_prelude_defn defn -> go ((name, defn) :: acc) body
+    | _ -> (List.rev acc, term)
+  in
+  go [] term
+
+(** True when the core mentions any de Bruijn name. The shared
+    definition shifts free de Bruijn indices at insertion, so the
+    whole pass refuses then (the compile path never produces them:
+    named terms only). *)
+let rec core_has_debruijn = function
+  | TLocated (_, t) -> core_has_debruijn t
+  | Var (DeBruijn _) -> true
+  | Lambda (DeBruijn _, _) -> true
+  | Lambda (_, body) -> core_has_debruijn body
+  | Apply (f, x) -> core_has_debruijn f || core_has_debruijn x
+  | Delay t | Force t -> core_has_debruijn t
+  | Case (scrutinee, branches) -> core_has_debruijn scrutinee || List.exists core_has_debruijn branches
+  | Var _ | Constant _ | Builtin _ | Error -> false
+
+(** Locate every repeated candidate: one walk computing one grouping
+    key per candidate subterm (non-trivial, strict-headed, at least
+    64 bits). Paths are root-first step lists. *)
+let locate_groups prelude core =
+  let table = ref GroupMap.empty in
+  let record key term path =
+    let entry =
+      match GroupMap.find_opt key !table with
+      | None -> { first = term; count = 1; occs = [ (path, term) ] }
+      | Some g -> { g with count = g.count + 1; occs = (path, term) :: g.occs }
+    in
+    table := GroupMap.add key entry !table
+  in
+  let rec walk rev_path term =
+    (if
+       (not (is_trivial term))
+       && (not (is_lazy_head term))
+       && Factor_model.factor_flat_bits term >= Factor_model.min_factor_bits
+     then
+       let key, _ = shape_of prelude term in
+       record key term (List.rev rev_path));
+    match view term with
+    | TLocated (_, inner) -> walk rev_path inner
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+    | Lambda (_, body) -> walk (B :: rev_path) body
+    | Apply (f, x) ->
+        walk (F :: rev_path) f;
+        walk (X :: rev_path) x
+    | Delay t -> walk (B :: rev_path) t
+    | Force t -> walk (Bang :: rev_path) t
+    | Case (s, bs) ->
+        walk (S :: rev_path) s;
+        List.iteri (fun i b -> walk (R i :: rev_path) b) bs
+  in
+  walk [] core;
+  !table
+
+(** Follow root-first steps from a term (location-transparent). Raises
+    [Not_found] on a corrupt path. *)
+let rec descend term steps =
+  match steps with
+  | [] -> term
+  | s :: rest -> (
+      match view term with
+      | Apply (f, x) -> (
+          match s with F -> descend f rest | X -> descend x rest | _ -> raise Not_found)
+      | Lambda (_, b) -> (match s with B -> descend b rest | _ -> raise Not_found)
+      | Delay t -> (match s with B -> descend t rest | _ -> raise Not_found)
+      | Force t -> (match s with Bang -> descend t rest | _ -> raise Not_found)
+      | Case (sc, bs) -> (
+          match s with
+          | S -> descend sc rest
+          | R i -> (
+              match List.nth_opt bs i with Some b -> descend b rest | None -> raise Not_found)
+          | _ -> raise Not_found)
+      | TLocated _ -> raise Not_found (* unreachable: [view] strips *)
+      | Var _ | Constant _ | Builtin _ | Error -> raise Not_found)
+
+(** Longest common prefix of the occurrence paths: the steps from the
+    core root to the nearest common ancestor. *)
+let common_prefix paths =
+  let rec two a b =
+    match (a, b) with s1 :: r1, s2 :: r2 when s1 = s2 -> s1 :: two r1 r2 | _ -> []
+  in
+  match paths with [] -> [] | p :: rest -> List.fold_left two p rest
+
+(** Binders collected along root-first steps (complete names). *)
+let rec binders_along term steps acc =
+  match steps with
+  | [] -> acc
+  | s :: rest -> (
+      match view term with
+      | Lambda (n, b) when s = B -> binders_along b rest (n :: acc)
+      | Apply (f, x) -> (
+          match s with F -> binders_along f rest acc | X -> binders_along x rest acc | _ -> raise Not_found)
+      | Delay t when s = B -> binders_along t rest acc
+      | Force t when s = Bang -> binders_along t rest acc
+      | Case (sc, bs) -> (
+          match s with
+          | S -> binders_along sc rest acc
+          | R i -> (
+              match List.nth_opt bs i with Some b -> binders_along b rest acc | None -> raise Not_found)
+          | _ -> raise Not_found)
+      | _ -> raise Not_found)
+
+(** Default-off progress notes under the same flag as the factoring
+    census ([CABOL_DEBUG_UPLC_SHARE_STATS=1]): one line per take (and,
+    in round 0 only, one line per refused group). *)
+let stats_enabled () = Sys.getenv_opt "CABOL_DEBUG_UPLC_SHARE_STATS" = Some "1"
+
+(** Last bound failure, for the default-off progress notes: how many
+    steps were walked and what stopped the walk. Debug-only. *)
+let bound_trace = ref ("", "")
+
+(** Bound of one ancestor's evaluations per script run, walked
+    structurally from the core root. The walk tracks [pure]: no
+    strict-argument ([X]) or loop-unfolding ([Z]) step has been
+    crossed, so the current node's value is constructed at most once
+    per enclosing evaluation. Lets, branches, scrutinees and forces
+    cost one per enclosing evaluation and preserve [pure]; [X] and
+    [Z] clear it. Entering a lambda body ([B]) is allowed when the
+    lambda is applied at most once per enclosing evaluation: the
+    program entry ([None] previous), a beta-redex body ([F]
+    previous), a case-branch body ([R] previous, including the nested
+    branch-lambda spine via [br]: each branch lambda is applied to its
+    constructor fields exactly once per dispatch), or [pure] (a
+    straight-line nesting of lambdas applied by the enclosing chain
+    at most once per enclosing evaluation). A lambda in strict
+    argument position ([X] into [Lambda]) refuses: the closure value
+    is built once per enclosing evaluation but its body runs per
+    downstream application, which the path cannot bound (forwarded
+    closures — the lane-41 loop-exit pile). Entering a delay body
+    refuses (its forcing is unknown) except single-forced branch
+    thunks: immediately under a [Force], or an argument of a
+    builtin-headed spine (direct or via a prelude forced-builtin
+    alias) directly under a [Force] — builtins receive thunk values
+    without running them, so the selected branch runs at most once
+    per enclosing evaluation (any other builtin behaviour on a thunk
+    errors or ignores it, both covered); the single-entry permission
+    is consumed immediately, so nested delays need their own proof. An
+    argument-position lambda whose enclosing call head is the Z
+    fixpoint combinator (the sanctioned loop form) counts the policy
+    33 contacts per level, nested levels multiplying. Anything else
+    ([None]) refuses: the bound must be an upper bound. *)
+
+let bound_head = function
+  | TLocated _ -> "loc"
+  | Var _ -> "var"
+  | Constant _ -> "const"
+  | Builtin _ -> "builtin"
+  | Error -> "error"
+  | Lambda _ -> "lam"
+  | Apply _ -> "app"
+  | Delay _ -> "delay"
+  | Force _ -> "force"
+  | Case _ -> "case"
+
+let step_name = function F -> "F" | X -> "X" | B -> "B" | S -> "S" | R i -> Printf.sprintf "R%d" i | Bang -> "!"
+
+let bound_mult ~is_z prelude_set core steps =
+  let cap = 1_000_000_000_000 in
+  let mul a b = if a = 0 || b = 0 then Some 0 else if a > cap / b then None else Some (a * b) in
+  let fail walked s node why =
+    if stats_enabled () then bound_trace := (string_of_int walked, why ^ " at " ^ step_name s ^ " into " ^ bound_head (view node));
+    None
+  in
+  (* [pure] means no strict-argument or loop-unfolding step has been
+     crossed on the path, so the current node's value is constructed
+     at most once per enclosing evaluation and a lambda met here is
+     applied by the enclosing straight-line chain (once per run at
+     the program entry, once per enclosing evaluation in a beta
+     redex). An argument position hands the
+     value to an unknown callee: the flag clears and stays cleared
+     (a beta-redex body is allowed instead by the previous-step rule:
+     the redex body runs once per enclosing evaluation whatever the
+     context). Entering a delay body refuses (forcing unknown). *)
+  let rec go mult pure sfhead sfok br prev node steps walked =
+    match steps with
+    | [] -> Some (mult, node)
+    | s :: rest -> (
+        match view node with
+        | Apply (f, x) -> (
+            match s with
+            | F -> go mult pure sfhead false false (Some s) f rest (walked + 1)
+            | X -> (
+                match view x with
+                | Lambda _ when is_z f -> (
+                    match mul mult Factor_model.factor_loop_contacts with
+                    | None -> fail walked s node "cap"
+                    | Some m -> go m false false false false (Some s) x rest (walked + 1))
+                | Lambda _ -> fail walked s node "escape-lam"
+                | Delay _ ->
+                    if sfhead then go mult pure false true false (Some s) x rest (walked + 1)
+                    else fail walked s node "delay-arg"
+                | _ -> go mult false false false false (Some s) x rest (walked + 1))
+            | _ -> fail walked s node "bad-app-step")
+        | Lambda (_, b) -> (
+            match s with
+            | B ->
+                let enter =
+                  match prev with
+                  | None | Some F | Some (R _) -> true
+                  | Some B -> pure || br
+                  | Some _ -> pure
+                in
+                if enter then go mult pure false false br (Some s) b rest (walked + 1)
+                else (
+                  (match node with
+                  | Lambda (n, _) ->
+                      if stats_enabled () then
+                        Printf.eprintf "postshare nested-lam binder=%s\n%!" (Uplc_ast.string_of_name n)
+                  | _ -> ());
+                  fail walked s node "escape-body")
+            | _ -> fail walked s node "bad-lam-step")
+        | Case (sc, bs) -> (
+            match s with
+            | S -> go mult pure false false false (Some s) sc rest (walked + 1)
+            | R i -> (
+                match List.nth_opt bs i with
+                | Some b ->
+                  let br' =
+                    match view b with
+                    | Lambda _ -> true
+                    | _ -> false
+                  in
+                  go mult pure false false br' (Some s) b rest (walked + 1)
+                | None -> fail walked s node "bad-branch")
+            | _ -> fail walked s node "bad-case-step")
+        | Force t -> (
+            match s with
+            | Bang ->
+                let head_ok =
+                  let rec spine n =
+                    match view n with
+                    | Apply (g, _) -> spine g
+                    | Builtin _ -> true
+                    | Var n -> NSet.mem n prelude_set
+                    | _ -> false
+                  in
+                  spine t
+                in
+                go mult pure head_ok false false (Some s) t rest (walked + 1)
+            | _ -> fail walked s node "bad-force-step")
+        | Delay t -> (
+            match s with
+            | B -> (
+                match prev with
+                | Some Bang -> go mult pure false false false (Some s) t rest (walked + 1)
+                | _ ->
+                    if sfok then go mult pure false false false (Some s) t rest (walked + 1)
+                    else fail walked s node "in-delay")
+            | _ -> fail walked s node "bad-delay-step")
+        | TLocated _ -> fail walked s node "loc" (* unreachable: [view] strips *)
+        | Var _ | Constant _ | Builtin _ | Error -> fail walked s node "leaf")
+  in
+  go 1 true false false false None core steps 0
+
+(** Decision for one group: share mode and bounded total, or refusal.
+    Mode [A0] shares scope-agreed occurrences (identical free-name
+    resolution) with a dummy unit parameter; mode [P] passes the
+    differing free variables as parameters, factoring-style. *)
+type take_info = { mode_a : bool; saving : int; total : int; ancestor : step list; mult : int }
+
+type decision = Take of take_info | Refuse of string
+
+(** Saving-noise margin in bits. The flat model tracks measured sizes
+    within ~1 %; a take must clear this margin so model noise cannot
+    flip a shrink into growth. (Unrelated to the factoring pass's
+    removed 48-bit margin: that gate is gone from the code.) *)
+let saving_noise_margin_bits = 128
+
+let rec decide_group ~is_z prelude prelude_set core _key g =
+  if g.count < 2 then Refuse "single"
+  else
+    let frees = List.map (fun (_, t) -> free_of t) g.occs in
+    if List.exists snd frees then Refuse "free-debruijn-index"
+    else
+      let sets = List.map fst frees in
+      let first_set = List.hd sets in
+      if not (List.for_all (NSet.equal first_set) sets) then
+        (* Different free-variable resolution per site: full params. *)
+        decide_param ~is_z prelude prelude_set core _key g first_set
+      else decide_agreed ~is_z prelude prelude_set core _key g first_set
+
+(** Common ancestor bound shared by both modes. *)
+and ancestor_bound ~is_z prelude_set core g =
+  let paths = List.map fst g.occs in
+  let anc = common_prefix paths in
+  match bound_mult ~is_z prelude_set core anc with
+  | None -> (None, anc)
+  | Some (m, node) -> (
+      match (anc, view node) with
+      | [], _ -> (Some (m, node), anc)
+      | _, (Case _ | Apply _ | Force _) -> (Some (m, node), anc)
+      | _ -> (None, anc))
+
+(** Scope-agreed mode: every occurrence resolves the same free names
+    to binders dominating the ancestor, with no shadowing below it. *)
+and decide_agreed ~is_z _prelude prelude_set core _key g free =
+  let paths = List.map fst g.occs in
+  let anc = common_prefix paths in
+  match ancestor_bound ~is_z prelude_set core g with
+  | None, _ -> Refuse "unbounded-ancestor"
+  | Some (m, _), _ ->
+      let above = binders_along core anc [] in
+      let in_scope name = List.mem name above || NSet.mem name prelude_set in
+      if not (NSet.for_all in_scope free) then Refuse "free-escapes-ancestor"
+      else
+        let shadowed =
+          List.exists
+            (fun path ->
+              let seg = List.filteri (fun i _ -> i >= List.length anc) path in
+              match
+                (try Some (binders_along (descend core anc) seg []) with Not_found -> None)
+              with
+              | None -> true
+              | Some binders -> NSet.exists (fun n -> List.mem n binders) free)
+            paths
+        in
+        if shadowed then Refuse "shadowed-below-ancestor"
+        else decide_fee g free [] m true anc
+
+(** Full-parameter mode: occurrences resolve free names differently;
+    the differing variables become parameters, factoring-style. *)
+and decide_param ~is_z prelude prelude_set core _key g _first_set =
+  let paths = List.map fst g.occs in
+  match ancestor_bound ~is_z prelude_set core g with
+  | None, _ -> Refuse "unbounded-ancestor"
+  | Some (m, _), anc ->
+      let _, slots = shape_of prelude g.first in
+      let params = slots in
+      let binders = binders_of g.first in
+      if List.exists (fun p -> NSet.mem p binders) params then Refuse "unhygienic-param"
+      else
+        let prelude_used = NSet.inter (NSet.of_list params) prelude_set in
+        (* Slots never contain prelude names by construction; defensive. *)
+        if not (NSet.is_empty prelude_used) then Refuse "prelude-param"
+        else
+          let shadowed_prelude =
+            let free, _ = free_of g.first in
+            let used_prelude = NSet.inter free prelude_set in
+            List.exists
+              (fun path ->
+                let binders = try binders_along core path [] with Not_found -> [] in
+                NSet.exists (fun n -> List.mem n binders) used_prelude)
+              paths
+          in
+          if shadowed_prelude then Refuse "shadowed-prelude" else decide_fee g (NSet.of_list params) params m false anc
+
+(** Saving and fee gates shared by both modes. *)
+and decide_fee g _free params mult mode_a anc =
+  let n = g.count in
+  let body_bits = Factor_model.factor_flat_bits g.first in
+  let k = max 1 (List.length params) in
+  let call_bits = 12 + (16 * k) in
+  let def_bits = 8 + (4 * k) + body_bits in
+  let saving = (n * body_bits) - def_bits - (n * call_bits) in
+  if saving < saving_noise_margin_bits then Refuse "saving-below-margin"
+  else
+    let fee_saved = (float_of_int saving /. 8.0) *. Factor_model.factor_lovelace_per_byte in
+    let total = n * mult in
+    let steps = Factor_model.factor_defn_binding_steps k + (Factor_model.factor_steps_per_call k * total) in
+    let fee_added = float_of_int steps *. Factor_model.factor_lovelace_per_cek_step in
+    if fee_saved >= fee_added then Take { mode_a; saving; total; ancestor = anc; mult } else Refuse "fee"
+
+(** Substitute globally-fresh variables for free names. The
+    replacements never occur in the term, so no capture is possible
+    and no avoidance is needed (contrast the general substitution,
+    which must relocate uses). *)
+let subst_fresh pairs term =
+  let rec go bound = function
+    | TLocated (loc, t) -> TLocated (loc, go bound t)
+    | Var (Name _ as name) as v -> (
+        match List.assoc_opt name pairs with Some r when not (List.mem name bound) -> r | _ -> v)
+    | Var _ as v -> v
+    | Lambda (name, body) -> Lambda (name, go (name :: bound) body)
+    | Apply (f, x) -> Apply (go bound f, go bound x)
+    | Delay t -> Delay (go bound t)
+    | Force t -> Force (go bound t)
+    | Case (s, bs) -> Case (go bound s, List.map (go bound) bs)
+    | Constant _ | Builtin _ | Error as c -> c
+  in
+  go [] term
+
+(** First free-occurrence span of each parameter inside one matched
+    occurrence, by complete name identity (a binder that is exactly
+    the parameter shadows it; same-text/different-unique binders do
+    not). Mirrors the factoring pass so argument spans keep their
+    source-map entries. *)
+let occurrence_var_locs params term =
+  let table = ref [] in
+  let rec go shadowed = function
+    | TLocated (loc, Var p) when List.mem p params && not (List.mem p shadowed) ->
+        if not (List.mem_assoc p !table) then table := (p, loc) :: !table
+    | TLocated (_, inner) -> go shadowed inner
+    | Var _ -> ()
+    | Lambda (name, body) -> go (name :: shadowed) body
+    | Apply (f, x) ->
+        go shadowed f;
+        go shadowed x
+    | Delay t -> go shadowed t
+    | Force t -> go shadowed t
+    | Case (scrutinee, branches) ->
+        go shadowed scrutinee;
+        List.iter (go shadowed) branches
+    | Constant _ | Builtin _ | Error -> ()
+  in
+  go [] term;
+  !table
+
+(** Fresh name with [stem] occurring nowhere in [used]. The global
+    counter is monotonic, so names made by different rounds or passes
+    never collide; the membership check covers program names. *)
+let fresh_avoiding used stem =
+  let rec go () =
+    let n = fresh_name stem in
+    if NSet.mem n used then go () else n
+  in
+  go ()
+
+(** One call of the shared definition at an occurrence site: the head
+    keeps the occurrence's outermost location; each argument keeps
+    its occurrence-site span (the dummy unit argument carries none).
+    Arguments are positional by slot: each occurrence supplies its OWN
+    variable for first's slot (same key means same slot count, but the
+    names may differ across occurrences — divergent free variables are
+    exactly what parameters are for). *)
+let call_at f mode_a slots_first prelude_set occurrence =
+  let outer_loc, _ = strip_outer_loc occurrence in
+  let args =
+    if mode_a then [ Constant Unit ]
+    else
+      let _, slots_occ = shape_of prelude_set occurrence in
+      assert (List.length slots_occ = List.length slots_first);
+      let var_locs = occurrence_var_locs slots_occ occurrence in
+      List.map
+        (fun p ->
+          match List.assoc_opt p var_locs with
+          | Some loc -> TLocated (loc, Var p)
+          | None -> Var p)
+        slots_occ
+  in
+  let applied = List.fold_left (fun acc arg -> Apply (acc, arg)) (Var f) args in
+  with_outer_loc outer_loc applied
+
+(** Replace every occurrence of [key] under [at] by a call of [f].
+    Same-key occurrences cannot nest (a proper subterm has a different
+    key), so every match is outermost. *)
+let replace_under prelude prelude_set key f mode_a slots_first at =
+  let key_of sub =
+    let k, _ = shape_of prelude sub in
+    k
+  in
+  let rec go term =
+    if compare_skey (key_of term) key = 0 then call_at f mode_a slots_first prelude_set term
+    else
+      match term with
+      | TLocated (loc, inner) ->
+          let inner' = go inner in
+          if inner' == inner then term else TLocated (loc, inner')
+      | Apply (fn, x) ->
+          let fn' = go fn and x' = go x in
+          if fn' == fn && x' == x then term else Apply (fn', x')
+      | Lambda (name, body) ->
+          let body' = go body in
+          if body' == body then term else Lambda (name, body')
+      | Delay t ->
+          let t' = go t in
+          if t' == t then term else Delay t'
+      | Force t ->
+          let t' = go t in
+          if t' == t then term else Force t'
+      | Case (scrutinee, branches) ->
+          let scrutinee' = go scrutinee in
+          let branches' = List.map go branches in
+          if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches then term
+          else Case (scrutinee', branches')
+      | Var _ | Constant _ | Builtin _ | Error -> term
+  in
+  go at
+
+(** Splice [replacement] for the subtree at root-first [steps]. *)
+let rec splice term steps replacement =
+  match steps with
+  | [] -> replacement
+  | s :: rest -> (
+      match view term with
+      | Apply (f, x) -> (
+          match s with
+          | F -> Apply (splice f rest replacement, x)
+          | X -> Apply (f, splice x rest replacement)
+          | _ -> raise Not_found)
+      | Lambda (n, b) -> (match s with B -> Lambda (n, splice b rest replacement) | _ -> raise Not_found)
+      | Delay t -> (match s with B -> Delay (splice t rest replacement) | _ -> raise Not_found)
+      | Force t -> (match s with Bang -> Force (splice t rest replacement) | _ -> raise Not_found)
+      | Case (sc, bs) -> (
+          match s with
+          | S -> Case (splice sc rest replacement, bs)
+          | R i ->
+              let bs' = List.mapi (fun j b -> if j = i then splice b rest replacement else b) bs in
+              Case (sc, bs')
+          | _ -> raise Not_found)
+      | TLocated (loc, inner) -> TLocated (loc, splice inner steps replacement)
+      | Var _ | Constant _ | Builtin _ | Error -> raise Not_found)
+
+(** Greedy largest-saving-first sharing over one core, recomputing
+    after each take (overlapping groups resolve without
+    double-counting). Bounded defensively. *)
+let rec share_core ~is_z prelude_set used core =
+  let bound = ref 0 in
+  let current = ref core in
+  let continue = ref true in
+  while !continue && !bound < 64 do
+    let table = locate_groups prelude_set !current in
+    (if stats_enabled () && !bound = 0 then
+       GroupMap.iter
+         (fun key g ->
+          if g.count >= 2 then begin
+            let lcp_steps = common_prefix (List.map fst g.occs) in
+            bound_trace := ("-", "-");
+            let fate =
+              match decide_group ~is_z prelude_set prelude_set !current key g with
+              | Take t ->
+                  let fsets =
+                    String.concat " "
+                      (List.map
+                         (fun (_, occ) ->
+                           let free, _ = free_of occ in
+                           "{" ^ String.concat "," (List.map Uplc_ast.string_of_name (NSet.elements free)) ^ "}")
+                         g.occs)
+                  in
+                  Printf.sprintf "TAKE saving=%d total=%d mult=%d mode=%s ancdepth=%d fsets=%s" t.saving t.total
+                    t.mult
+                    (if t.mode_a then "agreed" else "params")
+                    (List.length t.ancestor)
+                    fsets
+              | Refuse r -> "REFUSE:" ^ r
+            in
+            let walked, how = !bound_trace in
+            let ctx =
+              let walked_n = (try int_of_string walked with _ -> 0) in
+              let rec drop2 n xs = if n <= 0 then xs else match xs with [] -> [] | _ :: r -> drop2 (n - 1) r in
+              let rec take2 n xs = if n <= 0 then [] else match xs with [] -> [] | x :: r -> x :: take2 (n - 1) r in
+              let pre = take2 (max 0 (walked_n - 3)) lcp_steps in
+              let win = take2 6 (drop2 (max 0 (walked_n - 3)) lcp_steps) in
+              let rec heads node steps acc =
+                match steps with
+                | [] -> List.rev (bound_head (view node) :: acc)
+                | s :: rest -> (
+                    let h = bound_head (view node) in
+                    match (try Some (descend node [ s ]) with _ -> None) with
+                    | None -> List.rev (h :: acc)
+                    | Some node' -> heads node' rest (h :: acc))
+              in
+              let node0 = try descend !current pre with _ -> !current in
+              let spine =
+                let rec spine_head node =
+                  match view node with
+                  | Apply (f, _) -> spine_head f
+                  | TLocated _ -> "loc?"
+                  | Var n -> Uplc_ast.string_of_name n
+                  | Lambda (n, _) -> "lam:" ^ Uplc_ast.string_of_name n
+                  | Builtin b -> Uplc_ast.string_of_builtin b
+                  | Delay _ -> "delay"
+                  | Force _ -> "force"
+                  | Case _ -> "case"
+                  | Constant _ -> "const"
+                  | Error -> "error"
+                in
+                try spine_head (descend !current (take2 (max 0 (walked_n - 1)) lcp_steps)) with _ -> "spine-fail"
+              in
+              String.concat ">" (heads node0 win []) ^ " spine=" ^ spine
+            in
+            let lcp_show =
+              let render s = match s with F -> "F" | X -> "X" | B -> "B" | S -> "S" | R i -> Printf.sprintf "R%d" i | Bang -> "!" in
+              let walked_n = (try int_of_string walked with _ -> -1) in
+              let w = if walked_n < 0 then 0 else walked_n in
+              let rec drop n xs = if n <= 0 then xs else match xs with [] -> [] | _ :: r -> drop (n - 1) r in
+              let rec take n xs = if n <= 0 then [] else match xs with [] -> [] | x :: r -> x :: take (n - 1) r in
+              let seg = take 20 (drop (max 0 (w - 8)) lcp_steps) in
+              (if w - 8 > 0 then "..." else "") ^ String.concat "" (List.map render seg) ^ "..."
+            in
+            Printf.eprintf "postshare round0 bits=%d count=%d %s walked=%s %s lcp=%s ctx=%s\n%!"
+              (Factor_model.factor_flat_bits g.first)
+              g.count fate walked how lcp_show ctx
+          end)
+         table);
+    let best = ref None in
+    GroupMap.iter
+      (fun key g ->
+        if g.count >= 2 then
+          match decide_group ~is_z prelude_set prelude_set !current key g with
+          | Take t -> (
+              match !best with
+              | None -> best := Some (key, g, t)
+              | Some (_, _, prev) -> if t.saving > prev.saving then best := Some (key, g, t))
+          | Refuse _ -> ())
+      table;
+    (match !best with
+    | None -> continue := false
+    | Some (key, g, t) ->
+        if stats_enabled () then
+          Printf.eprintf "postshare take round=%d bits=%d count=%d saving=%d total=%d mode=%s\n%!" !bound
+            (Factor_model.factor_flat_bits g.first)
+            g.count t.saving t.total
+            (if t.mode_a then "agreed" else "params");
+        current := apply_take_full prelude_set prelude_set used !current key g t;
+        incr bound)
+  done;
+  !current
+
+(** O3-only post-factor sharing over the core inside the forced-builtin
+    prelude. O0/O1/O2 never call it. *)
+and apply_take_full prelude prelude_set used core key g t =
+  let ancestor_node = descend core t.ancestor in
+  let f = fresh_avoiding used "postshare" in
+  let slots, params, body =
+    if t.mode_a then
+      let dummy = fresh_avoiding used "postshare_arg" in
+      ([], [ dummy ], g.first)
+    else
+      let _, slots = shape_of prelude g.first in
+      let names =
+        List.map
+          (fun v -> match v with Name (s, _) -> fresh_avoiding used s | DeBruijn _ as db -> db)
+          slots
+      in
+      let pairs = List.combine slots names in
+      (slots, names, subst_fresh (List.map (fun (t, p) -> (t, Var p)) pairs) g.first)
+  in
+  let defn = List.fold_right (fun p acc -> Lambda (p, acc)) params body in
+  (* Calls pass the occurrence's own slot variables (mode A: the dummy
+     unit); the definition binds the fresh parameters. *)
+  let at' = replace_under prelude prelude_set key f t.mode_a slots ancestor_node in
+  let new_ancestor = Apply (Lambda (f, at'), defn) in
+  splice core t.ancestor new_ancestor
+
+(** Entry point: share repeated subterms the factoring pass strands,
+    deciding on final flat bytes with ancestor-bounded multiplicity. *)
+let share_post_factor ~is_z term =
+  let prelude, core = split_prelude term in
+  if core_has_debruijn core then term
+  else
+    let prelude_set = NSet.of_list (List.map fst prelude) in
+    let used = all_names term in
+    let core' = share_core ~is_z prelude_set used core in
+    if core' == core then term
+    else List.fold_left (fun acc (name, defn) -> Apply (Lambda (name, acc), defn)) core' (List.rev prelude)
