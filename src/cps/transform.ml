@@ -6927,9 +6927,19 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                             rest_term
                         with
                         | Some t -> t
+                        | None
+                          when Transform_perform.halt_rest_keeps_wrap s_term
+                                 rest_term ->
+                            (* Lane 41 r9: historical wrap exactly when no
+                               observable value changes (payload
+                               agreement). *)
+                            TLet
+                              (Utils.fresh_var "ignore", s_term, rest_term)
                         | None when Transform_perform.branch_halts s_term ->
                             s_term
-                        | None -> Transform_perform.refuse_halt_erase [])
+                        | None ->
+                            Transform_perform.refuse_halt_erase
+                              ~site:"transform-seq" [])
                     | None ->
                         TLet (Utils.fresh_var "ignore", s_term, rest_term)
                   in
@@ -7007,9 +7017,19 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                            rest_term
                        with
                        | Some t -> t
+                       | None
+                         when Transform_perform.halt_rest_keeps_wrap s_term
+                                rest_term ->
+                           (* Lane 41 r9: historical wrap exactly when no
+                              observable value changes (payload
+                              agreement). *)
+                           TLet
+                             (Utils.fresh_var "ignore", s_term, rest_term)
                        | None when Transform_perform.branch_halts s_term ->
                            s_term
-                       | None -> Transform_perform.refuse_halt_erase [])
+                       | None ->
+                           Transform_perform.refuse_halt_erase
+                             ~site:"transform-seq2" [])
                    | None ->
                        TLet
                          (Utils.fresh_var "ignore", s_term, rest_term)))))))))
