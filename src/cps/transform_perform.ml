@@ -648,6 +648,32 @@ let rest_is_benign rest =
   | THalt _ -> true
   | _ -> false
 
+(** A bare application in rest position (lane 41 r8 merge): this is a
+    loop's own recursive call threaded here by
+    [extend_body_with_recurse] (user statements never lower to a bare
+    application — loops, paragraphs and calls all wrap in [TLet]).
+    Dropping it would strand the recursion (the loop could never
+    recurse); wrapping preserves [extend]'s decision, and the halt
+    tier above still drops it past a bare halt. Only consulted at the
+    paragraph-marker splice, where [extend]-placed continuations flow
+    through — statement sequencing keeps dead user calls dropped. *)
+let is_bare_call rest =
+  match strip_located_term rest with
+  | TApp _ -> true
+  | _ -> false
+
+(** Whether a rest ends by transferring to a bare application (lane
+    41 r9): [extend_body_with_recurse]'s threaded recursion, possibly
+    under counter/accumulator binds ([let K = K+1 in (self K)]).
+    Consulted by the debug assertion, which exempts the deliberate r8
+    wrap — the recursion is dead when the right-hand side never
+    completes, so the wrap runs no user code past a halt. *)
+let rec rest_tail_is_call rest =
+  match strip_located_term rest with
+  | TApp _ -> true
+  | TLet (_, _, b) -> rest_tail_is_call b
+  | _ -> false
+
 (** Unit rests (lane 41 r9): a [TValue VUnit] rest carries no value the
     caller can observe, so the historical [TLet] wrap shape is kept
     byte-identical for it at every fallback site (the r8 CU-017/CU-210
@@ -764,10 +790,14 @@ let halt_rest_keeps_wrap s rest =
     matching the fallback sites, exactly when [halt_rest_keeps_wrap]
     holds: a unit rest, or a halt rest whose payload agrees with every
     halt payload in the right-hand side (the historical O3 totprec
-    erasure needs the wrap, and values agree). Anything else wrapped
-    there — a non-benign rest, or a halt rest with a disagreeing
-    payload — would run past the halt: that is the missed erasure
-    this catches. Default-off,
+    erasure needs the wrap, and values agree). A rest ending in a
+    bare-application transfer ([extend_body_with_recurse]'s threaded
+    recursion, possibly under counter binds — user statements never
+    lower to one) is likewise exempt: the wrap is the deliberate r8
+    shape there, and the recursion is dead when the right-hand side
+    never completes. Anything else wrapped there — a non-benign rest,
+    or a halt rest with a disagreeing payload — would run past the
+    halt: that is the missed erasure this catches. Default-off,
     enabled with [CABOL_DEBUG_ASSERT_NO_HALT_ERASE=1]: the battery
     and the corpus survey run with it on, so any fallback the
     invariant misses fails the compile instead of silently erasing. *)
@@ -779,6 +809,7 @@ let assert_no_halt_erase term =
         if
           (halt_needs_drop e || (branch_halts e && may_halt e))
           && not (halt_rest_keeps_wrap e b)
+          && not (rest_tail_is_call b)
         then
           Error.raise
             (Internal_invariant
@@ -808,20 +839,6 @@ let assert_no_halt_erase term =
   match Sys.getenv_opt "CABOL_DEBUG_ASSERT_NO_HALT_ERASE" with
   | Some "1" -> walk term
   | _ -> ()
-
-(** A bare application in rest position (lane 41 r8 merge): this is a
-    loop's own recursive call threaded here by
-    [extend_body_with_recurse] (user statements never lower to a bare
-    application — loops, paragraphs and calls all wrap in [TLet]).
-    Dropping it would strand the recursion (the loop could never
-    recurse); wrapping preserves [extend]'s decision, and the halt
-    tier above still drops it past a bare halt. Only consulted at the
-    paragraph-marker splice, where [extend]-placed continuations flow
-    through — statement sequencing keeps dead user calls dropped. *)
-let is_bare_call rest =
-  match strip_located_term rest with
-  | TApp _ -> true
-  | _ -> false
 
 (** Outermost kernel lambda parameters of a fix spine
     [(fix (lambda self. (lambda p. ...)))] in source order, self
