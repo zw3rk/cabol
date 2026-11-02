@@ -17,7 +17,8 @@
     probes (paragraph performed twice, sequential loops, multi-exit
     loop, nested loops with a shared tail, fat multi-exit tail), and
     one mechanism cell asserting the sweep fires (a shared group) on
-    the fat-tail probe. *)
+    the giant-tail probe ([c42_big_tail]: the R2 floor leaves the fat
+    tail alone, so the mechanism probe carries a ~3600-node tail). *)
 
 open OUnit2
 
@@ -315,9 +316,10 @@ let c42_nested_shared =
        GOBACK RETURNING N.
 |})
 
-(** Fat-tail multi-exit probe for the mechanism cell: two EXIT
-    PERFORMs plus the UNTIL exit share one ~50-node tail, which the
-    sweep binds once. *)
+(** Fat-tail multi-exit probe (value cell): two EXIT PERFORMs plus
+    the UNTIL exit share one ~50-node tail. Below the R2 floor the
+    sweep leaves it alone (lane-41-identical bytes); the value is
+    pinned. *)
 let c42_fat_tail =
   prog ~id:"C42-FATTAIL"
     (loop_prelude
@@ -365,8 +367,31 @@ let check_equal name ~source ~datum ~head _ =
           assert_equal ~msg:(Printf.sprintf "%s: HEAD %S <> L41 %S" tag (show h) (show b)) (show h) (show b))
     levels
 
+(** Giant-tail multi-exit probe for the mechanism cell (lane 42 R2
+    option B): the O3 sweep shares only groups above the floor
+    ([min_share_nodes]), so the ~50-node fat tail no longer fires it.
+    This probe repeats the fat-tail shape with a generated 600-ADD
+    tail: the three loop exits share one ~3600-node group, which the
+    sweep binds once. Compile-only; the value is irrelevant. *)
+let c42_big_tail =
+  let tail =
+    let buf = Buffer.create 9000 in
+    for _ = 1 to 600 do
+      Buffer.add_string buf "       ADD 1 TO N.\n"
+    done;
+    Buffer.contents buf
+  in
+  prog ~id:"C42-BIGTAIL"
+    (loop_prelude
+   ^ {|MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 10 IF I = 3 EXIT PERFORM ELSE IF I = 7 EXIT PERFORM ELSE ADD 1 TO N END-IF END-IF END-PERFORM.
+|}
+   ^ tail
+   ^ {|       GOBACK RETURNING N.
+|})
+
 (** Mechanism cell: the sweep shares a repeated continuation on the
-    fat-tail multi-exit probe (compile-only, default level,
+    giant-tail multi-exit probe (compile-only, default level,
     default-off stats flag in the child process only). *)
 let check_sweep_fires _ =
   let head_exe = require_head () in
@@ -377,7 +402,7 @@ let check_sweep_fires _ =
       let oc = open_out_bin path in
       Fun.protect
         ~finally:(fun () -> close_out_noerr oc)
-        (fun () -> output_string oc c42_fat_tail);
+        (fun () -> output_string oc c42_big_tail);
       let rc, out, _ =
         compile_path ~env_prefix:"CABOL_DEBUG_CONT_STATS=1 " head_exe path
           `Default

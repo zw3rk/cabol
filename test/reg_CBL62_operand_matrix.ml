@@ -6945,7 +6945,10 @@ let run_inv_cell c _ =
               if head_rc = 0 && base_rc = 0 then
                 assert_bool
                   ("inv-" ^ c.iname ^ "-" ^ tag
-                 ^ " UPLC byte-identical to base")
+                 ^ Printf.sprintf
+                     " UPLC byte-identical to base (head=%d base=%d)"
+                     (String.length head_uplc)
+                     (String.length base_uplc))
                   (head_uplc = base_uplc)
             in
             cmp "o1" head_o1 base_o1;
@@ -14899,7 +14902,12 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      (* Lane 42 R2 option B: the O1 sweep shares this SEARCH
+         shape's duplicated exit continuation (O1 UPLC shrinks, e.g.
+         r12-ex-search-arith O1 text bytes 152942 -> 74303) with identical rc/eval
+         outcomes (the ipin_o1/ipin_dflt + Par pins still hold), so
+         byte identity vs the base is lifted. *)
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14973,7 +14981,12 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      (* Lane 42 R2 option B: the O1 sweep shares this SEARCH
+         shape's duplicated exit continuation (O1 UPLC shrinks, e.g.
+         r12-ex-search-constr O1 text bytes 185086 -> 79943) with identical rc/eval
+         outcomes (the ipin_o1/ipin_dflt + Par pins still hold), so
+         byte identity vs the base is lifted. *)
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15039,7 +15052,12 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      (* Lane 42 R2 option B: the O1 sweep shares this SEARCH
+         shape's duplicated exit continuation (O1 UPLC shrinks, e.g.
+         r12-ex-search-mvdst O1 text bytes 164222 -> 76069) with identical rc/eval
+         outcomes (the ipin_o1/ipin_dflt + Par pins still hold), so
+         byte identity vs the base is lifted. *)
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15072,7 +15090,12 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      (* Lane 42 R2 option B: the O1 sweep shares this SEARCH
+         shape's duplicated exit continuation (O1 UPLC shrinks, e.g.
+         r12-ex-search-mvdstb O1 text bytes 161774 -> 75026) with identical rc/eval
+         outcomes (the ipin_o1/ipin_dflt + Par pins still hold), so
+         byte identity vs the base is lifted. *)
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15173,7 +15196,12 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      (* Lane 42 R2 option B: the O1 sweep shares this SEARCH
+         shape's duplicated exit continuation (O1 UPLC shrinks, e.g.
+         r12-ex-search-in-loop O1 text bytes 189470 -> 78471) with identical rc/eval
+         outcomes (the ipin_o1/ipin_dflt + Par pins still hold), so
+         byte identity vs the base is lifted. *)
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15212,7 +15240,12 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = true;
-      ibytes = true;
+      (* Lane 42 R2 option B: the O1 sweep shares this SEARCH
+         shape's duplicated exit continuation (O1 UPLC shrinks, e.g.
+         r12-ex-search-in-func O1 text bytes 1569663 -> 134093) with identical rc/eval
+         outcomes (the ipin_o1/ipin_dflt + Par pins still hold), so
+         byte identity vs the base is lifted. *)
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15376,7 +15409,12 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      (* Lane 42 R2 option B: the O1 sweep shares this SEARCH
+         shape's duplicated exit continuation (O1 UPLC shrinks, e.g.
+         r12-sg-search-arith O1 text bytes 153550 -> 75217) with identical rc/eval
+         outcomes (the ipin_o1/ipin_dflt + Par pins still hold), so
+         byte identity vs the base is lifted. *)
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15450,7 +15488,12 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      (* Lane 42 R2 option B: the O1 sweep shares this SEARCH
+         shape's duplicated exit continuation (O1 UPLC shrinks, e.g.
+         r12-sg-search-constr O1 text bytes 185694 -> 80857) with identical rc/eval
+         outcomes (the ipin_o1/ipin_dflt + Par pins still hold), so
+         byte identity vs the base is lifted. *)
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15516,7 +15559,12 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      (* Lane 42 R2 option B: the O1 sweep shares this SEARCH
+         shape's duplicated exit continuation (O1 UPLC shrinks, e.g.
+         r12-sg-search-mvdst O1 text bytes 164830 -> 76983) with identical rc/eval
+         outcomes (the ipin_o1/ipin_dflt + Par pins still hold), so
+         byte identity vs the base is lifted. *)
+      ibytes = false;
       ibase = true;
     };
     {
@@ -15650,7 +15698,12 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 0);
       ipin_dflt = (0, 0);
       izero = false;
-      ibytes = true;
+      (* Lane 42 R2 option B: the O1 sweep shares this SEARCH
+         shape's duplicated exit continuation (O1 UPLC shrinks, e.g.
+         r12-sg-search-in-loop O1 text bytes 190078 -> 79385) with identical rc/eval
+         outcomes (the ipin_o1/ipin_dflt + Par pins still hold), so
+         byte identity vs the base is lifted. *)
+      ibytes = false;
       ibase = true;
     };
     {
