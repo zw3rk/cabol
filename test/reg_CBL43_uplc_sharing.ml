@@ -20,7 +20,7 @@
     whose decode idiom factor refuses (mult-None: nested case/branch
     lambdas) and postshare takes in params mode (alpha-renamed
     per-copy temporaries handled positionally): the take fires (stats
-    flag + strict flat-byte shrink 949 -> 710), accept values and two
+    flag + strict flat-byte shrink 949 -> 729), accept values and two
     reject orders (division by zero at copy 2 and at copy 4: the
     failing subterm runs exactly when and as often as before, in
     program order) equal L42R5, and the disable switch gives
