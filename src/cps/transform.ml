@@ -2709,19 +2709,22 @@ and transform_stmt_body ctx stmt =
   | CallStmt c ->
       transform_call_stmt ctx c
   | ExitPerformStmt ->
-      (* Resolve the synthetic exit_flag accumulator of the enclosing
-         PERFORM (set by transform_perform_varying / _until when the
-         body contains EXIT PERFORM). Shadow the flag to 1 here; the
-         next iteration's loop-body wrapper checks it and short-
-         circuits. Statements AFTER EXIT PERFORM in the same iteration
-         still execute — break takes effect at the next iteration
-         boundary. EXIT PERFORM outside any loop is a programming
-         error since the parser allows it only inside PERFORM bodies
-         logically (the parser doesn't enforce, so we error here). *)
-      (match ctx.current_loop_exit_flag with
-       | Some flag_var ->
-           TLet (flag_var, mk_value (VInt 1), mk_value VUnit)
-       | None ->
+      (* Lane 44: transfer to the enclosing loop's exit join
+         continuation at once (installed by
+         transform_perform_varying / _until / _varying_map when the
+         body contains EXIT PERFORM). The application carries the
+         kernel-state parameters read from the current bindings, so
+         the loop completes with the writes made before EXIT PERFORM
+         and no later statement of the iteration runs. Nested loops
+         install their own entry (innermost wins), so this escapes
+         only the closest enclosing inline loop. EXIT PERFORM
+         outside any loop is a programming error since the parser
+         allows it only inside PERFORM bodies logically (the parser
+         doesn't enforce, so we error here). *)
+      (match ctx.current_loop_exits with
+       | (exit_cont, exit_params) :: _ ->
+           TContApp (exit_cont, List.map mk_var exit_params)
+       | [] ->
            Error.raise (UnsupportedPattern
              "EXIT PERFORM outside an enclosing PERFORM loop"))
   | ContinueStmt ->
@@ -6882,13 +6885,25 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                   (* Lane 41: sequence the rest after every completion
                      point (plain terminals as before, nested-loop exits
                      inside accumulator scope); the TLet fallback is
-                     unchanged. *)
+                     unchanged. Lane 44: thread the loop-exit stack so
+                     an EXIT PERFORM transfer absorbs the rest. *)
+                  let exit_conts =
+                    List.map fst cached_ctx.current_loop_exits
+                  in
                   let body =
                     match
-                      Transform_perform.append_after_loop_exits s_term
-                        rest_term
+                      Transform_perform.append_after_loop_exits
+                        ~exit_conts s_term rest_term
                     with
                     | Some t -> t
+                    | None
+                      when Transform_perform.as_bare_exit_transfer
+                             exit_conts s_term ->
+                        s_term
+                    | None
+                      when Transform_perform.contains_exit_app
+                             exit_conts s_term ->
+                        Transform_perform.refuse_exit_unthreadable ()
                     | None
                       when Transform_perform.halt_needs_drop s_term ->
                         (* Y1 (lane 41 r5), narrowed lane 41 r8: [s]
@@ -6908,8 +6923,8 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                            point, drop when [s_term] halts on every path,
                            else refuse. Never wrapped. *)
                         match
-                          Transform_perform.thread_rest_join s_term
-                            rest_term
+                          Transform_perform.thread_rest_join ~exit_conts
+                            s_term rest_term
                         with
                         | Some t -> t
                         | None when Transform_perform.branch_halts s_term ->
@@ -6950,12 +6965,32 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                   (* Lane 41: sequence the rest after every completion
                      point (plain terminals as before, nested-loop exits
                      inside accumulator scope); the TLet fallback is
-                     unchanged. *)
+                     unchanged. Lane 44: the in-scope loop-exit stack
+                     threads through, so an EXIT PERFORM transfer (which
+                     already runs the loop's exit code) absorbs the
+                     rest instead of running it twice. *)
+                  let exit_conts =
+                    List.map fst ctx.current_loop_exits
+                  in
                   (match
-                     Transform_perform.append_after_loop_exits s_term
-                       rest_term
+                     Transform_perform.append_after_loop_exits
+                       ~exit_conts s_term rest_term
                    with
                    | Some t -> t
+                   | None
+                     when Transform_perform.as_bare_exit_transfer
+                            exit_conts s_term ->
+                       (* Lane 44: a bare loop-exit transfer never falls
+                          through — keep it alone (drop the rest). *)
+                       s_term
+                   | None
+                     when Transform_perform.contains_exit_app
+                            exit_conts s_term ->
+                       (* Lane 44: a transfer in an unthreadable
+                          position — refuse loudly rather than sequence
+                          past the exit. Unreachable for
+                          statement-lowered terms. *)
+                       Transform_perform.refuse_exit_unthreadable ()
                    | None
                      when Transform_perform.halt_needs_drop s_term ->
                        (* Y1 (lane 41 r5), narrowed lane 41 r8: [s]
@@ -6975,8 +7010,8 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                           point, drop when [s_term] halts on every path,
                           else refuse. Never wrapped. *)
                        match
-                         Transform_perform.thread_rest_join s_term
-                           rest_term
+                         Transform_perform.thread_rest_join ~exit_conts
+                           s_term rest_term
                        with
                        | Some t -> t
                        | None when Transform_perform.branch_halts s_term ->

@@ -154,7 +154,7 @@ type context = {
   linkage_record_fields_caches : linkage_record_fields_cache list;
   proven_output_script_hashes : proven_output_script_hash list;
   proven_output_script_count_ones : proven_output_script_count_one list;
-  current_loop_exit_flag : Cps_ast.var option;
+  current_loop_exits : (Cps_ast.cont * Cps_ast.var list) list;
   in_scriptinfo_match : bool;
       (** Set while transforming the arm bodies of an [EVALUATE
           MATCHING <script-info item>] under [Any_purpose], where

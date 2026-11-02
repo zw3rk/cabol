@@ -348,16 +348,23 @@ type context = {
       script hashes. Later sum guards for the same hash may use this to
       replace aggregate-at-script checks with single matching-output checks
       inside the already-guarded branch. *)
-  current_loop_exit_flag : var option;
-  (** When transforming the body of a PERFORM whose static body
-      contains EXIT PERFORM, set to [Some flag_var] — the CPS var
-      threaded through the fix combinator as an additional
-      accumulator. EXIT PERFORM in the body lowers to a TLet that
-      shadows [flag_var] to 1, and the loop's until-cond
-      short-circuits on the next iteration when the flag is set.
-      Nested PERFORMs override this with their own flag (innermost
-      wins), so EXIT PERFORM only escapes the closest enclosing
-      loop — matching COBOL semantics. *)
+  current_loop_exits : (cont * var list) list;
+  (** Loop-exit join continuations in scope, innermost first (lane
+      44). Each entry is [(exit_cont, params)]: [exit_cont] is bound
+      by a [TLetCont] around the loop kernel whose body runs the
+      loop's exit code, and [params] are its parameters in order —
+      the kernel state (counter, then accumulators) the exit jump
+      must carry. EXIT PERFORM in a loop body lowers to
+      [TContApp (exit_cont, params)] reading the current bindings,
+      so the loop completes at once with the current state and no
+      later statement of the iteration runs. Nested PERFORMs push
+      their own entry (innermost wins), so EXIT PERFORM only escapes
+      the closest enclosing inline loop — matching COBOL semantics.
+      Rests lowered after a nested loop inherit the outer entries
+      (no reset), so an EXIT PERFORM there binds the lexically
+      enclosing loop. Paragraph bodies start with [[]], so a bare
+      EXIT PERFORM outside any inline loop keeps its located
+      refusal. *)
   in_scriptinfo_match : bool;
   check_policy : Cabol_common.Check_policy.t;
   (** Run-time check classes. Default [all_on]. The preamble drops a
@@ -539,7 +546,7 @@ let empty_context =
     linkage_record_fields_caches = [];
     proven_output_script_hashes = [];
     proven_output_script_count_ones = [];
-    current_loop_exit_flag = None;
+    current_loop_exits = [];
     in_scriptinfo_match = false;
     check_policy = Cabol_common.Check_policy.all_on;
     cbl57_active = false;

@@ -20,19 +20,32 @@ type transform_stmts_fn =
 val has_terminal_unit : Cps_ast.term -> bool
 val replace_terminal_unit :
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term
+(* Lane 44: [?exit_conts] lists the in-scope loop-exit join
+   continuations (innermost first). An application of one of them (an
+   EXIT PERFORM transfer) already runs the loop's exit code with the
+   current state, so the splice absorbs it (leaves it alone) instead
+   of sequencing [after] past it. Default [] preserves the
+   historical shape where no transfer is in scope. *)
 val append_after_loop_exits :
   ?force_gate:bool ->
+  ?exit_conts:Cps_ast.cont list ->
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
+val contains_exit_app : Cps_ast.cont list -> Cps_ast.term -> bool
+val as_bare_exit_transfer : Cps_ast.cont list -> Cps_ast.term -> bool
+val refuse_exit_unthreadable : unit -> 'a
 val branch_halts : Cps_ast.term -> bool
 val reaches_thalt : Cps_ast.term -> bool
 val may_halt : Cps_ast.term -> bool
 val halt_needs_drop : Cps_ast.term -> bool
 val contains_marker : Cps_ast.term -> bool
-val thread_rest_join : Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
+val thread_rest_join :
+  ?exit_conts:Cps_ast.cont list ->
+  Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
 val refuse_halt_erase :
   ?para:string -> ?site:string -> Cabol_common.Ast.loc list -> 'a
 val assert_no_halt_erase : ?para:string -> Cps_ast.term -> unit
 val extend_body_with_recurse :
+  ?exit_conts:Cps_ast.cont list ->
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term
 val perform_marker_prefix : string
 val perform_marker : string -> Cps_ast.term
@@ -73,10 +86,16 @@ val transform_perform_thru :
 val make_accumulator_init :
   Transform_context.context ->
   Cabol_common.Ast.identifier -> Cps_ast.term
-val prepare_exit_flag :
+(* Lane 44: build the loop-exit join ([prepare_exit_join] in the
+   implementation): when the body contains EXIT PERFORM, mint the
+   exit continuation taking [exit_params] and wrap the kernel in a
+   [TLetCont] running [on_exit]; EXIT PERFORM lowers to an
+   application of that continuation. *)
+val prepare_exit_join :
+  exit_params:Cps_ast.var list ->
   on_exit:Cps_ast.term ->
   Cabol_common.Ast.statement Cabol_common.Ast.node list ->
-  Cps_ast.var option *
+  (Cps_ast.cont * Cps_ast.var list) option *
   (Cps_ast.term -> Cps_ast.term)
 val transform_perform_varying :
   transform_stmts_fn ->

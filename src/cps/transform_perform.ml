@@ -757,33 +757,83 @@ let loop_push_needed fixapp after =
       VarSet.exists (fun b -> base_var_name b = base_var_name v) bound)
     free
 
+(** Lane 44: true iff [t] applies one of the listed loop-exit join
+    continuations ([TContApp] head) anywhere — bound or not. EXIT
+    PERFORM lowers to such an application reading the current
+    kernel-state bindings, so a match means some path through [t]
+    completes the loop at once with the current state. *)
+let rec contains_exit_app exit_conts t =
+  match strip_located_term t with
+  | TContApp (k, args) ->
+      List.mem k exit_conts
+      || List.exists (contains_exit_app exit_conts) args
+  | TValue _ | TVar _ | TError _ -> false
+  | TLet (_, e, b) ->
+      contains_exit_app exit_conts e || contains_exit_app exit_conts b
+  | TLetCont (_, _, c, a) ->
+      contains_exit_app exit_conts c || contains_exit_app exit_conts a
+  | TApp (f, args) ->
+      contains_exit_app exit_conts f
+      || List.exists (contains_exit_app exit_conts) args
+  | TPrimApp (_, args, _) ->
+      List.exists (contains_exit_app exit_conts) args
+  | TIf (c, th, el) ->
+      contains_exit_app exit_conts c
+      || contains_exit_app exit_conts th
+      || contains_exit_app exit_conts el
+  | TSelect (e, _) -> contains_exit_app exit_conts e
+  | THalt x -> contains_exit_app exit_conts x
+  | TLocated _ -> false (* unreachable: stripped above *)
+
+(** Lane 44: true iff [t] is itself a listed loop-exit transfer (a
+    bare EXIT PERFORM statement term, up to source locations). Such
+    a term never falls through: it completes the loop, so a sequenced
+    rest must be dropped, not appended. *)
+let as_bare_exit_transfer exit_conts t =
+  match strip_located_term t with
+  | TContApp (k, _) -> List.mem k exit_conts
+  | _ -> false
+
+(** Lane 44: refuse a transfer that reaches an unthreadable position
+    (a listed exit continuation applied where the completion-point
+    splice cannot place it). Never silently sequence past it:
+    wrapping would run the sequenced code after the loop's exit
+    code. Unreachable for statement-lowered terms; fires loudly if
+    an unhandled shape ever carries a transfer. *)
+let refuse_exit_unthreadable () =
+  Error.raise
+    (UnsupportedPattern
+       "cannot lower EXIT PERFORM here: the transfer reaches a \
+        position the loop threading cannot enter; please restructure")
+
 (** Splice [after] into the loop's own exit rests inside [fixapp]
     (known to bind [self]): rebuild the [(fix (lambda self. NEXT))]
     spine with NEXT's exits threaded, preserving every wrapper level
     (dropping the [fix] application would unbind the loop's self
     reference). Source locations rewrap exactly at every level. *)
-let rec splice_loop_exits ?(force_gate = false) self after fixapp =
+let rec splice_loop_exits ?(force_gate = false) ?(exit_conts = []) self after
+    fixapp =
   match fixapp with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (splice_loop_exits ~force_gate self after t)
+        (splice_loop_exits ~force_gate ~exit_conts self after t)
   | TApp (fix_head, [ selflam ]) -> (
-      match rebuild_selflam ~force_gate self after selflam with
+      match rebuild_selflam ~force_gate ~exit_conts self after selflam with
       | Some selflam' -> Some (TApp (fix_head, [ selflam' ]))
       | None -> None)
   | _ -> None
 
 (** Rebuild the [(lambda self. NEXT)] level with NEXT's exits
     threaded. *)
-and rebuild_selflam ?(force_gate = false) self after t =
+and rebuild_selflam ?(force_gate = false) ?(exit_conts = []) self after t =
   match t with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (rebuild_selflam ~force_gate self after t)
+        (rebuild_selflam ~force_gate ~exit_conts self after t)
   | TApp (lam_head, [ TVar self'; next ]) when self' = self -> (
-      match splice_kernel ~force_gate self after next with
+      match splice_kernel ~force_gate ~exit_conts self after next with
       | Some next' -> Some (TApp (lam_head, [ TVar self; next' ]))
       | None -> None)
   | _ -> None
@@ -801,23 +851,23 @@ and rebuild_selflam ?(force_gate = false) self after t =
     arms, so both arms are exits ([kernel_exits] classifies them that
     way too) and [after] is sequenced there exactly as
     [append_after_loop_exits] would. *)
-and splice_kernel ?(force_gate = false) self after t =
+and splice_kernel ?(force_gate = false) ?(exit_conts = []) self after t =
   match t with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (splice_kernel ~force_gate self after t)
+        (splice_kernel ~force_gate ~exit_conts self after t)
   | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) -> (
-      match splice_kernel ~force_gate self after inner with
+      match splice_kernel ~force_gate ~exit_conts self after inner with
       | Some inner' ->
           Some (TApp (TValue (VBuiltin "lambda"), [ TVar v; inner' ]))
       | None -> None)
   | TLet (x, e, body) -> (
-      match splice_kernel ~force_gate self after body with
+      match splice_kernel ~force_gate ~exit_conts self after body with
       | Some body' -> Some (TLet (x, e, body'))
       | None -> None)
   | TLetCont (k, ps, cont_body, arg) -> (
-      match splice_kernel ~force_gate self after cont_body with
+      match splice_kernel ~force_gate ~exit_conts self after cont_body with
       | Some cont_body' -> Some (TLetCont (k, ps, cont_body', arg))
       | None -> None)
   | TIf (c, th, el) -> (
@@ -825,12 +875,16 @@ and splice_kernel ?(force_gate = false) self after t =
       and el_self = contains_self_app self el in
       let splice_exit other other_is_then self_branch =
         let other_changed, other' =
-          match append_after_loop_exits ~force_gate other after with
+          match
+            append_after_loop_exits ~force_gate ~exit_conts other after
+          with
           | Some t -> (true, t)
           | None -> (false, other)
         in
         let self_changed, self_branch' =
-          match splice_kernel ~force_gate self after self_branch with
+          match
+            splice_kernel ~force_gate ~exit_conts self after self_branch
+          with
           | Some t -> (true, t)
           | None -> (false, self_branch)
         in
@@ -853,7 +907,7 @@ and splice_kernel ?(force_gate = false) self after t =
              sequence [after] there the way [append_after_loop_exits]
              would (halts keep no continuation, completions receive
              it). A two-self pair above stays a join. *)
-          append_after_loop_exits ~force_gate t after)
+          append_after_loop_exits ~force_gate ~exit_conts t after)
   | _ -> None
 
 (** Append [after] at every completion point of [term]. See the
@@ -864,15 +918,22 @@ and splice_kernel ?(force_gate = false) self after t =
     when [after] shares no accumulator names with the loop. The plain
     call keeps the historical gate (byte-identical output where the
     gate was already right). *)
-and append_after_loop_exits ?(force_gate = false) term after =
+and append_after_loop_exits ?(force_gate = false) ?(exit_conts = []) term after =
   match term with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (append_after_loop_exits ~force_gate t after)
+        (append_after_loop_exits ~force_gate ~exit_conts t after)
   | TValue VUnit -> Some after
+  | TContApp (k, _) when List.mem k exit_conts ->
+      (* Lane 44: a loop-exit transfer (EXIT PERFORM) already runs the
+         loop's exit code with the current accumulator state, so
+         sequencing [after] here would run that code twice (and keep
+         iterating past the exit). Absorb [after]: the transfer's
+         value is the completion value. *)
+      Some term
   | TLet (x, e, body) -> (
-      match append_after_loop_exits ~force_gate body after with
+      match append_after_loop_exits ~force_gate ~exit_conts body after with
       | Some body' -> Some (TLet (x, e, body'))
       | None -> (
           (* The continuation is a tail call: [after] can only belong
@@ -884,13 +945,15 @@ and append_after_loop_exits ?(force_gate = false) term after =
           match loop_self_of e with
           | Some self when tail_applies_var x body ->
               if force_gate || loop_push_needed e after then (
-                match splice_loop_exits ~force_gate self after e with
+                match
+                  splice_loop_exits ~force_gate ~exit_conts self after e
+                with
                 | Some e' -> Some (TLet (x, e', body))
                 | None -> None)
               else None
           | _ -> None))
   | TLetCont (k, ps, cont_body, arg) -> (
-      match append_after_loop_exits ~force_gate cont_body after with
+      match append_after_loop_exits ~force_gate ~exit_conts cont_body after with
       | Some cont_body' -> Some (TLetCont (k, ps, cont_body', arg))
       | None -> None)
   | TIf (c, th, el) -> (
@@ -907,11 +970,19 @@ and append_after_loop_exits ?(force_gate = false) term after =
          let the caller wrap the whole term. *)
       let force branch =
         if branch_halts branch then branch
+        else if contains_exit_app exit_conts branch then
+          (* Lane 44: a listed exit transfer in a position the splice
+             above could not thread (not a completion point) would
+             evaluate the loop's exit code early if wrapped — refuse
+             loudly instead of miscompiling. Unreachable for
+             statement-lowered terms (transfers only occur in
+             completion positions, which absorb above). *)
+          refuse_exit_unthreadable ()
         else TLet (fresh_var "ignore", branch, after)
       in
       match
-        ( append_after_loop_exits ~force_gate th after,
-          append_after_loop_exits ~force_gate el after )
+        ( append_after_loop_exits ~force_gate ~exit_conts th after,
+          append_after_loop_exits ~force_gate ~exit_conts el after )
       with
       | None, None when branch_halts th && branch_halts el -> None
       | None, None -> Some (TIf (c, force th, force el))
@@ -968,9 +1039,12 @@ let refuse_halt_erase ?para ?(site = "?") locs =
     completion point the splice can thread (a join inside a loop body,
     or exits the splice cannot enter); the caller then drops a
     provably dead rest or refuses. *)
-let thread_rest_join s rest =
+let thread_rest_join ?(exit_conts = []) s rest =
   let k = fresh_cont "join" in
-  match append_after_loop_exits ~force_gate:true s (TContApp (k, [])) with
+  match
+    append_after_loop_exits ~force_gate:true ~exit_conts s
+      (TContApp (k, []))
+  with
   | Some t -> Some (TLetCont (k, [], rest, t))
   | None -> None
 
@@ -1068,7 +1142,7 @@ let rec wrap_trailing_marker body_term =
     value position), so the body is kept alone (Y1 lane 41 r5,
     narrowed lane 41 r8 via [halt_needs_drop]: a composite halting
     body wraps instead, preserving the historical shape). *)
-let extend_body_with_recurse body_term recursive_call =
+let extend_body_with_recurse ?(exit_conts = []) body_term recursive_call =
   let body_term =
     match strip_located_term body_term with
     | TVar v when perform_marker_name v <> None -> body_term
@@ -1077,8 +1151,20 @@ let extend_body_with_recurse body_term recursive_call =
         | Some t -> t
         | None -> body_term)
   in
-  match append_after_loop_exits body_term recursive_call with
+  match append_after_loop_exits ~exit_conts body_term recursive_call with
   | Some t -> t
+  | None when as_bare_exit_transfer exit_conts body_term ->
+      (* Lane 44: a bare loop-exit transfer never falls through, so
+         the recursive call must not run after it — keep the transfer
+         alone. Its value is the loop's exit code with the current
+         state. *)
+      body_term
+  | None when contains_exit_app exit_conts body_term ->
+      (* Lane 44: a transfer in an unthreadable position (not a bare
+         transfer and not spliceable) — refuse loudly rather than
+         sequence past the exit. Unreachable for statement-lowered
+         bodies. *)
+      refuse_exit_unthreadable ()
   | None when halt_needs_drop body_term ->
       trace_drop "extend-haltneed";
       body_term
@@ -1090,7 +1176,7 @@ let extend_body_with_recurse body_term recursive_call =
          every completion point the forced splice can find; a body
          that never completes keeps no recursion (it is dead); anything
          else refuses loudly instead of erasing the halt. *)
-      match thread_rest_join body_term recursive_call with
+      match thread_rest_join ~exit_conts body_term recursive_call with
       | Some t -> t
       | None when branch_halts body_term ->
           (* Lane 41 r10, K1 (REVIEW-R3 B7): an all-halting loop body is
@@ -1721,30 +1807,30 @@ let make_accumulator_init ctx acc =
     let unwrapped = fresh_var (acc ^ "_init_unwrap") in
     Transform_v3_helpers.bind_primop unwrap_op [raw] unwrapped (TVar unwrapped)
 
-(** Build the optional EXIT-PERFORM short-circuit check for a loop.
-    Returns a (maybe-extra-accumulator, body-wrapper-fn) pair:
-    - When the body contains EXIT PERFORM, allocates a fresh
-      exit_flag accumulator, returns the var + a wrapper that
-      prepends `if exit_flag = 1 then on_exit else <body>` to the
-      loop body. [on_exit] is the term to evaluate on early
-      termination — usually [rest_term] so accumulator parameters
-      stay in scope for code that runs after the loop.
-    - Otherwise returns no extra accumulator and the identity
-      wrapper. *)
-let prepare_exit_flag ~on_exit body =
+(** Build the optional loop-exit join for a loop (lane 44).
+    Returns a (maybe-exit-entry, body-wrapper-fn) pair:
+    - When the body contains EXIT PERFORM, mints a fresh exit
+      continuation [k_exit] taking the kernel-state parameters
+      [exit_params] (in the order the loop lowering passes them —
+      counter first for VARYING, then accumulators) and returns
+      [Some (k_exit, exit_params)] plus a wrapper placing
+      [TLetCont (k_exit, exit_params, on_exit, <body>)] around the
+      loop kernel. [on_exit] is the term to evaluate on early
+      termination — the same rest the until branch runs, so
+      accumulator parameters stay in scope for code after the loop.
+      An EXIT PERFORM in the body lowers to
+      [TContApp (k_exit, exit_params)] reading the current bindings,
+      completing the loop at once with the current state: no later
+      statement of the iteration runs. No flag accumulator is
+      threaded; the per-iteration flag check is gone.
+    - Otherwise returns no entry and the identity wrapper. *)
+let prepare_exit_join ~exit_params ~on_exit body =
   if body_has_exit_perform body then
-    let flag = fresh_var "exit_flag" in
+    let k_exit = fresh_cont "exit" in
     let wrap_loop_body inner =
-      let k_eq = fresh_cont "exit_eq" in
-      let eq_result = fresh_var "exit_check" in
-      let exit_check =
-        TLetCont (k_eq, [eq_result], TVar eq_result,
-          TPrimApp (PEq,
-            [mk_var flag; mk_value (VInt 1)], k_eq))
-      in
-      TIf (exit_check, on_exit, inner)
+      TLetCont (k_exit, exit_params, on_exit, inner)
     in
-    (Some flag, wrap_loop_body)
+    (Some (k_exit, exit_params), wrap_loop_body)
   else
     (None, fun inner -> inner)
 
@@ -1764,15 +1850,11 @@ let prepare_exit_flag ~on_exit body =
     [rest_stmts]. Without this splicing, code after the PERFORM sees
     the initial WS / LINKAGE values regardless of what the loop did.
 
-    When the body contains EXIT PERFORM, an extra exit_flag
-    accumulator is threaded as well. EXIT PERFORM shadows it to 1;
-    the next iteration's check short-circuits to [rest_term] and the
-    loop exits. NB: any statements AFTER EXIT PERFORM within the SAME
-    iteration still execute — the break takes effect at the next
-    iteration boundary. For the canonical "EXIT PERFORM is the last
-    statement in an IF block" pattern (e.g. multisig contracts) this
-    matches COBOL semantics; for code that places work after EXIT
-    PERFORM, the user should restructure with an outer IF. *)
+    When the body contains EXIT PERFORM (lane 44), the body lowers
+    with a loop-exit join in scope: EXIT PERFORM transfers to the
+    exit continuation at once with the current state, so no later
+    statement of the iteration runs — COBOL semantics, including for
+    code that places work after EXIT PERFORM. *)
 let transform_perform_varying (transform_stmts : transform_stmts_fn)
     ?(tail_stmts : transform_stmts_fn option)
     ctx ~rest_stmts ?cps_rest varying from by until body =
@@ -1833,10 +1915,12 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
       accumulators
     @ ctx.local_overrides
   in
+  (* Lane 44: the rest after a nested loop inherits the enclosing
+     loop-exit stack (no reset), so an EXIT PERFORM there binds the
+     lexically enclosing loop instead of refusing. *)
   let body_ctx_pre = {
     ctx with
     local_overrides = inner_overrides;
-    current_loop_exit_flag = None;  (* tentative; filled below *)
     (* Lane 34 round 9: the counter binds as the fix-combinator
        parameter, shadowing any outer MAP binder of the same spelling
        (reads observe the counter, never the MAP TLet) — record the
@@ -1862,20 +1946,24 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
       rest_stmts_fn body_ctx_pre rest_stmts
   in
 
-  let (exit_flag_opt, wrap_with_exit_check) =
-    prepare_exit_flag ~on_exit:rest_term body
+  (* Lane 44: the exit join carries the counter plus every
+     accumulator, in kernel-parameter order. *)
+  let (exit_entry_opt, wrap_with_exit_join) =
+    prepare_exit_join ~exit_params:(counter_var :: accumulators)
+      ~on_exit:rest_term body
   in
-  let extra_accs = match exit_flag_opt with
-    | Some f -> [f]
-    | None -> []
+  let own_exits =
+    match exit_entry_opt with Some entry -> [ entry ] | None -> []
   in
-  let all_accumulators = accumulators @ extra_accs in
+  let body_ctx =
+    { body_ctx_pre with
+      current_loop_exits = own_exits @ body_ctx_pre.current_loop_exits }
+  in
+  let body_exit_conts = List.map fst body_ctx.current_loop_exits in
 
   let accumulator_inits =
     List.map (make_accumulator_init ctx) accumulators
-    @ List.map (fun _ -> mk_value (VInt 0)) extra_accs
   in
-  let body_ctx = { body_ctx_pre with current_loop_exit_flag = exit_flag_opt } in
   let until_cond =
     Transform_expr.transform_condition ~position:"PERFORM UNTIL" body_ctx
       until
@@ -1889,16 +1977,31 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
       TLetCont (k_inc, [inc_result], TVar inc_result,
         TPrimApp (PAdd, [mk_var counter_var; by_term], k_inc)),
       TApp (mk_var self_v,
-        mk_var counter_var :: List.map mk_var all_accumulators))
+        mk_var counter_var :: List.map mk_var accumulators))
   in
 
-  let body_with_recurse = extend_body_with_recurse body_term recursive_call in
-  let core_body = TIf (until_cond, rest_term, body_with_recurse) in
-  let loop_body = wrap_with_exit_check core_body in
+  let body_with_recurse =
+    extend_body_with_recurse ~exit_conts:body_exit_conts body_term
+      recursive_call
+  in
+  (* Lane 44: the until exit transfers through the exit join too, so
+     the exit code ([rest_term]) exists exactly once (as the join
+     body) and every threading site reaches it through the join
+     binder — the splice descends into the join body but never into
+     the kernel around it. The until check runs at iteration entry,
+     so passing the kernel parameters carries the entry state. *)
+  let until_exit =
+    match own_exits with
+    | (k_exit, exit_params) :: _ ->
+        TContApp (k_exit, List.map mk_var exit_params)
+    | [] -> rest_term
+  in
+  let core_body = TIf (until_cond, until_exit, body_with_recurse) in
+  let loop_body = wrap_with_exit_join core_body in
 
   let wrapped_body = List.fold_right (fun acc inner ->
     TApp (mk_value (VBuiltin "lambda"), [mk_var acc; inner])
-  ) all_accumulators loop_body in
+  ) accumulators loop_body in
 
   TLet (loop_var,
     TApp (mk_value (VBuiltin "fix"), [
@@ -1916,7 +2019,9 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     Like PERFORM VARYING, threads mutated variables through the fix
     combinator so updates survive across iterations. When no variables
     are mutated, uses a unit parameter for the recursive call.
-    EXIT PERFORM is threaded via the same exit_flag mechanism.
+    EXIT PERFORM is threaded via the same exit-join mechanism
+    (lane 44): the body lowers with the loop-exit continuation in
+    scope.
 
     [rest_stmts] follow the same scheme as transform_perform_varying:
     transformed inside [body_ctx] so accumulator lambda parameters
@@ -1952,10 +2057,12 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
       mutated
     @ ctx.local_overrides
   in
+  (* Lane 44: inherit the enclosing loop-exit stack (no reset);
+     an EXIT PERFORM after a nested loop binds the lexically
+     enclosing loop instead of refusing. *)
   let body_ctx_pre = {
     ctx with
     local_overrides = inner_overrides;
-    current_loop_exit_flag = None;
   } in
   (* DEBT-D9 hybrid: function-body tail loop exits (see above). *)
   let rest_term =
@@ -1968,32 +2075,48 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
       rest_stmts_fn body_ctx_pre rest_stmts
   in
 
-  let (exit_flag_opt, wrap_with_exit_check) =
-    prepare_exit_flag ~on_exit:rest_term body
+  (* Lane 44: the exit join carries every accumulator, in
+     kernel-parameter order. *)
+  let (exit_entry_opt, wrap_with_exit_join) =
+    prepare_exit_join ~exit_params:mutated ~on_exit:rest_term body
   in
-  let extra_accs = match exit_flag_opt with
-    | Some f -> [f]
-    | None -> []
+  let own_exits =
+    match exit_entry_opt with Some entry -> [ entry ] | None -> []
   in
-  let all_accumulators = mutated @ extra_accs in
+  let body_ctx =
+    { body_ctx_pre with
+      current_loop_exits = own_exits @ body_ctx_pre.current_loop_exits }
+  in
+  let body_exit_conts = List.map fst body_ctx.current_loop_exits in
 
   let accumulator_inits =
     List.map (make_accumulator_init ctx) mutated
-    @ List.map (fun _ -> mk_value (VInt 0)) extra_accs
   in
-  let body_ctx = { body_ctx_pre with current_loop_exit_flag = exit_flag_opt } in
   let until_cond =
     Transform_expr.transform_condition ~position:"PERFORM UNTIL" body_ctx
       until
   in
   let body_term = transform_stmts body_ctx body in
 
-  if all_accumulators = [] then begin
+  (* Lane 44: the until exit transfers through the exit join too (see
+     the VARYING lowering): the exit code exists exactly once, and
+     the until check runs at iteration entry. *)
+  let until_exit =
+    match own_exits with
+    | (k_exit, exit_params) :: _ ->
+        TContApp (k_exit, List.map mk_var exit_params)
+    | [] -> rest_term
+  in
+
+  if mutated = [] then begin
     let unit_var = fresh_var "u" in
     let recursive_call = TApp (mk_var self_v, [mk_value VUnit]) in
-    let body_with_recurse = extend_body_with_recurse body_term recursive_call in
-    let core_body = TIf (until_cond, rest_term, body_with_recurse) in
-    let loop_body = wrap_with_exit_check core_body in
+    let body_with_recurse =
+      extend_body_with_recurse ~exit_conts:body_exit_conts body_term
+        recursive_call
+    in
+    let core_body = TIf (until_cond, until_exit, body_with_recurse) in
+    let loop_body = wrap_with_exit_join core_body in
 
     TLet (loop_var,
       TApp (mk_value (VBuiltin "fix"), [
@@ -2008,13 +2131,16 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
       TApp (mk_var loop_var, [mk_value VUnit]))
   end else begin
     let recursive_call =
-      TApp (mk_var self_v, List.map mk_var all_accumulators) in
-    let body_with_recurse = extend_body_with_recurse body_term recursive_call in
-    let core_body = TIf (until_cond, rest_term, body_with_recurse) in
-    let loop_body = wrap_with_exit_check core_body in
+      TApp (mk_var self_v, List.map mk_var mutated) in
+    let body_with_recurse =
+      extend_body_with_recurse ~exit_conts:body_exit_conts body_term
+        recursive_call
+    in
+    let core_body = TIf (until_cond, until_exit, body_with_recurse) in
+    let loop_body = wrap_with_exit_join core_body in
 
-    let first_var = List.hd all_accumulators in
-    let rest_vars = List.tl all_accumulators in
+    let first_var = List.hd mutated in
+    let rest_vars = List.tl mutated in
     let wrapped_body = List.fold_right (fun v inner ->
       TApp (mk_value (VBuiltin "lambda"), [mk_var v; inner])
     ) rest_vars loop_body in
@@ -2119,7 +2245,11 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
    | MapData -> Utils.mark_data_bound value_var
    | _ -> ());
 
-  let body_ctx = {
+  (* Lane 44: inherit the enclosing loop-exit stack (no reset);
+     an EXIT PERFORM after a nested loop binds the lexically
+     enclosing loop instead of refusing. *)
+  let outer_exits = ctx.current_loop_exits in
+  let body_ctx_pre = {
     ctx with
     local_overrides = inner_overrides;
     (* CBL-57: key_var/value_var are genuine iteration binders (never
@@ -2136,7 +2266,7 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
       (key_var, B_map map_decl.key_type)
       :: (value_var, B_map map_decl.value_type)
       :: ctx.lane34_binder_stack;
-    current_loop_exit_flag = None;  (* EXIT PERFORM unsupported in v1 *)
+    current_loop_exits = outer_exits;
   } in
   (* DEBT-D9 hybrid: function-body tail loop exits (see above). *)
   let rest_term =
@@ -2150,13 +2280,30 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
          rest sits inside the accumulator lambdas for #157) — a WS
          homonym read after END-PERFORM classifies by the WS item. *)
       let rest_ctx = {
-        body_ctx with
+        body_ctx_pre with
         local_overrides = accumulator_entries @ ctx.local_overrides;
         iteration_binders = ctx.iteration_binders;
         lane34_binder_stack = ctx.lane34_binder_stack;
+        current_loop_exits = outer_exits;
       } in
       rest_stmts_fn rest_ctx rest_stmts
   in
+  (* Lane 44: EXIT PERFORM in a MAP loop body completes the loop at
+     once (the exit join carries every accumulator, in
+     kernel-parameter order). The rest above keeps the outer stack:
+     an EXIT PERFORM there binds the lexically enclosing loop. *)
+  let (exit_entry_opt, wrap_with_exit_join) =
+    prepare_exit_join ~exit_params:accumulators ~on_exit:rest_term
+      body
+  in
+  let own_exits =
+    match exit_entry_opt with Some entry -> [ entry ] | None -> []
+  in
+  let body_ctx =
+    { body_ctx_pre with
+      current_loop_exits = own_exits @ body_ctx_pre.current_loop_exits }
+  in
+  let body_exit_conts = List.map fst body_ctx.current_loop_exits in
   let accumulator_inits =
     List.map (make_accumulator_init ctx) accumulators
   in
@@ -2188,7 +2335,10 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     TApp (mk_var self_v,
       TVar "mtail" :: List.map mk_var accumulators)
   in
-  let body_with_recurse = extend_body_with_recurse body_term recursive_call in
+  let body_with_recurse =
+    extend_body_with_recurse ~exit_conts:body_exit_conts body_term
+      recursive_call
+  in
 
   let head_var = fresh_var "mhead" in
   let raw_k    = fresh_var "mraw_k" in
@@ -2196,12 +2346,22 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
   let is_empty = fresh_var "mempty" in
   let is_zero  = fresh_var "miszero" in
 
+  (* Lane 44: the empty-map exit transfers through the exit join
+     too (see the VARYING lowering): the exit code exists exactly
+     once, and no iteration has run, so the accumulator parameters
+     carry the entry state. *)
+  let empty_exit =
+    match own_exits with
+    | (k_exit, exit_params) :: _ ->
+        TContApp (k_exit, List.map mk_var exit_params)
+    | [] -> rest_term
+  in
   let iter_body =
     bind_primop PListLength [TVar lst_var] is_empty (
       TLet ("mzero", mk_value (VInt 0),
         bind_primop PEq [TVar is_empty; TVar "mzero"] is_zero (
           TIf (TVar is_zero,
-            rest_term,
+            empty_exit,
             bind_primop PHeadList [TVar lst_var] head_var (
               bind_primop PFstPair [TVar head_var] raw_k (
                 bind_primop PSndPair [TVar head_var] raw_v (
@@ -2210,6 +2370,10 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
                       bind_primop PTailList [TVar lst_var] "mtail"
                         body_with_recurse)))))))))
   in
+  (* Lane 44: bind the exit join around the kernel (inside the
+     accumulator lambdas below), so an EXIT PERFORM in the body
+     completes the loop at once with the current state. *)
+  let iter_body = wrap_with_exit_join iter_body in
   let wrapped_body = List.fold_right (fun acc inner ->
     TApp (mk_value (VBuiltin "lambda"), [mk_var acc; inner])
   ) accumulators iter_body in
