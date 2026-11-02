@@ -136,6 +136,13 @@ type context = {
     (Cabol_common.Ast.identifier * Cps_ast.var list) list;
   paragraph_callees :
     (Cabol_common.Ast.identifier * Cabol_common.Ast.identifier list) list;
+  paragraph_stmts :
+    (Cabol_common.Ast.identifier
+     * Cabol_common.Ast.statement Cabol_common.Ast.node list)
+    list;
+      (** Paragraph statement lists (AST, entry paragraph included) in
+          declaration order — lets loop-accumulator collection gather
+          writes of PERFORMed paragraphs transitively (lane 40 P2). *)
   map_fields : (Cabol_common.Ast.identifier * Cabol_common.Ast.map_decl) list;
   txinfo_field_caches : txinfo_field_cache list;
   txinfo_list_caches : txinfo_list_cache list;

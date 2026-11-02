@@ -147,24 +147,45 @@ let base_record_exists linkage_records linkage_param_names record =
 let linkage_declarations linkage_records linkage_param_names field_name =
   (* A record in the list can be an exploded root (a script-info
      child lifted to a record of its own): its ancestors in the
-     declared tree sit above it, in the 01 record that nests it. *)
+     declared tree sit above it, in the 01 record that nests it.
+     Lane 40 P5: an exploded container is itself transparent — the
+     ancestry continues through the container's own outer ancestors,
+     so two qualifications denoting the same declaration (C1 rule)
+     resolve to the same read. Stopping at the first containing
+     exploded record routed `N OF G OF SCRIPT-CONTEXT` through the
+     script-info parameter (whose runtime layout differs) instead of
+     the datum parameter `N OF G` reads. *)
   let outer_ancestors name =
-    let rec search ancestors entries =
+    (* [target] is explicit: the inner [outer] recursion shadows
+       [name], so a closure over it would keep searching for the
+       original record at every level. *)
+    let rec search target ancestors entries =
       List.find_map
         (fun entry ->
            match entry.node with
            | ConditionName _ -> None
            | DataDescription desc ->
-               if same_ident desc.name name then Some (List.rev ancestors)
-               else search (desc.name :: ancestors) desc.subordinates)
+               if same_ident desc.name target then Some (List.rev ancestors)
+               else search target (desc.name :: ancestors) desc.subordinates)
         entries
     in
-    List.find_map
-      (fun (record_name, _, entries) ->
-         if same_ident record_name name then None
-         else search [ record_name ] entries)
-      linkage_records
-    |> Option.value ~default:[]
+    let rec outer visited target =
+      let container =
+        List.find_map
+          (fun (record_name, _, entries) ->
+             if same_ident record_name target then None
+             else
+               match search target [ record_name ] entries with
+               | Some _ -> Some record_name
+               | None -> None)
+          linkage_records
+      in
+      match container with
+      | None -> []
+      | Some r when List.exists (same_ident r) visited -> [ r ]
+      | Some r -> outer (target :: visited) r @ [ r ]
+    in
+    outer [] name
   in
   let rec walk_entries ~param_name ~ancestors ~path_rev entries acc =
     List.fold_left

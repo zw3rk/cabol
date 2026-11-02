@@ -2175,21 +2175,51 @@ and transform_stmt_body ctx stmt =
           desc.subordinates
       in
       let src_raw_data_desc =
-        let src_name =
-          match src.node with
-          | OpIdentifier src_id -> Some src_id
-          | OpQualified (field, _) -> Some field
-          | OpQualifiedMulti (field, _) -> Some field
+        (* Lane 40 P4: group-vs-scalar comes from the referenced
+           declaration through the shared resolution — a qualified
+           source (N OF H) decides by its own declaration, never the
+           first same-named one. Bare sources keep the historical
+           bare-name lookup verbatim (an ambiguous bare name never
+           reaches lowering: the reference pre-pass refuses it). *)
+        let referenced_desc op =
+          match Transform_expr.resolve_operand_decl ctx op with
+          | Transform_expr.D_linkage_qual result ->
+              Transform_expr.lane37_linkage_leaf_of_decl ctx op
+                (Transform_expr.D_linkage_qual result)
+          | Transform_expr.D_ws_qual chain -> (
+              match List.rev chain with
+              | last :: _ -> Some last
+              | [] -> None)
+          | Transform_expr.D_bare _
+          | Transform_expr.D_fault_field_not_found _
+          | Transform_expr.D_fault_unresolved _ ->
+              None
+        in
+        let bare_desc name =
+          match
+            Transform_expr.find_datum_description ctx.linkage_records
+              name
+          with
+          | Some desc
+            when desc.usage = Some Data || has_data_children desc ->
+              Some desc
           | _ -> None
         in
-        match src_name with
-        | None -> None
-        | Some name -> (
-            match Transform_expr.find_datum_description ctx.linkage_records name with
-            | Some desc
-              when desc.usage = Some Data || has_data_children desc ->
-                Some desc
-            | _ -> None)
+        let desc_of = function
+          | OpIdentifier src_id -> bare_desc src_id
+          | OpQualified (field, _) | OpQualifiedMulti (field, _) -> (
+              match referenced_desc src.node with
+              | Some desc ->
+                  (* Owned by the resolution: the referenced
+                     declaration decides alone — a scalar there must
+                     never fall back to another declaration's shape. *)
+                  if desc.usage = Some Data || has_data_children desc
+                  then Some desc
+                  else None
+              | None -> bare_desc field)
+          | _ -> None
+        in
+        desc_of src.node
       in
       let bind_src id =
         match src_raw_data_desc with
@@ -5171,15 +5201,10 @@ and data_equals ctx call =
    records for dict subscripts (CU-104/CU-115). *)
 
 (** Resolve a USING map operand's MAP-OF declaration, if the
-    operand names a declared map item (plain or qualified). *)
-and resolve_map_decl ctx op =
-  match op with
-  | Cabol_common.Ast.OpIdentifier id -> List.assoc_opt id ctx.map_fields
-  | Cabol_common.Ast.OpQualified (field, _) ->
-      List.assoc_opt field ctx.map_fields
-  | Cabol_common.Ast.OpQualifiedMulti (field, _) ->
-      List.assoc_opt field ctx.map_fields
-  | _ -> None
+    operand names a declared map item (plain or qualified) — through
+    the shared resolution (lane 40 P3), so a qualified operand unwraps
+    at its own declaration's MAP-OF type. *)
+and resolve_map_decl ctx op = Transform_expr.map_decl_of_operand ctx op
 
 (** [map-value-of-key map key] — read the FIRST entry whose key
     Data equals [key] (PEqualsData; ledger-canonical serializers
@@ -7005,6 +7030,16 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
        in
        List.iter
          (fun b ->
+           (* S4 (lane 40 r3, review N2): a MATCHING bind of a name
+              declared more than once with conflicting conversions is
+              an ambiguous bare reference — refuse with CBL-77 at the
+              binder's span before the write check and every
+              first-match use below. *)
+           Transform_expr.check_cbl77_match_bind bind_ctx
+             ~loc:
+               (Transform_expr.write_operand_loc bind_ctx
+                  ~target:!bind_index)
+             b;
            Transform_expr.check_plain_write_target bind_ctx
              ~target:!bind_index b;
            incr bind_index)
@@ -7041,7 +7076,7 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
      or default to no-unwrap (raw Data) + mark_data_bound when the
      name is declared MAP-OF / unrecognised. *)
   let unwrap_for_bind name =
-    match List.assoc_opt name ctx.map_fields with
+    match Transform_expr.bind_map_decl ctx name with
     | Some _ ->
         Utils.mark_data_bound name;
         None
@@ -7475,6 +7510,19 @@ let transform_procedure ctx proc_div =
   match paragraphs with
   | [] -> Utils.mk_value VUnit
   | first :: rest ->
+      (* Lane 40 P2: snapshot every paragraph's statement list (entry
+         paragraph included) before Stage 1 lowers any body, so
+         loop-accumulator collection can gather writes of PERFORMed
+         paragraphs transitively. Read-only for lowering; no term
+         effect by itself. *)
+      let ctx =
+        { ctx with
+          paragraph_stmts =
+            List.map
+              (fun (para : paragraph node) ->
+                (para.node.name, List.concat para.node.sentences))
+              paragraphs }
+      in
       (* Stage 1: transform every non-entry paragraph body in
          source order. Each body may contain unresolved
          [perform_marker name] sentinels. *)

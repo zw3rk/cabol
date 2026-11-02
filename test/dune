@@ -742,6 +742,23 @@
    (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
     (run %{test})))))
 
+; Lane 40 (controller decision 2026-10-31 "Land now + lane 40"):
+; duplicate-name lowering paths (REVIEW-R5 P1-P5 plus audit-found
+; P6). Reviewer inputs/controls and audit shapes at value level
+; through the real exes and the real pluc on PATH: HEAD pins plus
+; recorded BASE3 (CABOL_CBL40_BASE3, lane-39 final) and BASE2
+; (CABOL_CBL40_BASE2, main before lane 39) outcomes, at O1 and
+; default. Without a base exe its assertions SKIP, never pass.
+(test
+ (name reg_CBL40_duplicate_name_paths)
+ (libraries ounit2 unix)
+ (modules reg_CBL40_duplicate_name_paths)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
+
 ; Lane 37 round 5 (controller decision, ONE resolution): generated
 ; base-vs-HEAD parity matrix (operand form x declaration x use).
 ; Same value-level route (in-process compile, real pluc on PATH),

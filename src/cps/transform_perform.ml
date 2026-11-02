@@ -274,17 +274,67 @@ let substitute_paragraph_markers bodies term =
   let is_ignore_binding x =
     String.length x >= 7 && String.sub x 0 7 = "ignore_"
   in
+  (* A paragraph-call marker, seeing through the source-location
+     wrappers [locate_marker] adds. A loop body consisting of a
+     single paragraph call lowers (via [transform_stmt], not the
+     rest-threading dispatcher) to a bare located marker with no
+     terminal VUnit, so [extend_body_with_recurse] wraps it in a
+     plain TLet; without location transparency that wrapper falls
+     into the general arm below and the paragraph's rebindings stay
+     confined to the RHS — the loop's recursive call then threads
+     stale values (lane 40 Q1: VARYING+paragraph gave 0, UNTIL+single
+     paragraph looped forever). The splice re-applies the marker's
+     own location wrappers around the pasted body, exactly as the
+     general arm's splice does for ignore-bound markers — call-site
+     attribution (and published source maps) is unchanged; only the
+     value scope is repaired. *)
+  let rec marker_target = function
+    | TVar v -> perform_marker_name v
+    | TLocated (_, t) -> marker_target t
+    | _ -> None
+  in
+  (* S1 (lane 40 r3, review B1): a THRU range lowers (via
+     [transform_perform_thru] and [CpsPatterns.sequence]) to nested
+     [TLet (ignore_, marker, rest)] ending in a bare marker. As a
+     loop body's single statement that sequence goes through
+     [transform_stmt] (not the rest-threading dispatcher), so it
+     carries no terminal VUnit and [extend_body_with_recurse] wraps
+     it in a plain TLet — exactly like the single-paragraph case
+     above, except the RHS is a sequence rather than one marker
+     (statement-located, so the sequence itself sits under a
+     [TLocated]), so neither the direct-marker arm nor the general
+     ignore-bound arm below fires, and the recursive call lands
+     outside the range's rebindings (stale value, or a counter that
+     never advances). Nested THRU ranges and paragraphs that
+     themselves PERFORM a THRU range resolve through the same
+     substitution once the outer sequence splices. *)
+  let rec is_marker_seq = function
+    | t when marker_target t <> None -> true
+    | TLocated (_, t) -> is_marker_seq t
+    | TLet (x, e, rest) when is_ignore_binding x && marker_target e <> None ->
+        is_marker_seq rest
+    | _ -> false
+  in
+  (* Location wrappers around a marker RHS, outermost-first. *)
+  let rec marker_locs = function
+    | TLocated (loc, t) -> loc :: marker_locs t
+    | _ -> []
+  in
+  let rewrap locs t =
+    List.fold_right (fun loc acc -> TLocated (loc, acc)) locs t
+  in
   let rec sub t =
     match t with
     | TLocated (loc, term) -> TLocated (loc, sub term)
-    | TLet (x, TVar v, rest) when perform_marker_name v <> None ->
-        let name = Option.get (perform_marker_name v) in
+    | TLet (x, e, rest) when marker_target e <> None ->
+        let name = Option.get (marker_target e) in
         (match resolve_marker name with
          | Some body ->
              let body' = sub body in
              let rest' = sub rest in
              if Utils.has_terminal_unit body' then
-               Utils.replace_terminal_unit body' rest'
+               rewrap (marker_locs e)
+                 (Utils.replace_terminal_unit body' rest')
              else
                (* DEF-B-01: the paragraph body ends in a term with no
                   terminal VUnit — a PERFORM VARYING/UNTIL loop
@@ -298,9 +348,35 @@ let substitute_paragraph_markers bodies term =
                   (Mutations made inside the body's own statement list
                   do not scope over [rest'] in this fallback — the same
                   shadowing rule as [CpsPatterns.sequence] and the
-                  non-terminal statement wrapper in transform.ml.) *)
-             TLet (x, body', rest')
-         | None -> TLet (x, TVar v, sub rest))
+                  non-terminal statement wrapper in transform.ml.)
+                  S3 (lane 40 r3, review N1): re-apply the call-site
+                  locations around the pasted body, exactly like the
+                  terminal-unit branch above — otherwise the pasted
+                  paragraph inherits the enclosing statement's
+                  location and published source maps drift while the
+                  UPLC is identical. *)
+             TLet (x, rewrap (marker_locs e) body', rest')
+         | None -> TLet (x, sub e, sub rest))
+    | TLet (x, e, rest)
+      when (not (is_ignore_binding x)) && is_marker_seq e ->
+        (* S1 (lane 40 r3, review B1): splice a THRU marker sequence
+           exactly like the general ignore-bound splice below, so a
+           loop body that is only [PERFORM p THRU q] threads the
+           range's writes across iterations. This arm only sees the
+           [extend_body_with_recurse] wrapper (a non-ignore binder
+           around a marker sequence with no terminal VUnit):
+           ignore-bound sequences keep the general arm's behaviour
+           byte-identically (no location rewrap there, none here).
+           Nested THRU ranges and paragraphs that themselves PERFORM
+           a THRU range resolve through the same substitution once
+           the outer sequence splices. *)
+        let e' = sub e in
+        let rest' = sub rest in
+        if Utils.has_terminal_unit e' then (
+          changed := true;
+          Utils.replace_terminal_unit e' rest')
+        else
+          TLet (x, e', rest')
     | TVar v ->
         (match perform_marker_name v with
          | Some name ->
@@ -369,10 +445,20 @@ let parent_of_condition condition_values id =
 (** Collect variables mutated in a statement list (AST level).
     Walks the body and returns unique variable names that are targets
     of ADD TO, SUBTRACT FROM, MOVE TO, COMPUTE, or SET (including
-    SET <88> TO TRUE, which mutates the 88 parent). Only considers
-    direct statements — mutations inside called paragraphs are
-    invisible to the loop's scope. *)
-let collect_body_mutations ?(condition_values = []) ?set_parent stmts =
+    SET <88> TO TRUE, which mutates the 88 parent). Writes made by
+    paragraphs the body PERFORMs (PERFORM p, PERFORM p THRU q,
+    nested) are collected transitively through [ctx]'s paragraph
+    snapshot, by storage binding like every direct write form, so a
+    loop threads exactly what its body writes. Without [ctx] the
+    historical direct-only collection applies. *)
+(* Lane 40 (controller decision 2026-10-31: correctness over D1):
+   the P1 CORR-leaf expansion below and the P2 paragraph expansion
+   in [collect_named] apply to every program. A UPLC change in a
+   program with unique names is allowed when it repairs a wrong
+   value shown at value level: a singly-declared name written by a
+   loop-called paragraph kept BASE3's cross-iteration staleness
+   (silent 0 instead of the written value). *)
+let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
   (* G3.3: loop accumulators thread the SET write's storage binding
      (via [Transform_expr.set_condition_write_name]), not the bare
      88-parent name — otherwise a SET on a multiply-declared parent
@@ -387,6 +473,24 @@ let collect_body_mutations ?(condition_values = []) ?set_parent stmts =
     | OpIdentifier id -> Some id
     | _ -> None
   in
+  (* P2 (lane 40): paragraph statement snapshot and declaration-order
+     names for THRU expansion; empty without [ctx]. The expansion
+     applies whenever [ctx] is present (controller decision
+     2026-10-31: correctness over D1). *)
+  let expand_paragraphs = Option.is_some ctx in
+  let para_stmts =
+    match ctx with
+    | None -> []
+    | Some c -> c.Transform_context.paragraph_stmts
+  in
+  let para_names =
+    match ctx with
+    | None -> []
+    | Some c -> c.Transform_context.paragraph_names
+  in
+  (* Cycle guard: paragraphs may PERFORM each other (the substitution
+     fixed point rejects true cycles); collection must terminate. *)
+  let visited = Hashtbl.create 16 in
   let rec collect acc (stmt : statement node) =
     match stmt.node with
     | AddStmt { dest; _ } ->
@@ -408,6 +512,13 @@ let collect_body_mutations ?(condition_values = []) ?set_parent stmts =
         List.fold_left collect acc body
     | PerformStmt (PerformVaryingMap { body; _ }) ->
         List.fold_left collect acc body
+    | PerformStmt (PerformParagraph name) ->
+        if expand_paragraphs then collect_named acc name else acc
+    | PerformStmt (PerformThru { from_para; to_para }) ->
+        if expand_paragraphs then
+          List.fold_left collect_named acc
+            (thru_range_names para_names from_para to_para)
+        else acc
     | EvaluateStmt { when_clauses; when_other; _ } ->
         let acc =
           List.fold_left
@@ -445,12 +556,54 @@ let collect_body_mutations ?(condition_values = []) ?set_parent stmts =
            loop body; without threading it, post-loop reads (and UNTIL
            conditions) saw the stale pre-loop binding. *)
         (match returning with Some r -> r :: acc | None -> acc)
-    | MoveCorresponding (_src_record, dest_record, _) ->
-        (* DEF-B-07: MOVE CORRESPONDING writes every same-named
-           subordinate of [dest_record]; the record name itself is the
-           destination the loop must thread. *)
-        dest_record :: acc
+    | MoveCorresponding (src_record, dest_record, _) -> (
+        (* P1 (lane 40): thread exactly the storage bindings the body
+           writes — the destination's matched leaves through
+           [corr_storage_binding], the same helper the lowering uses —
+           never the destination group name (whose binding the body
+           never writes, so post-loop reads went stale). WS
+           destinations only: a LINKAGE or unresolvable destination
+           keeps the historical group name, preserving the lowering's
+           own refusal/diagnostic precedence. Applies to every
+           program (controller decision 2026-10-31: correctness
+           over D1). *)
+        match ctx with
+        | None -> dest_record :: acc
+        | Some c -> (
+            match
+              ( Transform_expr.corr_find_group c src_record,
+                Transform_expr.corr_find_group c dest_record )
+            with
+            | Some src_g, Some (Transform_expr.Corr_ws (dst_top, dst_subs)) ->
+                let pairs =
+                  Transform_expr.corr_match_pairs
+                    (Transform_expr.corr_leaf_paths
+                       (Transform_expr.corr_group_subs src_g))
+                    (Transform_expr.corr_leaf_paths dst_subs)
+                in
+                List.map
+                  (fun ((_, _), (dest_name, _)) ->
+                    Transform_expr.corr_storage_binding (Some dst_top)
+                      dest_record dest_name)
+                  pairs
+                @ acc
+            | _ -> dest_record :: acc))
     | _ -> acc
+  (* P2 (lane 40): collect one performed paragraph's writes,
+     transitively through the paragraphs it PERFORMs, with the same
+     storage-binding mapping as direct writes (SET parents via
+     [set_parent], CORRESPONDING leaves via the arm above). Unknown
+     paragraphs contribute nothing — the lowering raises its own
+     diagnostic there. Reached only when [expand_paragraphs] holds
+     ([ctx] present). *)
+  and collect_named acc name =
+    if Hashtbl.mem visited name then acc
+    else begin
+      Hashtbl.replace visited name ();
+      match List.assoc_opt name para_stmts with
+      | None -> acc
+      | Some pstmts -> List.fold_left collect acc pstmts
+    end
   in
   List.sort_uniq String.compare (List.fold_left collect [] stmts)
 
@@ -623,7 +776,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values
       ~set_parent:(Transform_expr.set_condition_write_name ctx)
-      body
+      ~ctx body
   in
   (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
      in the body write (transitively). Empty on the default path. *)
@@ -751,7 +904,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values
       ~set_parent:(Transform_expr.set_condition_write_name ctx)
-      body
+      ~ctx body
   in
   (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
      in the body write (transitively). Empty on the default path. *)
@@ -869,7 +1022,14 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     match tail_stmts with Some f -> f | None -> transform_stmts
   in
   let map_decl =
-    match List.assoc_opt map_name ctx.map_fields with
+    (* Lane 40 P3: the referenced declaration's MAP-OF types through
+       the shared resolution (bare name: the historical table lookup,
+       verbatim — a duplicate bare name still refuses at [map_term]
+       below). *)
+    match
+      Transform_expr.map_decl_of_operand ctx
+        (Cabol_common.Ast.OpIdentifier map_name)
+    with
     | Some md -> md
     | None ->
         Error.raise (UnsupportedPattern
@@ -887,7 +1047,7 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values
       ~set_parent:(Transform_expr.set_condition_write_name ctx)
-      body
+      ~ctx body
   in
   (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
      in the body write (transitively). Empty on the default path. *)
