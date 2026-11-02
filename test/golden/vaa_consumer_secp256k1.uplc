@@ -224,6 +224,7 @@
                                                                     (delay
                                                                     [(lam link_fields_cached_vaa_redeemer_47_16251
                                                                     [(lam WS_LOOKUP_IDX_uw_56_16254
+                                                                    [(lam postshare_16352
                                                                     (case
                                                                     [(builtin equalsInteger)
                                                                     WS_LOOKUP_IDX_uw_56_16254
@@ -245,56 +246,39 @@
                                                                     WS_LOOKUP_IDX_uw_56_16254
                                                                     (con integer 4)]
                                                                     (error)
-                                                                    [k_shared_k_30_9880
-                                                                    (con bytestring #03a92c9b7cac68758de5783ed8e5123598e4ad137091e42987d3bad8a08e35bf3d)
-                                                                    (con bytestring #034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa)
-                                                                    (con bytestring #036360e856310ce5d294e8be33fc807077dc56ac80d95d9cd4ddbd21325eff73f7)
-                                                                    (con bytestring #031d16453b3ab3132acb0a5bc16cc49690d819a585267915cd5a064e2a0ad40599)
-                                                                    (con bytestring #03ff8adab52623bcb2717fc71d7edc6f55e98396e6c234dff01f307a12b2af1c99)
-                                                                    VAA_NULLIFIER_POLICY_16146
+                                                                    [postshare_16352
+                                                                    (con unit ())
                                                                     (con bytestring #03ff8adab52623bcb2717fc71d7edc6f55e98396e6c234dff01f307a12b2af1c99)
                                                                     link_fields_cached_vaa_redeemer_47_16251
                                                                     pv11_pair_b_16288])
-                                                                    [k_shared_k_30_9880
-                                                                    (con bytestring #03a92c9b7cac68758de5783ed8e5123598e4ad137091e42987d3bad8a08e35bf3d)
-                                                                    (con bytestring #034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa)
-                                                                    (con bytestring #036360e856310ce5d294e8be33fc807077dc56ac80d95d9cd4ddbd21325eff73f7)
-                                                                    (con bytestring #031d16453b3ab3132acb0a5bc16cc49690d819a585267915cd5a064e2a0ad40599)
-                                                                    (con bytestring #03ff8adab52623bcb2717fc71d7edc6f55e98396e6c234dff01f307a12b2af1c99)
-                                                                    VAA_NULLIFIER_POLICY_16146
+                                                                    [postshare_16352
+                                                                    (con unit ())
                                                                     (con bytestring #031d16453b3ab3132acb0a5bc16cc49690d819a585267915cd5a064e2a0ad40599)
                                                                     link_fields_cached_vaa_redeemer_47_16251
                                                                     pv11_pair_b_16288])
-                                                                    [k_shared_k_30_9880
-                                                                    (con bytestring #03a92c9b7cac68758de5783ed8e5123598e4ad137091e42987d3bad8a08e35bf3d)
-                                                                    (con bytestring #034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa)
-                                                                    (con bytestring #036360e856310ce5d294e8be33fc807077dc56ac80d95d9cd4ddbd21325eff73f7)
-                                                                    (con bytestring #031d16453b3ab3132acb0a5bc16cc49690d819a585267915cd5a064e2a0ad40599)
-                                                                    (con bytestring #03ff8adab52623bcb2717fc71d7edc6f55e98396e6c234dff01f307a12b2af1c99)
-                                                                    VAA_NULLIFIER_POLICY_16146
+                                                                    [postshare_16352
+                                                                    (con unit ())
                                                                     (con bytestring #036360e856310ce5d294e8be33fc807077dc56ac80d95d9cd4ddbd21325eff73f7)
                                                                     link_fields_cached_vaa_redeemer_47_16251
                                                                     pv11_pair_b_16288])
-                                                                    [k_shared_k_30_9880
-                                                                    (con bytestring #03a92c9b7cac68758de5783ed8e5123598e4ad137091e42987d3bad8a08e35bf3d)
-                                                                    (con bytestring #034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa)
-                                                                    (con bytestring #036360e856310ce5d294e8be33fc807077dc56ac80d95d9cd4ddbd21325eff73f7)
-                                                                    (con bytestring #031d16453b3ab3132acb0a5bc16cc49690d819a585267915cd5a064e2a0ad40599)
-                                                                    (con bytestring #03ff8adab52623bcb2717fc71d7edc6f55e98396e6c234dff01f307a12b2af1c99)
-                                                                    VAA_NULLIFIER_POLICY_16146
+                                                                    [postshare_16352
+                                                                    (con unit ())
                                                                     (con bytestring #034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa)
                                                                     link_fields_cached_vaa_redeemer_47_16251
                                                                     pv11_pair_b_16288])
-                                                                    [k_shared_k_30_9880
-                                                                    (con bytestring #03a92c9b7cac68758de5783ed8e5123598e4ad137091e42987d3bad8a08e35bf3d)
-                                                                    (con bytestring #034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa)
-                                                                    (con bytestring #036360e856310ce5d294e8be33fc807077dc56ac80d95d9cd4ddbd21325eff73f7)
-                                                                    (con bytestring #031d16453b3ab3132acb0a5bc16cc49690d819a585267915cd5a064e2a0ad40599)
-                                                                    (con bytestring #03ff8adab52623bcb2717fc71d7edc6f55e98396e6c234dff01f307a12b2af1c99)
-                                                                    VAA_NULLIFIER_POLICY_16146
+                                                                    [postshare_16352
+                                                                    (con unit ())
                                                                     (con bytestring #03a92c9b7cac68758de5783ed8e5123598e4ad137091e42987d3bad8a08e35bf3d)
                                                                     link_fields_cached_vaa_redeemer_47_16251
                                                                     pv11_pair_b_16288]))
+                                                                    (lam postshare_arg_16353
+                                                                    [k_shared_k_30_9880
+                                                                    (con bytestring #03a92c9b7cac68758de5783ed8e5123598e4ad137091e42987d3bad8a08e35bf3d)
+                                                                    (con bytestring #034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aa)
+                                                                    (con bytestring #036360e856310ce5d294e8be33fc807077dc56ac80d95d9cd4ddbd21325eff73f7)
+                                                                    (con bytestring #031d16453b3ab3132acb0a5bc16cc49690d819a585267915cd5a064e2a0ad40599)
+                                                                    (con bytestring #03ff8adab52623bcb2717fc71d7edc6f55e98396e6c234dff01f307a12b2af1c99)
+                                                                    VAA_NULLIFIER_POLICY_16146])])
                                                                     [(builtin unIData)
                                                                     [f_headList_16342
                                                                     [f_tailList_16343
