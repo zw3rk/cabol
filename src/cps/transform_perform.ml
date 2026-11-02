@@ -744,20 +744,53 @@ let scan_subtrees table body =
   in
   scan [] [] body
 
-(** Exact alpha-equality (lane 42 W4): simultaneous traversal pairing
-    bound value variables and bound continuation names positionally;
-    free names must be identical; locations transparent. Guards the
-    hash groups against collisions before any sharing. *)
+(** Exact alpha-equality (lane 42 W4, pairing fixed lane 42 R3):
+    simultaneous traversal pairing bound value variables and bound
+    continuation names positionally; free names must be identical;
+    locations transparent. Guards the hash groups against collisions
+    before any sharing. *)
 let alpha_equal_terms t1 t2 =
+  (* Positional binder lookup (lane 42 R3): [pairs] maps pattern
+     binders to candidate binders, most recent (innermost) first. A
+     name occurrence is identified by the index of its innermost
+     binder: the first pair whose fst (pattern side) or snd
+     (candidate side) spells the name. *)
+  let pos_fst x pairs =
+    let rec go i = function
+      | [] -> None
+      | (a, _) :: rest -> if a = x then Some i else go (i + 1) rest
+    in
+    go 0 pairs
+  in
+  let pos_snd y pairs =
+    let rec go i = function
+      | [] -> None
+      | (_, b) :: rest -> if b = y then Some i else go (i + 1) rest
+    in
+    go 0 pairs
+  in
+  (* Bijective binder pairing (lane 42 R3): two occurrences are the
+     same variable iff both sides are free (no innermost binder on
+     either side) and spelled the same, or both bound at the same
+     pair position. The one-directional test this replaces accepted
+     a free pattern name against a same-spelled bound candidate
+     name (and the [Some] branch never checked the candidate side
+     was bound innermost), so a loop over the WS item I matched a
+     loop binding I as its counter and the shared jump read the
+     wrong value (review B1). Same rule governs value names
+     ([pairs]) and continuation names ([pairs_c]). *)
+  let same_at pairs x y =
+    match (pos_fst x pairs, pos_snd y pairs) with
+    | None, None -> x = y
+    | Some i, Some j -> i = j
+    | _ -> false
+  in
   let rec eq pairs pairs_c t1 t2 =
     match (t1, t2) with
     | TLocated (_, t1), _ -> eq pairs pairs_c t1 t2
     | _, TLocated (_, t2) -> eq pairs pairs_c t1 t2
     | TValue v1, TValue v2 -> v1 = v2
-    | TVar x, TVar y -> (
-        match List.assoc_opt x pairs with
-        | Some y' -> y' = y
-        | None -> x = y)
+    | TVar x, TVar y -> same_at pairs x y
     | TError e1, TError e2 -> e1 = e2
     | TLet (x, e, b), TLet (x', e', b') ->
         eq pairs pairs_c e e' && eq ((x, x') :: pairs) pairs_c b b'
@@ -787,21 +820,13 @@ let alpha_equal_terms t1 t2 =
         | res -> res && eq pairs pairs_c f f'
         | exception Invalid_argument _ -> false)
     | TContApp (k, args), TContApp (k', args') ->
-        let kk =
-          match List.assoc_opt k pairs_c with
-          | Some k'' -> k'' = k'
-          | None -> k = k'
-        in
-        kk
+        same_at pairs_c k k'
         &&
         (try List.for_all2 (eq pairs pairs_c) args args'
          with Invalid_argument _ -> false)
     | TPrimApp (op, args, k), TPrimApp (op', args', k') ->
         op = op'
-        &&
-        (match List.assoc_opt k pairs_c with
-        | Some k'' -> k'' = k'
-        | None -> k = k')
+        && same_at pairs_c k k'
         &&
         (try List.for_all2 (eq pairs pairs_c) args args'
          with Invalid_argument _ -> false)
