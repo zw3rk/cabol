@@ -164,8 +164,9 @@ module GroupMap = Map.Make (struct
   let compare = compare_skey
 end)
 
-(** Shape key plus free-variable slots of a candidate root (see [skey]
-    for the atom mapping). *)
+(** Shape key plus free-variable slots of one occurrence, used only for
+    the rewritten call sites (each occurrence keeps its own names, so
+    its slots are read from the occurrence itself, not the group). *)
 let shape_of prelude term =
   let counter = ref 0 in
   let slots = ref [] in
@@ -211,6 +212,131 @@ let shape_of prelude term =
   let key = go [] term in
   (key, !slots)
 
+(** Bottom-up census summary: the alpha-invariant key, first-appearance
+    slots and counter-lambda count of one subterm in its own root frame.
+    one node's own-root-frame result exactly as [shape_of] computes
+    it per subterm (same key constructors and ordering, same slot
+    order, same pre-order counter canonicals), but built from the
+    children's summaries instead of rebuilt from scratch, turning the
+    per-round census from quadratic into linear. *)
+type summary = { key : skey; slots : name list; nlam : int }
+
+(** Shift bound-variable canonicals by [bump], remap free slots through
+    [remap] (a sibling's slots take the low indices), and optionally
+    bind slot [bind] to [SKBound 0] (renumbering higher slots down).
+    One traversal serves lambda-binding and application merging. De
+    Bruijn indices and literals are untouched. *)
+let rec adjust_key ~bump ~remap ~bind key =
+  let adj k = adjust_key ~bump ~remap ~bind k in
+  match key with
+  | SKBound i -> SKBound (i + bump)
+  | SKLambda (c, b) -> SKLambda (c + bump, adj b)
+  | SKSlot i -> (
+      match bind with
+      | Some j when i = j -> SKBound 0
+      | Some j when i > j -> SKSlot (i - 1)
+      | _ -> (
+          match remap with None -> SKSlot i | Some r -> SKSlot (r i)))
+  | SKApply (f, x) -> SKApply (adj f, adj x)
+  | SKDelay t -> SKDelay (adj t)
+  | SKForce t -> SKForce (adj t)
+  | SKCase (s, bs) -> SKCase (adj s, List.map adj bs)
+  | (SKPrelude _ | SKFreeDb _ | SKConst _ | SKBuiltin _ | SKError) as a -> a
+
+(** Merge a function's slots with its argument's: the function's slots
+    keep their indices; new argument slots append in encounter order.
+    Returns the merged list plus the argument-frame to merged-frame
+    index map. *)
+let merge_slots slots_f slots_x =
+  let merged = ref slots_f in
+  let find n =
+    let rec go i = function
+      | [] -> None
+      | s :: _ when s = n -> Some i
+      | _ :: r -> go (i + 1) r
+    in
+    go 0 !merged
+  in
+  let remap =
+    List.map
+      (fun n ->
+        match find n with
+        | Some j -> j
+        | None ->
+            merged := !merged @ [ n ];
+            List.length !merged - 1)
+      slots_x
+  in
+  let table = Array.of_list remap in
+  (!merged, fun i -> table.(i))
+
+(** Position of a name in a slot list (structural name identity, the
+    same equality [shape_of] uses). *)
+let index_of_name name slots =
+  let rec go i = function
+    | [] -> None
+    | s :: _ when s = name -> Some i
+    | _ :: r -> go (i + 1) r
+  in
+  go 0 slots
+
+(** Combine helpers: one node's summary from its children's, in the
+    node's own root frame. Shared by the census walk and the
+    single-pass rewriter so both key identically. *)
+let sum_var prelude name =
+  if NSet.mem name prelude then { key = SKPrelude name; slots = []; nlam = 0 }
+  else { key = SKSlot 0; slots = [ name ]; nlam = 0 }
+
+let sum_db i = { key = SKFreeDb i; slots = []; nlam = 0 }
+
+let sum_lambda name (sb : summary) =
+  let bind = index_of_name name sb.slots in
+  let key =
+    SKLambda (0, adjust_key ~bump:1 ~remap:None ~bind sb.key)
+  in
+  let slots =
+    match bind with
+    | None -> sb.slots
+    | Some j -> List.filteri (fun i _ -> i <> j) sb.slots
+  in
+  { key; slots; nlam = sb.nlam + 1 }
+
+let sum_lambda_db i (sb : summary) =
+  { key = SKLambda (i, sb.key); slots = sb.slots; nlam = sb.nlam }
+
+let sum_apply (sf : summary) (sx : summary) =
+  let merged, remap = merge_slots sf.slots sx.slots in
+  let key =
+    SKApply
+      (sf.key, adjust_key ~bump:sf.nlam ~remap:(Some remap) ~bind:None sx.key)
+  in
+  { key; slots = merged; nlam = sf.nlam + sx.nlam }
+
+let sum_delay (s : summary) = { key = SKDelay s.key; slots = s.slots; nlam = s.nlam }
+
+let sum_force (s : summary) = { key = SKForce s.key; slots = s.slots; nlam = s.nlam }
+
+let sum_case (ss : summary) sbs =
+  let merged = ref ss.slots in
+  let bump = ref ss.nlam in
+  let keys =
+    List.map
+      (fun sb ->
+        let merged', remap = merge_slots !merged sb.slots in
+        merged := merged';
+        let k = adjust_key ~bump:!bump ~remap:(Some remap) ~bind:None sb.key in
+        bump := !bump + sb.nlam;
+        k)
+      sbs
+  in
+  { key = SKCase (ss.key, keys); slots = !merged; nlam = !bump }
+
+let sum_const c = { key = SKConst c; slots = []; nlam = 0 }
+
+let sum_builtin b = { key = SKBuiltin b; slots = []; nlam = 0 }
+
+let sum_error = { key = SKError; slots = []; nlam = 0 }
+
 (** Child steps from the core root (function child, argument, lambda
     body, scrutinee, nth branch, force body). Location wrappers carry
     no step. Delay bodies carry no step either: any path that would
@@ -218,10 +344,26 @@ let shape_of prelude term =
     delay. *)
 type step = F | X | B | S | R of int | Bang
 
-(** One repeated group: first occurrence, syntactic count, and every
+(** One repeated group: first occurrence, syntactic count, every
     occurrence as a root-first step path plus its term (physical
-    references, never copied). *)
-type group = { first : term; count : int; occs : (step list * term) list }
+    references, never copied), the first occurrence's free-variable
+    slots in first-appearance order, and its exact standalone flat
+    width in bits. *)
+type group = {
+  first : term;
+  count : int;
+  occs : (step list * term) list;
+  slots : name list;
+  bits : int;
+}
+
+(** Raw census entry: pre-order index, path, term and slots per
+    recorded occurrence (post-order recording; the index restores
+    pre-order first/occurrence order afterwards). *)
+type raw_entry = {
+  r_count : int;
+  r_occs : (int * step list * term * name list) list;
+}
 
 (** All names occurring anywhere in a term (binders and variables,
     free or bound). Fresh shared names avoid every one. *)
@@ -325,42 +467,114 @@ let rec core_has_debruijn = function
   | Case (scrutinee, branches) -> core_has_debruijn scrutinee || List.exists core_has_debruijn branches
   | Var _ | Constant _ | Builtin _ | Error -> false
 
-(** Locate every repeated candidate: one walk computing one grouping
-    key per candidate subterm (non-trivial, strict-headed, at least
-    64 bits). Paths are root-first step lists. *)
+(** Locate every repeated candidate: one bottom-up walk computing one
+    grouping key per candidate subterm (non-trivial, strict-headed, at
+    least 64 bits). Paths are root-first step lists. Keys and slots
+    come from one linear bottom-up pass; exact standalone flat bits
+    are measured once per occurrence of a repeated group only, so the
+    census as a whole is linear instead of quadratic. Recording is
+    post-order but each occurrence carries its pre-order index, and the
+    surviving first/occurrence order is exactly the old pre-order one. *)
 let locate_groups prelude core =
   let table = ref GroupMap.empty in
-  let record key term path =
+  let pre = ref 0 in
+  let record key slots term path idx =
     let entry =
       match GroupMap.find_opt key !table with
-      | None -> { first = term; count = 1; occs = [ (path, term) ] }
-      | Some g -> { g with count = g.count + 1; occs = (path, term) :: g.occs }
+      | None -> { r_count = 1; r_occs = [ (idx, path, term, slots) ] }
+      | Some g ->
+          {
+            r_count = g.r_count + 1;
+            r_occs = (idx, path, term, slots) :: g.r_occs;
+          }
     in
     table := GroupMap.add key entry !table
   in
-  let rec walk rev_path term =
-    (if
-       (not (is_trivial term))
-       && (not (is_lazy_head term))
-       && Factor_model.factor_flat_bits term >= Factor_model.min_factor_bits
-     then
-       let key, _ = shape_of prelude term in
-       record key term (List.rev rev_path));
-    match view term with
-    | TLocated (_, inner) -> walk rev_path inner
-    | Var _ | Constant _ | Builtin _ | Error -> ()
-    | Lambda (_, body) -> walk (B :: rev_path) body
-    | Apply (f, x) ->
-        walk (F :: rev_path) f;
-        walk (X :: rev_path) x
-    | Delay t -> walk (B :: rev_path) t
-    | Force t -> walk (Bang :: rev_path) t
-    | Case (s, bs) ->
-        walk (S :: rev_path) s;
-        List.iteri (fun i b -> walk (R i :: rev_path) b) bs
+  let rec walk rev_path term : summary =
+    let idx = !pre in
+    incr pre;
+    let s =
+      match view term with
+      | TLocated _ -> assert false (* unreachable: [view] strips *)
+      | Var (Name _ as name) -> sum_var prelude name
+      | Var (DeBruijn i) -> sum_db i
+      | Lambda ((Name _ as name), body) ->
+          let sb = walk (B :: rev_path) body in
+          sum_lambda name sb
+      | Lambda (DeBruijn i, body) ->
+          let sb = walk (B :: rev_path) body in
+          sum_lambda_db i sb
+      | Apply (f, x) ->
+          (* Sequenced with let-in (never nested calls): OCaml
+             argument evaluation order is unspecified, and the
+             pre-order index must match visit order exactly. *)
+          let sf = walk (F :: rev_path) f in
+          let sx = walk (X :: rev_path) x in
+          sum_apply sf sx
+      | Delay t -> sum_delay (walk (B :: rev_path) t)
+      | Force t -> sum_force (walk (Bang :: rev_path) t)
+      | Case (scrutinee, branches) ->
+          let ss = walk (S :: rev_path) scrutinee in
+          let sbs = List.mapi (fun i b -> walk (R i :: rev_path) b) branches in
+          sum_case ss sbs
+      | Constant c -> sum_const c
+      | Builtin b -> sum_builtin b
+      | Error -> sum_error
+    in
+    (if (not (is_trivial term)) && (not (is_lazy_head term)) then
+       record s.key s.slots term (List.rev rev_path) idx);
+    s
   in
-  walk [] core;
-  !table
+  let _ = walk [] core in
+  (* Gate occurrences on exact standalone bits; the surviving first is
+     the pre-order-first passing occurrence and the surviving order is
+     reverse pre-order, exactly as the old per-subterm gate recorded. *)
+  GroupMap.fold
+    (fun key g acc ->
+      if g.r_count < 2 then
+        (* Singletons are never decided (all consumers require
+           count >= 2); keep them structurally with unread bits. *)
+        match g.r_occs with
+        | [] -> acc (* unreachable: count >= 1 *)
+        | (_, p, t, sl) :: _ ->
+            GroupMap.add key
+              { first = t; count = g.r_count; occs = [ (p, t) ]; slots = sl; bits = -1 }
+              acc
+      else
+        let measured =
+          List.map
+            (fun (i, p, t, sl) -> (i, p, t, sl, Factor_model.factor_flat_bits t))
+            g.r_occs
+        in
+        let passing =
+          List.filter
+            (fun (_, _, _, _, b) -> b >= Factor_model.min_factor_bits)
+            measured
+        in
+        match
+          List.sort
+            (fun (a, _, _, _, _) (b, _, _, _, _) -> compare a b)
+            passing
+        with
+        | [] | [ _ ] -> acc
+        | (_, _, t0, sl0, b0) :: _ as asc ->
+            let occs =
+              List.map
+                (fun (_, p, t, _, _) -> (p, t))
+                (List.sort
+                   (fun (a, _, _, _, _) (b, _, _, _, _) -> compare b a)
+                   asc)
+            in
+            GroupMap.add key
+              {
+                first = t0;
+                count = List.length asc;
+                occs;
+                slots = sl0;
+                bits = b0;
+              }
+              acc)
+    !table GroupMap.empty
 
 (** Follow root-first steps from a term (location-transparent). Raises
     [Not_found] on a corrupt path. *)
@@ -629,13 +843,12 @@ and decide_agreed ~is_z _prelude prelude_set core _key g free =
 
 (** Full-parameter mode: occurrences resolve free names differently;
     the differing variables become parameters, factoring-style. *)
-and decide_param ~is_z prelude prelude_set core _key g _first_set =
+and decide_param ~is_z _prelude prelude_set core _key g _first_set =
   let paths = List.map fst g.occs in
   match ancestor_bound ~is_z prelude_set core g with
   | None, _ -> Refuse "unbounded-ancestor"
   | Some (m, _), anc ->
-      let _, slots = shape_of prelude g.first in
-      let params = slots in
+      let params = g.slots in
       let binders = binders_of g.first in
       if List.exists (fun p -> NSet.mem p binders) params then Refuse "unhygienic-param"
       else
@@ -654,10 +867,12 @@ and decide_param ~is_z prelude prelude_set core _key g _first_set =
           in
           if shadowed_prelude then Refuse "shadowed-prelude" else decide_fee g (NSet.of_list params) params m false anc
 
-(** Saving and fee gates shared by both modes. *)
+(** Saving and fee gates shared by both modes. [body_bits] is the
+    first occurrence's exact standalone width, measured once at
+    census time. *)
 and decide_fee g _free params mult mode_a anc =
   let n = g.count in
-  let body_bits = Factor_model.factor_flat_bits g.first in
+  let body_bits = g.bits in
   let k = max 1 (List.length params) in
   let call_bits = 12 + (16 * k) in
   let def_bits = 8 + (4 * k) + body_bits in
@@ -752,39 +967,60 @@ let call_at f mode_a slots_first prelude_set occurrence =
 
 (** Replace every occurrence of [key] under [at] by a call of [f].
     Same-key occurrences cannot nest (a proper subterm has a different
-    key), so every match is outermost. *)
-let replace_under prelude prelude_set key f mode_a slots_first at =
-  let key_of sub =
-    let k, _ = shape_of prelude sub in
-    k
-  in
-  let rec go term =
-    if compare_skey (key_of term) key = 0 then call_at f mode_a slots_first prelude_set term
-    else
+    key), so every match is outermost. One bottom-up pass keys and
+    rewrites together: a match therefore sees only original
+    descendants, exactly as the old key-then-descend order. *)
+let replace_under prelude_set key f mode_a slots_first at =
+  let rec go term : summary * term =
+    let s, term' =
       match term with
       | TLocated (loc, inner) ->
-          let inner' = go inner in
-          if inner' == inner then term else TLocated (loc, inner')
-      | Apply (fn, x) ->
-          let fn' = go fn and x' = go x in
-          if fn' == fn && x' == x then term else Apply (fn', x')
-      | Lambda (name, body) ->
-          let body' = go body in
-          if body' == body then term else Lambda (name, body')
-      | Delay t ->
-          let t' = go t in
-          if t' == t then term else Delay t'
-      | Force t ->
-          let t' = go t in
-          if t' == t then term else Force t'
-      | Case (scrutinee, branches) ->
-          let scrutinee' = go scrutinee in
-          let branches' = List.map go branches in
-          if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches then term
-          else Case (scrutinee', branches')
-      | Var _ | Constant _ | Builtin _ | Error -> term
+          let si, inner' = go inner in
+          (si, if inner' == inner then term else TLocated (loc, inner'))
+      | _ -> (
+          match view term with
+          | TLocated _ -> assert false (* unreachable: [view] strips *)
+          | Var (Name _ as name) as v -> (sum_var prelude_set name, v)
+          | Var (DeBruijn i) as v -> (sum_db i, v)
+          | Lambda ((Name _ as name), body) ->
+              let sb, body' = go body in
+              ( sum_lambda name sb,
+                if body' == body then term else Lambda (name, body') )
+          | Lambda (DeBruijn i, body) ->
+              let sb, body' = go body in
+              ( sum_lambda_db i sb,
+                if body' == body then term else Lambda (DeBruijn i, body') )
+          | Apply (fn, x) ->
+              let sf, fn' = go fn in
+              let sx, x' = go x in
+              ( sum_apply sf sx,
+                if fn' == fn && x' == x then term else Apply (fn', x') )
+          | Delay t ->
+              let st, t' = go t in
+              (sum_delay st, if t' == t then term else Delay t')
+          | Force t ->
+              let st, t' = go t in
+              (sum_force st, if t' == t then term else Force t')
+          | Case (scrutinee, branches) ->
+              let ss, scrutinee' = go scrutinee in
+              let sbs, branches' = List.split (List.map go branches) in
+              ( sum_case ss sbs,
+                if scrutinee' == scrutinee && List.for_all2 ( == ) branches' branches
+                then term
+                else Case (scrutinee', branches') )
+          | (Constant _ | Builtin _ | Error) as c ->
+              ( (match c with
+                | Constant k -> sum_const k
+                | Builtin b -> sum_builtin b
+                | Error -> sum_error
+                | _ -> assert false),
+                c ))
+    in
+    if compare_skey s.key key = 0 then
+      (s, call_at f mode_a slots_first prelude_set term')
+    else (s, term')
   in
-  go at
+  snd (go at)
 
 (** Splice [replacement] for the subtree at root-first [steps]. *)
 let rec splice term steps replacement =
@@ -888,7 +1124,7 @@ let rec share_core ~is_z prelude_set used core =
               (if w - 8 > 0 then "..." else "") ^ String.concat "" (List.map render seg) ^ "..."
             in
             Printf.eprintf "postshare round0 bits=%d count=%d %s walked=%s %s lcp=%s ctx=%s\n%!"
-              (Factor_model.factor_flat_bits g.first)
+              g.bits
               g.count fate walked how lcp_show ctx
           end)
          table);
@@ -908,17 +1144,17 @@ let rec share_core ~is_z prelude_set used core =
     | Some (key, g, t) ->
         if stats_enabled () then
           Printf.eprintf "postshare take round=%d bits=%d count=%d saving=%d total=%d mode=%s\n%!" !bound
-            (Factor_model.factor_flat_bits g.first)
+            g.bits
             g.count t.saving t.total
             (if t.mode_a then "agreed" else "params");
-        current := apply_take_full prelude_set prelude_set used !current key g t;
+        current := apply_take_full prelude_set used !current key g t;
         incr bound)
   done;
   !current
 
 (** O3-only post-factor sharing over the core inside the forced-builtin
     prelude. O0/O1/O2 never call it. *)
-and apply_take_full prelude prelude_set used core key g t =
+and apply_take_full prelude_set used core key g t =
   let ancestor_node = descend core t.ancestor in
   let f = fresh_avoiding used "postshare" in
   let slots, params, body =
@@ -926,7 +1162,7 @@ and apply_take_full prelude prelude_set used core key g t =
       let dummy = fresh_avoiding used "postshare_arg" in
       ([], [ dummy ], g.first)
     else
-      let _, slots = shape_of prelude g.first in
+      let slots = g.slots in
       let names =
         List.map
           (fun v -> match v with Name (s, _) -> fresh_avoiding used s | DeBruijn _ as db -> db)
@@ -938,7 +1174,7 @@ and apply_take_full prelude prelude_set used core key g t =
   let defn = List.fold_right (fun p acc -> Lambda (p, acc)) params body in
   (* Calls pass the occurrence's own slot variables (mode A: the dummy
      unit); the definition binds the fresh parameters. *)
-  let at' = replace_under prelude prelude_set key f t.mode_a slots ancestor_node in
+  let at' = replace_under prelude_set key f t.mode_a slots ancestor_node in
   let new_ancestor = Apply (Lambda (f, at'), defn) in
   splice core t.ancestor new_ancestor
 
