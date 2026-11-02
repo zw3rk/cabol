@@ -277,11 +277,17 @@ let loop_self_of e =
 
 (** True iff [tail] invokes the loop bound by [TLet (lv, fix, tail)]:
     a direct application, possibly under the VARYING-IN-MAP
-    variant's [PUnMapData] bind. *)
+    variant's [PUnMapData] bind, or under a loop-exit join
+    [TLetCont] (lane 44 binds the join around the whole loop
+    application, so the invocation sits in the argument). A fix
+    spine is a closure value, so recognising the invocation keeps
+    the guard's loop-binding precision however the application is
+    wrapped. *)
 let rec tail_applies_var lv t =
   match strip_located_term t with
   | TApp (TVar v, _) -> v = lv
-  | TLetCont (_, _, cont_body, _) -> tail_applies_var lv cont_body
+  | TLetCont (_, _, cont_body, arg) ->
+      tail_applies_var lv cont_body || tail_applies_var lv arg
   | _ -> false
 
 let perform_marker_prefix = "__cabol_perform_"
@@ -810,7 +816,12 @@ let refuse_exit_unthreadable () =
     (known to bind [self]): rebuild the [(fix (lambda self. NEXT))]
     spine with NEXT's exits threaded, preserving every wrapper level
     (dropping the [fix] application would unbind the loop's self
-    reference). Source locations rewrap exactly at every level. *)
+    reference). Source locations rewrap exactly at every level.
+    Lane 44 [?exit_conts]: the in-scope loop-exit join continuations.
+    Exit joins sit outside fix spines, so the splice never descends
+    into a join body; but rest code threaded through here may itself
+    transfer to an enclosing loop's join — absorb those transfers
+    instead of sequencing [after] past them. *)
 let rec splice_loop_exits ?(force_gate = false) ?(exit_conts = []) self after
     fixapp =
   match fixapp with
@@ -1808,16 +1819,21 @@ let make_accumulator_init ctx acc =
     Transform_v3_helpers.bind_primop unwrap_op [raw] unwrapped (TVar unwrapped)
 
 (** Build the optional loop-exit join for a loop (lane 44).
-    Returns a (maybe-exit-entry, body-wrapper-fn) pair:
+    Returns a (maybe-exit-entry, loop-wrapper-fn) pair:
     - When the body contains EXIT PERFORM, mints a fresh exit
       continuation [k_exit] taking the kernel-state parameters
       [exit_params] (in the order the loop lowering passes them —
       counter first for VARYING, then accumulators) and returns
       [Some (k_exit, exit_params)] plus a wrapper placing
-      [TLetCont (k_exit, exit_params, on_exit, <body>)] around the
-      loop kernel. [on_exit] is the term to evaluate on early
-      termination — the same rest the until branch runs, so
-      accumulator parameters stay in scope for code after the loop.
+      [TLetCont (k_exit, exit_params, on_exit, <loop>)] around the
+      whole loop application (outside the fix spine, so outer
+      threading reaches the exit code through the join binder via
+      [append_after_loop_exits]'s [TLetCont] descent instead of
+      descending the kernel). [on_exit] is the term to evaluate on
+      early termination — the loop's rest, so accumulator parameters
+      stay in scope for code after the loop; the until/empty exit
+      routes through the join too, so the exit code exists exactly
+      once.
       An EXIT PERFORM in the body lowers to
       [TContApp (k_exit, exit_params)] reading the current bindings,
       completing the loop at once with the current state: no later
@@ -1843,8 +1859,9 @@ let prepare_exit_join ~exit_params ~on_exit body =
     Post-loop persistence (#157): [rest_stmts] are the statements
     that follow the PERFORM in the enclosing statement list. They
     are transformed inside [body_ctx] (with the loop's local
-    overrides in scope) and spliced into BOTH the until-cond branch
-    and the exit-flag branch — so the lambda's accumulator parameters
+    overrides in scope) and placed as the exit-join body (the
+    until exit transfers through the same join) — so the lambda's
+    accumulator parameters
     (which hold the loop's final mutated values) shadow the outer
     WS / LINKAGE bindings for any reference to those names in
     [rest_stmts]. Without this splicing, code after the PERFORM sees
@@ -1985,11 +2002,9 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
       recursive_call
   in
   (* Lane 44: the until exit transfers through the exit join too, so
-     the exit code ([rest_term]) exists exactly once (as the join
-     body) and every threading site reaches it through the join
-     binder — the splice descends into the join body but never into
-     the kernel around it. The until check runs at iteration entry,
-     so passing the kernel parameters carries the entry state. *)
+     the exit code ([rest_term]) exists exactly once as the join
+     body. The until check runs at iteration entry, so passing the
+     kernel parameters carries the entry state. *)
   let until_exit =
     match own_exits with
     | (k_exit, exit_params) :: _ ->
@@ -1997,23 +2012,29 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     | [] -> rest_term
   in
   let core_body = TIf (until_cond, until_exit, body_with_recurse) in
-  let loop_body = wrap_with_exit_join core_body in
 
   let wrapped_body = List.fold_right (fun acc inner ->
     TApp (mk_value (VBuiltin "lambda"), [mk_var acc; inner])
-  ) accumulators loop_body in
+  ) accumulators core_body in
 
-  TLet (loop_var,
-    TApp (mk_value (VBuiltin "fix"), [
-      TApp (mk_value (VBuiltin "lambda"), [
-        mk_var self_v;
+  (* Lane 44: bind the exit join around the whole loop application
+     (outside the fix spine), so outer threading reaches the exit
+     code through the join binder via [append_after_loop_exits]'s
+     [TLetCont] descent instead of descending the kernel. The
+     kernel's own exits transfer to the join with the current
+     state. *)
+  wrap_with_exit_join
+    (TLet (loop_var,
+      TApp (mk_value (VBuiltin "fix"), [
         TApp (mk_value (VBuiltin "lambda"), [
-          mk_var counter_var;
-          wrapped_body
+          mk_var self_v;
+          TApp (mk_value (VBuiltin "lambda"), [
+            mk_var counter_var;
+            wrapped_body
+          ])
         ])
-      ])
-    ]),
-    TApp (mk_var loop_var, from_term :: accumulator_inits))
+      ]),
+      TApp (mk_var loop_var, from_term :: accumulator_inits)))
 
 (** Transform PERFORM UNTIL: condition-based loop (no counter).
     Like PERFORM VARYING, threads mutated variables through the fix
@@ -2116,19 +2137,22 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
         recursive_call
     in
     let core_body = TIf (until_cond, until_exit, body_with_recurse) in
-    let loop_body = wrap_with_exit_join core_body in
 
-    TLet (loop_var,
-      TApp (mk_value (VBuiltin "fix"), [
-        TApp (mk_value (VBuiltin "lambda"), [
-          mk_var self_v;
+    (* Lane 44: bind the exit join around the whole loop
+       application (outside the fix spine) — see the VARYING
+       lowering. *)
+    wrap_with_exit_join
+      (TLet (loop_var,
+        TApp (mk_value (VBuiltin "fix"), [
           TApp (mk_value (VBuiltin "lambda"), [
-            mk_var unit_var;
-            loop_body
+            mk_var self_v;
+            TApp (mk_value (VBuiltin "lambda"), [
+              mk_var unit_var;
+              core_body
+            ])
           ])
-        ])
-      ]),
-      TApp (mk_var loop_var, [mk_value VUnit]))
+        ]),
+        TApp (mk_var loop_var, [mk_value VUnit])))
   end else begin
     let recursive_call =
       TApp (mk_var self_v, List.map mk_var mutated) in
@@ -2137,25 +2161,25 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
         recursive_call
     in
     let core_body = TIf (until_cond, until_exit, body_with_recurse) in
-    let loop_body = wrap_with_exit_join core_body in
 
     let first_var = List.hd mutated in
     let rest_vars = List.tl mutated in
     let wrapped_body = List.fold_right (fun v inner ->
       TApp (mk_value (VBuiltin "lambda"), [mk_var v; inner])
-    ) rest_vars loop_body in
+    ) rest_vars core_body in
 
-    TLet (loop_var,
-      TApp (mk_value (VBuiltin "fix"), [
-        TApp (mk_value (VBuiltin "lambda"), [
-          mk_var self_v;
+    wrap_with_exit_join
+      (TLet (loop_var,
+        TApp (mk_value (VBuiltin "fix"), [
           TApp (mk_value (VBuiltin "lambda"), [
-            mk_var first_var;
-            wrapped_body
+            mk_var self_v;
+            TApp (mk_value (VBuiltin "lambda"), [
+              mk_var first_var;
+              wrapped_body
+            ])
           ])
-        ])
-      ]),
-      TApp (mk_var loop_var, accumulator_inits))
+        ]),
+        TApp (mk_var loop_var, accumulator_inits)))
   end
 
 (** [transform_perform_varying_map] — iterate the entries of a
@@ -2370,10 +2394,6 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
                       bind_primop PTailList [TVar lst_var] "mtail"
                         body_with_recurse)))))))))
   in
-  (* Lane 44: bind the exit join around the kernel (inside the
-     accumulator lambdas below), so an EXIT PERFORM in the body
-     completes the loop at once with the current state. *)
-  let iter_body = wrap_with_exit_join iter_body in
   let wrapped_body = List.fold_right (fun acc inner ->
     TApp (mk_value (VBuiltin "lambda"), [mk_var acc; inner])
   ) accumulators iter_body in
@@ -2389,9 +2409,12 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
       ])
     ])
   in
-  TLet (loop_var, fix_term,
-    bind_primop PUnMapData [map_term] entries_var (
-      TApp (mk_var loop_var, TVar entries_var :: accumulator_inits)))
+  (* Lane 44: bind the exit join around the whole loop application
+     (outside the fix spine) — see the VARYING lowering. *)
+  wrap_with_exit_join
+    (TLet (loop_var, fix_term,
+      bind_primop PUnMapData [map_term] entries_var (
+        TApp (mk_var loop_var, TVar entries_var :: accumulator_inits))))
 
 (** Top-level PERFORM dispatcher (no rest threading — used when the
     PERFORM is the only / final statement of its enclosing list). *)
