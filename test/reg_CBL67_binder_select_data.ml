@@ -1185,15 +1185,21 @@ let t_r10_sel_utxo_vs_int_refuses _ =
 (* ---------- Lane 34 round 10: U3 documented-gap cells ---------- *)
 (* One cell per Unknown class pins its O0/O3 outcomes, so a future
    change is visible. The accepted gap ("Unknown is assumed
-   well-typed", user decision 2026-11-01) is exactly the Unknown
-   operand classes that fail at O0 and succeed at O1-O3; the rest pin
+   well-typed", user decision 2026-11-01) was exactly the Unknown
+   operand classes that fail at O0 and succeed at O1-O3; lane 41 r10,
+   K6 (REVIEW-R3 B7) re-pinned the seven all-ACCEPT IF dead-compare
+   cells to O3 6 (level-consistent with O0), since the O3 erasure
+   depended on the deleted halt-erasing wrap. Remaining gap cells
+   (arithmetic, funcarg) still succeed at O3; the rest pin
    level-consistent outcomes. *)
 
 (* Mixed-kind WS USAGE DATA (DEBT-CBL67-UNKNOWN-MIXED-USAGE-DATA): a
    datum-field write plus an alphanumeric write join to Unknown; the
-   ill-typed integer builtin faults at O0 and is erased at O3. The
-   linkage layout is the DEBT entry's own, so the recorded datum
-   decodes LK-FIELDS. *)
+   ill-typed integer builtin faults at O0 and O3 (level-consistent 6/6).
+   Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6; the O3 erasure
+   depended on the halt-erasing wrap, which is deleted. The linkage
+   layout is the DEBT entry's own, so the recorded datum decodes
+   LK-FIELDS. *)
 let linkage_gap_mixed =
   "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n          05 FILLER PIC X(1).\n          05 FILLER PIC X(1).\n          05 SCRIPT-INFO.\n             10 LK-DATUM.\n                15 LK-FIELDS USAGE DATA.\n                15 LK-EXPECTED USAGE DATA.\n"
 
@@ -1210,12 +1216,17 @@ let t_r10_gap_mixed_data_outcomes _ =
     ~hook_present:[ ("W", "Unknown") ]
     ~hook_absent:[ ("W", "Bytes") ]
     source;
+  (* Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6, level-consistent
+     with O0 (same needle). The all-ACCEPT IF dead compare faults at O0;
+     the O3 erasure depended on the halt-erasing wrap, which is deleted. *)
   assert_o0_o3_outcomes ~label:"c67-r10-gap-mixed"
     ~arg:(spending_arg_r9 "Constr 0 [List [], Constr 3 []]")
-    ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
+    ~o0:6 ~o3:6 ~needle0:"Expected integer constant" source
 
 (* Binder written anywhere in its scope (flow-insensitive — the write
-   sits after the read): review B4a. O0 faults, O1+ erases. *)
+   sits after the read): review B4a. O0 faults, O3 faults (level-consistent
+   6/6). Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6; the O3 erasure
+   depended on the halt-erasing wrap, which is deleted. *)
 let t_r10_gap_write_anywhere_outcomes _ =
   let source =
     map_stmts_program ~contract:"C67-R10-GAP-WRITE" ~ws:""
@@ -1229,9 +1240,11 @@ let t_r10_gap_write_anywhere_outcomes _ =
     ~hook_present:[ ("K", "Unknown") ]
     ~hook_absent:[ ("K", "Bytes") ]
     source;
+  (* Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6, level-consistent
+     with O0 (same needle). See c67-r10-gap-mixed. *)
   assert_o0_o3_outcomes ~label:"c67-r10-gap-write"
     ~arg:(map_bytes_datum_r9 `True)
-    ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
+    ~o0:6 ~o3:6 ~needle0:"Expected integer constant" source
 
 (* Re-bound binder (U1): the nested MAP re-bind leaves K Unknown; the
    dead IF on the bytes key faults at O0 and is NOT erased at O3
@@ -1256,7 +1269,8 @@ let t_r10_gap_rebound_outcomes _ =
 
 (* REDEFINES crossing picture (review B4c): R over an alphanumeric
    base with a numeric picture answers Unknown; the dead IF faults at
-   O0 and is erased at O3. *)
+   O0 and O3 (level-consistent 6/6). Lane 41 r10, K6 (REVIEW-R3 B7):
+   re-pinned O3 0 -> 6. *)
 let t_r10_gap_redefines_outcomes _ =
   let source =
     ws_write_program ~contract:"C67-R10-GAP-REDEF" ~selects:""
@@ -1267,8 +1281,10 @@ let t_r10_gap_redefines_outcomes _ =
   assert_cli_compiles_every_level ~label:"c67-r10-gap-redef"
     ~hook_present:[ ("R", "Unknown") ]
     source;
+  (* Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6, level-consistent
+     with O0 (same needle). See c67-r10-gap-mixed. *)
   assert_o0_o3_outcomes ~label:"c67-r10-gap-redef" ~arg:unused_datum_arg_r9
-    ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
+    ~o0:6 ~o3:6 ~needle0:"Expected integer constant" source
 
 (* LINKAGE USAGE DATA: unwrapped by the other operand's kind, so it
    stays Unknown; the dead numeric IF faults at O0 and O3 alike. *)
@@ -1584,8 +1600,8 @@ let t_r11_utxo_lower_refuses _ =
 
 (* Z1 void-set case variant: a different-case write (`MOVE 1 TO k`)
    ends the MAP fact — the void test is case-insensitive. The dead
-   IF faults at O0 and is erased at O3 (STAGE still faults at O3):
-   the accepted gap, same documented class as
+   IF faults at O0 and O3 (level-consistent 6/6; STAGE faults at O3).
+   Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6, same class as
    t_r10_gap_write_anywhere_outcomes. *)
 let t_r11_case_void_lower_compiles _ =
   let source =
@@ -1600,9 +1616,11 @@ let t_r11_case_void_lower_compiles _ =
     ~hook_present:[ ("K", "Unknown") ]
     ~hook_absent:[ ("K", "Bytes") ]
     source;
+  (* Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6, level-consistent
+     with O0 (same needle). See c67-r10-gap-mixed. *)
   assert_o0_o3_outcomes ~label:"c67-r11-case-void"
     ~arg:(map_bytes_datum_r9 `True)
-    ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
+    ~o0:6 ~o3:6 ~needle0:"Expected integer constant" source
 
 (* Z1 re-bind-set case variant: a different-case SEARCH index
    (`SEARCH T VARYING k`) re-binds the MAP binder — the re-bind
@@ -1752,7 +1770,9 @@ let t_r11_single_binder_keeps_fact _ =
 
 (* Round-11 Z2a gap cell (review R5 B3): a WS group item compared
    as a whole answers Unknown (groups bind no scalar); the dead IF
-   faults at O0 and is erased at O1/O3/default — the accepted gap. *)
+   faults at O0 and O3 (level-consistent 6/6). Lane 41 r10, K6
+   (REVIEW-R3 B7): re-pinned O3 0 -> 6; the O3 erasure depended on the
+   halt-erasing wrap, which is deleted. *)
 let t_r11_gap_group_outcomes _ =
   let source =
     ws_write_program ~contract:"C67-R11-GAP-GROUP" ~selects:""
@@ -1763,15 +1783,18 @@ let t_r11_gap_group_outcomes _ =
   assert_cli_compiles_every_level ~label:"c67-r11-gap-group"
     ~hook_present:[ ("G", "Unknown") ]
     source;
+  (* Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6, level-consistent
+     with O0 (same needle). See c67-r10-gap-mixed. *)
   assert_o0_o3_outcomes ~label:"c67-r11-gap-group" ~arg:unused_datum_arg_r9
-    ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
+    ~o0:6 ~o3:6 ~needle0:"Expected integer constant" source
 
 (* Round-11 Z2b gap cell (review R5 B3): a MAP binder read inside a
    performed paragraph answers Unknown (the classifier walks each
    paragraph from no binder; the pasted paragraph captures the loop
-   binding at lowering time). The dead IF faults at O0 and is
-   erased at O1/O3/default — the accepted gap. Unlike an
-   undeclared name (t_r10_gap_undeclared_refuses), this compiles. *)
+   binding at lowering time). The dead IF faults at O0 and O3
+   (level-consistent 6/6). Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3
+   0 -> 6. Unlike an undeclared name (t_r10_gap_undeclared_refuses),
+   this compiles. *)
 let t_r11_gap_mapK_in_para_outcomes _ =
   let source =
     para_map_program ~contract:"C67-R11-GAP-PARA" ~ws:""
@@ -1786,9 +1809,11 @@ let t_r11_gap_mapK_in_para_outcomes _ =
     ~hook_present:[ ("K", "Unknown") ]
     ~hook_absent:[ ("K", "Bytes") ]
     source;
+  (* Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6, level-consistent
+     with O0 (same needle). See c67-r10-gap-mixed. *)
   assert_o0_o3_outcomes ~label:"c67-r11-gap-para"
     ~arg:(map_bytes_datum_r9 `True)
-    ~o0:6 ~o3:0 ~needle0:"Expected integer constant" source
+    ~o0:6 ~o3:6 ~needle0:"Expected integer constant" source
 
 (* ---------- Lane 34 round 12: review-R6 F1/F2 cells ---------- *)
 
@@ -2029,7 +2054,8 @@ let t_r12_k_map_after_table_vs_k_value _ =
    SEARCH VARYING index, read after END-SEARCH. The index bind ends
    the PIC fact (Unknown at every read) while the comparison lowering
    keeps the historical picture dispatch — the dead IF faults at O0
-   and is erased at O1/O3/default, the accepted gap. *)
+   and O3 (level-consistent 6/6). Lane 41 r10, K6 (REVIEW-R3 B7):
+   re-pinned O3 0 -> 6. *)
 let t_r12_gap_search_varying_outcomes _ =
   let source =
     ws_write_program ~contract:"C67-R12-GAP-SEARCH" ~selects:""
@@ -2041,8 +2067,10 @@ let t_r12_gap_search_varying_outcomes _ =
   assert_cli_compiles_every_level ~label:"c67-r12-gap-search"
     ~hook_present:[ ("K", "Unknown") ]
     source;
+  (* Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6, level-consistent
+     with O0 (same needle). See c67-r10-gap-mixed. *)
   assert_o0_o3_outcomes ~label:"c67-r12-gap-search" ~arg:unused_datum_arg_r9
-    ~o0:6 ~o3:0 ~needle0:"Expected bytestring constant" source
+    ~o0:6 ~o3:6 ~needle0:"Expected bytestring constant" source
 
 let suite =
   "cbl67_binder_select_data" >::: [

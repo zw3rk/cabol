@@ -2750,6 +2750,16 @@ outcomes. All probes below use Spending purpose with fixed-pluc
 evaluation; HEAD is the round-10 exe, STAGE is the lane-39 build
 (`cost-run/l39-9f2f437af/cabol.exe`).
 
+Lane 41 r10, K6 (REVIEW-R3 B7, 2026-11-03): the seven all-ACCEPT `IF`
+dead-compare gap cells (`c67-r10-gap-mixed`, `c67-r10-gap-write`,
+`c67-r10-gap-redef`, `c67-r11-case-void`, `c67-r11-gap-group`,
+`c67-r11-gap-para`, `c67-r12-gap-search`, all pinned O0 rc 6 / O3 rc 0)
+are re-pinned O3 0 -> 6, level-consistent with O0 (same needle). The O3
+erasure depended on the halt-erasing `TLet` wrap, which lane 41 r10
+deletes (no exceptions: any `TLet` with `may_halt` erases). Remaining
+gap cells (arithmetic `COMPUTE N = K + 0`, funcarg `DISPLAY ...`) still
+succeed at O3; all other classes were already level-consistent.
+
 1. Mixed-kind WS USAGE DATA (the entry above): input the entry's own
    program (`MOVE LK-FIELDS TO W. MOVE "a" TO W. IF W = 1 ACCEPT ELSE
    ACCEPT END-IF.` with the entry's linkage layout and datum `Constr 0
