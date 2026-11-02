@@ -2726,7 +2726,11 @@ and transform_stmt_body ctx stmt =
            TContApp (exit_cont, List.map mk_var exit_params)
        | [] ->
            Error.raise (UnsupportedPattern
-             "EXIT PERFORM outside an enclosing PERFORM loop"))
+             "EXIT PERFORM is only supported directly inside an \
+              inline PERFORM ... END-PERFORM loop body: an \
+              out-of-line PERFORM paragraph body cannot exit its \
+              caller's loop — restructure with IF or EXIT PERFORM \
+              in the inline loop"))
   | ContinueStmt ->
       (* COBOL no-op: produces no UPLC, returns VUnit so the
          sequence combinator threads correctly. *)

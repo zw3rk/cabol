@@ -276,18 +276,18 @@ let loop_self_of e =
   | _ -> None
 
 (** True iff [tail] invokes the loop bound by [TLet (lv, fix, tail)]:
-    a direct application, possibly under the VARYING-IN-MAP
-    variant's [PUnMapData] bind, or under a loop-exit join
-    [TLetCont] (lane 44 binds the join around the whole loop
-    application, so the invocation sits in the argument). A fix
-    spine is a closure value, so recognising the invocation keeps
-    the guard's loop-binding precision however the application is
-    wrapped. *)
+    a direct application, possibly under the loop-exit join
+    [TLetCont] that lane 44 binds around the whole loop application
+    (the invocation sits in the join's continuation body; the join
+    argument is the exit code, never the invocation, so it is not
+    scanned — scanning it would let a halting kernel hidden in the
+    argument slip past the guard). A fix spine is a closure value,
+    so recognising the invocation keeps the guard's loop-binding
+    precision. *)
 let rec tail_applies_var lv t =
   match strip_located_term t with
   | TApp (TVar v, _) -> v = lv
-  | TLetCont (_, _, cont_body, arg) ->
-      tail_applies_var lv cont_body || tail_applies_var lv arg
+  | TLetCont (_, _, cont_body, _) -> tail_applies_var lv cont_body
   | _ -> false
 
 let perform_marker_prefix = "__cabol_perform_"
@@ -1513,25 +1513,77 @@ let substitute_paragraph_markers bodies term =
     loop's body — but NOT inside a nested PERFORM (whose own
     transform handles its own exit flag). Used by
     [transform_perform_*] to decide whether to allocate the
-    synthetic exit_flag accumulator and rewrite the until-cond. *)
+    synthetic exit_flag accumulator and rewrite the until-cond.
+
+    Lane 44 r3 (REVIEW B1): the scan is complete over every
+    nested-statement field of the AST except nested [PerformStmt]:
+    IF arms, EVALUATE WHEN/OTHER, EVALUATE MATCHING arms/OTHER,
+    SEARCH AT END / WHEN arms, and ADD / SUBTRACT / COMPUTE
+    ON SIZE ERROR / NOT ON SIZE ERROR arms. The [stmt] match is
+    exhaustive over [statement] (no wildcard), so a new AST arm is a
+    compile error here, not a silent miss. *)
 let rec body_has_exit_perform stmts =
-  List.exists (fun (s : statement node) ->
-    match s.node with
-    | ExitPerformStmt -> true
-    | IfStmt { then_stmts; else_stmts; _ } ->
-        body_has_exit_perform then_stmts
-        || (match else_stmts with
-            | Some es -> body_has_exit_perform es
-            | None -> false)
-    | EvaluateStmt { when_clauses; when_other; _ } ->
-        List.exists (fun (_, stmts) -> body_has_exit_perform stmts)
-          when_clauses
-        || (match when_other with
-            | Some stmts -> body_has_exit_perform stmts
-            | None -> false)
-    | PerformStmt _ -> false  (* nested PERFORM scopes its own EXIT *)
-    | _ -> false)
-    stmts
+  List.exists stmt_has_exit_perform stmts
+
+and opt_has_exit_perform = function
+  | Some stmts -> body_has_exit_perform stmts
+  | None -> false
+
+and stmt_has_exit_perform (s : statement node) =
+  match s.node with
+  | ExitPerformStmt -> true
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      body_has_exit_perform then_stmts
+      || opt_has_exit_perform else_stmts
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.exists (fun (_, stmts) -> body_has_exit_perform stmts)
+        when_clauses
+      || opt_has_exit_perform when_other
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.exists
+        (fun arm -> body_has_exit_perform arm.arm_stmts)
+        arms
+      || opt_has_exit_perform when_other
+  | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+      body_has_exit_perform at_end
+      || List.exists
+           (fun (_, stmts) -> body_has_exit_perform stmts)
+           when_clauses
+  | SearchStmt (SearchAll { at_end; when_clause = (_, stmts); _ }) ->
+      body_has_exit_perform at_end || body_has_exit_perform stmts
+  | AddStmt { on_size_error; not_on_size_error; _ } ->
+      opt_has_exit_perform on_size_error
+      || opt_has_exit_perform not_on_size_error
+  | SubtractStmt { on_size_error; not_on_size_error; _ } ->
+      opt_has_exit_perform on_size_error
+      || opt_has_exit_perform not_on_size_error
+  | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+      opt_has_exit_perform on_size_error
+      || opt_has_exit_perform not_on_size_error
+  (* A nested inline PERFORM scopes its own EXIT PERFORM: its own
+     transform installs (or refuses) its own join. Out-of-line
+     paragraph PERFORMs name paragraphs, not bodies: nothing to
+     scan. *)
+  | PerformStmt _ -> false
+  (* No nested statement lists in the remaining arms. *)
+  | MoveStmt _ -> false
+  | MoveDisclosureStmt _ -> false
+  | MoveCorresponding _ -> false
+  | InspectStmt _ -> false
+  | InspectReplacingStmt _ -> false
+  | ValidateStmt _ -> false
+  | AssertStmt _ -> false
+  | RejectStmt _ -> false
+  | RejectTransactionStmt _ -> false
+  | GobackStmt _ -> false
+  | AcceptStmt -> false
+  | DisplayStmt _ -> false
+  | StringStmt _ -> false
+  | UnstringStmt _ -> false
+  | SetStmt _ -> false
+  | CallStmt _ -> false
+  | ExitCircuitStmt -> false
+  | ContinueStmt -> false
 
 (** Parent WS / LINKAGE name of an 88-level condition, same map as
     [Transform.transform_set_stmt]. [SET IS-OK TO TRUE] writes the
@@ -1850,6 +1902,18 @@ let prepare_exit_join ~exit_params ~on_exit body =
   else
     (None, fun inner -> inner)
 
+(** Lane 44 r3 (REVIEW B1): a loop that installs no exit join
+    shadows the enclosing loop-exit stack instead of inheriting it
+    for its body (the rest after a nested loop still inherits, so an
+    EXIT PERFORM there binds the lexically enclosing loop). With
+    the complete scanner above, an EXIT PERFORM in an inline body
+    always installs a join, so shadowing is unreachable for inline
+    bodies — it fires only for pasted paragraph bodies (which never
+    see a caller's join), converting a silent wrong-loop binding
+    into a loud refusal. *)
+let shadow_without_join own_exits outer =
+  match own_exits with [] -> [] | _ -> own_exits @ outer
+
 (** Transform PERFORM VARYING: counter-based loop.
     Identifies variables mutated in the body (ADD TO, SUBTRACT FROM,
     etc.) and threads them as additional fix combinator parameters
@@ -1974,7 +2038,8 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   in
   let body_ctx =
     { body_ctx_pre with
-      current_loop_exits = own_exits @ body_ctx_pre.current_loop_exits }
+      current_loop_exits =
+        shadow_without_join own_exits body_ctx_pre.current_loop_exits }
   in
   let body_exit_conts = List.map fst body_ctx.current_loop_exits in
 
@@ -2106,7 +2171,8 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   in
   let body_ctx =
     { body_ctx_pre with
-      current_loop_exits = own_exits @ body_ctx_pre.current_loop_exits }
+      current_loop_exits =
+        shadow_without_join own_exits body_ctx_pre.current_loop_exits }
   in
   let body_exit_conts = List.map fst body_ctx.current_loop_exits in
 
@@ -2325,7 +2391,8 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
   in
   let body_ctx =
     { body_ctx_pre with
-      current_loop_exits = own_exits @ body_ctx_pre.current_loop_exits }
+      current_loop_exits =
+        shadow_without_join own_exits body_ctx_pre.current_loop_exits }
   in
   let body_exit_conts = List.map fst body_ctx.current_loop_exits in
   let accumulator_inits =
