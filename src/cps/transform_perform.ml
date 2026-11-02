@@ -435,10 +435,18 @@ let rec tlet_bound t acc =
     walk arm for arm (lambda binders, [TLet]/[TLetCont] bodies, [TIf]
     with exactly one self-applying branch — anything else stops the
     walk, exactly where the splice leaves the spine alone). A [TIf]
-    with zero or two self-applying branches contributes both branches
-    as exits without descending: the splice cannot thread there
-    either. Returns [None] when [fixapp] is not a [(fix ...)]
-    application binding [self]. *)
+    with no self-applying branch contributes both branches as exits
+    (control leaves the loop on both paths). A [TIf] with two
+    self-applying branches is a join inside the body, not an exit:
+    both arms recurse, so it contributes no exit — the splice leaves
+    it alone too (lane 41 r9, review B4). Nested loops are
+    deliberately not entered here: a per-iteration nested loop's
+    recursion-continuation exits are not outer completions, so adding
+    them would dilute an all-halting outer walk into a spurious mixed
+    one (e03b must stay dropped); a nested halt that needs threading
+    is caught by [may_halt] and threaded by the forced splice in the
+    fallback instead (e03). Returns [None] when [fixapp] is not a
+    [(fix ...)] application binding [self]. *)
 let rec kernel_exits self t acc =
   match strip_located_term t with
   | TApp (TValue (VBuiltin "lambda"), [ TVar _; inner ]) ->
@@ -451,7 +459,8 @@ let rec kernel_exits self t acc =
       match (th_self, el_self) with
       | false, true -> kernel_exits self el (th :: acc)
       | true, false -> kernel_exits self th (el :: acc)
-      | _ -> th :: el :: acc)
+      | false, false -> th :: el :: acc
+      | true, true -> acc)
   | _ -> acc
 
 let loop_exit_rests self fixapp =
@@ -535,6 +544,48 @@ and loop_exits_halt_info self fixapp =
       else `None
   | _ -> `None
 
+(** Conservative halt reachability (lane 41 r9, H1 invariant): true if
+    any [THalt] (GOBACK / ACCEPT / STOP-style halt) can execute when
+    [term] runs. Descends through [TLet] bodies and right-hand sides
+    (a halt there is strict: it executes, and codegen erases it in
+    value position), [TLetCont] continuations and arguments, [TIf]
+    arms (EVALUATE lowers to [TIf], so case arms are covered),
+    selections, loop fixpoint spines (kernel lambdas, bodies, and
+    exit rests at any nesting depth), and pasted paragraph bodies; an
+    unresolved paragraph-call marker counts as halting (its body is
+    unknown here — resolution sites recheck once it resolves).
+    Descending stops only inside ordinary (non-kernel) lambdas: a
+    closure value's body does not run at the binding point, and the
+    pipeline produces no applied non-kernel lambdas. Applications,
+    continuation applications, and primops take operands only
+    (values: halts arise in statement positions, never inside
+    operands). [TError] (REJECT) is not a halt: it compiles to a
+    failing [Error] term that propagates past any sequenced rest, so
+    it never erases. [branch_halts]/[reaches_thalt] answer the
+    loop-aware "every/some path" questions for the precise drop
+    paths; this predicate is the conservative backstop behind every
+    fallback that sequences a rest after a term. *)
+let rec may_halt_in in_kernel t =
+  match t with
+  | TLocated (_, t) -> may_halt_in in_kernel t
+  | THalt _ -> true
+  | TError _ | TValue _ -> false
+  | TVar v -> perform_marker_name v <> None
+  | TLet (_, e, b) -> may_halt_in in_kernel b || may_halt_in in_kernel e
+  | TLetCont (_, _, c, a) ->
+      may_halt_in in_kernel c || may_halt_in in_kernel a
+  | TIf (c, th, el) ->
+      may_halt_in in_kernel c || may_halt_in in_kernel th
+      || may_halt_in in_kernel el
+  | TSelect (e, _) -> may_halt_in in_kernel e
+  | TApp (TValue (VBuiltin "fix"), [ selflam ]) ->
+      may_halt_in true selflam
+  | TApp (TValue (VBuiltin "lambda"), [ TVar _; inner ]) ->
+      in_kernel && may_halt_in true inner
+  | TApp _ | TContApp _ | TPrimApp _ -> false
+
+let may_halt t = may_halt_in false t
+
 (** Wrap-safety for sequencing a rest after a halt (lane 41 r8 merge
     of lane 34): [TLet]-wrapping [s] with a rest preserves semantics
     (the rest never runs past a taken halt) AND the historical
@@ -578,6 +629,66 @@ let rest_is_benign rest =
   | TValue VUnit -> true
   | THalt _ -> true
   | _ -> false
+
+(** Unit rests (lane 41 r9): a [TValue VUnit] rest carries no value the
+    caller can observe, so the historical [TLet] wrap shape is kept
+    byte-identical for it at every fallback site (the r8 CU-017/CU-210
+    wraps). A halt rest, by contrast, delivers an observable program
+    value and must go through the join/drop/refuse invariant. *)
+let rest_is_unit rest =
+  match strip_located_term rest with TValue VUnit -> true | _ -> false
+
+(** Debug assertion for the H1 invariant (lane 41 r9): fail loudly if
+    a [THalt]-delivering right-hand side is sequenced with live code
+    in a [TLet] — codegen erases [THalt] in value position, so the
+    body would run past the halt. A right-hand side delivers a halt
+    as its value when [halt_needs_drop] holds (a bare [THalt] or a
+    tail loop application whose every exit halts) or when every path
+    through it halts ([branch_halts] with a reachable halt, e.g. a
+    SEARCH unrolled into an all-halting [TIf] chain); a pure-error
+    right-hand side ([TError], which propagates) never counts. Benign
+    rests ([VUnit]/bare halt) keep the historical r8 wrap shape and
+    are exempt here, matching the fallback sites. Default-off,
+    enabled with [CABOL_DEBUG_ASSERT_NO_HALT_ERASE=1]: the battery
+    and the corpus survey run with it on, so any fallback the
+    invariant misses fails the compile instead of silently erasing. *)
+let assert_no_halt_erase term =
+  let rec walk t =
+    match t with
+    | TLocated (_, t) -> walk t
+    | TLet (x, e, b) ->
+        if
+          (halt_needs_drop e || (branch_halts e && may_halt e))
+          && not (rest_is_benign b)
+        then
+          Error.raise
+            (Internal_invariant
+               (Printf.sprintf
+                  "halt-erasing TLet (binder %s): the right-hand side \
+                   may deliver a halt as its value while the body \
+                   still runs; the rest must be threaded, dropped, or \
+                   refused, never wrapped" x));
+        walk e;
+        walk b
+    | TLetCont (_, _, c, a) ->
+        walk c;
+        walk a
+    | TApp (f, args) ->
+        walk f;
+        List.iter walk args
+    | TContApp (_, args) -> List.iter walk args
+    | TPrimApp (_, args, _) -> List.iter walk args
+    | TIf (c, th, el) ->
+        walk c;
+        walk th;
+        walk el
+    | TSelect (e, _) -> walk e
+    | THalt t -> walk t
+    | TValue _ | TVar _ | TError _ -> ()
+  in
+  match Sys.getenv_opt "CABOL_DEBUG_ASSERT_NO_HALT_ERASE" with
+  | Some "1" -> walk term
+  | _ -> ()
 
 (** A bare application in rest position (lane 41 r8 merge): this is a
     loop's own recursive call threaded here by
@@ -700,28 +811,28 @@ let loop_push_needed fixapp after =
     spine with NEXT's exits threaded, preserving every wrapper level
     (dropping the [fix] application would unbind the loop's self
     reference). Source locations rewrap exactly at every level. *)
-let rec splice_loop_exits self after fixapp =
+let rec splice_loop_exits ?(force_gate = false) self after fixapp =
   match fixapp with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (splice_loop_exits self after t)
+        (splice_loop_exits ~force_gate self after t)
   | TApp (fix_head, [ selflam ]) -> (
-      match rebuild_selflam self after selflam with
+      match rebuild_selflam ~force_gate self after selflam with
       | Some selflam' -> Some (TApp (fix_head, [ selflam' ]))
       | None -> None)
   | _ -> None
 
 (** Rebuild the [(lambda self. NEXT)] level with NEXT's exits
     threaded. *)
-and rebuild_selflam self after t =
+and rebuild_selflam ?(force_gate = false) self after t =
   match t with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (rebuild_selflam self after t)
+        (rebuild_selflam ~force_gate self after t)
   | TApp (lam_head, [ TVar self'; next ]) when self' = self -> (
-      match splice_kernel self after next with
+      match splice_kernel ~force_gate self after next with
       | Some next' -> Some (TApp (lam_head, [ TVar self; next' ]))
       | None -> None)
   | _ -> None
@@ -735,23 +846,23 @@ and rebuild_selflam self after t =
     core's own rest lives in its non-self branch). A [TIf] with no
     self-applying branch, or with two, is not a loop exit: it — and
     everything below it on this path — is left alone. *)
-and splice_kernel self after t =
+and splice_kernel ?(force_gate = false) self after t =
   match t with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (splice_kernel self after t)
+        (splice_kernel ~force_gate self after t)
   | TApp (TValue (VBuiltin "lambda"), [ TVar v; inner ]) -> (
-      match splice_kernel self after inner with
+      match splice_kernel ~force_gate self after inner with
       | Some inner' ->
           Some (TApp (TValue (VBuiltin "lambda"), [ TVar v; inner' ]))
       | None -> None)
   | TLet (x, e, body) -> (
-      match splice_kernel self after body with
+      match splice_kernel ~force_gate self after body with
       | Some body' -> Some (TLet (x, e, body'))
       | None -> None)
   | TLetCont (k, ps, cont_body, arg) -> (
-      match splice_kernel self after cont_body with
+      match splice_kernel ~force_gate self after cont_body with
       | Some cont_body' -> Some (TLetCont (k, ps, cont_body', arg))
       | None -> None)
   | TIf (c, th, el) -> (
@@ -759,12 +870,12 @@ and splice_kernel self after t =
       and el_self = contains_self_app self el in
       let splice_exit other other_is_then self_branch =
         let other_changed, other' =
-          match append_after_loop_exits other after with
+          match append_after_loop_exits ~force_gate other after with
           | Some t -> (true, t)
           | None -> (false, other)
         in
         let self_changed, self_branch' =
-          match splice_kernel self after self_branch with
+          match splice_kernel ~force_gate self after self_branch with
           | Some t -> (true, t)
           | None -> (false, self_branch)
         in
@@ -781,16 +892,22 @@ and splice_kernel self after t =
   | _ -> None
 
 (** Append [after] at every completion point of [term]. See the
-    section header. *)
-and append_after_loop_exits term after =
+    section header. [~force_gate] (lane 41 r9, H1 option (a)) bypasses
+    the [loop_push_needed] dataflow gate at loop-application tails:
+    when a halt may be erased, threading [after] into the exits is
+    value-correct wherever the gate-keeping splice can place it, even
+    when [after] shares no accumulator names with the loop. The plain
+    call keeps the historical gate (byte-identical output where the
+    gate was already right). *)
+and append_after_loop_exits ?(force_gate = false) term after =
   match term with
   | TLocated (loc, t) ->
       Option.map
         (fun t' -> TLocated (loc, t'))
-        (append_after_loop_exits t after)
+        (append_after_loop_exits ~force_gate t after)
   | TValue VUnit -> Some after
   | TLet (x, e, body) -> (
-      match append_after_loop_exits body after with
+      match append_after_loop_exits ~force_gate body after with
       | Some body' -> Some (TLet (x, e, body'))
       | None -> (
           (* The continuation is a tail call: [after] can only belong
@@ -801,14 +918,14 @@ and append_after_loop_exits term after =
              observe the loop's accumulator state. *)
           match loop_self_of e with
           | Some self when tail_applies_var x body ->
-              if loop_push_needed e after then (
-                match splice_loop_exits self after e with
+              if force_gate || loop_push_needed e after then (
+                match splice_loop_exits ~force_gate self after e with
                 | Some e' -> Some (TLet (x, e', body))
                 | None -> None)
               else None
           | _ -> None))
   | TLetCont (k, ps, cont_body, arg) -> (
-      match append_after_loop_exits cont_body after with
+      match append_after_loop_exits ~force_gate cont_body after with
       | Some cont_body' -> Some (TLetCont (k, ps, cont_body', arg))
       | None -> None)
   | TIf (c, th, el) -> (
@@ -827,7 +944,10 @@ and append_after_loop_exits term after =
         if branch_halts branch then branch
         else TLet (fresh_var "ignore", branch, after)
       in
-      match (append_after_loop_exits th after, append_after_loop_exits el after) with
+      match
+        ( append_after_loop_exits ~force_gate th after,
+          append_after_loop_exits ~force_gate el after )
+      with
       | None, None when branch_halts th && branch_halts el -> None
       | None, None -> Some (TIf (c, force th, force el))
       | th_opt, el_opt ->
@@ -837,6 +957,49 @@ and append_after_loop_exits term after =
                  (match th_opt with Some t -> t | None -> force th),
                  (match el_opt with Some t -> t | None -> force el) )))
   | _ -> None
+
+(** Refuse a halt-erasing fallback (lane 41 r9, H1 option (b)): the
+    sequenced term may halt, the caller continues, and no completion
+    point could be found to thread the rest through. Never silently
+    wrap: wrapping would erase the halt in value position. Carries
+    the paragraph name when the site knows it (marker arms); the
+    location is the call site when the term carries one, else the
+    statement currently being transformed, else unlocated (still a
+    refusal, via the generic unsupported-pattern rendering). *)
+let refuse_halt_erase ?para locs =
+  let msg =
+    match para with
+    | Some p ->
+        Printf.sprintf
+          "cannot lower PERFORM of %s: it may halt and the caller \
+           continues; please restructure"
+          p
+    | None ->
+        "cannot lower PERFORM: it may halt and the caller continues; \
+         please restructure"
+  in
+  let loc =
+    match locs with [] -> !Utils.current_stmt_loc | loc :: _ -> Some loc
+  in
+  Error.raise_located loc msg
+
+(** Generic CPS join-threading (lane 41 r9, H1 option (a)): sequence
+    [rest] after every completion point of [s], sharing [rest] through
+    a join continuation instead of duplicating it at each point.
+    [TLetCont (k_join, [], rest, s')] runs [rest] exactly where [s]
+    would have returned normally; [THalt]/[TError] positions are left
+    alone (halts bypass the join, rejections propagate past it). The
+    forced gate lets the splice thread through nested-loop exits even
+    when the rest shares no accumulator names with them — the shape
+    the historical gate keeps outside. Returns [None] when [s] has no
+    completion point the splice can thread (a join inside a loop body,
+    or exits the splice cannot enter); the caller then drops a
+    provably dead rest or refuses. *)
+let thread_rest_join s rest =
+  let k = fresh_cont "join" in
+  match append_after_loop_exits ~force_gate:true s (TContApp (k, [])) with
+  | Some t -> Some (TLetCont (k, [], rest, t))
+  | None -> None
 
 (** Give a loop body ending in a bare paragraph call a completion
     point: [TLet (ignore, marker, VUnit)]. Without it the body has no
@@ -891,7 +1054,18 @@ let extend_body_with_recurse body_term recursive_call =
   match append_after_loop_exits body_term recursive_call with
   | Some t -> t
   | None when halt_needs_drop body_term -> body_term
-  | None -> TLet (fresh_var "body_result", body_term, recursive_call)
+  | None when contains_marker body_term || not (may_halt body_term) ->
+      TLet (fresh_var "body_result", body_term, recursive_call)
+  | None -> (
+      (* Lane 41 r9, H1: the body may halt while the recursion must
+         still run on completion. Join-thread the recursion through
+         every completion point the forced splice can find; a body
+         that never completes keeps no recursion (it is dead); anything
+         else refuses loudly instead of erasing the halt. *)
+      match thread_rest_join body_term recursive_call with
+      | Some t -> t
+      | None when branch_halts body_term -> body_term
+      | None -> refuse_halt_erase [])
 
 (** {2 Paragraph reference markers}
 
@@ -1034,25 +1208,49 @@ let substitute_paragraph_markers bodies term =
                      caller rest, so it always falls through and the
                      recursion is preserved. *)
                   rewrap (marker_locs e) body'
-              | None ->
-               (* DEF-B-01: the paragraph body ends in a term with no
-                  terminal VUnit — a PERFORM VARYING/UNTIL loop
-                  application (whose terminal is the TApp invocation,
-                  transform_perform.ml), a paragraph transitively ending
-                  in one, or a THalt. [append_after_loop_exits] returns
-                  [None], which keeps the TLet wrapper instead: the
-                  body still runs to completion, then [rest'] runs.
-                  (Mutations made inside the body's own statement list
-                  do not scope over [rest'] in this fallback — the same
-                  shadowing rule as [CpsPatterns.sequence] and the
-                  non-terminal statement wrapper in transform.ml.)
-                  S3 (lane 40 r3, review N1): re-apply the call-site
-                  locations around the pasted body, exactly like the
-                  terminal-unit branch above — otherwise the pasted
-                  paragraph inherits the enclosing statement's
-                  location and published source maps drift while the
-                  UPLC is identical. *)
-             TLet (x, rewrap (marker_locs e) body', rest'))
+              | None
+                when contains_marker body' || not (may_halt body')
+                     || rest_is_unit rest' ->
+                  (* DEF-B-01: the paragraph body ends in a term with no
+                     terminal VUnit — a PERFORM VARYING/UNTIL loop
+                     application (whose terminal is the TApp invocation,
+                     transform_perform.ml), a paragraph transitively ending
+                     in one, or a THalt — and no halt can execute in it
+                     (or markers remain for the validator, or the rest is
+                     a unit the caller cannot observe): [append_after_loop_exits]
+                     returns [None], which keeps the TLet wrapper instead:
+                     the body still runs to completion, then [rest'] runs.
+                     (Mutations made inside the body's own statement list
+                     do not scope over [rest'] in this fallback — the same
+                     shadowing rule as [CpsPatterns.sequence] and the
+                     non-terminal statement wrapper in transform.ml.)
+                     S3 (lane 40 r3, review N1): re-apply the call-site
+                     locations around the pasted body, exactly like the
+                     terminal-unit branch above — otherwise the pasted
+                     paragraph inherits the enclosing statement's
+                     location and published source maps drift while the
+                     UPLC is identical. *)
+                  TLet (x, rewrap (marker_locs e) body', rest')
+              | None -> (
+                  (* Lane 41 r9, H1: [body'] may halt while [rest']
+                     continues with an observable rest. The r8 drops
+                     above already removed the provably dead rests;
+                     join-thread the rest through every completion point
+                     the forced splice can find (option (a)); drop a
+                     rest that is dead on every path (a halt rest after
+                     an all-halting body, e15b); anything else refuses
+                     loudly (option (b)) instead of erasing the halt.
+                     Unit rests keep the historical wrap above
+                     (byte-identical r8 shape). *)
+                  match thread_rest_join body' rest' with
+                  | Some t ->
+                      changed := true;
+                      rewrap (marker_locs e) t
+                  | None when branch_halts body' ->
+                      changed := true;
+                      rewrap (marker_locs e) body'
+                  | None ->
+                      refuse_halt_erase ~para:name (marker_locs e)))
          | None -> TLet (x, sub e, sub rest))
     | TLet (x, e, rest)
       when (not (is_ignore_binding x)) && is_marker_seq e ->
@@ -1091,12 +1289,29 @@ let substitute_paragraph_markers bodies term =
                 falls through and the recursion is preserved. *)
              changed := true;
              e'
-         | None ->
+         | None -> (
+             (* Lane 41 r9, H1: same invariant as the marker arm. The
+                r8 drop above already removed provably dead rests;
+                join-thread the rest through every completion point the
+                forced splice can find, else drop a provably dead rest,
+                else refuse loudly instead of erasing the halt. This arm
+                only sees [extend_body_with_recurse]'s own continuation
+                or a threaded rest, never unrelated caller code. *)
              if Utils.has_terminal_unit e' then (
                changed := true;
                Utils.replace_terminal_unit e' rest')
+             else if contains_marker e' || not (may_halt e')
+                     || rest_is_unit rest' then
+               TLet (x, e', rest')
              else
-               TLet (x, e', rest'))
+               match thread_rest_join e' rest' with
+               | Some t ->
+                   changed := true;
+                   t
+               | None when branch_halts e' ->
+                   changed := true;
+                   e'
+               | None -> refuse_halt_erase (marker_locs e)))
     | TVar v ->
         (match perform_marker_name v with
          | Some name ->
@@ -1116,7 +1331,26 @@ let substitute_paragraph_markers bodies term =
           | Some t ->
               changed := true;
               t
-          | None -> TLet (x, e', body')
+          | None
+            when contains_marker e' || not (may_halt e')
+                 || rest_is_unit body' ->
+              TLet (x, e', body')
+          | None -> (
+              (* Lane 41 r9, H1 (review B6): [e'] may halt while
+                 [body'] continues with an observable rest. Join-thread
+                 the rest through every completion point the forced
+                 splice can find (option (a)); a rest after a term that
+                 never completes is dead, so drop it; anything else
+                 refuses loudly (option (b)) instead of erasing the
+                 halt. Unit rests keep the historical wrap above. *)
+              match thread_rest_join e' body' with
+              | Some t ->
+                  changed := true;
+                  t
+              | None when branch_halts e' ->
+                  changed := true;
+                  e'
+              | None -> refuse_halt_erase [])
         else
           TLet (x, e', body')
     | TLetCont (k, params, cont_body, arg) ->

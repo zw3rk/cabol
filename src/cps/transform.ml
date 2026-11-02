@@ -6906,6 +6906,30 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                            the rest is non-benign — it stays dropped
                            (values). *)
                         s_term
+                    | None
+                      when Transform_perform.may_halt s_term
+                           && not
+                                (Transform_perform.contains_marker
+                                   s_term)
+                           && not
+                                (Transform_perform.rest_is_unit
+                                   rest_term) -> (
+                        (* Lane 41 r9, H1: [s_term] may halt while
+                           [rest_term] continues with an observable rest
+                           (markers defer to the substitution arms, which
+                           recheck once they resolve; unit rests keep the
+                           historical wrap). Join-thread the rest through
+                           every completion point the forced splice can
+                           find; drop a provably dead rest; refuse loudly
+                           instead of erasing the halt. *)
+                        match
+                          Transform_perform.thread_rest_join s_term
+                            rest_term
+                        with
+                        | Some t -> t
+                        | None when Transform_perform.branch_halts s_term ->
+                            s_term
+                        | None -> Transform_perform.refuse_halt_erase [])
                     | None ->
                         TLet (Utils.fresh_var "ignore", s_term, rest_term)
                   in
@@ -6962,6 +6986,30 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                           rest is non-benign — it stays dropped
                           (values). *)
                        s_term
+                   | None
+                     when Transform_perform.may_halt s_term
+                          && not
+                               (Transform_perform.contains_marker
+                                  s_term)
+                          && not
+                               (Transform_perform.rest_is_unit
+                                  rest_term) -> (
+                       (* Lane 41 r9, H1: [s_term] may halt while
+                          [rest_term] continues with an observable rest
+                          (markers defer to the substitution arms, which
+                          recheck once they resolve; unit rests keep the
+                          historical wrap). Join-thread the rest through
+                          every completion point the forced splice can
+                          find; drop a provably dead rest; refuse loudly
+                          instead of erasing the halt. *)
+                       match
+                         Transform_perform.thread_rest_join s_term
+                           rest_term
+                       with
+                       | Some t -> t
+                       | None when Transform_perform.branch_halts s_term ->
+                           s_term
+                       | None -> Transform_perform.refuse_halt_erase [])
                    | None ->
                        TLet
                          (Utils.fresh_var "ignore", s_term, rest_term)))))))))
@@ -7826,6 +7874,10 @@ let transform_procedure ctx proc_div =
           (* Z2: the entry paragraph is a top-level statement list. *)
           let entry_body = transform_stmts ctx entry_stmts in
           let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
+          (* Lane 41 r9, H1: default-off halt-erasure assertion (no
+             output effect; fails loudly when enabled and a fallback
+             missed the invariant). *)
+          Transform_perform.assert_no_halt_erase final_body;
           final_body
       | funcs ->
           (* Hybrid path: Phase A splices pasted paragraphs only
@@ -8026,10 +8078,17 @@ let transform_procedure ctx proc_div =
               ~funcs:func_tab
               ~top_hole:(Some (Utils.mk_value VUnit)) entry_resolved
           in
-          List.fold_right
-            (fun ((spec : Transform_perform.func_spec), lam) acc ->
-              TLet (spec.fname, lam, acc))
-            (List.rev func_lams) entry_final)
+          let program_body =
+            List.fold_right
+              (fun ((spec : Transform_perform.func_spec), lam) acc ->
+                TLet (spec.fname, lam, acc))
+              (List.rev func_lams) entry_final
+          in
+          (* Lane 41 r9, H1: default-off halt-erasure assertion (no
+             output effect; fails loudly when enabled and a fallback
+             missed the invariant). *)
+          Transform_perform.assert_no_halt_erase program_body;
+          program_body)
 
 (** {2 Plutus V3 ScriptContext destructuring}
 
