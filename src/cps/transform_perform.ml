@@ -716,6 +716,36 @@ and append_after_loop_exits term after =
                  (match el_opt with Some t -> t | None -> force el) )))
   | _ -> None
 
+(** Give a loop body ending in a bare paragraph call a completion
+    point: [TLet (ignore, marker, VUnit)]. Without it the body has no
+    terminal [VUnit], so [extend_body_with_recurse] falls back to
+    sequencing the recursive call outside the body's bindings with
+    the kernel's stale accumulator parameters (lane 41 r7, review B3:
+    UNTIL nests never end, VARYING nests lose the body's writes).
+    With it the marker splice threads the recursion inside the body's
+    and the pasted paragraph's bindings. A body that is only the
+    marker keeps its shape (the existing splice handles it
+    identically, with no fresh-name churn). Returns [None] when the
+    terminal is not a bare marker. Only continuation positions are
+    descended ([TLet] bodies and [TLetCont] continuation bodies — the
+    same positions [append_after_loop_exits] traverses; arithmetic
+    statements chain through [TLetCont]): a marker in a branch
+    position already receives the recursion through the [TIf]
+    fallback. *)
+let rec wrap_trailing_marker body_term =
+  match strip_located_term body_term with
+  | TVar v when perform_marker_name v <> None ->
+      Some (TLet (fresh_var "ignore", body_term, mk_value VUnit))
+  | TLet (x, e, rest) -> (
+      match wrap_trailing_marker rest with
+      | Some rest' -> Some (TLet (x, e, rest'))
+      | None -> None)
+  | TLetCont (k, ps, cont_body, arg) -> (
+      match wrap_trailing_marker cont_body with
+      | Some cont_body' -> Some (TLetCont (k, ps, cont_body', arg))
+      | None -> None)
+  | _ -> None
+
 (** Extend a loop body with the recursive call by sequencing it after
     every completion point: plain terminals as before
     ([replace_terminal_unit]-identical on loop-free bodies), plus
@@ -726,6 +756,14 @@ and append_after_loop_exits term after =
     recursive call (codegen erases [THalt] in value position), so the
     body is kept alone (Y1 lane 41 r5). *)
 let extend_body_with_recurse body_term recursive_call =
+  let body_term =
+    match strip_located_term body_term with
+    | TVar v when perform_marker_name v <> None -> body_term
+    | _ -> (
+        match wrap_trailing_marker body_term with
+        | Some t -> t
+        | None -> body_term)
+  in
   match append_after_loop_exits body_term recursive_call with
   | Some t -> t
   | None when reaches_thalt body_term -> body_term
