@@ -1406,6 +1406,9 @@ let sweep_at_level level body =
     Transform_perform.assert_no_halt_erase swept;
     swept
   in
+  (* Lane-42 R7: reset the share count on every entry so readers never
+     see a stale count (O0 and suppressed runs share nothing). *)
+  Transform_perform.sweep_last_shared := 0;
   match level with
   | Cabol_common.Optimization_level.O0 -> body
   | Cabol_common.Optimization_level.O1 | Cabol_common.Optimization_level.O2

@@ -158,6 +158,19 @@ val factor_flat_bits : Uplc_ast.term -> int
     Bound variables use their de Bruijn depth; an estimator for
     profitability ranking, not the encoder. *)
 
+val artifact_gate_margin_bits : int
+(** Lane-42 R7 artifact-gate margin in bits (calibrated against pluc's
+    real flat sizes over the tracked + probe survey). *)
+
+type artifact_gate_choice = [ `Swept | `Unswept ]
+
+val artifact_gate_pick :
+  swept_bits:int -> plain_bits:int -> artifact_gate_choice
+(** Lane-42 R7 artifact-gate decision: keep the swept final UPLC only
+    when it estimates smaller than the unswept one by more than
+    [artifact_gate_margin_bits]; ties and close calls keep the
+    unswept (historical) artifact. *)
+
 val factor_repeated_subtrees : Uplc_ast.term -> Uplc_ast.term
 (** O3-only size-driven code factoring (last in the O3 pipeline, after
     CSE and [share_forced_builtins]): repeated alpha-equivalent

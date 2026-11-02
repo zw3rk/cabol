@@ -2469,6 +2469,23 @@ let factor_flat_bits term =
     floor the duplicate-byte census uses). *)
 let min_factor_bits = 64
 
+(* Lane-42 R7 artifact-gate margin (bits): the sweep is kept only when
+   the swept final UPLC estimates smaller than the unswept final UPLC
+   by more than this margin ([artifact_gate_pick]). The margin covers
+   the [factor_flat_bits] estimator error so model error alone can
+   never keep a larger real artifact: with per-variant errors bounded
+   by E, a swept win by more than 2E bits is a real win. Calibrated
+   in R7 against pluc's real flat sizes over the tracked + probe
+   survey (see the R7 report); the gate choice is validated program by
+   program there (0 kept-larger cases). *)
+let artifact_gate_margin_bits = 2048
+
+type artifact_gate_choice = [ `Swept | `Unswept ]
+
+let artifact_gate_pick ~swept_bits ~plain_bits =
+  if swept_bits + artifact_gate_margin_bits < plain_bits then `Swept
+  else `Unswept
+
 (** Fee prices from the pinned protocol parameters (see
     scripts/cost/fee.py): one script byte 44 lovelace, one CEK step
     16,000 CPU + 100 memory. *)

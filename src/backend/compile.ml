@@ -306,9 +306,60 @@ let outcome_ok ~(artifacts : Backend_artifacts.t)
 (* Main entry                                                          *)
 (* ------------------------------------------------------------------ *)
 
+(** Default-off artifact-gate kill switch (lane 42 R7): with
+    [CABOL_DEBUG_NO_GATE=1] the continuation-sharing artifact gate is
+    skipped and the swept pipeline's artifacts are returned as-is
+    (bisection against [CABOL_DEBUG_NO_SWEEP=1], which yields the
+    unswept pipeline). Normal builds are unaffected. *)
+let gate_disabled_by_env () =
+  Sys.getenv_opt "CABOL_DEBUG_NO_GATE" = Some "1"
+
+(** Lane-42 R7 artifact gate: the CPS continuation sweep is kept only
+    when the FINAL artifact is smaller. The swept pipeline runs first
+    (unchanged behavior, including its diagnostics and stderr); when
+    it shares at least one group ([Transform_perform.sweep_last_shared]
+    > 0), the pipeline reruns with the sweep suppressed
+    ([sweep_suppressed_by_flag], reset afterwards) and the final UPLC
+    terms are compared with the flat-bit estimator plus the gate
+    margin ([Cabol_uplc.Optimize.artifact_gate_pick]). Ties and close
+    calls keep the unswept (historical) artifacts. Either kept outcome
+    is numbering-identical to a standalone run of its mode (each run
+    resets per-call state at entry), and source maps stay consistent
+    with the kept variant because whole outcomes are swapped. Only
+    programs where the sweep fires pay the second pipeline. *)
+let gate_pick_winner first second =
+  match (first.artifacts, second.artifacts) with
+  | Some swept_arts, Some plain_arts ->
+      let swept_bits =
+        Cabol_uplc.Optimize.factor_flat_bits
+          swept_arts.Backend_artifacts.uplc_program
+            .Cabol_uplc.Uplc_ast.term
+      in
+      let plain_bits =
+        Cabol_uplc.Optimize.factor_flat_bits
+          plain_arts.Backend_artifacts.uplc_program
+            .Cabol_uplc.Uplc_ast.term
+      in
+      let decision =
+        Cabol_uplc.Optimize.artifact_gate_pick ~swept_bits ~plain_bits
+      in
+      (if cont_stats_enabled () then
+         Printf.eprintf
+           "cont-stats gate swept_bits=%d plain_bits=%d margin=%d decision=%s\n%!"
+           swept_bits plain_bits
+           Cabol_uplc.Optimize.artifact_gate_margin_bits
+           (match decision with `Swept -> "swept" | `Unswept -> "unswept"));
+      (match decision with `Swept -> first | `Unswept -> second)
+  | _, _ ->
+      (* The unswept rerun failed: keep the swept outcome (and its
+         diagnostics) rather than shipping nothing. *)
+      (if cont_stats_enabled () then
+         Printf.eprintf "cont-stats gate decision=swept(rerun-failed)\n%!");
+      first
+
 (** Unlocked body of [compile_from_cps]. Caller holds the shared
     [Transform_utils] compiler-state lock. *)
-let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
+let compile_once ?requested_optimization (config : Backend_config.t)
     (input : Backend_input.t) : compile_outcome =
   (* 0–1. Reset process-global name/span counters for this call. *)
   reset_per_call_state ();
@@ -646,6 +697,35 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
                       }
                     in
                     outcome_ok ~artifacts !diags_acc)
+
+(** Gated body of [compile_from_cps]: the swept pipeline runs first;
+    when it shares ([Transform_perform.sweep_last_shared] > 0) and the
+    gate is enabled, the pipeline reruns with the sweep suppressed and
+    the smaller final artifact is kept (ties keep the unswept one).
+    Runs under the compiler-state lock held by [compile_from_cps], so
+    the suppression flag cannot leak to a concurrent compile. *)
+let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
+    (input : Backend_input.t) : compile_outcome =
+  let first = compile_once ?requested_optimization config input in
+  match first.artifacts with
+  | None -> first
+  | Some _ ->
+      if gate_disabled_by_env () then first
+      else if !Transform_perform.sweep_last_shared <= 0 then first
+      else begin
+        let t0 = Unix.gettimeofday () in
+        Transform_perform.sweep_suppressed_by_flag := true;
+        let second =
+          Fun.protect
+            ~finally:(fun () ->
+              Transform_perform.sweep_suppressed_by_flag := false)
+            (fun () -> compile_once ?requested_optimization config input)
+        in
+        let dt = Unix.gettimeofday () -. t0 in
+        (if cont_stats_enabled () then
+           Printf.eprintf "cont-stats gate rerun_s=%.3f\n%!" dt);
+        gate_pick_winner first second
+      end
 
 let compile_from_cps ?requested_optimization (config : Backend_config.t)
     (input : Backend_input.t) : compile_outcome =
