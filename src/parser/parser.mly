@@ -2709,11 +2709,11 @@ for_each_statement:
       })) $startpos $endpos }
 
 (* EXIT PERFORM: parsed as an early-loop-termination marker.
-   The current CPS translation lowers it to a no-op (VUnit) — the
-   surrounding fix combinator continues iterating. This is benign in
-   the contracts that use it (multisig vote-counting where the
-   blockchain guarantees signer uniqueness) but is documented as a
-   semantic limitation in lode/GAPS.md (GAP-L9). *)
+   Lane 44 lowers it to a transfer to the enclosing loop's exit
+   join continuation, carrying the current kernel-state parameters —
+   the loop completes at once and no later statement of the
+   iteration runs (COBOL semantics). Outside any inline loop it is
+   a located lowering refusal. *)
 exit_perform_statement:
   | EXIT PERFORM { mk_node ExitPerformStmt $startpos $endpos }
 
