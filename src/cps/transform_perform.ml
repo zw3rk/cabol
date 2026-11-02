@@ -1665,6 +1665,24 @@ let share_after_at_top body after occ =
       | TLocated (loc, _) -> TLocated (loc, shared)
       | _ -> shared)
 
+(* Shares performed by the most recent [sweep_shared_continuations] call
+   (lane 42 R7: the artifact gate reruns the pipeline without the sweep
+   when this is positive). Always written, even with statistics off. *)
+let sweep_last_shared = ref 0
+
+let sweep_note_shared n = sweep_last_shared := n
+
+(* Default-off sweep kill switch for bisection (lane 42 R7): with
+   [CABOL_DEBUG_NO_SWEEP=1], [sweep_shared_continuations] returns its
+   input unchanged (and records 0 shares). Read per call like the
+   other [CABOL_DEBUG_*] knobs; normal builds are unaffected. *)
+let sweep_disabled_by_env () =
+  Sys.getenv_opt "CABOL_DEBUG_NO_SWEEP" = Some "1"
+
+let sweep_suppressed_by_flag = ref false
+
+let sweep_is_suppressed () = !sweep_suppressed_by_flag || sweep_disabled_by_env ()
+
 (** Continuation-sharing sweep (lane 42 W4): share profitable
     repeated subterms of the lowered tree. Runs at the CPS optimizer
     entry ([Optimize.optimize_at_level]), once all threading,
@@ -1772,9 +1790,12 @@ let sweep_shared_continuations ?(depth_cap : int option = None)
         try_groups by_size_desc)
     end
   in
+  if sweep_is_suppressed () then (sweep_note_shared 0; body)
+  else begin
   sweep_timers_reset ();
   let depth_before = if cont_stats_enabled () then cps_max_depth body else 0 in
   let result = sweep_timeit sweep_t_total (fun () -> loop body) in
+  sweep_note_shared !shared_count;
   (if cont_stats_enabled () then (
      Printf.eprintf "cont-stats sweep scans=%d shared=%d depth_before=%d depth_after=%d\n%!"
        !scanned !shared_count depth_before (cps_max_depth result);
@@ -1785,6 +1806,7 @@ let sweep_shared_continuations ?(depth_cap : int option = None)
        !sweep_t_scan !sweep_t_groups !sweep_n_trials !sweep_t_trial
        !sweep_t_share !sweep_t_replace !sweep_t_total));
   result
+  end
 
 (** Top-level entry: identical tree to the tracked traversal, plus
     one default-off statistics line per spliced continuation (lane
