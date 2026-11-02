@@ -1627,6 +1627,16 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
     | OpIdentifier id -> Some id
     | _ -> None
   in
+  (* Lane 44 r3 (A4/P2): an OCCURS element write rebinds the whole
+     table ([ListUpdate] binds the base name to the updated list),
+     so the write set carries the base table name. Only
+     [OpArrayAccess] is collected: qualified array destinations
+     refuse at lowering, and unsubscripted table writes keep their
+     historical scalar collection. *)
+  let array_base = function
+    | OpArrayAccess (arr, _) -> Some arr
+    | _ -> None
+  in
   (* P2 (lane 40): paragraph statement snapshot and declaration-order
      names for THRU expansion; empty without [ctx]. The expansion
      applies whenever [ctx] is present (controller decision
@@ -1647,15 +1657,30 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
   let visited = Hashtbl.create 16 in
   let rec collect acc (stmt : statement node) =
     match stmt.node with
-    | AddStmt { dest; _ } ->
-        (match dest_var dest with Some v -> v :: acc | None -> acc)
-    | SubtractStmt { dest; _ } ->
-        (match dest_var dest with Some v -> v :: acc | None -> acc)
+    | AddStmt { dest; _ } -> (
+        match dest_var dest with
+        | Some v -> v :: acc
+        | None -> (
+            match array_base dest with
+            | Some a -> a :: acc
+            | None -> acc))
+    | SubtractStmt { dest; _ } -> (
+        match dest_var dest with
+        | Some v -> v :: acc
+        | None -> (
+            match array_base dest with
+            | Some a -> a :: acc
+            | None -> acc))
     | ComputeStmt { dest; extra_dests; _ } ->
         dest :: extra_dests @ acc
     | MoveStmt (src, dest) -> (
         match dest_var dest with
-        | None -> acc
+        | None -> (
+            (* Lane 44 r3 (A4/P2): an OCCURS element destination
+               rebinds the base table (see [array_base]). *)
+            match array_base dest with
+            | Some a -> a :: acc
+            | None -> acc)
         | Some v -> (
             (* Lane 41 L3: a group-to-group MOVE with a byte-copy shape
                writes every receiving leaf (through
@@ -1686,8 +1711,15 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
         (match else_stmts with
          | Some stmts -> List.fold_left collect acc stmts
          | None -> acc)
-    | PerformStmt (PerformVarying { body; _ }) ->
-        List.fold_left collect acc body
+    | PerformStmt (PerformVarying { varying; body; _ }) ->
+        (* Lane 44 r3 (A4/P1): the inner loop's counter is written by
+           the loop machinery, not by body statements — thread it so
+           the counter's final value survives the inner loop
+           (COBOL: the counter keeps its last value). A same-named
+           outer counter still excludes it below (case-insensitive).
+           MAP key/value binders are iteration rebinds, not
+           counters: unchanged. *)
+        List.fold_left collect (varying :: acc) body
     | PerformStmt (PerformUntil { body; _ }) ->
         List.fold_left collect acc body
     | PerformStmt (PerformVaryingMap { body; _ }) ->
