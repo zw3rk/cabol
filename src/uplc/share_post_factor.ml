@@ -501,11 +501,14 @@ let rec core_has_debruijn = function
     post-order but each occurrence carries its pre-order index, and the
     surviving first/occurrence order is exactly the old pre-order one. *)
 let locate_groups prelude core =
-  let table = ref GroupMap.empty in
+  (* E3: accumulate in a hash table (O(1) inserts); the final groups are
+     still built into a [GroupMap] below, so iteration order and every
+     record are unchanged. *)
+  let table = Hashtbl.create 65536 in
   let pre = ref 0 in
   let record key slots term path idx =
     let entry =
-      match GroupMap.find_opt key !table with
+      match Hashtbl.find_opt table key with
       | None -> { r_count = 1; r_occs = [ (idx, path, term, slots) ] }
       | Some g ->
           {
@@ -513,7 +516,7 @@ let locate_groups prelude core =
             r_occs = (idx, path, term, slots) :: g.r_occs;
           }
     in
-    table := GroupMap.add key entry !table
+    Hashtbl.replace table key entry
   in
   let rec walk rev_path term : summary =
     let idx = !pre in
@@ -556,7 +559,7 @@ let locate_groups prelude core =
      reverse pre-order, exactly as the old per-subterm gate recorded.
      Per-occurrence slots survive (the agreed/params decision reads
      every occurrence's ordered slot list, not just the first's). *)
-  GroupMap.fold
+  Hashtbl.fold
     (fun key g acc ->
       if g.r_count < 2 then
         (* Singletons are never decided (all consumers require
@@ -568,40 +571,39 @@ let locate_groups prelude core =
               { first = t; count = g.r_count; occs = [ (p, t, sl) ]; slots = sl; bits = -1 }
               acc
       else
-        let measured =
-          List.map
-            (fun (i, p, t, sl) -> (i, p, t, sl, Factor_model.factor_flat_bits t))
-            g.r_occs
+        (* E3: the estimator is key-determined (bound-var cost is
+           structural depth, free/prelude names cost a flat 12,
+           locations are stripped), so every occurrence of one key
+           estimates identically: measure the pre-order-first
+           occurrence once instead of every occurrence. The group
+           record built below is exactly the old one (same
+           first/occs/slots/bits/count), so every decide is unchanged. *)
+        let asc =
+          List.sort (fun (a, _, _, _) (b, _, _, _) -> compare a b) g.r_occs
         in
-        let passing =
-          List.filter
-            (fun (_, _, _, _, b) -> b >= Factor_model.min_factor_bits)
-            measured
-        in
-        match
-          List.sort
-            (fun (a, _, _, _, _) (b, _, _, _, _) -> compare a b)
-            passing
-        with
-        | [] | [ _ ] -> acc
-        | (_, _, t0, sl0, b0) :: _ as asc ->
-            let occs =
-              List.map
-                (fun (_, p, t, sl, _) -> (p, t, sl))
-                (List.sort
-                   (fun (a, _, _, _, _) (b, _, _, _, _) -> compare b a)
-                   asc)
-            in
-            GroupMap.add key
-              {
-                first = t0;
-                count = List.length asc;
-                occs;
-                slots = sl0;
-                bits = b0;
-              }
-              acc)
-    !table GroupMap.empty
+        (match asc with
+        | [] | [ _ ] -> acc (* unreachable: r_count >= 2 here *)
+        | (_, _, t0, sl0) :: _ ->
+            let b0 = Factor_model.factor_flat_bits t0 in
+            if b0 < Factor_model.min_factor_bits then acc
+            else
+              let occs =
+                List.map
+                  (fun (_, p, t, sl) -> (p, t, sl))
+                  (List.sort
+                     (fun (a, _, _, _) (b, _, _, _) -> compare b a)
+                     asc)
+              in
+              GroupMap.add key
+                {
+                  first = t0;
+                  count = List.length asc;
+                  occs;
+                  slots = sl0;
+                  bits = b0;
+                }
+                acc))
+    table GroupMap.empty
 
 (** Follow root-first steps from a term (location-transparent). Raises
     [Not_found] on a corrupt path. *)
@@ -859,6 +861,17 @@ type decision = Take of take_info | Refuse of string
     removed 48-bit margin: that gate is gone from the code.) *)
 let saving_noise_margin_bits = 128
 
+(** Estimated flat-bits saving of sharing a group, without any term
+    walks: [n] occurrences of [body_bits] with [k] call parameters.
+    E3: the pre-checks in [decide_agreed]/[decide_param] use this to
+    refuse below-margin groups before the ancestor/path/scope walks;
+    [decide_fee] uses it for the identical number, so the two stay in
+    sync by construction. *)
+let saving_of n body_bits k =
+  let call_bits = 12 + (16 * k) in
+  let def_bits = 8 + (4 * k) + body_bits in
+  (n * body_bits) - def_bits - (n * call_bits)
+
 let rec decide_group ~is_z prelude prelude_set core _key g =
   if g.count < 2 then Refuse "single"
   else
@@ -915,6 +928,9 @@ and occurrence_total ~is_z prelude_set core g =
 (** Scope-agreed mode: every occurrence resolves the same free names
     to binders dominating the ancestor, with no shadowing below it. *)
 and decide_agreed ~is_z _prelude prelude_set core _key g free =
+  (* E3: walk-free pre-check; [decide_fee] computes the identical number. *)
+  if saving_of g.count g.bits 1 < saving_noise_margin_bits then Refuse "saving-below-margin"
+  else
   let paths = List.map (fun (p, _, _) -> p) g.occs in
   let anc = common_prefix paths in
   match ancestor_bound ~is_z prelude_set core g with
@@ -944,6 +960,10 @@ and decide_agreed ~is_z _prelude prelude_set core _key g free =
 (** Full-parameter mode: occurrences resolve free names differently;
     the differing variables become parameters, factoring-style. *)
 and decide_param ~is_z _prelude prelude_set core _key g _first_set =
+  (* E3: walk-free pre-check; [decide_fee] computes the identical number. *)
+  let k = max 1 (List.length g.slots) in
+  if saving_of g.count g.bits k < saving_noise_margin_bits then Refuse "saving-below-margin"
+  else
   let paths = List.map (fun (p, _, _) -> p) g.occs in
   match ancestor_bound ~is_z prelude_set core g with
   | None, _ -> Refuse "unbounded-ancestor"
@@ -981,9 +1001,7 @@ and decide_fee g _free params mult total mode_a anc =
   let n = g.count in
   let body_bits = g.bits in
   let k = max 1 (List.length params) in
-  let call_bits = 12 + (16 * k) in
-  let def_bits = 8 + (4 * k) + body_bits in
-  let saving = (n * body_bits) - def_bits - (n * call_bits) in
+  let saving = saving_of n body_bits k in
   if saving < saving_noise_margin_bits then Refuse "saving-below-margin"
   else
     let fee_saved = (float_of_int saving /. 8.0) *. Factor_model.factor_lovelace_per_byte in
