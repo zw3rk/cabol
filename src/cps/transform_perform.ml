@@ -648,7 +648,10 @@ let rest_is_unit rest =
     SEARCH unrolled into an all-halting [TIf] chain); a pure-error
     right-hand side ([TError], which propagates) never counts. Benign
     rests ([VUnit]/bare halt) keep the historical r8 wrap shape and
-    are exempt here, matching the fallback sites. Default-off,
+    are exempt here, matching the fallback sites. Only unit rests
+    are exempt: a halt rest delivers an observable value, so no
+    fallback may wrap it — the backstops thread or drop those
+    instead, and any surviving wrap is a missed erasure. Default-off,
     enabled with [CABOL_DEBUG_ASSERT_NO_HALT_ERASE=1]: the battery
     and the corpus survey run with it on, so any fallback the
     invariant misses fails the compile instead of silently erasing. *)
@@ -659,7 +662,7 @@ let assert_no_halt_erase term =
     | TLet (x, e, b) ->
         if
           (halt_needs_drop e || (branch_halts e && may_halt e))
-          && not (rest_is_benign b)
+          && not (rest_is_unit b)
         then
           Error.raise
             (Internal_invariant
