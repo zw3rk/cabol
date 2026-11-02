@@ -430,45 +430,63 @@ let rec tlet_bound t acc =
   | THalt x -> tlet_bound x acc
   | _ -> acc
 
-(** Dataflow gate for entering a loop's fix spine: push [after] into
-    the loop's exits only when it can observe the loop's accumulator
-    state — an unresolved paragraph call, a free variable sharing
-    a storage base name with one of the kernel's lambda parameters,
-    or (N3) a free variable sharing a base name with a TLet binding
-    inside the spine: a performed paragraph's own tail already
-    spliced into the loop's exits (a loop anywhere inside the
-    paragraph — first, middle, or last statement — followed by
-    writes the caller continuation reads). Otherwise the historical
-    outside-scope sequencing is observably identical (same values on
-    every path) and is kept, so programs whose values this lane does
-    not repair keep byte-identical UPLC. A loop-free [after] that
-    merely replaces unit terminals never reaches this gate. *)
-let loop_push_needed fixapp after =
-  contains_marker after
-  ||
-  let bound = lambda_params fixapp VarSet.empty in
-  let bound = tlet_bound fixapp bound in
-  let free = free_vars VarSet.empty after in
-  VarSet.exists
-    (fun v ->
-      VarSet.exists (fun b -> base_var_name b = base_var_name v) bound)
-    free
+(** The exit rests of a loop fixpoint application [(fix (lambda
+    self. NEXT))], mirroring [splice_loop_exits]/[splice_kernel]'s
+    walk arm for arm (lambda binders, [TLet]/[TLetCont] bodies, [TIf]
+    with exactly one self-applying branch — anything else stops the
+    walk, exactly where the splice leaves the spine alone). A [TIf]
+    with zero or two self-applying branches contributes both branches
+    as exits without descending: the splice cannot thread there
+    either. Returns [None] when [fixapp] is not a [(fix ...)]
+    application binding [self]. *)
+let rec kernel_exits self t acc =
+  match strip_located_term t with
+  | TApp (TValue (VBuiltin "lambda"), [ TVar _; inner ]) ->
+      kernel_exits self inner acc
+  | TLet (_, _, body) -> kernel_exits self body acc
+  | TLetCont (_, _, cont_body, _) -> kernel_exits self cont_body acc
+  | TIf (_, th, el) -> (
+      let th_self = contains_self_app self th
+      and el_self = contains_self_app self el in
+      match (th_self, el_self) with
+      | false, true -> kernel_exits self el (th :: acc)
+      | true, false -> kernel_exits self th (el :: acc)
+      | _ -> th :: el :: acc)
+  | _ -> acc
+
+let loop_exit_rests self fixapp =
+  match strip_located_term fixapp with
+  | TApp (TValue (VBuiltin "fix"), [ selflam ]) -> (
+      match strip_located_term selflam with
+      | TApp (TValue (VBuiltin "lambda"), [ TVar self'; _ ])
+        when self' = self ->
+          Some (kernel_exits self selflam [])
+      | _ -> None)
+  | _ -> None
 
 (** True iff [term] can never fall through to a completion point: every
     continuation path (TLet bodies, TLetCont bodies, TIf branches — the
     same positions [append_after_loop_exits] traverses) ends in a halt
     ([THalt]: GOBACK/ACCEPT) or a rejection ([TError]: REJECT).
     Anything else — a paragraph marker (whose pasted body may itself
-    halt or complete), a call, a value, a loop application — completes
-    or transfers, so the rest of the statement list must still run
-    after it. Used by [append_after_loop_exits] to decide which
-    continuation-less branches keep the historical bare shape (halts)
-    and which receive the rest via the TLet fallback (Y1 lane 41 r5,
-    review N12). *)
+    halt or complete), a call, a value — completes or transfers, so
+    the rest of the statement list must still run after it. A loop
+    application in tail position completes exactly when one of its
+    exits completes, so it halts exactly when every exit halts (lane
+    41 r7, review B2). Used by [append_after_loop_exits] to decide
+    which continuation-less branches keep the historical bare shape
+    (halts) and which receive the rest via the TLet fallback (Y1 lane
+    41 r5, review N12). *)
 let rec branch_halts term =
   match strip_located_term term with
   | THalt _ | TError _ -> true
-  | TLet (_, _, body) -> branch_halts body
+  | TLet (x, e, body) ->
+      branch_halts body
+      ||
+      (match loop_self_of e with
+       | Some self when tail_applies_var x body ->
+           loop_exits_halt_info self e = `All
+       | _ -> false)
   | TLetCont (_, _, cont_body, _) -> branch_halts cont_body
   | TIf (_, th, el) -> branch_halts th && branch_halts el
   | _ -> false
@@ -481,14 +499,79 @@ let rec branch_halts term =
     for the [TLet] still runs the body. Callers that find no
     completion point must therefore drop the rest instead of wrapping
     when this holds (Y1 lane 41 r5: GOBACK-ending paragraphs and bare
-    mid-list halts). *)
-let rec reaches_thalt term =
+    mid-list halts). A loop application in tail position whose every
+    exit halts never completes, so the rest is dead on every path
+    through it (lane 41 r7, review B2); a loop with a completing exit
+    still completes, exactly like a call. *)
+and reaches_thalt term =
   match strip_located_term term with
   | THalt _ -> true
-  | TLet (_, _, body) -> reaches_thalt body
+  | TLet (x, e, body) ->
+      reaches_thalt body
+      ||
+      (match loop_self_of e with
+       | Some self when tail_applies_var x body ->
+           loop_exits_halt_info self e = `All
+       | _ -> false)
   | TLetCont (_, _, cont_body, _) -> reaches_thalt cont_body
   | TIf (_, th, el) -> reaches_thalt th || reaches_thalt el
   | _ -> false
+
+(** How a loop application's exits halt: [`All] when every exit rest
+    halts ([branch_halts], so rejections count — the rest is dead
+    either way), [`Some] when at least one exit reaches a halt and at
+    least one completes, [`None] when no exit halts or the exits
+    cannot be established (not a loop spine, or an empty walk — a
+    kernel whose top check does not recurse completes through its
+    own rest, which the splice cannot thread, so the historical
+    behavior stands there). The exits are classified with the
+    loop-aware predicates above, so nested loops are handled by
+    recursion. *)
+and loop_exits_halt_info self fixapp =
+  match loop_exit_rests self fixapp with
+  | Some (_ :: _ as exits) ->
+      if List.for_all branch_halts exits then `All
+      else if List.exists reaches_thalt exits then `Some
+      else `None
+  | _ -> `None
+
+(** Dataflow gate for entering a loop's fix spine: push [after] into
+    the loop's exits only when it can observe the loop's accumulator
+    state — an unresolved paragraph call, a free variable sharing
+    a storage base name with one of the kernel's lambda parameters,
+    or (N3) a free variable sharing a base name with a TLet binding
+    inside the spine: a performed paragraph's own tail already
+    spliced into the loop's exits (a loop anywhere inside the
+    paragraph — first, middle, or last statement — followed by
+    writes the caller continuation reads). A halt (GOBACK/ACCEPT) in
+    any exit also forces the push (B2): halting exits keep no
+    continuation, completing exits receive [after], and when all
+    exits halt there is no completion for [after] at all. Otherwise
+    the historical outside-scope sequencing is observably identical
+    (same values on every path) and is kept, so programs whose values
+    this lane does not repair keep byte-identical UPLC. A loop-free
+    [after] that merely replaces unit terminals never reaches this
+    gate. *)
+let loop_push_needed fixapp after =
+  contains_marker after
+  ||
+  (* B2 (lane 41 r7): a halt (GOBACK/ACCEPT) in a loop application's
+     exits is erased by codegen in value position, so sequencing
+     [after] outside the loop would run it past the halt. Push
+     [after] into the exits — halting exits keep no continuation,
+     completing exits receive it — whenever any exit halts, even
+     when [after] shares no accumulator names with the loop. *)
+  (match loop_self_of fixapp with
+   | Some self -> loop_exits_halt_info self fixapp <> `None
+   | None -> false)
+  ||
+  let bound = lambda_params fixapp VarSet.empty in
+  let bound = tlet_bound fixapp bound in
+  let free = free_vars VarSet.empty after in
+  VarSet.exists
+    (fun v ->
+      VarSet.exists (fun b -> base_var_name b = base_var_name v) bound)
+    free
 
 (** Splice [after] into the loop's own exit rests inside [fixapp]
     (known to bind [self]): rebuild the [(fix (lambda self. NEXT))]
@@ -2505,13 +2588,17 @@ let function_params ~ctx ~trans_writes ~trans_reads ~raw_body =
 (** True iff the (stage-1, pasted-callees-unresolved) body can halt
     the program: [THalt] comes from GOBACK (with or without RETURNING),
     ACCEPT, or EXIT CIRCUIT. A halted paragraph must keep the pasted
-    verdict, error kind, and returned value: pasted, a [THalt] value in
-    sequencing position is discarded and the caller continues, while in
-    tail position it becomes the program result. A shared function
-    cannot reproduce both through one return continuation (it would
-    either bypass the caller's rest or drop a tail value), so these
-    bodies stay pasted. [TError] (REJECT) needs no guard: it aborts the
-    whole program identically pasted or shared. *)
+    verdict, error kind, and returned value: the rest sequencer drops
+    the caller's rest after a halt (a sequencing-position [THalt]
+    stands — codegen erases it in value position, so wrapping it
+    would still run the rest), while in tail position it becomes the
+    program result. A halt inside a loop application's exits likewise
+    keeps no continuation; only completing exits receive the rest (lane
+    41 r7, review B2). A shared function cannot reproduce both through
+    one return continuation (it would either bypass the caller's rest
+    or drop a tail value), so these bodies stay pasted. [TError]
+    (REJECT) needs no guard: it aborts the whole program identically
+    pasted or shared. *)
 let rec body_has_thalt term =
   match term with
   | TLocated (_, t) -> body_has_thalt t
