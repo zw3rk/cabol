@@ -1013,6 +1013,130 @@ PA.
        REJECT.
 |})
 
+(******************************************************************************)
+(* Lane 41 r9 (REVIEW-R2 B4/B5/B6): halt erasure is impossible by construction. *)
+(******************************************************************************)
+
+let d_in9 = datum_arg "Constr 0 [I 9]"
+let d_map19_25 = datum_arg "Constr 0 [Map [(I 1, I 9), (I 2, I 5)]]"
+let d_map39_26 = datum_arg "Constr 0 [Map [(I 3, I 9), (I 2, I 6)]]"
+
+(** Lane 41 r9 (B5b: mixed exits; the halting exit ACCEPTs, completion would reject). *)
+let b_r9_mixed_exit_accept =
+  prog ~id:"CBL41B-R9-MIXED-EXIT-ACCEPT"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       REJECT.
+PA.
+       PERFORM UNTIL I > 3
+         ADD 1 TO I
+         IF I = INPUT-N ACCEPT END-IF
+       END-PERFORM.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO K END-PERFORM.
+|}
+
+(** Lane 41 r9 (control: join loop then ACCEPT, caller rejects). *)
+let b_r9_join_para_accept =
+  prog ~id:"CBL41B-R9-JOIN-PARA-ACCEPT"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       REJECT.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF I = 2 ADD 1 TO N ELSE ADD 2 TO N END-IF
+       END-PERFORM.
+       IF N = 5 ACCEPT END-IF.
+|}
+
+(** Lane 41 r9 (control: THRU with ACCEPT in Q, caller rejects). *)
+let b_r9_thru_accept =
+  prog ~id:"CBL41B-R9-THRU-ACCEPT"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA THRU PB.
+       REJECT.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+PB.
+       IF N = 3 ACCEPT END-IF.
+|}
+
+(** Lane 41 r9 (control: ACCEPT inside a VARYING-IN-MAP body). *)
+let b_r9_map_accept =
+  prog ~id:"CBL41B-R9-MAP-ACCEPT"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 MP MAP-OF INTEGER TO INTEGER.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       REJECT.
+PA.
+       PERFORM VARYING KK, VV IN MP
+         IF VV = 5 ACCEPT END-IF
+       END-PERFORM.
+|}
 let suite =
   "cbl41b-branch-continuations"
   >::: [
@@ -1174,6 +1298,40 @@ let suite =
                 ~source:b_r7_loop_reject_ctrl ~datum:d0
                 ~base3:(`EvalErr "Evaluation error")
                 ~baseR4:(`EvalErr "Evaluation error");
+         (* Lane 41 r9 (REVIEW-R2 B4/B5/B6): each row pins HEAD (-O 1
+            and default) against the BASE3 (l39) and R4 pins measured for
+            this round; every H2 row fails on L41R7 (reject). *)
+         "b_r9_mixed_exit_accept"
+         >:: check_value "b_r9_mixed_exit_accept"
+                ~source:b_r9_mixed_exit_accept ~datum:d_in2 ~head:unitv
+                ~base3:(`EvalErr "Evaluation error")
+                ~baseR4:(`EvalErr "Evaluation error");
+         "b_r9_mixed_exit_reject_ctrl"
+         >:: check_reject "b_r9_mixed_exit_reject_ctrl"
+                ~source:b_r9_mixed_exit_accept ~datum:d_in9
+                ~base3:(`EvalErr "Evaluation error")
+                ~baseR4:(`EvalErr "Evaluation error");
+         "b_r9_join_para_accept"
+         >:: check_value "b_r9_join_para_accept" ~source:b_r9_join_para_accept
+                ~datum:d0 ~head:unitv
+                ~base3:(`EvalErr "Evaluation error")
+                ~baseR4:(`EvalErr "Evaluation error");
+         "b_r9_thru_accept"
+         >:: check_value "b_r9_thru_accept" ~source:b_r9_thru_accept
+                ~datum:d0 ~head:unitv
+                ~base3:(`EvalErr "Evaluation error")
+                ~baseR4:(`EvalErr "Evaluation error");
+         "b_r9_map_accept"
+         >:: check_value "b_r9_map_accept" ~source:b_r9_map_accept
+                ~datum:d_map19_25 ~head:unitv
+                ~base3:(`EvalErr "Evaluation error")
+                ~baseR4:(`EvalErr "Evaluation error");
+         "b_r9_map_reject_ctrl"
+         >:: check_reject "b_r9_map_reject_ctrl" ~source:b_r9_map_accept
+                ~datum:d_map39_26
+                ~base3:(`EvalErr "Evaluation error")
+                ~baseR4:(`EvalErr "Evaluation error");
+
        ]
 
 let () = run_test_tt_main suite

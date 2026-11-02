@@ -1582,6 +1582,986 @@ INNER.
        ADD 2 TO N.
 |})
 
+(******************************************************************************)
+(* Lane 41 r9 (REVIEW-R2 B4/B5/B6): halt erasure is impossible by construction. *)
+(******************************************************************************)
+
+let int44 = "(program 1.1.0 (con integer 44))"
+let int77 = "(program 1.1.0 (con integer 77))"
+let int103 = "(program 1.1.0 (con integer 103))"
+let int14 = "(program 1.1.0 (con integer 14))"
+
+let d_in1 = datum_arg "Constr 0 [I 1]"
+let d_in2 = datum_arg "Constr 0 [I 2]"
+let d_in4 = datum_arg "Constr 0 [I 4]"
+let d_in6 = datum_arg "Constr 0 [I 6]"
+let d_in7 = datum_arg "Constr 0 [I 7]"
+let d_in9 = datum_arg "Constr 0 [I 9]"
+let d_in100 = datum_arg "Constr 0 [I 100]"
+let d_map19_25 = datum_arg "Constr 0 [Map [(I 1, I 9), (I 2, I 5)]]"
+let d_map39_25 = datum_arg "Constr 0 [Map [(I 3, I 9), (I 2, I 5)]]"
+
+(** Lane 41 r9 (B4: loop body ends in an IF/ELSE join with both arms recursing; all real exits halt). *)
+let l2_r9_halt_join_if =
+  prog ~id:"CBL41-R9-HALT-JOIN-IF"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF I = 2 ADD 1 TO N ELSE ADD 2 TO N END-IF
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (B4: same join without ELSE). *)
+let l2_r9_halt_join_if_noelse =
+  prog ~id:"CBL41-R9-HALT-JOIN-IF-NOELSE"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         ADD 2 TO N
+         IF I = 2 ADD 1 TO N END-IF
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (B4: EVALUATE join). *)
+let l2_r9_halt_join_evaluate =
+  prog ~id:"CBL41-R9-HALT-JOIN-EVALUATE"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         EVALUATE I
+           WHEN 2 ADD 1 TO N
+           WHEN OTHER ADD 2 TO N
+         END-EVALUATE
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (B4: UNTIL variant). *)
+let l2_r9_halt_join_until =
+  prog ~id:"CBL41-R9-HALT-JOIN-UNTIL"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM UNTIL I >= 3
+         ADD 1 TO I
+         IF I = 2 ADD 1 TO N ELSE ADD 2 TO N END-IF
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (B4: caller reads N after the PERFORM). *)
+let l2_r9_halt_join_caller_reads =
+  prog ~id:"CBL41-R9-HALT-JOIN-CALLER-READS"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       ADD 100 TO N.
+       GOBACK RETURNING N.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF I = 2 ADD 1 TO N ELSE ADD 2 TO N END-IF
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (B4: PERFORM in an IF arm; datum 1 runs it (MAIN agrees: 5)). *)
+let l2_r9_halt_join_if_arm_caller =
+  prog ~id:"CBL41-R9-HALT-JOIN-IF-ARM-CALLER"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       IF INPUT-N > 0 PERFORM PA END-IF.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF I = 2 ADD 1 TO N ELSE ADD 2 TO N END-IF
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (B4: EXIT PERFORM inside a loop before the paragraph halt). *)
+let l2_r9_exit_perform_halt =
+  prog ~id:"CBL41-R9-EXIT-PERFORM-HALT"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM UNTIL I > 5
+         ADD 1 TO I
+         IF I = 3 EXIT PERFORM END-IF
+       END-PERFORM.
+       GOBACK RETURNING I.
+|}
+
+(** Lane 41 r9 (B4: EXIT PERFORM at INPUT-N + GOBACK in body). *)
+let l2_r9_exit_perform_before_halt =
+  prog ~id:"CBL41-R9-EXIT-PERFORM-BEFORE-HALT"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM UNTIL I > 5
+         ADD 1 TO I
+         IF I = INPUT-N EXIT PERFORM END-IF
+         IF I = 4 GOBACK RETURNING 44 END-IF
+       END-PERFORM.
+       GOBACK RETURNING I.
+|}
+
+(** Lane 41 r9 (B4: SEARCH inside a loop; WHEN matches (datum 7) or AT END halts (datum 9)). *)
+let l2_r9_search_in_loop =
+  prog ~id:"CBL41-R9-SEARCH-IN-LOOP"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       MOVE 7 TO NUMS(3).
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2
+         SEARCH NUMS
+           AT END GOBACK RETURNING 77
+           WHEN NUMS(NUMS_IDX) = INPUT-N ADD 1 TO N
+         END-SEARCH
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (B5a: halt inside the inner loop's exit rest). *)
+let l2_r9_nested_halt_inner_exit =
+  prog ~id:"CBL41-R9-NESTED-HALT-INNER-EXIT"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM
+         IF N = INPUT-N GOBACK RETURNING N END-IF
+       END-PERFORM.
+|}
+
+(** Lane 41 r9 (B5b: mixed exits; the completing exit trails a loop whose gate stays shut). *)
+let l2_r9_mixed_exit_trailing_loop =
+  prog ~id:"CBL41-R9-MIXED-EXIT-TRAILING-LOOP"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM UNTIL I > 3
+         ADD 1 TO I
+         IF I = INPUT-N GOBACK RETURNING I END-IF
+       END-PERFORM.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO K END-PERFORM.
+|}
+
+(** Lane 41 r9 (B5b: mixed exits trailing a paragraph call with a loop). *)
+let l2_r9_mixed_exit_trailing_para =
+  prog ~id:"CBL41-R9-MIXED-EXIT-TRAILING-PARA"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM UNTIL I > 3
+         ADD 1 TO I
+         IF I = INPUT-N GOBACK RETURNING I END-IF
+       END-PERFORM.
+       PERFORM PB.
+PB.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO K END-PERFORM.
+|}
+
+(** Lane 41 r9 (B6: THRU range with a loop in P and the halt in Q). *)
+let l2_r9_thru_loop_halt =
+  prog ~id:"CBL41-R9-THRU-LOOP-HALT"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA THRU PB.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+PB.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (B6: THRU with no loop, halt in Q, caller rest). *)
+let l2_r9_thru_no_loop_halt =
+  prog ~id:"CBL41-R9-THRU-NO-LOOP-HALT"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA THRU PB.
+       GOBACK RETURNING 99.
+PA.
+       ADD 3 TO N.
+PB.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (B6: loop and halt both in Q). *)
+let l2_r9_thru_loop_both_halt =
+  prog ~id:"CBL41-R9-THRU-LOOP-BOTH-HALT"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA THRU PB.
+       GOBACK RETURNING 99.
+PA.
+       ADD 3 TO N.
+PB.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (control: join loop with no caller rest). *)
+let l2_r9_ctrl_no_caller_rest =
+  prog ~id:"CBL41-R9-CTRL-NO-CALLER-REST"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF I = 2 ADD 1 TO N ELSE ADD 2 TO N END-IF
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (control: inline loop then rest (no paragraph boundary)). *)
+let l2_r9_ctrl_inline_loop =
+  prog ~id:"CBL41-R9-CTRL-INLINE-LOOP"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF I = 2 ADD 1 TO N ELSE ADD 2 TO N END-IF
+       END-PERFORM.
+       GOBACK RETURNING N.
+       GOBACK RETURNING 99.
+|}
+
+(** Lane 41 r9 (control: mixed exits, caller reads K). *)
+let l2_r9_ctrl_caller_reads_K =
+  prog ~id:"CBL41-R9-CTRL-CALLER-READS-K"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING K.
+PA.
+       PERFORM UNTIL I > 3
+         ADD 1 TO I
+         IF I = INPUT-N GOBACK RETURNING I END-IF
+       END-PERFORM.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO K END-PERFORM.
+|}
+
+(** Lane 41 r9 (control: halt inside the inner loop's body). *)
+let l2_r9_ctrl_nested_inner =
+  prog ~id:"CBL41-R9-CTRL-NESTED-INNER"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2
+           ADD 1 TO N
+           IF N = INPUT-N GOBACK RETURNING N END-IF
+         END-PERFORM
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (control: SEARCH not inside a loop (regressed in r8, repaired here)). *)
+let l2_r9_ctrl_search_atend =
+  prog ~id:"CBL41-R9-CTRL-SEARCH-ATEND"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       MOVE 7 TO NUMS(3).
+       SEARCH NUMS
+         AT END GOBACK RETURNING 77
+         WHEN NUMS(NUMS_IDX) = INPUT-N ADD 1 TO N
+       END-SEARCH.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (control: THRU with no caller rest). *)
+let l2_r9_ctrl_thru_no_caller =
+  prog ~id:"CBL41-R9-CTRL-THRU-NO-CALLER"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA THRU PB.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+PB.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (control: THRU performed twice (completion path on datum 100)). *)
+let l2_r9_ctrl_thru_twice =
+  prog ~id:"CBL41-R9-CTRL-THRU-TWICE"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING K FROM 1 BY 1 UNTIL K > 2 PERFORM PA THRU PB END-PERFORM.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+PB.
+       IF N >= INPUT-N GOBACK RETURNING N END-IF.
+|}
+
+(** Lane 41 r9 (control: mixed exits, caller reads N). *)
+let l2_r9_ctrl_thru_two_loops =
+  prog ~id:"CBL41-R9-CTRL-THRU-TWO-LOOPS"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       ADD 100 TO N.
+       GOBACK RETURNING N.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       IF N = INPUT-N GOBACK RETURNING N END-IF.
+|}
+
+(** Lane 41 r9 (control: conditional halt in Q). *)
+let l2_r9_ctrl_thru_cond =
+  prog ~id:"CBL41-R9-CTRL-THRU-COND"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA THRU PB.
+       ADD 100 TO N.
+       GOBACK RETURNING N.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+PB.
+       IF N = INPUT-N GOBACK RETURNING N END-IF.
+|}
+
+(** Lane 41 r9 (control: outer loop in caller, halt in inner paragraph). *)
+let l2_r9_ctrl_outer_inner =
+  prog ~id:"CBL41-R9-CTRL-OUTER-INNER"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 PERFORM PA END-PERFORM.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2 ADD 1 TO N END-PERFORM.
+       IF N >= INPUT-N GOBACK RETURNING N END-IF.
+|}
+
+(** Lane 41 r9 (control: PERFORM of a halting paragraph in an IF arm). *)
+let l2_r9_ctrl_if_arm_para =
+  prog ~id:"CBL41-R9-CTRL-IF-ARM-PARA"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       IF INPUT-N > 0 PERFORM PA END-IF.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (control: halting paragraph performed twice). *)
+let l2_r9_ctrl_halting_para_twice =
+  prog ~id:"CBL41-R9-CTRL-HALTING-PARA-TWICE"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 FL PIC 9 VALUE 0.
+   88 FL-ON VALUE 1.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3 ADD 1 TO N END-PERFORM.
+       IF N = INPUT-N GOBACK RETURNING N END-IF.
+|}
+
+(** Lane 41 r9 (control: VARYING-IN-MAP loop in a paragraph). *)
+let l2_r9_ctrl_map_in_para =
+  prog ~id:"CBL41-R9-CTRL-MAP-IN-PARA"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 MP MAP-OF INTEGER TO INTEGER.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING KK, VV IN MP ADD VV TO N END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 41 r9 (control: halt inside a VARYING-IN-MAP body). *)
+let l2_r9_ctrl_map_halt_body =
+  prog ~id:"CBL41-R9-CTRL-MAP-HALT-BODY"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 MP MAP-OF INTEGER TO INTEGER.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING KK, VV IN MP
+         ADD VV TO N
+         IF KK = 1 GOBACK RETURNING N END-IF
+       END-PERFORM.
+|}
+
+(** Lane 41 r9 (control: SEARCH WHEN halt in a paragraph). *)
+let l2_r9_ctrl_search_when =
+  prog ~id:"CBL41-R9-CTRL-SEARCH-WHEN"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       MOVE 7 TO NUMS(3).
+       SEARCH NUMS
+         WHEN NUMS(NUMS_IDX) = INPUT-N
+           MOVE NUMS(NUMS_IDX) TO N
+           GOBACK RETURNING N
+       END-SEARCH.
+|}
+
+(** Lane 41 r9 (control: SEARCH WHEN halt mid-paragraph). *)
+let l2_r9_ctrl_search_inline =
+  prog ~id:"CBL41-R9-CTRL-SEARCH-INLINE"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE 7 TO NUMS(3).
+       SEARCH NUMS
+         WHEN NUMS(NUMS_IDX) = INPUT-N
+           MOVE NUMS(NUMS_IDX) TO N
+           GOBACK RETURNING N
+       END-SEARCH.
+       GOBACK RETURNING 99.
+|}
+
+(** Lane 41 r9 (control: SEARCH WHEN halt, caller reads N). *)
+let l2_r9_ctrl_search_caller_reads =
+  prog ~id:"CBL41-R9-CTRL-SEARCH-CALLER-READS"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       ADD 100 TO N.
+       GOBACK RETURNING N.
+PA.
+       MOVE 7 TO NUMS(3).
+       SEARCH NUMS
+         WHEN NUMS(NUMS_IDX) = INPUT-N
+           MOVE NUMS(NUMS_IDX) TO N
+           GOBACK RETURNING N
+       END-SEARCH.
+|}
 let suite =
   "cbl41-loop-boundaries"
   >::: [
@@ -1871,6 +2851,225 @@ let suite =
          >:: check_value "c_r7_para_continue" ~source:c_r7_para_continue
                 ~datum:d0 ~head:int3 ~base3:(`Value int3)
                 ~baseL40:(`Value int3);
+         (* Lane 41 r9 (REVIEW-R2 B4/B5/B6): halt erasure is impossible by
+            construction. Each row pins HEAD (-O 1 and default) to the
+            COBOL value against the BASE3 (l39) and L40 pins measured for
+            this round; every H2 row fails on L41R7 (99, or 100 for
+            l2_r9_halt_join_caller_reads). *)
+         "l2_r9_halt_join_if"
+         >:: check_value "l2_r9_halt_join_if" ~source:l2_r9_halt_join_if
+                ~datum:d0 ~head:int5 ~base3:(`Value int99)
+                ~baseL40:(`Value int99);
+         "l2_r9_halt_join_if_noelse"
+         >:: check_value "l2_r9_halt_join_if_noelse"
+                ~source:l2_r9_halt_join_if_noelse ~datum:d0 ~head:int7
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_halt_join_evaluate"
+         >:: check_value "l2_r9_halt_join_evaluate"
+                ~source:l2_r9_halt_join_evaluate ~datum:d0 ~head:int5
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_halt_join_until"
+         >:: check_value "l2_r9_halt_join_until"
+                ~source:l2_r9_halt_join_until ~datum:d0 ~head:int5
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_halt_join_caller_reads"
+         >:: check_value "l2_r9_halt_join_caller_reads"
+                ~source:l2_r9_halt_join_caller_reads ~datum:d0 ~head:int5
+                ~base3:(`Value int100) ~baseL40:(`Value int100);
+         "l2_r9_halt_join_if_arm_caller"
+         >:: check_value "l2_r9_halt_join_if_arm_caller"
+                ~source:l2_r9_halt_join_if_arm_caller ~datum:d_in1
+                ~head:int5 ~base3:(`Value int5) ~baseL40:(`Value int5);
+         "l2_r9_exit_perform_halt"
+         >:: check_value "l2_r9_exit_perform_halt"
+                ~source:l2_r9_exit_perform_halt ~datum:d0 ~head:int3
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_exit_perform_before_halt_d1"
+         >:: check_value "l2_r9_exit_perform_before_halt_d1"
+                ~source:l2_r9_exit_perform_before_halt ~datum:d_in2
+                ~head:int2 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_exit_perform_before_halt_d2"
+         >:: check_value "l2_r9_exit_perform_before_halt_d2"
+                ~source:l2_r9_exit_perform_before_halt ~datum:d_in9
+                ~head:int44 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_search_in_loop_d1"
+         >:: check_value "l2_r9_search_in_loop_d1"
+                ~source:l2_r9_search_in_loop ~datum:d_in7 ~head:int2
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_search_in_loop_d2"
+         >:: check_value "l2_r9_search_in_loop_d2"
+                ~source:l2_r9_search_in_loop ~datum:d_in9 ~head:int77
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_nested_halt_inner_exit"
+         >:: check_value "l2_r9_nested_halt_inner_exit"
+                ~source:l2_r9_nested_halt_inner_exit ~datum:d_in4
+                ~head:int4 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_mixed_exit_trailing_loop"
+         >:: check_value "l2_r9_mixed_exit_trailing_loop"
+                ~source:l2_r9_mixed_exit_trailing_loop ~datum:d_in2
+                ~head:int2 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_mixed_exit_trailing_para"
+         >:: check_value "l2_r9_mixed_exit_trailing_para"
+                ~source:l2_r9_mixed_exit_trailing_para ~datum:d_in2
+                ~head:int2 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_thru_loop_halt"
+         >:: check_value "l2_r9_thru_loop_halt" ~source:l2_r9_thru_loop_halt
+                ~datum:d0 ~head:int3 ~base3:(`Value int99)
+                ~baseL40:(`Value int99);
+         "l2_r9_thru_no_loop_halt"
+         >:: check_value "l2_r9_thru_no_loop_halt"
+                ~source:l2_r9_thru_no_loop_halt ~datum:d0 ~head:int3
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_thru_loop_both_halt"
+         >:: check_value "l2_r9_thru_loop_both_halt"
+                ~source:l2_r9_thru_loop_both_halt ~datum:d0 ~head:int6
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_no_caller_rest"
+         >:: check_value "l2_r9_ctrl_no_caller_rest"
+                ~source:l2_r9_ctrl_no_caller_rest ~datum:d0 ~head:int5
+                ~base3:(`Value int5) ~baseL40:(`Value int5);
+         "l2_r9_ctrl_inline_loop"
+         >:: check_value "l2_r9_ctrl_inline_loop"
+                ~source:l2_r9_ctrl_inline_loop ~datum:d0 ~head:int5
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_caller_reads_K_d1"
+         >:: check_value "l2_r9_ctrl_caller_reads_K_d1"
+                ~source:l2_r9_ctrl_caller_reads_K ~datum:d_in2 ~head:int2
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l2_r9_ctrl_caller_reads_K_d2"
+         >:: check_value "l2_r9_ctrl_caller_reads_K_d2"
+                ~source:l2_r9_ctrl_caller_reads_K ~datum:d_in9 ~head:int2
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l2_r9_ctrl_nested_inner_d1"
+         >:: check_value "l2_r9_ctrl_nested_inner_d1"
+                ~source:l2_r9_ctrl_nested_inner ~datum:d_in3 ~head:int3
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_nested_inner_d2"
+         >:: check_value "l2_r9_ctrl_nested_inner_d2"
+                ~source:l2_r9_ctrl_nested_inner ~datum:d_in100 ~head:int6
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_search_atend_d1"
+         >:: check_value "l2_r9_ctrl_search_atend_d1"
+                ~source:l2_r9_ctrl_search_atend ~datum:d_in7 ~head:int1
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_search_atend_d2"
+         >:: check_value "l2_r9_ctrl_search_atend_d2"
+                ~source:l2_r9_ctrl_search_atend ~datum:d_in9 ~head:int77
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_thru_no_caller"
+         >:: check_value "l2_r9_ctrl_thru_no_caller"
+                ~source:l2_r9_ctrl_thru_no_caller ~datum:d0 ~head:int3
+                ~base3:(`Value int0) ~baseL40:(`Value int0);
+         "l2_r9_ctrl_thru_twice_d1"
+         >:: check_value "l2_r9_ctrl_thru_twice_d1"
+                ~source:l2_r9_ctrl_thru_twice ~datum:d_in3 ~head:int3
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_thru_twice_d2"
+         >:: check_value "l2_r9_ctrl_thru_twice_d2"
+                ~source:l2_r9_ctrl_thru_twice ~datum:d_in6 ~head:int6
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_thru_twice_d3"
+         >:: check_value "l2_r9_ctrl_thru_twice_d3"
+                ~source:l2_r9_ctrl_thru_twice ~datum:d_in100 ~head:int99
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_thru_two_loops_d1"
+         >:: check_value "l2_r9_ctrl_thru_two_loops_d1"
+                ~source:l2_r9_ctrl_thru_two_loops ~datum:d_in3 ~head:int3
+                ~base3:(`Value int100) ~baseL40:(`Value int100);
+         "l2_r9_ctrl_thru_two_loops_d2"
+         >:: check_value "l2_r9_ctrl_thru_two_loops_d2"
+                ~source:l2_r9_ctrl_thru_two_loops ~datum:d_in4 ~head:int103
+                ~base3:(`Value int100) ~baseL40:(`Value int100);
+         "l2_r9_ctrl_thru_cond_d1"
+         >:: check_value "l2_r9_ctrl_thru_cond_d1"
+                ~source:l2_r9_ctrl_thru_cond ~datum:d_in3 ~head:int3
+                ~base3:(`Value int100) ~baseL40:(`Value int100);
+         "l2_r9_ctrl_thru_cond_d2"
+         >:: check_value "l2_r9_ctrl_thru_cond_d2"
+                ~source:l2_r9_ctrl_thru_cond ~datum:d_in4 ~head:int103
+                ~base3:(`Value int100) ~baseL40:(`Value int100);
+         "l2_r9_ctrl_outer_inner_d1"
+         >:: check_value "l2_r9_ctrl_outer_inner_d1"
+                ~source:l2_r9_ctrl_outer_inner ~datum:d_in4 ~head:int4
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_outer_inner_d2"
+         >:: check_value "l2_r9_ctrl_outer_inner_d2"
+                ~source:l2_r9_ctrl_outer_inner ~datum:d_in100 ~head:int99
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_if_arm_para_d1"
+         >:: check_value "l2_r9_ctrl_if_arm_para_d1"
+                ~source:l2_r9_ctrl_if_arm_para ~datum:d_in1 ~head:int3
+                ~base3:(`Value int3) ~baseL40:(`Value int3);
+         "l2_r9_ctrl_if_arm_para_d2"
+         >:: check_value "l2_r9_ctrl_if_arm_para_d2"
+                ~source:l2_r9_ctrl_if_arm_para ~datum:d0 ~head:int99
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_halting_para_twice_d1"
+         >:: check_value "l2_r9_ctrl_halting_para_twice_d1"
+                ~source:l2_r9_ctrl_halting_para_twice ~datum:d_in3
+                ~head:int3 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_halting_para_twice_d2"
+         >:: check_value "l2_r9_ctrl_halting_para_twice_d2"
+                ~source:l2_r9_ctrl_halting_para_twice ~datum:d_in6
+                ~head:int6 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_halting_para_twice_d3"
+         >:: check_value "l2_r9_ctrl_halting_para_twice_d3"
+                ~source:l2_r9_ctrl_halting_para_twice ~datum:d_in9
+                ~head:int99 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_map_in_para"
+         >:: check_value "l2_r9_ctrl_map_in_para"
+                ~source:l2_r9_ctrl_map_in_para ~datum:d_map19_25
+                ~head:int14 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_map_halt_body_d1"
+         >:: check_value "l2_r9_ctrl_map_halt_body_d1"
+                ~source:l2_r9_ctrl_map_halt_body ~datum:d_map19_25
+                ~head:int9 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_map_halt_body_d2"
+         >:: check_value "l2_r9_ctrl_map_halt_body_d2"
+                ~source:l2_r9_ctrl_map_halt_body ~datum:d_map39_25
+                ~head:int99 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_search_when_d1"
+         >:: check_value "l2_r9_ctrl_search_when_d1"
+                ~source:l2_r9_ctrl_search_when ~datum:d_in7 ~head:int7
+                ~base3:(`Value int7) ~baseL40:(`Value int7);
+         "l2_r9_ctrl_search_when_d2"
+         >:: check_value "l2_r9_ctrl_search_when_d2"
+                ~source:l2_r9_ctrl_search_when ~datum:d_in9 ~head:int99
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_search_inline_d1"
+         >:: check_value "l2_r9_ctrl_search_inline_d1"
+                ~source:l2_r9_ctrl_search_inline ~datum:d_in7 ~head:int7
+                ~base3:(`Value int7) ~baseL40:(`Value int7);
+         "l2_r9_ctrl_search_inline_d2"
+         >:: check_value "l2_r9_ctrl_search_inline_d2"
+                ~source:l2_r9_ctrl_search_inline ~datum:d_in9 ~head:int99
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_search_caller_reads_d1"
+         >:: check_value "l2_r9_ctrl_search_caller_reads_d1"
+                ~source:l2_r9_ctrl_search_caller_reads ~datum:d_in7
+                ~head:int7 ~base3:(`Value int7) ~baseL40:(`Value int7);
+         "l2_r9_ctrl_search_caller_reads_d2"
+         >:: check_value "l2_r9_ctrl_search_caller_reads_d2"
+                ~source:l2_r9_ctrl_search_caller_reads ~datum:d_in9
+                ~head:int100 ~base3:(`Value int100)
+                ~baseL40:(`Value int100);
+         "l2_r9_ctrl_nested_completion"
+         >:: check_value "l2_r9_ctrl_nested_completion"
+                ~source:l2_r9_nested_halt_inner_exit ~datum:d_in100
+                ~head:int99 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_mixed_completion"
+         >:: check_value "l2_r9_ctrl_mixed_completion"
+                ~source:l2_r9_mixed_exit_trailing_loop ~datum:d_in9
+                ~head:int99 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_trailing_para_completion"
+         >:: check_value "l2_r9_ctrl_trailing_para_completion"
+                ~source:l2_r9_mixed_exit_trailing_para ~datum:d_in9
+                ~head:int99 ~base3:(`Value int99) ~baseL40:(`Value int99);
+         "l2_r9_ctrl_if_arm_skip"
+         >:: check_value "l2_r9_ctrl_if_arm_skip"
+                ~source:l2_r9_halt_join_if_arm_caller ~datum:d0 ~head:int99
+                ~base3:(`Value int99) ~baseL40:(`Value int99);
+
        ]
 
 let () = run_test_tt_main suite
