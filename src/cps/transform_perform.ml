@@ -442,7 +442,8 @@ let cont_stats_enabled () =
     [scan_subtrees]; [groups]: group filter/sort; [trial]: each
     [try_groups] trial including its node counts; [share]:
     [share_after_at_top] within a trial; [replace]:
-    [replace_occurrences] within a share; [total]: the whole sweep).
+    [replace_occurrences] (structural prefilter plus exact test)
+    within a share; [total]: the whole sweep).
     Reset at sweep entry, printed only under [CABOL_DEBUG_CONT_STATS=1].
     When the flag is unset the clock is never read and no line is
     printed, so the tree is built identically. *)
@@ -705,7 +706,17 @@ let combine_hash h1 h2 = h1 * 65599 + h2
 
 (** Bottom-up alpha-insensitive hash with occurrence recording. The
     [TApp (lambda, [var; inner])] shape binds [var] in [inner] (loop
-    accumulator/counter lambdas), like [TLet]. *)
+    accumulator/counter lambdas), like [TLet]. NOTE (lane 42 R4): this
+    hash is context-sensitive — a variable bound outside the visited
+    subtree hashes by its enclosing depth — so textually identical
+    copies at different nesting depths land in different groups (seen
+    on CU-044: eight alpha-equal 5204-node groups). The sweep's groups
+    are therefore only trial triggers; the replaced set is decided by
+    the matcher over the whole body (see [replace_occurrences]), and
+    occurrence counts keep their lane-42 R3 meaning (a [TLocated]
+    wrapper and its inner term register as two occurrences, as before:
+    deduping them flips the profit estimate and loses shares whose
+    delta is genuinely negative, so the R3 choice is kept). *)
 let scan_subtrees table body =
   let rec scan depth_vals depth_conts t =
     let h =
@@ -946,42 +957,147 @@ let rec cps_max_depth t =
   | TSelect (e, _) -> 1 + cps_max_depth e
   | THalt t -> 1 + cps_max_depth t
 
-(** Replace every alpha-equivalent occurrence of [pat] with [by]
-    (lane 42 W4): hash-cons groups are alpha-insensitive (bound names
-    may differ per copy), so matching is exact alpha-equality, not
-    structural identity. A replaced occurrence keeps its outermost
-    source location on the call, so no occurrence loses its map
-    entries to the shared body. Callers ensure [by] contains no [pat]
-    (fresh continuation applications), so one pass terminates with
-    all copies shared. *)
-let rec replace_occurrences pat by term =
-  if alpha_equal_terms pat term then by
-  else
-    match term with
-    | TLocated (loc, t) ->
-        if alpha_equal_terms pat t then TLocated (loc, by)
-        else TLocated (loc, replace_occurrences pat by t)
-    | TLet (x, e, b) ->
-        TLet (x, replace_occurrences pat by e, replace_occurrences pat by b)
-    | TLetCont (k, ps, c, a) ->
-        TLetCont
-          (k, ps, replace_occurrences pat by c, replace_occurrences pat by a)
-    | TApp (f, fargs) ->
-        TApp
-          ( replace_occurrences pat by f,
-            List.map (replace_occurrences pat by) fargs )
-    | TContApp (k, cargs) ->
-        TContApp (k, List.map (replace_occurrences pat by) cargs)
-    | TPrimApp (op, pargs, k) ->
-        TPrimApp (op, List.map (replace_occurrences pat by) pargs, k)
-    | TIf (c, th, el) ->
-        TIf
-          ( replace_occurrences pat by c,
-            replace_occurrences pat by th,
-            replace_occurrences pat by el )
-    | TSelect (e, f) -> TSelect (replace_occurrences pat by e, f)
-    | THalt t -> THalt (replace_occurrences pat by t)
-    | (TValue _ | TVar _ | TError _) as leaf -> leaf
+(* Replace every alpha-equivalent occurrence of [pat] with [by]
+    (lane 42 W4; pruned lane 42 R4): hash-cons groups are
+    alpha-insensitive (bound names may differ per copy), so matching is
+    exact alpha-equality, not structural identity. A replaced occurrence
+    keeps its outermost source location on the call, so no occurrence
+    loses its map entries to the shared body. Callers ensure [by]
+    contains no [pat] (fresh continuation applications), so one pass
+    terminates with all copies shared.
+
+    Lane-42 R4 pruning: each node costs a cheap structural hash
+    instead of an [alpha_equal_terms] traversal, and only
+    structural-hash hits pay for the exact test, so a trial costs one
+    cheap linear walk plus O(matches x pattern), not
+    O(body x pattern). The structural hash covers exactly what
+    alpha-equality implies — constructor tags, arities, literal and
+    field values — and ignores everything it does not (binder and
+    variable names, continuations, locations; notably NO
+    [TApp]-lambda special case, so it stays coarser than the matcher's
+    case analysis in every arm). Hence alpha-equal implies
+    structural-hash-equal, pruning is sound (a skipped node cannot be a
+    match), and every hit is decided by the exact test, so the replaced
+    set — and therefore the output bytes — are exactly the lane-42 R3
+    set. (Restricting candidates to [scan_subtrees]' context-sensitive
+    hash group instead would be unsound here: copies at different
+    nesting depths hash apart — CU-044 shows eight alpha-equal
+    5204-node groups — while the matcher unites them, so that
+    restriction loses shares with genuinely negative delta. The R3
+    whole-body, matcher-driven reach is kept.) Unchanged subtrees are
+    returned physically intact (no rebuilding), so no-match trials
+    allocate nothing. *)
+(** Structural hash ignoring names, binders and locations (lane 42
+    R4): one shared combiner below feeds both the pattern hash and the
+    fused walk, so the two can never disagree. *)
+let struct_combine tag hs = List.fold_left combine_hash tag hs
+
+let rec struct_hash_term t =
+  match t with
+  | TLocated (_, t) -> struct_hash_term t
+  | TValue v -> struct_combine 1 [ Hashtbl.hash v ]
+  | TVar _ -> struct_combine 2 []
+  | TError e -> struct_combine 3 [ Hashtbl.hash e ]
+  | TLet (_, e, b) ->
+      struct_combine 4 [ struct_hash_term e; struct_hash_term b ]
+  | TLetCont (_, _, c, a) ->
+      struct_combine 5 [ struct_hash_term c; struct_hash_term a ]
+  | TApp (f, args) ->
+      let fv_h = match f with TValue v -> Hashtbl.hash v | _ -> 0 in
+      struct_combine 6 (fv_h :: struct_hash_term f :: List.map struct_hash_term args)
+  | TContApp (_, args) ->
+      struct_combine 7 (0 :: List.map struct_hash_term args)
+  | TPrimApp (op, args, _) ->
+      struct_combine 8 (Hashtbl.hash op :: List.map struct_hash_term args)
+  | TIf (c, th, el) ->
+      struct_combine 9
+        [ struct_hash_term c; struct_hash_term th; struct_hash_term el ]
+  | TSelect (e, f) ->
+      struct_combine 10 [ struct_hash_term e; Hashtbl.hash f ]
+  | THalt t -> struct_combine 11 [ struct_hash_term t ]
+
+let replace_occurrences pat by term =
+  let h_pat = struct_hash_term pat in
+  (* Fused walk: one bottom-up pass computing the structural hash of
+     every node (same combiner as [struct_hash_term], so pattern and
+     candidate hashes agree by construction) and rebuilding only along
+     changed paths. Nodes whose hash differs from [h_pat] cannot be
+     alpha-equal (the hash covers every constructor, arity and literal
+     the matcher can distinguish) and skip the exact test; hits are
+     decided by [alpha_equal_terms], exactly as lane-42 R3. *)
+  let rec go term =
+    let h, term' =
+      match term with
+      | TLocated (loc, t) ->
+          let h0, t0' = go t in
+          (h0, if t0' == t then term else TLocated (loc, t0'))
+      | TLet (x, e, b) ->
+          let he, e' = go e in
+          let hb, b' = go b in
+          (struct_combine 4 [ he; hb ], if e' == e && b' == b then term else TLet (x, e', b'))
+      | TLetCont (k, ps, c, a) ->
+          let hc, c' = go c in
+          let ha, a' = go a in
+          ( struct_combine 5 [ hc; ha ],
+            if c' == c && a' == a then term else TLetCont (k, ps, c', a') )
+      | TApp (f, fargs) ->
+          let hf, f' = go f in
+          let hs, fargs' =
+            List.fold_right
+              (fun a (hs, acc) ->
+                let ha, a' = go a in
+                (ha :: hs, a' :: acc))
+              fargs ([], [])
+          in
+          let fv_h = match f with TValue v -> Hashtbl.hash v | _ -> 0 in
+          let h = struct_combine 6 (fv_h :: hf :: hs) in
+          ( h,
+            if f' == f && List.for_all2 ( == ) fargs' fargs then term
+            else TApp (f', fargs') )
+      | TContApp (k, cargs) ->
+          let hs, cargs' =
+            List.fold_right
+              (fun a (hs, acc) ->
+                let ha, a' = go a in
+                (ha :: hs, a' :: acc))
+              cargs ([], [])
+          in
+          let h = struct_combine 7 (0 :: hs) in
+          ( h,
+            if List.for_all2 ( == ) cargs' cargs then term
+            else TContApp (k, cargs') )
+      | TPrimApp (op, pargs, k) ->
+          let hs, pargs' =
+            List.fold_right
+              (fun a (hs, acc) ->
+                let ha, a' = go a in
+                (ha :: hs, a' :: acc))
+              pargs ([], [])
+          in
+          let h = struct_combine 8 (Hashtbl.hash op :: hs) in
+          ( h,
+            if List.for_all2 ( == ) pargs' pargs then term
+            else TPrimApp (op, pargs', k) )
+      | TIf (c, th, el) ->
+          let hc, c' = go c in
+          let hth, th' = go th in
+          let hel, el' = go el in
+          ( struct_combine 9 [ hc; hth; hel ],
+            if c' == c && th' == th && el' == el then term
+            else TIf (c', th', el') )
+      | TSelect (e, f) ->
+          let he, e' = go e in
+          ( struct_combine 10 [ he; Hashtbl.hash f ],
+            if e' == e then term else TSelect (e', f) )
+      | THalt t ->
+          let ht, t' = go t in
+          (struct_combine 11 [ ht ], if t' == t then term else THalt t')
+      | (TValue _ | TVar _ | TError _) as leaf ->
+          (struct_hash_term leaf, leaf)
+    in
+    if h = h_pat && alpha_equal_terms pat term then (h, by) else (h, term')
+  in
+  snd (go term)
 
 (** Share one repeated continuation at program top (lane 42 W4).
     Binds [after] once as [TLetCont] around [body] with [after]'s
@@ -1055,6 +1171,10 @@ let sweep_shared_continuations ?(depth_cap : int option = None)
   in
   let remaining = ref budget in
   let rec loop body =
+    (* Lane 42 R4 N1a: with no depth budget left no share can run, so
+       skip all scan/group/trial work and keep the tree as is. *)
+    if !remaining = 0 then body
+    else begin
     let table = Hashtbl.create 1024 in
     ignore
       (sweep_timeit sweep_t_scan (fun () -> scan_subtrees table body));
@@ -1113,6 +1233,7 @@ let sweep_shared_continuations ?(depth_cap : int option = None)
         in
         incr scanned;
         try_groups by_size_desc)
+    end
   in
   sweep_timers_reset ();
   let depth_before = if cont_stats_enabled () then cps_max_depth body else 0 in
