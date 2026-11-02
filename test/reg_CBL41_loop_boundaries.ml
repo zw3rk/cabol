@@ -2670,6 +2670,8 @@ let suite =
          >:: check_value "l2_r4_thru_nested_loop"
                 ~source:l2_r4_thru_nested_loop ~datum:d0 ~head:int24
                 ~base3:(`Value int0) ~baseL40:(`Value int0);
+         (* Lane 41 r9 backlog N10: the baseL40 pin above is the
+            lane-40 base l40-28097b952. *)
          "l2_r4_thru_in_para_tail"
          >:: check_value "l2_r4_thru_in_para_tail"
                 ~source:l2_r4_thru_in_para_tail ~datum:d0 ~head:int4
