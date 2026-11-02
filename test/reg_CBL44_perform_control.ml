@@ -339,6 +339,16 @@ let int61 = "(program 1.1.0 (con integer 61))"
 let int303 = "(program 1.1.0 (con integer 303))"
 let int337 = "(program 1.1.0 (con integer 337))"
 let int399 = "(program 1.1.0 (con integer 399))"
+let int04 = "(program 1.1.0 (con integer 4))"
+let int06 = "(program 1.1.0 (con integer 6))"
+let int07 = "(program 1.1.0 (con integer 7))"
+let int19 = "(program 1.1.0 (con integer 19))"
+let int69 = "(program 1.1.0 (con integer 69))"
+let int116 = "(program 1.1.0 (con integer 116))"
+let int403 = "(program 1.1.0 (con integer 403))"
+let int423 = "(program 1.1.0 (con integer 423))"
+let int603 = "(program 1.1.0 (con integer 603))"
+let int643 = "(program 1.1.0 (con integer 643))"
 
 (** Full script-context datum builder mirroring the lane-41
     probes. *)
@@ -363,6 +373,8 @@ let d9_0 = datum_nm 9 0
 let d3_9 = datum_nm 3 9
 let d9_3 = datum_nm 9 3
 let d3_2 = datum_nm 3 2
+let d2_0 = datum_nm 2 0
+let d9_2 = datum_nm 9 2
 
 (** Datum with MP = {1:5, 2:7} (first entry takes the exit) and
     MP = {1:6, 2:7} (exit never taken). *)
@@ -796,6 +808,133 @@ let exit_on_size_error_dead =
        GOBACK RETURNING N.
 |}
 
+(** Lane 44 r3 (A4/P1, p3/d07): the inner VARYING counter survives
+    the outer loop — the outer write set threads it. COBOL 643
+    (N=6, J=4, I=3). Pre-fix MAIN and HEADL1 read a stale J (603). *)
+let exit_nested_counter_after =
+  prog_search
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2
+         PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+           ADD 1 TO N
+         END-PERFORM
+       END-PERFORM.
+       COMPUTE N = N * 100 + J * 10 + I.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (A4/P1, p3/d08): inner EXIT plus the counter read
+    after the outer loop. COBOL 423 (N=4, J=2, I=3). Pre-fix MAIN
+    and HEADL1 read a stale J (403). *)
+let exit_nested_counter_inner_exit =
+  prog_search
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2
+         PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+           ADD 1 TO N
+           IF J = 2 EXIT PERFORM END-IF
+         END-PERFORM
+       END-PERFORM.
+       COMPUTE N = N * 100 + J * 10 + I.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (A4/P2, p3/d10): OCCURS element writes inside a loop
+    are visible after the loop — the write set threads the base
+    table. COBOL 6 (1+2+0+0+3). Pre-fix MAIN and HEADL1 lose the
+    writes (3). *)
+let exit_table_write_after =
+  prog_search
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2
+         MOVE I TO NUMS(I)
+       END-PERFORM.
+       COMPUTE N = NUMS(1) + NUMS(2) + NUMS(3) + NUMS(4) + I.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (A4/P2, p2/c28): table write with an EXIT in the
+    loop. COBOL 6. Pre-fix MAIN gives 4, HEADL1 3 (writes lost). *)
+let exit_table_write_inner_exit =
+  prog_search
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 4
+         IF I = 3 EXIT PERFORM END-IF
+         MOVE I TO NUMS(I)
+       END-PERFORM.
+       COMPUTE N = NUMS(1) + NUMS(2) + NUMS(3) + NUMS(4) + I.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (A4/P1, p2/c23): inner and outer EXITs with the
+    counter read after both loops. COBOL 116. Pre-fix MAIN refuses
+    (old scanner), HEADL1 reads a stale J (114). *)
+let exit_nested_counter_outer_else =
+  prog_search
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 5
+         PERFORM VARYING J FROM 1 BY 1 UNTIL J > 5
+           IF J = 2 EXIT PERFORM END-IF
+           ADD 1 TO N
+         END-PERFORM
+         IF I = 2
+           EXIT PERFORM
+         ELSE
+           ADD 10 TO M
+         END-IF
+         ADD 100 TO K
+       END-PERFORM.
+       COMPUTE N = N + M + K + I + J.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (A4/P1, p2/c35): UNTIL outer loop with an inner
+    VARYING loop, counter read after. COBOL 11. Pre-fix MAIN and
+    HEADL1 read a stale J (7). *)
+let exit_nested_until_reads_counter =
+  prog_search
+    {|       PERFORM UNTIL N > 4
+         ADD 1 TO I
+         PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+           ADD 1 TO N
+           IF N = 2 EXIT PERFORM END-IF
+         END-PERFORM
+       END-PERFORM.
+       COMPUTE N = N + I + J.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (A4/P1, p2/c40): inner EXIT and halt arms with the
+    counter read after. COBOL 19 on (2,0), 1 on (9,2) (halt at J=2
+    in the first iteration), 69 on (0,0). Pre-fix MAIN refuses (old
+    scanner); HEADL1 reads a stale J (16/1/66). *)
+let exit_nested_exit_halt_arms =
+  prog_search
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 5
+         PERFORM VARYING J FROM 1 BY 1 UNTIL J > 5
+           IF J = INPUT-M GOBACK RETURNING N END-IF
+           IF J > 2 EXIT PERFORM END-IF
+           ADD 1 TO N
+         END-PERFORM
+         IF I = INPUT-N EXIT PERFORM END-IF
+         ADD 10 TO M
+       END-PERFORM.
+       COMPUTE N = N + M + I + J.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (A4/P1, p2/c43): both loops exit with the counter
+    read after. COBOL 32. Pre-fix MAIN refuses (old scanner),
+    HEADL1 reads a stale J (29). *)
+let exit_nested_same_iter =
+  prog_search
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 4
+         PERFORM VARYING J FROM 1 BY 1 UNTIL J > 4
+           ADD 1 TO N
+           IF J = I EXIT PERFORM END-IF
+         END-PERFORM
+         IF J = 3 EXIT PERFORM END-IF
+         ADD 10 TO M
+       END-PERFORM.
+       COMPUTE N = N + M + I + J.
+       GOBACK RETURNING N.
+|}
+
 let suite =
   "cbl44-perform-control"
   >::: [
@@ -934,6 +1073,47 @@ let suite =
         >:: check_value "exit_on_size_error_dead"
                ~source:exit_on_size_error_dead ~datum:d00 ~head:int37
                ~main:(`Value int37);
+        (* Lane 44 r3 (A4): inner-counter and table-write threading. *)
+        "exit_nested_counter_after"
+        >:: check_value "exit_nested_counter_after"
+               ~source:exit_nested_counter_after ~datum:d00 ~head:int643
+               ~main:(`Value int603);
+        "exit_nested_counter_inner_exit"
+        >:: check_value "exit_nested_counter_inner_exit"
+               ~source:exit_nested_counter_inner_exit ~datum:d00
+               ~head:int423 ~main:(`Value int403);
+        "exit_table_write_after"
+        >:: check_value "exit_table_write_after"
+               ~source:exit_table_write_after ~datum:d00 ~head:int06
+               ~main:(`Value int03);
+        "exit_table_write_inner_exit"
+        >:: check_value "exit_table_write_inner_exit"
+               ~source:exit_table_write_inner_exit ~datum:d00 ~head:int06
+               ~main:(`Value int04);
+        "exit_nested_counter_outer_else"
+        >:: check_value "exit_nested_counter_outer_else"
+               ~source:exit_nested_counter_outer_else ~datum:d00
+               ~head:int116 ~main:(`Refuse exit_outside_sub);
+        "exit_nested_until_reads_counter"
+        >:: check_value "exit_nested_until_reads_counter"
+               ~source:exit_nested_until_reads_counter ~datum:d00
+               ~head:int11 ~main:(`Value int07);
+        "exit_nested_exit_halt_arms_d1"
+        >:: check_value "exit_nested_exit_halt_arms_d1"
+               ~source:exit_nested_exit_halt_arms ~datum:d2_0 ~head:int19
+               ~main:(`Refuse exit_outside_sub);
+        "exit_nested_exit_halt_arms_d2"
+        >:: check_value "exit_nested_exit_halt_arms_d2"
+               ~source:exit_nested_exit_halt_arms ~datum:d9_2 ~head:int01
+               ~main:(`Refuse exit_outside_sub);
+        "exit_nested_exit_halt_arms_d3"
+        >:: check_value "exit_nested_exit_halt_arms_d3"
+               ~source:exit_nested_exit_halt_arms ~datum:d00 ~head:int69
+               ~main:(`Refuse exit_outside_sub);
+        "exit_nested_same_iter"
+        >:: check_value "exit_nested_same_iter"
+               ~source:exit_nested_same_iter ~datum:d00 ~head:int32
+               ~main:(`Refuse exit_outside_sub);
       ]
 
 let () = run_test_tt_main suite
