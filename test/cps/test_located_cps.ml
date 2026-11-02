@@ -1028,6 +1028,51 @@ let test_k4_guard_refuses_halt_erasing_tlet _ =
         ("H1 refusal must name the paragraph, got: " ^ msg)
         (k4_contains msg "cannot lower PERFORM of PA"))
 
+(* Lane 44 r3 (REVIEW N1): the guard's [tail_applies_var] recognises
+   the loop invocation in the join's continuation body but NOT in
+   the join argument. A [TLet] binding the fix spine whose tail is
+   a join [TLetCont] that applies the loop variable only in its
+   argument (a halting kernel whose halt value would flow into the
+   join and run REST) is sequencing after a may-halt term and must
+   be refused: the argument is the exit code, never the
+   invocation. *)
+let test_k4_guard_refuses_join_argument_application _ =
+  let stmt_loc = loc "k4-join-arg.cabol" 7 in
+  let run_guard term =
+    try
+      Transform_utils.with_stmt_loc stmt_loc (fun () ->
+          Transform_perform.assert_no_halt_erase ~para:"PA" term);
+      None
+    with Transform_error.Error (Transform_error.Located (loc_opt, msg)) ->
+      Some (loc_opt, msg)
+  in
+  let kernel =
+    TIf (TVar "c", THalt (TValue (VInt 5)), THalt (TValue (VInt 6)))
+  in
+  let fix_spine =
+    TApp
+      ( TValue (VBuiltin "fix"),
+        [ TApp (TValue (VBuiltin "lambda"), [ TVar "self"; kernel ]) ] )
+  in
+  (* The dangerous shape: the loop variable is applied only in the
+     join argument, so the kernel's halt value flows into [k] and
+     REST runs — exactly the erasure the guard exists for. *)
+  let dangerous =
+    TLet
+      ( "lv",
+        fix_spine,
+        TLetCont ("k", [ "r" ], TVar "REST", TApp (TVar "lv", [])) )
+  in
+  (match run_guard dangerous with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse TLet applying the loop var only in \
+         the join argument"
+  | Some (_, msg) ->
+      assert_bool
+        ("H1 refusal must name the paragraph, got: " ^ msg)
+        (k4_contains msg "cannot lower PERFORM of PA"))
+
 let suite =
   "located CPS"
   >::: [
@@ -1111,6 +1156,8 @@ let suite =
          >:: test_array_lowering_keeps_historical_names_without_collision;
          "K4 guard refuses halt-erasing TLet with located H1"
          >:: test_k4_guard_refuses_halt_erasing_tlet;
+         "K4 guard refuses join-argument-only loop application"
+         >:: test_k4_guard_refuses_join_argument_application;
        ]
 
 let () = run_test_tt_main suite

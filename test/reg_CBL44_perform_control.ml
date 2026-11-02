@@ -225,10 +225,11 @@ let check_value name ~source ~datum ~head ~main _ =
       check_main tag level base_present main outcome)
     levels
 
-(** Refusal cell: HEAD and MAIN both refuse with [sub] in the
-    normalised first line (exit outside any inline loop keeps its
-    located refusal). *)
-let check_refusal name ~source ~datum ~sub _ =
+(** Refusal cell: HEAD and MAIN both refuse. [sub] pins the HEAD
+    refusal text; [mainsub] (default [sub]) pins the pre-fix MAIN
+    refusal text — they differ since lane 44 r3 names the construct
+    (A3) while MAIN keeps the old wording. *)
+let check_refusal name ~source ~datum ~sub ?(mainsub = sub) _ =
   require_pluc ();
   let _head = require_head () in
   let _main = main_opt () in
@@ -251,7 +252,7 @@ let check_refusal name ~source ~datum ~sub _ =
         | Some exe -> run_exe exe ~label:(name ^ "-m") source level datum
       in
       let base_present = match _main with None -> None | Some _ -> Some () in
-      check_main tag level base_present (`Refuse sub) outcome)
+      check_main tag level base_present (`Refuse mainsub) outcome)
     levels
 
 (** Shared prelude: N/M accumulators, I/J counters, INPUT-N/M datum
@@ -332,6 +333,12 @@ let int102 = "(program 1.1.0 (con integer 102))"
 let int103 = "(program 1.1.0 (con integer 103))"
 let int105 = "(program 1.1.0 (con integer 105))"
 let int200 = "(program 1.1.0 (con integer 200))"
+let int13 = "(program 1.1.0 (con integer 13))"
+let int37 = "(program 1.1.0 (con integer 37))"
+let int61 = "(program 1.1.0 (con integer 61))"
+let int303 = "(program 1.1.0 (con integer 303))"
+let int337 = "(program 1.1.0 (con integer 337))"
+let int399 = "(program 1.1.0 (con integer 399))"
 
 (** Full script-context datum builder mirroring the lane-41
     probes. *)
@@ -351,6 +358,7 @@ let datum_arg d =
 let datum_nm n m = datum_arg (Printf.sprintf "Constr 0 [I %d, I %d]" n m)
 let d00 = datum_nm 0 0
 let d3_0 = datum_nm 3 0
+let d7_0 = datum_nm 7 0
 let d9_0 = datum_nm 9 0
 let d3_9 = datum_nm 3 9
 let d9_3 = datum_nm 9 3
@@ -361,7 +369,12 @@ let d3_2 = datum_nm 3 2
 let dmap_hit = datum_arg "Constr 0 [Map [(I 1, I 5), (I 2, I 7)]]"
 let dmap_miss = datum_arg "Constr 0 [Map [(I 1, I 6), (I 2, I 7)]]"
 
+(** Pre-fix MAIN wording (kept by the lane-41 exe). *)
 let exit_outside_sub = "EXIT PERFORM outside an enclosing PERFORM loop"
+
+(** HEAD wording since lane 44 r3 (A3): the refusal names the
+    construct and the supported inline-loop form. *)
+let exit_outside_sub_head = "only supported directly inside an inline PERFORM"
 
 (** R1 (reviewer probe b01): EXIT PERFORM inside an IF skips the rest
     of the iteration. COBOL 2 (MAIN 3: ADD 1 TO N runs past EXIT). *)
@@ -587,6 +600,202 @@ PA.
        EXIT PERFORM.
 |}
 
+(** Lane 44 r3 (A1/B1): SEARCH programs need the NUMS table and the
+    K accumulator. *)
+let prelude_search =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+15 INPUT-M PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+|}
+
+let prog_search body = prelude_search ^ body ^ postlude
+
+(** Lane 44 r3 (A1/N3): EVALUATE MATCHING needs a USAGE DATA datum
+    field and a bind target. *)
+let prelude_data =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 X PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+|}
+
+let prog_data body = prelude_data ^ body ^ postlude
+
+(** Datum with D = Constr 0 [42] (arm 0 hits) / Constr 1 [42]
+    (falls to WHEN OTHER). *)
+let dmatch_hit = datum_arg "Constr 0 [Constr 0 [I 42]]"
+let dmatch_miss = datum_arg "Constr 0 [Constr 1 [I 42]]"
+
+(** Lane 44 r3 (REVIEW B1, p3/d01): EXIT PERFORM in a SEARCH AT END
+    arm of the inner of two nested loops binds the inner loop now
+    (the outer loop's own IF EXIT still binds the outer loop).
+    COBOL 303 on INPUT-N=9 (AT END exits each inner first
+    iteration: N=3, M=0, K=300), 399 on INPUT-N=7 (WHEN hits every
+    inner iteration: N=9, M=90, K=300). Pre-fix MAIN refuses;
+    HEADL1 bound the outer join on d1 (1). *)
+let exit_search_inner_outer =
+  prog_search
+    {|       MOVE 7 TO NUMS(2).
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+           ADD 1 TO N
+           SEARCH NUMS
+             AT END EXIT PERFORM
+             WHEN NUMS(NUMS_IDX) = INPUT-N CONTINUE
+           END-SEARCH
+           ADD 10 TO M
+         END-PERFORM
+         ADD 100 TO K
+         IF I = 9 EXIT PERFORM END-IF
+       END-PERFORM.
+       COMPUTE N = N + M + K.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (REVIEW N2, p2/c10): EXIT PERFORM in a SEARCH AT END
+    arm of a single loop. COBOL 337 on INPUT-N=7 (WHEN hits every
+    iteration: N=3, M=330, I=4), 2 on INPUT-N=9 (AT END exits the
+    first iteration: N=1, M=0, I=1). Pre-fix MAIN and HEADL1
+    refuse. *)
+let exit_search_at_end_single =
+  prog_search
+    {|       MOVE 7 TO NUMS(2).
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         ADD 1 TO N
+         SEARCH NUMS
+           AT END EXIT PERFORM
+           WHEN NUMS(NUMS_IDX) = INPUT-N ADD 10 TO M
+         END-SEARCH
+         ADD 100 TO M
+       END-PERFORM.
+       COMPUTE N = N + M + I.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (REVIEW B1, p3/d03): EXIT PERFORM in a SEARCH WHEN
+    arm of a single loop. COBOL 2 on INPUT-N=7 (WHEN hits at I=1:
+    N=1, M=0, I=1), 337 on INPUT-N=9 (AT END every iteration: N=3,
+    M=330, I=4). Pre-fix MAIN and HEADL1 refuse. *)
+let exit_search_when_single =
+  prog_search
+    {|       MOVE 7 TO NUMS(2).
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         ADD 1 TO N
+         SEARCH NUMS
+           AT END ADD 10 TO M
+           WHEN NUMS(NUMS_IDX) = INPUT-N EXIT PERFORM
+         END-SEARCH
+         ADD 100 TO M
+       END-PERFORM.
+       COMPUTE N = N + M + I.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (p5/e02): single loop whose join exists through an
+    IF EXIT; the SEARCH AT END EXIT binds the same loop. COBOL 2
+    on INPUT-N=9 (N=1, M=0, I=1), 37 on INPUT-N=7 (N=3, M=30,
+    I=4). Pre-fix MAIN gives 13 on d1 (flag-era fall-through). *)
+let exit_search_if_join =
+  prog_search
+    {|       MOVE 7 TO NUMS(2).
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         ADD 1 TO N
+         SEARCH NUMS
+           AT END EXIT PERFORM
+           WHEN NUMS(NUMS_IDX) = INPUT-N CONTINUE
+         END-SEARCH
+         ADD 10 TO M
+         IF I = 9 EXIT PERFORM END-IF
+       END-PERFORM.
+       COMPUTE N = N + M + I.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (REVIEW N3): EXIT PERFORM in an EVALUATE MATCHING
+    arm. COBOL 1 on the Constr-0 datum (EXIT at I=1: N=0, I=1),
+    61 on the Constr-1 datum (OTHER then +10 every iteration:
+    N=55, I=6). Pre-fix MAIN and HEADL1 refuse. *)
+let exit_matching_arm =
+  prog_data
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 5
+         EVALUATE MATCHING D WHEN CONSTR 0 (X) EXIT PERFORM WHEN OTHER ADD 1 TO N END-EVALUATE
+         ADD 10 TO N
+       END-PERFORM.
+       COMPUTE N = N + I.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (A1): EXIT PERFORM in a NOT ON SIZE ERROR arm fires:
+    the handler is sequenced unconditionally, so the first
+    iteration exits at once. COBOL 2 (N=1, M=0, I=1). Pre-fix MAIN
+    and HEADL1 refuse (the old scanner missed size-error arms). *)
+let exit_not_on_size_error =
+  prog
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         ADD 1 TO N NOT ON SIZE ERROR EXIT PERFORM END-ADD
+         ADD 10 TO M
+       END-PERFORM.
+       COMPUTE N = N + M + I.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (A1): EXIT PERFORM in an ON SIZE ERROR arm is dead
+    code by documented design — UPLC integers are unbounded, so
+    SIZE ERROR can never trigger natively and the ON handler is
+    dropped at lowering (transform.ml: "UPLC has unbounded integers
+    — ON SIZE ERROR can never trigger natively"); the loop runs to
+    completion. COBOL 37 with small operands (no overflow either):
+    N=3, M=30, I=4. Identical on every exe, including pre-fix
+    MAIN. *)
+let exit_on_size_error_dead =
+  prog
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         ADD 1 TO N ON SIZE ERROR EXIT PERFORM END-ADD
+         ADD 10 TO M
+       END-PERFORM.
+       COMPUTE N = N + M + I.
+       GOBACK RETURNING N.
+|}
+
 let suite =
   "cbl44-perform-control"
   >::: [
@@ -669,10 +878,62 @@ let suite =
         "exit_in_performed_para"
         >:: check_refusal "exit_in_performed_para"
                ~source:exit_in_performed_para ~datum:d00
-               ~sub:exit_outside_sub;
+               ~sub:exit_outside_sub_head ~mainsub:exit_outside_sub;
         "exit_para_toplevel"
         >:: check_refusal "exit_para_toplevel" ~source:exit_para_toplevel
-               ~datum:d00 ~sub:exit_outside_sub;
+               ~datum:d00 ~sub:exit_outside_sub_head
+               ~mainsub:exit_outside_sub;
+        (* Lane 44 r3 (A1/B1): SEARCH-arm exits bind the right loop. *)
+        "exit_search_inner_outer_d1"
+        >:: check_value "exit_search_inner_outer_d1"
+               ~source:exit_search_inner_outer ~datum:d9_0 ~head:int303
+               ~main:(`Refuse exit_outside_sub);
+        "exit_search_inner_outer_d2"
+        >:: check_value "exit_search_inner_outer_d2"
+               ~source:exit_search_inner_outer ~datum:d7_0 ~head:int399
+               ~main:(`Refuse exit_outside_sub);
+        "exit_search_at_end_single_d1"
+        >:: check_value "exit_search_at_end_single_d1"
+               ~source:exit_search_at_end_single ~datum:d7_0 ~head:int337
+               ~main:(`Refuse exit_outside_sub);
+        "exit_search_at_end_single_d2"
+        >:: check_value "exit_search_at_end_single_d2"
+               ~source:exit_search_at_end_single ~datum:d9_0 ~head:int02
+               ~main:(`Refuse exit_outside_sub);
+        "exit_search_when_single_d1"
+        >:: check_value "exit_search_when_single_d1"
+               ~source:exit_search_when_single ~datum:d7_0 ~head:int02
+               ~main:(`Refuse exit_outside_sub);
+        "exit_search_when_single_d2"
+        >:: check_value "exit_search_when_single_d2"
+               ~source:exit_search_when_single ~datum:d9_0 ~head:int337
+               ~main:(`Refuse exit_outside_sub);
+        "exit_search_if_join_d1"
+        >:: check_value "exit_search_if_join_d1"
+               ~source:exit_search_if_join ~datum:d9_0 ~head:int02
+               ~main:(`Value int13);
+        "exit_search_if_join_d2"
+        >:: check_value "exit_search_if_join_d2"
+               ~source:exit_search_if_join ~datum:d7_0 ~head:int37
+               ~main:(`Value int37);
+        (* Lane 44 r3 (A1/N3): EVALUATE MATCHING arm exit. *)
+        "exit_matching_arm_d1"
+        >:: check_value "exit_matching_arm_d1" ~source:exit_matching_arm
+               ~datum:dmatch_hit ~head:int01
+               ~main:(`Refuse exit_outside_sub);
+        "exit_matching_arm_d2"
+        >:: check_value "exit_matching_arm_d2" ~source:exit_matching_arm
+               ~datum:dmatch_miss ~head:int61
+               ~main:(`Refuse exit_outside_sub);
+        (* Lane 44 r3 (A1): size-error arms. *)
+        "exit_not_on_size_error"
+        >:: check_value "exit_not_on_size_error"
+               ~source:exit_not_on_size_error ~datum:d00 ~head:int02
+               ~main:(`Refuse exit_outside_sub);
+        "exit_on_size_error_dead"
+        >:: check_value "exit_on_size_error_dead"
+               ~source:exit_on_size_error_dead ~datum:d00 ~head:int37
+               ~main:(`Value int37);
       ]
 
 let () = run_test_tt_main suite
