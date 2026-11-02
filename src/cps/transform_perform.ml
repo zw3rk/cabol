@@ -988,33 +988,33 @@ let rec cps_max_depth t =
     returned physically intact (no rebuilding), so no-match trials
     allocate nothing. *)
 (** Structural hash ignoring names, binders and locations (lane 42
-    R4): one shared combiner below feeds both the pattern hash and the
-    fused walk, so the two can never disagree. *)
-let struct_combine tag hs = List.fold_left combine_hash tag hs
+    R4): shared fixed-arity combiners below feed both the pattern hash
+    and the fused walk, so the two can never disagree. Fixed arities
+    combine directly (no intermediate lists); only variadic argument
+    lists fold. *)
+let c1 tag a = combine_hash tag a
+let c2 tag a b = combine_hash tag (combine_hash a b)
+let c3 tag a b c = combine_hash tag (combine_hash a (combine_hash b c))
+let cn tag hs = List.fold_left combine_hash tag hs
 
 let rec struct_hash_term t =
   match t with
   | TLocated (_, t) -> struct_hash_term t
-  | TValue v -> struct_combine 1 [ Hashtbl.hash v ]
-  | TVar _ -> struct_combine 2 []
-  | TError e -> struct_combine 3 [ Hashtbl.hash e ]
-  | TLet (_, e, b) ->
-      struct_combine 4 [ struct_hash_term e; struct_hash_term b ]
-  | TLetCont (_, _, c, a) ->
-      struct_combine 5 [ struct_hash_term c; struct_hash_term a ]
+  | TValue v -> c1 1 (Hashtbl.hash v)
+  | TVar _ -> 2
+  | TError e -> c1 3 (Hashtbl.hash e)
+  | TLet (_, e, b) -> c2 4 (struct_hash_term e) (struct_hash_term b)
+  | TLetCont (_, _, c, a) -> c2 5 (struct_hash_term c) (struct_hash_term a)
   | TApp (f, args) ->
       let fv_h = match f with TValue v -> Hashtbl.hash v | _ -> 0 in
-      struct_combine 6 (fv_h :: struct_hash_term f :: List.map struct_hash_term args)
-  | TContApp (_, args) ->
-      struct_combine 7 (0 :: List.map struct_hash_term args)
+      cn 6 (fv_h :: struct_hash_term f :: List.map struct_hash_term args)
+  | TContApp (_, args) -> cn 7 (0 :: List.map struct_hash_term args)
   | TPrimApp (op, args, _) ->
-      struct_combine 8 (Hashtbl.hash op :: List.map struct_hash_term args)
+      cn 8 (Hashtbl.hash op :: List.map struct_hash_term args)
   | TIf (c, th, el) ->
-      struct_combine 9
-        [ struct_hash_term c; struct_hash_term th; struct_hash_term el ]
-  | TSelect (e, f) ->
-      struct_combine 10 [ struct_hash_term e; Hashtbl.hash f ]
-  | THalt t -> struct_combine 11 [ struct_hash_term t ]
+      c3 9 (struct_hash_term c) (struct_hash_term th) (struct_hash_term el)
+  | TSelect (e, f) -> c2 10 (struct_hash_term e) (Hashtbl.hash f)
+  | THalt t -> c1 11 (struct_hash_term t)
 
 let replace_occurrences pat by term =
   let h_pat = struct_hash_term pat in
@@ -1034,64 +1034,61 @@ let replace_occurrences pat by term =
       | TLet (x, e, b) ->
           let he, e' = go e in
           let hb, b' = go b in
-          (struct_combine 4 [ he; hb ], if e' == e && b' == b then term else TLet (x, e', b'))
+          ( c2 4 he hb,
+            if e' == e && b' == b then term else TLet (x, e', b') )
       | TLetCont (k, ps, c, a) ->
           let hc, c' = go c in
           let ha, a' = go a in
-          ( struct_combine 5 [ hc; ha ],
+          ( c2 5 hc ha,
             if c' == c && a' == a then term else TLetCont (k, ps, c', a') )
       | TApp (f, fargs) ->
           let hf, f' = go f in
-          let hs, fargs' =
-            List.fold_right
-              (fun a (hs, acc) ->
-                let ha, a' = go a in
-                (ha :: hs, a' :: acc))
-              fargs ([], [])
-          in
           let fv_h = match f with TValue v -> Hashtbl.hash v | _ -> 0 in
-          let h = struct_combine 6 (fv_h :: hf :: hs) in
+          let h, changed, rev' =
+            List.fold_left
+              (fun (hh, ch, acc) a ->
+                let ha, a' = go a in
+                (combine_hash hh ha, ch || a' != a, a' :: acc))
+              (combine_hash (combine_hash 6 fv_h) hf, f' != f, [])
+              fargs
+          in
           ( h,
-            if f' == f && List.for_all2 ( == ) fargs' fargs then term
-            else TApp (f', fargs') )
+            if not changed then term else TApp (f', List.rev rev') )
       | TContApp (k, cargs) ->
-          let hs, cargs' =
-            List.fold_right
-              (fun a (hs, acc) ->
+          let h, changed, rev' =
+            List.fold_left
+              (fun (hh, ch, acc) a ->
                 let ha, a' = go a in
-                (ha :: hs, a' :: acc))
-              cargs ([], [])
+                (combine_hash hh ha, ch || a' != a, a' :: acc))
+              (combine_hash 7 0, false, [])
+              cargs
           in
-          let h = struct_combine 7 (0 :: hs) in
           ( h,
-            if List.for_all2 ( == ) cargs' cargs then term
-            else TContApp (k, cargs') )
+            if not changed then term else TContApp (k, List.rev rev') )
       | TPrimApp (op, pargs, k) ->
-          let hs, pargs' =
-            List.fold_right
-              (fun a (hs, acc) ->
+          let h, changed, rev' =
+            List.fold_left
+              (fun (hh, ch, acc) a ->
                 let ha, a' = go a in
-                (ha :: hs, a' :: acc))
-              pargs ([], [])
+                (combine_hash hh ha, ch || a' != a, a' :: acc))
+              (combine_hash 8 (Hashtbl.hash op), false, [])
+              pargs
           in
-          let h = struct_combine 8 (Hashtbl.hash op :: hs) in
           ( h,
-            if List.for_all2 ( == ) pargs' pargs then term
-            else TPrimApp (op, pargs', k) )
+            if not changed then term else TPrimApp (op, List.rev rev', k) )
       | TIf (c, th, el) ->
           let hc, c' = go c in
           let hth, th' = go th in
           let hel, el' = go el in
-          ( struct_combine 9 [ hc; hth; hel ],
+          ( c3 9 hc hth hel,
             if c' == c && th' == th && el' == el then term
             else TIf (c', th', el') )
       | TSelect (e, f) ->
           let he, e' = go e in
-          ( struct_combine 10 [ he; Hashtbl.hash f ],
-            if e' == e then term else TSelect (e', f) )
+          (c2 10 he (Hashtbl.hash f), if e' == e then term else TSelect (e', f))
       | THalt t ->
           let ht, t' = go t in
-          (struct_combine 11 [ ht ], if t' == t then term else THalt t')
+          (c1 11 ht, if t' == t then term else THalt t')
       | (TValue _ | TVar _ | TError _) as leaf ->
           (struct_hash_term leaf, leaf)
     in
