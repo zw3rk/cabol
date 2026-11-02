@@ -313,17 +313,30 @@ let rec generate_term_with_origin origin env = function
          lambda is a value (strict evaluation is effect-free), its free
          variables are bound outside the site and stay in scope at every
          use (lexical scoping with fresh binders), and each use applies
-         the same arguments the inline copy received. Sharing applies
-         only when strictly profitable in UPLC nodes:
+         the same arguments the inline copy received. The gate is the
+         binder name (lane 42 R2 option B): [sweep_shared_continuations]
+         is the only producer of the ["shared"] fresh prefix
+         ([shared_k_<n>]), and sweep-created names survive the optimizer
+         to codegen (verified on CU-044: [shared_k_140]/[shared_k_148]/
+         [shared_k_168] emit once). The UPLC-node profit test alone does
+         not predict flat bytes — measured: two tiny natural multi-use
+         continuations (7 and 18 CPS nodes) net +2114 flat bytes on FC02
+         hello-owner AdaBasic via de Bruijn index shifts — so natural
+         multi-use continuations keep the historical
+         freshened-copy-per-use shape (lane-41-identical bytes). Sharing
+         applies only when strictly profitable in UPLC nodes:
          [(uses-1)*|cont| - uses*nargs - 2 > 0]. Single-use bindings
          keep the historical substituted shape byte-identically (a
          variable reference would only add overhead there). *)
+      let is_sweep_shared =
+        String.length k >= 9 && String.sub k 0 9 = "shared_k_"
+      in
       let uses =
         Cabol_cps.Optimize.count_contapp_uses k body
         + Cabol_cps.Optimize.count_primapp_uses k body
       in
       let share_profitable =
-        uses > 1
+        is_sweep_shared && uses > 1
         && (uses - 1) * node_count cont_lambda
              - uses * List.length param_bindings - 2
              > 0

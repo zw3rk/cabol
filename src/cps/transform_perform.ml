@@ -852,13 +852,17 @@ let rec outer_cont_refs bound t =
   | TValue _ | TVar _ | TError _ -> VarSet.empty
 
 (** Minimum subtree size (CPS nodes) for a hash-cons share
-    candidate (lane 42 W4). Below ~24 nodes the O3 fixpoint beta and
-    the CPS optimizer inline the shared lambda back at most use
-    sites (CU-163: a 12-use 9-node group reaches codegen with 4
-    uses; CU-228: one 20-node share nets +9 UPLC bytes): sharing
-    smaller groups churns through the optimizers with ~zero or
-    negative effect while adding nesting depth. *)
-let min_share_nodes = 24
+    candidate (lane 42 W4, raised lane 42 R2 option B). CPS-node
+    profit does not predict UPLC bytes: the O3 pipeline after the
+    sweep (beta/float/factor/CSE) re-inlines or re-prices shared
+    lambdas, so even giant CPS-profitable shares can net UPLC growth
+    (CU-010: three 466-582-node shares net +151 flat bytes;
+    auction_english: a 1235-node share nets +2). The floor therefore
+    sits above every measured growing group: no program may grow
+    versus lane 41 at any level (user decision 2026-11-02, option B).
+    Giant groups above the floor still share (CU-044 keeps four
+    multi-thousand-node shares). *)
+let min_share_nodes = 2400
 
 (** Maximum CPS nesting depth of a term (lane 42 W4): every
     constructor adds one level, locations are transparent. The
@@ -931,7 +935,11 @@ let rec replace_occurrences pat by term =
     only when applied), so hoisting past strict code is effect-free.
     Returns [body] unchanged unless profitable:
     [(occ-1)*|after| - occ*(1+|params|) - 1 - 2*occ - 2 > 0]
-    (the margin covers wrapper overhead even if codegen inlines). *)
+    (the margin covers wrapper overhead even if codegen inlines). The
+    binder name is load-bearing (lane 42 R2 option B): codegen emits
+    once only continuations whose binder carries the ["shared"] fresh
+    prefix, so only sweep-created shares (never natural multi-use
+    continuations) take the emit-once path. *)
 let share_after_at_top body after occ =
   let params = VarSet.elements (free_cps_vars VarSet.empty after) in
   if not (VarSet.is_empty (outer_cont_refs VarSet.empty after)) then body
@@ -971,7 +979,11 @@ let share_after_at_top body after occ =
     (zero when the base tree is already at the cap: the program
     keeps lane-41 bytes, which flat-encode). [None] shares fully
     (O3: the optimizer compresses depth far below the limit). *)
-let sweep_shared_continuations ?(depth_cap : int option = None) body =
+let sweep_shared_continuations ?(depth_cap : int option = None)
+    ?(min_nodes : int option = None) body =
+  let floor =
+    match min_nodes with None -> min_share_nodes | Some n -> n
+  in
   let shared_count = ref 0 in
   let scanned = ref 0 in
   let budget =
@@ -992,7 +1004,7 @@ let sweep_shared_continuations ?(depth_cap : int option = None) body =
       List.filter_map
         (fun g ->
           let nodes = cps_node_count g.sample1 in
-          if nodes < min_share_nodes then None else Some (nodes, g))
+          if nodes < floor then None else Some (nodes, g))
         groups
     in
     let by_size_desc =

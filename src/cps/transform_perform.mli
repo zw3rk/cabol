@@ -36,7 +36,7 @@ val substitute_paragraph_markers :
 val cps_node_count : Cps_ast.term -> int
 val cps_max_depth : Cps_ast.term -> int
 val sweep_shared_continuations :
-  ?depth_cap:int option -> Cps_ast.term -> Cps_ast.term
+  ?depth_cap:int option -> ?min_nodes:int option -> Cps_ast.term -> Cps_ast.term
 val marker_occurrences : Cps_ast.term -> (string, int) Hashtbl.t
 val thru_range_names : string list -> string -> string -> string list
 val direct_sites_in_stmts :

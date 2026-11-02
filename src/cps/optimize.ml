@@ -1361,18 +1361,38 @@ let with_optimize_lock f =
     already at the cap keep lane-41 bytes, which flat-encode. *)
 let sweep_depth_cap = 427
 
+(** Lane-42 sub-O3 sweep floor (lane 42 W5): O1/O2 share only giant
+    groups. The O1/O2 outputs carry cross-lane byte-identity and
+    inline-count pins (CBL62 matrix O1, CBL37-unknown O1, backend
+    producer seams at O1): measured pin-breaking sweep groups are
+    34 nodes (matrix search cells), 49 (seams index conversion),
+    109/264 (seams datum replacements), 113 (CBL37 search loop), so
+    the sub-O3 floor sits above all of them. O1/O2 programs with only
+    small duplicated exits keep lane-41 bytes exactly (pins hold);
+    giants still share (the O1/O2 wins on large programs persist).
+    O3 keeps the [Transform_perform.min_share_nodes] floor (user
+    decision 2026-11-02, option B): only groups large enough that no
+    tracked program grows are shared, so default-level small-group
+    wins the O3 pipeline keeps (e.g. CU-163/CU-230) are intentionally
+    given up — a precise post-factor UPLC sharing pass (option D) is
+    the follow-up lane that recovers them. *)
+let sweep_sub_o3_floor = 300
+
 (** Lane-42 continuation sharing (runs first, at the optimizer
     entry, once all threading/substitution/functions/chunks are
-    complete): O3 shares fully (the optimizer compresses depth far
-    below the pluc limit); O1/O2 share within [sweep_depth_cap];
-    O0 (no CPS optimizations) does not share. *)
+    complete): O3 shares groups above [Transform_perform.min_share_nodes]
+    (the optimizer compresses depth far below the pluc limit, so no
+    depth cap is needed); O1/O2 share giants within [sweep_depth_cap]
+    and above [sweep_sub_o3_floor]; O0 (no CPS optimizations) does
+    not share. *)
 let sweep_at_level level body =
   match level with
   | Cabol_common.Optimization_level.O0 -> body
   | Cabol_common.Optimization_level.O1 | Cabol_common.Optimization_level.O2
     ->
       Transform_perform.sweep_shared_continuations
-        ~depth_cap:(Some sweep_depth_cap) body
+        ~depth_cap:(Some sweep_depth_cap)
+        ~min_nodes:(Some sweep_sub_o3_floor) body
   | Cabol_common.Optimization_level.O3 ->
       Transform_perform.sweep_shared_continuations body
 
