@@ -794,7 +794,7 @@ let scan_subtrees table body =
     continuation names positionally; free names must be identical;
     locations transparent. Guards the hash groups against collisions
     before any sharing. *)
-let alpha_equal_terms t1 t2 =
+let alpha_equal_terms_full t1 t2 =
   (* Positional binder lookup (lane 42 R3): [pairs] maps pattern
      binders to candidate binders, most recent (innermost) first. A
      name occurrence is identified by the index of its innermost
@@ -883,6 +883,18 @@ let alpha_equal_terms t1 t2 =
     | _ -> false
   in
   eq [] [] t1 t2
+
+(* Lane-42 R5 physical-identity shortcut: [t1] and [t2] are compared
+   under the empty environment here, and identical traversal of the
+   same object pairs every binder with itself, so [same_at] holds at
+   every occurrence and the result is [true] — exactly what the full
+   traversal below would compute, in O(1). In particular the sweep's
+   [replace_occurrences] always re-tests a group's [sample1] against
+   the body site it was scanned from (the same object); that hit now
+   costs nothing. No decision changes: the returned boolean is the
+   same, only faster. *)
+let alpha_equal_terms t1 t2 =
+  if t1 == t2 then true else alpha_equal_terms_full t1 t2
 
 (** Continuation names referenced but not bound within [t] (lane 42
     W4). A continuation hoisted to program top would leave such a
@@ -1207,12 +1219,21 @@ let sweep_shared_continuations ?(depth_cap : int option = None)
                     incr sweep_n_trials;
                     let body', delta =
                       sweep_timeit sweep_t_trial (fun () ->
-                          let before = cps_node_count body in
                           let body' =
                             sweep_timeit sweep_t_share (fun () ->
                                 share_after_at_top body g.sample1 occ)
                           in
-                          (body', cps_node_count body' - before))
+                          (* Lane 42 R5: a trial that changes nothing
+                             returns the input tree physically intact
+                             (early-outs return [body]; a walk with no
+                             match rebuilds nothing), so its node count
+                             — and hence its delta — is exactly 0 with
+                             no recount. Only a changed tree is
+                             recounted. Same delta, same decision. *)
+                          if body' == body then (body', 0)
+                          else
+                            let before = cps_node_count body in
+                            (body', cps_node_count body' - before))
                     in
                     if delta < 0 && !remaining > 0 then begin
                       decr remaining;
