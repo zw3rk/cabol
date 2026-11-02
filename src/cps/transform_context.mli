@@ -44,6 +44,13 @@ type binding_kind =
   | K_table of string * int option
   | K_element
   | K_unknown
+
+type binder_install =
+  | B_map of Cabol_common.Ast.map_type
+  | B_search
+  | B_counter
+(** Lane 34 round 9: which binder installed the innermost flow-local
+    binding for a name. See the [.ml] comment. *)
 (** The kind of value a name binding denotes (R5 round-5 ONE
     DERIVATION): [K_table (occurs_name, count)] for a table (a
     list-valued binding: OCCURS, OCCURS DYNAMIC, G1 subordinate lists,
@@ -181,6 +188,20 @@ type context = {
       (** Genuine flow-local iteration binders (SEARCH VARYING index,
           PERFORM VARYING MAP key+value); loop accumulators are NOT
           listed. See the [.ml] comment. *)
+  lane34_binder_stack : (Cabol_common.Ast.identifier * binder_install) list;
+      (** Lane 34 round 9: binder install stack. See the [.ml] comment. *)
+  lane34_void_spellings : string list;
+      (** Lane 34 round 9: authored spellings with a non-binder
+          procedure write (tested case-insensitively since round 11).
+          See the [.ml] comment. *)
+  lane34_rebind_counts : (string * int) list;
+      (** Lane 34 round 11 (Z1): uppercase spelling to program-wide
+          binder-form bind occurrence count. See the [.ml]
+          comment. *)
+  lane34_data_kinds
+    : (string * [ `Int | `Bytes | `Data | `Unknown ]) list;
+      (** Lane 34 round 9: written scalar WS USAGE DATA storage key to
+          its write-join kind. See the [.ml] comment. *)
   string_digits_use : (string * Cabol_common.Ast.loc) option ref;
       (** Lane 37 (user decision 2026-10-27): first-use record for the
           shared COBOL-digits formatter. See the [.ml] comment. *)
@@ -210,6 +231,10 @@ type context = {
   lane38_builtin_dropped : string list;
       (** Lane 38 R4 X2: uppercase built-in names whose built-in proof is
           dropped by procedure writes. See the [.ml] comment. *)
+  lane37_written_keys : string list;
+      (** Lane 34 round 8: every storage key targeted by at least one
+          procedure write, from the same write walk the lane-37
+          fixpoint consumes. See the [.ml] comment. *)
 }
 val empty_context : context
 val lookup_var :

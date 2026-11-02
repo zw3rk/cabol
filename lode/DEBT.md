@@ -2168,6 +2168,92 @@ applied to `Unit` reports
 condition is the `Unit` program parameter, total but not a Bool).
 The compiler front-ends emit Bool conditions, so this stays under the
 same well-typed assumption; no fix here.
+Round 2 (2026-10-26/27, lane 34 round 2, reviewer finding): the
+"front ends emit Bool conditions" premise is FALSE for CABOL — it
+accepts an integer-returning FUNCTION as an IF condition
+(`IF FUNCTION LENGTH-BYTESTRING("a")`, both branches ACCEPT), and the
+round-1 rule (a) (any total condition) erased the failing ifThenElse:
+base O3 rejects ("Type mismatch: Expected bool constant"), round-1
+head O3 ACCEPTs. Fixed by making the CONDITION kind shape-based
+instead of assumed: rule (a) now requires KNOWN Bool — a Bool
+constant, or the same saturated bool-returning-builtin application
+rule (b') accepts — and total (`src/uplc/totality.ml`
+`is_total_known_bool`; (a)/(b') soundness comments rewritten to split
+the precondition: builtin ARGUMENT types still assumed as in base
+`check_arity`, condition/scrutinee KIND no longer assumed). What
+stays open is exactly the ARGUMENT-type remainder documented above
+(`eqbs` class): found reachable through CABOL in this round
+(report-only, not fixed here) — `IF "a" = 1` and `IF WS-N = "a"`
+(both branches ACCEPT) are accepted, O0 rejects ("Expected
+bytestring constant"), O3 ACCEPTs, via the `either_bs`
+byte-equality lowering with no operand-type check. Front-end survey:
+CABOL IF/PERFORM UNTIL/EVALUATE/NOT/AND/`=TRUE` all take the same
+hole; PasCard scalar `IF` is gate-refused on every CLI route
+(PASC-P5-E012/E010); AdaBasic is Boolean-typed-gated (ABAS-E2208);
+Karda require is Typed-gated (KRD-07) or route-refused (E2213);
+VALIDATE/EP/CardaLog conditions are compiler-generated Bools.
+Round 3 (2026-10-27, lane 34 round 3, review r2 REVISE n2): the
+round-2 soundness text was still false where it said "an ill-typed
+argument fails first, so the rule declines" — `is_total` does not
+see that failure (r2: hand-built forced-ifThenElse/Case probes with
+`equalsInteger #78 1` / `nullList 1` are classed total and change
+failure into `9` when unused). Restated exactly: the known-Bool
+shape gives the result KIND only when the condition/scrutinee
+builtin SUCCEEDS; SUCCESS rests on the well-typed-argument
+precondition, the same one base `check_arity` uses for any
+saturated builtin. This lane therefore WIDENS what the assumption
+guards: base erased only the unused ill-typed builtin application
+itself (`eqbs` class), while rules (a)/(b') erase the enclosing
+conditional around it — either rule alone flips r2 probes c0-halt
+(`IF "a" = 1`) and c1-halt (`IF WS-N = "a"`) from O0/O3 reject
+(`Type mismatch`) to head-O3 ACCEPT (disabling both restores the
+failure). The front-end checks are now load-bearing for the
+assumption: CABOL comparison and condition type checks (lane 36 —
+comparing alphanumeric with numeric, and a non-Bool condition, are
+LOCATED COMPILE ERRORS per the 2026-10-27 user decision; lane 34
+lands only after lane 36); other front ends already typed-gate
+their comparisons/conditions (PasCard PASC-P5-E012/E010, AdaBasic
+ABAS-E2208/E2206, Karda KRD-07/E2213/KARD-E2304, CardaLog no
+surface conditionals, CABOL VALIDATE/EP compiler-generated Bools).
+Evidence: r2 probes c0-*–c5-* (halt/moves/same_moves over `=`,
+`<`, LENGTH-BYTESTRING, NULL-LIST) in the review probe directory.
+Round 5 (2026-10-27/28, lane 34 round 5): lane 36 landed as staging
+57761f850 (REVIEW-R6) — CBL-66/67/68 refuse ill-typed conditions and
+comparisons at compile time — and the round-4/5 expected-flip markers
+are gone (b0fb99899; the merge's J3 UPLC guard pins stand). The T3
+probe (13 operand classes x halt/moves x 1/"a", O0..O3, fixed pluc
+0.2.0) narrowed the remaining reachable hole to five programs whose
+compared operand the shared classifier reports Unknown (so CBL-67
+does not refuse them) and rules (a)/(b') erase at O1+ when both
+branches are dead: a MAP binder key K and value V (`PERFORM VARYING
+K, V IN M`, M `MAP-OF BYTESTRING TO BYTESTRING`) against 1, a
+SELECT-bound name SLX (`SELECT SLX ASSIGN TO KEY-HASH "4142"`)
+against 1 and against "a", and a WS `USAGE DATA` item against 1 —
+each rejects at O0 (`Type mismatch`) and ACCEPTs at O1/O2/O3.
+Round 6 (2026-10-29, lane 34 round 6, user decision "Front end proves
+these"): the shared classifier (`operand_runtime_kind`,
+`src/cps/transform_expr.ml`, one helper `lane34_binder_kind`) proves
+these operands — MAP binders from the map's declared MAP-OF key/value
+types (BYTESTRING -> Bytes, INTEGER -> Int, DATA -> Data), every
+SELECT-bound name as Data (all SELECT forms bind Data terms), scalar
+WS USAGE DATA items as Data — and lane 36's existing CBL-67 site
+refuses Data-vs-numeric/alphanumeric (message `cannot compare Data
+item WS-DATA with numeric literal 1` + EQUALS-DATA hint, documented in
+USAGE.md under CBL-67). The V2 rerun of the T3 set on the new HEAD:
+the five refuse at every level O0..O3 with the exact message, and no
+program rejects at O0 and accepts at O1-O3. Remaining Unknown
+classes stay assumed well-typed (the optimizer keeps its
+well-typed-argument precondition): SEARCH VARYING index, scalar
+PERFORM VARYING counter (resolves via WS), SCRIPT-PARAMETER reads,
+LINKAGE items without a proven PIC (LINKAGE USAGE DATA included —
+unwrapped by the other operand's kind, so a datum of the right kind
+runs), Data field reads, FUNCTION results of Unknown kind, unproven
+table elements, raw (non-MAP) binders, undeclared names (refused).
+Data = Data comparisons keep compiling (lenient, as Unknown).
+Cells: `test/reg_CBL67_binder_select_data.ml` (refusals at O0..O3
+with exact message and 1-based span, exact-kind/same-kind controls
+byte-identical to L36F, WS-homonym and MAP-OF INTEGER/DATA cells,
+hook==check assertions; mutations drop each classifier fact).
 
 ### DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT: whole O3 is not idempotent for newly typed pair/list consumers (var-arg leftovers closed 2026-10-26; map-floor + non-var-arg residuals stay open)
 
@@ -2423,6 +2509,69 @@ saturated `ifThenElse` whose two branches are Delays of total terms
 is total; a self-recursive call whose arguments are total and whose
 body is total under that assumption is total — and re-measure flat
 bytes plus test-16 CPU/mem against 468 and 9293143/44675.
+Lane 34 (2026-10-27, branch family/totality-precision-20261027,
+PARTIALLY recovered — recursion remainder stays open): default-off
+`CABOL_TOTALITY_TRACE` counting (asker x decline-reason class x
+old-would-perform, plus `CABOL_TOTALITY_TRACE_TERMS` sampling) showed
+the regression is exactly three classes: forced saturated
+`ifThenElse` (103 string_unstring + 21 corpus queries),
+`Case`-on-non-constant-scrutinee (22 + 0), and fixpoint-shaped
+`Var`-head self-application (4 + ~300 corpus-wide); `Case` branch
+arity and `chooseData-7` have zero instances. Two sound rules added
+to the one shared `src/uplc/totality.ml` (each with its
+`Eval_reference` soundness argument): (a) Force of a saturated, fully
+forced `ifThenElse` with a total condition and Delays of total terms;
+(b') `Case` on a total saturated Bool-returning-builtin scrutinee
+with exactly two total arity-0 branches (`bool_returning_builtin`
+moved to `Totality` as the single definition). Variable scrutinees
+and redex-bound `Var` heads were NOT built: the measurement shows
+zero variable scrutinees, and every `Var`-head instance is the
+closure-converted fixpoint self-application, which totalizing would
+assume terminating. Per-rule attribution (temp unsound-rule-disabled
+builds, restored exactly): (b') alone flat 688 -> 583 / cpu
+19820618 -> 17792590 / mem 88297 -> 79071; (a) on top flat 583 ->
+539 / cpu -> 16610027 / mem -> 74364. Totals: flat 539 (149/220 =
+~68% of the 468 -> 688 regression), cpu 16610027 (~30%),
+mem 74364 (~32%); verdict still ACCEPTs `(con unit ())`.
+`loop_test` is unchanged (21010): its declines are all recursion in
+delays/branches, correctly non-total. The remainder (flat 71 bytes,
+~7.3M cpu) is the recursive finder `unstr_find_68_13057` in delays
+and branches plus fixpoint `Var` heads — soundly unrecoverable
+without a termination bound; the "self-recursive call is total"
+sketch from the fix direction is retracted for this reason.
+Open: a termination-bound analysis for the finder shapes; variable
+scrutinees if a future measurement shows them. Trace tooling stays
+in-tree (default-off, byte-identical output).
+Lane 34 round 2 (2026-10-27, branch
+family/totality-precision-20261027, SOUNDNESS fix for rule (a) plus
+plain validation of what the restriction keeps): the known-Bool
+restriction holds (b') fully and (a) nowhere on the corpus —
+string_unstring O3 returns to the (b')-alone shape: text 29893 ->
+32707 bytes, flat 539 -> 583, test-16 cpu 16610027 -> 17792590 /
+mem 74364 -> 79071 (fixed pluc, ACCEPT `(con unit ())`); loop_test
+unchanged at 21010. Restriction cost vs round 1: +44 flat bytes
+(+7.1% cpu, +6.3% mem). Kept of the 468 -> 688 regression: 105/220
+bytes (~48%), ~63% cpu, ~66% mem. Measured cause: every one of
+rule (a)'s 103 string_unstring query conditions is a redex-bound
+variable (e.g. `unstr_ended_80` bound to `force (ifThenElse
+unstr_cend (delay False) (delay True))`, `unstr_cend` bound to a
+saturated `lessThanInteger`); the order's listed extra shapes
+(literal forced-ifThenElse / known-Bool-Case conditions) occur zero
+times and were NOT built. An environment-threaded known-Bool
+(redex-bound vars, plus the literal-ite value shape to unlock the
+chain inductively) was built and measured: unit pins pass and the
+full differential stays green (200 seeds, 0 divergences), but the
+corpus flat stays 583 with identical decline counts — the gates
+query binder-less subterms (redex arguments), so no query ever
+includes a defining redex. Retracted per the measure-first rule
+(worktree clean; no trace left in-tree). The recovery remainder is
+therefore: 44 var-condition bytes (needs gate-level environments —
+`optimize.ml`, another lane's file — or front-end Bool typing, a
+user decision) plus the recursive-finder remainder. Judge vs
+baseline-r11: guard-compare exit 0, locked equal exit 0, 84
+programs 0 rises 0 falls (fees identical — the cost corpus has no
+STRING program). Re-pins: the 5 string_unstring O3 outputs only;
+keep-spans verified by VLQ decode (same 9 source lines, none lost).
 
 ## O3 factor code-sharing lane (2026-10-26/27, branch family/cabol-fieldwalk-share-20261027)
 
@@ -2545,3 +2694,211 @@ passes a `DeBruijn` binder through but never creates one), and no
 frontend emits DeBruijn. So the factor refusal costs the corpus
 nothing, and none of the open rows above can fire on compiled
 programs — only on parsed or hand-built mixed terms.
+
+### DEBT-CBL67-UNKNOWN-MIXED-USAGE-DATA: mixed-kind WS USAGE DATA stays Unknown (open, accepted 2026-11-01)
+
+A scalar WS USAGE DATA item written from sources of more than one
+representation kind — or from an unproven source — answers Unknown at
+comparison positions and stays lenient ("Unknown is assumed
+well-typed", user decision 2026-11-01 "Prove more, refuse the rest").
+The lane-34 round-9 write join proves all-Bytes writes (Bytes: the
+native empty-bytestring initial value always joins, so all-Int and
+all-Data joins are unreachable), and joins anything else — a
+LINKAGE USAGE DATA field, an integer, a DATA binder, a SELECT name,
+an unproven name — to Unknown. When the Unknown hides an ill-typed
+comparison, O0 fails at run time and the optimizer succeeds:
+
+```cobol
+       01 W USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+       10 LK-DATUM.
+          15 LK-FIELDS USAGE DATA.
+          15 LK-EXPECTED USAGE DATA.
+           MOVE LK-FIELDS TO W.
+           MOVE "a" TO W.
+           IF W = 1 ACCEPT ELSE ACCEPT END-IF.
+```
+
+`W` has one unproven write (the datum field) and one Bytes write:
+kind Unknown at every level; all four levels compile. Fixed-pluc
+evaluation (Spending, datum `Constr 0 [List [], Constr 3 []]`):
+O0 `Type mismatch: Expected integer constant` (exit 6);
+O1/O3/default `(program 1.1.0 (con unit ()))` (exit 0). The optimizer
+fires because the ill-typed integer-builtin application is classed
+total under the well-typed-builtin-argument precondition
+(DEBT-UPLC-TOTALITY-WELL-TYPED-ASSUMPTION): exactly the accepted
+"Unknown is assumed well-typed" gap, pinned by
+`test/reg_CBL67_binder_select_data.ml` (mixed-write Unknown cells)
+and the round-9 T3/V2 probe rerun. Fix direction: none proposed —
+proving the join would need a value-level union the classifier does
+not carry, and every proven fact must describe the term the lowering
+actually reads at that site.
+
+### Round-10 extension (2026-11-01, lane 34): one worked example per Unknown class
+
+Round 10 (review-R4 U1-U3) fixes the Unknown list so it matches the
+implementation exactly, and pins one documented-gap cell per class in
+`test/reg_CBL67_binder_select_data.ml` (`t_r10_gap_*`). The accepted
+gap ("Unknown is assumed well-typed", user decision 2026-11-01) is
+exactly the Unknown operand classes whose dead-`IF` probe fails at O0
+and succeeds at O1-O3; every other class pins level-consistent
+outcomes. All probes below use Spending purpose with fixed-pluc
+evaluation; HEAD is the round-10 exe, STAGE is the lane-39 build
+(`cost-run/l39-9f2f437af/cabol.exe`).
+
+Lane 41 r10, K6 (REVIEW-R3 B7, 2026-11-03): the seven all-ACCEPT `IF`
+dead-compare gap cells (`c67-r10-gap-mixed`, `c67-r10-gap-write`,
+`c67-r10-gap-redef`, `c67-r11-case-void`, `c67-r11-gap-group`,
+`c67-r11-gap-para`, `c67-r12-gap-search`, all pinned O0 rc 6 / O3 rc 0)
+are re-pinned O3 0 -> 6, level-consistent with O0 (same needle). The O3
+erasure depended on the halt-erasing `TLet` wrap, which lane 41 r10
+deletes (no exceptions: any `TLet` with `may_halt` erases). Remaining
+gap cells (arithmetic `COMPUTE N = K + 0`, funcarg `DISPLAY ...`) still
+succeed at O3; all other classes were already level-consistent.
+
+1. Mixed-kind WS USAGE DATA (the entry above): input the entry's own
+   program (`MOVE LK-FIELDS TO W. MOVE "a" TO W. IF W = 1 ACCEPT ELSE
+   ACCEPT END-IF.` with the entry's linkage layout and datum `Constr 0
+   [List [], Constr 3 []]`). Outcome: compiles at every level; O0
+   `Type mismatch: Expected integer constant` (exit 6); O3 `(program
+   1.1.0 (con unit ()))` (exit 0). STAGE O3 exits 6 — the O0-fail /
+   O3-succeed split is the accepted gap.
+
+2. Binder/SELECT name written or re-bound anywhere in the program,
+   spelling compared case-insensitively (round-11 Z1, replacing the
+   round-9/10 scope wording): `PERFORM VARYING K, V IN M` (bytes map
+   with one entry) / `IF K = 1 ACCEPT ELSE ACCEPT END-IF` / `MOVE 1
+   TO K` — the write sits after the read and still ends the fact;
+   likewise a `SEARCH T VARYING K`, an `EVALUATE MATCHING` arm bind
+   of `K`, a nested `PERFORM VARYING K, V IN M2`, or a `PERFORM
+   VARYING K` counter anywhere — including inside a performed
+   paragraph, which the lowering pastes at the `PERFORM` site, or
+   spelled a different case (`MOVE 1 TO k`, `SEARCH T VARYING k`).
+   Outcome: compiles at every level; O0 `Expected integer
+   constant` (exit 6); O3 unit (exit 0). Accepted gap.
+
+3. Binder/SELECT name re-bound by a different occurrence (round-10 U1,
+   program-wide since round-11 Z1): nested `PERFORM VARYING K, V IN
+   M2` (integer map) inside the bytes-MAP loop, then dead `IF K = 1
+   ACCEPT ELSE ACCEPT END-IF`. Outcome: compiles at every level;
+   O0 `Expected integer constant` (exit 6); O3 the same fault (exit
+   6) — the rest term sits inside the fix-combinator, so the
+   optimizer does not erase it. Level-consistent 6/6 on HEAD and
+   STAGE alike (no gap, but Unknown all the same: the fact must
+   not describe the stale inner binding).
+
+4. Binder/SELECT read at a FUNCTION-argument or arithmetic position
+   (lane-38 site gating: proven only at comparison positions).
+   Arithmetic: unused `COMPUTE N = K + 0` over the bytes-MAP key.
+   Outcome: compiles at every level; O0 `Expected integer constant`
+   (exit 6); O3 unit (exit 0). FUNCTION-argument: `DISPLAY FUNCTION
+   LENGTH-BYTESTRING(SLX)` on a UTXO-REFERENCE SELECT name.
+   Outcome: compiles at every level with hook `SLX: Unknown`; O0
+   `Expected bytestring constant` (exit 6); O3 unit (exit 0). Both
+   are the accepted gap at a non-Compare site — the round-10 U2 proof
+   fires only at Compare sites.
+
+5. REDEFINES alias with a crossing picture (review B4c): `01 B PIC X
+   VALUE "a". 01 R REDEFINES B PIC 9.` then dead `IF R = 1 ACCEPT ELSE
+   ACCEPT END-IF`. Outcome: compiles at every level; O0 `Expected
+   integer constant` (exit 6); O3 unit (exit 0). Accepted gap (the 9X
+   mirror, `R REDEFINES` numeric base with alphanumeric picture vs
+   `"a"`, behaves the same with an expected-bytestring fault).
+
+6. LINKAGE USAGE DATA: `IF LKUD = 1 ACCEPT ELSE ACCEPT END-IF` on a
+   `05 LKUD USAGE DATA` leaf (datum `Constr 0 [List [], Constr 3 []]`).
+   Outcome: compiles at every level; O0 and O3 both `unIData`
+   mismatch (exit 6). Level-consistent.
+
+7. LINKAGE item without a proven PIC rule: `IF LINK-U = 1 ACCEPT ELSE
+   ACCEPT END-IF` on a picless `05 LINK-U` group leaf. Outcome:
+   compiles at every level; O0 and O3 both `unIData` mismatch
+   (exit 6). Level-consistent.
+
+8. SCRIPT-PARAMETERS read: `05 K USAGE DATA` under
+   `SCRIPT-PARAMETERS SECTION`, dead `IF K = 1 ACCEPT ELSE ACCEPT
+   END-IF`. Outcome: compiles at every level with hook `K: Unknown`;
+   O0 and O3 both exit 0 without reducing the compare (script params
+   arrive as leading lambdas, so pluc returns the awaiting
+   application). Level-consistent.
+
+9. Unproven FUNCTION result: `IF FUNCTION SHA2-256(P) = "a" ACCEPT
+   ELSE ACCEPT END-IF`. The classifier answers Unknown for non-Bool
+   FUNCTION calls (the `FUNCTION SHA2-256(P): Unknown` hook) while
+   the CBL-67 check decides from its table (SHA2-256 proves Bytes),
+   so the compare compiles. Outcome: O0 and O3 both exit 0 (the
+   digest never equals `"a"`, so the ELSE branch runs).
+   Level-consistent.
+
+10. Undeclared name: dead `IF Q = 1 ACCEPT ELSE ACCEPT END-IF` with no
+    `Q` declared anywhere. Outcome: refused at every level —
+    `[BE-CPS-WF] Free variable in CPS` (exit 1). The classifier's
+    Unknown never reaches codegen; the lowering has no binding.
+    (Contrast class 13 below: a binder name read inside a performed
+    paragraph also answers Unknown but compiles — the pasted
+    paragraph captures the loop binding at lowering time.)
+
+11. Unproven table read/element: dead `IF T(2) = 1 ACCEPT ELSE ACCEPT
+    END-IF` on `01 T PIC 9 OCCURS 3 TIMES` (never proven List).
+    Outcome: compiles at every level; O0 and O3 both exit 0 (zero-
+    initialised element reads succeed). Level-consistent.
+
+12. WS group item compared as a whole (round-11 Z2a, review R5 B3):
+    `01 G.` / `05 GA PIC X VALUE "a".` then dead `IF G = 1 ACCEPT
+    ELSE ACCEPT END-IF`. Groups bind no scalar storage, so `G`
+    answers Unknown (hook `G: Unknown`); the value form `IF G = "a"`
+    faults on HEAD and STAGE alike at every level (pre-existing,
+    review R5 N2). Outcome: compiles at every level; O0 `Type
+    mismatch: Expected integer constant` (exit 6); O1/O3/default
+    `(program 1.1.0 (con unit ()))` (exit 0). Accepted gap.
+
+13. MAP binder read inside a performed paragraph (round-11 Z2b,
+    review R5 B3): `PERFORM VARYING K, V IN M` (bytes map) /
+    `PERFORM PARA-B` / `END-PERFORM` with `PARA-B. IF K = 1 ACCEPT
+    ELSE ACCEPT END-IF.` The classifier walks each paragraph from
+    no binder, so `K` answers Unknown (hook `K: Unknown`); at
+    lowering time the pasted paragraph captures the loop's `K`.
+    The value form (`IF K = "A" ...`) evaluates unit on HEAD and
+    STAGE. Outcome: compiles at every level; O0 `Type mismatch:
+    Expected integer constant` (exit 6); O1/O3/default `(program
+    1.1.0 (con unit ()))` (exit 0). Accepted gap.
+
+### Round-12 extension (2026-11-02, lane 34): one worked example for the review-R6 B2 class
+
+14. WS item used as a `SEARCH VARYING` index, read after
+    `END-SEARCH` (round-12 F2, review R6 B2): `01 K PIC X VALUE
+    "a".` / `01 T PIC 9 OCCURS 2 TIMES VALUE 7.` / `SEARCH T
+    VARYING K AT END CONTINUE WHEN T(K) = 7 CONTINUE END-SEARCH.`
+    / dead `IF K = "a" ACCEPT ELSE ACCEPT END-IF.` The index bind
+    ends the `PIC` fact, so `K` answers Unknown (hook `K:
+    Unknown`) at every read; the comparison lowering keeps the
+    historical picture dispatch (bytestring, from the `"a"`
+    literal), so the dead `IF` faults at `O0` and the optimizer
+    erases it above:
+
+```cobol
+       01 K PIC X VALUE "a".
+       01 T PIC 9 OCCURS 2 TIMES VALUE 7.
+           SEARCH T VARYING K
+           AT END CONTINUE
+           WHEN T(K) = 7 CONTINUE
+           END-SEARCH.
+           IF K = "a" ACCEPT ELSE ACCEPT END-IF.
+```
+
+    Outcome: compiles at every level; O0 `Type mismatch: Expected
+    bytestring constant` (exit 6); O1/O3/default `(program 1.1.0
+    (con unit ()))` (exit 0). Accepted gap — pinned by
+    `test/reg_CBL67_binder_select_data.ml` (`t_r12_gap_search_varying_outcomes`).
+    The value forms (`z1/ws-x-search-then-{int,bytes}-v`: `IF K =
+    "a"` / `IF K = 1` with `ACCEPT ELSE REJECT`) fault identically
+    on HEAD and STAGE at every level (`Expected bytestring
+    constant`, exit 6 — `K` holds the integer index while the
+    dispatch keeps the `PIC X` bytestring builtin); the `01 K PIC 9`
+    mirror (`IF K = 1`, review R6 B2 control
+    `z1/ws-9-search-then-int-v`) keeps its `Int` fact and evaluates
+    unit like STAGE.

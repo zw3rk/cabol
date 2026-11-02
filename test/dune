@@ -790,6 +790,21 @@
   (setenv OUNIT_RUNNER sequential
    (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
     (run %{test})))))
+; Lane 41 r5: branch continuations (review N12 — every IF/EVALUATE/
+; SEARCH/MATCHING arm runs the rest exactly once; halts keep none).
+; Same value-level route (real exes, real pluc on PATH), at O1 and
+; default. HEAD pins plus recorded BASE3 (CABOL_CBL41B_BASE3, lane-39
+; base) and R4 (CABOL_CBL41B_R4, lane-41 round-4 exe) outcomes.
+; Without a base exe its assertions SKIP, never pass.
+(test
+ (name reg_CBL41b_branch_continuations)
+ (libraries ounit2 unix)
+ (modules reg_CBL41b_branch_continuations)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
 
 ; Lane 37 round 5 (controller decision, ONE resolution): generated
 ; base-vs-HEAD parity matrix (operand form x declaration x use).
@@ -862,6 +877,21 @@
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
    cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL68_move_literal_width)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Lane 34 round 6 (controller decision 2026-10-29): MAP iteration
+; binders, SELECT-bound names and WS USAGE DATA items prove their
+; kinds; CBL-67 refuses their mismatched comparisons at every level.
+(test
+ (name reg_CBL67_binder_select_data)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL67_binder_select_data)
  (deps ../src/cabol.exe)
  (action
   (chdir %{workspace_root}

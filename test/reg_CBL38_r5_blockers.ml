@@ -138,7 +138,10 @@ let assert_same_outcome ~rule ~src ~opt =
       assert_failure
         (rule ^ ": BASE failed rc=" ^ string_of_int rc ^ ": " ^ err)
 
-let assert_both_refuse ~rule ~src ~opt ~code ~message =
+(* Lane 34 round 9 (N3): HEAD names a proven-Bytes PIC-less operand
+   with its kind while the base keeps the old wording, so these cells
+   pin each side's own message. *)
+let assert_both_refuse ~rule ~src ~opt ~code ~message ~base_message =
   (match compile base_exe src opt with
   | Compiled _ -> assert_failure (rule ^ ": BASE compiled, want " ^ code)
   | Failed (rc, err) ->
@@ -148,7 +151,7 @@ let assert_both_refuse ~rule ~src ~opt ~code ~message =
         | first :: _ -> first
         | [] -> ""
       in
-      let parts = String.split_on_char '\n' message in
+      let parts = String.split_on_char '\n' base_message in
       assert_bool
         (rule ^ ": BASE " ^ code ^ ", got: " ^ first)
         (starts_with code first
@@ -522,6 +525,10 @@ let z4_pol_move_compare_refuses =
   assert_both_refuse ~rule:"z4-pol-move-compare-refuses" ~src ~opt:"1"
     ~code:"[CBL-67]"
     ~message:
+      "18:15: error: [CBL-67] cannot compare CURRENT-POLICY-ID \
+       (alphanumeric) with numeric literal 1\nhint: compare two \
+       numerics or two alphanumerics"
+    ~base_message:
       "18:15: error: [CBL-67] cannot compare CURRENT-POLICY-ID with \
        numeric literal 1\nhint: compare two numerics or two \
        alphanumerics"
@@ -536,6 +543,10 @@ let z4_pol_set_compare_refuses =
   assert_both_refuse ~rule:"z4-pol-set-compare-refuses" ~src ~opt:"1"
     ~code:"[CBL-67]"
     ~message:
+      "18:15: error: [CBL-67] cannot compare CURRENT-POLICY-ID \
+       (alphanumeric) with numeric literal 1\nhint: compare two \
+       numerics or two alphanumerics"
+    ~base_message:
       "18:15: error: [CBL-67] cannot compare CURRENT-POLICY-ID with \
        numeric literal 1\nhint: compare two numerics or two \
        alphanumerics"
@@ -550,6 +561,10 @@ let z4_pol_compute_compare_refuses =
   assert_both_refuse ~rule:"z4-pol-compute-compare-refuses" ~src ~opt:"1"
     ~code:"[CBL-67]"
     ~message:
+      "18:15: error: [CBL-67] cannot compare CURRENT-POLICY-ID \
+       (alphanumeric) with numeric literal 1\nhint: compare two \
+       numerics or two alphanumerics"
+    ~base_message:
       "18:15: error: [CBL-67] cannot compare CURRENT-POLICY-ID with \
        numeric literal 1\nhint: compare two numerics or two \
        alphanumerics"
@@ -577,6 +592,10 @@ let z4_pol_search_compare_refuses =
   assert_both_refuse ~rule:"z4-pol-search-compare-refuses" ~src ~opt:"1"
     ~code:"[CBL-67]"
     ~message:
+      "22:15: error: [CBL-67] cannot compare CURRENT-POLICY-ID \
+       (alphanumeric) with numeric literal 1\nhint: compare two \
+       numerics or two alphanumerics"
+    ~base_message:
       "22:15: error: [CBL-67] cannot compare CURRENT-POLICY-ID with \
        numeric literal 1\nhint: compare two numerics or two \
        alphanumerics"
@@ -622,6 +641,10 @@ let z4_payload_search_compare_refuses =
   assert_both_refuse ~rule:"z4-payload-search-compare-refuses" ~src
     ~opt:"1" ~code:"[CBL-67]"
     ~message:
+      "27:15: error: [CBL-67] cannot compare DATUM (alphanumeric) with \
+       numeric literal 1\nhint: compare two numerics or two \
+       alphanumerics"
+    ~base_message:
       "27:15: error: [CBL-67] cannot compare DATUM with numeric literal \
        1\nhint: compare two numerics or two alphanumerics"
 

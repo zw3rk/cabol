@@ -960,6 +960,74 @@ let test_array_lowering_keeps_historical_names_without_collision _ =
                      "tail_1_k_k_1" ) ) ) ))
     (Optimize.optimize_array_accesses array_no_collision_input)
 
+(* Lane 41 r11, E3 (REVIEW-R3 N11/K4): the always-on halt-erasure guard
+   refuses a [TLet] that sequences a rest after a term that may halt,
+   with the located H1 message naming the paragraph. No source program
+   reaches the guard after K1/K2, so this direct unit call is the
+   backstop's permanent positive control. The loop-binding skip is
+   pinned alongside: a [TLet] binding the fix spine (a closure value)
+   applied by its tail is not sequencing and must not refuse, while a
+   [TLet] binding the whole loop application (the invocation with
+   reachable halts, not the bare fix value) is still refused. *)
+let k4_contains haystack needle =
+  let hn = String.length haystack and nn = String.length needle in
+  let rec scan i =
+    if i + nn > hn then false
+    else if String.sub haystack i nn = needle then true
+    else scan (i + 1)
+  in
+  scan 0
+
+let test_k4_guard_refuses_halt_erasing_tlet _ =
+  let stmt_loc = loc "k4-guard.cabol" 42 in
+  let run_guard term =
+    try
+      Transform_utils.with_stmt_loc stmt_loc (fun () ->
+          Transform_perform.assert_no_halt_erase ~para:"PA" term);
+      None
+    with Transform_error.Error (Transform_error.Located (loc_opt, msg)) ->
+      Some (loc_opt, msg)
+  in
+  (* (a) A TLet sequencing a rest after a halting term is refused,
+     located at the statement, naming the paragraph. *)
+  let halting = TLet ("x", THalt (TValue (VInt 5)), TVar "rest") in
+  (match run_guard halting with
+  | None ->
+      assert_failure "K4 guard did not refuse TLet with may-halt bound term"
+  | Some (loc_opt, msg) ->
+      assert_bool
+        ("H1 refusal must name the paragraph, got: " ^ msg)
+        (k4_contains msg "cannot lower PERFORM of PA");
+      (match loc_opt with
+      | Some l -> assert_loc_equal stmt_loc l
+      | None -> assert_failure "K4 refusal is unlocated"));
+  (* (b) A TLet binding the loop fix value (a closure) applied by its
+     tail is not sequencing: the kernel halts run only on invocation.
+     No refusal. *)
+  let kernel =
+    TIf (TVar "c", THalt (TValue (VInt 5)), THalt (TValue (VInt 6)))
+  in
+  let fix_spine =
+    TApp
+      ( TValue (VBuiltin "fix"),
+        [ TApp (TValue (VBuiltin "lambda"), [ TVar "self"; kernel ]) ] )
+  in
+  let loop_binding = TLet ("lv", fix_spine, TApp (TVar "lv", [])) in
+  (match run_guard loop_binding with
+  | None -> ()
+  | Some (_, msg) ->
+      assert_failure ("K4 guard refused a loop binding: " ^ msg));
+  (* (c) A TLet binding the whole loop application (the invocation with
+     reachable halts, not the bare fix value) is still refused. *)
+  (match run_guard (TLet ("x", loop_binding, TVar "rest")) with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse TLet binding a loop application"
+  | Some (_, msg) ->
+      assert_bool
+        ("H1 refusal must name the paragraph, got: " ^ msg)
+        (k4_contains msg "cannot lower PERFORM of PA"))
+
 let suite =
   "located CPS"
   >::: [
@@ -1041,6 +1109,8 @@ let suite =
          >:: test_array_lowering_declines_continuation_capture;
          "array lowering keeps historical names without collision"
          >:: test_array_lowering_keeps_historical_names_without_collision;
+         "K4 guard refuses halt-erasing TLet with located H1"
+         >:: test_k4_guard_refuses_halt_erasing_tlet;
        ]
 
 let () = run_test_tt_main suite

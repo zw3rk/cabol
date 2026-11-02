@@ -21,10 +21,21 @@ val has_terminal_unit : Cps_ast.term -> bool
 val replace_terminal_unit :
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term
 val append_after_loop_exits :
-  ?site:string -> Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
+  ?site:string ->
+  ?force_gate:bool ->
+  Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
 (* First source line in preorder with a real filename, or 0 for fully
    synthesized terms. Lane-42 statistics attribution. *)
 val cont_stats_line : Cps_ast.term -> int
+val branch_halts : Cps_ast.term -> bool
+val reaches_thalt : Cps_ast.term -> bool
+val may_halt : Cps_ast.term -> bool
+val halt_needs_drop : Cps_ast.term -> bool
+val contains_marker : Cps_ast.term -> bool
+val thread_rest_join : Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
+val refuse_halt_erase :
+  ?para:string -> ?site:string -> Cabol_common.Ast.loc list -> 'a
+val assert_no_halt_erase : ?para:string -> Cps_ast.term -> unit
 val extend_body_with_recurse :
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term
 val perform_marker_prefix : string

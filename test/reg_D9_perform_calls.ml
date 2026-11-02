@@ -645,7 +645,12 @@ let test_f4_error_order _ =
 
 (* F5: mutating GOBACK paragraphs keep the pasted verdict, error kind,
    and returned value when shared. Round-1 forced mode succeeded
-   with (con integer 37). *)
+   with (con integer 37). Lane 41 (r6, N12 halt-drop): the pasted
+   paragraph halts with its GOBACK value on every path, so the
+   caller's trailing REJECT is dead and both modes return 37 at
+   limit 1 — the same repair CBL41b b_goback_direct pins (BASE3/R4
+   ran the tail past the halt). The REJECT arm at limit 2 still
+   rejects in both. *)
 let f5_source =
   probe_source "PERFORM CHECK-IT.\nPERFORM CHECK-IT.\nREJECT."
     [
@@ -666,23 +671,34 @@ let test_f5_goback_write _ =
   in
   assert_equal ~msg:"GOBACK paragraph stays pasted (byte-identical)" pasted forced;
   List.iter
-    (fun limit ->
+    (fun (limit, expect_accept) ->
       let s1, o1 = eval_uplc pasted (spending_arg limit) in
       let s2, o2 = eval_uplc forced (spending_arg limit) in
-      assert_bool
-        (Printf.sprintf "f5 limit %d both reject" limit)
-        (s1 <> 0 && s2 <> 0);
-      assert_equal ~msg:"f5 same payload" (first_line o1) (first_line o2);
-      assert_bool "f5 error term, not a returned value"
-        (contains_inf "Encountered error term" o2);
-      assert_bool "f5 no leaked GOBACK value"
-        (not (contains_inf "con integer 37" o2)))
-    [ 1; 2 ]
+      if expect_accept then (
+        assert_bool
+          (Printf.sprintf "f5 limit %d both accept" limit)
+          (s1 = 0 && s2 = 0);
+        assert_equal ~msg:"f5 same payload" (first_line o1) (first_line o2);
+        assert_equal ~msg:"f5 returns the GOBACK value"
+          "(program 1.1.0 (con integer 37))" (first_line o2))
+      else (
+        assert_bool
+          (Printf.sprintf "f5 limit %d both reject" limit)
+          (s1 <> 0 && s2 <> 0);
+        assert_equal ~msg:"f5 same payload" (first_line o1) (first_line o2);
+        assert_bool "f5 error term, not a returned value"
+          (contains_inf "Encountered error term" o2);
+        assert_bool "f5 no leaked GOBACK value"
+          (not (contains_inf "con integer 37" o2))))
+    [ (1, true); (2, false) ]
 
 (* F5-transitive (round 2): OUTER only pastes a mutating GOBACK
    paragraph, so its raw body carries no THalt — but its resolved body
    halts. Round-2 forced mode shared OUTER and succeeded with
-   (con integer 37), bypassing the caller's REJECT. *)
+   (con integer 37), bypassing the caller's REJECT. Lane 41 (r6, N12
+   halt-drop): the resolved body halts with 37 on every path, so the
+   caller's trailing REJECT is dead and both modes return 37 at
+   limit 1; the REJECT arm at limit 2 still rejects in both. *)
 let f5_transitive_source =
   probe_source "PERFORM OUTER.\nPERFORM OUTER.\nREJECT."
     [
@@ -707,24 +723,36 @@ let test_f5_goback_transitive _ =
   assert_equal ~msg:"transitive halting caller stays pasted (byte-identical)"
     pasted forced;
   List.iter
-    (fun limit ->
+    (fun (limit, expect_accept) ->
       let s1, o1 = eval_uplc pasted (spending_arg limit) in
       let s2, o2 = eval_uplc forced (spending_arg limit) in
-      assert_bool
-        (Printf.sprintf "f5-transitive limit %d both reject" limit)
-        (s1 <> 0 && s2 <> 0);
-      assert_equal ~msg:"f5-transitive same payload" (first_line o1)
-        (first_line o2);
-      assert_bool "f5-transitive error term, not a returned value"
-        (contains_inf "Encountered error term" o2);
-      assert_bool "f5-transitive no leaked GOBACK value"
-        (not (contains_inf "con integer 37" o2)))
-    [ 1; 2 ]
+      if expect_accept then (
+        assert_bool
+          (Printf.sprintf "f5-transitive limit %d both accept" limit)
+          (s1 = 0 && s2 = 0);
+        assert_equal ~msg:"f5-transitive same payload" (first_line o1)
+          (first_line o2);
+        assert_equal ~msg:"f5-transitive returns the GOBACK value"
+          "(program 1.1.0 (con integer 37))" (first_line o2))
+      else (
+        assert_bool
+          (Printf.sprintf "f5-transitive limit %d both reject" limit)
+          (s1 <> 0 && s2 <> 0);
+        assert_equal ~msg:"f5-transitive same payload" (first_line o1)
+          (first_line o2);
+        assert_bool "f5-transitive error term, not a returned value"
+          (contains_inf "Encountered error term" o2);
+        assert_bool "f5-transitive no leaked GOBACK value"
+          (not (contains_inf "con integer 37" o2))))
+    [ (1, true); (2, false) ]
 
 (* F5-transitive at the shipping budget (round 2): 1,200 neutral ADDs
    push OUTER over the default sharing budget, so round-2 default mode
    also shared it and returned 37 where the reference rejects — a new
-   default verdict/value regression on an over-budget source. *)
+   default verdict/value regression on an over-budget source.
+   Lane 41 (r6, N12 halt-drop): the resolved body halts with 37 on
+   every path, so the caller's trailing REJECT is dead and both modes
+   return 37 at limit 1; the REJECT arm at limit 2 still rejects. *)
 let f5_transitive_shipping_source =
   let filler =
     String.concat "" (List.init 1200 (fun _ -> "ADD 0 TO WS-Z.\n"))
@@ -749,19 +777,28 @@ let test_f5_goback_transitive_shipping _ =
   assert_equal ~msg:"shipping-budget halting caller stays pasted (byte-identical)"
     pasted forced;
   List.iter
-    (fun limit ->
+    (fun (limit, expect_accept) ->
       let s1, o1 = eval_uplc pasted (spending_arg limit) in
       let s2, o2 = eval_uplc forced (spending_arg limit) in
-      assert_bool
-        (Printf.sprintf "f5-shipping limit %d both reject" limit)
-        (s1 <> 0 && s2 <> 0);
-      assert_equal ~msg:"f5-shipping same payload" (first_line o1)
-        (first_line o2);
-      assert_bool "f5-shipping error term, not a returned value"
-        (contains_inf "Encountered error term" o2);
-      assert_bool "f5-shipping no leaked GOBACK value"
-        (not (contains_inf "con integer 37" o2)))
-    [ 1; 2 ]
+      if expect_accept then (
+        assert_bool
+          (Printf.sprintf "f5-shipping limit %d both accept" limit)
+          (s1 = 0 && s2 = 0);
+        assert_equal ~msg:"f5-shipping same payload" (first_line o1)
+          (first_line o2);
+        assert_equal ~msg:"f5-shipping returns the GOBACK value"
+          "(program 1.1.0 (con integer 37))" (first_line o2))
+      else (
+        assert_bool
+          (Printf.sprintf "f5-shipping limit %d both reject" limit)
+          (s1 <> 0 && s2 <> 0);
+        assert_equal ~msg:"f5-shipping same payload" (first_line o1)
+          (first_line o2);
+        assert_bool "f5-shipping error term, not a returned value"
+          (contains_inf "Encountered error term" o2);
+        assert_bool "f5-shipping no leaked GOBACK value"
+          (not (contains_inf "con integer 37" o2))))
+    [ (1, true); (2, false) ]
 
 (* F6: generated function/return/continuation binders cannot collide
    with any source identifier: every binder containing the generator
@@ -1349,11 +1386,18 @@ let test_f10_nested_if _ =
   check_parses_and_evaluates ~label:"f10-nested-default-O3" default_o3
 
 (* Pre-existing pasted-form defects the reviewer found and this change
-   leaves (recorded, not fixed): EXIT PERFORM as a loop-body tail
-   keeps writes in forced mode while the pasted form loses them;
+   left (recorded, not fixed here): EXIT PERFORM as a loop-body tail
+   kept writes in forced mode while the pasted form lost them;
    non-terminal paragraphs lose writes in the pasted form. Forced-mode
    behavior here matches the round-1 table and must not change
-   silently. *)
+   silently. Lane 40 (loop write threading for every program) repairs
+   the EXIT PERFORM case in the pasted form: WS-X is 4 when the loop
+   exits (1 before the loop, +1 per iteration, exit at 4), so the
+   default mode now accepts 4 like the forced mode. Lane 41
+   (loop-boundary write threading) repairs the nonterminal tail-loop
+   case in the pasted form: CHANGE is a 3-iteration loop adding 1 to
+   WS-X, performed twice, so WS-X is 6 and the default mode now
+   accepts 6 like the forced mode. *)
 let left_exit_source =
   probe_source
     ("PERFORM CHANGE.\nPERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 10\nPERFORM CHANGE\nIF WS-X >= 4\nEXIT PERFORM\nEND-IF\nEND-PERFORM.\n"
@@ -1362,7 +1406,7 @@ let left_exit_source =
 
 let test_left_exit_perform _ =
   run_modes ~label:"left-exit" ~source:left_exit_source
-    ~default_checks:[ (4, false); (5, false) ]
+    ~default_checks:[ (4, true); (5, false) ]
     ~forced_checks:[ (4, true); (5, false) ]
 
 let left_tail_loop_source =
@@ -1376,7 +1420,7 @@ let left_tail_loop_source =
 
 let test_left_tail_loop _ =
   run_modes ~label:"left-tail-loop" ~source:left_tail_loop_source
-    ~default_checks:[ (6, false); (7, false) ]
+    ~default_checks:[ (6, true); (7, false) ]
     ~forced_checks:[ (6, true); (7, false) ]
 
 let suite =

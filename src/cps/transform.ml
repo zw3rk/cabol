@@ -4584,7 +4584,13 @@ and transform_search_unrolled ctx table_name varying when_clauses at_end =
          TLets hold scalar integers (R5 round-5 ONE DERIVATION). *)
       local_overrides =
         (index_var, (index_var, K_element)) :: ctx.local_overrides;
-      iteration_binders = index_var :: ctx.iteration_binders }
+      iteration_binders = index_var :: ctx.iteration_binders;
+      (* Lane 34 round 9: record the SEARCH install on the binder
+         stack — the index shadows any outer MAP binder of the same
+         spelling (the lowering reads the index TLet, so the MAP fact
+         must end here). *)
+      lane34_binder_stack =
+        (index_var, B_search) :: ctx.lane34_binder_stack }
   in
   let not_found_branch = transform_stmts inner_ctx at_end in
   let test_at index continue =
@@ -6883,6 +6889,34 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                         ~site:"stmt-join-cached" s_term rest_term
                     with
                     | Some t -> t
+                    | None
+                      when Transform_perform.halt_needs_drop s_term ->
+                        (* Y1 (lane 41 r5), narrowed lane 41 r8: [s]
+                           delivers a bare halt as a value. The rest
+                           must not run, and TLet-wrapping it would
+                           still run it (codegen erases [THalt] in value
+                           position), so drop it. *)
+                        s_term
+                    | None
+                      when Transform_perform.may_halt s_term
+                           && not
+                                (Transform_perform.contains_marker
+                                   s_term) -> (
+                        (* Lane 41 r10, K1/K2 (REVIEW-R3 B7/B8): [s_term]
+                           may halt (no markers) while [rest_term]
+                           continues. Join-thread through every completion
+                           point, drop when [s_term] halts on every path,
+                           else refuse. Never wrapped. *)
+                        match
+                          Transform_perform.thread_rest_join s_term
+                            rest_term
+                        with
+                        | Some t -> t
+                        | None when Transform_perform.branch_halts s_term ->
+                            s_term
+                        | None ->
+                            Transform_perform.refuse_halt_erase
+                              ~site:"transform-seq" [])
                     | None ->
                         TLet (Utils.fresh_var "ignore", s_term, rest_term)
                   in
@@ -6922,6 +6956,34 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                        ~site:"stmt-join" s_term rest_term
                    with
                    | Some t -> t
+                   | None
+                     when Transform_perform.halt_needs_drop s_term ->
+                       (* Y1 (lane 41 r5), narrowed lane 41 r8: [s]
+                          delivers a bare halt as a value. The rest
+                          must not run, and TLet-wrapping it would
+                          still run it (codegen erases [THalt] in value
+                          position), so drop it. *)
+                       s_term
+                   | None
+                     when Transform_perform.may_halt s_term
+                          && not
+                               (Transform_perform.contains_marker
+                                  s_term) -> (
+                       (* Lane 41 r10, K1/K2 (REVIEW-R3 B7/B8): [s_term]
+                          may halt (no markers) while [rest_term]
+                          continues. Join-thread through every completion
+                          point, drop when [s_term] halts on every path,
+                          else refuse. Never wrapped. *)
+                       match
+                         Transform_perform.thread_rest_join s_term
+                           rest_term
+                       with
+                       | Some t -> t
+                       | None when Transform_perform.branch_halts s_term ->
+                           s_term
+                       | None ->
+                           Transform_perform.refuse_halt_erase
+                             ~site:"transform-seq2" [])
                    | None ->
                        TLet
                          (Utils.fresh_var "ignore", s_term, rest_term)))))))))
@@ -7056,6 +7118,16 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
        in
        List.iter
          (fun b ->
+           (* S4 (lane 40 r3, review N2): a MATCHING bind of a name
+              declared more than once with conflicting conversions is
+              an ambiguous bare reference — refuse with CBL-77 at the
+              binder's span before the write check and every
+              first-match use below. *)
+           Transform_expr.check_cbl77_match_bind bind_ctx
+             ~loc:
+               (Transform_expr.write_operand_loc bind_ctx
+                  ~target:!bind_index)
+             b;
            Transform_expr.check_plain_write_target bind_ctx
              ~target:!bind_index b;
            incr bind_index)
@@ -7191,12 +7263,29 @@ and transform_group_move_bytes ctx
     (shape : Transform_expr.group_move_shape) =
   let fresh = Utils.fresh_var in
   let int n = mk_value (VInt n) in
-  (* A qualified leaf read: the same declaration the lowering reads
-     (top-anchored, so nested leaves resolve through their group). *)
+  (* A sending-leaf read through the live binding: the same lookup a
+     plain [MOVE B TO X] uses, so earlier writes to the leaf stay
+     visible (lane 41 r7, review B1). A qualified read resolves to
+     the declaration's qualified binding, which scalar writes never
+     update, so it would keep the declared VALUE. When the plain name
+     is ambiguous a bare read would be a CBL-77 error, so keep the
+     qualified declaration read: it refuses unless the qualifiers
+     resolve to the one live declaration (CBL-77, LINKAGE faults and
+     the bare fallback inside [transform_operand]), and that binding
+     is maintained by every legal writer (scalar writes to an
+     ambiguous name are refused, group/MOVE-CORRESPONDING destination
+     writes bind it), so it is live exactly then. *)
   let read_leaf top leaf =
-    Transform_expr.transform_operand ctx
-      (Cabol_common.Ast.OpQualified
-         (leaf.Transform_expr.gm_name, top))
+    if
+      Transform_expr.cbl77_single_data_declaration ctx
+        leaf.Transform_expr.gm_name
+    then
+      Transform_expr.transform_operand ctx
+        (Cabol_common.Ast.OpIdentifier leaf.Transform_expr.gm_name)
+    else
+      Transform_expr.transform_operand ctx
+        (Cabol_common.Ast.OpQualified
+           (leaf.Transform_expr.gm_name, top))
   in
   (* Normalize an integer to [0, modulus): Plutus [PMod] may keep
      the dividend's sign, so shift a negative remainder up once. *)
@@ -7718,11 +7807,79 @@ let transform_procedure ctx proc_div =
          where N is the number of paragraphs. Detects cycles via
          iteration cap. *)
       let max_iters = max 4 (4 * List.length raw_bodies) in
+      let rec find_marker_loc enclosing = function
+        | Cps_ast.TLocated (loc, inner) -> (
+            match find_marker_loc (Some loc) inner with
+            | Some _ as found -> found
+            | None -> Some loc)
+        | Cps_ast.TVar v -> (
+            match Transform_perform.perform_marker_name v with
+            | Some _ -> enclosing
+            | None -> None)
+        | Cps_ast.TLet (_, e, b) -> (
+            match find_marker_loc enclosing e with
+            | Some _ as found -> found
+            | None -> find_marker_loc enclosing b)
+        | Cps_ast.TLetCont (_, _, c, a) -> (
+            match find_marker_loc enclosing c with
+            | Some _ as found -> found
+            | None -> find_marker_loc enclosing a)
+        | Cps_ast.TApp (f, args) ->
+            List.fold_left
+              (fun acc arg ->
+                match acc with
+                | Some _ -> acc
+                | None -> find_marker_loc enclosing arg)
+              (find_marker_loc enclosing f)
+              args
+        | Cps_ast.TContApp (_, args) ->
+            List.fold_left
+              (fun acc arg ->
+                match acc with
+                | Some _ -> acc
+                | None -> find_marker_loc enclosing arg)
+              None args
+        | Cps_ast.TPrimApp (_, args, _) ->
+            List.fold_left
+              (fun acc arg ->
+                match acc with
+                | Some _ -> acc
+                | None -> find_marker_loc enclosing arg)
+              None args
+        | Cps_ast.TIf (c, th, el) -> (
+            match find_marker_loc enclosing c with
+            | Some _ as found -> found
+            | None -> (
+                match find_marker_loc enclosing th with
+                | Some _ as found -> found
+                | None -> find_marker_loc enclosing el))
+        | Cps_ast.TSelect (e, _) -> find_marker_loc enclosing e
+        | Cps_ast.THalt inner -> find_marker_loc enclosing inner
+        | Cps_ast.TValue _ | Cps_ast.TError _ -> None
+      in
       let rec resolve_fixpoint iter bodies =
         if iter <= 0 then
-          Error.raise (UnsupportedPattern
-            "PERFORM paragraph reference does not converge \
-             (possible cycle between paragraph definitions)")
+          let culprit, loc_opt =
+            match
+              List.find_opt
+                (fun (_, b) -> Transform_perform.contains_marker b)
+                bodies
+            with
+            | Some (name, body) -> (name, find_marker_loc None body)
+            | None -> (
+                match bodies with
+                | (name, body) :: _ -> (name, find_marker_loc None body)
+                | [] -> ("<unknown>", !Utils.current_stmt_loc))
+          in
+          let loc =
+            match loc_opt with
+            | Some _ as l -> l
+            | None -> !Utils.current_stmt_loc
+          in
+          Error.raise_located loc
+            (Printf.sprintf
+               "PERFORM paragraph reference does not converge (possible                 cycle between paragraph definitions; stuck at PERFORM of                 %s)"
+               culprit)
         else
           let progressed = ref false in
           let next =
@@ -7754,11 +7911,18 @@ let transform_procedure ctx proc_div =
       (match selection.funcs with
       | [] ->
           let resolved_bodies = resolve_fixpoint max_iters raw_bodies in
+          (* Lane 41 r10, K4: always-on H1 guard on each resolved paragraph
+             (with its name for a located refusal) before entry splicing. *)
+          List.iter
+            (fun (n, b) -> Transform_perform.assert_no_halt_erase ~para:n b)
+            resolved_bodies;
           (* Stage 3: transform the entry paragraph and substitute its
              markers using the fully-resolved body map. *)
           (* Z2: the entry paragraph is a top-level statement list. *)
           let entry_body = transform_stmts ctx entry_stmts in
           let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
+          (* Lane 41 r10, K4: always-on H1 guard on the final body. *)
+          Transform_perform.assert_no_halt_erase final_body;
           final_body
       | funcs ->
           (* Hybrid path: Phase A splices pasted paragraphs only
@@ -7959,10 +8123,18 @@ let transform_procedure ctx proc_div =
               ~funcs:func_tab
               ~top_hole:(Some (Utils.mk_value VUnit)) entry_resolved
           in
-          List.fold_right
-            (fun ((spec : Transform_perform.func_spec), lam) acc ->
-              TLet (spec.fname, lam, acc))
-            (List.rev func_lams) entry_final)
+          let program_body =
+            List.fold_right
+              (fun ((spec : Transform_perform.func_spec), lam) acc ->
+                TLet (spec.fname, lam, acc))
+              (List.rev func_lams) entry_final
+          in
+          (* Lane 41 r10, K4: always-on H1 guard. *)
+          List.iter
+            (fun (n, b) -> Transform_perform.assert_no_halt_erase ~para:n b)
+            resolved_pasted;
+          Transform_perform.assert_no_halt_erase program_body;
+          program_body)
 
 (** {2 Plutus V3 ScriptContext destructuring}
 
@@ -9619,7 +9791,12 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      this (unknown = base behavior). Target-independent
      representation fact; each refusal site keeps its own Cardano
      gating, so Midnight is unchanged. *)
-  let lane37_kinds, lane38_builtin_dropped =
+  let ( lane37_kinds,
+        lane38_builtin_dropped,
+        lane37_written_keys,
+        lane34_void_spellings,
+        lane34_rebind_counts,
+        lane34_data_kinds ) =
     Transform_expr.collect_lane37_storage_kinds ctx
       prog.procedure.node.paragraphs
       (List.map
@@ -9627,7 +9804,17 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
            e.node.entry_sentences)
          prog.procedure.node.entry_points)
   in
-  let ctx = { ctx with lane37_kinds; lane38_builtin_dropped } in
+  let ctx =
+    {
+      ctx with
+      lane37_kinds;
+      lane38_builtin_dropped;
+      lane37_written_keys;
+      lane34_void_spellings;
+      lane34_rebind_counts;
+      lane34_data_kinds;
+    }
+  in
   (* Lane 37 round 8 (controller decision 2a): pre-pass observation
      point for the debug hook — stderr only, never the term. *)
   Transform_expr.lane37_debug_emit_prepass ctx;

@@ -361,7 +361,7 @@ let apply_cse term =
   let spine = spine_norms term in
   let candidates =
     TermMap.filter (fun norm (_count, orig) ->
-      is_total orig || TermSet.mem norm spine
+      Totality.asked "cse" orig || TermSet.mem norm spine
     ) candidates
   in
   if TermMap.is_empty candidates then
