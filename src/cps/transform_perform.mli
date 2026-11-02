@@ -27,14 +27,11 @@ val branch_halts : Cps_ast.term -> bool
 val reaches_thalt : Cps_ast.term -> bool
 val may_halt : Cps_ast.term -> bool
 val halt_needs_drop : Cps_ast.term -> bool
-val rest_is_benign : Cps_ast.term -> bool
-val rest_is_unit : Cps_ast.term -> bool
-val halt_rest_keeps_wrap : Cps_ast.term -> Cps_ast.term -> bool
 val contains_marker : Cps_ast.term -> bool
 val thread_rest_join : Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
 val refuse_halt_erase :
   ?para:string -> ?site:string -> Cabol_common.Ast.loc list -> 'a
-val assert_no_halt_erase : Cps_ast.term -> unit
+val assert_no_halt_erase : ?para:string -> Cps_ast.term -> unit
 val extend_body_with_recurse :
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term
 val perform_marker_prefix : string

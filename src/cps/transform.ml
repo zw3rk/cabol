@@ -6898,43 +6898,20 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                            position), so drop it. *)
                         s_term
                     | None
-                      when Transform_perform.reaches_thalt s_term
-                           && not
-                                (Transform_perform.rest_is_benign
-                                   rest_term) ->
-                        (* Lane 41 r8: [s] halts on every path while
-                           the rest is non-benign — it stays dropped
-                           (values). *)
-                        s_term
-                    | None
                       when Transform_perform.may_halt s_term
                            && not
                                 (Transform_perform.contains_marker
-                                   s_term)
-                           && not
-                                (Transform_perform.rest_is_unit
-                                   rest_term) -> (
-                        (* Lane 41 r9, H1: [s_term] may halt while
-                           [rest_term] continues with an observable rest
-                           (markers defer to the substitution arms, which
-                           recheck once they resolve; unit rests keep the
-                           historical wrap). Join-thread the rest through
-                           every completion point the forced splice can
-                           find; drop a provably dead rest; refuse loudly
-                           instead of erasing the halt. *)
+                                   s_term) -> (
+                        (* Lane 41 r10, K1/K2 (REVIEW-R3 B7/B8): [s_term]
+                           may halt (no markers) while [rest_term]
+                           continues. Join-thread through every completion
+                           point, drop when [s_term] halts on every path,
+                           else refuse. Never wrapped. *)
                         match
                           Transform_perform.thread_rest_join s_term
                             rest_term
                         with
                         | Some t -> t
-                        | None
-                          when Transform_perform.halt_rest_keeps_wrap s_term
-                                 rest_term ->
-                            (* Lane 41 r9: historical wrap exactly when no
-                               observable value changes (payload
-                               agreement). *)
-                            TLet
-                              (Utils.fresh_var "ignore", s_term, rest_term)
                         | None when Transform_perform.branch_halts s_term ->
                             s_term
                         | None ->
@@ -6988,43 +6965,20 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                           position), so drop it. *)
                        s_term
                    | None
-                     when Transform_perform.reaches_thalt s_term
-                          && not
-                               (Transform_perform.rest_is_benign
-                                  rest_term) ->
-                       (* Lane 41 r8: [s] halts on every path while the
-                          rest is non-benign — it stays dropped
-                          (values). *)
-                       s_term
-                   | None
                      when Transform_perform.may_halt s_term
                           && not
                                (Transform_perform.contains_marker
-                                  s_term)
-                          && not
-                               (Transform_perform.rest_is_unit
-                                  rest_term) -> (
-                       (* Lane 41 r9, H1: [s_term] may halt while
-                          [rest_term] continues with an observable rest
-                          (markers defer to the substitution arms, which
-                          recheck once they resolve; unit rests keep the
-                          historical wrap). Join-thread the rest through
-                          every completion point the forced splice can
-                          find; drop a provably dead rest; refuse loudly
-                          instead of erasing the halt. *)
+                                  s_term) -> (
+                       (* Lane 41 r10, K1/K2 (REVIEW-R3 B7/B8): [s_term]
+                          may halt (no markers) while [rest_term]
+                          continues. Join-thread through every completion
+                          point, drop when [s_term] halts on every path,
+                          else refuse. Never wrapped. *)
                        match
                          Transform_perform.thread_rest_join s_term
                            rest_term
                        with
                        | Some t -> t
-                       | None
-                         when Transform_perform.halt_rest_keeps_wrap s_term
-                                rest_term ->
-                           (* Lane 41 r9: historical wrap exactly when no
-                              observable value changes (payload
-                              agreement). *)
-                           TLet
-                             (Utils.fresh_var "ignore", s_term, rest_term)
                        | None when Transform_perform.branch_halts s_term ->
                            s_term
                        | None ->
@@ -7853,11 +7807,79 @@ let transform_procedure ctx proc_div =
          where N is the number of paragraphs. Detects cycles via
          iteration cap. *)
       let max_iters = max 4 (4 * List.length raw_bodies) in
+      let rec find_marker_loc enclosing = function
+        | Cps_ast.TLocated (loc, inner) -> (
+            match find_marker_loc (Some loc) inner with
+            | Some _ as found -> found
+            | None -> Some loc)
+        | Cps_ast.TVar v -> (
+            match Transform_perform.perform_marker_name v with
+            | Some _ -> enclosing
+            | None -> None)
+        | Cps_ast.TLet (_, e, b) -> (
+            match find_marker_loc enclosing e with
+            | Some _ as found -> found
+            | None -> find_marker_loc enclosing b)
+        | Cps_ast.TLetCont (_, _, c, a) -> (
+            match find_marker_loc enclosing c with
+            | Some _ as found -> found
+            | None -> find_marker_loc enclosing a)
+        | Cps_ast.TApp (f, args) ->
+            List.fold_left
+              (fun acc arg ->
+                match acc with
+                | Some _ -> acc
+                | None -> find_marker_loc enclosing arg)
+              (find_marker_loc enclosing f)
+              args
+        | Cps_ast.TContApp (_, args) ->
+            List.fold_left
+              (fun acc arg ->
+                match acc with
+                | Some _ -> acc
+                | None -> find_marker_loc enclosing arg)
+              None args
+        | Cps_ast.TPrimApp (_, args, _) ->
+            List.fold_left
+              (fun acc arg ->
+                match acc with
+                | Some _ -> acc
+                | None -> find_marker_loc enclosing arg)
+              None args
+        | Cps_ast.TIf (c, th, el) -> (
+            match find_marker_loc enclosing c with
+            | Some _ as found -> found
+            | None -> (
+                match find_marker_loc enclosing th with
+                | Some _ as found -> found
+                | None -> find_marker_loc enclosing el))
+        | Cps_ast.TSelect (e, _) -> find_marker_loc enclosing e
+        | Cps_ast.THalt inner -> find_marker_loc enclosing inner
+        | Cps_ast.TValue _ | Cps_ast.TError _ -> None
+      in
       let rec resolve_fixpoint iter bodies =
         if iter <= 0 then
-          Error.raise (UnsupportedPattern
-            "PERFORM paragraph reference does not converge \
-             (possible cycle between paragraph definitions)")
+          let culprit, loc_opt =
+            match
+              List.find_opt
+                (fun (_, b) -> Transform_perform.contains_marker b)
+                bodies
+            with
+            | Some (name, body) -> (name, find_marker_loc None body)
+            | None -> (
+                match bodies with
+                | (name, body) :: _ -> (name, find_marker_loc None body)
+                | [] -> ("<unknown>", !Utils.current_stmt_loc))
+          in
+          let loc =
+            match loc_opt with
+            | Some _ as l -> l
+            | None -> !Utils.current_stmt_loc
+          in
+          Error.raise_located loc
+            (Printf.sprintf
+               "PERFORM paragraph reference does not converge (possible                 cycle between paragraph definitions; stuck at PERFORM of                 %s)"
+               culprit)
         else
           let progressed = ref false in
           let next =
@@ -7889,14 +7911,17 @@ let transform_procedure ctx proc_div =
       (match selection.funcs with
       | [] ->
           let resolved_bodies = resolve_fixpoint max_iters raw_bodies in
+          (* Lane 41 r10, K4: always-on H1 guard on each resolved paragraph
+             (with its name for a located refusal) before entry splicing. *)
+          List.iter
+            (fun (n, b) -> Transform_perform.assert_no_halt_erase ~para:n b)
+            resolved_bodies;
           (* Stage 3: transform the entry paragraph and substitute its
              markers using the fully-resolved body map. *)
           (* Z2: the entry paragraph is a top-level statement list. *)
           let entry_body = transform_stmts ctx entry_stmts in
           let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
-          (* Lane 41 r9, H1: default-off halt-erasure assertion (no
-             output effect; fails loudly when enabled and a fallback
-             missed the invariant). *)
+          (* Lane 41 r10, K4: always-on H1 guard on the final body. *)
           Transform_perform.assert_no_halt_erase final_body;
           final_body
       | funcs ->
@@ -8104,9 +8129,10 @@ let transform_procedure ctx proc_div =
                 TLet (spec.fname, lam, acc))
               (List.rev func_lams) entry_final
           in
-          (* Lane 41 r9, H1: default-off halt-erasure assertion (no
-             output effect; fails loudly when enabled and a fallback
-             missed the invariant). *)
+          (* Lane 41 r10, K4: always-on H1 guard. *)
+          List.iter
+            (fun (n, b) -> Transform_perform.assert_no_halt_erase ~para:n b)
+            resolved_pasted;
           Transform_perform.assert_no_halt_erase program_body;
           program_body)
 

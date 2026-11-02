@@ -643,212 +643,17 @@ let rec halt_needs_drop s =
   | TLetCont (_, _, cont_body, _) -> halt_needs_drop cont_body
   | _ -> false
 
-(** Rests safe to sequence after a halt in a [TLet] wrapper (lane 41
-    r8 merge): [VUnit] or a bare halt — the wrapper preserves the
-    historical pre-lane-41 [TLet] shape that O3 totprec erasure needs
-    (lane-34 gap cells: a dead faulting [IF] in value position is
-    erased at O1+; bare it is kept), while executing the rest is
-    unobservable next to the halt (unit/VUnit outcomes agree with the
-    historical pins). Anything else — a completing computation, a
-    rejection, a call — stays dropped so dead rest stays dead (lane
-    41 r5 Y1/N12 halt-drop values and r6 D9 f5 byte-identity). *)
-let rest_is_benign rest =
-  match strip_located_term rest with
-  | TValue VUnit -> true
-  | THalt _ -> true
-  | _ -> false
-
-(** A bare application in rest position (lane 41 r8 merge): this is a
-    loop's own recursive call threaded here by
-    [extend_body_with_recurse] (user statements never lower to a bare
-    application — loops, paragraphs and calls all wrap in [TLet]).
-    Dropping it would strand the recursion (the loop could never
-    recurse); wrapping preserves [extend]'s decision, and the halt
-    tier above still drops it past a bare halt. Only consulted at the
-    paragraph-marker splice, where [extend]-placed continuations flow
-    through — statement sequencing keeps dead user calls dropped. *)
-let is_bare_call rest =
-  match strip_located_term rest with
-  | TApp _ -> true
-  | _ -> false
-
-(** Whether a rest ends by transferring to a bare application (lane
-    41 r9): [extend_body_with_recurse]'s threaded recursion, possibly
-    under counter/accumulator binds ([let K = K+1 in (self K)]).
-    Consulted by the debug assertion, which exempts the deliberate r8
-    wrap — the recursion is dead when the right-hand side never
-    completes, so the wrap runs no user code past a halt. *)
-let rec rest_tail_is_call rest =
-  match strip_located_term rest with
-  | TApp _ -> true
-  | TLet (_, _, b) -> rest_tail_is_call b
-  | _ -> false
-
-(** Unit rests (lane 41 r9): a [TValue VUnit] rest carries no value the
-    caller can observe, so the historical [TLet] wrap shape is kept
-    byte-identical for it at every fallback site (the r8 CU-017/CU-210
-    wraps). A non-benign rest (a completing computation, a rejection,
-    or a call) delivers an observable program value past a halt and
-    must go through the join/drop/refuse invariant; a bare-halt rest
-    keeps the wrap only under payload agreement — see
-    [halt_rest_keeps_wrap]. *)
-let rest_is_unit rest =
-  match strip_located_term rest with TValue VUnit -> true | _ -> false
-
-(** Structural equality of CPS values (locations already stripped). *)
-let value_eq_noloc v1 v2 =
-  match (v1, v2) with
-  | VInt a, VInt b -> a = b
-  | VInteger a, VInteger b -> Z.equal a b
-  | VString a, VString b -> String.equal a b
-  | VByteString a, VByteString b -> Bytes.equal a b
-  | VBool a, VBool b -> a = b
-  | VUnit, VUnit -> true
-  | VBuiltin a, VBuiltin b -> String.equal a b
-  | _ -> false
-
-(** Structural equality of CPS terms modulo source locations.
-    Conservative: binder names must match exactly (alpha-differing
-    payloads disagree, landing on the safe drop/refuse side). *)
-let rec term_eq_noloc t1 t2 =
-  match (strip_located_term t1, strip_located_term t2) with
-  | TValue v1, TValue v2 -> value_eq_noloc v1 v2
-  | TVar a, TVar b -> String.equal a b
-  | TLet (x1, e1, b1), TLet (x2, e2, b2) ->
-      String.equal x1 x2 && term_eq_noloc e1 e2 && term_eq_noloc b1 b2
-  | TLetCont (k1, ps1, c1, a1), TLetCont (k2, ps2, c2, a2) ->
-      String.equal k1 k2
-      && List.equal String.equal ps1 ps2
-      && term_eq_noloc c1 c2 && term_eq_noloc a1 a2
-  | TApp (f1, as1), TApp (f2, as2) ->
-      term_eq_noloc f1 f2 && List.equal term_eq_noloc as1 as2
-  | TContApp (k1, as1), TContApp (k2, as2) ->
-      String.equal k1 k2 && List.equal term_eq_noloc as1 as2
-  | TPrimApp (op1, as1, k1), TPrimApp (op2, as2, k2) ->
-      op1 = op2 && String.equal k1 k2
-      && List.equal term_eq_noloc as1 as2
-  | TIf (c1, th1, el1), TIf (c2, th2, el2) ->
-      term_eq_noloc c1 c2 && term_eq_noloc th1 th2
-      && term_eq_noloc el1 el2
-  | TSelect (e1, f1), TSelect (e2, f2) ->
-      String.equal f1 f2 && term_eq_noloc e1 e2
-  | THalt t1, THalt t2 -> term_eq_noloc t1 t2
-  | TError s1, TError s2 -> String.equal s1 s2
-  | TLocated _, _ | _, TLocated _ -> false (* stripped above *)
-  | _ -> false
-
-(** Whether every [THalt] payload in [s] agrees with [payload] (lane
-    41 r9): structural equality modulo locations. Traverses the same
-    positions [may_halt] does (loop fixpoint spines and kernel bodies
-    included; plain closure bodies skipped — a halt there runs when
-    the closure is applied, not when [s] is sequenced, so the wrap
-    does not erase it). A paragraph-call marker disagrees (unknown
-    body — resolution rechecks); a rejection matches anything (it
-    propagates past any rest, so wrapping or dropping agrees). *)
-let rec halt_payloads_agree_in in_kernel s payload =
-  match strip_located_term s with
-  | THalt t -> term_eq_noloc t payload
-  | TError _ -> true
-  | TValue _ -> true
-  | TVar v -> perform_marker_name v = None
-  | TLet (_, e, b) ->
-      halt_payloads_agree_in in_kernel e payload
-      && halt_payloads_agree_in in_kernel b payload
-  | TLetCont (_, _, c, a) ->
-      halt_payloads_agree_in in_kernel c payload
-      && halt_payloads_agree_in in_kernel a payload
-  | TIf (c, th, el) ->
-      halt_payloads_agree_in in_kernel c payload
-      && halt_payloads_agree_in in_kernel th payload
-      && halt_payloads_agree_in in_kernel el payload
-  | TSelect (e, _) -> halt_payloads_agree_in in_kernel e payload
-  | TApp (TValue (VBuiltin "fix"), [ selflam ]) ->
-      halt_payloads_agree_in true selflam payload
-  | TApp (TValue (VBuiltin "lambda"), [ TVar _; inner ]) ->
-      (not in_kernel) || halt_payloads_agree_in true inner payload
-  | TApp _ | TContApp _ | TPrimApp _ -> true
-  | TLocated _ -> false (* stripped above; disagree if ever seen *)
-
-(** Whether a rest keeps the historical [TLet] wrap after [s] (lane
-    41 r9): a unit rest always does (nothing observable follows), and
-    a bare-halt rest does exactly when every halt payload in [s]
-    agrees with its own — the wrap erases [s]'s halts and runs the
-    rest halt instead, so values agree exactly then (the unit-payload
-    gap cells, whose O3 totprec erasure needs the wrap). When a
-    payload differs the right-hand side dominates
-    ([l2_r9_thru_loop_halt]: [GOBACK N] vs [GOBACK 99]) and the rest
-    stays dropped; when [s] still completes on some path the caller
-    refuses instead. Subsumes [rest_is_benign] at the fallback
-    sites. *)
-let halt_rest_keeps_wrap s rest =
-  match strip_located_term rest with
-  | TValue VUnit -> true
-  | THalt t ->
-      halt_payloads_agree_in false s (strip_located_term t)
-  | _ -> false
-
-(** Debug assertion for the H1 invariant (lane 41 r9): fail loudly if
-    a [THalt]-delivering right-hand side is sequenced with live code
-    in a [TLet] — codegen erases [THalt] in value position, so the
-    body would run past the halt. A right-hand side delivers a halt
-    as its value when [halt_needs_drop] holds (a bare [THalt] or a
-    tail loop application whose every exit halts) or when every path
-    through it halts ([branch_halts] with a reachable halt, e.g. a
-    SEARCH unrolled into an all-halting [TIf] chain); a pure-error
-    right-hand side ([TError], which propagates) never counts. Benign
-    rests keep the historical r8 wrap shape and are exempt here,
-    matching the fallback sites, exactly when [halt_rest_keeps_wrap]
-    holds: a unit rest, or a halt rest whose payload agrees with every
-    halt payload in the right-hand side (the historical O3 totprec
-    erasure needs the wrap, and values agree). A rest ending in a
-    bare-application transfer ([extend_body_with_recurse]'s threaded
-    recursion, possibly under counter binds — user statements never
-    lower to one) is likewise exempt: the wrap is the deliberate r8
-    shape there, and the recursion is dead when the right-hand side
-    never completes. Anything else wrapped there — a non-benign rest,
-    or a halt rest with a disagreeing payload — would run past the
-    halt: that is the missed erasure this catches. Default-off,
-    enabled with [CABOL_DEBUG_ASSERT_NO_HALT_ERASE=1]: the battery
-    and the corpus survey run with it on, so any fallback the
-    invariant misses fails the compile instead of silently erasing. *)
-let assert_no_halt_erase term =
-  let rec walk t =
-    match t with
-    | TLocated (_, t) -> walk t
-    | TLet (x, e, b) ->
-        if
-          (halt_needs_drop e || (branch_halts e && may_halt e))
-          && not (halt_rest_keeps_wrap e b)
-          && not (rest_tail_is_call b)
-        then
-          Error.raise
-            (Internal_invariant
-               (Printf.sprintf
-                  "halt-erasing TLet (binder %s): the right-hand side \
-                   may deliver a halt as its value while the body \
-                   still runs; the rest must be threaded, dropped, or \
-                   refused, never wrapped" x));
-        walk e;
-        walk b
-    | TLetCont (_, _, c, a) ->
-        walk c;
-        walk a
-    | TApp (f, args) ->
-        walk f;
-        List.iter walk args
-    | TContApp (_, args) -> List.iter walk args
-    | TPrimApp (_, args, _) -> List.iter walk args
-    | TIf (c, th, el) ->
-        walk c;
-        walk th;
-        walk el
-    | TSelect (e, _) -> walk e
-    | THalt t -> walk t
-    | TValue _ | TVar _ | TError _ -> ()
-  in
-  match Sys.getenv_opt "CABOL_DEBUG_ASSERT_NO_HALT_ERASE" with
-  | Some "1" -> walk term
-  | _ -> ()
+(** Lane 41 r10, K1/K2 (REVIEW-R3 B7/B8): no TLet wrapper is ever kept
+    after a term that may halt — codegen lowers [THalt t] to just [t], so
+    any [TLet (x, e, b)] with [may_halt e] erases the halt, whatever [b]
+    is (a unit [b] replaces the payload; a call [b] continues the loop).
+    After such a term a rest is threaded through every completion point,
+    dropped when the term halts on every path, or the PERFORM is refused.
+    Never wrapped. The r9 payload-agreement rule ([halt_rest_keeps_wrap],
+    structural [TVar] comparison across the paragraph scope plus
+    [TError]-matches-anything) and the unit/bare-call wrap exemptions are
+    deleted: the pasted body rebinds [N] by [TLet] shadowing, so
+    structural equality is not value agreement. *)
 
 (** Outermost kernel lambda parameters of a fix spine
     [(fix (lambda self. (lambda p. ...)))] in source order, self
@@ -1169,6 +974,59 @@ let thread_rest_join s rest =
   | Some t -> Some (TLetCont (k, [], rest, t))
   | None -> None
 
+(** Always-on H1 guard (lane 41 r10, K4; REVIEW-R3 N11): no [TLet]
+    may sequence a rest after a term that may halt — codegen lowers
+    [THalt t] to just [t] (codegen_textual.ml), so any [TLet (x, e, b)]
+    with [may_halt e] erases the halt, whatever [b] is. There are no
+    exemptions. A loop binding [TLet (lv, fix, app)] where [fix] is the
+    fix spine ([loop_self_of]) and [app] invokes it ([tail_applies_var])
+    is not sequencing: [fix] is a closure value whose kernel halts run
+    only when [app] runs, so it is skipped here (precision, not an
+    exemption — the r9 unit/bare-call/payload-agreement exemptions are
+    deleted). Kernel closure bodies ([fix]/[lambda] builtins) run when
+    invoked, so they are walked in tail position; all other operands
+    are walked out of tail. Any violation raises the located H1 refusal
+    (with the paragraph name when known), never silently erases. *)
+let assert_no_halt_erase ?para term =
+  let rec walk tail t =
+    match t with
+    | TLocated (_, inner) -> walk tail inner
+    | TLet (x, e, b) ->
+        let is_loop_binding =
+          match loop_self_of e with
+          | Some _ -> tail_applies_var x b
+          | None -> false
+        in
+        if may_halt e && not is_loop_binding then
+          refuse_halt_erase ?para ~site:"final-guard" []
+        else begin
+          walk false e;
+          walk tail b
+        end
+    | TLetCont (_, _, c, a) ->
+        walk true c;
+        walk tail a
+    | TApp (TValue (VBuiltin "fix"), [ selflam ]) ->
+        walk true selflam
+    | TApp (TValue (VBuiltin "lambda"), [ TVar _; inner ]) ->
+        walk true inner
+    | TApp (f, args) ->
+        walk false f;
+        List.iter (walk false) args
+    | TContApp (_, args) -> List.iter (walk false) args
+    | TPrimApp (_, args, _) -> List.iter (walk false) args
+    | TIf (c, th, el) ->
+        walk false c;
+        walk tail th;
+        walk tail el
+    | TSelect (e, _) -> walk false e
+    | THalt inner ->
+        if not tail then refuse_halt_erase ?para ~site:"final-guard" []
+        else walk false inner
+    | TValue _ | TVar _ | TError _ -> ()
+  in
+  walk true term
+
 (** Give a loop body ending in a bare paragraph call a completion
     point: [TLet (ignore, marker, VUnit)]. Without it the body has no
     terminal [VUnit], so [extend_body_with_recurse] falls back to
@@ -1235,34 +1093,17 @@ let extend_body_with_recurse body_term recursive_call =
       match thread_rest_join body_term recursive_call with
       | Some t -> t
       | None when branch_halts body_term ->
-          (* Lane 41 r9: the body never completes, so the recursion is
-             dead. Dropping it keeps the kernel self-less (the R7 shape,
-             and session-1 r9); wrapping it keeps the kernel self-ful
-             (the r8 shape). Wrapping is required where the historical
-             output depends on it ([c67-r10-gap-write]: the wrap feeds
-             the pinned O1+ erasure), but wrapping a dead recursion
-             applied to unit arguments cannot terminate: its arguments
-             are constant and the body never completes to change any
-             other state, so erasing the halt loops forever
-             ([e08b]: R8 wraps and exhausts the pluc arena, R7 drops to
-             5/6). Drop exactly in that no-progress case; otherwise
-             keep the historical r8 wrap. *)
-          let rec_args =
-            match strip_located_term recursive_call with
-            | TApp (_, args) ->
-                List.map strip_located_term args
-            | _ -> [ recursive_call ]
-          in
-          if
-            List.for_all
-              (function TValue VUnit -> true | _ -> false)
-              rec_args
-          then (
-            trace_drop "extend-drop-no-progress";
-            body_term)
-          else (
-            trace_drop "extend-wrap-dead-rec";
-            TLet (fresh_var "body_result", body_term, recursive_call))
+          (* Lane 41 r10, K1 (REVIEW-R3 B7): an all-halting loop body is
+             never sequenced with its recursion — the recursion is dead
+             on every path, and TLet-wrapping it erases the halt
+             (codegen lowers THalt to its payload, so the body returns
+             a value and the recursive call runs). Drop it unconditionally
+             and keep the self-less loop application in tail position;
+             any caller rest is threaded into the loop exits via
+             ~force_gate at the splice sites, never TLet-sequenced after
+             the application. *)
+          trace_drop "extend-drop-dead-rec";
+          body_term
       | None ->
           (match Sys.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
            | Some "1" ->
@@ -1396,30 +1237,12 @@ let substitute_paragraph_markers bodies term =
                      body delivers a bare halt as a value — a
                      GOBACK/ACCEPT-ending paragraph (tail), or a loop
                      application whose every exit halts. The rest must
-                     not run, and the TLet fallback below would still
-                     run it (codegen erases [THalt] in value position),
-                     so drop [rest']. *)
-                  rewrap (marker_locs e) body'
-              | None when is_ignore_binding x && reaches_thalt body'
-                    && not (rest_is_benign rest')
-                    && not (is_bare_call rest') ->
-                  (* Lane 41 r8: the body halts on every path while the
-                     caller rest is a completing computation, a
-                     rejection, or a call — running it past the halt
-                     would change values (Y1/N12 halt-drop, D9 f5
-                     byte-identity), so it stays dropped.
-                     [VUnit]/bare halts fall through to the historical
-                     wrapper, whose shape O3 totprec erasure needs
-                     (lane-34 gap cells), as do bare applications
-                     ([extend_body_with_recurse]'s threaded recursion —
-                     dropping it would strand the loop). A non-ignore
-                     binder carries [extend]'s own continuation, not
-                     caller rest, so it always falls through and the
-                     recursion is preserved. *)
+                     not run, and any TLet fallback would still run it
+                     (codegen erases [THalt] in value position), so drop
+                     [rest']. *)
                   rewrap (marker_locs e) body'
               | None
-                when contains_marker body' || not (may_halt body')
-                     || rest_is_unit rest' || is_bare_call rest' ->
+                when contains_marker body' || not (may_halt body') ->
                   (* DEF-B-01: the paragraph body ends in a term with no
                      terminal VUnit — a PERFORM VARYING/UNTIL loop
                      application (whose terminal is the TApp invocation,
@@ -1441,31 +1264,19 @@ let substitute_paragraph_markers bodies term =
                      UPLC is identical. *)
                   TLet (x, rewrap (marker_locs e) body', rest')
               | None -> (
-                  (* Lane 41 r9, H1: [body'] may halt while [rest']
-                     continues with an observable rest. The r8 drops
-                     above already removed the provably dead rests;
-                     join-thread the rest through every completion point
-                     the forced splice can find (option (a)); drop a
-                     rest that is dead on every path (a halt rest after
-                     an all-halting body, e15b); anything else refuses
-                     loudly (option (b)) instead of erasing the halt.
-                     Unit rests keep the historical wrap above
-                     (byte-identical r8 shape). *)
+                  (* Lane 41 r10, K1/K2 (REVIEW-R3 B7/B8): [body'] may
+                     halt (no markers) while [rest'] continues. Join-thread
+                     the rest through every completion point the forced
+                     splice can find (option (a)); drop a rest that is
+                     dead on every path (the body halts on every path, so
+                     the recursion/caller rest never runs); anything else
+                     refuses loudly (option (b)) instead of erasing the
+                     halt. Never wrapped: any TLet with may_halt erases
+                     (codegen lowers THalt to its payload). *)
                   match thread_rest_join body' rest' with
                   | Some t ->
                       changed := true;
                       rewrap (marker_locs e) t
-                  | None when halt_rest_keeps_wrap body' rest' ->
-                      (* Lane 41 r9: the rest keeps the historical TLet
-                         wrap (byte-identical r8 shape, which O3 totprec
-                         erasure needs for dead faulting IFs in value
-                         position) exactly when no observable value
-                         changes: a unit rest, or a bare-halt rest whose
-                         payload agrees with every halt payload in the
-                         body. On disagreement the body dominates and the
-                         rest stays dropped below. *)
-                      changed := true;
-                      TLet (x, rewrap (marker_locs e) body', rest')
                   | None when branch_halts body' ->
                       changed := true;
                       rewrap (marker_locs e) body'
@@ -1511,29 +1322,20 @@ let substitute_paragraph_markers bodies term =
              changed := true;
              e'
          | None -> (
-             (* Lane 41 r9, H1: same invariant as the marker arm. The
-                r8 drop above already removed provably dead rests;
-                join-thread the rest through every completion point the
-                forced splice can find, else drop a provably dead rest,
-                else refuse loudly instead of erasing the halt. This arm
-                only sees [extend_body_with_recurse]'s own continuation
-                or a threaded rest, never unrelated caller code. *)
+             (* Lane 41 r10, K1/K2: same invariant as the marker arm.
+                Never wrapped after a term that may halt; bare-call
+                continuations that are dead on every path are dropped
+                (x02c), otherwise threaded. *)
              if Utils.has_terminal_unit e' then (
                changed := true;
                Utils.replace_terminal_unit e' rest')
-             else if contains_marker e' || not (may_halt e')
-                     || rest_is_unit rest' || is_bare_call rest' then
+             else if contains_marker e' || not (may_halt e') then
                TLet (x, e', rest')
              else
                match thread_rest_join e' rest' with
                | Some t ->
                    changed := true;
                    t
-               | None when halt_rest_keeps_wrap e' rest' ->
-                   (* Lane 41 r9: historical wrap exactly when no
-                      observable value changes (payload agreement). *)
-                   changed := true;
-                   TLet (x, e', rest')
                | None when branch_halts e' ->
                    changed := true;
                    e'
@@ -1557,27 +1359,17 @@ let substitute_paragraph_markers bodies term =
           | Some t ->
               changed := true;
               t
-          | None
-            when contains_marker e' || not (may_halt e')
-                 || rest_is_unit body' || is_bare_call body' ->
+          | None when contains_marker e' || not (may_halt e') ->
               TLet (x, e', body')
           | None -> (
-              (* Lane 41 r9, H1 (review B6): [e'] may halt while
-                 [body'] continues with an observable rest. Join-thread
-                 the rest through every completion point the forced
-                 splice can find (option (a)); a rest after a term that
-                 never completes is dead, so drop it; anything else
-                 refuses loudly (option (b)) instead of erasing the
-                 halt. Unit rests keep the historical wrap above. *)
+              (* Lane 41 r10, K1/K2 (REVIEW-R3 B7/B8): [e'] may halt
+                 (no markers) while [body'] continues. Join-thread,
+                 drop when [e'] halts on every path, else refuse.
+                 Never wrapped. *)
               match thread_rest_join e' body' with
               | Some t ->
                   changed := true;
                   t
-              | None when halt_rest_keeps_wrap e' body' ->
-                  (* Lane 41 r9: historical wrap exactly when no
-                     observable value changes (payload agreement). *)
-                  changed := true;
-                  TLet (x, e', body')
               | None when branch_halts e' ->
                   changed := true;
                   e'
