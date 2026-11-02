@@ -1137,6 +1137,93 @@ PA.
          IF VV = 5 ACCEPT END-IF
        END-PERFORM.
 |}
+(* Lane 41 r10 (REVIEW-R3 B7/B8): reject datums for accept/reject rows. *)
+
+let b_r10_x01e =
+  prog ~id:"CBL41B-R10-X01E" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       REJECT.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF INPUT-N = 1 ACCEPT ELSE REJECT END-IF
+       END-PERFORM.
+|}
+
+let b_r10_x01j =
+  prog ~id:"CBL41B-R10-X01J" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF INPUT-N = 1 ACCEPT ELSE REJECT END-IF
+       END-PERFORM.
+       REJECT.
+|}
+
+let b_r10_x07k =
+  prog ~id:"CBL41B-R10-X07K" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE 10 TO N.
+       PERFORM PA.
+       GOBACK RETURNING N.
+PA.
+       ADD 1 TO N.
+       IF INPUT-N = 1 GOBACK RETURNING N ELSE REJECT END-IF.
+|}
+
 let suite =
   "cbl41b-branch-continuations"
   >::: [
@@ -1332,6 +1419,13 @@ let suite =
                 ~base3:(`EvalErr "Evaluation error")
                 ~baseR4:(`EvalErr "Evaluation error");
 
+         (* Lane 41 r10 B7/B8 rejects. *)
+         "b_r10_x01e_d_in2"
+         >:: check_reject "b_r10_x01e_d_in2" ~source:b_r10_x01e ~datum:d_in2 ~base3:`Compiled ~baseR4:`Compiled;
+         "b_r10_x01j_d_in2"
+         >:: check_reject "b_r10_x01j_d_in2" ~source:b_r10_x01j ~datum:d_in2 ~base3:`Compiled ~baseR4:`Compiled;
+         "b_r10_x07k_d_in2"
+         >:: check_reject "b_r10_x07k_d_in2" ~source:b_r10_x07k ~datum:d_in2 ~base3:`Compiled ~baseR4:`Compiled;
        ]
 
 let () = run_test_tt_main suite

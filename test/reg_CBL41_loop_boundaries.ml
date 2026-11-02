@@ -2562,6 +2562,769 @@ PA.
            GOBACK RETURNING N
        END-SEARCH.
 |}
+(* Lane 41 r10 (REVIEW-R3 B7/B8/B9): all-halting loop bodies drop dead recursion; payload-agreement wraps deleted. *)
+let int33 = "(program 1.1.0 (con integer 33))"
+
+let l2_r10_x01 =
+  prog ~id:"CBL41-R10-X01" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF INPUT-N = 1 GOBACK RETURNING 5 ELSE GOBACK RETURNING 6 END-IF
+       END-PERFORM.
+       GOBACK RETURNING 50.
+|}
+
+let l2_r10_x01b =
+  prog ~id:"CBL41-R10-X01B" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF INPUT-N = 1 GOBACK RETURNING 5 ELSE GOBACK RETURNING 6 END-IF
+       END-PERFORM.
+       GOBACK RETURNING 99.
+|}
+
+let l2_r10_x01c =
+  prog ~id:"CBL41-R10-X01C" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         ADD 1 TO N
+         IF N = INPUT-N GOBACK RETURNING N ELSE GOBACK RETURNING 77 END-IF
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+let l2_r10_x01d =
+  prog ~id:"CBL41-R10-X01D" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM UNTIL I > 3
+         ADD 1 TO I
+         IF INPUT-N = 1 GOBACK RETURNING 5 ELSE GOBACK RETURNING 6 END-IF
+       END-PERFORM.
+       GOBACK RETURNING 50.
+|}
+
+let l2_r10_x01e =
+  prog ~id:"CBL41-R10-X01E" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       REJECT.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF INPUT-N = 1 ACCEPT ELSE REJECT END-IF
+       END-PERFORM.
+|}
+
+let l2_r10_x01f =
+  prog ~id:"CBL41-R10-X01F" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE 10 TO N.
+       PERFORM PA.
+       ADD 100 TO N.
+       GOBACK RETURNING N.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         ADD 1 TO N
+         IF INPUT-N = 1 GOBACK RETURNING N ELSE GOBACK RETURNING 6 END-IF
+       END-PERFORM.
+|}
+
+let l2_r10_x01g =
+  prog ~id:"CBL41-R10-X01G" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2
+           IF INPUT-N = 1 GOBACK RETURNING 11 ELSE GOBACK RETURNING 22 END-IF
+         END-PERFORM
+       END-PERFORM.
+       GOBACK RETURNING 50.
+|}
+
+let l2_r10_x01h =
+  prog ~id:"CBL41-R10-X01H" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF INPUT-N = 1 GOBACK RETURNING 5 ELSE GOBACK RETURNING 6 END-IF
+       END-PERFORM.
+       GOBACK RETURNING 50.
+|}
+
+let l2_r10_x01i =
+  prog ~id:"CBL41-R10-X01I" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         ADD 1 TO N
+         IF INPUT-N = 1 GOBACK RETURNING N ELSE GOBACK RETURNING 6 END-IF
+       END-PERFORM.
+       GOBACK RETURNING 99.
+|}
+
+let l2_r10_x01j =
+  prog ~id:"CBL41-R10-X01J" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF INPUT-N = 1 ACCEPT ELSE REJECT END-IF
+       END-PERFORM.
+       REJECT.
+|}
+
+let l2_r10_x05b_goback =
+  prog ~id:"CBL41-R10-X05B_GOBACK" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF INPUT-N = 1 GOBACK RETURNING 7 ELSE GOBACK RETURNING 7 END-IF
+       END-PERFORM.
+       GOBACK RETURNING 50.
+|}
+
+let l2_r10_x05b_accept =
+  prog ~id:"CBL41-R10-X05B_ACCEPT" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF INPUT-N = 1 ACCEPT ELSE ACCEPT END-IF
+       END-PERFORM.
+       GOBACK RETURNING 50.
+|}
+
+let l2_r10_x07f =
+  prog ~id:"CBL41-R10-X07F" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE 10 TO N.
+       PERFORM PA.
+       GOBACK RETURNING N.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         ADD 1 TO N
+         IF I = INPUT-N GOBACK RETURNING N ELSE GOBACK RETURNING N END-IF
+       END-PERFORM.
+|}
+
+let l2_r10_r07 =
+  prog ~id:"CBL41-R10-R07" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA THRU PB.
+       GOBACK RETURNING 99.
+PA.
+       ADD 1 TO N.
+PB.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF INPUT-N = 1 GOBACK RETURNING N ELSE GOBACK RETURNING 6 END-IF
+       END-PERFORM.
+       GOBACK RETURNING 50.
+|}
+
+let l2_r10_x02c =
+  prog ~id:"CBL41-R10-X02C" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM PA.
+       GOBACK RETURNING 99.
+PA.
+       PERFORM UNTIL I > 3
+         ADD 1 TO I
+         PERFORM PB
+       END-PERFORM.
+       GOBACK RETURNING 50.
+PB.
+       IF INPUT-N = 1 GOBACK RETURNING 22 ELSE GOBACK RETURNING 33 END-IF.
+|}
+
+let l2_r10_x07 =
+  prog ~id:"CBL41-R10-X07" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE 10 TO N.
+       PERFORM PA.
+       GOBACK RETURNING N.
+PA.
+       ADD 1 TO N.
+       IF INPUT-N = 1 GOBACK RETURNING N ELSE GOBACK RETURNING N END-IF.
+|}
+
+let l2_r10_x07c =
+  prog ~id:"CBL41-R10-X07C" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE 10 TO N.
+       PERFORM PA.
+       GOBACK RETURNING N.
+PA.
+       ADD 1 TO N.
+       IF INPUT-N = 1 GOBACK RETURNING N END-IF.
+       GOBACK RETURNING N.
+|}
+
+let l2_r10_x07h =
+  prog ~id:"CBL41-R10-X07H" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE 10 TO N.
+       PERFORM PA.
+       GOBACK RETURNING N.
+PA.
+       MOVE 11 TO N.
+       IF INPUT-N = 1 GOBACK RETURNING N ELSE GOBACK RETURNING N END-IF.
+|}
+
+let l2_r10_x07k =
+  prog ~id:"CBL41-R10-X07K" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE 10 TO N.
+       PERFORM PA.
+       GOBACK RETURNING N.
+PA.
+       ADD 1 TO N.
+       IF INPUT-N = 1 GOBACK RETURNING N ELSE REJECT END-IF.
+|}
+
+let l2_r10_x07n =
+  prog ~id:"CBL41-R10-X07N" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE 10 TO N.
+       PERFORM PA.
+       GOBACK RETURNING N.
+PA.
+       ADD 1 TO N.
+       IF INPUT-N = 1
+         GOBACK RETURNING N
+       ELSE
+         ADD 1 TO N
+         GOBACK RETURNING N
+       END-IF.
+|}
+
+let l2_r10_x07e =
+  prog ~id:"CBL41-R10-X07E" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE 10 TO N.
+       PERFORM PA THRU PB.
+       GOBACK RETURNING N.
+PA.
+       ADD 1 TO N.
+PB.
+       IF INPUT-N = 1 GOBACK RETURNING N ELSE GOBACK RETURNING N END-IF.
+|}
+
+let l2_r10_x07i4 =
+  prog ~id:"CBL41-R10-X07I4" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE 10 TO N.
+       PERFORM PX.
+       GOBACK RETURNING N.
+PX.
+       PERFORM PA.
+       GOBACK RETURNING N.
+PA.
+       IF INPUT-N = 1 GOBACK RETURNING N END-IF.
+       ADD 1 TO N.
+|}
+
+let l2_r10_x07i =
+  prog ~id:"CBL41-R10-X07I" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE 10 TO N.
+       PERFORM PX.
+       GOBACK RETURNING N.
+PX.
+       PERFORM PA.
+       GOBACK RETURNING N.
+PA.
+       ADD 1 TO N.
+       IF INPUT-N = 1 GOBACK RETURNING N ELSE GOBACK RETURNING N END-IF.
+|}
+
+let l2_r10_x07i6 =
+  prog ~id:"CBL41-R10-X07I6" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE 10 TO N.
+       PERFORM PX.
+       GOBACK RETURNING N.
+PX.
+       PERFORM PA.
+       GOBACK RETURNING N.
+PA.
+       IF INPUT-N = 1 GOBACK RETURNING N ELSE GOBACK RETURNING N END-IF.
+|}
+
+let l2_r10_x07i7 =
+  prog ~id:"CBL41-R10-X07I7" {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       MOVE 10 TO N.
+       PERFORM PX.
+       GOBACK RETURNING 99.
+PX.
+       PERFORM PA.
+       GOBACK RETURNING N.
+PA.
+       ADD 1 TO N.
+       IF INPUT-N = 1 GOBACK RETURNING N ELSE GOBACK RETURNING N END-IF.
+|}
+
 let suite =
   "cbl41-loop-boundaries"
   >::: [
@@ -3072,6 +3835,101 @@ let suite =
                 ~source:l2_r9_halt_join_if_arm_caller ~datum:d0 ~head:int99
                 ~base3:(`Value int99) ~baseL40:(`Value int99);
 
+         (* Lane 41 r10 B7/B8/B9 (REVIEW-R3): all-halting bodies, payload agreement, three-para converge. *)
+         "l2_r10_x01_d_in1"
+         >:: check_value "l2_r10_x01_d_in1" ~source:l2_r10_x01 ~datum:d_in1 ~head:int5 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01_d_in2"
+         >:: check_value "l2_r10_x01_d_in2" ~source:l2_r10_x01 ~datum:d_in2 ~head:int6 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01b_d_in1"
+         >:: check_value "l2_r10_x01b_d_in1" ~source:l2_r10_x01b ~datum:d_in1 ~head:int5 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01b_d_in2"
+         >:: check_value "l2_r10_x01b_d_in2" ~source:l2_r10_x01b ~datum:d_in2 ~head:int6 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01c_d_in1"
+         >:: check_value "l2_r10_x01c_d_in1" ~source:l2_r10_x01c ~datum:d_in1 ~head:int1 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01c_d_in2"
+         >:: check_value "l2_r10_x01c_d_in2" ~source:l2_r10_x01c ~datum:d_in2 ~head:int77 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01d_d_in1"
+         >:: check_value "l2_r10_x01d_d_in1" ~source:l2_r10_x01d ~datum:d_in1 ~head:int5 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01d_d_in2"
+         >:: check_value "l2_r10_x01d_d_in2" ~source:l2_r10_x01d ~datum:d_in2 ~head:int6 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01e_d_in1"
+         >:: check_value "l2_r10_x01e_d_in1" ~source:l2_r10_x01e ~datum:d_in1 ~head:unitv ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01f_d_in1"
+         >:: check_value "l2_r10_x01f_d_in1" ~source:l2_r10_x01f ~datum:d_in1 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01f_d_in2"
+         >:: check_value "l2_r10_x01f_d_in2" ~source:l2_r10_x01f ~datum:d_in2 ~head:int6 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01g_d_in1"
+         >:: check_value "l2_r10_x01g_d_in1" ~source:l2_r10_x01g ~datum:d_in1 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01g_d_in2"
+         >:: check_value "l2_r10_x01g_d_in2" ~source:l2_r10_x01g ~datum:d_in2 ~head:int22 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01h_d_in1"
+         >:: check_value "l2_r10_x01h_d_in1" ~source:l2_r10_x01h ~datum:d_in1 ~head:int5 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01h_d_in2"
+         >:: check_value "l2_r10_x01h_d_in2" ~source:l2_r10_x01h ~datum:d_in2 ~head:int6 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01i_d_in1"
+         >:: check_value "l2_r10_x01i_d_in1" ~source:l2_r10_x01i ~datum:d_in1 ~head:int1 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01i_d_in2"
+         >:: check_value "l2_r10_x01i_d_in2" ~source:l2_r10_x01i ~datum:d_in2 ~head:int6 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x01j_d_in1"
+         >:: check_value "l2_r10_x01j_d_in1" ~source:l2_r10_x01j ~datum:d_in1 ~head:unitv ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x05b_goback_d_in1"
+         >:: check_value "l2_r10_x05b_goback_d_in1" ~source:l2_r10_x05b_goback ~datum:d_in1 ~head:int7 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x05b_goback_d_in2"
+         >:: check_value "l2_r10_x05b_goback_d_in2" ~source:l2_r10_x05b_goback ~datum:d_in2 ~head:int7 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x05b_accept_d_in1"
+         >:: check_value "l2_r10_x05b_accept_d_in1" ~source:l2_r10_x05b_accept ~datum:d_in1 ~head:unitv ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x05b_accept_d_in2"
+         >:: check_value "l2_r10_x05b_accept_d_in2" ~source:l2_r10_x05b_accept ~datum:d_in2 ~head:unitv ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07f_d_in1"
+         >:: check_value "l2_r10_x07f_d_in1" ~source:l2_r10_x07f ~datum:d_in1 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07f_d_in2"
+         >:: check_value "l2_r10_x07f_d_in2" ~source:l2_r10_x07f ~datum:d_in2 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_r07_d_in1"
+         >:: check_value "l2_r10_r07_d_in1" ~source:l2_r10_r07 ~datum:d_in1 ~head:int1 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_r07_d_in2"
+         >:: check_value "l2_r10_r07_d_in2" ~source:l2_r10_r07 ~datum:d_in2 ~head:int6 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x02c_d_in1"
+         >:: check_value "l2_r10_x02c_d_in1" ~source:l2_r10_x02c ~datum:d_in1 ~head:int22 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x02c_d_in2"
+         >:: check_value "l2_r10_x02c_d_in2" ~source:l2_r10_x02c ~datum:d_in2 ~head:int33 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07_d_in1"
+         >:: check_value "l2_r10_x07_d_in1" ~source:l2_r10_x07 ~datum:d_in1 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07_d_in2"
+         >:: check_value "l2_r10_x07_d_in2" ~source:l2_r10_x07 ~datum:d_in2 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07c_d_in1"
+         >:: check_value "l2_r10_x07c_d_in1" ~source:l2_r10_x07c ~datum:d_in1 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07c_d_in2"
+         >:: check_value "l2_r10_x07c_d_in2" ~source:l2_r10_x07c ~datum:d_in2 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07h_d_in1"
+         >:: check_value "l2_r10_x07h_d_in1" ~source:l2_r10_x07h ~datum:d_in1 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07h_d_in2"
+         >:: check_value "l2_r10_x07h_d_in2" ~source:l2_r10_x07h ~datum:d_in2 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07k_d_in1"
+         >:: check_value "l2_r10_x07k_d_in1" ~source:l2_r10_x07k ~datum:d_in1 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07n_d_in1"
+         >:: check_value "l2_r10_x07n_d_in1" ~source:l2_r10_x07n ~datum:d_in1 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07n_d_in2"
+         >:: check_value "l2_r10_x07n_d_in2" ~source:l2_r10_x07n ~datum:d_in2 ~head:int12 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07e_d_in1"
+         >:: check_value "l2_r10_x07e_d_in1" ~source:l2_r10_x07e ~datum:d_in1 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07e_d_in2"
+         >:: check_value "l2_r10_x07e_d_in2" ~source:l2_r10_x07e ~datum:d_in2 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07i4_d_in1"
+         >:: check_value "l2_r10_x07i4_d_in1" ~source:l2_r10_x07i4 ~datum:d_in1 ~head:int10 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07i4_d_in2"
+         >:: check_value "l2_r10_x07i4_d_in2" ~source:l2_r10_x07i4 ~datum:d_in2 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07i_d_in1"
+         >:: check_value "l2_r10_x07i_d_in1" ~source:l2_r10_x07i ~datum:d_in1 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07i_d_in2"
+         >:: check_value "l2_r10_x07i_d_in2" ~source:l2_r10_x07i ~datum:d_in2 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07i6_d_in1"
+         >:: check_value "l2_r10_x07i6_d_in1" ~source:l2_r10_x07i6 ~datum:d_in1 ~head:int10 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07i6_d_in2"
+         >:: check_value "l2_r10_x07i6_d_in2" ~source:l2_r10_x07i6 ~datum:d_in2 ~head:int10 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07i7_d_in1"
+         >:: check_value "l2_r10_x07i7_d_in1" ~source:l2_r10_x07i7 ~datum:d_in1 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
+         "l2_r10_x07i7_d_in2"
+         >:: check_value "l2_r10_x07i7_d_in2" ~source:l2_r10_x07i7 ~datum:d_in2 ~head:int11 ~base3:`Compiled ~baseL40:`Compiled;
        ]
 
 let () = run_test_tt_main suite
