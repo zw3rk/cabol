@@ -18,7 +18,9 @@
     loop, nested loops with a shared tail, fat multi-exit tail), and
     one mechanism cell asserting the sweep fires (a shared group) on
     the giant-tail probe ([c42_big_tail]: the R2 floor leaves the fat
-    tail alone, so the mechanism probe carries a ~3600-node tail). *)
+    tail alone, so the mechanism probe carries a ~3600-node tail), and
+    one latency guard compiling the R4 e4 probe at -O 1 under a 60s
+    bound (no value assertion). *)
 
 open OUnit2
 
@@ -122,11 +124,17 @@ let first_line s =
 
 (** Compile [path] with [exe] at [level]; [None] uplc on failure.
     [env_prefix] is prepended to the shell command (child-only
-    environment, so OUnit's environment check stays quiet). *)
-let compile_path ?(env_prefix = "") exe path level =
+    environment, so OUnit's environment check stays quiet). [timeout_s]
+    optionally kills the child after that many seconds (the latency
+    cell uses it so a regression fails instead of hanging the suite). *)
+let compile_path ?(env_prefix = "") ?timeout_s exe path level =
   let out = path ^ ".uplc" in
   let cmd =
-    Printf.sprintf "%s%s compile %s -o %s%s" env_prefix (Filename.quote exe)
+    Printf.sprintf "%s%s%s compile %s -o %s%s"
+      (match timeout_s with
+      | None -> ""
+      | Some s -> Printf.sprintf "timeout -s KILL %d " s)
+      env_prefix (Filename.quote exe)
       (Filename.quote path) (Filename.quote out)
       (match level with `O1 -> " -O 1" | `Default -> "")
   in
@@ -582,6 +590,73 @@ let c42_divz n =
        GOBACK RETURNING N.
 |})
 
+(** R4 latency probe shape (mirrors the review-R2 gen4 e4 probe): two
+    nested loops whose bodies read I and S, placed alpha-equal under
+    WHEN 1 / WHEN 2 with a swapped-binder WHEN OTHER near-miss. At
+    -O 1 the tree sits far above the sub-O3 depth cap (depth 1136 vs
+    cap 427 for n=250), so before R4 every trial ran with a zero
+    budget (~58s wall); the R4 budget skip makes the sweep a no-op
+    (~4s wall). [n] double-ADDs per loop body. *)
+let c42_e4 n =
+  let one =
+    let buf = Buffer.create (n * 64) in
+    for _ = 1 to n do
+      Buffer.add_string buf
+        "               ADD I TO N\n               ADD J TO S\n"
+    done;
+    Buffer.contents buf
+  in
+  let loop outer lo hi inner =
+    Printf.sprintf "       PERFORM VARYING %s FROM %d BY 1 UNTIL %s > %d\n%s       END-PERFORM\n" outer lo outer hi inner
+  in
+  let a = loop "I" 1 2 (loop "J" 10 11 one) in
+  let o = loop "J" 1 2 (loop "I" 10 11 one) in
+  prog ~id:"C42-E4"
+    (flag_prelude
+   ^ {|MAIN-LOGIC.
+       EVALUATE FLAG
+           WHEN 1
+|}
+   ^ a
+   ^ {|           WHEN 2
+|}
+   ^ a
+   ^ {|           WHEN OTHER
+|}
+   ^ o
+   ^ {|       END-EVALUATE.
+       COMPUTE N = N * 1000000 + S.
+       GOBACK RETURNING N.
+|})
+
+(** Compile-time latency guard (lane 42 R4): compiles [c42_e4 250] at
+    -O 1 under a 60s kill bound and asserts the wall clock stays below
+    it. A latency guard, not a value assertion (no pluc, no L41): it
+    fails only if compilation stops being fast. *)
+let c42_e4_latency_bound_s = 60
+
+let check_e4_latency _ =
+  let head_exe = require_head () in
+  let path = Filename.temp_file "cbl42_e4_" ".cabol" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc (c42_e4 250));
+      let t0 = Unix.gettimeofday () in
+      let rc, out, _ =
+        compile_path ~timeout_s:c42_e4_latency_bound_s head_exe path `O1
+      in
+      let dt = Unix.gettimeofday () -. t0 in
+      assert_equal ~msg:("e4_250 -O 1 must compile; log: " ^ first_line out) 0
+        rc;
+      assert_bool
+        (Printf.sprintf "e4_250 -O 1 took %.1fs, bound %ds" dt
+           c42_e4_latency_bound_s)
+        (dt < float_of_int c42_e4_latency_bound_s))
+
 let contains_sub s ~sub =
   let ls = String.length s and lsub = String.length sub in
   if lsub = 0 then true
@@ -775,6 +850,7 @@ let suite =
                   (`Default, "dflt-f1z2", dz 1 2, int15750);
                   (`Default, "dflt-f3z0", dz 3 0, int5);
                 ];
+         "c42_e4_latency" >:: check_e4_latency;
        ]
 
 let () = run_test_tt_main suite
