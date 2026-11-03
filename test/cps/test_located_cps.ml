@@ -1156,6 +1156,99 @@ let test_k4_guard_sees_through_located_loop_tail _ =
         ("H1 refusal must name the paragraph, got: " ^ msg)
         (k4_contains msg "cannot lower PERFORM of PA"))
 
+(* Lane 42 r12, B1 residual (REVIEW-R5): the inner [lambda] application
+   is a closure constructor only for the two shapes codegen lowers to
+   [Lambda] — zero arguments (the marker itself) and exactly
+   [[param; body]] with [param] a variable (through [TLocated]).
+   One argument, two arguments with a non-variable first argument,
+   and three or more arguments are ordinary strict identity
+   applications that evaluate their arguments when the fix is
+   evaluated: not loops (no loop exemption), and conservatively
+   may-halt, so the guard refuses them. The zero and proper forms
+   stay accepted. *)
+let test_k4_guard_refuses_nonclosure_marker_shapes _ =
+  let stmt_loc = loc "k4-marker-shapes.cabol" 7 in
+  let run_guard term =
+    try
+      Transform_utils.with_stmt_loc stmt_loc (fun () ->
+          Transform_perform.assert_no_halt_erase ~para:"PA" term);
+      None
+    with Transform_error.Error (Transform_error.Located (_, msg)) ->
+      Some msg
+  in
+  let refused_msg term =
+    match run_guard term with
+    | None -> None
+    | Some msg ->
+        assert_bool
+          ("H1 refusal must name the paragraph, got: " ^ msg)
+          (k4_contains msg "cannot lower PERFORM of PA");
+        Some msg
+  in
+  let halt = THalt (TValue (VInt 5)) in
+  let unit = TValue VUnit in
+  let lam x b = TApp (TValue (VBuiltin "lambda"), [ TVar x; b ]) in
+  let fix_of args =
+    TApp
+      ( TValue (VBuiltin "fix"),
+        [ lam "self" (TApp (TValue (VBuiltin "lambda"), args)) ] )
+  in
+  let bind args =
+    TLet ("lv", fix_of args, TApp (TLocated (outer_loc, TVar "lv"), [ unit ]))
+  in
+  (* (a) Zero arguments: the marker itself, an identity closure.
+     Accepted, and provably evaluates nothing at binding time. *)
+  let zero = fix_of [] in
+  assert_equal ~msg:"zero-arg marker must be may-halt-free" false
+    (Transform_perform.may_halt zero);
+  (match refused_msg (bind []) with
+  | None -> ()
+  | Some msg ->
+      assert_failure ("K4 guard refused a zero-arg closure marker: " ^ msg));
+  (* (b) Proper [param; body]: closure construction, body unevaluated.
+     Accepted (may-halt through the kernel, exempt as a loop). *)
+  let proper = fix_of [ TVar "arg"; halt ] in
+  assert_equal ~msg:"proper closure marker must stay may-halt" true
+    (Transform_perform.may_halt proper);
+  (match refused_msg (bind [ TVar "arg"; halt ]) with
+  | None -> ()
+  | Some msg ->
+      assert_failure ("K4 guard refused a proper closure marker: " ^ msg));
+  (* (c) One constant argument: strict application, not a loop. *)
+  let one_constant = fix_of [ TValue (VInt 5) ] in
+  assert_equal ~msg:"one-constant marker must be may-halt" true
+    (Transform_perform.may_halt one_constant);
+  (match refused_msg (bind [ TValue (VInt 5) ]) with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse a one-argument marker application"
+  | Some _ -> ());
+  (* (d) One call argument: strict application executes the halt. *)
+  let one_call = fix_of [ TApp (lam "arg" halt, [ unit ]) ] in
+  assert_equal ~msg:"one-call marker must be may-halt" true
+    (Transform_perform.may_halt one_call);
+  (match refused_msg (bind [ TApp (lam "arg" halt, [ unit ]) ]) with
+  | None ->
+      assert_failure "K4 guard did not refuse a one-call marker application"
+  | Some _ -> ());
+  (* (e) Two arguments with a non-variable first argument: strict. *)
+  let two_nonbinder = fix_of [ lam "arg" halt; unit ] in
+  assert_equal ~msg:"two-nonbinder marker must be may-halt" true
+    (Transform_perform.may_halt two_nonbinder);
+  (match refused_msg (bind [ lam "arg" halt; unit ]) with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse a two-nonbinder marker application"
+  | Some _ -> ());
+  (* (f) Three arguments: successive strict application. *)
+  let three = fix_of [ lam "arg" (lam "arg2" halt); unit; unit ] in
+  assert_equal ~msg:"three-arg marker must be may-halt" true
+    (Transform_perform.may_halt three);
+  (match refused_msg (bind [ lam "arg" (lam "arg2" halt); unit; unit ]) with
+  | None ->
+      assert_failure "K4 guard did not refuse a three-arg marker application"
+  | Some _ -> ())
+
 let suite =
   "located CPS"
   >::: [
@@ -1241,6 +1334,8 @@ let suite =
          >:: test_k4_guard_refuses_halt_erasing_tlet;
          "K4 guard sees through located loop tail"
          >:: test_k4_guard_sees_through_located_loop_tail;
+         "K4 guard refuses non-closure marker shapes"
+         >:: test_k4_guard_refuses_nonclosure_marker_shapes;
        ]
 
 let () = run_test_tt_main suite

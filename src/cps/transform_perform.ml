@@ -280,14 +280,27 @@ let rec contains_self_app name t =
     ends (e.g. FC03's nested parameter lambdas) produce. A self-lambda
     whose body halts immediately [(fix (lambda self. THalt ...))]
     runs that halt when the fix is evaluated, so it may halt and must
-    be refused. *)
+    be refused.
+    Lane 42 r12, B1 residual (REVIEW-R5): the inner [lambda]
+    application constructs a closure only for the two shapes codegen
+    lowers to [Lambda] ([codegen_textual.ml]) — zero arguments (the
+    marker itself, an identity closure) and exactly [[param; body]]
+    with [param] a variable through [TLocated]. Any other arity, or a
+    non-variable first argument, lowers to strict identity application,
+    which evaluates its arguments when the fix is evaluated: an
+    ordinary strict application, not a loop, and never eligible for
+    the loop exemption. *)
 let loop_self_of e =
   match strip_located_term e with
   | TApp (TValue (VBuiltin "fix"), [ selflam ]) -> (
       match strip_located_term selflam with
       | TApp (TValue (VBuiltin "lambda"), [ TVar self; body ]) -> (
           match strip_located_term body with
-          | TApp (TValue (VBuiltin "lambda"), _) -> Some self
+          | TApp (TValue (VBuiltin "lambda"), []) -> Some self
+          | TApp (TValue (VBuiltin "lambda"), [ p; _ ]) -> (
+              match strip_located_term p with
+              | TVar _ -> Some self
+              | _ -> None)
           | _ -> None)
       | _ -> None)
   | _ -> None
@@ -614,7 +627,11 @@ and loop_exits_halt_info self fixapp =
     it never erases. [branch_halts]/[reaches_thalt] answer the
     loop-aware "every/some path" questions for the precise drop
     paths; this predicate is the conservative backstop behind every
-    fallback that sequences a rest after a term. *)
+    fallback that sequences a rest after a term. A [fix]-headed
+    application that is not a recognized loop spine ([loop_self_of])
+    strictly applies its self-lambda at binding time, so it is
+    conservatively may-halt (lane 42 r12, REVIEW-R5 residual:
+    non-closure marker applications evaluate their arguments). *)
 let rec may_halt_in in_kernel t =
   match t with
   | TLocated (_, t) -> may_halt_in in_kernel t
@@ -628,8 +645,17 @@ let rec may_halt_in in_kernel t =
       may_halt_in in_kernel c || may_halt_in in_kernel th
       || may_halt_in in_kernel el
   | TSelect (e, _) -> may_halt_in in_kernel e
-  | TApp (TValue (VBuiltin "fix"), [ selflam ]) ->
-      may_halt_in true selflam
+  | TApp (TValue (VBuiltin "fix"), [ selflam ]) as fixapp -> (
+      (* Lane 42 r12, B1 residual (REVIEW-R5): only a recognized loop
+         spine evaluates to a deferred closure without running anything.
+         Any other [fix]-headed application strictly applies its
+         self-lambda, evaluating a non-closure marker application at
+         binding time — conservatively may-halt, so the guard refuses
+         rather than exempting it as a loop. *)
+      match loop_self_of fixapp with
+      | Some _ -> may_halt_in true selflam
+      | None -> true)
+  | TApp (TValue (VBuiltin "fix"), _) -> true
   | TApp (TValue (VBuiltin "lambda"), [ TVar _; inner ]) ->
       in_kernel && may_halt_in true inner
   | TApp _ | TContApp _ | TPrimApp _ -> false
