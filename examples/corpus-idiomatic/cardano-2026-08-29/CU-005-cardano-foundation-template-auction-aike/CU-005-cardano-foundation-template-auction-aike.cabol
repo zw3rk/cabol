@@ -47,10 +47,11 @@
       * Capability gaps on the locked surface (per CBL-26). The
       * translated subset keeps: spending datum required, redeemer
       * dispatch, WITHDRAW fails. BID and END are fully translated
-      * (CBL-28 rung a, lane 53 r2): PLACE-BID and SETTLE-AUCTION
-      * restate every source leg — fences, continuation and payout
-      * selection, datum fields, signatures, asset membership, and
-      * the lovelace legs.
+      * (CBL-28 rung a, lane 53 r2; shape/selection lane 53 r3):
+      * PLACE-BID and SETTLE-AUCTION restate every source leg —
+      * fences, continuation and payout selection (first seller
+      * output), whole-datum shape, signatures, asset membership,
+      * and the lovelace legs.
       *
       * Net acceptance relation (CBL-28, lane 53 r2): exact on BID
       * and END (verified per leg: valid first/second bids and
@@ -120,6 +121,8 @@
           05 WS-STAKE-TAG       PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-INLINE-D        USAGE DATA.
           05 WS-NEW-DATUM       USAGE DATA.
+          05 WS-EXPECTED        USAGE DATA.
+          05 WS-FIELDS          USAGE DATA.
           05 WS-NEW-SELLER      PIC X(28).
           05 WS-NEW-BIDDER      USAGE DATA.
           05 WS-NEW-BIDDER-B    PIC X(28).
@@ -263,8 +266,13 @@
        READ-NEW-DATUM.
       *
       *    The continuing output's inline new AuctionDatum: the
-      *    Constr-2 inline match, then the six fields (seller,
-      *    bidder, bid, expiration, policy, name).
+      *    Constr-2 inline match, then the new bidder (bytes)
+      *    and the new bid. Seller, expiration, policy and name
+      *    are not read positionally: CHECK-NEW-DATUM rebuilds
+      *    the expected Constr-0 six-field datum from the old
+      *    datum and the new bid and compares whole-Data, which
+      *    also enforces the constructor and the exact arity
+      *    (auction.ak 127 expect new_datum: AuctionDatum).
       *
            CALL "data-constr-field-data"
                USING AUCTION-OUTPUTS(WS-CONT-IDX) 2
@@ -275,29 +283,23 @@
                WHEN OTHER
                    REJECT BECAUSE "CONTINUATION MUST HAVE INLINE DATUM"
            END-EVALUATE
-           CALL "data-constr-field-bytes"
-               USING WS-NEW-DATUM 0 RETURNING WS-NEW-SELLER
            CALL "data-constr-field-data"
                USING WS-NEW-DATUM 1 RETURNING WS-NEW-BIDDER
+           CALL "data-as-bytestring"
+               USING WS-NEW-BIDDER RETURNING WS-NEW-BIDDER-B
            CALL "data-constr-field-int"
-               USING WS-NEW-DATUM 2 RETURNING WS-NEW-BID
-           CALL "data-constr-field-int"
-               USING WS-NEW-DATUM 3 RETURNING WS-NEW-EXP
-           CALL "data-constr-field-bytes"
-               USING WS-NEW-DATUM 4 RETURNING WS-NEW-POL
-           CALL "data-constr-field-data"
-               USING WS-NEW-DATUM 5 RETURNING WS-NEW-NAME.
+               USING WS-NEW-DATUM 2 RETURNING WS-NEW-BID.
       *
        PLACE-BID.
       *
       *    BID (auction.ak BID arm): bidding still open; exactly
       *    one continuation at the full own address carrying the
-      *    inline new datum with a strictly higher bid, same
-      *    seller/asset/expiration, and the new bidder's
-      *    signature; the asset present on both sides; the outbid
-      *    bidder refunded exactly highest_bid at their
-      *    enterprise address (skipped on the "" first bid); no
-      *    ada drained.
+      *    inline new datum — rebuilt whole-Data-equal (Constr 0,
+      *    six fields) with a strictly higher bid — and the new
+      *    bidder's signature; the asset present on both sides;
+      *    the outbid bidder refunded exactly highest_bid at
+      *    their enterprise address (skipped on the "" first
+      *    bid); no ada drained.
       *
            PERFORM FIND-OWN-INPUT
            CALL "data-as-bytestring"
@@ -310,26 +312,10 @@
                REJECT BECAUSE "MUST HAVE EXACTLY ONE CONTINUATION"
            END-IF
            PERFORM READ-NEW-DATUM
+           PERFORM CHECK-NEW-DATUM
            IF WS-NEW-BID IS NOT GREATER THAN HIGHEST-BID
                    OF AUCTION-DATUM
                REJECT BECAUSE "BID MUST BE HIGHER"
-           END-IF
-           IF NOT FUNCTION EQUALS-BYTES(
-                  WS-NEW-SELLER, SELLER OF AUCTION-DATUM)
-               REJECT BECAUSE "SELLER MUST NOT CHANGE"
-           END-IF
-           IF WS-NEW-EXP IS NOT EQUAL TO EXPIRATION OF AUCTION-DATUM
-               REJECT BECAUSE "EXPIRATION MUST NOT CHANGE"
-           END-IF
-           IF NOT FUNCTION EQUALS-BYTES(
-                  WS-NEW-POL, ASSET-POLICY OF AUCTION-DATUM)
-               REJECT BECAUSE "ASSET POLICY MUST NOT CHANGE"
-           END-IF
-           CALL "data-equals"
-               USING WS-NEW-NAME ASSET-NAME OF AUCTION-DATUM
-                  RETURNING WS-EQ
-           IF WS-EQ IS NOT EQUAL TO 1
-               REJECT BECAUSE "ASSET NAME MUST NOT CHANGE"
            END-IF
            CALL "map-contains-key"
                USING WS-OWN-VALUE ASSET-POLICY OF AUCTION-DATUM
@@ -346,8 +332,6 @@
            IF WS-EQ IS NOT EQUAL TO 1
                REJECT BECAUSE "AUCTION ASSET NOT IN OUTPUT"
            END-IF
-           CALL "data-as-bytestring"
-               USING WS-NEW-BIDDER RETURNING WS-NEW-BIDDER-B
            VALIDATE SIGNATURE OF WS-NEW-BIDDER-B
            CALL "data-equals"
                USING HIGHEST-BIDDER OF AUCTION-DATUM WS-EMPTY
@@ -365,6 +349,30 @@
                   RETURNING WS-OUT-LOVE
            IF WS-OUT-LOVE IS LESS THAN WS-IN-LOVE
                REJECT BECAUSE "ADA MUST NOT DRAIN"
+           END-IF.
+      *
+       CHECK-NEW-DATUM.
+      *
+      *    New-datum shape (lane 53 r3): the source first casts
+      *    the continuation payload with expect new_datum:
+      *    AuctionDatum (auction.ak 127, Constr 0 with six
+      *    fields at :21-30) and then checks each leg. The
+      *    rebuild below restates both: the expected datum is
+      *    Constr 0 of seller, new bidder, new bid, expiration,
+      *    asset policy and asset name, and whole-Data equality
+      *    enforces the constructor, the exact arity and every
+      *    field at once (source :159-172 cross-checked legs).
+      *
+           MOVE FUNCTION LIST-DATA(
+              SELLER OF AUCTION-DATUM, WS-NEW-BIDDER-B, WS-NEW-BID,
+              EXPIRATION OF AUCTION-DATUM, ASSET-POLICY OF AUCTION-DATUM,
+              ASSET-NAME OF AUCTION-DATUM) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+               TO WS-EXPECTED
+           CALL "data-equals"
+               USING WS-NEW-DATUM WS-EXPECTED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "NEW DATUM SHAPE WRONG"
            END-IF.
       *
        CHECK-REFUND.
@@ -417,8 +425,9 @@
       *    asset-bearing output; no continuing output at the
       *    full own address; the item to the winner's enterprise
       *    address (or the seller's when unsold, with the
-      *    seller's signature); the seller paid at least the
-      *    highest bid at their enterprise address.
+      *    seller's signature); the FIRST seller enterprise
+      *    output (list.head) carries at least the highest bid
+      *    (lane 53 r3: first match kept, not the last).
       *
            PERFORM FIND-OWN-INPUT
            CALL "data-as-bytestring"
@@ -505,8 +514,10 @@
                                USING WS-OTHER-STAKE
                                   RETURNING WS-STAKE-TAG
                            IF WS-STAKE-TAG IS EQUAL TO 1
+                               IF WS-SELLER-COUNT IS EQUAL TO 0
+                                   MOVE WS-IDX TO WS-SELLER-IDX
+                               END-IF
                                ADD 1 TO WS-SELLER-COUNT
-                               MOVE WS-IDX TO WS-SELLER-IDX
                            END-IF
                        END-IF
                    END-IF
