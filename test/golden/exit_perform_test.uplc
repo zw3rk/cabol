@@ -1,212 +1,261 @@
 (program 1.1.0
-[(lam factor_5505
-   (lam ctx_0
-     (case
-       [factor_5505 ctx_0]
-       (error)
-       (case
-         [(builtin unConstrData) ctx_0]
-         (lam pv11_pair_a_5453
-           (lam pv11_pair_b_5454
-             (case
-               [(builtin equalsInteger) pv11_pair_a_5453 (con integer 0)]
-               (error)
-               (case
-                 pv11_pair_b_5454
-                 (lam pv11_list_h_5503
-                   (lam pv11_list_t_5504
-                     (case
-                       pv11_list_t_5504
-                       (lam pv11_list_h_5501
-                         (lam pv11_list_t_5502
-                           [(lam D_REDEEMER_5344
-                              (case
-                                pv11_list_t_5502
-                                (lam pv11_list_h_5499
-                                  (lam pv11_list_t_5500
-                                    (case
-                                      pv11_list_t_5500
-                                      (lam pv11_list_h_5497
-                                        (lam pv11_list_t_5498 (error)))
-                                      (case
-                                        [factor_5505 pv11_list_h_5503]
-                                        (error)
-                                        (case
-                                          [(builtin unConstrData)
-                                            pv11_list_h_5503]
-                                          (lam pv11_pair_a_5451
-                                            (lam pv11_pair_b_5452
-                                              (case
-                                                [(builtin equalsInteger)
-                                                  pv11_pair_a_5451
-                                                  (con integer 0)]
-                                                (error)
-                                                (case
-                                                  pv11_pair_b_5452
-                                                  (lam pv11_list_h_5495
-                                                    (lam pv11_list_t_5496
-                                                      (case
-                                                        pv11_list_t_5496
-                                                        (lam pv11_list_h_5493
-                                                          (lam pv11_list_t_5494
-                                                            (case
-                                                              pv11_list_t_5494
-                                                              (lam pv11_list_h_5491
-                                                                (lam pv11_list_t_5492
-                                                                  (case
-                                                                    pv11_list_t_5492
-                                                                    (lam pv11_list_h_5489
-                                                                    (lam pv11_list_t_5490
+[(lam f_chooseData_9520
+   [(lam factor_9521
+      (lam ctx_0
+        (case
+          [factor_9521 ctx_0]
+          (error)
+          (case
+            [(builtin unConstrData) ctx_0]
+            (lam pv11_pair_a_9462
+              (lam pv11_pair_b_9463
+                (case
+                  [(builtin equalsInteger) pv11_pair_a_9462 (con integer 0)]
+                  (error)
+                  (case
+                    pv11_pair_b_9463
+                    (lam pv11_list_h_9518
+                      (lam pv11_list_t_9519
+                        (case
+                          pv11_list_t_9519
+                          (lam pv11_list_h_9516
+                            (lam pv11_list_t_9517
+                              [(lam D_REDEEMER_9308
+                                 (case
+                                   pv11_list_t_9517
+                                   (lam pv11_list_h_9514
+                                     (lam pv11_list_t_9515
+                                       (case
+                                         pv11_list_t_9515
+                                         (lam pv11_list_h_9512
+                                           (lam pv11_list_t_9513 (error)))
+                                         (case
+                                           [factor_9521 pv11_list_h_9518]
+                                           (error)
+                                           (case
+                                             [(builtin unConstrData)
+                                               pv11_list_h_9518]
+                                             (lam pv11_pair_a_9460
+                                               (lam pv11_pair_b_9461
+                                                 (case
+                                                   [(builtin equalsInteger)
+                                                     pv11_pair_a_9460
+                                                     (con integer 0)]
+                                                   (error)
+                                                   (case
+                                                     pv11_pair_b_9461
+                                                     (lam pv11_list_h_9510
+                                                       (lam pv11_list_t_9511
+                                                         (case
+                                                           pv11_list_t_9511
+                                                           (lam pv11_list_h_9508
+                                                             (lam pv11_list_t_9509
+                                                               (case
+                                                                 pv11_list_t_9509
+                                                                 (lam pv11_list_h_9506
+                                                                   (lam pv11_list_t_9507
                                                                     (case
-                                                                    pv11_list_t_5490
-                                                                    (lam pv11_list_h_5487
-                                                                    (lam pv11_list_t_5488
+                                                                    pv11_list_t_9507
+                                                                    (lam pv11_list_h_9504
+                                                                    (lam pv11_list_t_9505
                                                                     (case
-                                                                    pv11_list_t_5488
-                                                                    (lam pv11_list_h_5485
-                                                                    (lam pv11_list_t_5486
+                                                                    pv11_list_t_9505
+                                                                    (lam pv11_list_h_9502
+                                                                    (lam pv11_list_t_9503
                                                                     (case
-                                                                    pv11_list_t_5486
-                                                                    (lam pv11_list_h_5483
-                                                                    (lam pv11_list_t_5484
+                                                                    pv11_list_t_9503
+                                                                    (lam pv11_list_h_9500
+                                                                    (lam pv11_list_t_9501
                                                                     (case
-                                                                    pv11_list_t_5484
-                                                                    (lam pv11_list_h_5481
-                                                                    (lam pv11_list_t_5482
+                                                                    pv11_list_t_9501
+                                                                    (lam pv11_list_h_9498
+                                                                    (lam pv11_list_t_9499
                                                                     (case
-                                                                    pv11_list_t_5482
-                                                                    (lam pv11_list_h_5479
-                                                                    (lam pv11_list_t_5480
+                                                                    pv11_list_t_9499
+                                                                    (lam pv11_list_h_9496
+                                                                    (lam pv11_list_t_9497
                                                                     (case
-                                                                    pv11_list_t_5480
-                                                                    (lam pv11_list_h_5477
-                                                                    (lam pv11_list_t_5478
+                                                                    pv11_list_t_9497
+                                                                    (lam pv11_list_h_9494
+                                                                    (lam pv11_list_t_9495
                                                                     (case
-                                                                    pv11_list_t_5478
-                                                                    (lam pv11_list_h_5475
-                                                                    (lam pv11_list_t_5476
+                                                                    pv11_list_t_9495
+                                                                    (lam pv11_list_h_9492
+                                                                    (lam pv11_list_t_9493
                                                                     (case
-                                                                    pv11_list_t_5476
-                                                                    (lam pv11_list_h_5473
-                                                                    (lam pv11_list_t_5474
+                                                                    pv11_list_t_9493
+                                                                    (lam pv11_list_h_9490
+                                                                    (lam pv11_list_t_9491
                                                                     (case
-                                                                    pv11_list_t_5474
-                                                                    (lam pv11_list_h_5471
-                                                                    (lam pv11_list_t_5472
+                                                                    pv11_list_t_9491
+                                                                    (lam pv11_list_h_9488
+                                                                    (lam pv11_list_t_9489
                                                                     (case
-                                                                    pv11_list_t_5472
-                                                                    (lam pv11_list_h_5469
-                                                                    (lam pv11_list_t_5470
+                                                                    pv11_list_t_9489
+                                                                    (lam pv11_list_h_9486
+                                                                    (lam pv11_list_t_9487
                                                                     (case
-                                                                    pv11_list_t_5470
-                                                                    (lam pv11_list_h_5467
-                                                                    (lam pv11_list_t_5468
+                                                                    pv11_list_t_9487
+                                                                    (lam pv11_list_h_9484
+                                                                    (lam pv11_list_t_9485
                                                                     (case
-                                                                    pv11_list_t_5468
-                                                                    (lam pv11_list_h_5465
-                                                                    (lam pv11_list_t_5466
+                                                                    pv11_list_t_9485
+                                                                    (lam pv11_list_h_9482
+                                                                    (lam pv11_list_t_9483
+                                                                    (case
+                                                                    pv11_list_t_9483
+                                                                    (lam pv11_list_h_9480
+                                                                    (lam pv11_list_t_9481
                                                                     (case
                                                                     [(force
                                                                     (builtin nullList))
-                                                                    pv11_list_t_5466]
+                                                                    pv11_list_t_9481]
                                                                     (error)
                                                                     (case
-                                                                    [factor_5505
-                                                                    pv11_list_h_5499]
+                                                                    [factor_9521
+                                                                    pv11_list_h_9514]
                                                                     (error)
                                                                     (case
                                                                     [(builtin unConstrData)
-                                                                    pv11_list_h_5499]
-                                                                    (lam pv11_pair_a_5449
-                                                                    (lam pv11_pair_b_5450
+                                                                    pv11_list_h_9514]
+                                                                    (lam pv11_pair_a_9458
+                                                                    (lam pv11_pair_b_9459
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    pv11_pair_a_5449
+                                                                    pv11_pair_a_9458
                                                                     (con integer 1)]
                                                                     (error)
                                                                     (case
-                                                                    pv11_pair_b_5450
-                                                                    (lam pv11_list_h_5463
-                                                                    (lam pv11_list_t_5464
-                                                                    [(lam CURRENT_SPENDING_UTXO_5408
+                                                                    pv11_pair_b_9459
+                                                                    (lam pv11_list_h_9478
+                                                                    (lam pv11_list_t_9479
                                                                     (case
-                                                                    pv11_list_t_5464
-                                                                    (lam pv11_list_h_5461
-                                                                    (lam pv11_list_t_5462
+                                                                    pv11_list_t_9479
+                                                                    (lam pv11_list_h_9476
+                                                                    (lam pv11_list_t_9477
                                                                     (case
-                                                                    pv11_list_t_5462
-                                                                    (lam pv11_list_h_5459
-                                                                    (lam pv11_list_t_5460
+                                                                    pv11_list_t_9477
+                                                                    (lam pv11_list_h_9474
+                                                                    (lam pv11_list_t_9475
                                                                     (error)))
                                                                     (case
-                                                                    [factor_5505
-                                                                    pv11_list_h_5461]
+                                                                    [factor_9521
+                                                                    pv11_list_h_9478]
+                                                                    (error)
+                                                                    (case
+                                                                    [factor_9521
+                                                                    pv11_list_h_9478]
                                                                     (error)
                                                                     (case
                                                                     [(builtin unConstrData)
-                                                                    pv11_list_h_5461]
-                                                                    (lam pv11_pair_a_5447
-                                                                    (lam pv11_pair_b_5448
+                                                                    pv11_list_h_9478]
+                                                                    (lam pv11_pair_a_9456
+                                                                    (lam pv11_pair_b_9457
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    pv11_pair_a_5447
+                                                                    pv11_pair_a_9456
                                                                     (con integer 0)]
                                                                     (error)
                                                                     (case
-                                                                    pv11_pair_b_5448
-                                                                    (lam pv11_list_h_5457
-                                                                    (lam pv11_list_t_5458
-                                                                    [(lam D_DATUM_5427
+                                                                    pv11_pair_b_9457
+                                                                    (lam pv11_list_h_9472
+                                                                    (lam pv11_list_t_9473
                                                                     (case
-                                                                    pv11_list_t_5458
-                                                                    (lam pv11_list_h_5455
-                                                                    (lam pv11_list_t_5456
+                                                                    pv11_list_t_9473
+                                                                    (lam pv11_list_h_9470
+                                                                    (lam pv11_list_t_9471
+                                                                    (case
+                                                                    pv11_list_t_9471
+                                                                    (lam pv11_list_h_9468
+                                                                    (lam pv11_list_t_9469
                                                                     (error)))
-                                                                    [(lam f_5441
-                                                                    [(lam x_5444
-                                                                    [f_5441
-                                                                    (lam v_5445
-                                                                    [x_5444
-                                                                    x_5444
-                                                                    v_5445])])
-                                                                    (lam x_5442
-                                                                    [f_5441
-                                                                    (lam v_5443
-                                                                    [x_5442
-                                                                    x_5442
-                                                                    v_5443])])])
-                                                                    (lam self_2_5429
-                                                                    (lam WS_IDX_5430
-                                                                    (lam exit_flag_3_5431
+                                                                    (case
+                                                                    [f_chooseData_9520
+                                                                    pv11_list_h_9472
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool True)]
+                                                                    (error)
+                                                                    (case
+                                                                    [f_chooseData_9520
+                                                                    pv11_list_h_9470
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool True)
+                                                                    (con bool False)]
+                                                                    (error)
+                                                                    (case
+                                                                    [factor_9521
+                                                                    pv11_list_h_9476]
+                                                                    (error)
+                                                                    (case
+                                                                    [(builtin unConstrData)
+                                                                    pv11_list_h_9476]
+                                                                    (lam pv11_pair_a_9454
+                                                                    (lam pv11_pair_b_9455
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    exit_flag_3_5431
+                                                                    pv11_pair_a_9454
+                                                                    (con integer 0)]
+                                                                    (error)
+                                                                    (case
+                                                                    pv11_pair_b_9455
+                                                                    (lam pv11_list_h_9466
+                                                                    (lam pv11_list_t_9467
+                                                                    [(lam D_DATUM_9434
+                                                                    (case
+                                                                    pv11_list_t_9467
+                                                                    (lam pv11_list_h_9464
+                                                                    (lam pv11_list_t_9465
+                                                                    (error)))
+                                                                    [(lam f_9448
+                                                                    [(lam x_9451
+                                                                    [f_9448
+                                                                    (lam v_9452
+                                                                    [x_9451
+                                                                    x_9451
+                                                                    v_9452])])
+                                                                    (lam x_9449
+                                                                    [f_9448
+                                                                    (lam v_9450
+                                                                    [x_9449
+                                                                    x_9449
+                                                                    v_9450])])])
+                                                                    (lam self_2_9436
+                                                                    (lam WS_IDX_9437
+                                                                    (lam exit_flag_3_9438
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    exit_flag_3_9438
                                                                     (con integer 1)]
                                                                     (case
                                                                     [(builtin lessThanInteger)
                                                                     (con integer 10)
-                                                                    WS_IDX_5430]
+                                                                    WS_IDX_9437]
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    WS_IDX_5430
+                                                                    WS_IDX_9437
                                                                     (con integer 5)]
                                                                     (case
                                                                     [(builtin lessThanInteger)
                                                                     (con integer 5)
-                                                                    WS_IDX_5430]
-                                                                    [self_2_5429
+                                                                    WS_IDX_9437]
+                                                                    [self_2_9436
                                                                     [(builtin addInteger)
-                                                                    WS_IDX_5430
+                                                                    WS_IDX_9437
                                                                     (con integer 1)]
-                                                                    exit_flag_3_5431]
+                                                                    exit_flag_3_9438]
                                                                     (error))
                                                                     (case
                                                                     [(builtin lessThanInteger)
                                                                     (con integer 5)
-                                                                    WS_IDX_5430]
-                                                                    [self_2_5429
+                                                                    WS_IDX_9437]
+                                                                    [self_2_9436
                                                                     [(builtin addInteger)
-                                                                    WS_IDX_5430
+                                                                    WS_IDX_9437
                                                                     (con integer 1)]
                                                                     (con integer 1)]
                                                                     (error)))
@@ -216,13 +265,12 @@
                                                                     (con integer 0)]))
                                                                     [(force
                                                                     (builtin headList))
-                                                                    pv11_pair_b_5448]]))
+                                                                    pv11_pair_b_9455]]))
+                                                                    (error))))))))))))
+                                                                    (error))))
+                                                                    (error)))))))))))
+                                                                    (error))))
                                                                     (error))))))))))
-                                                                    (error)))
-                                                                    [(force
-                                                                    (builtin headList))
-                                                                    pv11_pair_b_5450]]))
-                                                                    (error))))))))))
                                                                     (error))))
                                                                     (error))))
                                                                     (error))))
@@ -236,18 +284,19 @@
                                                                     (error))))
                                                                     (error))))
                                                                     (error))))
-                                                              (error))))
-                                                        (error))))
-                                                  (error))))))))))
-                                (error)))
-                             [(force (builtin headList)) pv11_list_t_5504]]))
-                       (error))))
-                 (error)))))))))
-  (lam ctx_5506
-    [(force (builtin chooseData))
-      ctx_5506
-      (con bool True)
-      (con bool False)
-      (con bool False)
-      (con bool False)
-      (con bool False)])])
+                                                                 (error))))
+                                                           (error))))
+                                                     (error))))))))))
+                                   (error)))
+                                [(force (builtin headList)) pv11_list_t_9519]]))
+                          (error))))
+                    (error)))))))))
+     (lam ctx_9522
+       [f_chooseData_9520
+         ctx_9522
+         (con bool True)
+         (con bool False)
+         (con bool False)
+         (con bool False)
+         (con bool False)])])
+  (force (builtin chooseData))])
