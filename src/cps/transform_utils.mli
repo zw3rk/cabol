@@ -14,6 +14,14 @@ val fresh_var : string -> var
 val fresh_cont : string -> cont
 val reset_var_counter : unit -> unit
 
+(** Lane-42 R9 G2: snapshot/restore the CPS fresh-name counter so the
+    direct CLI routes can restart each gate variant from the same
+    supply state (see the [.ml] comment for why the side tables are
+    out of scope). *)
+val var_counter_value : unit -> int
+
+val restore_var_counter : int -> unit
+
 (** Spelling of the fresh temporaries the TxInfo legacy decode allocates.
     While true (the default) they keep the historical ["pair" /
     "txfields"] spellings; CABOL's transform entry sets it to false for

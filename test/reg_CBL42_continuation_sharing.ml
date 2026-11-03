@@ -29,7 +29,10 @@
     CABOL_DEBUG_SWEEP_FAIL=1 and [c42_gate_fallback_raise] with
     =raise: plain result kept with the per-path fallback decision),
     and a both-pipelines-fail cell ([c42_gate_both_fail]: forced
-    swept failure changes nothing when the program is refused). *)
+    swept failure changes nothing when the program is refused); plus
+    an R9 direct-route text cell ([c42_b14_direct_text]: the kept
+    [run]-route UPLC text equals the standalone plain text
+    byte-for-byte at the pinned flat size). *)
 
 open OUnit2
 
@@ -1028,6 +1031,103 @@ let check_both_fail_cell name ~source _ =
         (replace_all (first_line out_p) ~sub:path ~rep:"SRC")
         (replace_all (first_line out_f) ~sub:path ~rep:"SRC"))
 
+(** Direct-route text cell (lane 42 R9 G2): on the [run] route the
+    kept default artifact's UPLC text must equal a standalone plain
+    compile's text ([CABOL_DEBUG_NO_SWEEP=1]) byte-for-byte, at the
+    pinned flat size. Captures the UPLC handed to pluc through a PATH
+    wrapper (the R3 review-probe technique); [pluc --echo] evaluates
+    nothing, so no datum is needed. *)
+let check_direct_text_cell name ~source ~exact_flat _ =
+  require_pluc ();
+  let head_exe = require_head () in
+  let read_file path =
+    let ic = open_in_bin path in
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr ic)
+      (fun () ->
+        let n = in_channel_length ic in
+        let b = Bytes.create n in
+        really_input ic b 0 n;
+        Bytes.to_string b)
+  in
+  let real_pluc =
+    let ic = Unix.open_process_in "command -v pluc" in
+    Fun.protect
+      ~finally:(fun () -> ignore (Unix.close_process_in ic))
+      (fun () -> String.trim (input_line ic))
+  in
+  let wrapdir_base = Filename.temp_file ("cbl42_" ^ name) "" in
+  (try Sys.remove wrapdir_base with Sys_error _ -> ());
+  Unix.mkdir wrapdir_base 0o700;
+  let wrapper = Filename.concat wrapdir_base "pluc" in
+  let oc = open_out_bin wrapper in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr oc)
+    (fun () ->
+      Printf.fprintf oc
+        "#!/bin/sh\n\
+         for a in \"$@\"; do\n\
+         case \"$a\" in *.uplc) if [ -f \"$a\" ]; then cp \"$a\" \
+         \"$CAPTURE_PATH\"; break; fi;; esac\ndone\nexec %s \"$@\"\n"
+        real_pluc);
+  Unix.chmod wrapper 0o700;
+  let path = Filename.temp_file ("cbl42_" ^ name) ".cabol" in
+  let cap_gated = Filename.temp_file ("cbl42_" ^ name) ".uplc" in
+  let cap_plain = Filename.temp_file ("cbl42_" ^ name) ".uplc" in
+  Fun.protect
+    ~finally:(fun () ->
+      List.iter
+        (fun p -> (try Sys.remove p with Sys_error _ -> ()))
+        [ path; cap_gated; cap_plain; wrapper ];
+      (try Unix.rmdir wrapdir_base with Unix.Unix_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc source);
+      let run_capture ~env_prefix cap =
+        let cmd =
+          Printf.sprintf "CAPTURE_PATH=%s PATH=%s:$PATH %s%s run %s -- --echo"
+            (Filename.quote cap) (Filename.quote wrapdir_base) env_prefix
+            (Filename.quote head_exe) (Filename.quote path)
+        in
+        let ic = Unix.open_process_in (cmd ^ " 2>&1") in
+        let buf = Buffer.create 256 in
+        (try
+           while true do
+             Buffer.add_string buf (input_line ic);
+             Buffer.add_char buf '\n'
+           done
+         with End_of_file -> ());
+        let status = Unix.close_process_in ic in
+        let rc =
+          match status with
+          | Unix.WEXITED n -> n
+          | _ -> 127
+        in
+        (rc, Buffer.contents buf)
+      in
+      let rc_g, out_g = run_capture ~env_prefix:"" cap_gated in
+      assert_equal ~msg:(name ^ ": gated run must succeed; log: " ^ out_g) 0
+        rc_g;
+      let rc_p, out_p =
+        run_capture ~env_prefix:"CABOL_DEBUG_NO_SWEEP=1 " cap_plain
+      in
+      assert_equal ~msg:(name ^ ": plain run must succeed; log: " ^ out_p) 0
+        rc_p;
+      let gated = read_file cap_gated in
+      let plain = read_file cap_plain in
+      assert_equal
+        ~msg:
+          (Printf.sprintf "%s: gated run text (%d bytes) <> standalone plain \
+                           text (%d bytes)"
+             name (String.length gated) (String.length plain))
+        plain gated;
+      let flat = flat_size_of_uplc gated in
+      assert_equal
+        ~msg:(Printf.sprintf "%s: gated flat %d <> pin %d" name flat exact_flat)
+        exact_flat flat)
+
 (** Firing value cell (lane 42 R3, review N1): the sweep must fire
     (>= 1 [cont-stats sweep occ=] line via the default-off stats
     hook in the child compile) AND HEAD/L41 outcomes must be
@@ -1241,6 +1341,9 @@ let suite =
          "c42_gate_both_fail"
          >:: check_both_fail_cell "c42_gate_both_fail"
               ~source:"THIS IS NOT CABOL\n";
+         "c42_b14_direct_text"
+         >:: check_direct_text_cell "c42_b14_direct_text" ~source:c42_b14
+              ~exact_flat:1141;
        ]
 
 let () = run_test_tt_main suite

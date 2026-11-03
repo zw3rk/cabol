@@ -271,10 +271,12 @@ let reset_direct_uplc_counters () =
   Cabol_uplc.Uplc_ast.reset_names ()
 
 (* Lane-42 R8 artifact gate for the direct CLI pipelines ([run] and
-   [blueprint]). Guarantee (same as the backend gate): the emitted
-   UPLC is either the plain pipeline's output, or the swept output
-   when both encode and the swept encoding is strictly smaller (see
-   [Cabol_backend.Compile] for the full guarantee text). Structural
+   [blueprint]). Guarantee (same as the backend gate, with the gate
+   enabled): the emitted UPLC is either the plain pipeline's output,
+   or the swept output when both encode and the swept encoding is
+   strictly smaller (see [Cabol_backend.Compile] for the full
+   qualified text; [CABOL_DEBUG_NO_GATE=1] bypasses it by design, and
+   CPU, memory, fee and latency are not bounded). Structural
    checks and their messages are identical to the inlined segments
    this replaces; a structural failure now raises [Direct_error]
    instead of exiting inside [once] so the gate can fall back to the
@@ -304,7 +306,20 @@ let direct_exact_flat_bytes (prog : Cabol_uplc.Uplc_ast.program) : int option =
   | Some bytes -> Some (Bytes.length bytes)
 
 let direct_optimized_uplc ~optimization program cps_prog =
+  (* Lane-42 R9 G2: every variant starts from the same supply state,
+     so the kept variant's text equals a standalone compile of that
+     variant (the backend route gets this from its per-run reset).
+     The CPS transform runs once outside and leaves the CPS supply at
+     [entry_vars]; snapshot it. The UPLC supplies are untouched before
+     [once] (parse/validate/transform are pre-UPLC), so resetting them
+     restores their entry state. *)
+  let entry_vars = Cabol_cps.Transform_utils.var_counter_value () in
+  let restart_supplies () =
+    reset_direct_uplc_counters ();
+    Cabol_cps.Transform_utils.restore_var_counter entry_vars
+  in
   let once () =
+    restart_supplies ();
     let final_prog =
       Cabol_cps.Optimize.optimize_at_level optimization cps_prog
     in
