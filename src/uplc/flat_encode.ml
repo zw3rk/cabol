@@ -23,7 +23,12 @@
     path produces named terms only; the pass refuses them before this
     point), and on constant types the AST cannot represent (BLS
     element/MlResult/array constants have tags but no value encoding,
-    exactly like the ledger decoder, which fails on them). *)
+    exactly like the ledger decoder, which fails on them). Constr
+    tags are fail-closed exactly where pluc fails (negative or at
+    least 2^63: pluc reads tags into an Int64); every tag pluc
+    accepts, including 10^9 and 2^32, uses the general tag-102 form.
+    Bignum integer payloads above 64 bytes use the indefinite
+    64-byte-chunked form, exactly as pluc emits them. *)
 
 open Uplc_ast
 
@@ -151,7 +156,47 @@ let rec type_tags = function
 
 (** CBOR writer for data values (the [eData] encoder): definite forms
     below the chunking limits, indefinite chunked forms above,
-    matching the measured length model. *)
+    byte-exact against the project's fixed pluc (in particular the
+    bignum payload and the general Constr form below). *)
+
+(** Big-endian magnitude bytes of [mag] in exactly [nb] bytes. *)
+let mag_bytes mag nb =
+  let b = Bytes.create nb in
+  for i = nb - 1 downto 0 do
+    Bytes.set b (nb - 1 - i) (Char.chr (Z.to_int (Z.extract mag (8 * i) 8)))
+  done;
+  b
+
+(** Indefinite-length byte string chunked at 64 bytes: full 64-byte
+    chunks, then the tail in definite form, then the break byte.
+    This is what pluc emits for bignum (tag 2/3) payloads above 64
+    bytes — the same 64-byte rule as the data-bytestring case below
+    (definite at or below 64). *)
+let emit_indef_chunks w bytes =
+  let n = Bytes.length bytes in
+  emit_byte_aligned w 0x5F;
+  let rec full off len =
+    if len > 64 then (
+      emit_byte_aligned w 0x58;
+      emit_byte_aligned w 64;
+      for i = 0 to 63 do
+        emit_byte_aligned w (Char.code (Bytes.get bytes (off + i)))
+      done;
+      full (off + 64) (len - 64))
+    else if len > 23 then (
+      emit_byte_aligned w 0x58;
+      emit_byte_aligned w len;
+      for i = 0 to len - 1 do
+        emit_byte_aligned w (Char.code (Bytes.get bytes (off + i)))
+      done)
+    else if len > 0 then (
+      emit_byte_aligned w (0x40 + len);
+      for i = 0 to len - 1 do
+        emit_byte_aligned w (Char.code (Bytes.get bytes (off + i)))
+      done)
+  in
+  full 0 n;
+  emit_byte_aligned w 0xFF
 let emit_cbor w d =
   let rec emit_int_bytes v nb =
     for i = nb - 1 downto 0 do
@@ -175,13 +220,15 @@ let emit_cbor w d =
       let nb = (Z.numbits mag + 7) / 8 in
       let tag = 0xC2 in
       emit_byte_aligned w tag;
-      if nb < 24 then (
-        emit_byte_aligned w (0x40 + nb);
-        emit_int_bytes mag nb)
-      else (
-        emit_byte_aligned w 0x58;
-        emit_byte_aligned w nb;
-        emit_int_bytes mag nb)
+      if nb <= 64 then (
+        if nb < 24 then (
+          emit_byte_aligned w (0x40 + nb);
+          emit_int_bytes mag nb)
+        else (
+          emit_byte_aligned w 0x58;
+          emit_byte_aligned w nb;
+          emit_int_bytes mag nb))
+      else emit_indef_chunks w (mag_bytes mag nb)
   and emit_neg mag =
     if Z.compare mag (Z.of_int 24) < 0 then emit_byte_aligned w (0x20 + Z.to_int mag)
     else if Z.compare mag (Z.of_int 256) < 0 then (
@@ -199,13 +246,15 @@ let emit_cbor w d =
     else
       let nb = (Z.numbits mag + 7) / 8 in
       emit_byte_aligned w 0xC3;
-      if nb < 24 then (
-        emit_byte_aligned w (0x40 + nb);
-        emit_int_bytes mag nb)
-      else (
-        emit_byte_aligned w 0x58;
-        emit_byte_aligned w nb;
-        emit_int_bytes mag nb)
+      if nb <= 64 then (
+        if nb < 24 then (
+          emit_byte_aligned w (0x40 + nb);
+          emit_int_bytes mag nb)
+        else (
+          emit_byte_aligned w 0x58;
+          emit_byte_aligned w nb;
+          emit_int_bytes mag nb))
+      else emit_indef_chunks w (mag_bytes mag nb)
   and emit_data = function
     | I v ->
         if Z.sign v >= 0 then emit_uint v
@@ -267,9 +316,11 @@ let emit_cbor w d =
         List.iter emit_data ds;
         emit_byte_aligned w 0xFF
     | Constr (t, fs) ->
-        (* Tags the ledger cannot address fail closed (the ledger
-           decoder fails on them too); Z.to_int never sees a huge tag. *)
-        if Z.sign t < 0 || Z.compare t (Z.of_int 1000000000) >= 0 then raise Exit;
+        (* Tags pluc itself cannot parse (its reader holds tags in an
+           Int64) fail closed; Z.to_int never sees a huge tag. Tags
+           10^9, 2^32 and everything below 2^63 use the general
+           tag-102 form, exactly as pluc encodes them. *)
+        if Z.sign t < 0 || Z.compare t (Z.of_string "9223372036854775808") >= 0 then raise Exit;
         let ti = Z.to_int t in
         (if ti < 7 then (
            emit_byte_aligned w 0xD8;

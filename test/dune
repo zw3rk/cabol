@@ -807,6 +807,19 @@
    (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
     (run %{test})))))
 
+; Lane 43 round 4 (review r2 N2): flat-encoder battery against the
+; real pluc on PATH (fail closed when absent: the battery skips with
+; a message). Compares Cabol_uplc.Flat_encode hex with pluc flat
+; output on all 212 adversarial cases; cases pluc rejects must
+; encode to None.
+(test
+ (name flat_encode_pluc_battery)
+ (libraries ounit2 unix cabol_uplc zarith)
+ (modules flat_encode_pluc_battery)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Lane 37 round 5 (controller decision, ONE resolution): generated
 ; base-vs-HEAD parity matrix (operand form x declaration x use).
 ; Same value-level route (in-process compile, real pluc on PATH),
