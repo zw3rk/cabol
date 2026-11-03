@@ -149,9 +149,12 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
                      subject = value (literals and qualified items
                      already take the ValueCond path, with CBL-62/
                      CBL-67 kind checking). Undeclared names flow
-                     into the comparison's own located
-                     undeclared-identifier refusal instead of the
-                     historical UndefinedCondition. *)
+                     into the comparison, whose own located
+                     undeclared-identifier refusal (lane 44 r5:
+                     [Transform_expr.
+                       refuse_undeclared_compare_operand]) keeps the
+                     historical UndefinedCondition wording instead
+                     of a free CPS binder. *)
                   compare loc Equal (Cabol_common.Ast.OpIdentifier name)
               | _ -> cond))
       | RangeCond (low, high) ->

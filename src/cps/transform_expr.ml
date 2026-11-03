@@ -11122,6 +11122,37 @@ let find_datum_description linkage_records name =
     (fun (_record_name, _loc, entries) -> scan entries)
     linkage_records
 
+(** Lane 44 r5 (F2/N1; F1 c07b): a bare identifier in a comparison
+    that denotes nothing — no DATA DIVISION item and no flow-local
+    binding — is a user error, not a free CPS binder. Refuse it
+    located, with the historical [UndefinedCondition] wording (main's
+    diagnostic for an undeclared condition name), instead of lowering
+    the read to an unbound [TVar] (a [BE-CPS-WF] free-variable crash).
+    Flow-local binders keep their binding: an enclosing loop's
+    counter (and its binder-stack siblings) and a MATCHING arm bind
+    resolve [R_unknown] by design — the fix kernel / arm [TLet] binds
+    the raw name — exactly as main compiled them. Declared items
+    (the lane-44 B4 value-arm repair) pass through untouched. Only
+    bare top-level identifier sides are checked; undeclared names
+    nested inside larger arithmetic keep today's behavior. *)
+let refuse_undeclared_compare_operand ctx loc side =
+  match side.node with
+  | AEOperand (OpIdentifier id) -> (
+      match resolve_operand_decl ctx (OpIdentifier id) with
+      | D_bare R_unknown
+        when not
+               (List.exists
+                  (fun (b, _) -> same_ident b id)
+                  ctx.lane34_binder_stack)
+             && not
+                  (List.exists
+                     (fun b -> same_ident b id)
+                     ctx.pattern_binders) ->
+          Error.raise_located (Some loc)
+            (Error.to_string (Error.UndefinedCondition ("<unknown>", id)))
+      | _ -> ())
+  | _ -> ()
+
 let rec transform_condition ?(position = "IF") ctx cond =
   TLocated (cond.loc, transform_condition_body ~position ctx cond)
 
@@ -11174,6 +11205,9 @@ and transform_condition_body ~position ctx cond =
          desugar to `fn = TRUE`). Earlier-lane refusals on the operand
          surface inside [check_cbl66_condition_operand] before the kind
          verdict below. *)
+      (* Lane 44 r5 (F2/N1): as in the general comparison arm, an
+         undeclared bare-identifier side is a located user error. *)
+      refuse_undeclared_compare_operand ctx cond.loc other;
       check_cbl66_condition_operand ctx ~position other;
       let bool_term = transform_arith_expr ctx other in
       if not negate then bool_term
@@ -11184,6 +11218,10 @@ and transform_condition_body ~position ctx cond =
             mk_value (VBool false),
             mk_value (VBool true)))
   | CondCompare (left, op, right) ->
+      (* Lane 44 r5 (F2/N1; F1 c07b): undeclared bare-identifier
+         sides are a located user error, not a free CPS binder. *)
+      refuse_undeclared_compare_operand ctx cond.loc left;
+      refuse_undeclared_compare_operand ctx cond.loc right;
       let x = fresh_var "x" in
       let y = fresh_var "y" in
       let k = fresh_cont "cmp" in
