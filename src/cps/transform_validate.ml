@@ -1499,6 +1499,37 @@ let refuse_inspect_target ctx ~loc op =
                   holds an integer, not character data; use a \
                   DISPLAY item." name usage pic )))
 
+(** Lane 45 R5 (review R3 B6): true iff the INSPECT TALLYING [target]
+    denotes the whole-table list the lowering iterates with
+    [with_iter_list] — a WS item whose own declaration carries OCCURS
+    (static or DYNAMIC), or a LINKAGE list (a FIELD-INDEX target or
+    the selected OCCURS declaration, exactly the two LINKAGE routes
+    [with_iter_list] takes). A bare OCCURS subordinate (a table
+    element read), a group merely containing a table, and every
+    scalar stay [false]: there the TALLYING search still reads
+    character data, so a BINARY/DATA integer needle stays CBL-79. *)
+let inspect_tallying_target_is_list ctx target =
+  find_field_index ctx.linkage_records target <> None
+  ||
+  (match
+     Field_resolver.find_field_hierarchical
+       ctx.linkage_records ctx.linkage_param_names target
+   with
+   | Some result when result.Field_resolver.field_path <> []
+       && Transform_v3_helpers.selected_declaration_has_occurs
+            ctx.linkage_records ctx.linkage_param_names result -> true
+   | _ -> (
+       match
+         Transform_expr.resolve_operand_decl ctx
+           (Cabol_common.Ast.OpIdentifier target)
+       with
+       | Transform_expr.D_bare (Transform_expr.R_ws chain)
+       | Transform_expr.D_ws_qual chain -> (
+           match List.rev chain with
+           | last :: _ -> last.occurs <> None || last.occurs_dynamic
+           | [] -> false)
+       | _ -> false))
+
 (** Transform INSPECT statement into CPS code.
     Generates recursive counting functions via fix combinator. *)
 let transform_inspect ctx target tallying for_what =
@@ -1537,14 +1568,20 @@ let transform_inspect ctx target tallying for_what =
      counter itself stays allowed (never checked here). The target
      reads the entry binding as bytes; its fixpoint write entry
      poisons the write-sensitive kind, so the declaration decides
-     there. *)
+     there. R5 scopes the TALLYING search-operand refusal to
+     character INSPECTs ([inspect_tallying_target_is_list] below). *)
   refuse_inspect_target ctx
     ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
     (OpIdentifier target);
   (match for_what with
    | InspectIdentifier id | InspectAll id ->
-       refuse_inspect_binary_data ctx ~role:"search operand"
-         ~loc:(inspect_stmt_loc ()) (OpIdentifier id)
+       (* Lane 45 R5 (review R3 B6): the list-counting extension
+          compares Data values ([PIData]/[PEqualsData]), so a numeric
+          needle over a whole-table list target stays legal — refuse
+          the search operand only for character INSPECTs. *)
+       if not (inspect_tallying_target_is_list ctx target) then
+         refuse_inspect_binary_data ctx ~role:"search operand"
+           ~loc:(inspect_stmt_loc ()) (OpIdentifier id)
    | InspectAnyAsset _ -> ());
   let tally_var = lookup_var ctx tallying in
   match for_what with

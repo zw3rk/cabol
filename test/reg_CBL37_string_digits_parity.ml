@@ -44,7 +44,8 @@
     - base-ok -> CBL-79: 2 (lane 45 R1 STRING-source repairs)
     - base-ok -> CBL-80: 4 (lane 45 R5 oversize-VALUE repairs)
     - base-ok -> identical: 71 + 27 (r8) = 98
-    264 + 58 + 17 = 339 pairs executed (276 rows + 5 datum rows, all
+    - base-ok -> value: 4 (lane 45 R5 list-counting positives)
+    264 + 58 + 17 + 4 = 343 pairs executed (280 rows + 5 datum rows, all
     listed; plus 21 r8 rows + 37 r8 datum rows, all listed).
     The invariant is: HEAD never changes a successful base result,
     except programs that declare a numeric item with a non-numeric
@@ -1005,6 +1006,69 @@ let row_r4_d_irepl_target =
 ";
     base = BaseFault "Type mismatch: Expected bytestring constant";
     head = Cbl ("CBL-79", 13, 19, "INSPECT target N is a USAGE DATA integer (PIC 9(3)); it holds an integer, not character data; use a DISPLAY item.") }
+(* base: "integer 2" *)
+(* Lane 45 R5 (review R3 B6): a numeric TALLYING search over a
+   whole-table list target stays legal — list counting compares Data
+   values, so the BINARY needle compiles and counts both elements.
+   base: BaseValue integer 2. *)
+let row_r5_b_list_all =
+  { name = "r5-b-list-all";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.
+       01 ITEMS PIC 9(3) OCCURS 2 TIMES VALUE 42.
+       01 L PIC 9(5) VALUE 0.
+";
+    stmts = "           MOVE 42 TO N.
+           INSPECT ITEMS TALLYING L FOR ALL N.
+           GOBACK RETURNING L.
+";
+    base = BaseValue "integer 2";
+    head = Value "(con integer 2)" }
+(* base: "integer 2" *)
+(* Lane 45 R5 (review R3 B6) DATA twin of r5-b-list-all.
+   base: BaseValue integer 2. *)
+let row_r5_d_list_all =
+  { name = "r5-d-list-all";
+    ws = "       01 N PIC 9(3) USAGE DATA VALUE 42.
+       01 ITEMS PIC 9(3) OCCURS 2 TIMES VALUE 42.
+       01 L PIC 9(5) VALUE 0.
+";
+    stmts = "           MOVE 42 TO N.
+           INSPECT ITEMS TALLYING L FOR ALL N.
+           GOBACK RETURNING L.
+";
+    base = BaseValue "integer 2";
+    head = Value "(con integer 2)" }
+(* base: "integer 2" *)
+(* Lane 45 R5 (review R3 B6): the plain-FOR list-counting path also
+   lifts the numeric needle, so the BINARY search stays legal.
+   base: BaseValue integer 2. *)
+let row_r5_b_list_plain =
+  { name = "r5-b-list-plain";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.
+       01 ITEMS PIC 9(3) OCCURS 2 TIMES VALUE 42.
+       01 L PIC 9(5) VALUE 0.
+";
+    stmts = "           MOVE 42 TO N.
+           INSPECT ITEMS TALLYING L FOR N.
+           GOBACK RETURNING L.
+";
+    base = BaseValue "integer 2";
+    head = Value "(con integer 2)" }
+(* base: "integer 2" *)
+(* Lane 45 R5 (review R3 B6) DATA twin of r5-b-list-plain.
+   base: BaseValue integer 2. *)
+let row_r5_d_list_plain =
+  { name = "r5-d-list-plain";
+    ws = "       01 N PIC 9(3) USAGE DATA VALUE 42.
+       01 ITEMS PIC 9(3) OCCURS 2 TIMES VALUE 42.
+       01 L PIC 9(5) VALUE 0.
+";
+    stmts = "           MOVE 42 TO N.
+           INSPECT ITEMS TALLYING L FOR N.
+           GOBACK RETURNING L.
+";
+    base = BaseValue "integer 2";
+    head = Value "(con integer 2)" }
 (* base: "integer 42" *)
 (* Lane 45 R5: an oversized integer VALUE is a located declaration refusal (BASE binds 42).
    base: BaseValue integer 42. *)
@@ -2979,6 +3043,10 @@ let rows = [
   row_r4_b_tally_search;
   row_r4_b_tally_target;
   row_r4_d_irepl_target;
+  row_r5_b_list_all;
+  row_r5_d_list_all;
+  row_r5_b_list_plain;
+  row_r5_d_list_plain;
   row_r5_binary_wide;
   row_r5_data_wide;
   row_r5_display_wide;
