@@ -416,6 +416,9 @@ let int403 = "(program 1.1.0 (con integer 403))"
 let int423 = "(program 1.1.0 (con integer 423))"
 let int603 = "(program 1.1.0 (con integer 603))"
 let int643 = "(program 1.1.0 (con integer 643))"
+let int40 = "(program 1.1.0 (con integer 40))"
+let int44 = "(program 1.1.0 (con integer 44))"
+let int84 = "(program 1.1.0 (con integer 84))"
 
 (** Full script-context datum builder mirroring the lane-41
     probes. *)
@@ -1580,8 +1583,11 @@ let times_after_normal =
        GOBACK RETURNING N.
 |}
 
-(** Lane 44 r7 (G1): EXIT PERFORM CYCLE skips the rest of the
-    iteration (I = 3 adds nothing). COBOL 4. *)
+(** Lane 44 r9 (review R5 B1): EXIT PERFORM CYCLE skips the rest of the
+    iteration (I = 3 adds nothing). COBOL 5: I = 1,2 add (N = 2),
+    I = 3 cycles, I = 4,5,6 add (N = 5), then I = 6 stops the loop.
+    The r7 pin of 4 recorded the step-before-test bug (the I = 6
+    body never ran); corrected here. *)
 let cycle_test_after =
   prog
     {|       PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 5
@@ -1661,6 +1667,102 @@ let cycle_para_bare =
        GOBACK RETURNING N.
 PA.
        EXIT PERFORM CYCLE.
+|}
+
+(** Lane 44 r9 (review R5 B1): WITH TEST AFTER VARYING tests the
+    current counter — four bodies at I = 1,2,3,4 (N = 4, I = 4).
+    COBOL 44. *)
+let after_varying_16 =
+  prog
+    {|       PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 3
+         ADD 1 TO N
+       END-PERFORM.
+       COMPUTE M = N * 10 + I.
+       GOBACK RETURNING M.
+|}
+
+(** Lane 44 r9 (review R5 B1): the first test already holds, yet
+    the body runs once (N = 1, I = 1). COBOL 11. *)
+let after_varying_17 =
+  prog
+    {|       PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I >= 1
+         ADD 1 TO N
+       END-PERFORM.
+       COMPUTE M = N * 10 + I.
+       GOBACK RETURNING M.
+|}
+
+(** Lane 44 r9 (review R5 B1): UNTIL I = 1 holds at entry; the body
+    still runs exactly once instead of looping forever. COBOL 1. *)
+let after_eq_initial =
+  prog
+    {|       PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I = 1
+         ADD 1 TO N
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r9 (review R5 B1): CYCLE under TEST AFTER skips the
+    I = 2 add and tests the current counter (N = 8, I = 4).
+    COBOL 84. *)
+let cycle_after =
+  prog
+    {|       PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF I = 2 EXIT PERFORM CYCLE END-IF
+         ADD I TO N
+       END-PERFORM.
+       COMPUTE M = N * 10 + I.
+       GOBACK RETURNING M.
+|}
+
+(** Lane 44 r9 (review R5 B1): the CYCLE / TEST AFTER loop nested
+    in TIMES (the inner counter restarts per trip; I = 4, N = 16,
+    M = 20 at the end). COBOL 40. *)
+let cycle_after_in_times =
+  prog
+    {|       PERFORM 2 TIMES
+         PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 3
+           IF I = 2 EXIT PERFORM CYCLE END-IF
+           ADD I TO N
+         END-PERFORM
+         ADD 10 TO M
+       END-PERFORM.
+       COMPUTE N = N + M + I.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r9 (review R5 B2): a negative literal count out-of-line
+    runs zero times, like the inline form. COBOL 0. *)
+let negative_outline =
+  prog
+    {|       PERFORM PA -2 TIMES.
+       GOBACK RETURNING N.
+PA.
+       ADD 1 TO N.
+|}
+
+(** Lane 44 r9 (review R5 B3): an alphanumeric TIMES count is a
+    located refusal (it used to compile, then fault in the
+    backend with a type mismatch). MAIN cannot parse TIMES. *)
+let times_alnum =
+  replace_all prelude ~sub:"01 J PIC 9(5) VALUE 0."
+    ~rep:"01 J PIC 9(5) VALUE 0.\n01 TXT PIC X(1) VALUE \"A\"."
+  ^ {|       PERFORM TXT TIMES
+         ADD 1 TO N
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+  ^ postlude
+
+(** Lane 44 r9 (review R5 B3): an undeclared TIMES count is the
+    located undeclared-name refusal (it used to die as an
+    unlocated BE-CPS-WF free variable). MAIN cannot parse TIMES. *)
+let times_missing =
+  prog
+    {|       PERFORM NOPE TIMES
+         ADD 1 TO N
+       END-PERFORM.
+       GOBACK RETURNING N.
 |}
 
 (** Lane 44 r7 (N2): a jump phrase opening a statement still hints.
@@ -2121,7 +2223,40 @@ let suite =
         (* Lane 44 r7 (G1): EXIT PERFORM CYCLE value cells. *)
         "cycle_test_after"
         >:: check_value "cycle_test_after" ~source:cycle_test_after
-               ~datum:d00 ~head:int04 ~main:(`Refuse mainsub_syntax);
+               ~datum:d00 ~head:int05 ~main:(`Refuse mainsub_syntax);
+        (* Lane 44 r9 (review R5 B1): TEST AFTER probes pin the COBOL
+           hand values (the r8 exe gave 34/12/OOM/44/32 here). MAIN
+           cannot parse WITH TEST AFTER. *)
+        "after_varying_16"
+        >:: check_value "after_varying_16" ~source:after_varying_16
+               ~datum:d00 ~head:int44 ~main:(`Refuse mainsub_syntax);
+        "after_varying_17"
+        >:: check_value "after_varying_17" ~source:after_varying_17
+               ~datum:d00 ~head:int11 ~main:(`Refuse mainsub_syntax);
+        "after_eq_initial"
+        >:: check_value "after_eq_initial" ~source:after_eq_initial
+               ~datum:d00 ~head:int01 ~main:(`Refuse mainsub_syntax);
+        "cycle_after"
+        >:: check_value "cycle_after" ~source:cycle_after ~datum:d00
+               ~head:int84 ~main:(`Refuse mainsub_syntax);
+        "cycle_after_in_times"
+        >:: check_value "cycle_after_in_times"
+               ~source:cycle_after_in_times ~datum:d00 ~head:int40
+               ~main:(`Refuse mainsub_syntax);
+        (* Lane 44 r9 (review R5 B2): negative outline literal. *)
+        "negative_outline"
+        >:: check_value "negative_outline" ~source:negative_outline
+               ~datum:d00 ~head:int00 ~main:(`Refuse mainsub_syntax);
+        (* Lane 44 r9 (review R5 B3): TIMES count refusals. *)
+        "times_alnum"
+        >:: check_refusal "times_alnum" ~source:times_alnum ~datum:d00
+               ~sub:"SRC:24:16: PERFORM TIMES count TXT is not numeric"
+               ~mainsub:mainsub_syntax;
+        "times_missing"
+        >:: check_refusal "times_missing" ~source:times_missing
+               ~datum:d00
+               ~sub:"SRC:23:16: Undefined condition name 'NOPE'"
+               ~mainsub:mainsub_syntax;
         "cycle_last"
         >:: check_value "cycle_last" ~source:cycle_last ~datum:d00
                ~head:int02 ~main:(`Refuse mainsub_syntax);
@@ -2134,12 +2269,16 @@ let suite =
         (* Lane 44 r7 (G1): CYCLE refusals outside inline loops. *)
         "cycle_outside"
         >:: check_refusal "cycle_outside" ~source:cycle_outside ~datum:d00
-               ~sub:"EXIT PERFORM CYCLE is only supported directly inside"
+               ~sub:
+                 "SRC:23:23: EXIT PERFORM CYCLE is only supported \
+                  directly inside"
                ~mainsub:mainsub_syntax;
         "cycle_para_bare"
         >:: check_refusal "cycle_para_bare" ~source:cycle_para_bare
                ~datum:d00
-               ~sub:"EXIT PERFORM CYCLE is only supported directly inside"
+               ~sub:
+                 "SRC:26:8: EXIT PERFORM CYCLE is only supported directly \
+                  inside"
                ~mainsub:mainsub_syntax;
         (* Lane 44 r7 (G3 N2): jump-hint fires-or-not cells. *)
         "n2_pos"
