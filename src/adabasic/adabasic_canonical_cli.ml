@@ -535,18 +535,29 @@ let contract_route_outcome ~span ~message ~notes =
       ];
   }
 
+(** Lane 50 (r4 N1): the multi-validator hint gate. It mirrors what
+    [contract compile --validator <name>] would do on this file: Claim
+    and Cancel route through the FC05 overlay (the contract route
+    checks ABAS-A4G-FC05-ENVELOPE there, as the mixed Claim/Open
+    fixture demonstrates), so a Claim outside the FC05 Claim-then-
+    Cancel envelope gets no command. Authorize/Vesting keep their
+    single-validator overlays (never admitted in a multi file). *)
+let multi_envelope_admits contract name =
+  match String.lowercase_ascii name with
+  | "claim" | "cancel" ->
+      Result.is_ok (Basic_fc05_residual.check_canonical_envelope contract)
+  | "authorize" ->
+      Result.is_ok (Basic_fc03_residual.exact_validator contract)
+  | "vesting" ->
+      Result.is_ok (Basic_fc01_residual.exact_envelope contract)
+  | _ -> false
+
 let multi_validator_outcome ~filename ~span ~contract_name contract names =
   let commands =
     List.map
       (fun name ->
-        (* Lane 50 (r4 N1): a catalog name alone does not make the
-           contract route exist for this file — the named overlay
-           must also admit it. A Claim outside the FC05 Claim-then-
-           Cancel envelope (or the FC01 exactly-Claim envelope) gets
-           no command, so the mixed Claim/Open fixture no longer
-           points at a route that fails fast on its own envelope. *)
         let command =
-          if overlay_envelope_admits ~contract_name name contract then
+          if multi_envelope_admits contract name then
             contract_command ~filename ~contract_name ~single:false name
           else None
         in
