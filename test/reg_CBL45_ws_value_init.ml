@@ -7,7 +7,9 @@
     empty). D3: a value-less [PIC X(n)] whose repetition count contains
     a 9 (X(9), X(19)) binds empty bytes (was integer 0). Plus the
     A-width fix: exact-width VALUEs on PIC A(n) no longer refuse with
-    "(1 bytes)".
+    "(1 bytes)". G3: a numeric/boolean VALUE on USAGE BYTE-STRING is
+    a located CBL-78 refusal (a byte string cannot hold a number);
+    numeric USAGE BINARY / DATA keep the integer.
 
     Each cell compiles with HEAD (CABOL_REVIEW_CLI) at -O 1 and default
     and evaluates with pluc under a spending context; MAIN
@@ -333,6 +335,16 @@ let src_c45_c76_spaces =
     ~ws:"       01 WS-S PIC 9(3) VALUE SPACES.\n"
     ~stmts:"           ACCEPT.\n"
 
+let src_c45_bs_int =
+  prog ~id:"C45-BS-INT"
+    ~ws:"       01 WS-S PIC X(3) USAGE BYTE-STRING VALUE 42.\n"
+    ~stmts:ret_body
+
+let src_c45_bs_bool =
+  prog ~id:"C45-BS-BOOL"
+    ~ws:"       01 WS-S PIC X(3) USAGE BYTE-STRING VALUE TRUE.\n"
+    ~stmts:ret_body
+
 let src_c45_num_x =
   prog ~id:"C45-NUM-X"
     ~ws:"       01 WS-S PIC X(3) VALUE 12.\n"
@@ -403,6 +415,16 @@ let suite =
                ~datum:datum0
                ~head:(Refuse "cannot have the alphanumeric VALUE SPACES")
                ~main:(Refuse "cannot have the alphanumeric VALUE SPACES");
+         (* G3: a BYTE-STRING item cannot hold a number (CBL-78);
+            MAIN silently binds the dropped VALUE (empty bytes). *)
+         "bs-int"
+         >:: check_cell "c45-bs-int" ~source:src_c45_bs_int ~datum:datum0
+               ~head:(Refuse "cannot have the numeric VALUE 42")
+               ~main:(Value bs_empty);
+         "bs-bool"
+         >:: check_cell "c45-bs-bool" ~source:src_c45_bs_bool ~datum:datum0
+               ~head:(Refuse "cannot have the boolean VALUE TRUE")
+               ~main:(Value bs_empty);
          "syntax-high"
          >:: check_cell "c45-syntax-high" ~source:src_c45_syntax_high
                ~datum:datum0

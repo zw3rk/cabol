@@ -82,7 +82,9 @@ let pic_is_numeric_storage pic =
     documented defer-initialization empty (CBL-30(3), #151). An
     integer/boolean VALUE still binds an integer (documented lane-37
     rule, kept); a value-less numeric picture binds integer zero,
-    anything else empty bytes.
+    anything else empty bytes. (A numeric/boolean VALUE on USAGE
+    BYTE-STRING would bind an integer here, but the CBL-78
+    declaration check refuses it before lowering.)
 
     OCCURS handling: when [desc.occurs] is set, the scalar default is
     lifted into a Plutus [Data] list of N copies via

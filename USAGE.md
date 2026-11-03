@@ -402,6 +402,22 @@ parse error before any lane check runs). `Midnight` targets are
 unaffected. Register entry: CBL-76
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+A `USAGE BYTE-STRING` item with a numeric or boolean `VALUE` is a
+located compile error (CBL-78), reported at the `VALUE` literal
+before any statement check runs. A byte string cannot hold a number,
+so an integer or boolean initializer cannot stand:
+
+```
+prog.cabol:9:46: error: [CBL-78] BYTE-STRING item N (PIC X(3)) cannot have the numeric VALUE 42; a byte string cannot hold a number
+```
+
+Still legal: alphanumeric and hex literals, `LOW-VALUE`/`LOW-VALUES`
+(which bind bytes), any `VALUE` on a plain `USAGE DATA` or `USAGE
+BINARY` item (a numeric `VALUE` there binds the COBOL integer), and
+any `VALUE` on a `PIC X` item without a `BYTE-STRING` usage.
+`Midnight` targets are unaffected. Register entry: CBL-78
+in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## Conditions must be Bool (CBL-66)
 
 On the Cardano target, every condition position — `IF`,

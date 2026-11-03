@@ -694,63 +694,63 @@ let row_g_binary_bare_len =
     ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = EvalFault "Type mismatch: Expected list constant" }
+    head = Value "(con integer 3)" }
 (* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_g_binary_bare_sdel =
   { name = "g-binary-bare-sdel";
     ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Cbl ("CBL-70", 13, 11, "STRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
 (* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_g_binary_bare_ssrc =
   { name = "g-binary-bare-ssrc";
     ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseValue bytestring # *)
 let row_g_binary_bare_udel =
   { name = "g-binary-bare-udel";
     ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #";
-    head = Value "(con bytestring #)" }
+    head = Cbl ("CBL-70", 13, 11, "UNSTRING delimiter must be alphanumeric: N is declared as PIC 9(3).") }
 (* base: BaseFault Evaluation error: Encountered error term *)
 let row_g_binary_bare_usrc =
   { name = "g-binary-bare-usrc";
     ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Evaluation error: Encountered error term";
-    head = EvalFault "Evaluation error: Encountered error term" }
+    head = Cbl ("CBL-72", 13, 11, "UNSTRING source N is numeric (PIC 9(3)); use an alphanumeric item.") }
 (* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_g_binary_qual_sdel =
   { name = "g-binary-qual-sdel";
     ws = "       01 GRP.\n          05 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Cbl ("CBL-70", 14, 11, "STRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
 (* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_g_binary_qual_ssrc =
   { name = "g-binary-qual-ssrc";
     ws = "       01 GRP.\n          05 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseValue bytestring # *)
 let row_g_binary_qual_udel =
   { name = "g-binary-qual-udel";
     ws = "       01 GRP.\n          05 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING \"XA,BY\" DELIMITED BY N OF GRP INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #";
-    head = Value "(con bytestring #)" }
+    head = Cbl ("CBL-70", 14, 11, "UNSTRING delimiter must be alphanumeric: N OF GRP is declared as PIC 9(3).") }
 (* base: BaseFault Evaluation error: Encountered error term *)
 let row_g_binary_qual_usrc =
   { name = "g-binary-qual-usrc";
     ws = "       01 GRP.\n          05 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           UNSTRING N OF GRP DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.";
     base = BaseFault "Evaluation error: Encountered error term";
-    head = EvalFault "Evaluation error: Encountered error term" }
+    head = Cbl ("CBL-72", 14, 11, "UNSTRING source N OF GRP is numeric (PIC 9(3)); use an alphanumeric item.") }
 (* base: BaseFault Type mismatch: Expected list constant *)
 let row_g_data_bare_len =
   { name = "g-data-bare-len";
@@ -3685,13 +3685,29 @@ let test_matrix_cells _ =
   List.iter check_row rows;
   List.iter check_drow drows
 
+(** Lane 45 G2 (dropped-VALUE repair): these rows declare
+    `01 N PIC 9(3) USAGE BINARY VALUE 42` (bare) or the same `05 N`
+    under `01 GRP` (qualified). Their base success pinned the
+    dropped-VALUE defect D2 repairs: with the VALUE dropped N bound
+    empty bytes, so an empty delimiter transferred nothing, an empty
+    source contributed nothing, and an empty UNSTRING delimiter
+    matched nothing. With the VALUE honored N holds the integer 42,
+    so the byte-context rules judge it as one (CBL-70 for
+    delimiters) or contribute its S1 digits (sources) — the base
+    success is superseded by the repair, not preserved. *)
+let lane45_dropped_value_repairs =
+  [ "g-binary-bare-sdel"; "g-binary-bare-ssrc"; "g-binary-bare-udel";
+    "g-binary-qual-sdel"; "g-binary-qual-ssrc"; "g-binary-qual-udel" ]
+
 (** Round-6 invariant over the pinned pairs: HEAD never changes a
     successful base result, except programs that declare a numeric
     item with a non-numeric VALUE (base success -> CBL-76, user
     decision 2026-10-27) and, since round 9, the intended
     single-binding lane-29 rules (base success -> CBL-62 for an
     unsubscripted table element read/write, or a G1-G4
-    representation value change; user decision 2026-10-27). A
+    representation value change; user decision 2026-10-27). Since
+    lane 45 G2, the dropped-VALUE repairs above (base success ->
+    CBL-70, or base success -> S1 digits). A
     BaseFault cell pins its exact HEAD outcome: decided digits, a
     decided CBL code with file line:col, or the identical base
     fault message (enforced below for EvalFault; check_row pins
@@ -3700,6 +3716,12 @@ let test_matrix_invariant _ =
   List.iter
     (fun row ->
       match row.base, row.head with
+      (* Lane 45 G2: the dropped-VALUE repairs above supersede their
+         base success (CBL-70 for delimiters, S1 digits for sources). *)
+      | BaseValue _, Cbl ("CBL-70", _, _, _)
+        when List.mem row.name lane45_dropped_value_repairs -> ()
+      | BaseValue _, Value _
+        when List.mem row.name lane45_dropped_value_repairs -> ()
       | BaseValue v, Value h ->
           assert_equal ~msg:(row.name ^ ": base success forces identical HEAD")
             ("(con " ^ v ^ ")") h

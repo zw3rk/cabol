@@ -213,6 +213,15 @@ val check_cbl76_numeric_values :
   Cabol_common.Ast.data_division Cabol_common.Ast.node ->
   unit
 
+(** Lane 45 G3: CBL-78 — refuse a BYTE-STRING item (any level,
+    WORKING-STORAGE only) with a numeric or boolean VALUE, located at
+    the VALUE literal. No-op when CBL-57 is inactive (non-Cardano
+    target). *)
+val check_cbl78_bytestring_values :
+  cbl57_active:bool ->
+  Cabol_common.Ast.data_division Cabol_common.Ast.node ->
+  unit
+
 (** CBL-77 (user decision 2026-10-30, "Refuse ambiguous names"):
     refuse a bare data-name reference with more than one DATA
     DIVISION declaration it could denote, or a qualified reference

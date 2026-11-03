@@ -303,7 +303,9 @@ let lowered_alias_synth_desc name
     integers, literals and LOW-VALUE(S) bind bytes; with no VALUE,
     Binary/Data usage binds empty bytes, a numeric-storage picture
     binds integer zero, anything else empty bytes). Byte-backed-ness is
-    its negation. *)
+    its negation. (A numeric/boolean VALUE on USAGE BYTE-STRING also
+    answers true here, but the CBL-78 declaration check refuses it
+    before lowering.) *)
 let ws_desc_binds_integer (desc : data_description) =
   match desc.value with
   | Some (OpLiteral _) -> false
@@ -4215,6 +4217,85 @@ let check_cbl76_numeric_values ~cbl57_active data_div =
       (cbl76_collect_violations data_div.node.working_storage
          data_div.node.linkage_records))
 
+(** Lane 45 G3: true iff [desc] declares a BYTE-STRING item with a
+    numeric or boolean VALUE. [USAGE BYTE-STRING] parses to usage
+    [Data] with [declared_type] [DtByteString], so the usage alone
+    cannot tell it from a plain [USAGE DATA] item (whose integer
+    VALUE D2 honors). Only the producible numeric/boolean VALUE
+    shapes ([OpInteger] — incl. [ZERO]/[ZEROS]/[ZEROES] — and
+    [OpBool] for [TRUE]/[FALSE]) count; alphanumeric, hex and
+    [LOW-VALUE(S)] VALUEs bind bytes and stay legal. WORKING-STORAGE
+    only: a LINKAGE VALUE never reaches a binding (linkage reads the
+    datum), so there is no silent kind switch to refuse there. *)
+let cbl78_violates (desc : data_description) =
+  desc.declared_type = Some Cabol_common.Ast.DtByteString
+  && (match desc.value with
+     | Some (Cabol_common.Ast.OpInteger _ | Cabol_common.Ast.OpBool _) ->
+         true
+     | _ -> false)
+
+(** All CBL-78 candidates in document order (subordinates included,
+    like the CBL-76 scan). *)
+let cbl78_collect_violations ws_entries =
+  let rec scan_entries entries =
+    List.concat_map
+      (fun (entry : data_entry node) ->
+        match entry.node with
+        | ConditionName _ -> []
+        | DataDescription d ->
+            let here =
+              if cbl78_violates d then [ (entry.loc, d) ] else []
+            in
+            here @ scan_entries d.subordinates)
+      entries
+  in
+  scan_entries ws_entries
+
+(** Lane 45 G3 (controller decision, round 3): refuse the first
+    BYTE-STRING item with a numeric or boolean VALUE — on the Cardano
+    target only (the Midnight lowering is untouched). A byte string
+    cannot hold a number: D2 would otherwise bind the VALUE to a
+    UPLC integer (the documented lane-37 rule for plain items, kept
+    for numeric USAGE BINARY/DATA), silently switching the item's
+    kind. Runs on declarations right after the CBL-76 check (hence
+    before the PIC/VALUE width check and before any statement check),
+    located at the VALUE literal through the same source slice the
+    CBL-76 check reads. *)
+let check_cbl78_bytestring_values ~cbl57_active data_div =
+  if cbl57_active then (
+    match cbl78_collect_violations data_div.node.working_storage with
+    | [] -> ()
+    | (entry_loc, desc) :: _ ->
+        let loc, spelling = cbl76_value_loc entry_loc in
+        let value_text =
+          match spelling with
+          | Some s -> s
+          | None -> (
+              match desc.value with
+              | Some (Cabol_common.Ast.OpInteger n) -> string_of_int n
+              | Some (Cabol_common.Ast.OpBool b) ->
+                  if b then "TRUE" else "FALSE"
+              | _ -> "?")
+        in
+        let class_ =
+          match desc.value with
+          | Some (Cabol_common.Ast.OpBool _) -> "boolean"
+          | _ -> "numeric"
+        in
+        let pic =
+          match desc.picture with
+          | Some p -> Printf.sprintf " (PIC %s)" p
+          | None -> ""
+        in
+        Error.raise
+          (Error.StringRule
+             ( loc,
+               "CBL-78",
+               Printf.sprintf
+                 "BYTE-STRING item %s%s cannot have the %s VALUE %s; a \
+                  byte string cannot hold a number"
+                 desc.name pic class_ value_text )))
+
 (** Lane 37 round 7 (controller decision 1): ONE classifier,
     allow-list. [operand_runtime_kind] is the only kind answer on
     the STRING/UNSTRING/LENGTH OF paths; the pre-pass feeds it. A
@@ -7191,17 +7272,25 @@ type operand_read_site = [ `Compare | `Arith | `Other ]
       the same CBL-74/75 leniency reason as MAP binders
       (FUNCTION-argument and arithmetic sites stay Unknown).
     - WS USAGE DATA items (scalar shape only): an UNWRITTEN item
-      holds its native empty-bytestring initial value
-      ([Transform_perf.scalar_default] binds empty bytes for every
-      USAGE DATA description) -> Bytes. A WRITTEN item (its storage
+      holds its initial value ([Transform_perf.scalar_default]:
+      an integer/boolean VALUE binds an integer (lane 45 D2), anything
+      else empty bytes) -> Int for an integer binding, else Bytes.
+      A WRITTEN item (its storage
       key is in [ctx.lane37_written_keys]) gets the N1 write join
       ([ctx.lane34_data_kinds]): all Bytes writes -> Bytes, all Int
-      -> Int, all Data -> Data (the latter two unreachable while
-      the native initial joins Bytes), mixed or unknown -> Unknown.
+      -> Int, all Data -> Data (Data unreachable: no DATA binding is
+      Data-wrapped; whether Int is reachable depends on the initial —
+      an integer VALUE joins Int, anything else Bytes), mixed or
+      unknown -> Unknown.
       A written key with no join entry (a non-DATA description
       sharing the key) falls through -> [None] -> Unknown below.
       Non-scalar shapes (OCCURS lists, groups, MAP-OF, OPTIONAL)
       bind list/group terms, not the native scalar -> [None].
+    - WS USAGE BINARY items (lane 45 G1; scalar shape, no enclosing
+      OCCURS, only): an UNWRITTEN item whose VALUE binds an integer
+      holds that integer (lane 45 D2) -> Int. Written items and items
+      binding bytes keep [None] -> Unknown below (their bytes lowering
+      is correct, and a written binding may no longer be the VALUE).
     - A LINKAGE USAGE DATA item stays [None] -> Unknown: the
       comparison lowering unwraps it by the other operand's kind
       ([maybe_unwrap_int]/[maybe_unwrap_bs]), so its term type is
@@ -7297,7 +7386,33 @@ let lane34_binder_kind ~site ctx op decl =
             | Some `Int -> Some `Int
             | Some `Data -> Some `Data
             | Some `Unknown | None -> None)
+          else if ws_desc_binds_integer d then
+            (* Lane 45 G1: an unwritten DATA item whose VALUE binds an
+               integer (D2 honors it instead of dropping it) holds an
+               integer, not empty bytes — byte-context checks (CBL-67
+               comparisons, CBL-74 FUNCTION arguments, the STRING shape
+               and delimiter rules through the shared kind) judge it
+               as one. Any other VALUE still binds bytes. *)
+            Some `Int
           else Some `Bytes)
+      | Some d
+        when (not (has_data_children d))
+             && d.occurs = None && (not d.occurs_dynamic)
+             && d.map_of = None && (not d.optional_item)
+             && d.usage = Some Binary
+             && nearest_occurs_desc chain = None
+             && ws_desc_binds_integer d -> (
+          (* Lane 45 G1: an unwritten scalar BINARY item whose VALUE
+             binds an integer holds an integer (D2 honors the VALUE
+             instead of dropping it), so the shared kind answers [Int]
+             and the byte-context checks refuse or digitize it instead
+             of compiling a fault. A written item may hold bytes now:
+             report nothing ([Unknown]), like any other unproven
+             storage. Items binding bytes keep today's [Unknown]
+             leniency (their bytes lowering is correct). *)
+          let key = lane37_key_of_desc ctx None d in
+          if List.mem key ctx.lane37_written_keys then None
+          else Some `Int)
       | _ -> None)
   | _ -> None
 
