@@ -283,9 +283,11 @@ let test_native_artifact_and_sizes _ =
          stays 597 (names cost 0 bytes in flat UPLC). *)
       (* Lane 48r2 (null-proven shared gate + S3 nested payload
          checks): the gate prefix grows, so FC01 pretty 30,000-within ->
-         31,275 over the historical 30,000 probe. Pinned, not relaxed. *)
+         31,275 over the historical 30,000 probe. Pinned, not relaxed.
+         Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload):
+         pretty 31,275 -> 31,987. Pinned, not relaxed. *)
       (match report.ceiling_checks.pretty_text with
-       | E.Ceiling_exceeded { observed = 31275; ceiling = 30000 } -> ()
+       | E.Ceiling_exceeded { observed = 31987; ceiling = 30000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -295,9 +297,10 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_unavailable _ -> "unavailable"
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
-      (* Lane 48r2: FC01 compact 24,385 -> 24,633 over the 5,000 probe. *)
+      (* Lane 48r2: FC01 compact 24,385 -> 24,633 over the 5,000 probe.
+         Lane 48r3: compact 24,633 -> 24,983. Pinned, not relaxed. *)
       (match report.ceiling_checks.compact_text with
-       | E.Ceiling_exceeded { observed = 24633; ceiling = 5000 } -> ()
+       | E.Ceiling_exceeded { observed = 24983; ceiling = 5000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -308,9 +311,11 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
       (* Lane 48r2: FC01 flat 600-within -> 605 over the 600 probe.
-         Pinned, not relaxed. *)
+         Pinned, not relaxed.
+         Lane 48r3: flat 605 -> 636 over the 600 probe. Pinned, not
+         relaxed. *)
       (match report.ceiling_checks.flat with
-       | E.Ceiling_exceeded { observed = 605; ceiling = 600 } -> ()
+       | E.Ceiling_exceeded { observed = 636; ceiling = 600 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -320,8 +325,10 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_unavailable _ -> "unavailable"
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
+      (* Lane 48r3: FC01 double-CBOR 620-within -> 642 over the 620 probe.
+         Pinned, not relaxed. *)
       (match report.ceiling_checks.double_cbor with
-       | E.Within_ceiling -> ()
+       | E.Ceiling_exceeded { observed = 642; ceiling = 620 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
