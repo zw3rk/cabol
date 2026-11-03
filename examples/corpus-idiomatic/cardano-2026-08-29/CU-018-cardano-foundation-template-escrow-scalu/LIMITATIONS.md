@@ -21,13 +21,13 @@ Lane uncertainties for the reviewer: Parse route NOT run (lane instructions forb
 
 ## cabol
 
-- Contract-balance legs inexpressible (no input/output selection or value arithmetic, CBL-25): balance==initializationAmount before deposit (source :90-93) and balance==escrow+init before pay/refund (:117-120, :155-158) - lane 53 fail-closed all three arms (CBL-28 rung b) instead of accepting on signatures alone.
-- Exactly-one-contract-output (:85-86) and exactly-one-buyer-output (:88) count checks - no list-length intrinsic or output inspection; covered by the fail-closed arms.
-- Output value checks - contract output total==escrow+init (:95-100), seller receives exactly escrow+init on Pay (:142-147), buyer receives exactly escrowAmount on Refund (:180-183) - no output value sums; covered by the fail-closed arms.
-- Inline-datum preservation on the contract output (:102-109, inlineData === receivedData) - no output-datum inspection or whole-Data equality (CBL-25 last bullet); covered by the fail-closed arms.
-- Non-empty seller/buyer output presence (:127-135, :160-173) - findOwnOutputsByCredential has no surface equivalent; covered by the fail-closed arms.
-- Net acceptance relation (CBL-28, lane 53): artifact is strictly STRONGER than source - every action arm rejects (`REJECT BECAUSE "DEPOSIT/PAYMENT/REFUND CHECKS CANNOT BE VERIFIED"`), so every source-valid deposit, payment, and refund rejects; the reviewer mismatch vector CU-018.mismatch-tag2 (accept-before, source rejects) now rejects. Posture rung (b) fail-closed, disclosed in banner (matches the AdaBasic sibling's reject-all posture).
-- ESCROW-AMOUNT/INITIALIZATION-AMOUNT declared PIC S9(18) USAGE COMP-5 for exact wire shape but unreferenced in the procedure - their comparisons are the recorded gaps.
+- Contract-balance legs (source :90-93, :117-120, :155-158) - lane 53 r2 rung (a): own input selected by spending-outref walk, lovelace accumulated per input via `value-of-nth-input-asset`, compared by policy.
+- Exactly-one-contract-output (:85-86) and exactly-one-buyer-output (:88) count checks - lane 53 r2: `COUNT-CONTRACT-OUTPUTS` / `COUNT-PARTY-OUTPUTS` walks select by payment-credential `data-equals` and count with `PERFORM VARYING` + `LENGTH OF`, each required to equal 1.
+- Output value checks - contract output total==escrow+init (:95-100), seller receives exactly escrow+init on Pay (:142-147), buyer receives exactly escrowAmount on Refund (:180-183) - lane 53 r2: `value-of-nth-output-asset` sums + `COMPUTE` policy comparisons.
+- Inline-datum preservation on the contract output (:102-109, inlineData === receivedData) - lane 53 r2: contract-output arm-2 inline datum read field-wise and compared tag + all four fields (exact under the source's positional Scala 3 `derives ToData` decode).
+- Non-empty seller/buyer output presence (:127-135, :160-173) - lane 53 r2: exactly-one party-output count above plus the party payment to the exact amount doubles as the presence leg.
+- Net acceptance relation (CBL-28, lane 53 r2): artifact is exact on all three arms (rung a) - valid deposit/payment/refund accept, 14 reject legs plus the reviewer mismatch vector CU-018.mismatch-tag2 reject, all at default and -O 1. Disclosed in banner.
+- ESCROW-AMOUNT/INITIALIZATION-AMOUNT declared PIC S9(18) USAGE COMP-5 for exact wire shape and compared by policy (`COMPUTE WS-NEED = ESCROW-AMOUNT + INITIALIZATION-AMOUNT`); buyer-overpayment reduces the escrow sum to the exact need (matches source equality), a shortfall rejects.
 - Source require() messages have no carrier on the locked VALIDATE SIGNATURE form; getOrFail("Datum not found") and the Scala match failure are re-spelled as REJECT literals "DATUM NOT FOUND" / "ESCROW ACTION NOT RECOGNISED".
 - findOwnInputOrFail/contractAddress/contractInputs (:54-57) are boundary machinery the locked route resolves from SPENDING-INFO TAG 1; no separate artifact leg.
 
