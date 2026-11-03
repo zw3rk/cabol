@@ -337,8 +337,9 @@ let failure_of_surface_error (error : Surface_bridge.error) : B.Compile.compile_
           ];
       }
 
-(** Surface teaching-atom warnings as backend [Warning] diagnostics (P1
-    diagnostics lane, 2026-11-03). Same span/note rendering as the refusal
+(** Surface warnings as backend [Warning] diagnostics (P1 diagnostics
+    lane, 2026-11-03; FAM-2 2026-11-03 leaves the channel empty — no
+    warning producer remains). Same span/note rendering as the refusal
     channel above, but [Warning] severity so outcomes still carry artifacts
     and [Diagnostic.has_error] stays false. *)
 let warnings_of_surface_diagnostics (warnings : S.diagnostic list) :
