@@ -979,16 +979,16 @@ let test_fc05_vault_claim_pascard _ =
   let a = assert_arts ~label:"FC05 claim" out in
   assert_bool "FC05 residual"
     (a.residual_mode = Some Backend_artifacts.Residual);
-  (* claim.pascard is the teaching residual, not the datum-bound vault.
-     It still names the teaching atoms ben/cust until the PasCard route
-     candidate lands. Canonical vault.pascard uses enrolled frozen PKHs. *)
+  (* claim.pascard names the family's frozen ben credential per FAM-2
+     (user decision 2026-11-03); the teaching atom "ben" no longer signs.
+     Canonical vault.pascard uses enrolled frozen PKHs. *)
   let sc_ok =
-    sc ~signatories:[ "ben" ] ~validity_lower:2000
-      ~output_addrs:[ ("ben", 50) ]
+    sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+      ~output_addrs:[ (frozen_ben, 50) ]
   in
   let sc_pay =
-    sc ~signatories:[ "ben" ] ~validity_lower:2000
-      ~output_addrs:[ ("ben", 5) ]
+    sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+      ~output_addrs:[ (frozen_ben, 5) ]
   in
   assert_bool "FC05 +" (Eval_reference.is_unit_success (eval_arts a sc_ok));
   assert_bool "FC05 −pay" (Eval_reference.is_failure (eval_arts a sc_pay))
@@ -1002,12 +1002,12 @@ let test_fc05_cancel_pascard _ =
   let out = Cabol_pascard.Pascard.compile_source src in
   let a = assert_arts ~label:"FC05 cancel" out in
   let sc_ok =
-    sc ~signatories:[ "cust" ] ~validity_lower:2000
-      ~output_addrs:[ ("x", 1) ]
+    sc ~signatories:[ frozen_cust ] ~validity_lower:2000
+      ~output_addrs:[ (frozen_other, 1) ]
   in
   let sc_bad =
-    sc ~signatories:[ "ben" ] ~validity_lower:2000
-      ~output_addrs:[ ("x", 1) ]
+    sc ~signatories:[ frozen_ben ] ~validity_lower:2000
+      ~output_addrs:[ (frozen_other, 1) ]
   in
   assert_bool "cancel +" (Eval_reference.is_unit_success (eval_arts a sc_ok));
   assert_bool "cancel −" (Eval_reference.is_failure (eval_arts a sc_bad))
