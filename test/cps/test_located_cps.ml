@@ -1001,16 +1001,24 @@ let test_k4_guard_refuses_halt_erasing_tlet _ =
       (match loc_opt with
       | Some l -> assert_loc_equal stmt_loc l
       | None -> assert_failure "K4 refusal is unlocated"));
-  (* (b) A TLet binding the loop fix value (a closure) applied by its
-     tail is not sequencing: the kernel halts run only on invocation.
+  (* (b) A TLet binding the loop fix value (a deferred closure:
+     the self-lambda's body is itself a parameter lambda, the shape
+     the transform and the front ends produce) applied by its tail is
+     not sequencing: the kernel halts run only on invocation.
      No refusal. *)
   let kernel =
     TIf (TVar "c", THalt (TValue (VInt 5)), THalt (TValue (VInt 6)))
   in
+  let deferred_kernel =
+    TApp (TValue (VBuiltin "lambda"), [ TVar "arg"; kernel ])
+  in
   let fix_spine =
     TApp
       ( TValue (VBuiltin "fix"),
-        [ TApp (TValue (VBuiltin "lambda"), [ TVar "self"; kernel ]) ] )
+        [
+          TApp
+            (TValue (VBuiltin "lambda"), [ TVar "self"; deferred_kernel ]);
+        ] )
   in
   let loop_binding = TLet ("lv", fix_spine, TApp (TVar "lv", [])) in
   (match run_guard loop_binding with
@@ -1028,14 +1036,17 @@ let test_k4_guard_refuses_halt_erasing_tlet _ =
         ("H1 refusal must name the paragraph, got: " ^ msg)
         (k4_contains msg "cannot lower PERFORM of PA"))
 
-(* Lane 42 r10, F1: the loop-binding skip sees through [TLocated] at
-   head and binder positions. Front ends that build CPS with a located
-   constructor on every node (CardaLog FC03 via [Cps_builder], which
-   wraps the applied tail variable) build a genuine loop binding the
-   guard must not refuse. The negative controls pin that the
-   transparency changes nothing for genuine halt-erasures: a wrapped
-   head applying a different variable, and a wrapped non-fix halting
-   binding, are still refused. *)
+(* Lane 42 r10, F1, tightened r11, B1/N1: the loop-binding skip sees
+   through [TLocated] at tail-call head position, but only for a
+   genuine deferred closure (self-lambda body is itself a [lambda]).
+   Front ends that build CPS with a located constructor on every node
+   (CardaLog FC03 via [Cps_builder], which wraps the applied tail
+   variable's head) build such a binding and the guard must not
+   refuse it. The negative controls pin that the transparency changes
+   nothing for genuine halt-erasures: a wrapped head applying a
+   different variable, a wrapped non-fix halting binding, and the
+   reviewer's immediately-halting fix shape (wrapped and unwrapped),
+   are all still refused. *)
 let test_k4_guard_sees_through_located_loop_tail _ =
   let stmt_loc = loc "k4-located.cabol" 7 in
   let run_guard term =
@@ -1046,25 +1057,52 @@ let test_k4_guard_sees_through_located_loop_tail _ =
     with Transform_error.Error (Transform_error.Located (_, msg)) ->
       Some msg
   in
+  (* Lane 42 r11, B1/N1: the positive fixture is a genuine deferred
+     closure — the self-lambda's body is itself a parameter lambda,
+     the loop-kernel shape the transform and the front ends (FC03)
+     produce. The reviewer's fake-fix shape [fix (lambda self. THalt
+     ...)] halts when the fix is evaluated, so it may halt and both
+     its unwrapped and head-wrapped forms must be refused. *)
   let kernel =
     TIf (TVar "c", THalt (TValue (VInt 5)), THalt (TValue (VInt 6)))
+  in
+  let deferred_kernel =
+    TApp (TValue (VBuiltin "lambda"), [ TVar "arg"; kernel ])
   in
   let fix_spine =
     TApp
       ( TValue (VBuiltin "fix"),
-        [ TApp (TValue (VBuiltin "lambda"), [ TVar "self"; kernel ]) ] )
+        [
+          TApp
+            (TValue (VBuiltin "lambda"), [ TVar "self"; deferred_kernel ]);
+        ] )
   in
-  (* (a) The FC03 shape: tail call head wrapped in [TLocated]. *)
-  let wrapped_tail = TLocated (outer_loc, TApp (TVar "lv", [])) in
-  (match run_guard (TLet ("lv", fix_spine, wrapped_tail)) with
+  let fake_fix_spine =
+    TApp
+      ( TValue (VBuiltin "fix"),
+        [
+          TApp
+            ( TValue (VBuiltin "lambda"),
+              [ TVar "self"; THalt (TValue (VInt 5)) ] );
+        ] )
+  in
+  (* (a) The FC03 shape: the tail call HEAD wrapped in [TLocated]
+     ([TApp (TLocated (loc, TVar "lv"), ...)], what [Cps_builder.app]
+     builds), over a genuine deferred closure. No refusal. *)
+  let wrapped_head_tail =
+    TApp (TLocated (outer_loc, TVar "lv"), [])
+  in
+  (match run_guard (TLet ("lv", fix_spine, wrapped_head_tail)) with
   | None -> ()
   | Some msg ->
       assert_failure
-        ("K4 guard refused a located-wrapped loop tail call: " ^ msg));
-  (* (b) Wrapped head applying a DIFFERENT variable is not the bound
-     loop: still refused. *)
-  let wrong_tail = TLocated (outer_loc, TApp (TVar "other", [])) in
-  (match run_guard (TLet ("lv", fix_spine, wrong_tail)) with
+        ("K4 guard refused a located-head loop tail call: " ^ msg));
+  (* (b) Head-wrapped call applying a DIFFERENT variable is not the
+     bound loop: still refused. *)
+  let wrong_head_tail =
+    TApp (TLocated (outer_loc, TVar "other"), [])
+  in
+  (match run_guard (TLet ("lv", fix_spine, wrong_head_tail)) with
   | None ->
       assert_failure
         "K4 guard did not refuse a loop spine applied by another variable"
@@ -1072,8 +1110,10 @@ let test_k4_guard_sees_through_located_loop_tail _ =
       assert_bool
         ("H1 refusal must name the paragraph, got: " ^ msg)
         (k4_contains msg "cannot lower PERFORM of PA"));
-  (* (c) Wrapped non-fix halting binding is still refused. *)
-  let wrapped_halt_tail = TLocated (outer_loc, TApp (TVar "x", [])) in
+  (* (c) Head-wrapped non-fix halting binding is still refused. *)
+  let wrapped_halt_tail =
+    TApp (TLocated (outer_loc, TVar "x"), [])
+  in
   (match
      run_guard
        (TLet ("x", THalt (TValue (VInt 5)), wrapped_halt_tail))
@@ -1081,6 +1121,36 @@ let test_k4_guard_sees_through_located_loop_tail _ =
   | None ->
       assert_failure
         "K4 guard did not refuse a wrapped halt-erasing TLet"
+  | Some msg ->
+      assert_bool
+        ("H1 refusal must name the paragraph, got: " ^ msg)
+        (k4_contains msg "cannot lower PERFORM of PA"));
+  (* (d) The reviewer's fake-fix shape (unwrapped): [fix] applied to a
+     self-lambda whose body halts immediately is not a deferred
+     closure — the halt runs at binding time — so the following halt
+     is erased and the binding must be refused. *)
+  (match
+     run_guard (TLet ("lv", fake_fix_spine, TApp (TVar "lv", [])))
+   with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse an immediately-halting fix binding"
+  | Some msg ->
+      assert_bool
+        ("H1 refusal must name the paragraph, got: " ^ msg)
+        (k4_contains msg "cannot lower PERFORM of PA"));
+  (* (e) The same fake-fix shape with a located-wrapped head (the r10
+     extension made this pass): still refused. *)
+  (match
+     run_guard
+       (TLet
+          ( "lv",
+            fake_fix_spine,
+            TApp (TLocated (outer_loc, TVar "lv"), []) ))
+   with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse a head-wrapped immediately-halting fix binding"
   | Some msg ->
       assert_bool
         ("H1 refusal must name the paragraph, got: " ^ msg)
