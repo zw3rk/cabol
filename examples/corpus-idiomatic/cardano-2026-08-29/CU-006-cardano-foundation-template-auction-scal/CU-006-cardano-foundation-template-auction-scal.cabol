@@ -58,17 +58,20 @@
       * Capability gaps on the locked surface (per CBL-26). The
       * translated subset keeps: spending datum required, redeemer
       * dispatch, START fails in spending. BID is fully translated
-      * (CBL-28 rung a, lane 53 r2): PLACE-BID restates every
-      * handleBid leg — indexed input/continuation, fence,
-      * signature, seller/bid/datum/NFT/lovelace legs. END stays
-      * fail-closed (rung b): the double-satisfaction NFT sums
-      * fold arbitrary token names with no key-enumeration
-      * construct.
+      * (CBL-28 rung a, lane 53 r2; refund lane 53 r3):
+      * PLACE-BID restates every handleBid leg — indexed
+      * input/continuation, fence, signature, seller/bid/datum/
+      * NFT/lovelace legs, and the previous-bidder refund
+      * (Some: nonnegative index, enterprise address, exact
+      * lovelace; None: no refund). END stays fail-closed
+      * (rung b): the double-satisfaction NFT sums fold arbitrary
+      * token names with no key-enumeration construct.
       *
-      * Net acceptance relation (CBL-28, lane 53 r2): exact on BID
-      * (verified per leg: valid bids accept; unsigned,
-      * not-higher, late, seller-bidder, index, staking,
-      * wrong-script, NFT-less, datum-mismatch and underfunded
+      * Net acceptance relation (CBL-28, lane 53 r3): exact on BID
+      * (verified per leg: genuine first bids and exact-refund
+      * second bids accept; unsigned, not-higher, late,
+      * seller-bidder, index, staking, wrong-script, NFT-less,
+      * datum-mismatch, underfunded and unrefunded/misrefunded
       * cases reject); END strictly stronger; minting invocations
       * reject at the boundary decode.
       *   - One LINKAGE boundary declares exactly one ScriptInfo
@@ -170,6 +173,16 @@
           05 WS-NEW-ITEM        USAGE DATA.
           05 WS-NFT-QTY         PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-CONT-LOVE       PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Previous-bidder refund walk (lane 53 r3): the
+      *    redeemer refund index selects the refund output; the
+      *    previous bidder hash and the refund lovelace return
+      *    here (Auction.scala 237-251).
+          05 WS-REFUND-PKH      PIC X(28).
+          05 WS-REFUND-OUT      USAGE DATA.
+          05 WS-REFUND-ADDRESS  USAGE DATA.
+          05 WS-REFUND-STAKE   USAGE DATA.
+          05 WS-REFUND-SCRATCH  PIC X(28).
+          05 WS-REFUND-LOVE     PIC S9(18) USAGE COMP-5 VALUE 0.
        01 WS-ADA.
           05 WS-ADA-POL         PIC X(1) VALUE x"".
           05 WS-ADA-NAME        PIC X(1) VALUE x"".
@@ -237,7 +250,8 @@
       *    and raises the bid; the indexed continuation sits at
       *    the script-hash enterprise address with the inline
       *    expected new datum, exactly one auction NFT, and no
-      *    less lovelace (Auction.scala handleBid).
+      *    less lovelace; the previous bidder is refunded exactly
+      *    at the refund index (Auction.scala handleBid).
                        PERFORM PLACE-BID
                   WHEN CONSTR 2 ()
       *    END (lane 53 fail-closed, CBL-28 rung b): the
@@ -387,6 +401,84 @@
                   RETURNING WS-CONT-LOVE
            IF WS-CONT-LOVE IS LESS THAN WS-BID-AMOUNT
                REJECT BECAUSE "CONTINUATION UNDERFUNDED"
+           END-IF
+           PERFORM CHECK-PREVIOUS-REFUND.
+      *
+       CHECK-PREVIOUS-REFUND.
+      *
+      *    Previous-bidder refund (lane 53 r3; Auction.scala
+      *    237-251): the spending datum's highest bidder is
+      *    Some(previous) or None. Some requires a nonnegative
+      *    redeemer refund index selecting the output that pays
+      *    exactly the previous bid in lovelace to that bidder's
+      *    enterprise address (pubkey credential, no staking);
+      *    None needs no refund.
+      *
+           CALL "data-constr-tag"
+               USING HIGHEST-BIDDER OF AUCTION-DATUM
+                  RETURNING WS-CRED-TAG
+           IF WS-CRED-TAG IS EQUAL TO 0
+               CALL "data-constr-field-bytes"
+                   USING HIGHEST-BIDDER OF AUCTION-DATUM 0
+                      RETURNING WS-REFUND-PKH
+               PERFORM CHECK-REFUND-OUTPUT
+           ELSE
+               IF WS-CRED-TAG IS NOT EQUAL TO 1
+                   REJECT BECAUSE "BIDDER FIELD MALFORMED"
+               END-IF
+           END-IF.
+      *
+       CHECK-REFUND-OUTPUT.
+      *
+      *    The indexed refund output (outputs.at, so an
+      *    out-of-range index rejects like the source throw):
+      *    enterprise address of the previous bidder, exactly
+      *    the previous bid in lovelace.
+      *
+           IF WS-REFUND-IDX IS LESS THAN 0
+               REJECT BECAUSE "REFUND INDEX REQUIRED"
+           END-IF
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF AUCTION-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               COMPUTE WS-NTH = WS-IDX - 1
+               IF WS-NTH IS EQUAL TO WS-REFUND-IDX
+                   CALL "data-constr-field-data"
+                       USING AUCTION-OUTPUTS(WS-IDX) 0
+                          RETURNING WS-REFUND-ADDRESS
+                   MOVE 1 TO WS-FOUND
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "REFUND INDEX OUT OF RANGE"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-REFUND-ADDRESS 0 RETURNING WS-OTHER-CRED
+           CALL "data-constr-tag"
+               USING WS-OTHER-CRED RETURNING WS-CRED-TAG
+           IF WS-CRED-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "REFUND MUST GO TO BIDDER PUBKEY"
+           END-IF
+           CALL "data-constr-field-bytes"
+               USING WS-OTHER-CRED 0 RETURNING WS-REFUND-SCRATCH
+           IF NOT FUNCTION EQUALS-BYTES(
+                  WS-REFUND-SCRATCH, WS-REFUND-PKH)
+               REJECT BECAUSE "REFUND MUST GO TO PREVIOUS BIDDER"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-REFUND-ADDRESS 1 RETURNING WS-REFUND-STAKE
+           CALL "data-constr-tag"
+               USING WS-REFUND-STAKE RETURNING WS-STAKE-TAG
+           IF WS-STAKE-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "REFUND ADDRESS HAS STAKING"
+           END-IF
+           CALL "value-of-nth-output-asset"
+               USING WS-REFUND-IDX WS-ADA-POL WS-ADA-NAME
+                  RETURNING WS-REFUND-LOVE
+           IF WS-REFUND-LOVE IS NOT EQUAL TO HIGHEST-BID
+                   OF AUCTION-DATUM
+               REJECT BECAUSE "REFUND MUST PAY PREVIOUS BID"
            END-IF.
       *
        FIND-OWN-INPUT.
