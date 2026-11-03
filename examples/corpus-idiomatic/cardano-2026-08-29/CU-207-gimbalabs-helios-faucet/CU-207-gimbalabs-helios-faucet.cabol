@@ -64,11 +64,12 @@
       * inline-datum read plus whole-record datum equality
       * (CBL-25). The source requires no signature and no time
       * fence, so no VALIDATE SIGNATURE/TIME-RANGE gate exists
-      * to restate. Net acceptance: weaker than the source.
-      * Every source-accepted transaction is accepted, plus any
-      * spend whose datum decodes and whose redeemer is
-      * Withdraw, regardless of the token movements SPV1-SPV5
-      * verify.
+      * to restate. Lane 53 takes the fail-closed rung (CBL-28
+      * rung b): the Withdraw arm rejects, since accepting on
+      * the redeemer shape alone would authorize draining the
+      * faucet. Net acceptance relation (CBL-28, lane 53):
+      * strictly STRONGER than the source — the artifact accepts
+      * no spends, so every source-valid withdrawal rejects.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -133,17 +134,19 @@
            IF FAUCET-DATUM IS NOT OMITTED
                EVALUATE MATCHING REDEEMER
                   WHEN CONSTR 0 (WS-SENDER-PKH, WS-ACCESS-TOKEN-NAME)
-      *    Withdraw. Source also requires (SPV1-SPV5; all needing
-      *    output, value, or current-input introspection, gaps
-      *    per the banner): exactly one continuing output at this
-      *    validator's own address, at least one output to the
-      *    sender, the faucet-token quantity drawn down by
-      *    exactly WITHDRAWAL-AMOUNT, the sender's output
-      *    carrying exactly WITHDRAWAL-AMOUNT faucet tokens and
-      *    exactly 1 access token, and the continuing output's
-      *    inline datum equal to the spent datum. Expressed
-      *    here: the Withdraw redeemer shape only.
-                     ACCEPT
+      *    Withdraw (lane 53 fail-closed, CBL-28 rung b). Source
+      *    also requires (SPV1-SPV5; all needing output, value, or
+      *    current-input introspection, gaps per the banner):
+      *    exactly one continuing output at this validator's own
+      *    address, at least one output to the sender, the
+      *    faucet-token quantity drawn down by exactly
+      *    WITHDRAWAL-AMOUNT, the sender's output carrying exactly
+      *    WITHDRAWAL-AMOUNT faucet tokens and exactly 1 access
+      *    token, and the continuing output's inline datum equal to
+      *    the spent datum. Accepting on the redeemer shape alone
+      *    would authorize draining the faucet, so the arm rejects.
+                     REJECT BECAUSE
+                         "WITHDRAW CHECKS CANNOT BE VERIFIED"
                   WHEN OTHER
                      REJECT BECAUSE "WRONG REDEEMER"
                END-EVALUATE
