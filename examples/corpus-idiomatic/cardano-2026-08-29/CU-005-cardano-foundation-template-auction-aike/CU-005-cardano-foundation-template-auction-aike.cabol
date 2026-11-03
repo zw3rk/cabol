@@ -182,6 +182,27 @@
       *    the redeemer then drives the state machine.
       *
            IF AUCTION-DATUM IS NOT OMITTED
+      *    Datum field kind (lane 53 r4): asset_name is
+      *    ByteArray (auction.ak 28-29), so it must decode as
+      *    bytes — an integer asset_name rejects here, in BID
+      *    and in END alike.
+               CALL "data-as-bytestring"
+                   USING ASSET-NAME OF AUCTION-DATUM
+                      RETURNING WS-SCRATCH
+      *    Nullary redeemer shape (lane 53 r4): every Action
+      *    constructor (BID/WITHDRAW/END, auction.ak 32-36) is
+      *    nullary, so the redeemer must equal Constr tag []
+      *    whole-Data — a trailing field rejects.
+               CALL "data-constr-tag"
+                   USING REDEEMER RETURNING WS-CRED-TAG
+               MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(WS-CRED-TAG, WS-FIELDS)
+                   TO WS-EXPECTED
+               CALL "data-equals"
+                   USING REDEEMER WS-EXPECTED RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE "AUCTION REDEEMER NOT EXACT"
+               END-IF
                EVALUATE MATCHING REDEEMER
                   WHEN CONSTR 0 ()
       *    BID (lane 53 r2 rung a): rebuild the auction UTxO at
