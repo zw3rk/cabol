@@ -59,12 +59,14 @@
 
    Redeemer ABI: type GiftCardAction = (Mint, Burn) preserves the
    source declaration order (oneshot.ak:25-28) - Mint binds Constr 0,
-   Burn binds Constr 1 (PAS-18). The Burn branch is a dead branch with
-   bare accept (the CU-005/CU-052 pattern): the source demands
-   amount == -1 and the name pin (oneshot.ak:43), no negative-quantity
-   form exists, and MintsExactlyOne would twist, not translate, the
-   branch (it demands a mint on a burn; CU-052 wording) - so Burn
-   accepts unconditionally, a recorded fail-open.
+   Burn binds Constr 1 (PAS-18). The Burn branch carries an
+   unsatisfiable SignedBy(nobody) require and fails closed (PAS-19(b);
+   the CU-063 precedent): the source demands amount == -1 and the name
+   pin (oneshot.ak:43), no negative-quantity form exists, and
+   MintsExactlyOne would twist, not translate, the branch (it demands a
+   mint on a burn; CU-052 wording) - a bare accept would let a +1
+   own-policy mint pass on the Burn redeemer. nobody is the 56-zero
+   instantiation placeholder const (PAS-21(3)), not a source value.
 
    The mocktail test suite (oneshot.ak:52-164) is off-chain scaffolding,
    not on-chain policy; it is not translated.
@@ -74,7 +76,7 @@
    artifact matches the source minus the token-name pin (strictly
    weaker by that one conjunct; the single-entry and amount == 1
    conjuncts are carried by MintsExactlyOne). On Burn it is strictly
-   weaker (accept-all where the source demands the exact -1 named
+   stronger (fail-closed where the source demands the exact -1 named
    burn). The redeem spend validator is unmapped entirely, so the
    source's coupling of redemption to the burn is not represented
    here. The source has no datum at the mint endpoint and no signer,
@@ -85,6 +87,7 @@
 program MeshGiftCard;
 params Context
 purpose minting
+const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
 type GiftCardAction = (Mint, Burn);
 begin
   case Context.Redeemer of
@@ -94,6 +97,7 @@ begin
     accept
   end;
   Burn: begin
+    require Context.Tx.SignedBy(nobody);
     accept
   end
   end
