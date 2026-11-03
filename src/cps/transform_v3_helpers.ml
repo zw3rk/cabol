@@ -1034,12 +1034,20 @@ let linkage_chain_in_checked_scope ctx ~outer
   (* The read item itself is element-checked: overlays name their
      base's field and FILLER occupies an unchecked position, while a
      FIELD-INDEX table keeps the legacy treatment (the index names a
-     ledger field whose length the ledger owns). *)
+     ledger field whose length the ledger owns). A static OCCURS table
+     is element-checked; an OCCURS DYNAMIC table is element-checked
+     only for USAGE PAYMENT-KEY-HASH, whose elements the gate checks
+     ([check_declared]'s key-hash-list arm) — every other DYNAMIC list
+     the gate checks only as a container, so its elements keep the
+     legacy rule. *)
   let leaf_ok (d : Cabol_common.Ast.data_description) =
     (not (is_filler_name d.name)) && d.redefines = None
     && (match d.occurs with
        | Some _ -> d.field_index = None
-       | None -> true)
+       | None ->
+           (not d.occurs_dynamic)
+           || (d.field_index = None
+              && d.declared_type = Some DtPaymentKeyHash))
   in
   (* Descent from a visited desc [d] along [rest]: every step must be
      a visited subordinate of a recursed parent. *)
