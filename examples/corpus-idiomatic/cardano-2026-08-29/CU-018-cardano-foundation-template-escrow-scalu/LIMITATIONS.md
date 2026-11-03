@@ -21,12 +21,12 @@ Lane uncertainties for the reviewer: Parse route NOT run (lane instructions forb
 
 ## cabol
 
-- Contract-balance legs inexpressible (no input/output selection or value arithmetic, CBL-25): balance==initializationAmount before deposit (source :90-93) and balance==escrow+init before pay/refund (:117-120, :155-158) - dropped, not fail-closed.
-- Exactly-one-contract-output (:85-86) and exactly-one-buyer-output (:88) count checks - no list-length intrinsic or output inspection; dropped.
-- Output value checks - contract output total==escrow+init (:95-100), seller receives exactly escrow+init on Pay (:142-147), buyer receives exactly escrowAmount on Refund (:180-183) - no output value sums; dropped.
-- Inline-datum preservation on the contract output (:102-109, inlineData === receivedData) - no output-datum inspection or whole-Data equality (CBL-25 last bullet); dropped.
-- Non-empty seller/buyer output presence (:127-135, :160-173) - findOwnOutputsByCredential has no surface equivalent; dropped.
-- Net acceptance relation: artifact is WEAKER than source - accepts every source-valid spend plus spends that satisfy the signature legs but violate the dropped value/output-shape legs; posture rung (a) expressible-subset per CBL-28 (family precedent CU-017 cabol), disclosed in banner.
+- Contract-balance legs inexpressible (no input/output selection or value arithmetic, CBL-25): balance==initializationAmount before deposit (source :90-93) and balance==escrow+init before pay/refund (:117-120, :155-158) - lane 53 fail-closed all three arms (CBL-28 rung b) instead of accepting on signatures alone.
+- Exactly-one-contract-output (:85-86) and exactly-one-buyer-output (:88) count checks - no list-length intrinsic or output inspection; covered by the fail-closed arms.
+- Output value checks - contract output total==escrow+init (:95-100), seller receives exactly escrow+init on Pay (:142-147), buyer receives exactly escrowAmount on Refund (:180-183) - no output value sums; covered by the fail-closed arms.
+- Inline-datum preservation on the contract output (:102-109, inlineData === receivedData) - no output-datum inspection or whole-Data equality (CBL-25 last bullet); covered by the fail-closed arms.
+- Non-empty seller/buyer output presence (:127-135, :160-173) - findOwnOutputsByCredential has no surface equivalent; covered by the fail-closed arms.
+- Net acceptance relation (CBL-28, lane 53): artifact is strictly STRONGER than source - every action arm rejects (`REJECT BECAUSE "DEPOSIT/PAYMENT/REFUND CHECKS CANNOT BE VERIFIED"`), so every source-valid deposit, payment, and refund rejects; the reviewer mismatch vector CU-018.mismatch-tag2 (accept-before, source rejects) now rejects. Posture rung (b) fail-closed, disclosed in banner (matches the AdaBasic sibling's reject-all posture).
 - ESCROW-AMOUNT/INITIALIZATION-AMOUNT declared PIC S9(18) USAGE COMP-5 for exact wire shape but unreferenced in the procedure - their comparisons are the recorded gaps.
 - Source require() messages have no carrier on the locked VALIDATE SIGNATURE form; getOrFail("Datum not found") and the Scala match failure are re-spelled as REJECT literals "DATUM NOT FOUND" / "ESCROW ACTION NOT RECOGNISED".
 - findOwnInputOrFail/contractAddress/contractInputs (:54-57) are boundary machinery the locked route resolves from SPENDING-INFO TAG 1; no separate artifact leg.

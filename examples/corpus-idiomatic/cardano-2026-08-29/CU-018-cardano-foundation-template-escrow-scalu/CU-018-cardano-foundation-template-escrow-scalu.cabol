@@ -46,14 +46,16 @@
       * initialization (PAY), and the buyer to receive exactly
       * escrowAmount back (REFUND). The locked CABOL surface has no
       * input/output selection, credential filtering, value
-      * arithmetic, list-length counting, or Data equality, so this
-      * artifact carries the redeemer discipline, the datum shape,
-      * and the signature policy only. It is WEAKER than the source:
-      * it accepts every source-valid spend and additional spends
-      * that satisfy the signature legs but violate the dropped
-      * value and output-shape legs. The amount fields are declared
-      * for exact wire shape; their policy comparisons are among the
-      * recorded limits.
+      * arithmetic, list-length counting, or Data equality, so the
+      * dropped value and output-shape legs cannot be restated here.
+      * Lane 53 takes the fail-closed rung (CBL-28 rung b): every
+      * action arm rejects, since accepting on the signature legs
+      * alone would let the signing party drain the escrow. Net
+      * acceptance relation (CBL-28, lane 53): strictly STRONGER than
+      * the source — the artifact accepts no spends, so every
+      * source-valid deposit, payment, and refund rejects. The amount
+      * fields are declared for exact wire shape; their policy
+      * comparisons are among the recorded gaps.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -110,11 +112,37 @@
            IF ESCROW-CONFIG IS NOT OMITTED
                EVALUATE MATCHING REDEEMER
                    WHEN CONSTR 0 ()
-                       PERFORM VALIDATE-DEPOSIT
+      *    Deposit (lane 53 fail-closed, CBL-28 rung b): the buyer
+      *    signature (EscrowValidator.scala 76-79) is expressible,
+      *    but the one-contract-output, one-buyer-output, balance,
+      *    amount, and inline-datum-preservation checks (81-109)
+      *    need input/output selection, value arithmetic, and Data
+      *    equality with no attested locked construct (CBL-25).
+      *    Accepting on the signature alone would let the signing
+      *    party drain the escrow, so the arm rejects.
+                       REJECT BECAUSE
+                           "DEPOSIT CHECKS CANNOT BE VERIFIED"
                    WHEN CONSTR 1 ()
-                       PERFORM VALIDATE-PAY
+      *    Pay (lane 53 fail-closed, CBL-28 rung b): the buyer
+      *    signature (EscrowValidator.scala 137-140) is expressible,
+      *    but the funded-balance, non-empty party outputs, and
+      *    seller-receives-escrow-plus-initialization checks
+      *    (117-135, 142-147) need value/output introspection with
+      *    no attested locked construct (CBL-25). Accepting on the
+      *    signature alone would authorize unverified payment, so
+      *    the arm rejects.
+                       REJECT BECAUSE
+                           "PAYMENT CHECKS CANNOT BE VERIFIED"
                    WHEN CONSTR 2 ()
-                       PERFORM VALIDATE-REFUND
+      *    Refund (lane 53 fail-closed, CBL-28 rung b): the seller
+      *    signature (EscrowValidator.scala 175-178) is expressible,
+      *    but the funded-balance, non-empty party outputs, and
+      *    buyer-receives-escrow-amount checks (155-173, 180-183)
+      *    need value/output introspection with no attested locked
+      *    construct (CBL-25). Accepting on the signature alone
+      *    would authorize unverified refund, so the arm rejects.
+                       REJECT BECAUSE
+                           "REFUND CHECKS CANNOT BE VERIFIED"
                    WHEN OTHER
                        REJECT BECAUSE
                            "ESCROW ACTION NOT RECOGNISED"
@@ -123,34 +151,5 @@
            ELSE
                REJECT BECAUSE "DATUM NOT FOUND"
            END-IF.
-      *
-       VALIDATE-DEPOSIT.
-      *
-      *    Deposit: the buyer must sign the deposit transaction
-      *    (EscrowValidator.scala 76-79). The one-contract-output,
-      *    one-buyer-output, balance, amount, and
-      *    inline-datum-preservation checks (81-109) are recorded
-      *    surface limits.
-           VALIDATE SIGNATURE OF BUYER OF ESCROW-CONFIG
-               USING TX-INFO OF SCRIPT-CONTEXT.
-      *
-       VALIDATE-PAY.
-      *
-      *    Pay: only the buyer can release payment
-      *    (EscrowValidator.scala 137-140). The funded-balance,
-      *    non-empty party outputs, and seller-receives-escrow-plus-
-      *    initialization checks (117-135, 142-147) are recorded
-      *    surface limits.
-           VALIDATE SIGNATURE OF BUYER OF ESCROW-CONFIG
-               USING TX-INFO OF SCRIPT-CONTEXT.
-      *
-       VALIDATE-REFUND.
-      *
-      *    Refund: only the seller can issue refund
-      *    (EscrowValidator.scala 175-178). The funded-balance,
-      *    non-empty party outputs, and buyer-receives-escrow-amount
-      *    checks (155-173, 180-183) are recorded surface limits.
-           VALIDATE SIGNATURE OF SELLER OF ESCROW-CONFIG
-               USING TX-INFO OF SCRIPT-CONTEXT.
       *
        END CONTRACT CU-018-ESCROW.
