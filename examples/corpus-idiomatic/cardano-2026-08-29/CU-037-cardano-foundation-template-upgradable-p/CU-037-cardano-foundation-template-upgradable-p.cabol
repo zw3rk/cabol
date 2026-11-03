@@ -63,9 +63,13 @@
       * new-owner opt-in legs have attested constructs, lane 53
       * r2 idioms and sha3 probes, but the arm is unbuilt, so it
       * stays rung b); stronger on SPEND (rejects all — the
-      * pointed-logic withdrawal delegation has no
-      * Script-credential membership construct, so the arm fails
-      * closed rather than authorize unverified withdrawals);
+      * pointed-logic withdrawal delegation has an attested
+      * Script-credential membership spelling (split
+      * LIST-DATA/CONSTR-DATA MOVEs build the Script Credential
+      * Constr for count-tx-withdrawals-at-credential —
+      * demonstrated by the lane 53 r3 focused review's
+      * closed_docs credential probe), but the full delegation
+      * arm is unbuilt, so it stays rung b);
       * total on the minting purposes (boundary decode).
       *
        SCRIPT-PURPOSE. SPENDING.

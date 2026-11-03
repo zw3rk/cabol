@@ -249,7 +249,12 @@
       *    datum-bearing output at the spent address carries an
       *    inline WithdrawDatum whose lock_time is already in the
       *    past (vodka valid_after, STRICT, CBL-27). Datum-less
-      *    outputs only count toward conservation.
+      *    outputs only count toward conservation. Known weaker
+      *    corner (lane 53 r3 sweep): the WithdrawDatum arity
+      *    (exactly one field, source vault.ak 61 expect) is not
+      *    enforced — no arity intrinsic on the locked surface —
+      *    so an extra-field WithdrawDatum with a passing lock
+      *    accepts (sweep vectors withdraw-extra-field/twin).
       *
            COMPUTE WS-LEN = LENGTH OF VAULT-OUTPUTS
            PERFORM VARYING WS-IDX FROM 1 BY 1

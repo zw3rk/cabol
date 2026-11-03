@@ -57,9 +57,14 @@
       *     marker (factory.ak 46-49) needs the barred marker
       *     policy and is not restated.
       *   - The continuing output's inline FactoryDatum reads have
-      *     attested constructs, but the list.has(products,
+      *     attested constructs, and the list.has(products,
       *     product_policy_id) update check (factory.ak 54-60)
-      *     needs datum-list iteration, which has no construct.
+      *     has an attested membership spelling (NULL-LIST /
+      *     HEAD-LIST / TAIL-LIST plus data-equals walks, including
+      *     late hits — demonstrated by the lane 53 r3 focused
+      *     review's closed_docs probes); the Update arm stays
+      *     rung (b) on the FAM-2/CBL-41 validator-param
+      *     identity bar.
       *   - find_input(inputs, oref) (factory.ak 32) is structural
       *     here: the spending entry point is bound to the referenced
       *     output by construction.

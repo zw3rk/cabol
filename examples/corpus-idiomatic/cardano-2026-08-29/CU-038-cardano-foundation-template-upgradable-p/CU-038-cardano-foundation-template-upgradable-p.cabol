@@ -54,15 +54,18 @@
       * 53 r2 count walks, full-address data-equals, output-datum
       * reads) but the arms using them are unbuilt; the
       * value-preservation equality (lines 71-74) over unbounded
-      * asset shapes has none (no key enumeration, so CBL-31
-      * per-asset enumeration cannot cover an arbitrary proxy
-      * UTxO; whole-Value data-equals is order-sensitivity-
-      * unproven).
+      * asset shapes has an attested extensional spelling
+      * (bidirectional keyed policy/token map walks with
+      * data-equals in both directions — demonstrated by the
+      * lane 53 r3 focused review), but the arms using it
+      * are unbuilt.
       *
       * The Call arm's withdrawal-from-logic-credential check
-      * (lines 79-80) has no Script-credential membership
-      * construct (PEqualsData needs the full Credential Constr;
-      * no construction); the continuation-datum legs (lines
+      * (lines 79-80) has an attested Script-credential
+      * membership spelling (split LIST-DATA/CONSTR-DATA MOVEs
+      * build the Script Credential Constr for the count probe
+      * — demonstrated by the lane 53 r3 focused review's
+      * closed_docs credential probe); the continuation-datum legs (lines
       * 83-84) and the Upgrade arm's continuation-datum legs
       * (lines 91-92) have attested datum-compare constructs but
       * share the unbuilt arms; UP-LOGIC-HASH therefore binds the
