@@ -244,6 +244,9 @@ type context = {
   program_bound_names : string list;
       (** Lane 44 r5 (F2/N1): every name bound by a procedure write
           anywhere in the program. See the [.ml] comment. *)
+  data_index_names : string list;
+      (** Lane 44 r8 (G1): every OCCURS ... INDEXED BY name declared
+          in the DATA DIVISION. See the [.ml] comment. *)
 }
 val empty_context : context
 val lookup_var :

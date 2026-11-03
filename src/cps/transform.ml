@@ -10060,6 +10060,10 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       ~include_map_binders:true ~include_handler_bodies:true
       ~include_arm_binders:true ~include_search_indices:true all
   in
+  (* Lane 44 r8 (G1): the DATA DIVISION's declaration-side binders
+     (OCCURS ... INDEXED BY names, WORKING-STORAGE and LINKAGE, at
+     any level) for the undeclared-comparison refusal exemption. *)
+  let data_index_names = Transform_expr.collect_data_index_names ctx in
   let ctx =
     {
       ctx with
@@ -10070,8 +10074,10 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       lane34_rebind_counts;
       lane34_data_kinds;
       program_bound_names;
+      data_index_names;
     }
   in
+
   (* Lane 37 round 8 (controller decision 2a): pre-pass observation
      point for the debug hook — stderr only, never the term. *)
   Transform_expr.lane37_debug_emit_prepass ctx;

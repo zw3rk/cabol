@@ -11227,6 +11227,36 @@ let is_scriptinfo_name id =
     (fun (n, _, _) -> same_ident n id)
     scriptinfo_name_purposes
 
+(** Lane 44 r8 (G1): every OCCURS ... INDEXED BY name in a DATA
+    DIVISION entry list, recursing into subordinates (a table's
+    index lives on the table item's own OCCURS clause; nested
+    tables nest). The lowering never resolves these (an INDEXED BY
+    read keeps its [R_unknown] lowering, exactly as main lowers
+    it); the list only exempts them from the undeclared-comparison
+    refusal, which must not newly refuse a name the DATA DIVISION
+    binds. *)
+let rec collect_indexed_by_entries acc entries =
+  List.fold_left
+    (fun acc entry ->
+      match entry.node with
+      | DataDescription desc ->
+          let acc =
+            match desc.occurs with
+            | Some (_, Some idx) -> idx :: acc
+            | _ -> acc
+          in
+          collect_indexed_by_entries acc desc.subordinates
+      | ConditionName _ -> acc)
+    acc entries
+
+let collect_data_index_names ctx =
+  collect_indexed_by_entries
+    (collect_indexed_by_entries []
+       (List.concat_map
+          (fun (_, _, entries) -> entries)
+          ctx.linkage_records))
+    ctx.working_storage_entries
+
 (** Lane 44 r5 (F2/N1; F1 c07b), r6 (review R3 B1/B2/B3): a bare identifier in a comparison
     that denotes nothing — no DATA DIVISION item and no flow-local
     binding — is a user error, not a free CPS binder. Refuse it
@@ -11243,10 +11273,13 @@ let is_scriptinfo_name id =
     ScriptInfo identity name (preamble-bound; the purpose gate still
     judges misuse) resolve [R_unknown] by design — the fix kernel /
     arm [TLet] / write / preamble binds the raw name — exactly as
-    main compiled them. Declared items (the lane-44 B4 value-arm
-    repair) pass through untouched. Only bare top-level identifier
-    sides are checked; undeclared names nested inside larger
-    arithmetic keep today's behavior. *)
+    main compiled them. An OCCURS ... INDEXED BY name (lane 44 r8
+    G1: [data_index_names]) is a declaration-side binder with the
+    same standing — the DATA DIVISION binds it, so the refusal
+    exempts it and the read keeps its main lowering. Declared items
+    (the lane-44 B4 value-arm repair) pass through untouched. Only
+    bare top-level identifier sides are checked; undeclared names
+    nested inside larger arithmetic keep today's behavior. *)
 let refuse_undeclared_compare_operand ctx loc side =
   match side.node with
   | AEOperand (OpIdentifier id)
@@ -11264,7 +11297,11 @@ let refuse_undeclared_compare_operand ctx loc side =
              && not
                   (List.exists
                      (fun b -> same_ident b id)
-                     ctx.program_bound_names) ->
+                     ctx.program_bound_names)
+             && not
+                  (List.exists
+                     (fun b -> same_ident b id)
+                     ctx.data_index_names) ->
           Error.raise_located (Some loc)
             (Error.to_string (Error.UndefinedCondition ("<unknown>", id)))
       | _ -> ())

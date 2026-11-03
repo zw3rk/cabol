@@ -524,6 +524,26 @@ type context = {
       list (and off every flow binder) is genuinely unbound.
       Computed once per program in [Transform.transform_program_
       unlocked]; default []. *)
+  data_index_names : string list;
+  (** Lane 44 r8 (G1): every OCCURS ... INDEXED BY name declared
+      anywhere in the DATA DIVISION (WORKING-STORAGE and LINKAGE, at
+      any nesting level). An INDEXED BY name denotes the table's
+      current position (the SEARCH lowering TLet's the index per
+      position; an explicit VARYING or the generated TABLE_IDX
+      shadows it through [local_overrides]). Declaration-side
+      binder-form re-check against the DATA DIVISION (parser.mly):
+      the grammar introduces no other bare-name binders — no
+      DEPENDING ON, no KEY IS, no FILE SECTION/FD; REDEFINES items
+      are DataDescriptions (found by [Transform_expr.
+      ws_last_match_chain]), SELECT names resolve [R_select], 88s
+      are condition-names (the refusal wording names them), and
+      script-parameter/LINKAGE names resolve on their own arms. So
+      this list is the only declaration-side gap in the shared
+      resolution, and it exempts exactly that gap from the
+      undeclared-comparison refusal — the lowering itself still
+      reads such a name exactly as main does. Computed once per
+      program in [Transform.transform_program_unlocked]; default
+      []. *)
 }
 
 (** Empty context for initialization *)
@@ -583,6 +603,7 @@ let empty_context =
     lane38_builtin_dropped = [];
     lane37_written_keys = [];
     program_bound_names = [];
+    data_index_names = [];
   }
 
 (** {2 LINKAGE ScriptContext pieces}

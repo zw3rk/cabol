@@ -331,6 +331,13 @@ type operand_decl =
 val resolve_operand_decl :
   Transform_context.context -> Cabol_common.Ast.operand -> operand_decl
 
+(** Lane 44 r8 (G1): every OCCURS ... INDEXED BY name declared in
+    the context's DATA DIVISION entries (WORKING-STORAGE and
+    LINKAGE, at any nesting level). Exemption-only input for the
+    undeclared-comparison refusal; the lowering never resolves
+    through it. *)
+val collect_data_index_names : Transform_context.context -> string list
+
 (** The declared picture an [EVALUATE MATCHING] arm bind converts by
     (round 12, F3): the picture of the declaration the shared bare
     resolution binds; [None] when the bind shadows no declared
