@@ -232,6 +232,15 @@ let approved_family_ports_unfold_val =
   "val unfold_helper_dag :\n\
   \  Cabol_cardalog.Checked.program -> Cabol_cardalog.Checked.program option\n"
 
+(* Lane 48 (CardaLog work package 1, 2026-11-03): the check-policy
+   carrier for the typed purpose-gated path. As reprinted by [ocamlc
+   -i]: the type is fully qualified on one line; the trailing newline is
+   part of the stripped addition. Strip exactly this approved addition
+   before comparing the pre-lane-48 baseline digest; do not replace the
+   whole digest. *)
+let approved_family_ports_with_policy_val =
+  "val with_policy : Cabol_common.Check_policy.t -> (unit -> 'a) -> 'a\n"
+
 let approved_surface_unescape_val = "val unescape_line_string : string -> string\n"
 
 let approved_cardalog_mli_addition =
@@ -257,6 +266,16 @@ let wo_k_inferred_baseline_strip source_filename interface =
       assert_bool
         "family_ports gained unfold-helper lines beyond the approved seam"
         (not (contains_text ~needle:"val unfold_helper_dag" stripped));
+      let stripped =
+        remove_once
+          ~lost_message:
+            "installed family_ports interface lost the approved with_policy \
+             seam"
+          ~needle:approved_family_ports_with_policy_val stripped
+      in
+      assert_bool
+        "family_ports gained with_policy lines beyond the approved seam"
+        (not (contains_text ~needle:"val with_policy" stripped));
       stripped
   | "surface.ml" ->
       let stripped =
@@ -397,6 +416,15 @@ let baseline_interfaces =
     ("locked_surface.mli", "7c477a851f705502e6a95f3591086da0");
     ("nongoal.mli", "34cd30c8cace9644d0126201768550d9");
     ("planner.mli", "64a8510f95065ab6733214a56bb8c84b");
+    (* Lane 48 (CardaLog work package 1, 2026-11-03): the new public
+       purpose-gate interface, pinned at its round-1 content. Assertion
+       strength unchanged (the same exact-digest pin). Digest derived
+       through this test's own pipeline: fresh `dune build @install`, md5
+       of the installed
+       _build/install/default/lib/cabol/cardalog/purpose_shape_gate.mli,
+       which equals the source src/cardalog/purpose_shape_gate.mli (the
+       request-variant strip is identity for this file). *)
+    ("purpose_shape_gate.mli", "a1b5262efc3cfe140d6c5fc64b72fdaa");
     ("reference_executor.mli", "bc9fb139af63e39832d3e0f7964b13af");
     ("syntax.mli", "9048a43c043fe8ac49ec36df4c86f98e") ]
 
@@ -435,6 +463,22 @@ let approved_tooling_epf1_locked_addition =
    val cost_locked_with_status :\n\
    \  locked_prepared -> string list -> string * bounded_auth_status\n\
    val map_locked : locked_prepared -> string\n"
+
+(* Lane 48 (CardaLog work package 1, 2026-11-03): the fail-closed stub
+   record field and its map/blueprint annotator. Strip the exact approved
+   additions before comparing the pre-lane-48 baseline digest; do not
+   replace the whole digest. *)
+let approved_tooling_lane48_fail_closed_field =
+  "  fail_closed_stub : string option;\n\
+   \      (** Lane 48 (G3): set when the locked compile produced the\n\
+   \          fail-closed always-reject stub (entryless module); the message\n\
+   \          names the entry rule. [None] on every other route. *)\n"
+
+let approved_tooling_lane48_fail_closed_val =
+  "\nval annotate_fail_closed_stub : string -> string -> string\n\
+   (** Lane 48 (G3): record the fail-closed stub message in a map/blueprint\n\
+   \    JSON document under [\"fail_closed\"], following the ruling-20\n\
+   \    [Check_policy.annotate_json] pattern. *)\n"
 
 (* Q-R approved syntax additions (gap-closure 2026-10-03, route landing):
    the shared token stream ([token_kind]/[token]/[lex_tokens]) and the
@@ -532,6 +576,10 @@ let baseline_public_cmis =
     "cabol_cardalog__Planner_aggregate.cmi";
     "cabol_cardalog__Planner_schedule.cmi";
     "cabol_cardalog__Planner_types.cmi";
+    (* Lane 48 (CardaLog work package 1, 2026-11-03): the policy-aware
+       purpose-gate module ships public so the lane regression tests can
+       observe the gate term seam. *)
+    "cabol_cardalog__Purpose_shape_gate.cmi";
     "cabol_cardalog__Reference_aggregate.cmi";
     "cabol_cardalog__Reference_executor.cmi";
     "cabol_cardalog__Reference_runtime.cmi";
@@ -614,6 +662,13 @@ let approved_facade_epf1_aliases =
     "module Locked_schema = Cabol_cardalog__Locked_schema\n";
     "module Locked_typed = Cabol_cardalog__Locked_typed\n" ]
 
+(* Lane 48 (CardaLog work package 1, 2026-11-03): the new public
+   purpose-gate module adds exactly one alias line to the generated facade
+   wrapper. Strip the exact approved alias before comparing the
+   pre-lane-48 baseline digest; do not replace the whole digest. *)
+let approved_facade_lane48_purpose_shape_gate_alias =
+  "module Purpose_shape_gate = Cabol_cardalog__Purpose_shape_gate\n"
+
 let remove_private_wrapper_alias text =
   let stripped_private =
     text |> String.split_on_char '\n'
@@ -659,6 +714,15 @@ let remove_private_wrapper_alias text =
     [ "Locked_core"; "Locked_fold"; "Locked_heads"; "Locked_library_data";
       "Locked_lower"; "Locked_lower_common"; "Locked_parse";
       "Locked_primitive"; "Locked_schema"; "Locked_typed" ];
+  let stripped =
+    remove_once
+      ~lost_message:
+        "generated facade lost the approved lane-48 Purpose_shape_gate alias"
+      ~needle:approved_facade_lane48_purpose_shape_gate_alias stripped
+  in
+  assert_bool
+    "facade gained Purpose_shape_gate lines beyond the approved lane-48 alias"
+    (not (contains_text ~needle:"Purpose_shape_gate" stripped));
   stripped
 
 let inferred_interface source_filename =
@@ -784,6 +848,16 @@ let test_exact_public_api_delta _ =
                  "installed cardalog_tooling interface lost the approved \
                   EP-F1 locked-route addition"
                ~needle:approved_tooling_epf1_locked_addition
+          |> remove_once
+               ~lost_message:
+                 "installed cardalog_tooling interface lost the approved \
+                  lane-48 fail-closed stub field"
+               ~needle:approved_tooling_lane48_fail_closed_field
+          |> remove_once
+               ~lost_message:
+                 "installed cardalog_tooling interface lost the approved \
+                  lane-48 fail-closed stub annotator"
+               ~needle:approved_tooling_lane48_fail_closed_val
         else if String.equal filename "syntax.mli" then
           remove_once
             ~lost_message:
