@@ -296,25 +296,28 @@ let lowered_alias_synth_desc name
           subordinates = [];
         }
 
-(** Lane 37 round 4 (controller decision 3): true iff [desc]'s bound
-    value is a UPLC integer — an exact mirror of
-    [Transform_perf.scalar_default]'s integer-vs-bytes decision
-    (Binary/Data usage binds bytes; a literal or LOW-VALUES value
-    binds bytes; any other VALUE binds an integer; otherwise a
-    numeric picture binds integer zero and anything else binds empty
-    bytes). Byte-backed-ness is its negation. *)
+(** Lane 37 round 4 (controller decision 3), lane 45 revised: true
+    iff [desc]'s bound value is a UPLC integer — an exact mirror of
+    [Transform_perf.scalar_default]'s integer-vs-bytes decision (a
+    present VALUE binds by kind: integer/boolean/other identifiers bind
+    integers, literals and LOW-VALUE(S) bind bytes; with no VALUE,
+    Binary/Data usage binds empty bytes, a numeric-storage picture
+    binds integer zero, anything else empty bytes). Byte-backed-ness is
+    its negation. *)
 let ws_desc_binds_integer (desc : data_description) =
-  (match desc.usage with Some (Binary | Data) -> false | _ -> true)
-  && (match desc.value with
-      | Some (OpLiteral _) -> false
-      | Some (OpIdentifier id) -> (
-          match String.uppercase_ascii id with
-          | "LOW-VALUE" | "LOW-VALUES" -> false
-          | _ -> true)
-      | Some _ -> true
-      | None -> (
+  match desc.value with
+  | Some (OpLiteral _) -> false
+  | Some (OpIdentifier id) -> (
+      match String.uppercase_ascii id with
+      | "LOW-VALUE" | "LOW-VALUES" -> false
+      | _ -> true)
+  | Some _ -> true
+  | None -> (
+      match desc.usage with
+      | Some (Binary | Data) -> false
+      | _ -> (
           match desc.picture with
-          | Some pic when String.contains pic '9' -> true
+          | Some pic when Transform_perf.pic_is_numeric_storage pic -> true
           | _ -> false))
 
 (** Lane 37 round 7 (review R4 F4, controller decision 4): true iff
@@ -3833,10 +3836,9 @@ let check_ws_linkage_clashes ~cbl57_active data_div =
 
 (** True iff [pic] is a numeric picture in the classifier's sense:
     no alphanumeric position (checked first, like the classifier),
-    with a 9 digit. *)
-let cbl76_numeric_pic pic =
-  let has c = String.contains pic c in
-  (not (has 'X' || has 'x' || has 'A' || has 'a')) && has '9'
+    with a 9 digit. Lane 45: shared with [scalar_default] so the
+    integer-vs-bytes decision cannot drift. *)
+let cbl76_numeric_pic = Transform_perf.pic_is_numeric_storage
 
 (** True iff [value] binds bytes rather than an integer — the exact
     negation of [ws_desc_binds_integer]'s VALUE case (usage examined
@@ -8448,7 +8450,11 @@ let move_dest_element_desc ctx destop name =
     directly) so the VALUE rule and the MOVE-literal rule share one
     implementation. *)
 let pic_display_width name pic loc =
-  let re = Str.regexp "^\\([X9]\\)(\\([0-9]+\\))$" in
+  (* Lane 45: the repetition form covers every alphanumeric spelling
+     the lexer accepts (X/x/9/A/a); omitting A made every non-empty
+     VALUE on PIC A(n) a spurious width refusal reporting "(1
+     bytes)"). *)
+  let re = Str.regexp "^\\([Xx9Aa]\\)(\\([0-9]+\\))$" in
   if Str.string_match re pic 0 then
     (* CU-130 same-class guard (residual-closure R1, 2026-10-07): the
        picture repetition count is an integer spelled in the source,
@@ -8468,9 +8474,15 @@ let pic_display_width name pic loc =
               integer path); use a count inside that range"
              name pic)
   else
+    (* Lane 45: an alphabetic position counts whether it is spelled X
+       or A (either case); omitting A made every non-empty VALUE on
+       PIC A(n) a spurious width refusal reporting "(1 bytes)"). *)
     let n =
       String.fold_left
-        (fun acc c -> if c = 'X' || c = '9' then acc + 1 else acc)
+        (fun acc c ->
+          if c = 'X' || c = 'x' || c = '9' || c = 'A' || c = 'a' then
+            acc + 1
+          else acc)
         0 pic
     in
     max 1 n

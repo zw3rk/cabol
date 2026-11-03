@@ -791,6 +791,22 @@
    (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
     (run %{test})))))
 
+; Lane 45: WORKING-STORAGE VALUE initialization (D1 SPACES pad, D2
+; DATA/BINARY honor VALUE, D3 picture test, A-width fix). Same
+; value-level route (real exes, real pluc on PATH), at O1 and default.
+; HEAD pins the COBOL value plus recorded MAIN (CABOL_CBL45_MAIN,
+; pre-fix exe) outcomes. Without a MAIN exe its MAIN assertions SKIP,
+; never pass.
+(test
+ (name reg_CBL45_ws_value_init)
+ (libraries ounit2 unix)
+ (modules reg_CBL45_ws_value_init)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
+
 ; Lane 37 round 5 (controller decision, ONE resolution): generated
 ; base-vs-HEAD parity matrix (operand form x declaration x use).
 ; Same value-level route (in-process compile, real pluc on PATH),

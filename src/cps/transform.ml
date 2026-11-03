@@ -2875,13 +2875,12 @@ and check_string_target ctx ~target name role =
 (** [None] when the item is known to hold an integer, [Some why]
     when the compiler binds it to bytes instead: the same decision
     [Transform_perf.scalar_default] makes when it initializes the
-    binding — [USAGE BINARY] always binds a bytestring (even with an
-    integer VALUE), otherwise the VALUE literal kind decides
-    (integer/boolean literals bind integers; alphanumeric and
-    LOW-VALUES bind bytes; no VALUE binds an integer only for a
-    numeric PIC). Lane 31 R2 finding 2: a pointer/tally item that is
-    not known integer gets the located CBL-64/65 refusal instead of
-    compiling to a [PAdd] type fault. *)
+    binding — a present VALUE binds by kind (integer/boolean literals
+    bind integers; alphanumeric and LOW-VALUE(S) bind bytes), with no
+    VALUE [USAGE BINARY]/[DATA] binds empty bytes and only a
+    numeric-storage picture binds integer zero. Lane 31 R2 finding 2:
+    a pointer/tally item that is not known integer gets the located
+    CBL-64/65 refusal instead of compiling to a [PAdd] type fault. *)
 and string_integer_binding_error d =
   match d.value with
   | Some (OpInteger _) | Some (OpBool _) -> None
@@ -2894,7 +2893,7 @@ and string_integer_binding_error d =
   | Some _ -> Some "its VALUE binds bytes, not an integer"
   | None -> (
       match d.picture with
-      | Some pic when String.contains pic '9' -> None
+      | Some pic when Transform_perf.pic_is_numeric_storage pic -> None
       | _ ->
           Some
             "it has no VALUE clause and no numeric PIC, so it holds an \
