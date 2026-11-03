@@ -281,8 +281,11 @@ let test_native_artifact_and_sizes _ =
          declared (a4g_ elaborator) names instead of pv11_pair_*,
          so the compact text grows 22,297 -> 24,385 while flat
          stays 597 (names cost 0 bytes in flat UPLC). *)
+      (* Lane 48r2 (null-proven shared gate + S3 nested payload
+         checks): the gate prefix grows, so FC01 pretty 30,000-within ->
+         31,275 over the historical 30,000 probe. Pinned, not relaxed. *)
       (match report.ceiling_checks.pretty_text with
-       | E.Within_ceiling -> ()
+       | E.Ceiling_exceeded { observed = 31275; ceiling = 30000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -292,8 +295,9 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_unavailable _ -> "unavailable"
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
+      (* Lane 48r2: FC01 compact 24,385 -> 24,633 over the 5,000 probe. *)
       (match report.ceiling_checks.compact_text with
-       | E.Ceiling_exceeded { observed = 24385; ceiling = 5000 } -> ()
+       | E.Ceiling_exceeded { observed = 24633; ceiling = 5000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -303,8 +307,10 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_unavailable _ -> "unavailable"
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
+      (* Lane 48r2: FC01 flat 600-within -> 605 over the 600 probe.
+         Pinned, not relaxed. *)
       (match report.ceiling_checks.flat with
-       | E.Within_ceiling -> ()
+       | E.Ceiling_exceeded { observed = 605; ceiling = 600 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf

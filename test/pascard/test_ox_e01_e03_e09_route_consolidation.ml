@@ -205,8 +205,15 @@ let dummy_tx_cert = U.Constr (Z.zero, [ pubkey_credential "cert-cred" ])
 
 let dummy_voter = U.Constr (Z.zero, [ pubkey_credential "voter-pkh" ])
 
+(* Conway ProposalProcedure is (deposit, return address, governance
+   action): the 3-field shape the canonical payload gate enforces (lane
+   48r2 S3), as in the CardaLog fixtures. *)
 let dummy_proposal_procedure =
-  U.Constr (Z.zero, [ U.I Z.zero; pubkey_credential "proposal-cred" ])
+  U.Constr
+    (Z.zero,
+      [ U.I Z.zero;
+        pubkey_credential "proposal-cred";
+        U.Constr (Z.of_int 6, []) ])
 
 let script_info_of_purpose purpose =
   let tag, _arity = script_info_shape purpose in
@@ -896,6 +903,64 @@ let test_six_purpose_scriptinfo_accepts_selected_and_rejects_others _ =
     (arts_of_source ~label:"proposing-accept" proposing_accept_source)
     Purpose.Proposing
 
+(* Lane 48r2 S3: the canonical payload gate (legs=[] programs) ends every
+   malformed ScriptInfo in the error term — never an accept, never a
+   machine fault. The error term evaluates to the bare
+   [Failure("error term")]; only builtin faults carry other text. *)
+let assert_error_term ~label artifacts data =
+  assert_equal
+    ~msg:(label ^ ": expected the error term, got "
+         ^ Eval.string_of_outcome
+             (Eval.evaluate_validator_with_data artifacts data))
+    "Failure(\"error term\")"
+    (Eval.string_of_outcome (Eval.evaluate_validator_with_data artifacts data))
+
+let test_canonical_payload_gate_error_term _ =
+  let check ~label source script_info =
+    assert_error_term ~label
+      (arts_of_source ~label source)
+      (with_script_info script_info)
+  in
+  (* spending: ill-typed TxOutRef fields and zero fields *)
+  check ~label:"spend-int-txid" spending_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.spending_tag,
+      [ U.Constr (Z.zero, [ U.I Z.zero; U.I Z.zero ]);
+        U.Constr (Z.zero, [ U.Constr (Z.zero, [ U.B (Bytes.of_string "d") ]) ]) ]));
+  check ~label:"spend-zero-fields" spending_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.spending_tag, []));
+  (* minting: non-bytes currency symbol and zero fields *)
+  check ~label:"mint-int-policy" minting_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.minting_tag, [ U.I Z.zero ]));
+  check ~label:"mint-zero-fields" minting_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.minting_tag, []));
+  (* rewarding: non-constr credential and zero fields *)
+  check ~label:"reward-int-cred" rewarding_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.rewarding_tag, [ U.I Z.zero ]));
+  check ~label:"reward-zero-fields" rewarding_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.rewarding_tag, []));
+  (* certifying: non-integer index and zero fields *)
+  check ~label:"cert-bytes-index" certifying_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.certifying_tag,
+      [ U.B (Bytes.of_string "not-an-index"); dummy_tx_cert ]));
+  check ~label:"cert-zero-fields" certifying_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.certifying_tag, []));
+  (* voting: non-constr voter and zero fields *)
+  check ~label:"vote-int-voter" voting_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.voting_tag, [ U.I Z.zero ]));
+  check ~label:"vote-zero-fields" voting_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.voting_tag, []));
+  (* proposing: short procedure (Conway ProposalProcedure is 3 fields) *)
+  check ~label:"prop-short-procedure" proposing_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.proposing_tag,
+      [ U.I Z.zero;
+        U.Constr (Z.zero, [ U.I Z.zero; pubkey_credential "proposal-cred" ]) ]));
+  (* proposing: non-integer deposit and zero fields *)
+  check ~label:"prop-bytes-deposit" proposing_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.proposing_tag,
+      [ U.B (Bytes.of_string "not-a-deposit"); dummy_proposal_procedure ]));
+  check ~label:"prop-zero-fields" proposing_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.proposing_tag, []))
+
 let test_enrolled_purpose_accepts_selected_and_rejects_others _ =
   List.iter
     (fun route ->
@@ -1193,6 +1258,8 @@ let suite =
          "enrolled_routes_exist" >:: test_enrolled_routes_exist;
          "six_purpose_scriptinfo_accepts_selected_and_rejects_others"
          >:: test_six_purpose_scriptinfo_accepts_selected_and_rejects_others;
+         "canonical_payload_gate_error_term"
+         >:: test_canonical_payload_gate_error_term;
          "enrolled_purpose_accepts_selected_and_rejects_others"
          >:: test_enrolled_purpose_accepts_selected_and_rejects_others;
          "public_cmis_cannot_compile_legacy"

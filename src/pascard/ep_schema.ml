@@ -172,11 +172,15 @@ type gate = {
   gate_tag : int;
   gate_arity : int;
   gate_payload : (int * scalar_kind) list;
+  gate_nested : (int * Cabol_common.Purpose_payload.nested) list;
 }
 
 (* The named gate validates the scalar payload fields (Data needs no
-   check); record and variant fields are the locked stage's business
-   and stay unchecked here, as in M1. *)
+   check). Lane 48r2 S1/S3: fields whose shape the shared
+   [Purpose_payload] table fixes (records, variants, bounded tags) are
+   checked from the table; the table is followed only when the declared
+   case has exactly the table's arity, otherwise today's scalar
+   behavior stays (a custom unit keeps its own lowering). *)
 let gate_payload (case : case_shape) : (int * scalar_kind) list =
   List.filter_map
     (fun (index, (_, ftype)) ->
@@ -185,11 +189,34 @@ let gate_payload (case : case_shape) : (int * scalar_kind) list =
       | Some kind -> Some (index, kind))
     (List.mapi (fun index field -> (index, field)) case.case_fields)
 
+let pp_purpose_of_tag tag =
+  let open Cabol_common.Purpose_payload in
+  List.find_opt
+    (fun purpose -> (spec purpose).tag = tag)
+    [ Minting; Spending; Rewarding; Certifying; Voting; Proposing ]
+
+let gate_nested (case : case_shape)
+    : (int * Cabol_common.Purpose_payload.nested) list =
+  let open Cabol_common.Purpose_payload in
+  match pp_purpose_of_tag case.case_tag with
+  | None -> []
+  | Some purpose ->
+      let fields = (spec purpose).fields in
+      if List.length case.case_fields <> List.length fields then []
+      else
+        List.filter_map
+          (fun (index, (field : field)) ->
+            match field.nested with
+            | None -> None
+            | Some nested -> Some (index, nested))
+          (List.mapi (fun index field -> (index, field)) fields)
+
 let gate_of_case (case : case_shape) : gate =
   {
     gate_tag = case.case_tag;
     gate_arity = List.length case.case_fields;
     gate_payload = gate_payload case;
+    gate_nested = gate_nested case;
   }
 
 let rec resolve ~(params_at : Ep_syntax.span) ~(context : string)

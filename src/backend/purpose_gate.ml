@@ -236,18 +236,20 @@ let gate_payload_term ~sp ~context_var ~reject ~purpose ~(body : C.term) =
       (Cps_builder.if_ sp (v eq) next reject_term)
       (Cps_builder.prim sp C.PEq [ v tagv; Cps_builder.int sp want ] eq_k)
   in
+  (* Disjunction over [tags]: the first matching tag runs [next];
+     anything else falls through to the next tag, and an empty list (or
+     no match) rejects. *)
   let expect_tag_in_on tagv tags next =
     let rec check = function
       | [] -> reject_term
-      | [ tag ] -> expect_tag_on tagv tag next
-      | tag :: rest -> expect_tag_on tagv tag (check rest)
+      | tag :: rest ->
+          let eq_k = fresh () and eq = fresh () in
+          Cps_builder.letcont sp eq_k [ eq ]
+            (Cps_builder.if_ sp (v eq) next (check rest))
+            (Cps_builder.prim sp C.PEq
+               [ v tagv; Cps_builder.int sp tag ] eq_k)
     in
-    (* A single-tag list takes the direct branch; longer lists fold the
-       disjunction. An empty list rejects. *)
-    match tags with
-    | [] -> reject_term
-    | [ tag ] -> expect_tag_on tagv tag next
-    | _ -> check tags
+    check tags
   in
   let expect_tag_lt_on tagv bound next =
     let lt_k = fresh () and ok = fresh () in

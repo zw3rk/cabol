@@ -101,9 +101,20 @@ let client_source =
    signatures (Lower/Pascard/Surface_bridge .mli) and the installed
    pascard unit inventory are unchanged; consumers rebuild against
    the new imported Cabol_uplc CRC. Lower and Surface_bridge do not
-   move. *)
+   move.
+
+   Lane 48r2 re-pin (Pascard only, 2026-11-03): Pascard's
+   transitive interface closure changed since the totality pin while
+   src/pascard/pascard.mli and pascard.ml are byte-identical to the
+   pin commit (no log entries between; no new pascard units, so the
+   installed unit inventory is unchanged): the CABOL lanes 34-41
+   interface churn in cabol_cps/cabol_uplc, plus lane 48r2 S1 (new
+   Cabol_common.Purpose_payload unit), S2 (transform_v3_helpers.mli)
+   and S4 (additive [gate_payload_term] / [payload_binder_names] in
+   Purpose_gate). Every Pascard value keeps its exact type; only the
+   digest moves. Lower and Surface_bridge do not move. *)
 let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
-let pascard_cmi_digest = "967b12c9bfd6c2b2029497a0421466ad"
+let pascard_cmi_digest = "1444cec89f5788168f390b5c3b5b7e3c"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"

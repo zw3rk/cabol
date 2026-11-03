@@ -122,8 +122,15 @@ let dummy_tx_cert = U.Constr (Z.zero, [ pubkey_credential "cert-cred" ])
 
 let dummy_voter = U.Constr (Z.zero, [ pubkey_credential "voter-pkh" ])
 
+(* Conway ProposalProcedure is (deposit, return address, governance
+   action): the 3-field shape the canonical payload gate enforces (lane
+   48r2 S3), as in the CardaLog fixtures. *)
 let dummy_proposal_procedure =
-  U.Constr (Z.zero, [ U.I Z.zero; pubkey_credential "proposal-cred" ])
+  U.Constr
+    (Z.zero,
+      [ U.I Z.zero;
+        pubkey_credential "proposal-cred";
+        U.Constr (Z.of_int 6, []) ])
 
 let script_info_of_purpose purpose =
   let tag, _arity = script_info_shape purpose in
