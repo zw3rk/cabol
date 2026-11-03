@@ -579,6 +579,25 @@ let test_eval_script_info_arity_law _ =
     (certifying_ctx ~cert:declared_two_hashes ~script_info_tag:None
        ~si_arity_one:true ~signatories:[] ())
 
+let assert_error_term ~label arts ctx =
+  (* the error term surfaces as the bare "error term" failure, while a
+     builtin machine fault carries its own text (lane 48r2 S5: a bytes
+     index must take the explicit-check path, never a fault) *)
+  let outcome = eval arts ctx in
+  assert_bool
+    (Printf.sprintf "%s: expected Failure(\"error term\"), got %s" label
+       (Eval.string_of_outcome outcome))
+    (Eval.string_of_outcome outcome = "Failure(\"error term\")")
+
+let test_eval_index_kind_law _ =
+  (* the index field is an Integer: bytes in the index position fail
+     closed with the error term (lane 48r2 S5) *)
+  let label = "eval-cert-index-kind" in
+  let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda") atoms_source) in
+  assert_error_term ~label:(label ^ "-bytes-index") arts
+    (ctx_of_script_info
+       (constr P.ScriptInfo.certifying_tag [ b "not-an-index"; declared_two_hashes ]))
+
 let test_eval_declared_shape_failclosed _ =
   (* a three-field declared record against the two-field Parties record
      rejects on every context (arity 3 ≠ 2), and a non-Constr certificate
@@ -648,6 +667,7 @@ let () =
              "boolean-boundary" >:: test_eval_boolean_boundary;
              "wrong-purpose-both-directions" >:: test_eval_wrong_purpose;
              "script-info-arity-law" >:: test_eval_script_info_arity_law;
+             "index-kind-law" >:: test_eval_index_kind_law;
              "declared-shape-fail-closed" >::
              test_eval_declared_shape_failclosed;
              "mint-view-fails-closed" >:: test_eval_mint_view_fails_closed ] ])
