@@ -945,7 +945,44 @@ type compile_artifact = {
   source_map : string;
   build_fingerprint : string;
   residual_mode : Backend.Backend_artifacts.residual_mode option;
+  fail_closed_stub : string option;
 }
+
+(** Lane 48 (G3): record the fail-closed stub fact in the map/blueprint,
+    following the ruling-20 [Check_policy.annotate_json] pattern (an extra
+    top-level field, present only when the stub fired). *)
+let annotate_fail_closed_stub json message =
+  let escape s =
+    let buf = Buffer.create (String.length s) in
+    String.iter
+      (function
+        | '"' -> Buffer.add_string buf "\\\""
+        | '\\' -> Buffer.add_string buf "\\\\"
+        | '\n' -> Buffer.add_string buf "\\n"
+        | c -> Buffer.add_char buf c)
+      s;
+    Buffer.contents buf
+  in
+  let field = Printf.sprintf "\"fail_closed\":\"%s\"" (escape message) in
+  match String.rindex_opt json '}' with
+  | None -> json
+  | Some brace ->
+      let rec rend j =
+        if
+          j > 0
+          && (json.[j - 1] = ' ' || json.[j - 1] = '\t'
+             || json.[j - 1] = '\n' || json.[j - 1] = '\r')
+        then rend (j - 1)
+        else j
+      in
+      let body_end = rend brace in
+      let needs_comma =
+        body_end > 0 && json.[body_end - 1] <> '{' && json.[body_end - 1] <> '['
+      in
+      let insert = (if needs_comma then "," else "") ^ field in
+      String.sub json 0 body_end
+      ^ insert
+      ^ String.sub json body_end (String.length json - body_end)
 
 type failure_phase =
   | Phase_io
@@ -1263,7 +1300,8 @@ let compile_artifact_of_prepared prepared =
   let artifact = prepared.artifact in
   Ok { uplc_text = artifact.uplc_text; compact_uplc = artifact.compact_uplc;
        source_map = artifact.source_map; build_fingerprint = artifact.build_fingerprint;
-       residual_mode = Bounded_auth_cps.residual_mode prepared.compiled }
+       residual_mode = Bounded_auth_cps.residual_mode prepared.compiled;
+       fail_closed_stub = None }
 
 (* RT-D1 (defect campaign 2026-09-13, runtime-verified C13/C14): bounded-auth
    used to claim narrowing-surface programs — files whose [:- context(Ctx).]
@@ -1615,6 +1653,7 @@ let compile_locked_structured ~requested_optimization ~input_file ~source =
                   source_map;
                   build_fingerprint = artifacts.build_fingerprint;
                   residual_mode = artifacts.residual_mode;
+                  fail_closed_stub = compiled.fail_closed_stub;
                 }
           | None, _ ->
               Error
@@ -1674,6 +1713,7 @@ let prepare_locked_if_module ~input_file =
                       source_map;
                       build_fingerprint = artifacts.build_fingerprint;
                       residual_mode = artifacts.residual_mode;
+                      fail_closed_stub = None;
                     }
                   in
                   Ok
@@ -1853,7 +1893,8 @@ let compile_artifact ~input_file = function
        | Ok source_map ->
            Ok { uplc_text = artifact.uplc_text; compact_uplc = artifact.compact_uplc;
                 source_map; build_fingerprint = artifact.build_fingerprint;
-                residual_mode = Fc01_live_cps.residual_mode compiled })
+                residual_mode = Fc01_live_cps.residual_mode compiled;
+                fail_closed_stub = None })
   | Compiled_fc03 (plan, compiled) ->
       let artifact : Fc03_live_cps.artifact_view = Fc03_live_cps.artifacts compiled in
       (match rewrite_source_map_provenance ~canonical_sources:[ plan.filename ]
@@ -1862,7 +1903,8 @@ let compile_artifact ~input_file = function
        | Ok source_map ->
            Ok { uplc_text = artifact.uplc_text; compact_uplc = artifact.compact_uplc;
                 source_map; build_fingerprint = artifact.build_fingerprint;
-                residual_mode = (Fc03_live_cps.metadata compiled).residual_mode })
+                residual_mode = (Fc03_live_cps.metadata compiled).residual_mode;
+                fail_closed_stub = None })
   | Compiled_fc05 (_plan, compiled) ->
       let artifact : Fc05_dispatch_cps.artifact_view = Fc05_dispatch_cps.artifacts compiled in
       (match rewrite_source_map_provenance
@@ -1874,7 +1916,8 @@ let compile_artifact ~input_file = function
        | Ok source_map ->
            Ok { uplc_text = artifact.uplc_text; compact_uplc = artifact.compact_uplc;
                 source_map; build_fingerprint = artifact.build_fingerprint;
-                residual_mode = (Fc05_dispatch_cps.metadata compiled).residual_mode })
+                residual_mode = (Fc05_dispatch_cps.metadata compiled).residual_mode;
+                fail_closed_stub = None })
 
 (* Library/plan specialized compiler. CLI [compile --flagship] does not
    call this (GEN-8): it uses [compile_bounded_auth_structured]. *)
@@ -2118,6 +2161,7 @@ let compile_surface ?requested_optimization ?(script_params : Cabol_backend.Back
                       source_map;
                       build_fingerprint = arts.build_fingerprint;
                       residual_mode = arts.residual_mode;
+                      fail_closed_stub = None;
                     })))
 
 let code_check_route = "CLOG-E2840"
@@ -2200,6 +2244,16 @@ let refusal_failure ~filename ~route policy =
           message;
         }
 
+(** Lane 48: the typed route honours [ledger-context] and
+    [fault-guards] on its purpose-gated path ([Family_ports]), so on the
+    product route only a [purpose] suppression is refused here. Every
+    other product route, and every public route, keeps the historical
+    rule: any suppression is refused. *)
+let product_typed_refusal ~filename ~route policy =
+  if Cabol_common.Check_policy.class_on policy Cabol_common.Check_policy.Purpose then
+    None
+  else refusal_failure ~filename ~route policy
+
 let prepare_check_policy ~where ~filename ~source cli =
   match directives_of ~filename source with
   | Error _ as error -> error
@@ -2210,6 +2264,9 @@ let prepare_check_policy ~where ~filename ~source cli =
       let refusal =
         match where with
         | `Product when String.equal (product_route source) "locked" -> None
+        | `Product when String.equal (product_route source) "typed" ->
+            product_typed_refusal ~filename ~route:(product_route source)
+              policy
         | `Product ->
             refusal_failure ~filename ~route:(product_route source) policy
         | `Public ->
@@ -2217,11 +2274,18 @@ let prepare_check_policy ~where ~filename ~source cli =
       in
       Ok (policy, refusal)
 
-let guard_route ~filename ~route source =
+let guard_route ~where ~filename ~route source =
   match policy_now ~filename source with
   | Error _ as error -> error
   | Ok policy -> (
-      match refusal_failure ~filename ~route policy with
+      let refusal =
+        match where with
+        | `Product when String.equal route "typed" ->
+            product_typed_refusal ~filename ~route policy
+        | `Product | `Public ->
+            refusal_failure ~filename ~route policy
+      in
+      match refusal with
       | Some failure -> Error failure
       | None -> Ok ())
 
@@ -2238,7 +2302,7 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
         }
   | Ok source ->
       if legacy_line_surface source then
-        match guard_route ~filename:input_file ~route:"legacy" source with
+        match guard_route ~where:`Product ~filename:input_file ~route:"legacy" source with
         | Error _ as error -> error
         | Ok () ->
             Error
@@ -2255,7 +2319,7 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
         (* EP-F1 M2: locked modules lower on the default route. *)
         compile_locked_structured ~requested_optimization ~input_file ~source
       else
-        match guard_route ~filename:input_file ~route:(product_route source) source with
+        match guard_route ~where:`Product ~filename:input_file ~route:(product_route source) source with
         | Error _ as error -> error
         | Ok () ->
         match prepare_bounded_auth_structured_with ~requested_optimization ~input_file with
@@ -2427,7 +2491,8 @@ let public_artifact_of_outcome ~input_file ~source ~output_file outcome =
                         compact_uplc;
                         source_map;
                         build_fingerprint = artifacts.build_fingerprint;
-                        residual_mode = artifacts.residual_mode })))
+                        residual_mode = artifacts.residual_mode;
+                        fail_closed_stub = None })))
 
 let checked_failure (error : Checked.error) =
   { phase = Phase_checked;
@@ -2595,7 +2660,7 @@ let compile_public_structured_with ~requested_optimization ~input_file ~output_f
         (public_failure ~phase:Phase_io ~input_file "CLOG-E-IO"
            (Printf.sprintf "cannot read %S: %s" input_file message))
   | Ok source -> (
-      match guard_route ~filename:input_file ~route:(public_route source) source with
+      match guard_route ~where:`Public ~filename:input_file ~route:(public_route source) source with
       | Error _ as error -> error
       | Ok () ->
       if Family_ports.typed_shape source then

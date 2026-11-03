@@ -200,12 +200,19 @@ One warning names each class that is off, with the directive location or
 `command line`. The uplc.map and the blueprint record the same list. The
 UPLC term has no marker. On the CardaLog locked route, `compile
 --blueprint FILE` writes the blueprint with the effective policy recorded;
-the other CardaLog lowerers keep refusing `--blueprint`.
+the other CardaLog lowerers keep refusing `--blueprint`. A locked module
+with no entry clauses compiles to the fail-closed always-reject stub with
+one warning naming the entry rule; the uplc.map and the blueprint record
+it under `fail_closed`.
 
-The locked vesting route applies the classes. Any other route rejects a
-source or a command line that leaves a class off, as a located
-`file:line:col` diagnostic that names that route and the classes left off.
-`--checked=all` leaves every class on, so those routes compile.
+The locked vesting route applies the classes. The CardaLog typed
+purpose-gated path (`purpose(spending|minting|rewarding|certifying|voting|proposing).`
+plus a nullary user head) applies `ledger-context` and `fault-guards`
+(the purpose tag itself is always checked); `--unchecked=purpose`
+stays refused there. Any other route rejects a source or a command
+line that leaves a class off, as a located `file:line:col` diagnostic
+that names that route and the classes left off. `--checked=all`
+leaves every class on, so those routes compile.
 `compare --profile unchecked` is under Cost measurement and guard.
 
 ## LINKAGE items are read-only (CBL-57)

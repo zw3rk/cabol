@@ -1,0 +1,351 @@
+(** Lane 48 (G1/G2): policy-aware purpose gate for CardaLog
+    purpose-gated always-accept programs.
+
+    The shared backend gate ([Cabol_backend.Purpose_gate]) checks the
+    ScriptInfo tag and the exact field count but not the payload shape,
+    and its tail walk faults on short field lists. This module emits a
+    CardaLog-side gate that additionally validates the ScriptInfo payload
+    against the Plutus V3 shape for the declared purpose, honouring the
+    check classes (ruling 20):
+
+    - [ledger-context] on: tag, exact arity, and payload shapes are
+      checked. Every failure is the script error term.
+    - [ledger-context] off: only the purpose tag is checked; kind and
+      arity checks are dropped exactly as in the other languages (a
+      fault or an acceptance there is then allowed, matching the
+      family). The purpose class itself is never optional on this
+      route: [--unchecked=purpose] stays refused upstream.
+    - [fault-guards] off (with [ledger-context] on): kind tests are
+      dropped (raw unwraps, so a fault is allowed); tag equalities and
+      arity walks stay.
+
+    The payload law per purpose (ledger on): the constructor tags the
+    ledger fixes plus the first-level Data kind of every field. Nested
+    constructor tags are checked where the Plutus V3 (Conway) ledger
+    fixes the enumeration (Credential 0|1, TxOutRef 0, Maybe 0|1,
+    TxCert 0..10, Voter 0..2, ProposalProcedure 0 around a 0..6
+    governance action); per-variant field arities inside
+    TxCert/Voter/GovernanceAction are the readers' business (the gate
+    checks the envelope). Datum and redeemer contents are user data and
+    never checked. No byte widths are checked (the family checks kinds
+    only; lengths stay readers' business). *)
+
+module B = Cabol_backend.Cps_builder
+module C = Cabol_cps.Cps_ast
+module CP = Cabol_common.Check_policy
+module K = Cabol_kernel.Script_context
+
+type payload =
+  | P_bytes
+  | P_txoutref_maybe
+  | P_credential
+  | P_index_cert
+  | P_voter
+  | P_index_proposal
+
+let spec_of_purpose (purpose : K.purpose) : int * payload =
+  match purpose with
+  | K.Minting -> (0, P_bytes)
+  | K.Spending -> (1, P_txoutref_maybe)
+  | K.Rewarding -> (2, P_credential)
+  | K.Certifying -> (3, P_index_cert)
+  | K.Voting -> (4, P_voter)
+  | K.Proposing -> (5, P_index_proposal)
+
+(* Data-kind branch indices for the on-chain chooseData order
+   (constr, map, list, integer, bytes), mirroring the locked lowering. *)
+let kind_constr = 0
+let kind_int = 3
+let kind_bytes = 4
+
+(* Fresh gate names that cannot collide with the wrapped body. The
+   prefix is compiler-reserved; a collision fails closed. *)
+let prefix = "clog_psg_"
+
+let is_gate_name name =
+  String.length name >= String.length prefix
+  && String.sub name 0 (String.length prefix) = prefix
+
+(** All gate binders in a gate term, for source-map evidence. *)
+let binder_names term =
+  let acc = Hashtbl.create 64 in
+  let record name = if is_gate_name name then Hashtbl.replace acc name true in
+  let rec walk = function
+    | C.TVar x -> record x
+    | C.TLet (x, v, b) ->
+        record x;
+        walk v;
+        walk b
+    | C.TLetCont (k, params, kbody, b) ->
+        record k;
+        List.iter record params;
+        walk kbody;
+        walk b
+    | C.TApp (f, args) ->
+        walk f;
+        List.iter walk args
+    | C.TContApp (k, args) ->
+        record k;
+        List.iter walk args
+    | C.TPrimApp (_, args, k) ->
+        record k;
+        List.iter walk args
+    | C.TIf (c, t, e) ->
+        walk c;
+        walk t;
+        walk e
+    | C.TLocated (_, t) -> walk t
+    | C.TValue _ | C.TSelect _ | C.THalt _ | C.TError _ -> ()
+  in
+  walk term;
+  Hashtbl.fold (fun name _ acc -> name :: acc) acc []
+
+let bound_names term =
+  let bound = Hashtbl.create 64 in
+  let rec walk = function
+    | C.TVar x -> Hashtbl.replace bound x true
+    | C.TLet (x, v, b) ->
+        Hashtbl.replace bound x true;
+        walk v;
+        walk b
+    | C.TLetCont (k, params, kbody, b) ->
+        Hashtbl.replace bound k true;
+        List.iter (fun x -> Hashtbl.replace bound x true) params;
+        walk kbody;
+        walk b
+    | C.TApp (f, args) ->
+        walk f;
+        List.iter walk args
+    | C.TContApp (k, args) ->
+        Hashtbl.replace bound k true;
+        List.iter walk args
+    | C.TPrimApp (_, args, k) ->
+        Hashtbl.replace bound k true;
+        List.iter walk args
+    | C.TIf (c, t, e) ->
+        walk c;
+        walk t;
+        walk e
+    | C.TLocated (_, t) -> walk t
+    | C.TValue _ | C.TSelect _ | C.THalt _ | C.TError _ -> ()
+  in
+  walk term;
+  bound
+
+let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
+  let tag, payload = spec_of_purpose purpose in
+  let ledger = CP.class_on policy CP.Ledger_context in
+  let fault = CP.class_on policy CP.Fault_guards in
+  (* constr_skips terminal rule, specialised: tag checks are never
+     skipped on this route (purpose stays on); arity follows
+     ledger-context; kinds follow ledger-context and fault-guards. *)
+  let check_kind = ledger && fault in
+  let check_arity = ledger in
+  let taken = bound_names body in
+  Hashtbl.replace taken context_var true;
+  let counter = ref 0 in
+  let fresh () =
+    let rec loop () =
+      incr counter;
+      let name = Printf.sprintf "%s%d" prefix !counter in
+      if Hashtbl.mem taken name then loop ()
+      else (
+        Hashtbl.replace taken name true;
+        name)
+    in
+    loop ()
+  in
+  let error () = B.error sp reject in
+  let var = B.var sp in
+  (* One checked primitive application: [letcont k (v) = body in
+     op(args; k)]. Continuation and value names are always distinct. *)
+  let bind1 op args k_body =
+    let k = fresh () in
+    let v = fresh () in
+    B.letcont sp k [ v ] (k_body v) (B.prim sp op args k)
+  in
+  (* Kind test: [chooseData] with [true] only in the wanted branch. *)
+  let expect_kind name want k =
+    if not check_kind then k ()
+    else
+      let branches = List.init 6 (fun i -> B.bool sp (i = want)) in
+      bind1 C.PChooseData (var name :: branches) (fun b ->
+          B.if_ sp (var b) (k ()) (error ()))
+  in
+  (* [unConstrData] guarded by a kind test when kinds are checked. The
+     guarded unwrap sits in the [then] branch, which the evaluator
+     enters only for a constructor, so a non-constructor never reaches
+     the builtin. *)
+  let with_pair name k =
+    if not check_kind then
+      bind1 C.PUnConstrData [ var name ] (fun pair -> k pair)
+    else
+      let constrs = List.init 6 (fun i -> B.bool sp (i = kind_constr)) in
+      bind1 C.PChooseData (var name :: constrs) (fun is_c ->
+          B.if_ sp (var is_c)
+            (bind1 C.PUnConstrData [ var name ] (fun pair -> k pair))
+            (error ()))
+  in
+  let expect_tag name want k =
+    bind1 C.PEq [ var name; B.int sp want ] (fun ok ->
+        B.if_ sp (var ok) (k ()) (error ()))
+  in
+  let expect_tag_lt name bound k =
+    bind1 C.PLt [ var name; B.int sp bound ] (fun ok ->
+        B.if_ sp (var ok) (k ()) (error ()))
+  in
+  let rec expect_tag_in name wants k =
+    match wants with
+    | [] -> error ()
+    | [ want ] -> expect_tag name want k
+    | want :: rest ->
+        bind1 C.PEq [ var name; B.int sp want ] (fun ok ->
+            B.if_ sp (var ok) (k ()) (expect_tag_in name rest k))
+  in
+  (* Field projection: null-checked walk when arities are checked, raw
+     head/tail chain when ledger-context is off (faults allowed). *)
+  let rec take_fields fields n acc k =
+    if n = 0 then
+      if not check_arity then k (List.rev acc)
+      else
+        bind1 C.PNullList [ var fields ] (fun is_null ->
+            B.if_ sp (var is_null) (k (List.rev acc)) (error ()))
+    else if not check_arity then
+      bind1 C.PHeadList [ var fields ] (fun head ->
+          bind1 C.PTailList [ var fields ] (fun tail ->
+              take_fields tail (n - 1) (head :: acc) k))
+    else
+      bind1 C.PNullList [ var fields ] (fun is_null ->
+          B.if_ sp (var is_null) (error ())
+            (bind1 C.PHeadList [ var fields ] (fun head ->
+                 bind1 C.PTailList [ var fields ] (fun tail ->
+                     take_fields tail (n - 1) (head :: acc) k))))
+  in
+  let expect_credential name k =
+    with_pair name (fun pair ->
+        bind1 C.PFstPair [ var pair ] (fun tag_n ->
+            bind1 C.PSndPair [ var pair ] (fun fields_n ->
+                expect_tag_in tag_n [ 0; 1 ] (fun () ->
+                    take_fields fields_n 1 [] (function
+                      | [ hash ] -> expect_kind hash kind_bytes k
+                      | _ -> error ())))))
+  in
+  let expect_txoutref name k =
+    with_pair name (fun pair ->
+        bind1 C.PFstPair [ var pair ] (fun tag_n ->
+            bind1 C.PSndPair [ var pair ] (fun fields_n ->
+                expect_tag tag_n 0 (fun () ->
+                    take_fields fields_n 2 [] (function
+                      | [ txid; idx ] ->
+                          expect_kind txid kind_bytes (fun () ->
+                              expect_kind idx kind_int k)
+                      | _ -> error ())))))
+  in
+  let expect_maybe_datum name k =
+    with_pair name (fun pair ->
+        bind1 C.PFstPair [ var pair ] (fun tag_n ->
+            bind1 C.PSndPair [ var pair ] (fun fields_n ->
+                bind1 C.PEq [ var tag_n; B.int sp 0 ] (fun is_just ->
+                    B.if_ sp (var is_just)
+                      (take_fields fields_n 1 [] (function
+                         | [ _datum ] -> k ()
+                         | _ -> error ()))
+                      (expect_tag tag_n 1 (fun () ->
+                           take_fields fields_n 0 [] (fun _ -> k ())))))))
+  in
+  let expect_txcert name k =
+    with_pair name (fun pair ->
+        bind1 C.PFstPair [ var pair ] (fun tag_n ->
+            (* TxCert (Conway): tags 0..10. Per-variant arities are the
+               readers' business; the gate checks the envelope. *)
+            expect_tag_lt tag_n 11 (fun () -> k ())))
+  in
+  let expect_voter name k =
+    with_pair name (fun pair ->
+        bind1 C.PFstPair [ var pair ] (fun tag_n ->
+            (* Voter: Committee 0 | DRep 1 | StakePool 2. *)
+            expect_tag_lt tag_n 3 (fun () -> k ())))
+  in
+  let expect_gov_action name k =
+    with_pair name (fun pair ->
+        bind1 C.PFstPair [ var pair ] (fun tag_n ->
+            (* GovernanceAction: tags 0..6. *)
+            expect_tag_lt tag_n 7 (fun () -> k ())))
+  in
+  let expect_proposal name k =
+    with_pair name (fun pair ->
+        bind1 C.PFstPair [ var pair ] (fun tag_n ->
+            bind1 C.PSndPair [ var pair ] (fun fields_n ->
+                expect_tag tag_n 0 (fun () ->
+                    take_fields fields_n 3 [] (function
+                      | [ deposit; return_addr; action ] ->
+                          expect_kind deposit kind_int (fun () ->
+                              expect_credential return_addr (fun () ->
+                                  expect_gov_action action k))
+                      | _ -> error ())))))
+  in
+  (* Ledger off drops the payload checks entirely: after the purpose
+     tag, the body runs. (The ScriptContext/ScriptInfo unwraps below
+     stay raw, so a fault there is allowed, matching the family.) *)
+  let check_payload fields k =
+    if not ledger then k ()
+    else
+      match payload with
+      | P_bytes -> (
+          match fields with
+          | [ currency ] -> expect_kind currency kind_bytes k
+          | _ -> error ())
+      | P_txoutref_maybe -> (
+          match fields with
+          | [ outref; datum ] ->
+              expect_txoutref outref (fun () -> expect_maybe_datum datum k)
+          | _ -> error ())
+      | P_credential -> (
+          match fields with
+          | [ cred ] -> expect_credential cred k
+          | _ -> error ())
+      | P_index_cert -> (
+          match fields with
+          | [ index; cert ] ->
+              expect_kind index kind_int (fun () -> expect_txcert cert k)
+          | _ -> error ())
+      | P_voter -> (
+          match fields with
+          | [ voter ] -> expect_voter voter k
+          | _ -> error ())
+      | P_index_proposal -> (
+          match fields with
+          | [ index; proposal ] ->
+              expect_kind index kind_int (fun () -> expect_proposal proposal k)
+          | _ -> error ())
+  in
+  (* ScriptContext field 2 is the ScriptInfo. Under ledger on the
+     context envelope is validated (Constr tag 0, exactly 3 fields);
+     under ledger off the unwraps stay raw. *)
+  let check_script_context k =
+    with_pair context_var (fun pair ->
+        bind1 C.PFstPair [ var pair ] (fun tag_n ->
+            bind1 C.PSndPair [ var pair ] (fun fields_n ->
+                (if ledger then expect_tag tag_n 0 (fun () -> k fields_n)
+                 else k fields_n))))
+  in
+  check_script_context (fun ctx_fields ->
+      take_fields ctx_fields 3 [] (function
+        | [ _tx_info; _redeemer; script_info ] ->
+            with_pair script_info (fun si_pair ->
+                bind1 C.PFstPair [ var si_pair ] (fun si_tag_n ->
+                    bind1 C.PSndPair [ var si_pair ] (fun si_fields_n ->
+                        expect_tag si_tag_n tag (fun () ->
+                            take_fields si_fields_n
+                              (if ledger then
+                                 match payload with
+                                 | P_bytes -> 1
+                                 | P_txoutref_maybe -> 2
+                                 | P_credential -> 1
+                                 | P_index_cert -> 2
+                                 | P_voter -> 1
+                                 | P_index_proposal -> 2
+                               else 0)
+                              [] (fun si_fields ->
+                                check_payload si_fields (fun () -> body))))))
+        | _ -> error ()))

@@ -938,10 +938,20 @@ let compile_program ~policy ~filename (program : T.program) =
       in
       Ok (Builder.program ~name:program.T.module_name ~params:[ context_var ] ~body ()))
 
+(** Lane 48 (G3): when the module declares no entry clauses the
+    product is the fail-closed always-reject stub. The message names the
+    entry rule and states the consequence; it is printed once per
+    compile and recorded on the compiled product for the map/blueprint. *)
+let fail_closed_stub_message ~entry_name ~entry_arity =
+  Printf.sprintf
+    "CLG-17(b) fail-closed: validator %s/%d has no entry clauses; the script rejects every transaction"
+    entry_name entry_arity
+
 type compiled = {
   program : C.program;
   outcome : Backend.Compile.compile_outcome;
   policy : Cabol_common.Check_policy.t;
+  fail_closed_stub : string option;
 }
 
 let compile_with ?requested_optimization ~filename (source : string) =
@@ -987,7 +997,19 @@ let compile_with ?requested_optimization ~filename (source : string) =
   in
   let outcome = Compile.compile_from_cps ?requested_optimization config input in
   match outcome with
-  | { Compile.artifacts = Some _; _ } -> Ok { program; outcome; policy }
+  | { Compile.artifacts = Some _; _ } -> (
+      let fail_closed_stub =
+        match typed.T.entry_clauses with
+        | [] ->
+            let entry_name, entry_arity = typed.T.entry in
+            Some (fail_closed_stub_message ~entry_name ~entry_arity)
+        | _ :: _ -> None
+      in
+      (match fail_closed_stub with
+      | None -> ()
+      | Some message ->
+          prerr_endline (Printf.sprintf "cardalog compile: warning: %s" message));
+      Ok { program; outcome; policy; fail_closed_stub })
   | { Compile.artifacts = None; diagnostics } ->
       let message =
         match diagnostics with

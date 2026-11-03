@@ -1209,6 +1209,13 @@ whole-equals-sum-of-per-policy cases. No compiled script changed: neither
 count relation has a CardaLog UPLC lowering, no corpus program declares
 either, and the six `examples/cardalog/*.clog` programs compile
 byte-identically to the integration head.
+(Amendment, 2026-11-03, lane 48: the "no lowering" clause above is kept
+as written for the closure record. Precisely: lane r4mv (register
+CLG-29) added the checked declaration, registry, and planner lowering
+for both count relations in `src/cardalog/cardano_relations.ml`, but no
+CLI route compiles them to UPLC — using one is still a shape refusal
+(open item CLG-C4) — so no compiled script changed. History above is
+not rewritten.)
 
 ### DEBT-CLG-EMPTY-TOKEN-NAME: a CardaLog mint fixture cannot hold an empty token name
 
