@@ -270,8 +270,9 @@ let with_uses source name =
    declarations so the unit compiles standalone; the module-resolution
    path below needs the labels to come from the module (an in-file
    declaration plus the module one is E2213), so strip exactly those
-   three in-file lines before adding USES. The asserted arm behavior
-   is unchanged. *)
+   three in-file lines before adding USES. Arm behavior follows the
+   unit's r4 A1 posture (all arms reject); only the resolution path
+   is pinned here. *)
 let strip_infile_pingpong_types source =
   let is_infile = function
     | "TYPE Ping AS CONSTR 0 ()" | "TYPE Pong AS CONSTR 1 ()"
@@ -305,7 +306,14 @@ let test_cu146_with_module _ =
   let constr tag = U.Constr (Z.of_int tag, []) in
   Ctx.reject arts "CU-146 Ping arm rejects" (with_redeemer (constr 0) ctx);
   Ctx.reject arts "CU-146 Pong arm rejects" (with_redeemer (constr 1) ctx);
-  Ctx.accept arts "CU-146 Stop arm accepts" (with_redeemer (constr 2) ctx);
+  (* Lane 50 (r4 A1): the Stop arm fails closed -- the source reaches
+     its step table only through its typed datum decode (PingPong.hs),
+     which no USES/DIM spells, so a bare tag-2 accept would authorize
+     malformed-datum spends the source rejects. Module resolution
+     (the subject of this test) is unchanged: labels still resolve
+     from the module and the unit still compiles. *)
+  Ctx.reject arts "CU-146 Stop arm rejects (r4 A1 fail-closed)"
+    (with_redeemer (constr 2) ctx);
   Ctx.reject arts "CU-146 unknown tag hits ELSE"
     (with_redeemer (constr 9) ctx)
 
