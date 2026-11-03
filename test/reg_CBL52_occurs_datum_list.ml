@@ -877,10 +877,10 @@ let test_grp_ga_accept _ =
     compile_source ~label:"c52-grp-ga-acc"
       ~source:(grp_ga_src ~id:"REG-C52-GRP-GA") Opt.O1
   in
-  let datum =
-    Printf.sprintf "Constr 0 [List [%s, %s]]" (grp_constr k1 5)
-      (grp_constr k2 7)
-  in
+  (* Single-byte GA values, as in the r3 group-ga probe: the gate
+     proves kind (bytes), not length, and EQUALS-BYTES(GA(2), "b")
+     accepts only for B #62. *)
+  let datum = "Constr 0 [List [Constr 0 [B #61, I 5], Constr 0 [B #62, I 7]]]" in
   check_accept ~label:"grp-ga-accept" ~uplc ~arg:(spending_arg "" datum)
 
 let test_grp_ga_reject_bad_used _ =
@@ -1070,6 +1070,91 @@ let test_nestedtag_reject_scalar _ =
   check_reject ~label:"nestedtag-scalar" ~uplc
     ~arg:(spending_arg "" "Constr 0 [Constr 0 [I 7]]")
 
+(* ---------- OCCURS DYNAMIC tables keep the legacy element rule (B3) ---------- *)
+
+(* An OCCURS DYNAMIC list whose elements the gate does NOT check (every
+   typed DYNAMIC except PAYMENT-KEY-HASH is container-checked only)
+   reads its elements by the legacy PIC rule, even inside a tagged
+   datum: PIC X unwraps bytes, PIC 9 or a missing PIC unwraps an
+   integer. Pre-fix the in-scope predicate treated the DYNAMIC leaf as
+   element-checked and decoded USAGE-first, so a valid datum faulted
+   in unIData/unBData. Post-fix the three PIC/USAGE-conflicting
+   spellings accept at both levels, byte-identical to main. *)
+let dyn_datum_group tbl_decl =
+  Printf.sprintf
+    {|             03 D-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 D-TBL %s OCCURS DYNAMIC.
+|} tbl_decl
+
+let dyn_src ~id tbl_decl body =
+  prog ~id ~ws:"\n       01 WS-PAD PIC X(1).\n"
+    ~linkage:(linkage_of_datum (dyn_datum_group tbl_decl))
+    (Printf.sprintf {|       MAIN-LOGIC.
+           IF FUNCTION %s
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|} body)
+
+let dyn_datum elems =
+  Printf.sprintf "Constr 0 [List [%s]]" (String.concat ", " elems)
+
+let test_dyn_xint_accept _ =
+  require_pluc ();
+  let src = dyn_src ~id:"REG-C52-DYNX" "PIC X(3) USAGE INTEGER"
+      "EQUALS-BYTES(D-TBL(2), \"abc\")" in
+  let arg = spending_arg "" (dyn_datum [ abc; abc ]) in
+  let uplc_o1 = compile_source ~label:"c52-dynx-acc" ~source:src Opt.O1 in
+  check_accept ~label:"dyn-xint-accept-O1" ~uplc:uplc_o1 ~arg;
+  let uplc_o0 = compile_source ~label:"c52-dynx-acc0" ~source:src Opt.O0 in
+  check_accept ~label:"dyn-xint-accept-O0" ~uplc:uplc_o0 ~arg
+
+let test_dyn_9bytes_accept _ =
+  require_pluc ();
+  let src = dyn_src ~id:"REG-C52-DYN9" "PIC 9 USAGE BYTE-STRING"
+      "EQ-INTEGER(D-TBL(2), 7)" in
+  let arg = spending_arg "" (dyn_datum [ "I 7"; "I 7" ]) in
+  let uplc_o1 = compile_source ~label:"c52-dyn9-acc" ~source:src Opt.O1 in
+  check_accept ~label:"dyn-9bytes-accept-O1" ~uplc:uplc_o1 ~arg;
+  let uplc_o0 = compile_source ~label:"c52-dyn9-acc0" ~source:src Opt.O0 in
+  check_accept ~label:"dyn-9bytes-accept-O0" ~uplc:uplc_o0 ~arg
+
+let test_dyn_bytes_accept _ =
+  require_pluc ();
+  let src = dyn_src ~id:"REG-C52-DYNB" "USAGE BYTE-STRING"
+      "EQ-INTEGER(D-TBL(2), 7)" in
+  let arg = spending_arg "" (dyn_datum [ "I 7"; "I 7" ]) in
+  let uplc_o1 = compile_source ~label:"c52-dynb-acc" ~source:src Opt.O1 in
+  check_accept ~label:"dyn-bytes-accept-O1" ~uplc:uplc_o1 ~arg;
+  let uplc_o0 = compile_source ~label:"c52-dynb-acc0" ~source:src Opt.O0 in
+  check_accept ~label:"dyn-bytes-accept-O0" ~uplc:uplc_o0 ~arg
+
+(* The PAYMENT-KEY-HASH DYNAMIC twin IS element-checked (the gate
+   proves every element 28 bytes), so the USAGE-first reader agrees
+   with it in path: a well-formed list accepts, and a short element
+   rejects in the error term rather than faulting. *)
+let dyn_pkh_lit = "\"abcdefghijklmnopqrstuvwxyzAB\""
+
+let dyn_pkh_elem = "B #6162636465666768696a6b6c6d6e6f707172737475767778797a4142"
+
+let test_dyn_pkh_accept _ =
+  require_pluc ();
+  let src = dyn_src ~id:"REG-C52-DYNP"
+      "PIC X(28) USAGE PAYMENT-KEY-HASH"
+      (Printf.sprintf "EQUALS-BYTES(D-TBL(2), %s)" dyn_pkh_lit) in
+  let arg = spending_arg "" (dyn_datum [ dyn_pkh_elem; dyn_pkh_elem ]) in
+  let uplc = compile_source ~label:"c52-dynp-acc" ~source:src Opt.O1 in
+  check_accept ~label:"dyn-pkh-accept" ~uplc ~arg
+
+let test_dyn_pkh_reject_short_elem _ =
+  require_pluc ();
+  let src = dyn_src ~id:"REG-C52-DYNP"
+      "PIC X(28) USAGE PAYMENT-KEY-HASH"
+      (Printf.sprintf "EQUALS-BYTES(D-TBL(2), %s)" dyn_pkh_lit) in
+  let arg = spending_arg "" (dyn_datum [ dyn_pkh_elem; abc ]) in
+  let uplc = compile_source ~label:"c52-dynp-bad" ~source:src Opt.O1 in
+  check_reject ~label:"dyn-pkh-short-elem" ~uplc ~arg
+
 let suite =
   "reg-CBL52-occurs-datum-list"
   >::: [
@@ -1142,6 +1227,15 @@ let suite =
          "nested-TAG long table rejects" >:: test_nestedtag_reject_long;
          "nested-TAG short table rejects" >:: test_nestedtag_reject_short;
          "nested-TAG scalar field rejects" >:: test_nestedtag_reject_scalar;
+         "DYNAMIC X/INTEGER table reads by PIC" >:: test_dyn_xint_accept;
+         "DYNAMIC 9/BYTE-STRING table reads by PIC"
+         >:: test_dyn_9bytes_accept;
+         "DYNAMIC untyped BYTE-STRING table reads by PIC"
+         >:: test_dyn_bytes_accept;
+         "DYNAMIC PAYMENT-KEY-HASH table reads in path"
+         >:: test_dyn_pkh_accept;
+         "DYNAMIC PAYMENT-KEY-HASH short element rejects"
+         >:: test_dyn_pkh_reject_short_elem;
        ]
 
 let () = run_test_tt_main suite
