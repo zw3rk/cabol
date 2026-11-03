@@ -52,6 +52,10 @@ val expect_fixed_occurs :
   ?list_var:Cps_ast.var -> n:int ->
   elem:(Cps_ast.var -> Cps_ast.term -> Cps_ast.term) ->
   reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+type elem_kind = EBytes | EInt
+val elem_kind_of_decl :
+  Cabol_common.Ast.picture_string option ->
+  Cabol_common.Ast.declared_type option -> elem_kind
 val expect_interval_lower :
   ?policy:Cabol_common.Check_policy.t -> ?ledger_shape:bool ->
   ?vars:interval_vars -> reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term

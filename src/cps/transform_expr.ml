@@ -2093,6 +2093,83 @@ let cbl77_dispatch_pic ctx op =
   | D_fault_field_not_found _ | D_fault_unresolved _ ->
       fallback_pic ()
 
+(** CBL-77/A3: the declared USAGE of the declaration the shared
+    resolution finds for [op] — the exact sibling of
+    [cbl77_dispatch_pic], returning [declared_type] instead of the
+    picture. A qualified reference dispatches by its own declaration;
+    binder-bound names and LINKAGE faults keep the legacy
+    first-match answer, exactly like the picture dispatch. *)
+let cbl77_dispatch_decl_type ctx op =
+  (* The bare spelling the operand reads (mirrors [operand_field_name],
+     defined below with the override-holding lookups). *)
+  let field_name =
+    match op with
+    | OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _) ->
+        Some id
+    | _ -> None
+  in
+  let chain_decl chain =
+    match List.rev chain with
+    | last :: _ -> last.declared_type
+    | [] -> None
+  in
+  let linkage_decl result =
+    match field_name with
+    | None -> None
+    | Some field -> (
+        match linkage_result_chain ctx field result with
+        | Some chain -> chain_decl chain
+        | None -> None)
+  in
+  let fallback_decl () =
+    let find name =
+      match find_data_desc ctx name with
+      | Some d -> d.declared_type
+      | None -> None
+    in
+    match op with
+    | OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _) ->
+        find id
+    | OpArrayAccess (arr, _) -> find arr
+    | OpQualifiedArray (field, _, _) -> find field
+    | _ -> None
+  in
+  match resolve_operand_decl ctx op with
+  | D_bare (R_ws chain) | D_ws_qual chain -> chain_decl chain
+  | D_bare (R_redefines info) -> (
+      match field_name with
+      | None -> None
+      | Some id -> (
+          match lowered_alias_synth_desc id info with
+          | Some d -> d.declared_type
+          | None -> None))
+  | D_bare (R_override _) -> (
+      match field_name with
+      | None -> None
+      | Some name -> (
+          match override_holding_of ctx name with
+          | H_ws_item chain -> chain_decl chain
+          | H_alias { alias; _ } -> (
+              match alias with
+              | Some d -> d.declared_type
+              | None -> None)
+          | H_linkage_item datum -> (
+              match
+                Field_resolver.find_field_hierarchical
+                  ctx.linkage_records ctx.linkage_param_names datum
+              with
+              | Some result -> linkage_decl result
+              | None -> (
+                  (* Same miss the read itself hits: the lowering
+                     raises its own diagnostic; keep the old answer. *)
+                  fallback_decl ()))
+          | H_other -> fallback_decl ()))
+  | D_bare (R_linkage result) -> linkage_decl result
+  | D_linkage_qual result -> linkage_decl result
+  | D_bare (R_select _ | R_script_param _ | R_unknown)
+  | D_fault_field_not_found _ | D_fault_unresolved _ ->
+      fallback_decl ()
+
 (** Shared array-element unwrap decision for typed builtin positions
     (R3: DEBT-CBL-DATA-ARRAY-BUILTIN-ARGS). Returns [Some primop]
     exactly when [op] reads an OCCURS element
@@ -2112,24 +2189,33 @@ let cbl77_dispatch_pic ctx op =
     qualified array dispatches by its qualifier); new
     element-representation code gates at its own site: the G2 MOVE
     unwrap ([transform_stmt_body]'s [src_unwrap_primop]) and the G3
-    wrap side ([array_elem_wrap_primop]) below. *)
+    wrap side ([array_elem_wrap_primop]) below. The element kind is
+    the shared gate/reader rule
+    ([Transform_v3_helpers.elem_kind_of_decl]): the declared USAGE
+    decides first (BYTE-STRING / PAYMENT-KEY-HASH are bytes; INTEGER /
+    POSIX-TIME are integers), the declared PIC second (X/A are bytes,
+    anything else — including a missing PIC — is an integer), so the
+    reader unwraps exactly what the datum gate proves. *)
 let array_elem_unwrap_primop ctx op =
-  let elem_pic =
+  let elem_kind =
     match op with
     | OpArrayAccess (arr, _) ->
-        Some (cbl77_dispatch_pic ctx (OpIdentifier arr))
-    | OpQualifiedArray (field, record, _) ->
         Some
-          (cbl77_dispatch_pic ctx
-             (Cabol_common.Ast.OpQualified (field, record)))
+          (Transform_v3_helpers.elem_kind_of_decl
+             (cbl77_dispatch_pic ctx (OpIdentifier arr))
+             (cbl77_dispatch_decl_type ctx (OpIdentifier arr)))
+    | OpQualifiedArray (field, record, _) ->
+        let q = Cabol_common.Ast.OpQualified (field, record) in
+        Some
+          (Transform_v3_helpers.elem_kind_of_decl
+             (cbl77_dispatch_pic ctx q)
+             (cbl77_dispatch_decl_type ctx q))
     | _ -> None
   in
-  match elem_pic with
+  match elem_kind with
   | None -> None
-  | Some (Some pic)
-    when String.contains pic 'X' || String.contains pic 'A' ->
-      Some PUnBData
-  | Some _ -> Some PUnIData
+  | Some Transform_v3_helpers.EBytes -> Some PUnBData
+  | Some Transform_v3_helpers.EInt -> Some PUnIData
 
 (** Wrap-side sibling of [array_elem_unwrap_primop] (DEBT-CBL-DATA-
     ARRAY-REMAINDER G3). Returns [Some primop] exactly when [op] reads
@@ -7655,25 +7741,24 @@ let is_bytestring_expr ctx expr =
       (match cbl77_dispatch_pic ctx op with
        | Some pic -> pic_is_alphanumeric pic
        | None -> false)
-  | AEOperand (OpArrayAccess (arr, _)) ->
-      (* Indexing an OCCURS array yields an element of the leaf's
-         declared PIC type. find_pic returns the array's PIC string
-         (which is the element type for an OCCURS leaf); the bare
-         array name carries the whole-table candidacy, so a
-         single-declaration array answers its own declaration. *)
-      (match cbl77_dispatch_pic ctx (OpIdentifier arr) with
-       | Some pic -> pic_is_alphanumeric pic
-       | None -> false)
-  | AEOperand (OpQualifiedArray (field, record, _)) ->
+  | AEOperand (OpArrayAccess _ as op) ->
+      (* Indexing an OCCURS array yields an element of the array's
+         declared element kind: the shared gate/reader rule
+         ([array_elem_unwrap_primop], USAGE first, PIC second), so a
+         BYTE-STRING element without an X/A PIC still compares as
+         bytes. The bare array name carries the whole-table
+         candidacy, so a single-declaration array answers its own
+         declaration. *)
+      (match array_elem_unwrap_primop ctx op with
+       | Some PUnBData -> true
+       | _ -> false)
+  | AEOperand (OpQualifiedArray _ as op) ->
       (* CBL-77/A3: a qualified array dispatches by the qualified
-         declaration ([cbl77_dispatch_pic]) — never the first-match
-         scan. *)
-      (match
-         cbl77_dispatch_pic ctx
-           (Cabol_common.Ast.OpQualified (field, record))
-       with
-      | Some pic -> pic_is_alphanumeric pic
-      | None -> false)
+         declaration — never the first-match scan — through the same
+         shared element rule as the bare form. *)
+      (match array_elem_unwrap_primop ctx op with
+       | Some PUnBData -> true
+       | _ -> false)
   | _ -> false
 
 (** CBL-67 (user decision 2026-10-27; lane 36 R4): comparing
