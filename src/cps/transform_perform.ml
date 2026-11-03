@@ -1623,7 +1623,8 @@ let parent_of_condition condition_values id =
    value shown at value level: a singly-declared name written by a
    loop-called paragraph kept BASE3's cross-iteration staleness
    (silent 0 instead of the written value). *)
-let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
+let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
+    ?(include_map_binders = false) stmts =
   (* G3.3: loop accumulators thread the SET write's storage binding
      (via [Transform_expr.set_condition_write_name]), not the bare
      88-parent name — otherwise a SET on a multiply-declared parent
@@ -1750,7 +1751,17 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
         List.fold_left collect (inner_acc @ acc) body
     | PerformStmt (PerformUntil { body; _ }) ->
         List.fold_left collect acc body
-    | PerformStmt (PerformVaryingMap { body; _ }) ->
+    | PerformStmt (PerformVaryingMap { key_var; value_var; body; _ }) ->
+        (* Lane 44 r5 (F2/Z2b): MAP key/value binders are iteration
+           rebinds, not counters — never threaded as accumulators
+           (default [false] keeps every lowering call site unchanged).
+           For the program-wide bound-names use ([include_map_binders])
+           they count as bound, so the undeclared-comparison refusal
+           exempts them exactly as main/HEAD3 compile them (a MAP
+           binder read inside a performed paragraph). *)
+        let acc =
+          if include_map_binders then value_var :: key_var :: acc else acc
+        in
         List.fold_left collect acc body
     | PerformStmt (PerformParagraph name) ->
         if expand_paragraphs then collect_named acc name else acc

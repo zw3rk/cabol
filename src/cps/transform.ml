@@ -9852,7 +9852,10 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      body). An undeclared name on this list is an implicit
      flow-local — the write's [TLet] binds the raw name — so the
      undeclared-comparison refusal exempts it exactly as main
-     compiled it. *)
+     compiled it. MAP iteration binders count as bound too
+     ([include_map_binders]): a MAP binder read in a comparison
+     compiles on main/HEAD3 even inside a performed paragraph
+     (Z2b), so refusing it would be a new refusal. *)
   let program_bound_names =
     let all =
       List.concat_map
@@ -9866,7 +9869,8 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
              prog.procedure.node.entry_points)
     in
     Transform_perform.collect_body_mutations
-      ~condition_values:ctx.Transform_context.condition_values all
+      ~condition_values:ctx.Transform_context.condition_values
+      ~include_map_binders:true all
   in
   let ctx =
     {
