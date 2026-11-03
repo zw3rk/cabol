@@ -131,8 +131,14 @@ let dummy_tx_cert = U.Constr (Z.zero, [ dummy_credential ])
 
 let dummy_voter = U.Constr (Z.zero, [ dummy_credential ])
 
+(* Lane 48r3 B3: the shared payload gate proves ledger ProposalProcedure
+   shapes on GEN-7 too: Constr 0 [deposit:int, Credential,
+   GovernanceAction]. A short proposal is not ledger-buildable and must
+   reject. *)
+let dummy_gov_action = U.Constr (Z.of_int 6, [])
+
 let dummy_proposal =
-  U.Constr (Z.zero, [ U.I Z.zero; dummy_credential ])
+  U.Constr (Z.zero, [ U.I Z.zero; dummy_credential; dummy_gov_action ])
 
 let script_info_of_purpose purpose =
   let tag = SC.script_info_tag purpose in
@@ -197,6 +203,31 @@ let test_proposing_accept_compiles_and_gates _ =
   in
   assert_purpose_gate ~label:"PROPOSING ACCEPT" arts SC.Proposing
 
+let is_error_term arts ctx =
+  match Eval.evaluate_validator_with_data arts ctx with
+  | Eval.Failure "error term" -> true
+  | _ -> false
+
+let test_proposing_accept_rejects_malformed_payload _ =
+  let source = accept_source ~name:"AnyPropose" ~purpose:"PROPOSING" in
+  let arts =
+    assert_public_artifacts ~label:"PROPOSING ACCEPT malformed payload"
+      ~filename:"anypropose-bad.abas" source
+  in
+  let short_proposal_ctx =
+    with_script_info
+      (U.Constr
+         ( Z.of_int (SC.script_info_tag SC.Proposing),
+           [ U.I Z.zero; dummy_credential ] ))
+      (spending_ctx ())
+  in
+  assert_bool "PROPOSING ACCEPT ends a short proposal in the error term"
+    (is_error_term arts short_proposal_ctx);
+  let nonconstr_si_ctx = with_script_info (U.I Z.zero) (spending_ctx ()) in
+  assert_bool
+    "PROPOSING ACCEPT ends a non-constructor ScriptInfo in the error term"
+    (is_error_term arts nonconstr_si_ctx)
+
 let test_rewarding_and_voting_accept_compile_and_gate _ =
   List.iter
     (fun (token, purpose) ->
@@ -259,6 +290,8 @@ let suite =
          >:: test_proposing_accept_compiles_and_gates;
          "REWARDING and VOTING ACCEPT compile and purpose-gate"
          >:: test_rewarding_and_voting_accept_compile_and_gate;
+         "PROPOSING ACCEPT rejects malformed payload with the error term"
+         >:: test_proposing_accept_rejects_malformed_payload;
          "GEN-5 mint-only MINTING still compiles"
          >:: test_gen5_mint_only_still_compiles;
          "SPENDING ACCEPT keeps structural purpose gate"
