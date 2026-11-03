@@ -2397,10 +2397,14 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      forming the continue-join body. [recurse] is the self
      application inside the kernel, or the whole-loop application
      ([loop_var]) in the continue join outside the fix spine.
-     BEFORE: step then recurse. AFTER (lane 44 r7, G1): step, then
-     the UNTIL test (on the stepped counter — the COBOL
-     body-step-test order), then exit-or-recurse, so the body runs
-     before the first test. *)
+     BEFORE: step then recurse. AFTER (lane 44 r9, review R5 B1):
+     test the CURRENT counter, then exit-or-step-and-recurse — the
+     COBOL body-test-step order (the body runs, the condition is
+     tested, the counter increments only if the test is false), so
+     the body still runs before the first test. The r7 shape tested
+     the stepped counter (one body short, or an infinite loop when
+     the initial counter already satisfies the test). This one site
+     serves both normal completion and the CYCLE continue join. *)
   let post_body recurse =
     let k_inc = fresh_cont "inc" in
     let inc_result = fresh_var "inc_result" in
@@ -2410,7 +2414,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
           TPrimApp (PAdd, [mk_var counter_var; by_term], k_inc)),
         recurse)
     in
-    if test_after then step (TIf (until_cond, until_exit, recurse))
+    if test_after then TIf (until_cond, until_exit, step recurse)
     else step recurse
   in
   (* Lane 44 r7 (G1): the continue join carries the same
