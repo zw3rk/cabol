@@ -193,8 +193,11 @@ comment would start. AdaBasic writes `PRAGMA SUPPRESS FAULT_GUARD_CHECK` and
 `PRAGMA SUPPRESS PURPOSE_CHECK` on header lines after `TARGET`. Karda writes
 a header ``unchecked:`ledgerContext`faultGuards`purpose;`` (spaces and line
 breaks inside the header act like the unspaced form). CardaLog writes
-`:- unchecked(fault_guards).` and `:- unchecked(purpose).` in the directive
-list; on a locked program the `:- module` line stays first.
+`:- unchecked(ledger_context).`, `:- unchecked(fault_guards).` and
+`:- unchecked(purpose).` in the directive list (on the typed
+purpose-gated path the source form means what `--unchecked` means;
+`:- unchecked(purpose).` stays refused there, as on the command
+line); on a locked program the `:- module` line stays first.
 
 One warning names each class that is off, with the directive location or
 `command line`. The uplc.map and the blueprint record the same list. The
@@ -207,8 +210,10 @@ it under `fail_closed`.
 
 The locked vesting route applies the classes. The CardaLog typed
 purpose-gated path (`purpose(spending|minting|rewarding|certifying|voting|proposing).`
-plus a nullary user head) applies `ledger-context` and `fault-guards`
-(the purpose tag itself is always checked); `--unchecked=purpose`
+plus a nullary user head) applies `ledger-context`
+(the purpose tag itself is always checked); `fault-guards` has no
+check to drop there — no builtin follows a kind test — so turning it
+off changes nothing; `--unchecked=purpose`
 stays refused there. Any other route rejects a source or a command
 line that leaves a class off, as a located `file:line:col` diagnostic
 that names that route and the classes left off. `--checked=all`

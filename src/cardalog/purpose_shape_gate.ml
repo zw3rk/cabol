@@ -15,9 +15,10 @@
       fault or an acceptance there is then allowed, matching the
       family). The purpose class itself is never optional on this
       route: [--unchecked=purpose] stays refused upstream.
-    - [fault-guards] off (with [ledger-context] on): kind tests are
-      dropped (raw unwraps, so a fault is allowed); tag equalities and
-      arity walks stay.
+    - [fault-guards] off changes nothing on this route: the kind
+      tests below guard no builtin (a rejected value never reaches one),
+      so per ruling 18 they are [ledger-context] tests, not fault
+      guards. Tag equalities, arity walks and kind tests all stay.
 
     The payload law per purpose (ledger on): the constructor tags the
     ledger fixes plus the first-level Data kind of every field. Nested
@@ -27,8 +28,10 @@
     governance action); per-variant field arities inside
     TxCert/Voter/GovernanceAction are the readers' business (the gate
     checks the envelope). Datum and redeemer contents are user data and
-    never checked. No byte widths are checked (the family checks kinds
-    only; lengths stay readers' business). *)
+    never checked. The TxInfo envelope (tag 0, exactly 16 Conway
+    fields) is checked the same way; TxInfo field contents stay
+    readers' business. No byte widths are checked (the family checks
+    kinds only; lengths stay readers' business). *)
 
 module B = Cabol_backend.Cps_builder
 module C = Cabol_cps.Cps_ast
@@ -135,11 +138,12 @@ let bound_names term =
 let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
   let tag, payload = spec_of_purpose purpose in
   let ledger = CP.class_on policy CP.Ledger_context in
-  let fault = CP.class_on policy CP.Fault_guards in
   (* constr_skips terminal rule, specialised: tag checks are never
-     skipped on this route (purpose stays on); arity follows
-     ledger-context; kinds follow ledger-context and fault-guards. *)
-  let check_kind = ledger && fault in
+     skipped on this route (purpose stays on); arity and kind checks
+     follow ledger-context. Fault-guards has nothing to drop here: no
+     builtin follows a kind test, so a reject stays the error term
+     whether or not fault-guards is on (ruling 18). *)
+  let check_kind = ledger in
   let check_arity = ledger in
   let taken = bound_names body in
   Hashtbl.replace taken context_var true;
@@ -319,6 +323,19 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
               expect_kind index kind_int (fun () -> expect_proposal proposal k)
           | _ -> error ())
   in
+  (* TxInfo (Conway) is ledger-built: tag 0 with exactly 16 fields.
+     Under ledger on the envelope is validated (tag + arity, as the
+     family does); the fields themselves stay readers' business. Under
+     ledger off the unwrap stays raw. *)
+  let check_tx_info name k =
+    if not ledger then k ()
+    else
+      with_pair name (fun pair ->
+          bind1 C.PFstPair [ var pair ] (fun tag_n ->
+              bind1 C.PSndPair [ var pair ] (fun fields_n ->
+                  expect_tag tag_n 0 (fun () ->
+                      take_fields fields_n 16 [] (fun _ -> k ())))))
+  in
   (* ScriptContext field 2 is the ScriptInfo. Under ledger on the
      context envelope is validated (Constr tag 0, exactly 3 fields);
      under ledger off the unwraps stay raw. *)
@@ -331,8 +348,9 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
   in
   check_script_context (fun ctx_fields ->
       take_fields ctx_fields 3 [] (function
-        | [ _tx_info; _redeemer; script_info ] ->
-            with_pair script_info (fun si_pair ->
+        | [ tx_info; _redeemer; script_info ] ->
+            check_tx_info tx_info (fun () ->
+                with_pair script_info (fun si_pair ->
                 bind1 C.PFstPair [ var si_pair ] (fun si_tag_n ->
                     bind1 C.PSndPair [ var si_pair ] (fun si_fields_n ->
                         expect_tag si_tag_n tag (fun () ->
@@ -347,5 +365,5 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
                                  | P_index_proposal -> 2
                                else 0)
                               [] (fun si_fields ->
-                                check_payload si_fields (fun () -> body))))))
+                                check_payload si_fields (fun () -> body)))))))
         | _ -> error ()))

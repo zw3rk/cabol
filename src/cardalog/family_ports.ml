@@ -3985,6 +3985,73 @@ let syntax_purpose_non_primitive (syntax : Syntax.program) =
           None)
     syntax
 
+(** Lane 48 (N2): a [:- unchecked(<class>).] source directive on the
+    typed route. [Syntax.parse] reads it as a single-goal [Query]; it is
+    not Horn content, so it is recognised here (same class names as the
+    locked route) and stripped before [Checked], exactly as
+    [Locked_surface.unchecked_directives] removes it on the locked
+    route. Ruling 20: the source form then means what [--unchecked]
+    means. Anything else naming [unchecked] (unknown class, extra
+    arguments, negation, use inside a rule body) is left in place and
+    fails as before. *)
+let unchecked_class_of_name = function
+  | "ledger_context" -> Some CP.Ledger_context
+  | "fault_guards" -> Some CP.Fault_guards
+  | "purpose" -> Some CP.Purpose
+  | _ -> None
+
+let unchecked_directive_of_statement (statement : Syntax.statement Syntax.located) =
+  match statement.node with
+  | Syntax.Query [ goal ] ->
+      let goal = goal.Syntax.node in
+      if goal.Syntax.negated || goal.Syntax.aggregate <> None || goal.Syntax.comparison <> None
+         || goal.Syntax.arithmetic <> None
+      then None
+      else
+        let atom = goal.Syntax.atom.Syntax.node in
+        if not (String.equal atom.Syntax.predicate.Syntax.node "unchecked") then None
+        else
+          (match atom.Syntax.arguments with
+          | [ klass ] -> (
+              match klass.Syntax.node with
+              | Syntax.Atom name -> (
+                  match unchecked_class_of_name name with
+                  | None -> None
+                  | Some klass ->
+                      let span = goal.Syntax.atom.Syntax.span in
+                      Some
+                        {
+                          CP.klass;
+                          file = span.Syntax.start_pos.Syntax.filename;
+                          line = span.Syntax.start_pos.Syntax.line;
+                          (* D4: the stored column is 0-based; Syntax
+                             positions are 1-based. *)
+                          column = span.Syntax.start_pos.Syntax.column - 1;
+                        })
+              | _ -> None)
+          | _ -> None)
+  | _ -> None
+
+(** Strip the [:- unchecked(<class>).] directives recorded by
+    [Locked_surface.scan_unchecked] out of a parsed typed program. The
+    strip is anchored to the scan's directive lines (same recognizer as
+    the product policy merge, so a directive the scan skips is never
+    silently dropped here) and re-verified by shape, so a coincidental
+    statement on the same line is kept. *)
+let strip_recorded_directives (directives : CP.source_directive list) (syntax : Syntax.program) =
+  let lines =
+    List.fold_left
+      (fun acc (directive : CP.source_directive) -> directive.line :: acc)
+      [] directives
+  in
+  List.filter
+    (fun (statement : Syntax.statement Syntax.located) ->
+      match unchecked_directive_of_statement statement with
+      | Some _ ->
+          not (List.mem statement.Syntax.span.Syntax.start_pos.Syntax.line lines)
+      | None -> true)
+    syntax
+
 let try_typed_residual_with ?requested_optimization ~filename src =
   match Cardalog_public_private.current () with
   | Some context ->
@@ -3993,24 +4060,45 @@ let try_typed_residual_with ?requested_optimization ~filename src =
   | None -> (
       match Syntax.parse ~filename src with
       | Error _ -> None
-      | Ok syntax ->
-      match Checked.check_declarative_program syntax with
-      | Error error when String.equal error.code "CLOG-E2013" ->
-          Some (payment_key_hash_literal_error_outcome error)
-      | Error _ -> (
-          match syntax_purpose_non_primitive syntax with
-          | Some span ->
-              Some
-                (purpose_unstated ~span
-                   "catalog names such as purpose(\"fc00\") / purpose(fc00) \
-                    are forbidden")
-          | None -> None)
-      | Ok checked ->
-          first_some
-            [
-              try_bounded_with ?requested_optimization ~filename src;
-              try_compile_checked ?requested_optimization ~filename ~source:src checked;
-            ])
+      | Ok syntax -> (
+          (* Lane 48 (N2): the product compile merges [:- unchecked]
+             directives into the offered policy before dispatch; a
+             direct call sees none offered, so merge the scan here
+             exactly as [Locked_lower.policy_of_program] does on the
+             locked route. A broken directive fails the scan: the route
+             does not claim (loud, as before). *)
+          match Locked_surface.scan_unchecked ~filename src with
+          | Error _ -> None
+          | Ok source_directives -> (
+              let syntax = strip_recorded_directives source_directives syntax in
+              let run () =
+                match Checked.check_declarative_program syntax with
+                | Error error when String.equal error.code "CLOG-E2013" ->
+                    Some (payment_key_hash_literal_error_outcome error)
+                | Error _ -> (
+                    match syntax_purpose_non_primitive syntax with
+                    | Some span ->
+                        Some
+                          (purpose_unstated ~span
+                             "catalog names such as purpose(\"fc00\") / purpose(fc00) \
+                              are forbidden")
+                    | None -> None)
+                | Ok checked ->
+                    first_some
+                      [
+                        try_bounded_with ?requested_optimization ~filename src;
+                        try_compile_checked ?requested_optimization ~filename ~source:src checked;
+                      ]
+              in
+              match source_directives with
+              | [] -> run ()
+              | _ :: _ -> (
+                  match !offered_policy with
+                  | Some _ -> run ()
+                  | None ->
+                      let policy = CP.merge ~cli:CP.empty_cli ~source:source_directives in
+                      CP.report policy;
+                      with_policy policy run))))
 
 let try_typed_residual ~filename __p1 =
   try_typed_residual_with ~filename __p1

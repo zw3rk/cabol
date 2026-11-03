@@ -251,6 +251,12 @@ let arg_proposing_wrong_arity =
 let arg_proposing_unknown_tag =
   "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, Constr 0 [B #43434343434343434343434343434343434343434343434343434343]], Constr 6 []]))"
 
+let arg_minting_txinfo_non_constr =
+  "(con data (Constr 0 [I 0, Constr 0 [B #546f6b656e4f6e65, I 1], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))"
+
+let arg_minting_txinfo_wrong_tag =
+  "(con data (Constr 0 [Constr 1 [List [], List [], List [], I 0, Map [(B #50505050505050505050505050505050505050505050505050505050, Map [(B #546f6b656e4f6e65, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #546f6b656e4f6e65, I 1], Constr 0 [B #50505050505050505050505050505050505050505050505050505050]]))"
+
 let arg_of purpose vector =
   match (purpose, vector) with
   | "spending", "own-ok" -> arg_spending_own_ok
@@ -335,6 +341,94 @@ let test_ledger_off _ =
       check "wrong-arity" Accept;
       check "unknown-tag" Reject_check)
     purposes
+
+(* Lane 48 B1: the TxInfo envelope (tag 0, exactly 16 Conway fields)
+   is checked under the default profile and dropped with
+   [--unchecked=ledger-context], like the ScriptInfo shapes. *)
+let test_txinfo_envelope _ =
+  let src = src_of_purpose "minting" in
+  let check policy vector arg expected =
+    assert_verdict ("txinfo/" ^ vector) expected (check_case ("txinfo/" ^ vector) src policy arg)
+  in
+  check CP.all_on "non-constr" arg_minting_txinfo_non_constr Reject_check;
+  check CP.all_on "wrong-tag" arg_minting_txinfo_wrong_tag Reject_check;
+  let off = policy_off "ledger-context" in
+  check off "non-constr" arg_minting_txinfo_non_constr Accept;
+  check off "wrong-tag" arg_minting_txinfo_wrong_tag Accept
+
+(* Lane 48 N1: fault-guards off changes nothing on this route. No
+   builtin follows a kind test, so per ruling 18 the kind tests are
+   ledger-context checks and every verdict matches the default
+   profile — rejects stay the error term, never a fault or an
+   accept. *)
+let test_fault_off _ =
+  let policy = policy_off "fault-guards" in
+  List.iter
+    (fun purpose ->
+      let src = src_of_purpose purpose in
+      let check vector expected =
+        assert_verdict
+          ("fault-off/" ^ purpose ^ "/" ^ vector)
+          expected
+          (check_case ("fault-off/" ^ purpose ^ "/" ^ vector) src policy
+             (arg_of purpose vector))
+      in
+      check "own-ok" Accept;
+      check "other-purpose" Reject_check;
+      check "ill-typed" Reject_check;
+      check "zero-fields" Reject_check;
+      check "wrong-arity" Reject_check;
+      check "unknown-tag" Reject_check)
+    purposes
+
+(* Lane 48 N2: the in-source [:- unchecked(<class>).] form means what
+   [--unchecked] means (ruling 20) — including on a direct call where
+   no policy was offered, where the route merges the scan itself. *)
+let compile_direct label src =
+  let path = Filename.temp_file "psg-src" ".clog" in
+  write_file path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      match FP.try_compile_with ~filename:path src with
+      | None -> assert_failure (label ^ ": no route claimed the program")
+      | Some outcome -> outcome)
+
+let test_insource_ledger_off _ =
+  let src =
+    ":- unchecked(ledger_context).\n\
+     pred go() is semidet.\npurpose(minting).\ngo.\n"
+  in
+  let uplc = uplc_of_outcome "insource-ledger-off" (compile_direct "insource-ledger-off" src) in
+  let uplc_path = Filename.temp_file "psg-uplc" ".uplc" in
+  write_file uplc_path uplc;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () ->
+      assert_verdict "insource-ledger-off/ill-typed" Accept
+        (classify "insource-ledger-off/ill-typed" (run_pluc uplc_path arg_minting_ill_typed));
+      assert_verdict "insource-ledger-off/other-purpose" Reject_check
+        (classify "insource-ledger-off/other-purpose"
+           (run_pluc uplc_path arg_minting_other_purpose)))
+
+let test_insource_purpose_off_refused _ =
+  let src =
+    ":- unchecked(purpose).\n\
+     pred go() is semidet.\npurpose(minting).\ngo.\n"
+  in
+  let outcome = compile_direct "insource-purpose-off" src in
+  let open Cabol_backend in
+  (match outcome.Compile.artifacts with
+  | Some _ -> assert_failure "insource-purpose-off: unexpectedly compiled"
+  | None -> ());
+  assert_bool "insource-purpose-off: expected a compile error"
+    (Diagnostic.has_error outcome.Compile.diagnostics);
+  let codes =
+    List.map (fun (d : Diagnostic.t) -> d.Diagnostic.code) outcome.Compile.diagnostics
+  in
+  assert_bool
+    ("insource-purpose-off: expected CLOG-E2840, got " ^ String.concat "," codes)
+    (List.mem "CLOG-E2840" codes)
 
 (* The purpose tag is never optional on this route. *)
 let test_purpose_off_refused _ =
@@ -428,6 +522,13 @@ let suite =
   >::: [
          "checked" >::: [ "matrix" >:: test_checked ];
          "ledger-off" >::: [ "matrix" >:: test_ledger_off ];
+         "txinfo-envelope" >::: [ "matrix" >:: test_txinfo_envelope ];
+         "fault-off" >::: [ "matrix" >:: test_fault_off ];
+         "insource-directive"
+         >::: [
+                "ledger-off" >:: test_insource_ledger_off;
+                "purpose-off-refused" >:: test_insource_purpose_off_refused;
+              ];
          "purpose-off-refused" >::: [ "refused" >:: test_purpose_off_refused ];
          "fail-closed-stub" >::: [ "warning-and-record" >:: test_fail_closed_stub ];
        ]
