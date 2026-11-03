@@ -41,26 +41,28 @@
       * assets), Constr 1 CancelTrade (no fields), Constr 2
       * CompleteTrade (no fields).
       *
-      * Recorded surface limits (unit limitations, not silenced): the
-      * source additionally requires exactly one input and the stated
-      * outputs at the script address (inputs_at/outputs_at), inline
-      * datums on both sides, the ActiveEscrow continuation on the
-      * deposited output with matching initiator/recipient/bundles,
-      * asset-bundle equality (from_asset_list), and value checks
-      * (value_geq / merge / get_all_value_to). The locked CABOL
-      * surface has no value arithmetic, bundle comparison, output
-      * selection, or address-typed fields. Lane 53 takes the
-      * fail-closed rung (CBL-28 rung b) for all three arms:
-      * accepting on the datum state or the signature policy alone
-      * would authorize unverified deposits and fund diversion, so
-      * every action arm rejects.
+      * Recorded surface limits (unit limitations, not silenced):
+      * CancelTrade over Initiation is fully translated (lane 53
+      * r2, CANCEL-TRADE): the outref-identified own input, the
+      * exactly-one-input / no-output full-address counts, the
+      * input's inline Initiation datum, and the initiator's
+      * pubkey signature. Remaining gaps: the ActiveEscrow
+      * continuation on the deposited output with matching
+      * initiator/recipient/bundles, asset-bundle equality
+      * (from_asset_list), and value checks (value_geq / merge /
+      * get_all_value_to). Lane 53 keeps the fail-closed rung
+      * (CBL-28 rung b) on RecipientDeposit, on CancelTrade over
+      * ActiveEscrow, and on CompleteTrade: accepting on the
+      * datum state or the signature policy alone would
+      * authorize unverified deposits and fund diversion.
       *
-      * Net acceptance relation (CBL-28, lane 53): strictly STRONGER
-      * than the source — the artifact accepts no spends, so every
-      * source-valid deposit, cancel, and completion rejects. Source
-      * parties are full Addresses (address_pub_key, expect Some);
-      * the artifact models them as payment-key hashes, the
-      * extraction's only success path.
+      * Net acceptance relation (CBL-28, lane 53 r2): exact on
+      * CancelTrade over Initiation; strictly STRONGER everywhere
+      * else — no deposit, ActiveEscrow cancel, or completion
+      * accepts. Source parties are full Addresses; the
+      * Initiation-cancel path reads the whole initiator Address
+      * and requires a pubkey payment credential whose key signs
+      * (address_pub_key expect Some).
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -82,14 +84,42 @@
           05 AC-INITIATOR-ASSETS   USAGE DATA.
           05 AC-RECIPIENT          PIC X(28).
           05 AC-RECIPIENT-ASSETS   USAGE DATA.
+      *    CancelTrade walk (CANCEL-INITIATION, lane 53 r2):
+      *    outref-matched own input, full-address counts, the
+      *    input's inline datum, and the initiator credential.
+       01 WS-CANCEL-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-OUT         USAGE DATA.
+          05 WS-OTHER-OUT       USAGE DATA.
+          05 WS-OWN-ADDRESS     USAGE DATA.
+          05 WS-OTHER-ADDRESS   USAGE DATA.
+          05 WS-INLINE          USAGE DATA.
+          05 WS-INPUT-DATUM     USAGE DATA.
+          05 WS-INITIATOR       USAGE DATA.
+          05 WS-INIT-ASSETS     USAGE DATA.
+          05 WS-AE-INITIATOR    USAGE DATA.
+          05 WS-AE-INIT-ASSETS  USAGE DATA.
+          05 WS-AE-RECIPIENT    USAGE DATA.
+          05 WS-AE-REC-ASSETS   USAGE DATA.
+          05 WS-CRED            USAGE DATA.
+          05 WS-PKH             PIC X(28).
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs
+      *    Inputs/outputs are walked for the outref-identified
+      *    own input and the full-address counts (CancelTrade).
+             03 ESCROW-INPUTS    USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs
+             03 ESCROW-OUTPUTS   USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
@@ -137,15 +167,15 @@
                        REJECT BECAUSE
                            "DEPOSIT CHECKS CANNOT BE VERIFIED"
                    WHEN CONSTR 1 ()
-      *    CancelTrade (lane 53 fail-closed, CBL-28 rung b): the
-      *    initiator/either-party signatures are expressible, but
-      *    the single-input/no-output legs and the repay-BOTH-
-      *    deposits legs (escrow.ak 95-134) are
-      *    input/output/value gaps (CBL-25). Accepting on
-      *    signatures alone would let a party pocket the other's
-      *    funds, so the arm rejects.
-                       REJECT BECAUSE
-                           "CANCEL CHECKS CANNOT BE VERIFIED"
+      *    CancelTrade (lane 53 r2 rung a on Initiation,
+      *    rung b on ActiveEscrow): the Initiation subcase
+      *    (escrow.ak 95-104) is fully expressible — one input
+      *    at the exact own address, no output there, its
+      *    inline Initiation datum, the initiator's signature
+      *    (CANCEL-INITIATION). The ActiveEscrow subcase keeps
+      *    the fail-closed rung: the repay-BOTH-deposits value
+      *    legs (escrow.ak 106-134) are recorded in the banner.
+                       PERFORM CANCEL-TRADE
                    WHEN CONSTR 2 ()
       *    CompleteTrade (lane 53 fail-closed, CBL-28 rung b):
       *    BOTH parties must sign, but the single-input/no-output
@@ -163,5 +193,99 @@
            ELSE
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
            END-IF.
+      *
+       CANCEL-TRADE.
+      *
+      *    CancelTrade (escrow.ak 93-134): the spending input is
+      *    found by its outref (find_input, 43-44); exactly one
+      *    input sits at its resolved full address and no output
+      *    does (inputs_at/outputs_at, 95-97); the input's datum
+      *    is inline (96) and selects the regime — Initiation
+      *    (95-104) or ActiveEscrow (105-134, fail-closed rung b
+      *    on the repay-BOTH-deposits value legs).
+      *
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF ESCROW-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ESCROW-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-constr-field-bytes"
+                   USING WS-IN-REF 0 RETURNING WS-IN-TXID
+               CALL "data-constr-field-int"
+                   USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+               IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                   IF FUNCTION EQUALS-BYTES(
+                          WS-IN-TXID, TX-ID OF SPENDING-REF)
+                       CALL "data-constr-field-data"
+                           USING ESCROW-INPUTS(WS-IDX) 1
+                              RETURNING WS-OWN-OUT
+                       MOVE 1 TO WS-FOUND
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "ESCROW INPUT MISSING"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 0 RETURNING WS-OWN-ADDRESS
+           MOVE 0 TO WS-COUNT
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ESCROW-INPUTS(WS-IDX) 1
+                      RETURNING WS-OTHER-OUT
+               CALL "data-constr-field-data"
+                   USING WS-OTHER-OUT 0 RETURNING WS-OTHER-ADDRESS
+               CALL "data-equals"
+                   USING WS-OTHER-ADDRESS WS-OWN-ADDRESS
+                      RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-COUNT
+               END-IF
+           END-PERFORM
+           IF WS-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "MORE THAN ONE ESCROW INPUT"
+           END-IF
+           COMPUTE WS-LEN = LENGTH OF ESCROW-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING ESCROW-OUTPUTS(WS-IDX) 0
+                      RETURNING WS-OTHER-ADDRESS
+               CALL "data-equals"
+                   USING WS-OTHER-ADDRESS WS-OWN-ADDRESS
+                      RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   REJECT BECAUSE "CONTINUING ESCROW OUTPUT"
+               END-IF
+           END-PERFORM
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 2 RETURNING WS-INLINE
+           EVALUATE MATCHING WS-INLINE
+               WHEN CONSTR 2 (WS-INPUT-DATUM)
+                   CONTINUE
+               WHEN OTHER
+                   REJECT BECAUSE "INLINE DATUM REQUIRED"
+           END-EVALUATE
+           EVALUATE MATCHING WS-INPUT-DATUM
+               WHEN CONSTR 0 (WS-INITIATOR, WS-INIT-ASSETS)
+                   CALL "data-constr-field-data"
+                       USING WS-INITIATOR 0 RETURNING WS-CRED
+                   EVALUATE MATCHING WS-CRED
+                       WHEN CONSTR 0 (WS-PKH)
+                           VALIDATE SIGNATURE OF WS-PKH
+                               USING TX-INFO OF SCRIPT-CONTEXT
+                       WHEN OTHER
+                           REJECT BECAUSE
+                              "INITIATOR MUST BE A PUBKEY ADDRESS"
+                   END-EVALUATE
+               WHEN CONSTR 1 (WS-AE-INITIATOR, WS-AE-INIT-ASSETS,
+                       WS-AE-RECIPIENT, WS-AE-REC-ASSETS)
+                   REJECT BECAUSE
+                       "CANCEL CHECKS CANNOT BE VERIFIED"
+               WHEN OTHER
+                   REJECT BECAUSE "ESCROW DATUM NOT RECOGNISED"
+           END-EVALUATE.
       *
        END CONTRACT CU-017-ESCROW.
