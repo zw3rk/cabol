@@ -279,11 +279,15 @@ let test_shared_nothing_prefix _ =
          16-field walk) adds unwrap/walk sites; at O3 two unConstrData
          sites and one headList site no longer factor away
          (12/2/21 -> 14/2/22). O0-O2 counts are unchanged (14/2/20);
-         the dual-invalid verdicts still pin the behavior. *)
+         the dual-invalid verdicts still pin the behavior.
+         Lane 48r3 C1(b) (2026-11-03): dropping the redundant
+         field-level kind test on nested payload fields removes one
+         headList descent at O3 (14/2/22 -> 14/2/21); O0-O2 unchanged.
+         The dual-invalid verdicts still pin the behavior. *)
       let expected_counts =
         match level with
         | OL.O0 | OL.O1 | OL.O2 -> (14, 2, 20)
-        | OL.O3 -> (14, 2, 22)
+        | OL.O3 -> (14, 2, 21)
       in
       assert_equal ~msg:"f1/envelope/decode sites pin the shared decode"
         ~printer:(fun (a, b, c) -> Printf.sprintf "%d/%d/%d" a b c)
