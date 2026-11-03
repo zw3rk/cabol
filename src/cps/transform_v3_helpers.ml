@@ -482,6 +482,48 @@ let is_plain_group (d : data_description) =
 let group_tag_number (d : data_description) =
   match d.tag with Some (TagNumber n, _) -> n | _ -> 0
 
+(** A PIC-only subordinate field of a group element (lane 52 R3 N2): a
+    scalar carrying a picture but no typed USAGE, no OCCURS (static or
+    DYNAMIC), no TAG, no MAP-OF, no subordinate fields and not
+    optional — exactly the fields the pre-R3 group check skipped while
+    the reader unwraps them by PIC. Groups (children or TAG), dynamic
+    lists (checked as whole lists when typed, never per element) and
+    OPTIONAL items (whose Maybe wrapper is not a scalar) are excluded,
+    so they keep their established treatment. *)
+let is_pic_scalar_field (k : data_description) =
+  k.declared_type = None && k.occurs = None && not k.occurs_dynamic
+  && k.tag = None && k.map_of = None && not k.optional_item
+  && k.picture <> None && datum_fields k = []
+
+(** Contents check of one PIC-only subordinate field (lane 52 R3 N2):
+    the field must be its PIC kind — bytes for PIC X/A, integer
+    otherwise — the same rule the reader uses for such fields at any
+    scope, since no USAGE can disagree with it. A malformed field
+    rejects in the explicit error term; with fault-guards off the kind
+    degrades to the reader's own builtin fault, like every other
+    element check; under a ledger-shape walk with ledger-context off
+    the value projects unchecked, like the surrounding walk. *)
+let check_pic_scalar_field ?(policy = Policy.all_on) ?(ledger_shape = false)
+    (k : data_description) ~reject field_var body =
+  if ledger_shape && not (Policy.class_on policy Policy.Ledger_context) then
+    body
+  else
+    let is_bytes =
+      match k.picture with
+      | Some pic when String.contains pic 'X' || String.contains pic 'A' ->
+          true
+      | _ -> false
+    in
+    if Policy.class_on policy Policy.Fault_guards then
+      require_kind ~policy
+        ~kind:(if is_bytes then KBytes else KInt)
+        ~reject field_var body
+    else
+      let discarded = fresh_var "v3_fault_unwrap" in
+      bind_primop
+        (if is_bytes then PUnBData else PUnIData)
+        [ TVar field_var ] discarded body
+
 (** The boundary check of a declared type: "a declared type is checked
     where the Data enters". [None] when the item declares no typed USAGE.
 
@@ -610,7 +652,7 @@ let rec check_declared ?(policy = Policy.all_on) ?(ledger_shape = false) ?list_v
 
 (** Contents check of one nested group value: [data_var] must be
     [Constr tag] with exactly the declared subordinate fields, each
-    typed or static-OCCURS child checked (groups recurse). Short or
+    typed, static-OCCURS or PIC-only child checked (groups recurse). Short or
     long field lists end in the explicit reject, never in a head/tail
     fault; element kinds degrade to builtin faults with fault-guards
     off, like every other element check. Under a ledger-shape walk
@@ -626,7 +668,8 @@ and check_group_value ?(policy = Policy.all_on) ?(ledger_shape = false)
   let typed =
     List.filter
       (fun (_, (k : data_description)) ->
-        (k.declared_type <> None || k.occurs <> None || is_plain_group k)
+        (k.declared_type <> None || k.occurs <> None || is_plain_group k
+         || is_pic_scalar_field k)
         && not (is_filler_name k.name))
       positioned
   in
@@ -644,6 +687,9 @@ and check_group_value ?(policy = Policy.all_on) ?(ledger_shape = false)
         if is_plain_group k then
           check_group_value ~policy ~ledger_shape ~tag:(group_tag_number k)
             ~reject:(reject_for k) ~reject_for:reject_for k field_var acc
+        else if is_pic_scalar_field k then
+          check_pic_scalar_field ~policy ~ledger_shape k
+            ~reject:(reject_for k) field_var acc
         else
           check_declared ~policy ~ledger_shape k ~reject:(reject_for k)
             field_var acc)
@@ -921,6 +967,196 @@ let refuse_unsupported_occurs ctx =
     with
     | None -> ()
     | Some si -> refuse_nodes ~nested:false si.subordinates
+
+(** Whether an element read binding the LINKAGE chain [chain]
+    (outermost first, 01-exclusive, as [linkage_result_chain] returns
+    it) through the record [outer] is served by the datum-boundary
+    gate (lane 52 R3 B3). Inside that scope the gate proves the
+    element kind from the declared USAGE first, so the reader must
+    unwrap with the same USAGE-first rule
+    ([elem_kind_of_decl]); outside it no gate constrains the element,
+    so the reader keeps the legacy PIC rule (X/A unwraps bytes,
+    anything else — including a missing PIC — unwraps an integer),
+    exactly as the pre-lane-52 compiler. The two rules agree whenever
+    the declaration carries no typed USAGE (or the PIC already says
+    what the USAGE says), so consulting this predicate only changes
+    reads whose PIC and USAGE disagree.
+
+    The scope mirrors the boundary exactly: TX-INFO checks only its
+    typed direct children in the sixteen fields; the script-info
+    datum boundary exists only on tagged records, visits every
+    non-FILLER script-info child, recurses from a top-level child
+    into TAGged groups and static OCCURS tables (an untagged
+    non-table child stays opaque), and below that through static
+    OCCURS tables and ordinary nested groups — the same walk
+    [refuse_unsupported_occurs] documents, with FIELD-INDEX tables
+    and REDEFINES overlays never element-checked. A declaration the
+    reader cannot serve consistently there (USAGE POSIX-TIME-RANGE)
+    is refused at compile time by [refuse_unsupported_occurs], so
+    reaching the reader in scope always has a consistent answer. *)
+let linkage_chain_in_checked_scope ctx ~outer
+    (chain : Cabol_common.Ast.data_description list) =
+  let same_scope_name a b =
+    String.uppercase_ascii a = String.uppercase_ascii b
+  in
+  let pieces = ctx.linkage_pieces in
+  let records = ctx.linkage_records in
+  (* A group the boundary recurses through below a visited parent: a
+     static OCCURS table (its elements [check_group_value] visits)
+     or an ordinary nested group ([is_plain_group]). Mirrors the two
+     recursion sites ([validate_exact_typed] and [check_group_value],
+     which test exactly this condition). *)
+  let scope_recurses (d : Cabol_common.Ast.data_description) =
+    (match d.occurs with
+    | Some _ -> d.field_index = None
+    | None -> false)
+    || is_plain_group d
+  in
+  (* A visited parent's subordinate the boundary visits: typed,
+     static-OCCURS, nested-group or PIC-only scalar — never FILLER
+     and never a REDEFINES overlay. Mirrors the
+     [validate_exact_typed]/[check_group_value] filters. *)
+  let scope_child_ok (k : Cabol_common.Ast.data_description) =
+    (not (is_filler_name k.name)) && k.redefines = None
+    && (k.declared_type <> None || k.occurs <> None || is_plain_group k
+        || is_pic_scalar_field k)
+  in
+  (* A visited script-info child the boundary descends into: a TAGged
+     group ([exact_fields]) or a static OCCURS table
+     ([check_declared]'s group arm). An untagged non-table child is
+     opaque. Mirrors [Transform_si_walker.bind_child]. *)
+  let scope_top_recurses (d : Cabol_common.Ast.data_description) =
+    d.tag <> None
+    || (match d.occurs with
+       | Some _ -> d.field_index = None
+       | None -> false)
+  in
+  (* The read item itself is element-checked: overlays name their
+     base's field and FILLER occupies an unchecked position, while a
+     FIELD-INDEX table keeps the legacy treatment (the index names a
+     ledger field whose length the ledger owns). *)
+  let leaf_ok (d : Cabol_common.Ast.data_description) =
+    (not (is_filler_name d.name)) && d.redefines = None
+    && (match d.occurs with
+       | Some _ -> d.field_index = None
+       | None -> true)
+  in
+  (* Descent from a visited desc [d] along [rest]: every step must be
+     a visited subordinate of a recursed parent. *)
+  let rec descend_top d rest =
+    match rest with
+    | [] -> leaf_ok d
+    | next :: rest' ->
+        if (not (scope_top_recurses d)) || not (scope_child_ok next) then
+          false
+        else descend_nested next rest'
+  and descend_nested d rest =
+    match rest with
+    | [] -> leaf_ok d
+    | next :: rest' ->
+        if (not (scope_recurses d)) || not (scope_child_ok next) then
+          false
+        else descend_nested next rest'
+  in
+  (* Direct TX-INFO child index of the named leaf, when it names a
+     checked datum child. Mirrors [txinfo_children]'s positions. *)
+  let txinfo_child_index name =
+    let rec go = function
+      | [] -> None
+      | (idx, _implicit, (d : Cabol_common.Ast.data_description), _loc) :: rest ->
+          if same_scope_name d.name name then Some (idx, d) else go rest
+    in
+    go (txinfo_children ctx)
+  in
+  (* A one-element TX-INFO read: only a typed direct child in the
+     sixteen fields is gate-checked (see [txinfo_typed_children]); a
+     FIELD-INDEX table keeps the legacy treatment. *)
+  let txinfo_direct (leaf : Cabol_common.Ast.data_description list) =
+    match leaf with
+    | [ single ] -> (
+        match txinfo_child_index single.name with
+        | Some (idx, _)
+          when single.declared_type <> None && single.field_index = None
+               && idx >= 0 && idx < txinfo_field_count ->
+            leaf_ok single
+        | _ -> false)
+    | _ -> false
+  in
+  (* The script-info group is tagged, so the M4 walker drives the
+     preamble bindings; untagged records keep the legacy bind, which
+     checks nothing. *)
+  let si_children =
+    if Cabol_common.Linkage_role.si_tagged records pieces then
+      Cabol_common.Linkage_role.si_child_descs records pieces
+    else []
+  in
+  let si_child_visited name =
+    List.exists
+      (fun (d : Cabol_common.Ast.data_description) ->
+        (not (is_filler_name d.name)) && same_scope_name d.name name)
+      si_children
+  in
+  (* A visited script-info child subtree: the walker visits every
+     non-FILLER script-info child. *)
+  let si_subtree (s0 : Cabol_common.Ast.data_description) rest =
+    if not (si_child_visited s0.name) then false
+    else descend_top s0 rest
+  in
+  match chain with
+  | [] -> false
+  | (c0 : Cabol_common.Ast.data_description) :: rest -> (
+      match pieces.context with
+      | Some ctx_name when same_scope_name outer ctx_name -> (
+          (* Resolved through the context 01: [c0] is the TxInfo
+             group, the script-info group, or another leading field
+             (only the first two are ever gate-checked). *)
+          match pieces.txinfo with
+          | Some tx when same_scope_name c0.name tx -> txinfo_direct rest
+          | _ -> (
+              match pieces.script_info with
+              | Some si when same_scope_name c0.name si -> (
+                  match rest with
+                  | s0 :: rest' -> si_subtree s0 rest'
+                  | [] -> true)
+              | _ -> false))
+      | _ -> (
+          (* Resolved through an exploded root (a TxInfo, script-info
+             or datum group as its own record): the chain continues
+             below that root. Anything else (redeemer, SELECT records)
+             is never gate-checked. *)
+          match pieces.txinfo with
+          | Some tx when same_scope_name outer tx -> txinfo_direct chain
+          | _ -> (
+              match pieces.script_info with
+              | Some si when same_scope_name outer si -> (
+                  match chain with
+                  | s0 :: rest' -> si_subtree s0 rest'
+                  | [] -> false)
+              | _ -> (
+                  match pieces.datum with
+                  | Some datum when same_scope_name outer datum -> (
+                      match si_child_visited outer with
+                      | false -> false
+                      | true -> (
+                          (* The datum is itself a visited script-info
+                             child: its subtree is checked exactly
+                             when the walker descends into it. The
+                             chain continues below it. *)
+                          match
+                            List.find_opt
+                              (fun (d : Cabol_common.Ast.data_description) ->
+                                same_scope_name d.name outer)
+                              si_children
+                          with
+                          | None -> false
+                          | Some d0 ->
+                              if not (scope_top_recurses d0) then false
+                              else
+                                (match chain with
+                                | c :: rest' when scope_child_ok c ->
+                                    descend_nested c rest'
+                                | _ -> false)))
+                  | _ -> false))))
 
 (** Fresh CPS temporaries for the TxInfo legacy decode ([unpack_constr_fields],
     [extract_txinfo_field]). Source identifiers must start with a letter

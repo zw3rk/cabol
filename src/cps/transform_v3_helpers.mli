@@ -56,6 +56,9 @@ type elem_kind = EBytes | EInt
 val elem_kind_of_decl :
   Cabol_common.Ast.picture_string option ->
   Cabol_common.Ast.declared_type option -> elem_kind
+val linkage_chain_in_checked_scope :
+  Transform_context.context ->
+  outer:string -> Cabol_common.Ast.data_description list -> bool
 val expect_interval_lower :
   ?policy:Cabol_common.Check_policy.t -> ?ledger_shape:bool ->
   ?vars:interval_vars -> reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term

@@ -2189,27 +2189,148 @@ let cbl77_dispatch_decl_type ctx op =
     qualified array dispatches by its qualifier); new
     element-representation code gates at its own site: the G2 MOVE
     unwrap ([transform_stmt_body]'s [src_unwrap_primop]) and the G3
-    wrap side ([array_elem_wrap_primop]) below. The element kind is
-    the shared gate/reader rule
-    ([Transform_v3_helpers.elem_kind_of_decl]): the declared USAGE
-    decides first (BYTE-STRING / PAYMENT-KEY-HASH are bytes; INTEGER /
-    POSIX-TIME are integers), the declared PIC second (X/A are bytes,
-    anything else — including a missing PIC — is an integer), so the
-    reader unwraps exactly what the datum gate proves. *)
+    wrap side ([array_elem_wrap_primop]) below. Lane 52 R3 (B3): the
+    element kind is scope-sensitive. Inside the checked datum path
+    ([element_read_in_checked_scope]) the declared USAGE decides
+    first ([Transform_v3_helpers.elem_kind_of_decl]: BYTE-STRING /
+    PAYMENT-KEY-HASH are bytes; INTEGER / POSIX-TIME are integers),
+    the declared PIC second (X/A are bytes, anything else —
+    including a missing PIC — is an integer), so the reader unwraps
+    exactly what the datum gate proves there. Outside that path no
+    gate constrains the element, so the reader keeps the legacy PIC
+    rule — the pre-lane-52 answer — and programs without a checked
+    table compile byte-identically to the base compiler. *)
+let linkage_outer_and_chain ctx field
+    (result : Field_resolver.resolution_result) =
+  (* The record the resolution is parameterized by plus the
+     declaration chain below it — the same match
+     [linkage_result_chain] performs, keeping the outer record name
+     the scope check anchors on. A bare record read ([field_path =
+     []]) is not an element path, so it carries no scope. *)
+  if result.field_path = [] then None
+  else
+    let same_path a b =
+      List.length a = List.length b && List.for_all2 same_ident a b
+    in
+    let decls =
+      Field_resolver.linkage_declarations ctx.linkage_records
+        ctx.linkage_param_names field
+    in
+    List.find_map
+      (fun (param_name, ancestors, path) ->
+        if
+          (not (same_ident param_name result.param_name))
+          || not (same_path path result.field_path)
+        then None
+        else
+          match ancestors with
+          | [] -> None
+          | outer :: rest_anc -> (
+              let entries_opt =
+                match linkage_entries_of_record ctx outer with
+                | Some _ as found -> found
+                | None -> (
+                    (* An exploded root (TxInfo, script-info or datum
+                       group as its own record): walk its own
+                       subordinates. *)
+                    match
+                      Cabol_common.Linkage_role.find_group outer
+                        ctx.linkage_records
+                    with
+                    | Some (_, _, subordinates) ->
+                        Some subordinates
+                    | None -> None)
+              in
+              match entries_opt with
+              | None -> None
+              | Some entries -> (
+                  match List.rev path with
+                  | [] -> None
+                  | leaf :: _ -> (
+                      match
+                        walk_linkage_names entries (rest_anc @ [ leaf ]) []
+                      with
+                      | Some chain -> Some (outer, chain)
+                      | None -> None))))
+      decls
+
+(** True iff an OCCURS-element read of the named operand binds a
+    declaration the datum-boundary gate checks (lane 52 R3 B3): only
+    LINKAGE resolutions through a checked record can be in scope —
+    WORKING-STORAGE tables are never datum-checked, and neither are
+    REDEFINES overlays, SELECT/SCRIPT-PARAMETER names, binder-held
+    names or failed resolutions (those keep the legacy answer, as
+    the read itself raises its own diagnostic there). A datum-held
+    override reads the datum's own chain, exactly what the read
+    binds. *)
+let element_read_in_checked_scope ctx name_op =
+  let field_name =
+    match name_op with
+    | Cabol_common.Ast.OpIdentifier id
+    | Cabol_common.Ast.OpQualified (id, _)
+    | Cabol_common.Ast.OpQualifiedMulti (id, _) ->
+        Some id
+    | _ -> None
+  in
+  let linkage_scope result field =
+    match linkage_outer_and_chain ctx field result with
+    | Some (outer, chain) ->
+        Transform_v3_helpers.linkage_chain_in_checked_scope ctx ~outer
+          chain
+    | None -> false
+  in
+  match resolve_operand_decl ctx name_op with
+  | D_bare (R_linkage result) -> (
+      match field_name with
+      | Some field -> linkage_scope result field
+      | None -> false)
+  | D_linkage_qual result -> (
+      match field_name with
+      | Some field -> linkage_scope result field
+      | None -> false)
+  | D_bare (R_override _) -> (
+      match field_name with
+      | None -> false
+      | Some name -> (
+          match override_holding_of ctx name with
+          | H_linkage_item datum -> (
+              match
+                Field_resolver.find_field_hierarchical
+                  ctx.linkage_records ctx.linkage_param_names datum
+              with
+              | Some result -> linkage_scope result datum
+              | None -> false)
+          | H_ws_item _ | H_alias _ | H_other -> false))
+  | D_bare
+      (R_ws _ | R_redefines _ | R_select _ | R_script_param _ | R_unknown)
+  | D_ws_qual _
+  | D_fault_field_not_found _ | D_fault_unresolved _ ->
+      false
+
 let array_elem_unwrap_primop ctx op =
+  let scoped_kind name_op =
+    let pic = cbl77_dispatch_pic ctx name_op in
+    let declared = cbl77_dispatch_decl_type ctx name_op in
+    let usage_first =
+      Transform_v3_helpers.elem_kind_of_decl pic declared
+    in
+    let legacy =
+      match pic with
+      | Some p when String.contains p 'X' || String.contains p 'A' ->
+          Transform_v3_helpers.EBytes
+      | _ -> Transform_v3_helpers.EInt
+    in
+    if usage_first = legacy then usage_first
+    else if element_read_in_checked_scope ctx name_op then usage_first
+    else legacy
+  in
   let elem_kind =
     match op with
     | OpArrayAccess (arr, _) ->
-        Some
-          (Transform_v3_helpers.elem_kind_of_decl
-             (cbl77_dispatch_pic ctx (OpIdentifier arr))
-             (cbl77_dispatch_decl_type ctx (OpIdentifier arr)))
+        Some (scoped_kind (Cabol_common.Ast.OpIdentifier arr))
     | OpQualifiedArray (field, record, _) ->
-        let q = Cabol_common.Ast.OpQualified (field, record) in
         Some
-          (Transform_v3_helpers.elem_kind_of_decl
-             (cbl77_dispatch_pic ctx q)
-             (cbl77_dispatch_decl_type ctx q))
+          (scoped_kind (Cabol_common.Ast.OpQualified (field, record)))
     | _ -> None
   in
   match elem_kind with
@@ -7743,12 +7864,13 @@ let is_bytestring_expr ctx expr =
        | None -> false)
   | AEOperand (OpArrayAccess _ as op) ->
       (* Indexing an OCCURS array yields an element of the array's
-         declared element kind: the shared gate/reader rule
-         ([array_elem_unwrap_primop], USAGE first, PIC second), so a
+         declared element kind: the shared scope-sensitive rule
+         ([array_elem_unwrap_primop] — USAGE first inside the
+         checked datum path, legacy PIC rule outside), so a
          BYTE-STRING element without an X/A PIC still compares as
-         bytes. The bare array name carries the whole-table
-         candidacy, so a single-declaration array answers its own
-         declaration. *)
+         bytes where the gate checks it. The bare array name carries
+         the whole-table candidacy, so a single-declaration array
+         answers its own declaration. *)
       (match array_elem_unwrap_primop ctx op with
        | Some PUnBData -> true
        | _ -> false)
@@ -9825,12 +9947,13 @@ and transform_operand ?(whole = None) ?loc ctx op =
                       (match cbl77_dispatch_pic ctx named with
                        | Some pic -> pic_is_alphanumeric pic
                        | None -> false)
-                  (* The element kind is the array's declared PIC —
-                     the shared [array_elem_unwrap_primop] decision
-                     (which reads the array name for [OpArrayAccess]
-                     and the field name for [OpQualifiedArray],
-                     matching [operand_type] in validation), including
-                     its integer fallback for a missing PIC. *)
+                  (* The element kind is the array's declared element
+                     kind — the shared scope-sensitive
+                     [array_elem_unwrap_primop] decision (which reads
+                     the array name for [OpArrayAccess] and the field
+                     name for [OpQualifiedArray], matching
+                     [operand_type] in validation), including its
+                     integer fallback for a missing PIC. *)
                   | OpArrayAccess _ as arr_op ->
                       (match array_elem_unwrap_primop ctx arr_op with
                        | Some PUnBData -> true
