@@ -54,9 +54,10 @@
       * derivation is not restated and the parameter is not
       * relocated to the datum.
       *
-      * Net acceptance relation (CBL-28): weaker than source on
-      * UPDATE (an owner-signed update is accepted without the
-      * state-token, continuing-output, and new-owner opt-in legs);
+      * Net acceptance relation (CBL-28, lane 53): strictly
+      * stronger than source on UPDATE (every owner-signed update
+      * rejects — the state-token, continuing-output, and new-owner
+      * opt-in legs have no attested locked construct, rung b);
       * stronger on SPEND (rejects all — the non-state-UTxO guard
       * and pointed-logic withdrawal delegation need input-value
       * and withdrawal-map introspection with no attested locked
@@ -121,15 +122,16 @@
       *       path to fall back on, so the arm fails closed
       *       (CBL-28 rung b) instead of accepting unverified
       *       withdrawals.
-      *    3. UPDATE (Constr 1): the current owner must sign
-      *       (proxy.ak 230). The source's remaining UPDATE legs —
-      *       the spent UTxO carries the state token, a continuing
-      *       output holds it at the script address with the
-      *       rotated inline ProxyDatum, and a new owner co-signs
-      *       to opt in (proxy.ak 195-235) — are output/value/
-      *       datum-introspection gaps; accepting on the owner
-      *       signature alone is weaker than source (CBL-28
-      *       rung a).
+      *    3. UPDATE (Constr 1, lane 53 fail-closed, CBL-28
+      *       rung b): the current owner must sign (proxy.ak 230),
+      *       but the remaining UPDATE legs — the spent UTxO carries
+      *       the state token, a continuing output holds it at the
+      *       script address with the rotated inline ProxyDatum, and
+      *       a new owner co-signs to opt in (proxy.ak 195-235) —
+      *       need output/value/datum introspection with no attested
+      *       locked construct (CBL-25). Accepting on the owner
+      *       signature alone would authorize unverified pointer
+      *       rotation, so the arm rejects.
       *
            IF PROXY-DATUM IS NOT OMITTED
                EVALUATE MATCHING REDEEMER
@@ -137,8 +139,8 @@
                        REJECT BECAUSE
                            "SPEND DELEGATION CANNOT BE VERIFIED"
                    WHEN CONSTR 1 ()
-                       VALIDATE SIGNATURE OF OWNER-PKH OF PROXY-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
+                       REJECT BECAUSE
+                           "UPDATE CHECKS CANNOT BE VERIFIED"
                    WHEN OTHER
                        REJECT BECAUSE
                            "PROXY REDEEMER NOT RECOGNISED"

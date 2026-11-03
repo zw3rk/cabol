@@ -63,12 +63,13 @@
       * upgrade target but has no expressible policy consumer on
       * this surface.
       *
-      * Net acceptance relation (CBL-28): weaker than source on
-      * Upgrade (an owner-signed upgrade is accepted without the
-      * single-input, continuation-output, inline-datum,
-      * value-preservation and continuation-datum legs); stronger
-      * on Call (rejects all — the source sets no signer check on
-      * this path to fall back on, and its delegation and
+      * Net acceptance relation (CBL-28, lane 53): strictly
+      * stronger than source on Upgrade (every owner-signed upgrade
+      * rejects — the single-input, continuation-output,
+      * inline-datum, value-preservation and continuation-datum
+      * legs have no attested locked construct, CBL-28 rung b);
+      * stronger on Call (rejects all — the source sets no signer
+      * check on this path to fall back on, and its delegation and
       * state-preservation legs cannot be verified, so the arm
       * fails closed rather than authorize unverified state
       * transitions).
@@ -136,14 +137,16 @@
       *       signer check on this path to fall back on, so the
       *       arm fails closed (CBL-28 rung b) instead of
       *       accepting unverified delegation.
-      *    3. Upgrade (Constr 1): the current owner must sign
-      *       (line 88). The source's remaining Upgrade legs —
-      *       the shared checks and the continuation datum
-      *       carrying the new logic hash with the owner
-      *       unchanged (lines 91-92) — are
-      *       continuation-introspection gaps; accepting on the
-      *       owner signature alone is weaker than source
-      *       (CBL-28 rung a).
+      *    3. Upgrade (Constr 1, lane 53 fail-closed, CBL-28
+      *       rung b): the current owner must sign (line 88), but
+      *       the remaining Upgrade legs — the shared single-input,
+      *       continuation-output, inline-datum and value checks
+      *       (lines 56-74) and the continuation datum carrying the
+      *       new logic hash with the owner unchanged (lines 91-92)
+      *       — need input/output/value introspection with no
+      *       attested locked construct (CBL-25). Accepting on the
+      *       owner signature alone would authorize unverified
+      *       pointer rotation, so the arm rejects.
       *
            IF PROXY-DATUM IS NOT OMITTED
                EVALUATE MATCHING REDEEMER
@@ -151,9 +154,8 @@
                        REJECT BECAUSE
                            "CALL DELEGATION CANNOT BE VERIFIED"
                    WHEN CONSTR 1 (UP-LOGIC-HASH)
-                       VALIDATE SIGNATURE OF OWNER-PKH
-                           OF PROXY-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
+                       REJECT BECAUSE
+                           "UPGRADE CHECKS CANNOT BE VERIFIED"
                    WHEN OTHER
                        REJECT BECAUSE
                            "PROXY REDEEMER NOT RECOGNISED"

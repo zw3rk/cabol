@@ -28,9 +28,9 @@ Lane uncertainties for the reviewer: Module/type spelling: this lane uses USES P
 - Value-preservation equality (lines 71-74) inexpressible (whole-Value structural equality, CBL-25) — dropped
 - Call arm's withdrawal-from-logic-credential check (lines 79-80) inexpressible (withdrawal-map introspection) — Call arm fails closed (CBL-28 rung b): artifact rejects all Calls, stronger than source
 - Call arm's continuation-datum equality legs (lines 83-84) inexpressible — covered by the same fail-closed posture
-- Upgrade arm's continuation-datum legs (lines 91-92) inexpressible — Upgrade accepts on owner signature alone (CBL-28 rung a), weaker than source
+- Upgrade arm's continuation-datum legs (lines 91-92) inexpressible — lane 53 fail-closed the arm (CBL-28 rung b, `REJECT BECAUSE "UPGRADE CHECKS CANNOT BE VERIFIED"`); lane vector CU-038.mismatch-tag1 (owner-signed upgrade, empty outputs; source requires continuation output with the new datum) now rejects
 - Upgrade redeemer field newLogicHash binds to UP-LOGIC-HASH but has no expressible policy consumer; bind retained to state the Constr 1 arity
-- Net acceptance relation: weaker than source on Upgrade, stronger on Call (reject-all), identical on datum presence and redeemer-shape rejection
+- Net acceptance relation (CBL-28, lane 53): strictly STRONGER than source on Upgrade (every owner-signed upgrade rejects) and on Call (reject-all); identical on datum presence and redeemer-shape rejection
 - No parse/compile check run — barred by the lane work order; controller verifies
 
 Lane uncertainties for the reviewer: I ran no parser or compiler (the ask bars builds/parsers; the controller verifies). Per the style guide's A6 caveat the locked-surface forms (USAGE DATA TAG, OPTIONAL, OCCURS DYNAMIC, EVALUATE MATCHING, qualified VALIDATE SIGNATURE) are expected to be rejected by today's pre-lock route. The redeemer wire shape (Call = Constr 0 [], Upgrade = Constr 1 [hash]) is read from the Scalus enum declaration order, not from an executed encoder — the same derivation convention CU-022/CU-037 used for this repo. CU-037 (Aiken variant of the same template) made the identical rung-a Upgrade / rung-b Call split; I matched it for template-level consistency, but per-unit reconciliation is the controller's call.
