@@ -37,6 +37,7 @@ module B = Cabol_backend.Cps_builder
 module C = Cabol_cps.Cps_ast
 module CP = Cabol_common.Check_policy
 module K = Cabol_kernel.Script_context
+module PP = Cabol_common.Purpose_payload
 
 type payload =
   | P_bytes
@@ -46,20 +47,43 @@ type payload =
   | P_voter
   | P_index_proposal
 
-let spec_of_purpose (purpose : K.purpose) : int * payload =
+(** Lane 48r2 S1: tags, arities and kinds come from the shared
+    [Purpose_payload] table; the [payload] dispatch below is this
+    route's own lowering over that table. *)
+let shared_of_purpose (purpose : K.purpose) : PP.purpose =
   match purpose with
-  | K.Minting -> (0, P_bytes)
-  | K.Spending -> (1, P_txoutref_maybe)
-  | K.Rewarding -> (2, P_credential)
-  | K.Certifying -> (3, P_index_cert)
-  | K.Voting -> (4, P_voter)
-  | K.Proposing -> (5, P_index_proposal)
+  | K.Spending -> PP.Spending
+  | K.Minting -> PP.Minting
+  | K.Rewarding -> PP.Rewarding
+  | K.Certifying -> PP.Certifying
+  | K.Voting -> PP.Voting
+  | K.Proposing -> PP.Proposing
+
+let payload_of_shared : PP.purpose -> payload = function
+  | PP.Minting -> P_bytes
+  | PP.Spending -> P_txoutref_maybe
+  | PP.Rewarding -> P_credential
+  | PP.Certifying -> P_index_cert
+  | PP.Voting -> P_voter
+  | PP.Proposing -> P_index_proposal
+
+let spec_of_purpose (purpose : K.purpose) : int * payload =
+  let shared = shared_of_purpose purpose in
+  ((PP.spec shared).PP.tag, payload_of_shared shared)
 
 (* Data-kind branch indices for the on-chain chooseData order
    (constr, map, list, integer, bytes), mirroring the locked lowering. *)
 let kind_constr = 0
 let kind_int = 3
 let kind_bytes = 4
+
+(** Lane 48r2 S1: branch index for a shared-table kind. *)
+let kind_code : PP.kind -> int = function
+  | PP.Data_constr -> kind_constr
+  | PP.Data_map -> 1
+  | PP.Data_list -> 2
+  | PP.Data_int -> kind_int
+  | PP.Data_bytes -> kind_bytes
 
 (* Fresh gate names that cannot collide with the wrapped body. The
    prefix is compiler-reserved; a collision fails closed. *)
@@ -136,7 +160,9 @@ let bound_names term =
   bound
 
 let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
+  let shared = shared_of_purpose purpose in
   let tag, payload = spec_of_purpose purpose in
+  let si_arity = List.length (PP.spec shared).PP.fields in
   let ledger = CP.class_on policy CP.Ledger_context in
   (* constr_skips terminal rule, specialised: tag checks are never
      skipped on this route (purpose stays on); arity and kind checks
@@ -169,9 +195,10 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
     B.letcont sp k [ v ] (k_body v) (B.prim sp op args k)
   in
   (* Kind test: [chooseData] with [true] only in the wanted branch. *)
-  let expect_kind name want k =
+  let expect_kind name (want : PP.kind) k =
     if not check_kind then k ()
     else
+      let want = kind_code want in
       let branches = List.init 6 (fun i -> B.bool sp (i = want)) in
       bind1 C.PChooseData (var name :: branches) (fun b ->
           B.if_ sp (var b) (k ()) (error ()))
@@ -229,61 +256,72 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
     with_pair name (fun pair ->
         bind1 C.PFstPair [ var pair ] (fun tag_n ->
             bind1 C.PSndPair [ var pair ] (fun fields_n ->
-                expect_tag_in tag_n [ 0; 1 ] (fun () ->
-                    take_fields fields_n 1 [] (function
-                      | [ hash ] -> expect_kind hash kind_bytes k
+                expect_tag_in tag_n PP.credential_tags (fun () ->
+                    take_fields fields_n PP.credential_arity [] (function
+                      | [ hash ] ->
+                          expect_kind hash PP.credential_field_kind k
                       | _ -> error ())))))
   in
   let expect_txoutref name k =
+    let txid_kind, idx_kind =
+      match PP.txoutref_field_kinds with
+      | [ txid_kind; idx_kind ] -> (txid_kind, idx_kind)
+      | _ -> (PP.Data_bytes, PP.Data_int)
+    in
     with_pair name (fun pair ->
         bind1 C.PFstPair [ var pair ] (fun tag_n ->
             bind1 C.PSndPair [ var pair ] (fun fields_n ->
-                expect_tag tag_n 0 (fun () ->
-                    take_fields fields_n 2 [] (function
+                expect_tag tag_n PP.txoutref_tag (fun () ->
+                    take_fields fields_n PP.txoutref_arity [] (function
                       | [ txid; idx ] ->
-                          expect_kind txid kind_bytes (fun () ->
-                              expect_kind idx kind_int k)
+                          expect_kind txid txid_kind (fun () ->
+                              expect_kind idx idx_kind k)
                       | _ -> error ())))))
   in
   let expect_maybe_datum name k =
     with_pair name (fun pair ->
         bind1 C.PFstPair [ var pair ] (fun tag_n ->
             bind1 C.PSndPair [ var pair ] (fun fields_n ->
-                bind1 C.PEq [ var tag_n; B.int sp 0 ] (fun is_just ->
+                bind1 C.PEq [ var tag_n; B.int sp PP.maybe_just_tag ]
+                  (fun is_just ->
                     B.if_ sp (var is_just)
-                      (take_fields fields_n 1 [] (function
+                      (take_fields fields_n PP.maybe_just_arity []
+                         (function
                          | [ _datum ] -> k ()
                          | _ -> error ()))
-                      (expect_tag tag_n 1 (fun () ->
-                           take_fields fields_n 0 [] (fun _ -> k ())))))))
+                      (expect_tag tag_n PP.maybe_nothing_tag (fun () ->
+                           take_fields fields_n PP.maybe_nothing_arity []
+                             (fun _ -> k ())))))))
   in
   let expect_txcert name k =
     with_pair name (fun pair ->
         bind1 C.PFstPair [ var pair ] (fun tag_n ->
             (* TxCert (Conway): tags 0..10. Per-variant arities are the
                readers' business; the gate checks the envelope. *)
-            expect_tag_lt tag_n 11 (fun () -> k ())))
+            expect_tag_lt tag_n PP.txcert_tag_bound (fun () -> k ())))
   in
   let expect_voter name k =
     with_pair name (fun pair ->
         bind1 C.PFstPair [ var pair ] (fun tag_n ->
             (* Voter: Committee 0 | DRep 1 | StakePool 2. *)
-            expect_tag_lt tag_n 3 (fun () -> k ())))
+            expect_tag_lt tag_n PP.voter_tag_bound (fun () -> k ())))
   in
   let expect_gov_action name k =
     with_pair name (fun pair ->
         bind1 C.PFstPair [ var pair ] (fun tag_n ->
             (* GovernanceAction: tags 0..6. *)
-            expect_tag_lt tag_n 7 (fun () -> k ())))
+            expect_tag_lt tag_n PP.gov_action_tag_bound (fun () -> k ())))
   in
   let expect_proposal name k =
     with_pair name (fun pair ->
         bind1 C.PFstPair [ var pair ] (fun tag_n ->
             bind1 C.PSndPair [ var pair ] (fun fields_n ->
-                expect_tag tag_n 0 (fun () ->
-                    take_fields fields_n 3 [] (function
+                expect_tag tag_n PP.proposal_procedure_tag (fun () ->
+                    take_fields fields_n PP.proposal_procedure_arity []
+                      (function
                       | [ deposit; return_addr; action ] ->
-                          expect_kind deposit kind_int (fun () ->
+                          expect_kind deposit PP.proposal_deposit_kind
+                            (fun () ->
                               expect_credential return_addr (fun () ->
                                   expect_gov_action action k))
                       | _ -> error ())))))
@@ -297,7 +335,7 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
       match payload with
       | P_bytes -> (
           match fields with
-          | [ currency ] -> expect_kind currency kind_bytes k
+          | [ currency ] -> expect_kind currency PP.Data_bytes k
           | _ -> error ())
       | P_txoutref_maybe -> (
           match fields with
@@ -311,7 +349,8 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
       | P_index_cert -> (
           match fields with
           | [ index; cert ] ->
-              expect_kind index kind_int (fun () -> expect_txcert cert k)
+              expect_kind index PP.index_kind (fun () ->
+                  expect_txcert cert k)
           | _ -> error ())
       | P_voter -> (
           match fields with
@@ -320,7 +359,8 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
       | P_index_proposal -> (
           match fields with
           | [ index; proposal ] ->
-              expect_kind index kind_int (fun () -> expect_proposal proposal k)
+              expect_kind index PP.index_kind (fun () ->
+                  expect_proposal proposal k)
           | _ -> error ())
   in
   (* TxInfo (Conway) is ledger-built: tag 0 with exactly 16 fields.
@@ -333,8 +373,9 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
       with_pair name (fun pair ->
           bind1 C.PFstPair [ var pair ] (fun tag_n ->
               bind1 C.PSndPair [ var pair ] (fun fields_n ->
-                  expect_tag tag_n 0 (fun () ->
-                      take_fields fields_n 16 [] (fun _ -> k ())))))
+                  expect_tag tag_n PP.txinfo_tag (fun () ->
+                      take_fields fields_n PP.txinfo_arity []
+                        (fun _ -> k ())))))
   in
   (* ScriptContext field 2 is the ScriptInfo. Under ledger on the
      context envelope is validated (Constr tag 0, exactly 3 fields);
@@ -343,11 +384,13 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
     with_pair context_var (fun pair ->
         bind1 C.PFstPair [ var pair ] (fun tag_n ->
             bind1 C.PSndPair [ var pair ] (fun fields_n ->
-                (if ledger then expect_tag tag_n 0 (fun () -> k fields_n)
+                (if ledger then
+                   expect_tag tag_n PP.script_context_tag (fun () ->
+                       k fields_n)
                  else k fields_n))))
   in
   check_script_context (fun ctx_fields ->
-      take_fields ctx_fields 3 [] (function
+      take_fields ctx_fields PP.script_context_arity [] (function
         | [ tx_info; _redeemer; script_info ] ->
             check_tx_info tx_info (fun () ->
                 with_pair script_info (fun si_pair ->
@@ -355,15 +398,7 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
                     bind1 C.PSndPair [ var si_pair ] (fun si_fields_n ->
                         expect_tag si_tag_n tag (fun () ->
                             take_fields si_fields_n
-                              (if ledger then
-                                 match payload with
-                                 | P_bytes -> 1
-                                 | P_txoutref_maybe -> 2
-                                 | P_credential -> 1
-                                 | P_index_cert -> 2
-                                 | P_voter -> 1
-                                 | P_index_proposal -> 2
-                               else 0)
+                              (if ledger then si_arity else 0)
                               [] (fun si_fields ->
                                 check_payload si_fields (fun () -> body)))))))
         | _ -> error ()))
