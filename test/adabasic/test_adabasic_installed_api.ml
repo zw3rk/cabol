@@ -192,12 +192,22 @@ let baseline_interfaces =
        Z.t option. Omitted UP TO is None. Digest re-pinned. *)
     ("basic_core.mli", "e2f28aa6fc327e3960a5ce6a5b15576f");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
-    ("basic_fc01_residual.mli", "89aba6cc0336bfb61dded6159311a394");
+    (* Lane 50 round 2 (R2): the FC01 vesting envelope predicate
+       exact_envelope joins the interface for the plain-compile
+       contract-route hint gate. Additive only; digest re-pinned. *)
+    ("basic_fc01_residual.mli", "e12b040f032322d1875f319d1eae494f");
     (* DEF-I-04 regression: configured_parameters and the policy type are
        now exported so the previously-raising empty-parameter arm can be
        called directly. Additive only; digest updated 2026-09-28. *)
-    ("basic_fc03_residual.mli", "d29e76babc17d188d075b4cc8c1ae52c");
-    ("basic_fc05_residual.mli", "0b8e765782d3c4b51529cbc72898eba3");
+    (* Lane 50 round 2 (R2): the FC03 validator-envelope predicate
+       exact_validator joins the interface for the plain-compile
+       contract-route hint gate. Additive only; digest re-pinned. *)
+    ("basic_fc03_residual.mli", "074f4d14ef68dd8ddf4313714e64599e");
+    (* Lane 50 round 2 (R2): the FC05 factory envelope predicate
+       check_canonical_envelope joins the interface for the
+       plain-compile contract-route hint gate. Additive only; digest
+       re-pinned. *)
+    ("basic_fc05_residual.mli", "4abdfcf09847c2cf41fa79f8a70eaa93");
     ("basic_fc06_residual.mli", "2c280f8b2cf775ada0ab1de4ffac8755");
     ("basic_function_graph.mli", "72198c7b6105c6c0899d4ec35cdc6339");
     ("basic_pluc_measurement.mli", "adf9c553565b928f0b9b39a0954a0b91");
