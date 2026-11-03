@@ -584,7 +584,10 @@ let bind_declared_fields ?(policy = Policy.all_on) ?(ledger = false) ~from_var
     children in ONE walk. [positioned] pairs each child with its field
     position (FILLER occupies a position and counts for [expected], but
     carries no check). A child whose USAGE is typed is checked as its
-    declared type after the count is proven; [var_for pos child] names the
+    declared type after the count is proven, and every static-OCCURS
+    child is checked as one List field of its declared count even when
+    it carries no typed USAGE (the indexed reader unLists that field,
+    so an unchecked child faults at read); [var_for pos child] names the
     field variable. *)
 let validate_exact_typed ?(policy = Policy.all_on) ?(ledger_shape = false)
     ?(var_for = fun _ _ -> fresh_var "v3_dt_field")
@@ -593,7 +596,8 @@ let validate_exact_typed ?(policy = Policy.all_on) ?(ledger_shape = false)
   let typed =
     List.filter
       (fun (_, (d : data_description)) ->
-        d.declared_type <> None && not (is_filler_name d.name))
+        (d.declared_type <> None || d.occurs <> None)
+        && not (is_filler_name d.name))
       positioned
   in
   let vars =
