@@ -270,18 +270,38 @@ let reset_direct_uplc_counters () =
   Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
   Cabol_uplc.Uplc_ast.reset_names ()
 
-(* Lane-42 R7 artifact gate for the direct CLI pipelines ([run] and
-   [blueprint]): CPS-optimize, field analysis, codegen and UPLC
-   optimization run first with the sweep (unchanged behavior); when
-   the sweep shares at least one group, the same segment reruns with
-   the sweep suppressed and the smaller final UPLC is kept (ties keep
-   the unswept one), compared with the flat-bit estimator plus the
-   gate margin. Structural checks and their messages are identical to
-   the inlined segments this replaces, so error behavior is
-   unchanged; only programs where the sweep fires pay the second
-   pipeline. *)
+(* Lane-42 R8 artifact gate for the direct CLI pipelines ([run] and
+   [blueprint]). Guarantee (same as the backend gate): the emitted
+   UPLC is either the plain pipeline's output, or the swept output
+   when both encode and the swept encoding is strictly smaller (see
+   [Cabol_backend.Compile] for the full guarantee text). Structural
+   checks and their messages are identical to the inlined segments
+   this replaces; a structural failure now raises [Direct_error]
+   instead of exiting inside [once] so the gate can fall back to the
+   plain pipeline, and the exit happens once the kept variant is
+   known (same code, same messages). Only programs where the sweep
+   fires pay the second pipeline. *)
 let direct_cont_stats_enabled () =
   Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+
+exception Direct_error of int
+
+let direct_sweep_suppressed_here () =
+  !Cabol_cps.Transform_perform.sweep_suppressed_by_flag
+  || Sys.getenv_opt "CABOL_DEBUG_NO_SWEEP" = Some "1"
+
+(** Exact flat size in bytes of a complete final program (same bytes
+    the CLI writes via pluc); [None] when unencodable or on any
+    internal anomaly: the caller keeps the plain variant. *)
+let direct_exact_flat_bytes (prog : Cabol_uplc.Uplc_ast.program) : int option =
+  match
+    (try
+       Cabol_uplc.Flat_encode.encode_program prog.Cabol_uplc.Uplc_ast.version
+         prog.Cabol_uplc.Uplc_ast.term
+     with _ -> None)
+  with
+  | None -> None
+  | Some bytes -> Some (Bytes.length bytes)
 
 let direct_optimized_uplc ~optimization program cps_prog =
   let once () =
@@ -305,7 +325,7 @@ let direct_optimized_uplc ~optimization program cps_prog =
           Printf.eprintf "  - %s\n"
             (Cabol_uplc.Structural_validator.string_of_structural_issue err))
         structural_result.errors;
-      exit 1
+      raise (Direct_error 1)
     end;
     let optimized_term =
       Cabol_uplc.Optimize.optimize_at_level optimization
@@ -324,40 +344,102 @@ let direct_optimized_uplc ~optimization program cps_prog =
           Printf.eprintf "  - %s\n"
             (Cabol_uplc.Structural_validator.string_of_structural_issue err))
         post_opt_result.errors;
-      exit 1
+      raise (Direct_error 1)
     end;
     (final_prog, uplc_prog)
   in
-  let first = once () in
-  if Sys.getenv_opt "CABOL_DEBUG_NO_GATE" = Some "1" then first
-  else if !Cabol_cps.Transform_perform.sweep_last_shared <= 0 then first
-  else begin
+  let run_plain () =
     Cabol_cps.Transform_perform.sweep_suppressed_by_flag := true;
-    let second =
-      Fun.protect
-        ~finally:(fun () ->
-          Cabol_cps.Transform_perform.sweep_suppressed_by_flag := false)
-        (fun () -> once ())
-    in
-    let swept_bits =
-      Cabol_uplc.Optimize.factor_flat_bits
-        (snd first).Cabol_uplc.Uplc_ast.term
-    in
-    let plain_bits =
-      Cabol_uplc.Optimize.factor_flat_bits
-        (snd second).Cabol_uplc.Uplc_ast.term
-    in
-    let decision =
-      Cabol_uplc.Optimize.artifact_gate_pick ~swept_bits ~plain_bits
-    in
-    (if direct_cont_stats_enabled () then
-       Printf.eprintf
-         "cont-stats gate swept_bits=%d plain_bits=%d margin=%d decision=%s\n%!"
-         swept_bits plain_bits
-         Cabol_uplc.Optimize.artifact_gate_margin_bits
-         (match decision with `Swept -> "swept" | `Unswept -> "unswept"));
-    match decision with `Swept -> first | `Unswept -> second
-  end
+    Fun.protect
+      ~finally:(fun () ->
+        Cabol_cps.Transform_perform.sweep_suppressed_by_flag := false)
+      (fun () ->
+        try `Ok (once ()) with
+        | Direct_error code -> `Fail code
+        | exn ->
+            Printf.eprintf "plain pipeline raised: %s\n%!"
+              (Printexc.to_string exn);
+            raise exn)
+  in
+  let run_swept () =
+    match Sys.getenv_opt "CABOL_DEBUG_SWEEP_FAIL" with
+    | Some mode when not (direct_sweep_suppressed_here ()) ->
+        if mode = "raise" then
+          raise
+            (Failure "CABOL_DEBUG_SWEEP_FAIL=raise (lane-42 R8 test hook)")
+        else (
+          Printf.eprintf
+            "CABOL_DEBUG_SWEEP_FAIL forced the swept pipeline to refuse \
+             (lane-42 R8 test hook); the artifact gate keeps the plain \
+             pipeline's result\n\
+             %!";
+          `Fail 1)
+    | _ -> (
+        try `Ok (once ()) with
+        | Direct_error code -> `Fail code
+        | exn ->
+            Printf.eprintf "swept pipeline raised: %s\n%!"
+              (Printexc.to_string exn);
+            `Fail 1)
+  in
+  let log decision =
+    if direct_cont_stats_enabled () then
+      Printf.eprintf "cont-stats gate decision=%s\n%!" decision
+  in
+  (* A swept-pipeline exception (including the forced-failure hook)
+     falls back to the plain pipeline; a plain-pipeline exception
+     propagates, exactly as the unswept pipeline alone. A `Fail in
+     the kept variant exits with the same code and the already-printed
+     messages. *)
+  let first, fell_back =
+    try (run_swept (), false)
+    with _ ->
+      let plain =
+        match run_plain () with
+        | `Ok pair -> pair
+        | `Fail code -> exit code
+      in
+      (`Ok plain, true)
+  in
+  if fell_back then
+    match first with
+    | `Ok pair -> pair
+    | `Fail code -> exit code
+  else
+    match first with
+    | `Fail _ ->
+        (* The swept pipeline failed or refused: the result is whatever
+           the plain pipeline gives. *)
+        (match run_plain () with
+        | `Ok pair -> pair
+        | `Fail code -> exit code)
+    | `Ok pair ->
+        if Sys.getenv_opt "CABOL_DEBUG_NO_GATE" = Some "1" then pair
+        else if !Cabol_cps.Transform_perform.sweep_last_shared <= 0 then pair
+        else
+          (match run_plain () with
+          | `Fail _ ->
+              (* The swept pipeline passes a check the plain one fails:
+                 the result is what the unswept pipeline alone gives. *)
+              log "plain(pipeline-failed)";
+              exit 1
+          | `Ok plain_pair -> (
+              let swept_len =
+                direct_exact_flat_bytes (snd pair)
+              in
+              let plain_len =
+                direct_exact_flat_bytes (snd plain_pair)
+              in
+              match (swept_len, plain_len) with
+              | Some s, Some p when s < p ->
+                  log (Printf.sprintf "swept flat=%d plain=%d" s p);
+                  pair
+              | Some s, Some p ->
+                  log (Printf.sprintf "plain flat=%d swept=%d" p s);
+                  plain_pair
+              | _ ->
+                  log "plain(unencodable)";
+                  plain_pair))
 
 let print_backend_diagnostics ~verbose
     (diags : Cabol_backend.Diagnostic.t list) =
