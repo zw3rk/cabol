@@ -45,34 +45,39 @@
       * own-input binding (findOwnInputOrFail, line 51) is carried
       * by that SPENDING-INFO boundary.
       *
-      * Shared-prefix legs with no expressible form on this surface
-      * (recorded, not silenced): the single-proxy-input guard
-      * (findOwnInputsByCredential length === 1, lines 56-59; the
-      * double-satisfaction defense), the continuation output
-      * lookup at the proxy address (lines 61-65), the continuation
-      * inline-datum requirement (lines 67-69), and the
-      * value-preservation equality (lines 71-74) need input,
-      * address, output, OutputDatum and whole-Value introspection
-      * with no attested locked construct (STYLE-GUIDE CBL-25).
+      * Shared-prefix legs (recorded, not silenced): the
+      * single-proxy-input guard (findOwnInputsByCredential
+      * length === 1, lines 56-59; the double-satisfaction
+      * defense), the continuation output lookup at the proxy
+      * address (lines 61-65), and the continuation inline-datum
+      * requirement (lines 67-69) have attested constructs (lane
+      * 53 r2 count walks, full-address data-equals, output-datum
+      * reads) but the arms using them are unbuilt; the
+      * value-preservation equality (lines 71-74) over unbounded
+      * asset shapes has none (no key enumeration, so CBL-31
+      * per-asset enumeration cannot cover an arbitrary proxy
+      * UTxO; whole-Value data-equals is order-sensitivity-
+      * unproven).
       *
       * The Call arm's withdrawal-from-logic-credential check
-      * (lines 79-80) and continuation-datum legs (lines 83-84),
-      * and the Upgrade arm's continuation-datum legs (lines
-      * 91-92), share the same continuation/withdrawal
-      * introspection gap; UP-LOGIC-HASH therefore binds the
-      * upgrade target but has no expressible policy consumer on
-      * this surface.
+      * (lines 79-80) has no Script-credential membership
+      * construct (PEqualsData needs the full Credential Constr;
+      * no construction); the continuation-datum legs (lines
+      * 83-84) and the Upgrade arm's continuation-datum legs
+      * (lines 91-92) have attested datum-compare constructs but
+      * share the unbuilt arms; UP-LOGIC-HASH therefore binds the
+      * upgrade target but has no live policy consumer on this
+      * surface.
       *
-      * Net acceptance relation (CBL-28, lane 53): strictly
+      * Net acceptance relation (CBL-28, lane 53 r2): strictly
       * stronger than source on Upgrade (every owner-signed upgrade
-      * rejects — the single-input, continuation-output,
-      * inline-datum, value-preservation and continuation-datum
-      * legs have no attested locked construct, CBL-28 rung b);
-      * stronger on Call (rejects all — the source sets no signer
-      * check on this path to fall back on, and its delegation and
-      * state-preservation legs cannot be verified, so the arm
-      * fails closed rather than authorize unverified state
-      * transitions).
+      * rejects — the value-preservation leg over unbounded shapes
+      * is the hard block, CBL-28 rung b; the remaining legs have
+      * attested but unbuilt constructs); stronger on Call
+      * (rejects all — the source sets no signer check on this
+      * path to fall back on, and its withdrawal delegation leg
+      * cannot be verified, so the arm fails closed rather than
+      * authorize unverified state transitions).
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
