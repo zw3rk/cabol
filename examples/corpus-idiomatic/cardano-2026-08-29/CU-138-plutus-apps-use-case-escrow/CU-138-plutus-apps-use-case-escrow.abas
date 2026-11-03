@@ -90,6 +90,8 @@
 
 CONTRACT FamilyPlutusAppsEscrow
 TARGET PlutusV3
+TYPE Redeem AS CONSTR 0 ()
+TYPE Refund AS CONSTR 1 ()
 USES EscrowDatumV1
 
 VALIDATOR Escrow

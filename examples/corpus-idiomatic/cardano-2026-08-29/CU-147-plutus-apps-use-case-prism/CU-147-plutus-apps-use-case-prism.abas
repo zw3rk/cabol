@@ -94,6 +94,8 @@
 
 CONTRACT FamilyPlutusAppsPrism
 TARGET PlutusV3
+TYPE PresentCredential AS CONSTR 0 ()
+TYPE RevokeCredential AS CONSTR 1 ()
 USES IDStateV1
 
 VALIDATOR Credential

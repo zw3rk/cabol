@@ -66,6 +66,8 @@
 
 CONTRACT FamilyHtlcSwap
 TARGET PlutusV3
+TYPE Timeout AS CONSTR 0 ()
+TYPE Reveal AS CONSTR 1 ()
 USES HtlcConfigV1
 
 VALIDATOR Htlc

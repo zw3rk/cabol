@@ -106,6 +106,9 @@
 
 CONTRACT FamilyPebbleTwoPartyEscrow
 TARGET PlutusV3
+TYPE AcceptTrade AS CONSTR 0 ()
+TYPE Refund AS CONSTR 1 ()
+TYPE Settle AS CONSTR 2 ()
 USES TwoPartyEscrowDatumV1
 
 VALIDATOR TwoPartyEscrow
@@ -127,6 +130,19 @@ VALIDATOR TwoPartyEscrow
             ' bound, input/output, value, and output-datum access
             ' are all unexposed on the locked surface, so the arm
             ' cannot be enforced.
+            ' Folded into this arm: source spend recover() on no
+            ' state (index.pebble:92-95) shares wire tag Constr 0
+            ' with accept (escrow.ts:12-17; tags must be distinct
+            ' within one SELECT, CU-213 precedent), so tag dispatch
+            ' cannot name them separately. The driver dispatches a
+            ' tag-0 spend with a parsing datum to the accept path
+            ' (recover fires only when the datum does not parse as
+            ' a state, escrow.ts:16-17), and the DIM already rejects
+            ' the malformed/missing datums recover exists to sweep
+            ' -- so the merged arm keeps the accept fail-closed
+            ' REJECT; recover's standalone ACCEPT on decodable
+            ' datums (which the source's accept path would refuse
+            ' without its five legs) is not rendered.
             REJECT "accept cannot be verified"
         CASE Refund
             ' Buyer reclaims the funds once the seller has run
@@ -143,16 +159,6 @@ VALIDATOR TwoPartyEscrow
             ' source adds no other check.
             REQUIRE EscrowState.Buyer IN Ctx.Signers
             REQUIRE EscrowState.Seller IN Ctx.Signers
-            ACCEPT
-        CASE Recover
-            ' The source endpoint is check-free by design: value
-            ' whose datum identifies nobody stays claimable so it
-            ' does not accumulate at the address forever
-            ' (index.pebble:92-95). As written it accepts
-            ' unconditionally, live escrows included; this arm
-            ' preserves that policy on decodable datums (the DIM
-            ' already rejects the malformed datums the endpoint
-            ' was written for -- see the header notes).
             ACCEPT
         CASE ELSE
             ' The source defines exactly four spend endpoints

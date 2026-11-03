@@ -78,6 +78,8 @@
 
 CONTRACT FamilyFluidSwaps
 TARGET PlutusV3
+TYPE Claim AS CONSTR 0 ()
+TYPE Cancel AS CONSTR 1 ()
 USES FluidSwapDatumV1
 
 VALIDATOR Swap

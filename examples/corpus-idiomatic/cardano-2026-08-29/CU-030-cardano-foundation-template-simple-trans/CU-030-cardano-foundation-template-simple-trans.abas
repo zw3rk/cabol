@@ -75,6 +75,8 @@
 
 CONTRACT FamilySimpleTransfer
 TARGET PlutusV3
+TYPE Deposit AS CONSTR 0 ()
+TYPE Withdraw AS CONSTR 1 ()
 USES PartiesDatumV1
 
 VALIDATOR SimpleTransfer
