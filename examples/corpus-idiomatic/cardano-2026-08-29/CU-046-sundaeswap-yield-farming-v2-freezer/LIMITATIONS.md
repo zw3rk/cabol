@@ -7,9 +7,7 @@ deviation — never a silent simplification.
 ## cabol
 
 - AllOf/AnyOf/AtLeast owner-tree arms are not evaluated — no recursion or tree-list enumeration on the locked surface (CBL-25); they fail closed with keyed REJECT (CBL-28(b)); strictly stronger: tree-owned freezers unspendable here (a plain AllOf[Signature] owner unlocks in the source, rejects here).
-- After arm, open-lower corner fail-open: source requires lower bound lo > t; IS AT OR AFTER accepts effective F = lo+1 >= t, so lo = t-1 and lo = t also pass (up to two ticks).
-- Before arm, closed-upper corner fail-closed: source accepts hi <= t; IS BEFORE requires hi < t, so hi = t rejects (one tick).
-- Before arm, open-upper corner fail-open: source requires hi < t; IS BEFORE requires U = hi-1 < t, so hi = t also passes (one tick).
+- After/Before arms are closure-exact (lane 53 r2): the CHECK paragraphs read the raw finite endpoint and the closure bit with the data-constr probes — After closed lo >= t / open lo > t, Before closed hi <= t / open hi < t, exactly the multisig.ak:44-59 arms; verified against the freezer's own pinned compiled blueprint on all six bound corners (before-valid/before-open-equal/after-closed-valid/after-closed-early/after-open-equal/after-open-minus1 agree at default and -O 1).
 - Non-finite range bounds: source arm returns False; LD-C3 rejects infinite/malformed — same verdict (recorded, no deviation).
 - Redeemer bound opaque (LOCK:31): any Data passes where the source's Void typecheck rejects non-Void redeemers (weaker corner; locked unused-redeemer convention, Phase 8 common profile).
 - Hash-witnessed spending datums reject at the OPTIONAL boundary decode (IS OMITTED) where Aiken passes the witnessed datum (weaker; the CU-157 disclosure); an absent datum rejects in both — same verdict.
@@ -18,7 +16,7 @@ deviation — never a silent simplification.
 - Source's disabled test block (35-69, commented out for aiken issue 591, returns True) is not rendered — non-policy annotation.
 - Fence bind PIC S9(18) COMP-5 vs the source's unbounded Int — only absurd >18-digit ms times are out-of-spec (recorded).
 - Boundary decode enforces StakeDatum Constr 0 with exactly two children — matches the source's typed decode (same verdict), recorded for transparency.
-- Time-fence mappings IS AT OR AFTER / IS BEFORE for this helper are derived, not CBL-27-pinned, and are flagged in the banner for senior review.
+- Time-fence spelling (lane 53 r2): no single effective-bound verb is exact for this helper's closure-branching arms, so the artifact reads endpoint + closure explicitly instead of using a verb mapping; the composition is flagged in the banner for senior review.
 - No builds, parsers, or compilers were run per the work order — locked-form artifact, accepted-pending-route per A6; the controller verifies.
 
 Lane uncertainties for the reviewer: Helper semantics authority: the freezer's aiken.lock pins SundaeSwap-finance/aicone version 'main' (floating), so no exact revision is pinned; satisfaction semantics were taken from the corpus-vendored aicone 753436d6caea lib/sundae/multisig.ak:21-63, a LATER 4-arg/7-constructor revision, whose first five constructors match the freezer's own compiled blueprint (contracts/freezer/plutus.json) exactly — the blueprint is the Constr-tag pin and shows no withdrawals/Script arm, consistent with the 3-arg call at freezer.ak:27-31. After->IS AT OR AFTER and Before->IS BEFORE are derived mappings (no CBL-27 pin exists for this helper); corner deltas are stated in the banner and flagged for review. License recorded 'unknown' exactly per the row as instructed, though the snapshot's compiled blueprint preamble carries Apache-2.0 — row value stands, never upgraded. W7 makeup row (user-ruling promotion). Reviewer token 'queued'; review pending, never self-accepted.
