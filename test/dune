@@ -790,6 +790,19 @@
   (setenv OUNIT_RUNNER sequential
    (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
     (run %{test})))))
+; Lane 43 round 4 (review r2 N2): flat-encoder battery against the
+; real pluc on PATH (fail closed when absent: the battery skips with
+; a message). Compares Cabol_uplc.Flat_encode hex with pluc flat
+; output on all 212 adversarial cases; cases pluc rejects must
+; encode to None.
+(test
+ (name flat_encode_pluc_battery)
+ (libraries ounit2 unix cabol_uplc zarith)
+ (modules flat_encode_pluc_battery)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Lane 41 r5: branch continuations (review N12 — every IF/EVALUATE/
 ; SEARCH/MATCHING arm runs the rest exactly once; halts keep none).
 ; Same value-level route (real exes, real pluc on PATH), at O1 and
