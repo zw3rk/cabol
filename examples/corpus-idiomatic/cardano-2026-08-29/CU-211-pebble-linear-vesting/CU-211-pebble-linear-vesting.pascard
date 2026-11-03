@@ -17,15 +17,18 @@
    preludeTypesSrc.ts:221-232), while the surface views expose the EFFECTIVE
    bound (open n -> n + 1 ms), so on open lower boundaries at exactly
    n = start this guard accepts one tick where the raw-n source rejects: a
-   one-tick fail-open subclass, recorded. Everything else is below the
-   expressive subset and is a recorded capability gap, not a silence: the
-   claim(amount) redeemer payload has no carrier (no constructor-payload
-   binding; no integer redeemer predicate), so the amount and its amount >
-   0 assert are unguarded and the redeemer is accepted unconstrained; the
-   schedule vested(t) = clamp(total * (t - start) / (end - start), 0,
-   total) and the cap amount <= vested - claimed need arithmetic (none on
-   this surface); the own-input lookup by spendingRef, its lovelace
-   balance, the payment-credential single-script-input double-satisfaction
+   one-tick fail-open subclass, recorded. Everything else is
+   inexpressible and security-feeding (round 6: no subset of such a
+   leg is accepted, so the body fails closed — see below): the
+   claim(amount) redeemer payload has a PAS-33 IntField read but no
+   sanctioned predicate can state the amount > 0 assert (no > form,
+   only >=) or the cap amount <= vested - claimed (no = form, no -
+   arithmetic; value predicates cannot consume redeemer operands),
+   so the amount is unguarded; the schedule vested(t) = clamp(total
+   * (t - start) / (end - start), 0, total) and the cap need
+   arithmetic (none on this surface beyond PAS-34's * div mod); the
+   own-input lookup by spendingRef, its lovelace balance, the
+   payment-credential single-script-input double-satisfaction
    guard, and the whole continuation branch (remaining > 0: one output back
    to the script's own address carrying at least remaining, InlineDatum,
    identical schedule with claimed + amount, no second such output) need
@@ -33,19 +36,27 @@
    own-address references the surface does not have. ValuePaidToAtLeast was
    deliberately not repurposed: the source continuation pays the script's
    own address, not the beneficiary, so that form would swap the policy.
+   Because these dropped conjuncts feed security (amount, state
+   output) and well-formed attack values (a zero or over-cap claim)
+   are not malformed unread data, the decoding-strictness decision
+   does not cover them (r6 ruling). The body therefore fails closed
+   (PAS-19 rung b) with the PasCard fail-closed idiom: require
+   Context.Tx.SignedBy(nobody), where nobody is the all-zero 28-byte
+   key hash const — satisfying it needs a key whose blake2b-224 hash
+   is all zeros, which is computationally infeasible, so every spend
+   rejects, including source-valid claims (disclosed). The two
+   expressed guards stay as necessary conditions.
    The datum record preserves the source Constr field positions; the end
    field is renamed finish because end is a reserved word on this surface
-   (naming sugar only, wire positions unchanged). Net acceptance relation:
-   strictly weaker than the source under the disclosed deployment
-   assumption claimed >= 0 - the source's own drivers deploy claimed: 0n
-   (offchain/e2e.ts:58, offchain/preprod.ts:50) - so under that assumption
-   the two spelled guards are faithful necessary conditions that never
-   over-reject, and every unexpressible leg above is an unguarded remainder
-   no fail-closed spelling exists for. For a hand-built datum with
-   claimed < 0 the source can accept claims at lower bounds <= start
-   (vested = 0, amount <= -claimed) that StartsAfter(Datum.start) rejects:
-   on that degenerate class, unproduced by the source's own drivers, the
-   artifact is stronger than the source (CU-042 surplus-corner analogue).
+   (naming sugar only, wire positions unchanged). Net acceptance
+   relation: strictly stronger (fail-closed) — no real-key
+   transaction is accepted here, so nothing the artifact accepts
+   does the source reject, and every source-accepted claim
+   (including fully-valid ones under the drivers' claimed: 0n
+   deployment, offchain/e2e.ts:58, offchain/preprod.ts:50) is
+   rejected here; review sets the posture (PAS-19). The former
+   one-tick fail-open subclass and the degenerate claimed < 0 class
+   are subsumed: every spend now rejects.
 
    unit-id: CU-211-pebble-linear-vesting
    corpus-row: CC-0211
@@ -63,6 +74,7 @@
 program PebbleLinearVesting;
 params Context
 purpose spending
+const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
 type VestingDatum record
   beneficiary: PaymentKeyHash;
   start: Integer;
@@ -73,5 +85,6 @@ end;
 begin
   require Context.Tx.SignedBy(Datum.beneficiary);
   require Context.Validity.StartsAfter(Datum.start);
+  require Context.Tx.SignedBy(nobody);
   accept
 end.
