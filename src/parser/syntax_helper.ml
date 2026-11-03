@@ -204,10 +204,24 @@ let blank_b5_strings line =
   go 0;
   Bytes.to_string buf
 
-let contains_b5_phrase line phrase =
+(** Lane 44 r7 (N2): like [contains_b5_phrase], but the phrase
+    must also open a statement: at the start of the trimmed code,
+    or right after a `.` statement terminator (only whitespace
+    between). A bare `GO` / `TO` can be an ordinary data name
+    mid-statement (`MOVE GO TO N M.`), which is a syntax error but
+    not a jump — hinting GO TO there misleads. *)
+let contains_b5_jump line phrase =
   let upper = String.uppercase_ascii line in
   let plen = String.length phrase in
   let n = String.length upper in
+  let rec boundary j =
+    if j < 0 then true
+    else
+      match upper.[j] with
+      | ' ' | '\t' | '\r' -> boundary (j - 1)
+      | '.' -> true
+      | _ -> false
+  in
   let rec search i =
     if i + plen > n then false
     else if String.sub upper i plen <> phrase then search (i + 1)
@@ -216,17 +230,30 @@ let contains_b5_phrase line phrase =
       let after_ok =
         i + plen >= n || not (is_b5_word_char upper.[i + plen])
       in
-      if before_ok && after_ok then true else search (i + 1)
+      if before_ok && after_ok && boundary (i - 1) then true
+      else search (i + 1)
   in
   search 0
 
+let contains_b5_phrase = contains_b5_jump
+
+(** Lane 44 r7 (N2): cut at the first comment opener `*>`, not
+    at the first `*` — a multiplication star (or any other `*`
+    that is not followed by `>`) never starts a comment, so text
+    after it (e.g. `COMPUTE N = N * 2 2 *> STOP RUN`) must still
+    be scanned. *)
 let cut_b5_comment line =
-  match String.index_opt line '*' with
+  let marker = "*>" in
+  let mlen = String.length marker in
+  let n = String.length line in
+  let rec search i =
+    if i + mlen > n then None
+    else if String.sub line i mlen = marker then Some i
+    else search (i + 1)
+  in
+  match search 0 with
   | None -> line
-  | Some i ->
-      if i + 1 < String.length line && line.[i + 1] = '>' then
-        String.sub line 0 i
-      else line
+  | Some i -> String.sub line 0 i
 
 let is_b5_comment_line line =
   let n = String.length line in

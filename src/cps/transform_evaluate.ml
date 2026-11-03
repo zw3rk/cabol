@@ -30,7 +30,17 @@ type transform_stmts_fn = context -> statement node list -> term
       integer field. *)
 let transform_evaluate (transform_stmts : transform_stmts_fn)
     ctx expr when_clauses when_other =
-  if expr = "TRUE" then
+  if String.uppercase_ascii expr = "FALSE" then
+    (* Lane 44 r7 (N3/P7): EVALUATE FALSE would test the negation
+       of each WHEN condition — the lowering only implements the
+       TRUE polarity (a bare condition arm would silently run with
+       TRUE semantics, the pre-fix wrong acceptance). Refuse the
+       whole construct, located at the EVALUATE statement, until
+       negation is lowered. *)
+    Error.raise_located !Utils.current_stmt_loc
+      "EVALUATE FALSE is not supported: test each negated condition \
+       under EVALUATE TRUE instead"
+  else if expr = "TRUE" then
     let default = match when_other with
       | Some stmts -> transform_stmts ctx stmts
       | None -> mk_value VUnit
