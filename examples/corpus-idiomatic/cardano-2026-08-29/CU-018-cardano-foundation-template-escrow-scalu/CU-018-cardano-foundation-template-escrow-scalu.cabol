@@ -43,12 +43,21 @@
       * (whole-Data equality: the expected Constr-0 Config is
       * rebuilt from the spending datum and compared with
       * data-equals, EscrowValidator.scala 105). Net acceptance
-      * relation (CBL-28, lane 53 r3): exact on all three arms
-      * (verified per leg: valid deposit/payment/refund accept,
-      * including a staked buyer output; unsigned, wrong-balance,
-      * two-contract, missing-party-output, short, datum-changed,
-      * unfunded and underpaid cases reject). The amount fields
-      * are declared for exact wire shape and compared by policy.
+      * relation (CBL-28, lane 53 r4): exact on all three arms
+      * on every value leg and field kind (verified per leg:
+      * valid deposit/payment/refund accept, including a staked
+      * buyer output; unsigned, wrong-balance, two-contract,
+      * missing-party-output, short, datum-changed, unfunded
+      * and underpaid cases reject); strictly stronger on datum
+      * tag/arity (the pinned Scalus 0.18.2 derived decoder
+      * ignores the case-class tag and trailing fields while
+      * the spending boundary requires tag 0 with exactly four
+      * fields — a both-sides tag-1 Config rejects here where
+      * the source legs accept). The amount fields are declared
+      * for exact wire shape and compared by policy. Deposit,
+      * Pay and Refund are nullary: both sides check the enum
+      * tag and both ignore trailing redeemer fields — no
+      * verdict turns on redeemer arity.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.

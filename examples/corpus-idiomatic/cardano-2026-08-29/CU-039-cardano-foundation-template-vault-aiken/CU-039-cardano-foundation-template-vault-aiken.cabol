@@ -54,16 +54,20 @@
       * matching CU-005/CU-021/CU-041.
       *
       * Recorded surface limits (unit limitations, not silenced):
-      * WITHDRAW and CANCEL are fully translated (lane 53 r2):
-      * the outref-identified spent UTxO, the conservation leg
+      * WITHDRAW and CANCEL are fully translated (lane 53 r2;
+      * WithdrawDatum/redeemer shape lane 53 r4): the
+      * outref-identified spent UTxO, the conservation leg
       * (total lovelace returning to the full spent address equals
       * the spent output's lovelace, vault.ak 47-51/66 and
       * 88-92/94), WITHDRAW's per-continuing-output reschedule
       * discipline (each datum-bearing output at the spent address
-      * carries an inline WithdrawDatum whose lock_time is already
-      * in the past, vault.ak 53-64), and the owner signature
-      * (key_signed, vault.ak 67/95).
-      * Net acceptance relation (CBL-28, lane 53 r2): WITHDRAW and
+      * carries an inline WithdrawDatum — rebuilt whole-Data-equal
+      * to Constr 0 [lock_time] (vault.ak 61) — whose lock_time
+      * is already in the past, vault.ak 53-64), the nullary
+      * redeemer shape (every Action constructor is nullary,
+      * vault.ak 20-24), and the owner signature (key_signed,
+      * vault.ak 67/95).
+      * Net acceptance relation (CBL-28, lane 53 r4): WITHDRAW and
       * CANCEL match the source on datum-carrying invocations but
       * stay narrower (datum-less WITHDRAW/CANCEL unavailable —
       * the relocated owner must come from somewhere, banner

@@ -64,8 +64,8 @@
       * NFT/lovelace legs, and the previous-bidder refund
       * (Some: nonnegative index, enterprise address, exact
       * lovelace; None: no refund). END stays fail-closed
-      * (rung b): the double-satisfaction NFT sums fold arbitrary
-      * token names with no key-enumeration construct.
+      * (rung b): the double-satisfaction NFT sums over token
+      * names are not restated.
       *
       * Net acceptance relation (CBL-28, lane 53 r4): exact on BID
       * on every value leg and datum field kind (verified per
@@ -275,9 +275,8 @@
                   WHEN CONSTR 2 ()
       *    END (lane 53 fail-closed, CBL-28 rung b): the
       *    double-satisfaction NFT sums fold every token name
-      *    under the policy (Auction.scala handleEnd) — arbitrary
-      *    value shapes with no key-enumeration construct, so the
-      *    whole arm rejects.
+      *    under the policy (Auction.scala handleEnd) — the sums
+      *    are not restated, so the whole arm rejects.
                      REJECT BECAUSE
                          "SETTLEMENT CHECKS CANNOT BE VERIFIED"
                   WHEN OTHER

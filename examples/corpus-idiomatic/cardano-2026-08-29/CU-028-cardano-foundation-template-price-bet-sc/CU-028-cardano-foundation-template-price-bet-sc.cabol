@@ -143,14 +143,21 @@
       * hash, no beacon anywhere — source rejects, artifact
       * accepted) and fail-closed the arm
       * (REJECT BECAUSE "WIN CHECKS CANNOT BE VERIFIED").
-      * Net acceptance relation (lane 53 r2): strictly
+      * Net acceptance relation (lane 53 r4): strictly
       * STRONGER than the source on WIN (every signed win
       * rejects — the oracle-index, out-of-range-index,
       * timestamp and rate corners accept nothing, so no weaker
       * WIN path remains); exact on JOIN (full-address
       * continuation, own-input doubling, unchanged owner /
       * deadline / rate, new-player signature) and on TIMEOUT
-      * (owner signature, deadline fence); malformed
+      * (owner signature, deadline fence) on every value leg and
+      * datum field kind; strictly stronger on datum tag/arity
+      * (the pinned Scalus 0.18.2 derived decoder ignores the
+      * case-class tag and trailing fields while the spending
+      * boundary requires tag 0 with exactly four fields).
+      * Join and Timeout are nullary: both sides check the enum
+      * tag and both ignore trailing redeemer fields — no
+      * verdict turns on redeemer arity. Malformed
       * datum/redeemer shapes reject at the boundary decode or
       * WHEN OTHER.
       *

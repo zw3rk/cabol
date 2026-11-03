@@ -47,17 +47,20 @@
       * Capability gaps on the locked surface (per CBL-26). The
       * translated subset keeps: spending datum required, redeemer
       * dispatch, WITHDRAW fails. BID and END are fully translated
-      * (CBL-28 rung a, lane 53 r2; shape/selection lane 53 r3):
-      * PLACE-BID and SETTLE-AUCTION restate every source leg —
-      * fences, continuation and payout selection (first seller
-      * output), whole-datum shape, signatures, asset membership,
-      * and the lovelace legs.
+      * (CBL-28 rung a, lane 53 r2; shape/selection lane 53 r3;
+      * redeemer/asset_name lane 53 r4): PLACE-BID and
+      * SETTLE-AUCTION restate every source leg — fences,
+      * continuation and payout selection (first seller output),
+      * whole-datum shape, signatures, asset membership, and the
+      * lovelace legs.
       *
-      * Net acceptance relation (CBL-28, lane 53 r2): exact on BID
-      * and END (verified per leg: valid first/second bids and
-      * sold/unsold settlements accept; unsigned, stale, drained,
-      * seller-changed, refund-missing, early, continuing,
-      * assetless, underpaid and misdelivered cases reject);
+      * Net acceptance relation (CBL-28, lane 53 r4): exact on BID
+      * and END on every value leg, datum field kind, and
+      * redeemer shape (verified per leg: valid first/second
+      * bids and sold/unsold settlements accept; unsigned,
+      * stale, drained, seller-changed, refund-missing, early,
+      * continuing, assetless, underpaid, misdelivered,
+      * integer-asset-name and redeemer-arity cases reject);
       * minting invocations reject at the boundary decode.
       *   - One LINKAGE boundary declares exactly one ScriptInfo
       *     constructor (LD-C3: TAG 1 is the one purpose
@@ -75,9 +78,11 @@
       *     staking) by credential/staking destructuring.
       *   - highest_bidder's empty-bytes sentinel and asset_name
       *     are variable-length bytes; no variable-length PIC
-      *     exists, so both are opaque USAGE DATA. SELLER and
-      *     ASSET-POLICY are typed at the standard 28-byte widths
-      *     where the Aiken ByteArray is length-untyped.
+      *     exists, so both stay opaque USAGE DATA, decoded as
+      *     bytes where read (asset_name at entry, lane 53 r4).
+      *     SELLER and ASSET-POLICY are typed at the standard
+      *     28-byte widths where the Aiken ByteArray is
+      *     length-untyped.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
