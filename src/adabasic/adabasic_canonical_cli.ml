@@ -142,14 +142,18 @@ let parse_summary (program : Syntax_ast.program) =
   Buffer.contents buffer
 
 (* MENV: the diagnostic carries the error's precise ABAS-E* code — wrapping
-   it in a generic code made the code depend on the route. *)
+   it in a generic code made the code depend on the route.
+   Lane 50 (A2, DEBT-DEFECTS-3): the message carries the bare problem text.
+   The location and code travel in [primary] and [code], so
+   [Diagnostic.to_string] renders each once. Embedding
+   [Syntax.error_to_string] here doubled the [file:line:col [CODE]] prefix on
+   every Parser/Typing diagnostic. *)
 let static_check_error_outcome ~origin (error : Syntax.error) =
   {
     Compile.artifacts = None;
     diagnostics =
       [
-        Cabol_backend.Diagnostic.error ~code:error.code
-          ~message:(Syntax.error_to_string error)
+        Cabol_backend.Diagnostic.error ~code:error.code ~message:error.message
           ~primary:(Runtime.builder_span error.span)
           ~origin ~language_id:"adabasic" ();
       ];
@@ -166,8 +170,7 @@ let exact_error_outcome ~origin (error : Syntax.error) =
     Compile.artifacts = None;
     diagnostics =
       [
-        Cabol_backend.Diagnostic.error ~code:error.code
-          ~message:(Syntax.error_to_string error)
+        Cabol_backend.Diagnostic.error ~code:error.code ~message:error.message
           ~primary:(Runtime.builder_span error.span)
           ~origin ~language_id:"adabasic" ();
       ];
@@ -439,6 +442,113 @@ let e2402_outcome ~span =
 let e2403_outcome ~span =
   lowering_error_outcome ~span ~inner:"ABAS-E2403"
     ~message:"integer literal outside the finite backend range"
+
+(** Lane 50 (A1): the plain [compile] route compiles one validator and binds
+    no policy. A multi-validator contract, or a single validator that carries
+    PARAMETER bindings without a CONTEXT line (the factory-route shape), is
+    refused with the exact [contract compile --validator ...] command to run.
+    Catalog names map to the factory overlays (Claim/Cancel/Authorize carry
+    their flag sets; a single non-frozen Claim validator is the FC01 vesting
+    shape and selects [--validator Vesting], whose TxSigners binds from the
+    script context). Non-catalog names keep the lowering refusal: from a
+    multi-validator file there is no standalone source route (the contract
+    route re-enters this shape check), and a single non-catalog validator
+    with parameters is a check/eval-only shape. *)
+let catalog_policy_flags = function
+  | "claim" -> " --beneficiary-hex <56-hex> --deadline <n> --minimum <n>"
+  | "cancel" -> " --custodian-hex <56-hex>"
+  | "authorize" ->
+      " --signer-a-hex <56-hex> --signer-b-hex <56-hex> --signer-c-hex <56-hex>"
+  | "vesting" -> " --beneficiary-hex <56-hex> --deadline <n>"
+  | _ -> ""
+
+let is_catalog_validator name =
+  match String.lowercase_ascii name with
+  | "claim" | "cancel" | "authorize" | "vesting" -> true
+  | _ -> false
+
+let output_stem filename =
+  if Filename.check_suffix filename ".abas" then
+    Filename.chop_suffix filename ".abas"
+  else filename
+
+let contract_command ~filename ~stem ~contract_name ~single validator_name =
+  let key = String.lowercase_ascii validator_name in
+  let single_claim_vesting =
+    single && String.equal key "claim"
+    && not
+         (String.equal (String.lowercase_ascii contract_name)
+            "familyvaultclaim")
+  in
+  let selector, flags =
+    if single_claim_vesting then ("Vesting", catalog_policy_flags "vesting")
+    else (validator_name, catalog_policy_flags key)
+  in
+  if String.equal flags "" && not single_claim_vesting then None
+  else
+    Some
+      (Printf.sprintf "adabasic contract compile --validator %s %s -o %s%s"
+         selector (Filename.quote filename)
+         (Filename.quote (stem ^ "." ^ selector ^ ".uplc"))
+         flags)
+
+let contract_route_outcome ~span ~message ~notes =
+  {
+    Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:"ABAS-LOWER"
+          ~message:(Printf.sprintf "[ABAS-E2401] %s" message)
+          ~primary:(Runtime.builder_span span)
+          ~notes ~origin:Cabol_backend.Diagnostic.Lowering
+          ~language_id:"adabasic" ();
+      ];
+  }
+
+let multi_validator_outcome ~filename ~span ~contract_name names =
+  let stem = output_stem filename in
+  let notes =
+    List.filter_map
+      (fun name ->
+        match
+          contract_command ~filename ~stem ~contract_name ~single:false name
+        with
+        | None -> None
+        | Some command -> Some command)
+      names
+  in
+  let message =
+    Printf.sprintf
+      "plain `compile` compiles one validator; contract `%s` declares %d \
+       validators (%s): compile one with the contract route"
+      contract_name (List.length names) (String.concat ", " names)
+  in
+  contract_route_outcome ~span ~message ~notes
+
+let parameterized_factory_outcome ~filename ~span ~contract_name name =
+  let stem = output_stem filename in
+  match contract_command ~filename ~stem ~contract_name ~single:true name with
+  | None -> e2401_outcome ~span
+  | Some command ->
+      let message =
+        Printf.sprintf
+          "plain `compile` binds no validator policy; validator `%s` carries \
+           PARAMETER bindings for the contract route"
+          name
+      in
+      let notes =
+        if
+          String.equal (String.lowercase_ascii name) "claim"
+          && not
+               (String.equal (String.lowercase_ascii contract_name)
+                  "familyvaultclaim")
+        then
+          [ command;
+            "TxSigners binds from the script context at eval; no signer flag \
+             is needed at compile time" ]
+        else [ command ]
+      in
+      contract_route_outcome ~span ~message ~notes
 
 let context_lowering_outcome (error : Syntax.error) =
   lowering_error_outcome ~span:error.span ~inner:error.code ~message:error.message
@@ -1687,7 +1797,10 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
         | v :: _ -> v.Core.span
         | [] -> contract.span
       in
-      e2401_outcome ~span:primary
+      multi_validator_outcome ~filename ~span:primary
+        ~contract_name:contract.name
+        (List.map (fun (validator : Core.validator) -> validator.Core.name)
+           validators)
   | [ validator ] when validator.Core.parameters <> []
                      && validator.Core.context <> None ->
       (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35, citing
@@ -1724,6 +1837,14 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
       sidecar_scope_error_outcome
         ~reason:"this validator declares PARAMETER bindings for the factory \
                  routes, which bind values from the contract policy flags"
+  | [ validator ] when validator.Core.parameters <> []
+                     && validator.Core.context = None
+                     && is_catalog_validator validator.Core.name ->
+      (* Lane 50 (A1): a lone factory-shape validator (PARAMETERs, no
+         CONTEXT line) never lowers on the plain route — name the exact
+         contract command instead of the body lowering confusion. *)
+      parameterized_factory_outcome ~filename ~span:validator.span
+        ~contract_name:contract.name validator.Core.name
   | [ validator ] ->
       (* The route chain: the EP-ADABASIC pure and general routes first,
          then the earlier routes. Reached with no --params, or with a

@@ -832,6 +832,40 @@ type prepared_request =
   | Prepared_vesting of contract_request * F1.compiled * F1.output_artifacts
   | Prepared_source of contract_request * string * Arts.t * string
 
+(** Lane 50 (A1): [--validator Claim] selects the FC05 factory overlay, but a
+    source whose only validator is Claim can never satisfy the Claim-then-
+    Cancel envelope. Those files take the FC01 Vesting overlay instead, whose
+    true requirements are [--beneficiary-hex] and [--deadline] (TxSigners
+    binds from the script context). The frozen [FamilyVaultClaim]
+    single-Claim envelope keeps the factory route. *)
+let single_nonfrozen_claim filename source =
+  match Canonical.check_source ~filename source with
+  | Error _ -> false
+  | Ok contract -> (
+      match contract.Core.validators with
+      | [ only ]
+        when String.equal (String.lowercase_ascii only.Core.name) "claim"
+             && not
+                  (String.equal (String.lowercase_ascii contract.Core.name)
+                     "familyvaultclaim") ->
+          true
+      | _ -> false)
+
+let vesting_redirect_message ~filename =
+  let stem =
+    if Filename.check_suffix filename ".abas" then
+      Filename.chop_suffix filename ".abas"
+    else filename
+  in
+  Printf.sprintf
+    "[ABAS-CLI-CONTRACT-VALIDATOR] source validator 'Claim' is a \
+     single-validator file, not the FC05 factory envelope (Claim then \
+     Cancel); compile it with: adabasic contract compile --validator Vesting \
+     %s -o %s --beneficiary-hex <56-hex> --deadline <n> \
+     (TxSigners binds from the script context)"
+    (Filename.quote filename)
+    (Filename.quote (stem ^ ".Vesting.uplc"))
+
 let resolve_pending_catalog request (validator_name, missing_flag) source =
   match Canonical.check_source ~filename:request.contract_source source with
   | Error error -> Error (Syntax.error_to_string error)
@@ -843,6 +877,10 @@ let resolve_pending_catalog request (validator_name, missing_flag) source =
                (List.map
                   (fun (validator : Core.validator) -> validator.name)
                   contract.validators))
+      | Some _
+        when String.equal (String.lowercase_ascii validator_name) "claim"
+             && single_nonfrozen_claim request.contract_source source ->
+          Error (vesting_redirect_message ~filename:request.contract_source)
       | Some _ ->
           cli_error "ABAS-CLI-CONTRACT-MISSING"
             (missing_flag ^ " is required"))
@@ -888,7 +926,15 @@ let prepare_request ?requested_optimization request source =
   | Pending_catalog pending -> resolve_pending_catalog request pending source
   | Source_validator named -> prepare_source_validator ?requested_optimization request named source
   | Claim_policy _ | Cancel_policy _ | Authorize_policy _ | Vesting_policy _ ->
-      (match compile_request ?requested_optimization request source with
+      (match request.policy with
+       | Claim_policy _
+         when single_nonfrozen_claim request.contract_source source ->
+           (* Lane 50 (A1): complete factory flags on a single-Claim file
+              can never satisfy the FC05 envelope — redirect before the
+              factory runs so the misfire never surfaces. *)
+           Error (vesting_redirect_message ~filename:request.contract_source)
+       | _ -> (
+           match compile_request ?requested_optimization request source with
        | Error error ->
            Error
              (match request.policy with
@@ -914,7 +960,7 @@ let prepare_request ?requested_optimization request source =
              (fun message -> Printf.sprintf "[ABAS-CLI-CONTRACT-PLUC] %s" message)
              (Result.map
                 (fun artifacts -> Prepared_legacy (request, compiled, artifacts))
-                (F.output_artifacts ~emit_flat:request.emit_flat compiled)))
+                (F.output_artifacts ~emit_flat:request.emit_flat compiled))))
 
 let check_summary ~validator ~fingerprint ~policy_identity ~source_filename
     ~source_content ~map_size =

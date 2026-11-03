@@ -324,6 +324,136 @@ let test_explain_errors_no_writes_and_determinism _ =
     assert_bool "explain syntax error retains location"
       (contains stderr (malformed_syntax ^ ":4:")))
 
+(* Lane 50 (A1): the three documented identity model files each have a
+   working CLI route. Plain [compile] of these factory-shape files refuses
+   with the exact [contract compile --validator ...] command to run (never
+   the body lowering confusion), and [--validator Claim] on the single-Claim
+   FC01 file redirects to the Vesting overlay (never the FC05-envelope
+   misfire). TxSigners binds from the script context — no signer flag. *)
+
+let contract_stem path =
+  if Filename.check_suffix path ".abas" then Filename.chop_suffix path ".abas"
+  else path
+
+let vesting_redirect_expected path =
+  Printf.sprintf
+    "[ABAS-CLI-CONTRACT-VALIDATOR] source validator 'Claim' is a \
+     single-validator file, not the FC05 factory envelope (Claim then \
+     Cancel); compile it with: adabasic contract compile --validator Vesting \
+     %s -o %s --beneficiary-hex <56-hex> --deadline <n> \
+     (TxSigners binds from the script context)\n"
+    (Filename.quote path)
+    (Filename.quote (contract_stem path ^ ".Vesting.uplc"))
+
+let test_plain_compile_names_contract_route _ =
+  with_temp_dir "adabasic-a1a-plain-route-" (fun directory ->
+      let output = Filename.concat directory "plain.uplc" in
+      let check ~label path expected =
+        let status, stdout, stderr = run [ "compile"; path; "-o"; output ] in
+        assert_equal ~msg:(label ^ ": status") 1 status;
+        assert_equal ~msg:(label ^ ": stdout") "" stdout;
+        assert_equal ~msg:(label ^ ": exact refusal") expected stderr;
+        assert_bool (label ^ ": refusal writes no artifact")
+          (not (Sys.file_exists output))
+      in
+      let stem name = contract_stem name in
+      check ~label:"vesting" vesting_source
+        (Printf.sprintf
+           "%s:4:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` binds no \
+            validator policy; validator `Claim` carries PARAMETER bindings \
+            for the contract route\n\
+            note: adabasic contract compile --validator Vesting %s -o %s \
+            --beneficiary-hex <56-hex> --deadline <n>\n\
+            note: TxSigners binds from the script context at eval; no signer \
+            flag is needed at compile time\n"
+           vesting_source (Filename.quote vesting_source)
+           (Filename.quote (stem vesting_source ^ ".Vesting.uplc")));
+      check ~label:"recovery" recovery_source
+        (Printf.sprintf
+           "%s:3:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` compiles \
+            one validator; contract `RecoveryVault` declares 2 validators \
+            (Claim, Cancel): compile one with the contract route\n\
+            note: adabasic contract compile --validator Claim %s -o %s \
+            --beneficiary-hex <56-hex> --deadline <n> --minimum <n>\n\
+            note: adabasic contract compile --validator Cancel %s -o %s \
+            --custodian-hex <56-hex>\n"
+           recovery_source (Filename.quote recovery_source)
+           (Filename.quote (stem recovery_source ^ ".Claim.uplc"))
+           (Filename.quote recovery_source)
+           (Filename.quote (stem recovery_source ^ ".Cancel.uplc")));
+      check ~label:"multisig" authorize_source
+        (Printf.sprintf
+           "%s:3:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` binds no \
+            validator policy; validator `Authorize` carries PARAMETER \
+            bindings for the contract route\n\
+            note: adabasic contract compile --validator Authorize %s -o %s \
+            --signer-a-hex <56-hex> --signer-b-hex <56-hex> --signer-c-hex \
+            <56-hex>\n"
+           authorize_source (Filename.quote authorize_source)
+           (Filename.quote (stem authorize_source ^ ".Authorize.uplc"))))
+
+let test_vesting_claim_selects_vesting_overlay _ =
+  with_temp_dir "adabasic-a1a-vesting-redirect-" (fun directory ->
+      let output = Filename.concat directory "vesting.uplc" in
+      let expected = vesting_redirect_expected vesting_source in
+      List.iter
+        (fun (label, flags) ->
+          let status, stdout, stderr =
+            run
+              ([ "contract"; "compile"; "--validator"; "Claim"; vesting_source;
+                 "-o"; output ]
+              @ flags)
+          in
+          assert_equal ~msg:(label ^ ": status") 1 status;
+          assert_equal ~msg:(label ^ ": stdout") "" stdout;
+          assert_equal ~msg:(label ^ ": exact redirect") expected stderr)
+        [ ("no flags", []);
+          ("beneficiary only", [ "--beneficiary-hex"; one ]);
+          ("beneficiary and deadline",
+           [ "--beneficiary-hex"; one; "--deadline"; "100" ]);
+          ("full factory flags",
+           [ "--beneficiary-hex"; one; "--deadline"; "100"; "--minimum"; "10" ])
+        ];
+      (* The frozen two-validator envelope keeps the factory Claim route. *)
+      let status, stdout, _ =
+        run
+          [ "contract"; "compile"; "--validator"; "Claim"; recovery_source;
+            "-o"; output; "--beneficiary-hex"; one; "--deadline"; "100";
+            "--minimum"; "10" ]
+      in
+      assert_equal ~msg:"recovery Claim factory route: status" 0 status;
+      assert_bool "recovery Claim factory route: validator=Claim"
+        (contains stdout "validator=Claim"))
+
+let test_identity_contract_routes_compile _ =
+  with_temp_dir "adabasic-a1a-identity-compile-" (fun directory ->
+      let compile ~label path validator flags expected_validator =
+        let output = Filename.concat directory (label ^ ".uplc") in
+        let status, stdout, stderr =
+          run
+            ([ "contract"; "compile"; "--validator"; validator; path; "-o";
+               output ]
+            @ flags)
+        in
+        assert_equal ~msg:(label ^ ": status, stderr=" ^ stderr) 0 status;
+        assert_bool
+          (label ^ ": selects " ^ expected_validator)
+          (contains stdout ("validator=" ^ expected_validator));
+        assert_bool (label ^ ": writes pretty UPLC")
+          (Sys.file_exists output)
+      in
+      compile ~label:"vesting" vesting_source "Vesting"
+        [ "--beneficiary-hex"; one; "--deadline"; "100" ] "Claim";
+      compile ~label:"recovery-claim" recovery_source "Claim"
+        [ "--beneficiary-hex"; one; "--deadline"; "100"; "--minimum"; "10" ]
+        "Claim";
+      compile ~label:"recovery-cancel" recovery_source "Cancel"
+        [ "--custodian-hex"; ff ] "Cancel";
+      compile ~label:"multisig" authorize_source "Authorize"
+        [ "--signer-a-hex"; one; "--signer-b-hex"; two; "--signer-c-hex";
+          three ]
+        "Authorize")
+
 let suite =
   "a1a-contract-tools" >::: [
     "format-round-trip-and-idempotence" >:: test_format_round_trip_and_idempotence;
@@ -332,6 +462,10 @@ let suite =
       >:: test_explain_retained_provenance_and_selected_body;
     "explain-errors-no-writes-and-determinism"
       >:: test_explain_errors_no_writes_and_determinism;
+    "plain-compile-names-contract-route" >:: test_plain_compile_names_contract_route;
+    "vesting-claim-selects-vesting-overlay"
+      >:: test_vesting_claim_selects_vesting_overlay;
+    "identity-contract-routes-compile" >:: test_identity_contract_routes_compile;
   ]
 
 let () = run_test_tt_main suite
