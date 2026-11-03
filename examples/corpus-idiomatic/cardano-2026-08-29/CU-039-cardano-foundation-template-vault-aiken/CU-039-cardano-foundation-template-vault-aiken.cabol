@@ -87,6 +87,11 @@
        01 WS-ADA.
           05 WS-ADA-POL         PIC X(1) VALUE x"".
           05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Shape-rebuild scratch (lane 53 r4): LIST-DATA-built field
+      *    lists and CONSTR-DATA-rebuilt whole-Data expectations.
+       01 WS-VAULT-SHAPE.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-EXPECTED        USAGE DATA.
       *    Conservation / reschedule walks (lane 53 r2).
        01 WS-VAULT-WALK.
           05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
@@ -249,12 +254,12 @@
       *    datum-bearing output at the spent address carries an
       *    inline WithdrawDatum whose lock_time is already in the
       *    past (vodka valid_after, STRICT, CBL-27). Datum-less
-      *    outputs only count toward conservation. Known weaker
-      *    corner (lane 53 r3 sweep): the WithdrawDatum arity
-      *    (exactly one field, source vault.ak 61 expect) is not
-      *    enforced — no arity intrinsic on the locked surface —
-      *    so an extra-field WithdrawDatum with a passing lock
-      *    accepts (sweep vectors withdraw-extra-field/twin).
+      *    outputs only count toward conservation. WithdrawDatum
+      *    shape (lane 53 r4): the inline payload must rebuild
+      *    whole-Data-equal to Constr 0 [lock_time] (source
+      *    vault.ak 61 expect) — an extra-field WithdrawDatum
+      *    with a passing lock rejects (sweep vectors
+      *    withdraw-extra-field/twin).
       *
            COMPUTE WS-LEN = LENGTH OF VAULT-OUTPUTS
            PERFORM VARYING WS-IDX FROM 1 BY 1
@@ -276,6 +281,23 @@
                            WHEN CONSTR 2 (WS-INLINE-D)
                                EVALUATE MATCHING WS-INLINE-D
                                    WHEN CONSTR 0 (WS-LOCK)
+      *    WithdrawDatum shape (lane 53 r4): the source
+      *    expects the one-field WithdrawDatum
+      *    (vault.ak 61), so the inline payload must
+      *    rebuild whole-Data-equal to Constr 0
+      *    [lock_time] — an extra field rejects.
+                                       MOVE FUNCTION LIST-DATA(WS-LOCK)
+                                           TO WS-FIELDS
+                                       MOVE FUNCTION CONSTR-DATA(
+                                           0, WS-FIELDS)
+                                           TO WS-EXPECTED
+                                       CALL "data-equals"
+                                           USING WS-INLINE-D WS-EXPECTED
+                                           RETURNING WS-EQ
+                                       IF WS-EQ IS NOT EQUAL TO 1
+                                           REJECT BECAUSE
+                                              "RESCHEDULE DATUM NOT WITHDRAW"
+                                       END-IF
                                        VALIDATE TIME-RANGE OF TX-INFO
                                            OF SCRIPT-CONTEXT
                                            IS AFTER WS-LOCK
