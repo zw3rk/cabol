@@ -2233,9 +2233,17 @@ let shadow_without_join own_exits outer =
     then the UNTIL test). An EXIT PERFORM CYCLE lowers to
     [TContApp (k_cycle, cycle_params)] carrying the current kernel
     state, which the join params shadow for [on_cycle]. Otherwise
-    returns no entry and the identity wrapper. *)
+    returns no entry and the identity wrapper. [on_cycle] rides a
+    thunk (lane 44 r8 G4): building it mints fresh names for the
+    step, so forcing it eagerly would advance the global name
+    counter even when the body holds no CYCLE and the term is
+    dropped — a numbering-only UPLC difference against programs
+    that never mention CYCLE. The thunk runs only on the CYCLE
+    path, before [k_cycle] is minted, so CYCLE loops keep their
+    exact r7 numbering. *)
 let prepare_cycle_join ~cycle_params ~on_cycle body =
   if body_has_exit_cycle body then
+    let on_cycle = on_cycle () in
     let k_cycle = fresh_cont "cycle" in
     let wrap_kernel_body inner =
       TLetCont (k_cycle, cycle_params, on_cycle, inner)
@@ -2414,10 +2422,10 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let (cycle_entry_opt, wrap_with_cycle_join) =
     prepare_cycle_join
       ~cycle_params:(counter_var :: accumulators)
-      ~on_cycle:
-        (post_body
-           (TApp (mk_var self_v,
-              mk_var counter_var :: List.map mk_var accumulators)))
+      ~on_cycle:(fun () ->
+        post_body
+          (TApp (mk_var self_v,
+             mk_var counter_var :: List.map mk_var accumulators)))
       body
   in
   let own_cycles =
@@ -2591,7 +2599,8 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   let (cycle_entry_opt, wrap_with_cycle_join) =
     prepare_cycle_join
       ~cycle_params:mutated
-      ~on_cycle:(post_body (TApp (mk_var self_v, cycle_recurse_args)))
+      ~on_cycle:(fun () ->
+        post_body (TApp (mk_var self_v, cycle_recurse_args)))
       body
   in
   let own_cycles =
@@ -3062,10 +3071,10 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
   let (cycle_entry_opt, wrap_with_cycle_join) =
     prepare_cycle_join
       ~cycle_params:(counter_var :: accumulators)
-      ~on_cycle:
-        (post_body
-           (TApp (mk_var self_v,
-              mk_var counter_var :: List.map mk_var accumulators)))
+      ~on_cycle:(fun () ->
+        post_body
+          (TApp (mk_var self_v,
+             mk_var counter_var :: List.map mk_var accumulators)))
       body
   in
   let own_cycles =
