@@ -368,6 +368,27 @@ let test_program_route_and_anti_template _ =
     in
     assert_equal 0 generic.status)
 
+(* Lane 50 (A4): the structured-property fixture is a parse/check/format +
+   host-eval fixture, not a compile fixture. Its lone `Check` validator
+   carries PARAMETER bindings without a CONTEXT line, but `Check` is not a
+   contract-route name, so plain `compile` keeps the body lowering refusal
+   (the unlowered FOR EACH loop) instead of naming a contract command that
+   would re-enter the same shape check. This cell pins that refusal; the
+   supported routes are `check`, `format` (pinned in
+   test_program_route_and_anti_template above), and the library-level
+   check/eval exercised below. *)
+let test_fixture_has_no_compile_route _ =
+  with_temp_dir "adabasic-a2-noroute-" (fun directory ->
+      let output = Filename.concat directory "gate.uplc" in
+      let result = run_cli ~directory [ "compile"; sample; "-o"; output ] in
+      assert_equal ~msg:result.stderr 1 result.status;
+      assert_bool "plain compile names the body lowering refusal"
+        (contains result.stderr
+           "[ABAS-E2401] checked validator body has no supported AdaBasic \
+            lowering");
+      assert_bool "no contract command for a non-catalog validator"
+        (not (contains result.stderr "contract compile --validator")))
+
 let test_case_folding_and_semantics _ =
   let baseline = assert_checked ~filename:"a2-properties.abas" structured_source in
   let baseline_shape =
@@ -563,6 +584,34 @@ let test_fail_closed_diagnostics _ =
   expect_located_error ~label:"unreachable after terminal" unreachable
     ~code:"ABAS-E2104" ~line:24 ~column:1
     ~message:"unreachable statement after terminal" ();
+  (* Lane 50 (A2, W1): a statement after a terminal inside an IF arm names
+     the likely missing ELSE/END IF, located at the dead statement. *)
+  let missing_end_if =
+    String.concat "\n"
+      [ "CONTRACT W1"; "TARGET PlutusV3"; "VALIDATOR V SPENDING";
+        "    REQUIRE TRUE"; "    IF TRUE THEN"; "      ACCEPT";
+        "    REQUIRE TRUE"; "    ACCEPT"; "END VALIDATOR"; "END CONTRACT"; "" ]
+  in
+  expect_located_error ~label:"missing END IF reads as dead code in IF arm"
+    missing_end_if ~code:"ABAS-E2104" ~line:7 ~column:5
+    ~message:"unreachable statement after terminal in IF arm; the IF block \
+              may be missing ELSE ... END IF before this statement" ();
+  (* Lane 50 (A2, W3): a purpose-shaped line with an unknown purpose word
+     names the real problem, located at the purpose word — never the
+     assignment parser's "malformed assignment". *)
+  let bad_purpose =
+    String.concat "\n"
+      [ "CONTRACT W3"; "TARGET PlutusV3"; "VALIDATOR V";
+        "    SPENDINGG CONTEXT Ctx"; "    ACCEPT"; "END VALIDATOR";
+        "END CONTRACT"; "" ]
+  in
+  expect_located_error ~label:"unknown purpose word on purpose line" bad_purpose
+    ~code:"ABAS-E2101" ~line:4 ~column:5
+    ~message:"unknown purpose \"SPENDINGG\"; the validator purpose line \
+              requires exactly SPENDING CONTEXT <name>, MINTING CONTEXT \
+              <name>, CERTIFYING CONTEXT <name>, REWARDING CONTEXT <name>, \
+              VOTING CONTEXT <name>, PROPOSING CONTEXT <name>, or ANY \
+              CONTEXT <name>" ();
   let malformed_continuation = replace_once structured_source "REQUIRE Item >= 2 _"
       "REQUIRE Item >= 2_" in
   expect_located_error ~label:"malformed continuation" malformed_continuation
@@ -647,6 +696,7 @@ let test_formatter_determinism_and_parallelism _ =
 let suite =
   "a2-properties" >::: [
     "program-route-and-anti-template" >:: test_program_route_and_anti_template;
+    "fixture-has-no-compile-route" >:: test_fixture_has_no_compile_route;
     "case-folding-and-semantics" >:: test_case_folding_and_semantics;
     "block-variants-and-evaluator" >:: test_block_variants_and_evaluator;
     "continuation-and-physical-evidence" >:: test_continuation_and_physical_evidence;

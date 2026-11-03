@@ -65,6 +65,11 @@ val malformed_core : string
 val parameter_error : string
 val unsupported_validator : string
 val canonical_envelope : string
+
+(** Lane 50 (r2 R2): the FC05 factory envelope predicate, reused by the
+    plain-[compile] contract-route hint gate so the hint only names a
+    [--validator Claim/Cancel] command the factory envelope would admit. *)
+val check_canonical_envelope : Basic_core.contract -> (unit, error) result
 val error_to_string : error -> string
 val compile_claim_source :
   filename:string -> source:string -> beneficiary:bytes -> deadline:Z.t ->

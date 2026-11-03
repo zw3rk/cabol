@@ -80,6 +80,12 @@ CONTRACT FamilyPlinthAuction
 TARGET PlutusV3
 USES AuctionDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (NewBid Bid = Constr 0 [Bid], Payout = Constr 1 []). Arm
+' bodies otherwise unchanged.
+TYPE NewBid AS CONSTR 0 ()
+TYPE Payout AS CONSTR 1 ()
+
 VALIDATOR Auction
     SPENDING CONTEXT Ctx
     ' Decode the spent datum once; a missing or malformed datum
@@ -99,7 +105,13 @@ VALIDATOR Auction
             ' Source leg validPayoutTime (:185-186): Plinth
             ' from endTime contains the validity range -- the
             ' inclusive contains family (ABA-21), spelled >=.
-            REQUIRE Ctx.ValidityStart >= AuctionState.EndTime
+            ' W1 (lane 50 r2): this time-gate REQUIRE is dead
+            ' policy — the arm ends in an unconditional REJECT
+            ' either way — and its EndTime field is not in the
+            ' mined AuctionDatumV1 module, so it is kept as
+            ' documentation only. Policy unchanged: this arm
+            ' accepts nothing with or without it.
+            ' REQUIRE Ctx.ValidityStart >= AuctionState.EndTime
             ' Seller-payment and asset-return legs (:188-214) are
             ' unenforceable and bound no payout, so still fail
             ' closed (ABA-22 rung b).

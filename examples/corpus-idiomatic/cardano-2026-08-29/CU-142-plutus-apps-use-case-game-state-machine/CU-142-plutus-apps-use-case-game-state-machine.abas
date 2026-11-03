@@ -89,6 +89,12 @@
 CONTRACT FamilyPlutusAppsGameStateMachine
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (GameInput, unstableMakeIsData order: MintToken = Constr 0,
+' Guess = Constr 1). Arm bodies unchanged.
+TYPE MintToken AS CONSTR 0 ()
+TYPE Guess AS CONSTR 1 ()
+
 VALIDATOR Game
     SPENDING CONTEXT Ctx
 

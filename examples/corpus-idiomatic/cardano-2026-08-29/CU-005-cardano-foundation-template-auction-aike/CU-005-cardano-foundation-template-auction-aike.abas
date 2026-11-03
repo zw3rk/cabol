@@ -14,6 +14,14 @@ CONTRACT FamilyAuction
 TARGET PlutusV3
 USES AuctionDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU (Action:
+' BID = Constr 0, WITHDRAW = Constr 1, END = Constr 2); END is spelled
+' Settle here — see the arm note. All three arms fail closed (r4 B2);
+' this unit has rejection coverage only (no accept-leg evidence).
+TYPE Bid AS CONSTR 0 ()
+TYPE Withdraw AS CONSTR 1 ()
+TYPE Settle AS CONSTR 2 ()
+
 VALIDATOR Auction
     SPENDING CONTEXT Ctx
     DIM AuctionState AS AuctionDatum = Ctx.Datum
@@ -31,6 +39,10 @@ VALIDATOR Auction
     ' no loop, value predicate, or upper-bound spelling exists on
     ' this surface, so BID fails closed rather than accepting an
     ' unproven bid. WITHDRAW is always-fail in the source.
+    ' Net acceptance relation: strictly stronger than the source
+    ' (accepts nothing the source accepts). Every source-accepted
+    ' spend moves or settles value through legs this surface cannot
+    ' spell, so every arm fails closed (ABA-22 rung b).
     SELECT CASE REDEEMER
         CASE Bid
             REJECT "bid policy is not enforceable on this surface"
@@ -39,16 +51,16 @@ VALIDATOR Auction
         CASE Settle
             ' Source action END, renamed: END collides with the
             ' case-insensitive structural keywords.
-            ' Aiken: valid_after(validity_range, expiration).
-            REQUIRE Ctx.ValidityStart > AuctionState.Expiration
-            ' The source requires the seller signature only when no
-            ' bid was made (its empty-bytes sentinel has no sanctioned
-            ' literal here), so settle conservatively always requires
-            ' it. Output checks (asset to the winner, seller paid at
-            ' least the highest bid, no continuing auction output)
-            ' are a recorded capability gap.
-            REQUIRE AuctionState.Seller IN Ctx.Signers
-            ACCEPT
+            ' The source's END settles real value (auction.ak:198,
+            ' :222-228): an asset-bearing output, delivery of the
+            ' asset to the highest bidder, and a seller payment of
+            ' at least the highest bid. Output scanning, asset
+            ' inspection, and lovelace comparison are all
+            ' inexpressible on the locked surface, so the arm fails
+            ' closed (ABA-22 rung b, r4 B2): time plus the seller
+            ' signature alone would authorize unpaid settlements the
+            ' source rejects.
+            REJECT "settlement legs cannot be verified"
         CASE ELSE
             REJECT "unsupported redeemer"
     END SELECT

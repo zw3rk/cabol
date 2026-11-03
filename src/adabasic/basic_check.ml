@@ -912,7 +912,7 @@ and check_item resolver
                          scope_keys =
                            String_set.add (key name.spelling) scope_keys;
                          assigned; maybe_assigned; falls_through = true; next_id }))
-       | Dim_init (_, type_name, init_expr) ->
+       | Dim_init (name, type_name, init_expr) ->
            (* Route landing 2026-10-03 lane QR-A: resolve the declared type
               first so an unresolved USES-module type reports the real
               problem. Residual-closure 2026-10-05 lane AD: the sanctioned
@@ -921,7 +921,14 @@ and check_item resolver
               no longer reaches this gate — basic_datum_module lowered it
               before check. Everything else keeps the gate, with the
               message naming the sanctioned shape.
-              EP-ADABASIC M1: a datum DIM needs SPENDING. *)
+              EP-ADABASIC M1: a datum DIM needs SPENDING.
+              Lane 50 (A2, W2): `DIM Flag AS Bool = 5` is a type error, not
+              a datum-shape problem. When the declared type is a scalar and
+              the (non-datum) initializer checks with a different scalar
+              type, report the mismatch (the legacy ABAS-COERCE law: no
+              implicit coercion) instead of ABAS-E2279. Matching types,
+              non-scalar declarations, datum reads, and initializers that
+              do not check keep the existing gate byte for byte. *)
            let is_datum_read =
              match init_expr.node with
              | Field_projection ({ node = Identifier _; _ }, field) ->
@@ -947,9 +954,43 @@ and check_item resolver
             | Ok () -> (
                 match parse_type resolver type_name with
                 | Error error -> Error error
-                | Ok _typ ->
-                    error_at declaration.span dim_initializer_lowering
-                      Basic_datum_module.gate_message))
+                | Ok declared_typ -> (
+                    let mismatch =
+                      if is_datum_read then None
+                      else
+                        match declared_typ with
+                        | Basic_core.Integer | Basic_core.Boolean
+                        | Basic_core.ByteString | Basic_core.PosixTime
+                        | Basic_core.Lovelace | Basic_core.PaymentKeyHash
+                        | Basic_core.TxId | Basic_core.Credential -> (
+                            match
+                              check_expr resolver ~functions ~gate environment
+                                assigned init_expr
+                            with
+                            | Ok inferred
+                              when not
+                                     (Basic_check_type.same_type declared_typ
+                                        inferred.Basic_core.typ) ->
+                                Some
+                                  { Syntax.code = type_mismatch;
+                                    message =
+                                      (Printf.sprintf
+                                         "DIM %s declares %s but the \
+                                          initializer has type %s — no \
+                                          implicit coercion"
+                                         name.spelling
+                                         (Basic_core.typ_name declared_typ)
+                                         (Basic_core.typ_name
+                                            inferred.Basic_core.typ));
+                                    span = declaration.span; }
+                            | _ -> None)
+                        | _ -> None
+                    in
+                    match mismatch with
+                    | Some error -> Error error
+                    | None ->
+                        error_at declaration.span dim_initializer_lowering
+                          Basic_datum_module.gate_message)))
        | Let (name, source) ->
            check_binding_declaration resolver ~functions ~gate environment scope_keys
             assigned maybe_assigned next_id declaration name source Basic_core.Let

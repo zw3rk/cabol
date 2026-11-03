@@ -85,6 +85,13 @@ CONTRACT FamilyAnastasiaYieldFarming
 TARGET PlutusV3
 USES YieldFarmingDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (YieldFarmRedeemer: Terminate = Constr 0, HarvestRewards =
+' Constr 1, AddRewards = Constr 2). Arm bodies unchanged.
+TYPE Terminate AS CONSTR 0 ()
+TYPE HarvestRewards AS CONSTR 1 ()
+TYPE AddRewards AS CONSTR 2 ()
+
 VALIDATOR YieldFarm
     SPENDING CONTEXT Ctx
     ' Decode the farm datum once; Terminate and Harvest decode it in
