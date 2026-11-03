@@ -57,9 +57,15 @@
       *
       * Capability gaps on the locked surface (per CBL-26). The
       * translated subset keeps: spending datum required, redeemer
-      * dispatch, START fails in spending, BID before auctionEnd,
-      * END after auctionEnd, winner != seller, seller signature
-      * when unsold.
+      * dispatch, START fails in spending. BID and END fail closed
+      * (CBL-28 rung b, lane 53): their redeemer-payload and
+      * output/value legs have no attested locked construct, so both
+      * arms reject.
+      *
+      * Net acceptance relation (CBL-28, lane 53): on spending the
+      * artifact is strictly stronger than the source — every
+      * spending arm rejects, so source-valid bids and settlements
+      * reject; minting invocations reject at the boundary decode.
       *   - One LINKAGE boundary declares exactly one ScriptInfo
       *     constructor (LD-C3: TAG 1 is the one purpose
       *     declaration), so the source's mint purpose (START and
@@ -172,44 +178,30 @@
                      REJECT BECAUSE
                          "START ACTION IS ONLY VALID FOR MINTING"
                   WHEN CONSTR 1 ()
-      *    BID. Source also requires: the indexed input to be this
-      *    script input, the bidder's signature, bidder != seller,
-      *    a strictly higher bid, the continuing output at the
-      *    script address with the new datum, the NFT and the bid,
-      *    and the exact refund of the outbid bidder — all needing
-      *    redeemer-payload or output/value access (gaps).
-      *    Expressed: the bidding phase closes before the auction
-      *    end time.
-                     VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                         IS BEFORE AUCTION-END-TIME OF AUCTION-DATUM
+      *    BID (lane 53 fail-closed, CBL-28 rung b). Source also
+      *    requires: the indexed input to be this script input, the
+      *    bidder's signature, bidder != seller, a strictly higher
+      *    bid, the continuing output at the script address with the
+      *    new datum, the NFT and the bid, and the exact refund of
+      *    the outbid bidder — all needing redeemer-payload or
+      *    output/value access with no attested locked construct
+      *    (CBL-25). Accepting on the expiration fence alone would
+      *    authorize unverified bids, so the arm rejects.
+                     REJECT BECAUSE
+                         "BID CHECKS CANNOT BE VERIFIED"
                   WHEN CONSTR 2 ()
-      *    END. Source also requires: exactly one auction NFT
-      *    spent (double-satisfaction guard), the winner output to
-      *    carry exactly this auction's NFT, the seller output to
-      *    carry at least the highest bid tagged with the script
-      *    hash, and — unsold — the NFT back to the signing
-      *    seller. Output/value access and the redeemer indices
-      *    are gaps; the sold/unsold split and the two signature
-      *    gates below are expressed.
-                     VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                         IS AFTER AUCTION-END-TIME OF AUCTION-DATUM
-                     EVALUATE MATCHING HIGHEST-BIDDER OF AUCTION-DATUM
-                        WHEN CONSTR 0 (WS-WINNER)
-      *                      Sold. Defense in depth: the winner
-      *                      can never be the seller.
-                           IF WS-WINNER IS EQUAL TO SELLER
-                               OF AUCTION-DATUM
-                              REJECT BECAUSE "WINNER CANNOT BE SELLER"
-                           END-IF
-                        WHEN CONSTR 1 ()
-      *                      No bids: the seller must sign to
-      *                      reclaim the item.
-                           VALIDATE SIGNATURE OF SELLER OF AUCTION-DATUM
-                               USING TX-INFO OF SCRIPT-CONTEXT
-                        WHEN OTHER
-                           REJECT BECAUSE
-                               "HIGHEST-BIDDER SHAPE NOT RECOGNISED"
-                     END-EVALUATE
+      *    END (lane 53 fail-closed, CBL-28 rung b). Source also
+      *    requires: exactly one auction NFT spent
+      *    (double-satisfaction guard), the winner output to carry
+      *    exactly this auction's NFT, the seller output to carry at
+      *    least the highest bid tagged with the script hash, and —
+      *    unsold — the NFT back to the signing seller. Output/value
+      *    access and the redeemer indices have no attested locked
+      *    construct (CBL-25). Accepting on the expiration fence
+      *    (plus the unsold seller signature) alone would authorize
+      *    unpaid settlement, so the whole arm rejects.
+                     REJECT BECAUSE
+                         "SETTLEMENT CHECKS CANNOT BE VERIFIED"
                   WHEN OTHER
                      REJECT BECAUSE "UNRECOGNISED AUCTION ACTION"
                END-EVALUATE
