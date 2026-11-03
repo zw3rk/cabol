@@ -50,11 +50,11 @@
     (or refuse) per occurrence, and the group total is the sum of the
     per-occurrence path bounds. The walk rules: lets, branches,
     scrutinees and forces cost one per counted evaluation; a lambda
-    entered anywhere but a beta-redex head, the program root, or a
-    pure straight-line nesting (no strict-argument step crossed since
-    the last loop entry — case-branch lambdas included) is an
-    escaping value of unknown application count and refuses
-    (forwarded closures, bool branches, over-saturated branches);
+    entered anywhere but a beta-redex head, the program root, a pure
+    straight-line nesting, or the dispatch-applied prefix of an
+    exactly saturated case-branch spine is an escaping value of
+    unknown application count and refuses (forwarded closures, bool
+    branches, over-saturated branch tails, unknown saturation);
     entering a [Delay] body
     refuses (its forcing is unknown) except single-forced branch
     thunks; an argument-position lambda whose enclosing call head is
@@ -676,14 +676,21 @@ let bound_trace = ref ("", "")
     cost one per counted evaluation and preserve [pure]; [X] clears
     it. Entering a lambda body ([B]) is allowed when the lambda is
     applied at most once per counted evaluation: the program entry
-    ([None] previous), a beta-redex body ([F] previous), or [pure]
+    ([None] previous), a beta-redex body ([F] previous), [pure]
     (a straight-line nesting of lambdas applied by the enclosing
-    chain at most once per counted evaluation — a case-branch body
-    ([R] previous) included only under [pure]: a bool scrutinee's
-    branch is a value, and an over-saturated pair/constr branch
-    returns a lambda to an unknown consumer, so after an argument
-    step the body would run per downstream application while the
-    path charges it once). A lambda in strict argument position
+    chain at most once per counted evaluation), or the
+    dispatch-applied prefix of a case-branch spine ([rem],
+    set at the [R] step): the dispatch applies an exactly saturated
+    branch to all its constructor fields once per case evaluation,
+    so the body runs once per counted evaluation whatever [pure]
+    says (an [X] crossed before the case does not multiply the
+    dispatch). A branch lambda past saturation — a bool scrutinee's
+    branch (a value: 0 fields) or an over-saturated pair/constr
+    tail — escapes to an unknown consumer and refuses, as does any
+    lambda branch whose saturation the scrutinee shape cannot
+    establish ([case_branch_fields]: unConstrData/pair,
+    unListData/list and bool templates, else shape-matched on
+    well-typed compiler output). A lambda in strict argument position
     ([X] into [Lambda]) refuses: the closure value is built once per
     counted evaluation but its body runs per downstream application,
     which the path cannot bound (forwarded closures — the lane-41
@@ -734,6 +741,59 @@ let step_name = function F -> "F" | X -> "X" | B -> "B" | S -> "S" | R i -> Prin
 let is_zbound_var zenv f =
   match view f with Var n -> (try List.assoc n zenv with Not_found -> false) | _ -> false
 
+(** Leading-lambda spine arity (through locations): how many
+    arguments the term takes before its body. *)
+let rec spine_arity t =
+  match view t with Lambda (_, b) -> 1 + spine_arity b | _ -> 0
+
+(** Scrutinee kinds the walk resolves statically. *)
+type case_kind = BoolK | PairK | ListK | NullaryK | UnknownK
+
+(** Head of a case scrutinee through locations, force and
+    application spines: a constant's kind, or the builtin at the
+    head. Anything else (variables, lambdas, delays, nested cases,
+    errors) is unknown. *)
+let rec case_head t =
+  match view t with
+  | Constant (Bool _) -> BoolK
+  | Constant (Pair _) -> PairK
+  | Constant (List _) -> ListK
+  | Constant (Integer _ | ByteString _ | String _ | Unit) -> NullaryK
+  | Constant (Data _) -> UnknownK
+  | Apply (f, _) -> case_head f
+  | Force t -> case_head t
+  | Builtin UnConstrData -> PairK
+  | Builtin UnListData -> ListK
+  | _ -> UnknownK
+
+(** Expected dispatch arity of case branch [i] of [m] with lambda
+    spine arity [k] (sibling arities [ks]): how many constructor
+    fields the dispatch applies the branch to. [None] when the shape
+    gives no sound entry. The templates mirror what the compiler
+    emits: single-branch pair cases (unConstrData, pair constants,
+    or shape-matched arity 2), two-branch list cases with arities
+    {0, 2} in either branch order (unListData, list constants, or
+    shape-matched — the compiler emits both orders), and
+    bool/nullary cases (0 fields: any lambda branch escapes to the
+    case consumer). Shape matching assumes well-typed compiler
+    output (a well-typed (1,[2]) or (2,{0,2}) case scrutinises a
+    2-field constructor, so the dispatch applies the fields and the
+    body runs once per dispatch); the ill-typed escaping shapes of
+    the esc probes — bool branches of arity 1, pair/list tails of
+    arity 3, (2,[1,1]) and (2,[1,3]) — never match a template and
+    refuse. *)
+let case_branch_fields scrut m _i _k ks =
+  match case_head scrut with
+  | BoolK | NullaryK -> Some 0
+  | PairK -> if m = 1 then Some 2 else None
+  | ListK ->
+      if m = 2 && List.sort compare ks = [ 0; 2 ] then Some 2 else None
+  | UnknownK -> (
+      match (m, List.sort compare ks) with
+      | 1, [ 2 ] -> Some 2
+      | 2, [ 0; 2 ] -> Some 2
+      | _ -> None)
+
 let bound_mult ~is_z prelude_set core steps =
   let cap = 1_000_000_000_000 in
   let mul a b = if a = 0 || b = 0 then Some 0 else if a > cap / b then None else Some (a * b) in
@@ -753,7 +813,13 @@ let bound_mult ~is_z prelude_set core steps =
      (forcing unknown). [zenv] records each beta-redex-bound name on
      the walked path with whether its bound value is the Z shape or an
      alias of one (see [is_zbound_var]). *)
-  let rec go mult pure sfhead sfok prev node steps walked zenv =
+  (* [rem] counts the remaining dispatch-applied lambdas of the
+     innermost case-branch spine being descended (see [R] below):
+     while positive, a [B] step enters a lambda the dispatch applies
+     once per case evaluation, whatever [pure] says; at zero the
+     normal nesting rule applies. Any non-[B] step leaves the spine
+     and resets it; [R] sets it fresh. *)
+  let rec go mult pure sfhead sfok rem prev node steps walked zenv =
     match steps with
     | [] -> Some (mult, node)
     | s :: rest -> (
@@ -774,7 +840,7 @@ let bound_mult ~is_z prelude_set core steps =
                       (n, v) :: zenv
                   | _ -> zenv
                 in
-                go mult pure sfhead false (Some s) f rest (walked + 1) zenv'
+                go mult pure sfhead false 0 (Some s) f rest (walked + 1) zenv'
             | X -> (
                 match view x with
                 | Lambda _ when is_z f || is_zbound_var zenv f -> (
@@ -787,22 +853,24 @@ let bound_mult ~is_z prelude_set core steps =
                            evaluations, relative to which straight-line
                            values are again once each. Nested Z levels
                            multiply on their own entry. *)
-                        go m true false false (Some s) x rest (walked + 1) zenv)
+                        go m true false false 0 (Some s) x rest (walked + 1) zenv)
                 | Lambda _ -> fail walked s node "escape-lam"
                 | Delay _ ->
-                    if sfhead then go mult pure false true (Some s) x rest (walked + 1) zenv
+                    if sfhead then go mult pure false true 0 (Some s) x rest (walked + 1) zenv
                     else fail walked s node "delay-arg"
-                | _ -> go mult false false false (Some s) x rest (walked + 1) zenv)
+                | _ -> go mult false false false 0 (Some s) x rest (walked + 1) zenv)
             | _ -> fail walked s node "bad-app-step")
         | Lambda (_, b) -> (
             match s with
             | B ->
                 let enter =
-                  match prev with
-                  | None | Some F -> true
-                  | Some _ -> pure
+                  if rem > 0 then true
+                  else
+                    match prev with
+                    | None | Some F -> true
+                    | Some _ -> pure
                 in
-                if enter then go mult pure false false (Some s) b rest (walked + 1) zenv
+                if enter then go mult pure false false (max 0 (rem - 1)) (Some s) b rest (walked + 1) zenv
                 else (
                   (match node with
                   | Lambda (n, _) ->
@@ -813,10 +881,21 @@ let bound_mult ~is_z prelude_set core steps =
             | _ -> fail walked s node "bad-lam-step")
         | Case (sc, bs) -> (
             match s with
-            | S -> go mult pure false false (Some s) sc rest (walked + 1) zenv
+            | S -> go mult pure false false 0 (Some s) sc rest (walked + 1) zenv
             | R i -> (
                 match List.nth_opt bs i with
-                | Some b -> go mult pure false false (Some s) b rest (walked + 1) zenv
+                | Some b -> (
+                    match view b with
+                    | Lambda _ ->
+                        let k = spine_arity b in
+                        let m = List.length bs in
+                        let ks = List.map spine_arity bs in
+                        (match case_branch_fields sc m i k ks with
+                        | Some n when k <= n ->
+                            go mult pure false false k (Some s) b rest (walked + 1) zenv
+                        | Some _ -> fail walked s node "escape-body"
+                        | None -> fail walked s node "case-saturation-unknown")
+                    | _ -> go mult pure false false 0 (Some s) b rest (walked + 1) zenv)
                 | None -> fail walked s node "bad-branch")
             | _ -> fail walked s node "bad-case-step")
         | Force t -> (
@@ -832,21 +911,21 @@ let bound_mult ~is_z prelude_set core steps =
                   in
                   spine t
                 in
-                go mult pure head_ok false (Some s) t rest (walked + 1) zenv
+                go mult pure head_ok false 0 (Some s) t rest (walked + 1) zenv
             | _ -> fail walked s node "bad-force-step")
         | Delay t -> (
             match s with
             | B -> (
                 match prev with
-                | Some Bang -> go mult pure false false (Some s) t rest (walked + 1) zenv
+                | Some Bang -> go mult pure false false 0 (Some s) t rest (walked + 1) zenv
                 | _ ->
-                    if sfok then go mult pure false false (Some s) t rest (walked + 1) zenv
+                    if sfok then go mult pure false false 0 (Some s) t rest (walked + 1) zenv
                     else fail walked s node "in-delay")
             | _ -> fail walked s node "bad-delay-step")
         | TLocated _ -> fail walked s node "loc" (* unreachable: [view] strips *)
         | Var _ | Constant _ | Builtin _ | Error -> fail walked s node "leaf")
   in
-  go 1 true false false None core steps 0 []
+  go 1 true false false 0 None core steps 0 []
 
 (** Decision for one group: share mode and bounded total, or refusal.
     Mode [A0] shares scope-agreed occurrences (identical free-name
