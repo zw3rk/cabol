@@ -201,9 +201,10 @@ let assert_located_typed_failure ~literal ~column_end ~message =
         diagnostic.Diagnostic.code;
       assert_equal ~msg:"route-level diagnostic ownership" Diagnostic.Typing
         diagnostic.origin;
+      (* Lane 50 (A2, DEBT-DEFECTS-3): the message carries the bare problem
+         text; the location travels in [primary]. *)
       assert_equal ~msg:"exact route-level message" ~printer:(fun value -> value)
-        (Printf.sprintf "bad-typed.abas:4:31: [ABAS-E2233] %s" message)
-        diagnostic.message;
+        message diagnostic.message;
       (match diagnostic.primary with
        | Some primary ->
            assert_equal ~msg:"initializer diagnostic filename" filename
@@ -243,10 +244,11 @@ let assert_located_txid_failure ~literal ~column_end ~message =
         diagnostic.Diagnostic.code;
       assert_equal ~msg:"TxId diagnostic ownership" Diagnostic.Typing
         diagnostic.origin;
+      (* Lane 50 (A2, DEBT-DEFECTS-3): the message carries the bare problem
+         text; the location travels in [primary]. *)
       assert_equal ~msg:"exact TxId route-level message"
         ~printer:(fun value -> value)
-        (Printf.sprintf "bad-txid.abas:4:27: [ABAS-E2241] %s" message)
-        diagnostic.message;
+        message diagnostic.message;
       (match diagnostic.primary with
        | Some primary ->
            assert_equal ~msg:"exact TxId initializer span" (4, 27, 4, column_end)
@@ -293,8 +295,10 @@ let test_checked_core_keeps_nominal_txid_and_rejects_raw_bytes _ =
   | [ diagnostic ] ->
       assert_equal "ABAS-E2245" diagnostic.Diagnostic.code;
       assert_equal Diagnostic.Typing diagnostic.origin;
+      (* Lane 50 (A2, DEBT-DEFECTS-3): the message carries the bare problem
+         text; the location travels in [primary]. *)
       assert_equal
-        "raw-txid.abas:5:37: [ABAS-E2245] TRANSACTION_AUTHORITY_SPENT first argument must be TxId"
+        "TRANSACTION_AUTHORITY_SPENT first argument must be TxId"
         diagnostic.message
   | _ ->
       assert_failure
