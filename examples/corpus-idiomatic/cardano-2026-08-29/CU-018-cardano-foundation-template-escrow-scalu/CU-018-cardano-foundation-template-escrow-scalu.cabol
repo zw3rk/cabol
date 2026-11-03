@@ -35,18 +35,20 @@
       *
       * Recorded surface limits (unit limitations, not silenced):
       * DEPOSIT, PAY and REFUND are fully translated (lane 53 r2
-      * rung a): the outref-identified own input, the credential-
-      * level balance and output selections (the source matches
-      * payment credentials, staking ignored — data-equals walks),
-      * lovelace accumulation with COMPUTE, the party signatures,
-      * and the inline-datum preservation (field-wise, exact under
-      * the source's positional decode). Net acceptance relation
-      * (CBL-28, lane 53 r2): exact on all three arms (verified
-      * per leg: valid deposit/payment/refund accept, including a
-      * staked buyer output; unsigned, wrong-balance, two-contract,
-      * missing-party-output, short, datum-changed, unfunded and
-      * underpaid cases reject). The amount fields are declared
-      * for exact wire shape and compared by policy.
+      * rung a, datum lane 53 r3): the outref-identified own
+      * input, the credential-level balance and output selections
+      * (the source matches payment credentials, staking ignored
+      * — data-equals walks), lovelace accumulation with COMPUTE,
+      * the party signatures, and the inline-datum preservation
+      * (whole-Data equality: the expected Constr-0 Config is
+      * rebuilt from the spending datum and compared with
+      * data-equals, EscrowValidator.scala 105). Net acceptance
+      * relation (CBL-28, lane 53 r3): exact on all three arms
+      * (verified per leg: valid deposit/payment/refund accept,
+      * including a staked buyer output; unsigned, wrong-balance,
+      * two-contract, missing-party-output, short, datum-changed,
+      * unfunded and underpaid cases reject). The amount fields
+      * are declared for exact wire shape and compared by policy.
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -87,6 +89,8 @@
           05 WS-OTHER-ADDRESS   USAGE DATA.
           05 WS-OTHER-DATUM     USAGE DATA.
           05 WS-INLINE-D        USAGE DATA.
+          05 WS-EXPECTED        USAGE DATA.
+          05 WS-FIELDS          USAGE DATA.
           05 WS-CRED-BYTES      PIC X(28).
           05 WS-PARTY           PIC X(28).
        LINKAGE SECTION.
@@ -289,7 +293,9 @@
       *    still the initialization amount; the buyer signs;
       *    exactly one contract output and one buyer output; the
       *    contract carries escrow plus initialization; its inline
-      *    datum equals the spending datum.
+      *    datum equals the spending datum whole-Data (lane 53
+      *    r3: rebuilt Constr-0 Config compared with data-equals,
+      *    :105 inlineData === receivedData).
       *
            PERFORM FIND-OWN-INPUT
            PERFORM SUM-CONTRACT-BALANCE
@@ -322,29 +328,17 @@
                   RETURNING WS-OTHER-DATUM
            EVALUATE MATCHING WS-OTHER-DATUM
                WHEN CONSTR 2 (WS-INLINE-D)
-                   CALL "data-constr-field-bytes"
-                       USING WS-INLINE-D 0 RETURNING WS-CRED-BYTES
-                   IF NOT FUNCTION EQUALS-BYTES(
-                          WS-CRED-BYTES, SELLER OF ESCROW-CONFIG)
-                       REJECT BECAUSE "DATUM SELLER CHANGED"
-                   END-IF
-                   CALL "data-constr-field-bytes"
-                       USING WS-INLINE-D 1 RETURNING WS-CRED-BYTES
-                   IF NOT FUNCTION EQUALS-BYTES(
-                          WS-CRED-BYTES, BUYER OF ESCROW-CONFIG)
-                       REJECT BECAUSE "DATUM BUYER CHANGED"
-                   END-IF
-                   CALL "data-constr-field-int"
-                       USING WS-INLINE-D 2 RETURNING WS-LOVE
-                   IF WS-LOVE IS NOT EQUAL TO ESCROW-AMOUNT
-                           OF ESCROW-CONFIG
-                       REJECT BECAUSE "DATUM ESCROW CHANGED"
-                   END-IF
-                   CALL "data-constr-field-int"
-                       USING WS-INLINE-D 3 RETURNING WS-LOVE
-                   IF WS-LOVE IS NOT EQUAL TO INITIALIZATION-AMOUNT
-                           OF ESCROW-CONFIG
-                       REJECT BECAUSE "DATUM INIT CHANGED"
+                   MOVE FUNCTION LIST-DATA(
+                      SELLER OF ESCROW-CONFIG, BUYER OF ESCROW-CONFIG,
+                      ESCROW-AMOUNT OF ESCROW-CONFIG,
+                      INITIALIZATION-AMOUNT OF ESCROW-CONFIG)
+                      TO WS-FIELDS
+                   MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                      TO WS-EXPECTED
+                   CALL "data-equals"
+                       USING WS-INLINE-D WS-EXPECTED RETURNING WS-EQ
+                   IF WS-EQ IS NOT EQUAL TO 1
+                       REJECT BECAUSE "CONTRACT DATUM MUST BE PRESERVED"
                    END-IF
                WHEN OTHER
                    REJECT BECAUSE "CONTRACT DATUM MUST BE INLINE"
