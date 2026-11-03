@@ -101,6 +101,14 @@
 CONTRACT FamilyMultiSigStateMachine
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU (Input,
+' unstableMakeIsData order: ProposePayment = Constr 0, AddSignature
+' = Constr 1, Cancel = Constr 2, Pay = Constr 3). Arm bodies unchanged.
+TYPE ProposePayment AS CONSTR 0 ()
+TYPE AddSignature AS CONSTR 1 ()
+TYPE Cancel AS CONSTR 2 ()
+TYPE Pay AS CONSTR 3 ()
+
 VALIDATOR Machine
     SPENDING CONTEXT Ctx
 

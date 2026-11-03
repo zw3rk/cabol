@@ -40,8 +40,10 @@
 ' Surface posture (ABA-20/ABA-22): the locked surface exposes no
 ' reference-input enumeration, no transaction-output or value
 ' inspection, no address-to-key resolution, no Option operations,
-' and no validity upper-bound view (only the effective lower bound
-' Ctx.ValidityStart). Therefore:
+' and no output/reference-input views (the validity upper-bound
+' fence itself is a sanctioned spelling since, ABA-46, but the
+' Join/Win deadline legs needing it stay unverifiable with their
+' output/reference co-legs). Therefore:
 ' - Join owes its entire leg to the continuing output's updated
 '   inline datum, the doubled pot, and the tx upper bound
 '   (lib/price_bet.ak:53-84); zero legs are expressible and the
@@ -76,11 +78,14 @@
 ' bounds and one tick (1 ms) wider on open lower bounds - where
 ' the effective view (t+1 > deadline) accepts what the source's
 ' raw bound (t > deadline, price_bet.ak:146) rejects; non-finite
-' bounds reject on both (_ -> False vs LD-A3 evaluation reject) -
-' and drops payout routing, so it also accepts owner-signed
-' post-deadline spends the source rejects (weaker arm); overall
-' the artifact is neither weaker nor stronger than the source
-' spend validator.
+' bounds reject on both (_ -> False vs LD-A3 evaluation reject).
+' In short: for a finite open lower bound, which the ledger does
+' not produce, this translation reads t+1 per LD-A3 where the
+' source reads t; for every ledger-built (closed) lower bound the
+' fences agree. Timeout also drops payout routing, so it accepts
+' owner-signed post-deadline spends the source rejects (weaker
+' arm); overall the artifact is neither weaker nor stronger than
+' the source spend validator.
 
 CONTRACT FamilyPriceBet
 TARGET PlutusV3

@@ -29,16 +29,19 @@
 ' (rejected at the SPENDING purpose constraint) and unknown redeemers
 ' (CASE ELSE below).
 '
-' Expressible on the locked surface is each arm's owner signature:
-' key_signed over tx.extra_signatories is the source's signer-membership
-' check (intent.ak:24 makes it a whole policy by itself), and IN
-' Ctx.Signers is the locked spelling of that membership (ABA-15). Both
-' arms therefore accept on the source's own authorization root (posture
-' ladder rung a, ABA-22; CU-030 precedent). Recorded gaps (ABA-20):
-' input enumeration and exactly-one counting, other-input datum access,
-' value flattening with the marker-policy match, mint/burn inspection,
-' and the output sum, which additionally needs the loop this surface
-' does not have (ABA-13) and amount comparison against the intent.
+' Expressible on the locked surface is the Withdraw arm's owner
+' signature: key_signed over tx.extra_signatories is the source's
+' signer-membership check (funds.ak:73-75), and IN Ctx.Signers is the
+' locked spelling of that membership (ABA-15). ExecuteTx keeps only
+' the owner signature of its six source conjuncts (funds.ak:62-70);
+' the other five -- exactly-one intent input (:35-36), inline
+' PaymentIntent decode (:37-38), marker-policy re-check (:41-48),
+' exact recipient payment (:49-67), marker burn (:62-63) -- need
+' input enumeration, other-input datum access, value flattening,
+' mint/burn inspection, the output sum and the loop this surface
+' does not have (ABA-13), and amount comparison against the intent
+' (ABA-20). The signature alone does not entail the transition,
+' so ExecuteTx fails closed (ABA-22 rung b, r4 B1).
 '
 ' The owner parameter relocates to the decoded datum (ABA-24(3)):
 ' VerificationKeyHash travels as FundsDatum.Owner, so parameter
@@ -50,14 +53,17 @@
 ' _datum_opt); requiring a well-formed datum that carries Owner is a
 ' recorded fail-closed tightening (CU-029 pattern).
 '
-' Net acceptance relation: neither weaker nor stronger. Per redeemer:
-' ExecuteTx is weaker (accepts an owner-signed ExecuteTx without the
-' intent proof); Withdraw is stronger (requires the well-formed datum
-' the source ignores, funds.ak:22). Whole-contract the accepted spend
-' set equals the source's own via its unconditional Withdraw leg
-' (funds.ak:73-75) modulo that datum-presence change: owner-signed
-' spends of datum-less UTxOs, which the source accepts, refuse at the
-' typed DIM (recorded fail-closed tightening above and in LIMITATIONS).
+' Net acceptance relation: strictly stronger than the source
+' (accepts strictly fewer transactions). Per redeemer: ExecuteTx
+' rejects everything the source's intent flow accepts (fail-closed,
+' r4 B1); Withdraw accepts exactly the source's owner-only sweep
+' modulo the datum-presence change -- owner-signed spends of
+' datum-less UTxOs, which the source accepts (funds.ak:22
+' _datum_opt ignored), refuse at the typed DIM (recorded
+' fail-closed tightening above and in LIMITATIONS). This unit has
+' rejection coverage only on ExecuteTx (no accept-leg evidence);
+' Withdraw keeps its source-validated owner-sweep accept leg
+' (funds.ak:73-75).
 '
 ' Schema note: USES FundsDatumV1 is a campaign datum-module stand-in
 ' (fixture VestingDatumV1 pattern; no schema products resolve at this
@@ -70,6 +76,12 @@ CONTRACT FamilyFundsVault
 TARGET PlutusV3
 USES FundsDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU (Action =
+' Constr 0 ExecuteTx | Constr 1 Withdraw). ExecuteTx fails closed
+' (r4 B1); Withdraw keeps its source-validated owner sweep.
+TYPE ExecuteTx AS CONSTR 0 ()
+TYPE Withdraw AS CONSTR 1 ()
+
 VALIDATOR Funds
     SPENDING CONTEXT Ctx
     DIM WalletConfig AS FundsDatum = Ctx.Datum
@@ -77,13 +89,15 @@ VALIDATOR Funds
     SELECT CASE REDEEMER
         CASE ExecuteTx
             ' The intent mechanics (exactly one INTENT_MARKER input
-            ' from the parameterised wallet, the inline PaymentIntent
-            ' decode, the exact lovelace payment, and the marker burn)
-            ' are recorded gaps above; the arm accepts on the source's
-            ' own authorization root, the owner signature
-            ' (funds.ak:67-70).
-            REQUIRE WalletConfig.Owner IN Ctx.Signers
-            ACCEPT
+            ' from the parameterised wallet, funds.ak:35-36; the
+            ' inline PaymentIntent decode, funds.ak:37-38; the marker
+            ' re-check, funds.ak:41-48; the exact lovelace payment,
+            ' funds.ak:49-67; and the marker burn, funds.ak:62-63)
+            ' are all inexpressible on the locked surface, so the arm
+            ' fails closed (ABA-22 rung b): accepting on the owner
+            ' signature alone would authorize unverified intent
+            ' transitions the source rejects (r4 B1).
+            REJECT "intent mechanics cannot be verified"
         CASE Withdraw
             ' Owner-only sweep; fully expressible (funds.ak:73-75).
             REQUIRE WalletConfig.Owner IN Ctx.Signers

@@ -75,6 +75,11 @@ CONTRACT FamilyPlinthFaucet
 TARGET PlutusV3
 USES FaucetDatumV1
 
+' Redeemer tag mined from the CABOL translation of this CU
+' (FaucetRedeemer = Constr 0); the payload fields stay unread —
+' see the arm note. Arm bodies unchanged.
+TYPE FaucetRedeemer AS CONSTR 0 ()
+
 VALIDATOR Faucet
     SPENDING CONTEXT Ctx
     ' Requiring and decoding the faucet datum mirrors the

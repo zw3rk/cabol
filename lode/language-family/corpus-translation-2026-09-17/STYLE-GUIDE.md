@@ -5,6 +5,40 @@ v1.1 additions (marked per section) carry the pilot outcomes: pinned per-helper 
 mappings, the four sanctioned PasCard shells, the posture ladder, the row-subject rule,
 and the lane/reviewer-token conventions.
 
+## Family-wide decision: decoding strictness of datums and redeemers (user, 2026-11-03)
+
+Applies to every language section (AdaBasic, CABOL, CardaLog, Karda, PasCard).
+
+A translation validates the data it reads. It does not have to reproduce the
+source's complete typed decoding of the datum or the redeemer (for example an
+Aiken `expect` cast or a typed enum).
+
+**Accepted (design decision, must be disclosed).** A translation may accept an
+encoding that the source rejects when the difference lies only in data the
+translation does not read:
+
+- extra trailing fields in a datum or redeemer record;
+- fields attached to a redeemer constructor that the source declares without
+  fields;
+- typed fields that no check of the translation reads (for example an asset
+  name that a settlement arm never uses).
+
+This is not a theft path: the spender chooses the redeemer and could send the
+well-formed version with the same effect, and the owner of a locked output
+wrote its datum. Each unit's `LIMITATIONS.md` states it in its net-relation
+sentence: "accepts malformed encodings of data this translation does not read".
+
+**Not accepted (defect, fix).** Any malformed encoding that makes the
+translation read a different value from the one the source would read for a
+field that feeds a signature, amount, recipient or address, token, deadline or
+state-selection check. Typical causes: a constructor or arity variant that
+shifts a positional read, a wrong-kind field read as another kind, or a sum
+type read as one of its arms without checking the tag. Fix it by checking the
+shape of the data the check reads (CBL-28 rung a), or fail closed (rung b).
+
+Reviewers apply this rule: they do not report the accepted class as a defect,
+and they do report every instance of the defect class with a concrete context.
+
 ## adabasic
 
 # AdaBasic (`.abas`) — idiomatic translation style guide

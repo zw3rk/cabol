@@ -600,12 +600,17 @@ examples-pascard: pascard ## Compile every examples/pascard/*.pascard via pascar
 	done
 	@echo OK
 
-check-pascard: pascard ## pascard check all test/pascard/fixtures/*.pascard
-	@echo "Checking test/pascard/fixtures/..."
-	@for f in test/pascard/fixtures/*.pascard; do \
+check-pascard: pascard ## pascard check all current-surface fixtures, examples and family ports
+	@echo "Checking current-surface PasCard (fixtures, examples, family ports)..."
+	@for f in test/pascard/fixtures/vesting_narrowing.pascard test/pascard/fixtures/vesting_script_record.pascard examples/pascard/*.pascard examples/family/contracts/*/pascard/*.pascard test/family/locked_fc01/*.pascard; do \
 		dune exec -- pascard check "$$f" || exit 1; \
 	done
 	@echo OK
+# NOTE (lane 49, P3): the retired v1 fixtures under test/pascard/fixtures/
+# (accept, c01_*, require_*, ...) are deliberately NOT listed here: they
+# refuse with PASC-CLI-LEGACY-RETIRE by design, pinned as expected refusals
+# in test/pascard/test_rt_p1_legacy_retire.ml and
+# test/pascard/test_l31_legacy_fence.ml (run under make test-pascard).
 
 test-pascard-examples: examples-pascard ## Gate: examples/pascard compile (depends on examples-pascard)
 

@@ -45,12 +45,13 @@
 ' the script hash, so the stand-in datum does not carry it (recorded).
 '
 ' The Claim leg fails closed (ABA-22 rung b). Verifying it needs
-' redeemer payload binding (preimage, signature), sha2_256 and
-' keccak_256 digests, byte equality, secp256k1 ECDSA verification, the
-' signed-message framing algebra (bytearray concat/length/
-' from_int_big_endian and int-to-decimal ASCII), and the boolean or
-' over the two verifications; every one of these is unsanctioned on the
-' locked surface (ABA-20; the crypto predicate is pre-lock only, FC06
+' the preimage and signature operands with their binds (sanctioned
+' since, ABA-12 amendment), sha2_256 and keccak_256 digests, byte
+' equality, secp256k1 ECDSA verification, the signed-message framing
+' algebra (bytearray concat/length/from_int_big_endian and
+' int-to-decimal ASCII), and the boolean or over the two
+' verifications; everything past the binds is unsanctioned on the
+' locked surface (the crypto predicate is pre-lock only, FC06
 ' port.abas:17), and accepting would authorize an unproven takeover of
 ' the locked ada.
 '
@@ -66,7 +67,10 @@
 ' every closed or non-finite lower bound; on an open (exclusive) lower
 ' bound the LD-A3 open-bound normalization (t -> t+1ms) makes the
 ' artifact accept the single extra tick begin == deadline (recorded in
-' LIMITATIONS). Claim always rejects. With the datum tightening added
+' LIMITATIONS). In short: for a finite open lower bound, which the
+' ledger does not produce, this translation reads t+1 per LD-A3 where
+' the source reads t; for every ledger-built (closed) lower bound the
+' fences agree. Claim always rejects. With the datum tightening added
 ' and Claim withdrawn, the artifact accepts strictly fewer spends than
 ' the source on the closed-bound class ledgers emit. The source's total
 ' when over SwapRedeemer needs no CASE ELSE; it is kept for explicit
@@ -78,6 +82,8 @@
 
 CONTRACT FamilyFluidSwaps
 TARGET PlutusV3
+TYPE Claim AS CONSTR 0 ()
+TYPE Cancel AS CONSTR 1 ()
 USES FluidSwapDatumV1
 
 VALIDATOR Swap
@@ -90,11 +96,11 @@ VALIDATOR Swap
             ' sha2_256 matches HashedPassword (swap.ak:29) and whose
             ' secp256k1 signature verifies over the BTC- or ETH-framed
             ' signed-message digest (swap.ak:27-41, 65-101) against
-            ' ExternalUserChainPubkey. Redeemer payload binding, the
-            ' digest and framing algebra, byte equality, ECDSA
-            ' verification and the boolean or are all unsanctioned on
-            ' the locked surface (ABA-20), so the claim cannot be
-            ' verified; it fails closed rather than authorize an
+            ' ExternalUserChainPubkey. The operand binds are sanctioned
+            ' (ABA-12 amendment); the digest and framing algebra, byte
+            ' equality, ECDSA verification and the boolean or are all
+            ' unsanctioned on the locked surface, so the claim cannot
+            ' be verified; it fails closed rather than authorize an
             ' unproven takeover of the locked ada (ABA-22).
             REJECT "claim cannot be verified"
         CASE Cancel
