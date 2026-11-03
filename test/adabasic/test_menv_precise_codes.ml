@@ -113,15 +113,15 @@ let test_generic_envelope_code_is_gone _ =
 (** R: reg_MENV_a15_precise_code_on_every_route — the archived
     verification-log refusal shape (A15): a located mandatory-IF refusal
     whose outer code is the precise ABAS-E2101, never the old generic
-    ABAS-CHECK envelope. *)
+    ABAS-CHECK envelope.
+    Lane 50 (A2, DEBT-DEFECTS-3): the location/code prefix renders once —
+    the old doubled [file:line:col [CODE]] tail is gone. *)
 let reg_MENV_a15_precise_code_on_every_route _ =
   with_source "adabasic-menv" a15_source (fun path ->
       let _, _, stderr = run_cli [ "compile"; path ] in
       assert_equal ~msg:"reg MENV (A15): exact refusal line"
-        (Printf.sprintf
-           "%s:%d:1: error: [ABAS-E2101] %s:%d:1: [ABAS-E2101] IF requires \
-            END IF\n"
-           path expected_line path expected_line)
+        (Printf.sprintf "%s:%d:1: error: [ABAS-E2101] IF requires END IF\n"
+           path expected_line)
         stderr)
 
 let suite =

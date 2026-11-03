@@ -173,12 +173,13 @@ let assert_check_diagnostic ~label ~filename ~inner_code ~inner_message ~column
   match out.diagnostics with
   | [ diagnostic ] ->
       (* MENV: the outer code is the precise ABAS-E* code itself — the
-         generic ABAS-CHECK envelope is retired. *)
+         generic ABAS-CHECK envelope is retired.
+         Lane 50 (A2, DEBT-DEFECTS-3): the message carries the bare problem
+         text; location and code travel in [primary] and [code], so each
+         renders once. *)
       assert_equal ~msg:(label ^ ": outer code") inner_code diagnostic.code;
       assert_equal ~msg:(label ^ ": origin") origin diagnostic.origin;
-      assert_equal ~msg:(label ^ ": exact message")
-        (Printf.sprintf "%s:4:%d: [%s] %s" filename column inner_code
-           inner_message)
+      assert_equal ~msg:(label ^ ": exact message") inner_message
         diagnostic.message;
       (match diagnostic.primary with
        | None -> assert_failure (label ^ ": missing primary span")
@@ -261,8 +262,8 @@ let assert_cli_diagnostic ~label ~source ~column ~column_end ~inner_code
       assert_equal ~msg:(label ^ ": CLI exit") 1 code;
       assert_equal ~msg:(label ^ ": CLI stdout") "" stdout;
       assert_equal ~msg:(label ^ ": exact CLI stderr")
-        (Printf.sprintf "%s:4:%d: error: [%s] %s:4:%d: [%s] %s\n"
-           path column inner_code path column inner_code inner_message)
+        (Printf.sprintf "%s:4:%d: error: [%s] %s\n" path column inner_code
+           inner_message)
         stderr;
       let machine_code, machine_stdout, machine_stderr =
         run_cli [ "compile"; path; "--family-diagnostic" ]

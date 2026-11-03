@@ -470,6 +470,23 @@ let test_gate_keeps_unlowered_shapes _ =
   expect_located_check_error ~label:"no context line" ~code:"ABAS-E2279" ~line:5
     ~column:3 no_context
 
+(* Lane 50 (A2, W2): a scalar DIM whose initializer has the wrong scalar
+   type is a type error (ABAS-E2206, the legacy ABAS-COERCE no-coercion law),
+   not the ABAS-E2279 datum-shape gate. Matching scalars, module types, and
+   datum reads keep the gate (pinned in the gate test above). *)
+let test_scalar_dim_mismatch_is_coercion_error _ =
+  let error =
+    check_error ~label:"E2206 scalar mismatch"
+      (module_source ~dim_line:"  DIM Flag AS Bool = 5" ())
+  in
+  assert_equal ~msg:"E2206: code" ~printer:(fun s -> s) "ABAS-E2206" error.code;
+  assert_equal ~msg:"E2206: line" 7 error.span.start.line;
+  assert_equal ~msg:"E2206: column" 3 error.span.start.column;
+  assert_equal ~msg:"E2206: exact message"
+    "DIM Flag declares Boolean but the initializer has type Integer — no \
+     implicit coercion"
+    error.message
+
 (* ------------------------------------------------------------------ *)
 (* Merge law for two validators DIMming one datum spelling (fix round)  *)
 
@@ -578,6 +595,8 @@ let suite =
          "located shape refusals" >:: test_located_shape_refusals;
          "the gate keeps every unlowered shape" >::
          test_gate_keeps_unlowered_shapes;
+         "scalar DIM mismatch is a coercion error, not E2279" >::
+         test_scalar_dim_mismatch_is_coercion_error;
          "merge: same-shape same-spelling second DIM accepted" >::
          test_merge_same_shape_second_dim_accepted;
          "merge: case-colliding spelling refuses E2213" >::

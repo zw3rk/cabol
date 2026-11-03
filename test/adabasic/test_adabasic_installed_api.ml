@@ -28,6 +28,36 @@ let read path = In_channel.with_open_bin path In_channel.input_all
 
 type command_result = { status : int; stdout : string; stderr : string }
 
+(* DEBT-ADABASIC-INSTALLED-API-COLOR (lane 50, A3): the OCaml compiler
+   colourises diagnostics when it decides output is colourful, and the exact
+   diagnostic pins below then fail on the embedded ANSI escapes. Colour
+   carries no diagnostic content, so the capture normalises it away here —
+   never in the compiler under test. Belt and braces: the colour mode is
+   also forced off for every child (see [installed_command]). *)
+let strip_ansi text =
+  let length = String.length text in
+  let buffer = Buffer.create length in
+  let rec loop index =
+    if index >= length then Buffer.contents buffer
+    else if
+      text.[index] = '\027' && index + 1 < length && text.[index + 1] = '['
+    then
+      let finish = ref (index + 2) in
+      while
+        !finish < length
+        && not
+             (let c = text.[!finish] in
+              c >= '@' && c <= '~')
+      do
+        incr finish
+      done;
+      loop (if !finish < length then !finish + 1 else !finish)
+    else (
+      Buffer.add_char buffer text.[index];
+      loop (index + 1))
+  in
+  loop 0
+
 let run_capture command =
   let stdout_path = Filename.temp_file "adabasic_installed_api" ".stdout" in
   let stderr_path = Filename.temp_file "adabasic_installed_api" ".stderr" in
@@ -42,7 +72,9 @@ let run_capture command =
           (Printf.sprintf "%s >%s 2>%s" command
              (Filename.quote stdout_path) (Filename.quote stderr_path))
       in
-      { status; stdout = read stdout_path; stderr = read stderr_path })
+      { status;
+        stdout = strip_ansi (read stdout_path);
+        stderr = strip_ansi (read stderr_path) })
 
 let findlib_path () =
   let result = run_capture "ocamlfind printconf path" in
@@ -68,6 +100,9 @@ let with_source prefix contents f =
     (fun () -> f source)
 
 let installed_command compiler arguments =
+  (* Test-environment half of the COLOR fix: never let children colourise.
+     [strip_ansi] above is the backstop; this keeps the raw bytes clean. *)
+  Unix.putenv "OCAML_COLOR" "never";
   assert_tool "ocamlfind";
   assert_tool compiler;
   assert_bool
