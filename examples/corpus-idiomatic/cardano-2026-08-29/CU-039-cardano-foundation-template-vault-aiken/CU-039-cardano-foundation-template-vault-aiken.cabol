@@ -54,28 +54,24 @@
       * matching CU-005/CU-021/CU-041.
       *
       * Recorded surface limits (unit limitations, not silenced):
-      * the WITHDRAW and CANCEL conservation leg (total lovelace
-      * returning to the script address equals the spent output's
-      * lovelace, vault.ak 47-51/66 and 88-92/94) and WITHDRAW's
-      * per-continuing-output reschedule discipline (each
-      * datum-bearing output at the script address must carry an
-      * inline WithdrawDatum whose lock_time is already in the past,
-      * vault.ak 53-64) have no attested construct on the locked
-      * surface (no output scanning, no address-typed fields, no
-      * value arithmetic — CBL-25); those checks are not restated.
-      * Lane 53 takes the fail-closed rung (CBL-28 rung b) for
-      * WITHDRAW and CANCEL: accepting on the owner signature
-      * (key_signed, vault.ak 67/95) alone would authorize
-      * fund-draining schedules and cancels, so both arms reject.
-      * Net acceptance relation (CBL-28, lane 53): WITHDRAW and
-      * CANCEL are strictly stronger than the source (every
-      * owner-signed schedule/abort rejects) and narrower
-      * (datum-less WITHDRAW/CANCEL unavailable); FINALIZE matches
-      * the source (time fence plus owner signature, no output
-      * checks there). Non-spending purposes reject at the tagged
-      * LINKAGE boundary (SPENDING-INFO TAG 1), the locked
-      * surface's spelling of the source else(_) fail arm
-      * (vault.ak 101-103).
+      * WITHDRAW and CANCEL are fully translated (lane 53 r2):
+      * the outref-identified spent UTxO, the conservation leg
+      * (total lovelace returning to the full spent address equals
+      * the spent output's lovelace, vault.ak 47-51/66 and
+      * 88-92/94), WITHDRAW's per-continuing-output reschedule
+      * discipline (each datum-bearing output at the spent address
+      * carries an inline WithdrawDatum whose lock_time is already
+      * in the past, vault.ak 53-64), and the owner signature
+      * (key_signed, vault.ak 67/95).
+      * Net acceptance relation (CBL-28, lane 53 r2): WITHDRAW and
+      * CANCEL match the source on datum-carrying invocations but
+      * stay narrower (datum-less WITHDRAW/CANCEL unavailable —
+      * the relocated owner must come from somewhere, banner
+      * above); FINALIZE matches the source (time fence plus
+      * owner signature, no output checks there). Non-spending
+      * purposes reject at the tagged LINKAGE boundary
+      * (SPENDING-INFO TAG 1), the locked surface's spelling of
+      * the source else(_) fail arm (vault.ak 101-103).
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -86,14 +82,42 @@
        WORKING-STORAGE SECTION.
        01 WS-VAULT-CLOCK.
           05 WS-READY-AT        PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    ADA operands for the value probes: empty bytestrings
+      *    select lovelace (CU-008/CU-056 idiom).
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+      *    Conservation / reschedule walks (lane 53 r2).
+       01 WS-VAULT-WALK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-FOUND           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-IDX         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-IN-REF          USAGE DATA.
+          05 WS-IN-TXID         PIC X(32) USAGE BYTE-STRING.
+          05 WS-IN-TXIDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-OUT         USAGE DATA.
+          05 WS-OWN-ADDRESS     USAGE DATA.
+          05 WS-OTHER-ADDRESS   USAGE DATA.
+          05 WS-OTHER-DATUM     USAGE DATA.
+          05 WS-INLINE-D        USAGE DATA.
+          05 WS-DTAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LOCK            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SPENT-LOVE      PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BACK-LOVE       PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
        01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
           02 TX-INFO           USAGE DATA TAG 0.
-             03 FILLER         USAGE DATA. *> inputs
+      *    Inputs/outputs are walked for the outref-identified
+      *    spent UTxO, the conservation sum, and the reschedule
+      *    discipline (WITHDRAW/CANCEL).
+             03 VAULT-INPUTS     USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> reference inputs
-             03 FILLER         USAGE DATA. *> outputs (scan; gap)
+             03 VAULT-OUTPUTS    USAGE DATA OCCURS DYNAMIC.
              03 FILLER         USAGE DATA. *> fee
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
@@ -132,15 +156,14 @@
            IF VAULT-DATUM IS NOT OMITTED
                EVALUATE MATCHING REDEEMER
                    WHEN CONSTR 0 ()
-      *    WITHDRAW (lane 53 fail-closed, CBL-28 rung b). The
-      *    source also requires the conservation leg and the
-      *    per-continuing-output lock_time-in-past discipline
-      *    (vault.ak 47-64, 66) — inexpressible with no output
-      *    scanning, address-typed fields, or value arithmetic
-      *    (CBL-25). Accepting on the owner signature alone would
-      *    authorize fund-draining reschedules, so the arm rejects.
-                       REJECT BECAUSE
-                           "WITHDRAW CHECKS CANNOT BE VERIFIED"
+      *    WITHDRAW (schedule; lane 53 r2 rung a): conservation,
+      *    the reschedule discipline, and the owner signature
+      *    (vault.ak 46-67).
+                       PERFORM FIND-SPENT-UTXO
+                       PERFORM CHECK-CONSERVATION
+                       PERFORM CHECK-RESCHEDULE
+                       VALIDATE SIGNATURE OF OWNER-PKH OF VAULT-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
                    WHEN CONSTR 1 ()
       *    FINALIZE (collect). The validity range must start
       *    strictly after waitTime + lock_time (vodka valid_after,
@@ -155,14 +178,12 @@
                        VALIDATE SIGNATURE OF OWNER-PKH OF VAULT-DATUM
                            USING TX-INFO OF SCRIPT-CONTEXT
                    WHEN CONSTR 2 ()
-      *    CANCEL (lane 53 fail-closed, CBL-28 rung b). The source
-      *    also requires the conservation leg (funds stay in the
-      *    vault, vault.ak 88-94) — inexpressible with no output
-      *    scanning or value arithmetic (CBL-25). Accepting on the
-      *    owner signature alone would authorize fund-draining
-      *    cancels, so the arm rejects.
-                       REJECT BECAUSE
-                           "CANCEL CHECKS CANNOT BE VERIFIED"
+      *    CANCEL (abort; lane 53 r2 rung a): conservation and
+      *    the owner signature (vault.ak 86-95).
+                       PERFORM FIND-SPENT-UTXO
+                       PERFORM CHECK-CONSERVATION
+                       VALIDATE SIGNATURE OF OWNER-PKH OF VAULT-DATUM
+                           USING TX-INFO OF SCRIPT-CONTEXT
                    WHEN OTHER
                        REJECT BECAUSE "VAULT REDEEMER NOT RECOGNISED"
                END-EVALUATE
@@ -170,4 +191,99 @@
            ELSE
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
            END-IF.
+      *
+       FIND-SPENT-UTXO.
+      *
+      *    The spent UTxO (find_input, vault.ak 47/88): the tx
+      *    input whose outref equals the spending ref. Its
+      *    resolved full address anchors the conservation sum
+      *    and the reschedule walk.
+      *
+           MOVE 0 TO WS-FOUND
+           COMPUTE WS-LEN = LENGTH OF VAULT-INPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING VAULT-INPUTS(WS-IDX) 0 RETURNING WS-IN-REF
+               CALL "data-constr-field-bytes"
+                   USING WS-IN-REF 0 RETURNING WS-IN-TXID
+               CALL "data-constr-field-int"
+                   USING WS-IN-REF 1 RETURNING WS-IN-TXIDX
+               IF WS-IN-TXIDX IS EQUAL TO TX-INDEX OF SPENDING-REF
+                   IF FUNCTION EQUALS-BYTES(
+                          WS-IN-TXID, TX-ID OF SPENDING-REF)
+                       MOVE WS-IDX TO WS-OWN-IDX
+                       CALL "data-constr-field-data"
+                           USING VAULT-INPUTS(WS-IDX) 1
+                              RETURNING WS-OWN-OUT
+                       MOVE 1 TO WS-FOUND
+                   END-IF
+               END-IF
+           END-PERFORM
+           IF WS-FOUND IS NOT EQUAL TO 1
+               REJECT BECAUSE "VAULT INPUT MISSING"
+           END-IF
+           CALL "data-constr-field-data"
+               USING WS-OWN-OUT 0 RETURNING WS-OWN-ADDRESS.
+      *
+       CHECK-CONSERVATION.
+      *
+      *    Conservation (vault.ak 47-51, 88-92): the total
+      *    lovelace returning to the full spent address equals
+      *    the spent output's own lovelace.
+      *
+           COMPUTE WS-NTH = WS-OWN-IDX - 1
+           CALL "value-of-nth-input-asset"
+               USING WS-NTH WS-ADA-POL WS-ADA-NAME
+                  RETURNING WS-SPENT-LOVE
+           CALL "sum-output-value-at-address"
+               USING WS-OWN-ADDRESS WS-ADA-POL WS-ADA-NAME
+                  RETURNING WS-BACK-LOVE
+           IF WS-BACK-LOVE IS NOT EQUAL TO WS-SPENT-LOVE
+               REJECT BECAUSE "VAULT FUNDS MUST BE CONSERVED"
+           END-IF.
+      *
+       CHECK-RESCHEDULE.
+      *
+      *    Reschedule discipline (vault.ak 53-64): every
+      *    datum-bearing output at the spent address carries an
+      *    inline WithdrawDatum whose lock_time is already in the
+      *    past (vodka valid_after, STRICT, CBL-27). Datum-less
+      *    outputs only count toward conservation.
+      *
+           COMPUTE WS-LEN = LENGTH OF VAULT-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING VAULT-OUTPUTS(WS-IDX) 0
+                      RETURNING WS-OTHER-ADDRESS
+               CALL "data-equals"
+                   USING WS-OTHER-ADDRESS WS-OWN-ADDRESS
+                      RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   CALL "data-constr-field-data"
+                       USING VAULT-OUTPUTS(WS-IDX) 2
+                          RETURNING WS-OTHER-DATUM
+                   CALL "data-constr-tag"
+                       USING WS-OTHER-DATUM RETURNING WS-DTAG
+                   IF WS-DTAG IS NOT EQUAL TO 0
+                       EVALUATE MATCHING WS-OTHER-DATUM
+                           WHEN CONSTR 2 (WS-INLINE-D)
+                               EVALUATE MATCHING WS-INLINE-D
+                                   WHEN CONSTR 0 (WS-LOCK)
+                                       VALIDATE TIME-RANGE OF TX-INFO
+                                           OF SCRIPT-CONTEXT
+                                           IS AFTER WS-LOCK
+                                   WHEN OTHER
+                                       REJECT BECAUSE
+                                          "RESCHEDULE DATUM NOT WITHDRAW"
+                               END-EVALUATE
+                           WHEN OTHER
+                               REJECT BECAUSE
+                                  "RESCHEDULE DATUM NOT INLINE"
+                       END-EVALUATE
+                   END-IF
+               END-IF
+           END-PERFORM.
+      *
        END CONTRACT CU-039-VAULT.
