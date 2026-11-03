@@ -367,6 +367,81 @@ end.|}
          && contains ~sub:"32-byte" d.Diag.message)
        out.Compile.diagnostics)
 
+(* R2 lane (review B2, 2026-11-03) — Sha256 digest of an undeclared
+   hex-alphabet name refuses E005 (quote it or declare a constant),
+   like the asset slots; non-hex names keep the W001 teaching warning
+   (cell "digest warns" above). The odd-length case refuses here,
+   naming the identifier, instead of the generic downstream E022.
+   Resolution runs before optimization: every cell holds at default
+   and at -O 1. *)
+
+let digest_shell digest_src =
+  Printf.sprintf
+    {|program DigestProbe;
+params Context
+begin
+  require Context.Redeemer.Sha256(%s);
+  accept
+end.|} digest_src
+
+let assert_digest_hex_refuses ~label ~name src line =
+  refuses_at_both_levels ~label ~code:"PASC-P5-E005" ~line src;
+  let out = compile src in
+  assert_bool (label ^ ": names the identifier")
+    (List.exists
+       (fun (d : Diag.t) ->
+         contains ~sub:("\"" ^ name ^ "\"") d.Diag.message)
+       out.Compile.diagnostics);
+  assert_bool (label ^ ": says to quote it or declare a constant")
+    (List.exists
+       (fun (d : Diag.t) ->
+         contains ~sub:"quoted" d.Diag.message
+         && contains ~sub:"declared constant" d.Diag.message)
+       out.Compile.diagnostics)
+
+let test_digest_hex8_refuses _ =
+  assert_digest_hex_refuses ~label:"digest(deadbeef)" ~name:"deadbeef"
+    (digest_shell "deadbeef") 4
+
+let test_digest_hex4_refuses _ =
+  assert_digest_hex_refuses ~label:"digest(cafe)" ~name:"cafe"
+    (digest_shell "cafe") 4
+
+let test_digest_odd_hex_refuses _ =
+  let src = digest_shell "abc" in
+  assert_digest_hex_refuses ~label:"digest(abc)" ~name:"abc" src 4;
+  let out = compile src in
+  assert_bool "digest(abc): no generic E022"
+    (not
+       (List.exists
+          (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-P5-E022")
+          out.Compile.diagnostics))
+
+let test_digest_hex64_refuses _ =
+  let hex64 =
+    "a123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  in
+  assert_digest_hex_refuses ~label:"digest(hex64)" ~name:hex64
+    (digest_shell hex64) 4
+
+let test_digest_case_hex_refuses _ =
+  let hex64 =
+    "a123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  in
+  let src =
+    Printf.sprintf
+      {|program CaseDigestProbe;
+params Context
+type Action = (Guess, Cancel);
+begin
+  case Context.Redeemer of
+    Guess: begin require Context.Redeemer.Sha256(%s); accept end;
+    Cancel: begin require Context.Tx.SignedBy("070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"); accept end
+  end
+end.|} hex64
+  in
+  assert_digest_hex_refuses ~label:"digest(case hex64)" ~name:hex64 src 6
+
 let test_txid_quoted_compiles _ =
   let hex64 =
     "a123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -427,4 +502,14 @@ let () =
            >:: test_txid_declared_const_refuses;
            "TxId(quoted hex64) compiles warning-free"
            >:: test_txid_quoted_compiles;
+           "digest hex8 refuses E005"
+           >:: test_digest_hex8_refuses;
+           "digest hex4 refuses E005"
+           >:: test_digest_hex4_refuses;
+           "digest odd hex refuses E005 naming it"
+           >:: test_digest_odd_hex_refuses;
+           "digest hex64 refuses E005"
+           >:: test_digest_hex64_refuses;
+           "digest hex64 in case arm refuses E005"
+           >:: test_digest_case_hex_refuses;
          ])

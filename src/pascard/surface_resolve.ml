@@ -1596,19 +1596,43 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
     let use_span = S.span_of_expr expr in
     match expr with
     | S.Payment_key_hash_literal { value; span } -> (
-        (* P1: bare names reach the digest slot as unvalidated literals (the
-           bridge has no quoted/unquoted distinction here). A declared
-           constant resolves to its bytes; an undeclared non-hex name warns
-           (teaching atom, fail-closed downstream); hex keeps the current
-           decode-or-refuse lowering (the digest may be intended hex). *)
+        (* R2 lane (review B2, 2026-11-03): an undeclared hex-alphabet
+           name must not become digest bytes — refuse E005 (quote it or
+           declare a constant), like the asset slots. Non-hex names keep
+           the P1 W001 teaching warning. The odd-length case refuses
+           here, naming the identifier, instead of the generic
+           downstream E022. *)
         match find_pkh_constant value with
         | Some constant -> P.Bytes_lit (constant.P.value, span)
         | None ->
-            if is_hex_alphabet value then P.Bytes_lit (value, span)
+            if is_hex_alphabet value then (
+              add "PASC-P5-E005" span
+                (Printf.sprintf
+                   "undeclared hexadecimal Sha256 digest identifier %S must \
+                    be a quoted hex literal or a declared constant \
+                    (unquoted hex must not become digest bytes)" value);
+              P.Bytes_lit (value, span))
             else (
               warn teaching_atom_warning_code span
                 (teaching_atom_warning_message ~label:"Sha256 digest" value);
               P.Bytes_lit (value, span)))
+    | S.Identifier ident -> (
+        match find_pkh_constant ident.S.spelling with
+        | Some constant -> P.Bytes_lit (constant.P.value, ident.S.span)
+        | None ->
+            if is_hex_alphabet ident.S.spelling then (
+              add "PASC-P5-E005" ident.S.span
+                (Printf.sprintf
+                   "undeclared hexadecimal Sha256 digest identifier %S must \
+                    be a quoted hex literal or a declared constant \
+                    (unquoted hex must not become digest bytes)"
+                   ident.S.spelling);
+              P.Bytes_lit (ident.S.spelling, ident.S.span))
+            else (
+              warn teaching_atom_warning_code ident.S.span
+                (teaching_atom_warning_message ~label:"Sha256 digest"
+                   ident.S.spelling);
+              P.Bytes_lit (ident.S.spelling, ident.S.span)))
     | S.String_literal { value; span } -> P.Bytes_lit (value, span)
     | S.Datum_field_ref { field; _ } ->
         ignore (find_record_field field);
