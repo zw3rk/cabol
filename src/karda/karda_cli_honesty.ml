@@ -257,6 +257,65 @@ let classifies_as_flagship (flag : string) (src : string) : bool =
               | _ -> false)
           | None -> false))
 
+(** R3 (controller decision): does [src] take the FC01 live route that
+    consumes a [--beneficiary/--minimum/--deadline] specialization? This is
+    exactly the consume condition of the [Auto] hint in
+    [Surface.compile_auto] (coarse FC01 shape, scalar-schema check, and
+    [normalize_checked Fc01] recognition): the family ports take the
+    datum-bound route, which never reads the specialization. *)
+let consumes_fc01_specialization (src : string) : bool =
+  match Syntax.parse src with
+  | Error _ -> false
+  | Ok program -> (
+      match Semantic_specialization.classify_coarse program with
+      | Some Semantic_specialization.Fc01 -> (
+          match
+            Typed.fc01_scalar_schema ~guard_id:Surface.public_fc01_guard_id
+              ~source:"tx.outputs length" ()
+          with
+          | Error _ -> false
+          | Ok schema -> (
+              match Typed.check_program ~schema program with
+              | Error _ -> false
+              | Ok checked -> (
+                  match
+                    Semantic_specialization.normalize_checked
+                      Semantic_specialization.Fc01 checked
+                  with
+                  | Some _ -> true
+                  | None -> false)))
+      | Some _ | None -> false)
+
+(** R3 (controller decision): does [src] take the FC05 vault route that
+    consumes a [--flagship fc05 --beneficiary/--custodian/--minimum/--deadline]
+    specialization? Mirror of {!consumes_fc01_specialization} for the [Auto]
+    FC05 hint. *)
+let consumes_fc05_specialization (src : string) : bool =
+  match Syntax.parse src with
+  | Error _ -> false
+  | Ok program -> (
+      match Semantic_specialization.classify_coarse program with
+      | Some Semantic_specialization.Fc05 -> (
+          match
+            Typed.fc05_schema
+              ~output_guard_id:Surface.public_fc05_output_guard_id
+              ~signer_guard_id:Surface.public_fc05_signer_guard_id
+              ~output_source:"tx.outputs length"
+              ~signer_source:"tx.signatories length" ()
+          with
+          | Error _ -> false
+          | Ok schema -> (
+              match Typed.check_program ~schema program with
+              | Error _ -> false
+              | Ok checked -> (
+                  match
+                    Semantic_specialization.normalize_checked
+                      Semantic_specialization.Fc05 checked
+                  with
+                  | Some _ -> true
+                  | None -> false)))
+      | Some _ | None -> false)
+
 (* M1 (EP-KARDA): locked sources classify here, from what the real parser
    and checker made of them (the combinator, its library-declared purpose
    and the declared Module.Type) — never from the source text. R1 ignores

@@ -104,6 +104,33 @@ let fc05_source =
    authorized: claim_selected | cancel_selected\n\
    require[\"vault action unauthorized\"] authorized"
 
+(** R3 (controller decision): the FC01 family port takes the datum-bound route,
+    which never reads a probe-only specialization. *)
+let fc01_port_source =
+  "signed: datum`beneficiary in tx`signatories\n\
+   unlocked: tx`validity`from >= datum`deadline\n\
+   ok: signed & unlocked\n\
+   require[\"vesting claim failed\"] ok"
+
+let general_source =
+  "purpose: spending\nrequire[\"t\"] tx`validity`from >= 1000"
+
+let test_probe_only_specialization_predicates _ =
+  assert_bool "live FC01 consumes fc01 specialization"
+    (Karda_cli_honesty.consumes_fc01_specialization fc01_source);
+  assert_bool "live FC01 does not consume fc05 specialization"
+    (not (Karda_cli_honesty.consumes_fc05_specialization fc01_source));
+  assert_bool "live FC05 consumes fc05 specialization"
+    (Karda_cli_honesty.consumes_fc05_specialization fc05_source);
+  assert_bool "live FC05 does not consume fc01 specialization"
+    (not (Karda_cli_honesty.consumes_fc01_specialization fc05_source));
+  assert_bool "FC01 port ignores fc01 specialization"
+    (not (Karda_cli_honesty.consumes_fc01_specialization fc01_port_source));
+  assert_bool "general source ignores fc01 specialization"
+    (not (Karda_cli_honesty.consumes_fc01_specialization general_source));
+  assert_bool "general source ignores fc05 specialization"
+    (not (Karda_cli_honesty.consumes_fc05_specialization general_source))
+
 let datum_fields = function
   | U.Constr (tag, fields) when Z.equal tag Z.zero -> fields
   | _ -> assert_failure "expected Constr 0 datum"
@@ -287,6 +314,8 @@ let suite =
          "huge-Z fixtures retain Z without host int truncation"
          >:: test_cli_honesty_huge_z_fixture_no_to_int;
          "fitted retained-artifact evaluation"
-         >:: test_cli_honesty_fitted_evaluation ]
+         >:: test_cli_honesty_fitted_evaluation;
+         "probe-only specialization predicates"
+         >:: test_probe_only_specialization_predicates ]
 
 let () = run_test_tt_main suite

@@ -1086,7 +1086,13 @@ stated specialization, so a self-inconsistent probe still refuses."). The
 family ports (FC01 claim/port) read beneficiary and deadline from the
 spending datum at run time, so the flags do not reach them either — a
 `--minimum 40` vs `--minimum 60` compile of the FC01 claim is byte-identical
-(GEN-8: the factory-flag overlay "stays probe-only on FC01/FC03").
+(GEN-8: the factory-flag overlay "stays probe-only on FC01/FC03"). When the
+flags are supplied but the source takes a route that ignores them, `karda
+compile` prints one stderr warning naming the ignored flags (e.g. `warning:
+--beneficiary/--minimum/--deadline are not honored: ... does not affect the
+artifact`); the warning changes neither the exit code nor the UPLC. No
+warning is printed when the source takes the FC01 live route that consumes
+the specialization.
 
 ### Generate a CIP-57 Plutus blueprint
 ```bash
