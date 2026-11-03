@@ -15,6 +15,7 @@
   span_final_complete
   span_tree_enhanced
   span_flatten_stack
+  flat_encode
   optimize
   cse
   validator

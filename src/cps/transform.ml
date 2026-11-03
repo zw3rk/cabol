@@ -6885,8 +6885,8 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                      unchanged. *)
                   let body =
                     match
-                      Transform_perform.append_after_loop_exits s_term
-                        rest_term
+                      Transform_perform.append_after_loop_exits
+                        ~site:"stmt-join-cached" s_term rest_term
                     with
                     | Some t -> t
                     | None
@@ -6952,8 +6952,8 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                      inside accumulator scope); the TLet fallback is
                      unchanged. *)
                   (match
-                     Transform_perform.append_after_loop_exits s_term
-                       rest_term
+                     Transform_perform.append_after_loop_exits
+                       ~site:"stmt-join" s_term rest_term
                    with
                    | Some t -> t
                    | None
@@ -10081,6 +10081,11 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
        one argument the V3 ledger applies. [Apply_params.apply_leading]
        removes exactly this leading prefix. *)
     params = List.map fst ctx.script_params @ ["ctx"];
+    (* Lane 42 W4: continuation sharing lives in the level-aware CPS
+       optimizer ([Optimize.optimize_at_level] entry), not here: the
+       depth budget that keeps sub-O3 artifacts flat-encodable
+       depends on the optimization level, which the transform does
+       not know. This tree is lane-41-identical. *)
     body = v3_body;
     var_encodings;
   }

@@ -270,6 +270,192 @@ let reset_direct_uplc_counters () =
   Cabol_uplc.Span_tree_enhanced.reset_span_counter ();
   Cabol_uplc.Uplc_ast.reset_names ()
 
+(* Lane-42 R8 artifact gate for the direct CLI pipelines ([run] and
+   [blueprint]). Guarantee (same as the backend gate, with the gate
+   enabled): the emitted UPLC is either the plain pipeline's output,
+   or the swept output when both encode and the swept encoding is
+   strictly smaller (see [Cabol_backend.Compile] for the full
+   qualified text; [CABOL_DEBUG_NO_GATE=1] bypasses it by design, and
+   CPU, memory, fee and latency are not bounded). Structural
+   checks and their messages are identical to the inlined segments
+   this replaces; a structural failure now raises [Direct_error]
+   instead of exiting inside [once] so the gate can fall back to the
+   plain pipeline, and the exit happens once the kept variant is
+   known (same code, same messages). Only programs where the sweep
+   fires pay the second pipeline. *)
+let direct_cont_stats_enabled () =
+  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+
+exception Direct_error of int
+
+let direct_sweep_suppressed_here () =
+  !Cabol_cps.Transform_perform.sweep_suppressed_by_flag
+  || Sys.getenv_opt "CABOL_DEBUG_NO_SWEEP" = Some "1"
+
+(** Exact flat size in bytes of a complete final program (same bytes
+    the CLI writes via pluc); [None] when unencodable or on any
+    internal anomaly: the caller keeps the plain variant. *)
+let direct_exact_flat_bytes (prog : Cabol_uplc.Uplc_ast.program) : int option =
+  match
+    (try
+       Cabol_uplc.Flat_encode.encode_program prog.Cabol_uplc.Uplc_ast.version
+         prog.Cabol_uplc.Uplc_ast.term
+     with _ -> None)
+  with
+  | None -> None
+  | Some bytes -> Some (Bytes.length bytes)
+
+let direct_optimized_uplc ~optimization program cps_prog =
+  (* Lane-42 R9 G2: every variant starts from the same supply state,
+     so the kept variant's text equals a standalone compile of that
+     variant (the backend route gets this from its per-run reset).
+     The CPS transform runs once outside and leaves the CPS supply at
+     [entry_vars]; snapshot it. The UPLC supplies are untouched before
+     [once] (parse/validate/transform are pre-UPLC), so resetting them
+     restores their entry state. *)
+  let entry_vars = Cabol_cps.Transform_utils.var_counter_value () in
+  let restart_supplies () =
+    reset_direct_uplc_counters ();
+    Cabol_cps.Transform_utils.restore_var_counter entry_vars
+  in
+  let once () =
+    restart_supplies ();
+    let final_prog =
+      Cabol_cps.Optimize.optimize_at_level optimization cps_prog
+    in
+    let field_info =
+      Cabol_cps.Field_analysis.analyze_program program final_prog
+    in
+    let uplc_prog =
+      Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
+        field_info final_prog.params final_prog.body
+    in
+    let structural_result =
+      Cabol_uplc.Structural_validator.validate_program_structure uplc_prog
+    in
+    if structural_result.errors <> [] then begin
+      Printf.eprintf "UPLC structural errors:\n";
+      List.iter
+        (fun err ->
+          Printf.eprintf "  - %s\n"
+            (Cabol_uplc.Structural_validator.string_of_structural_issue err))
+        structural_result.errors;
+      raise (Direct_error 1)
+    end;
+    let optimized_term =
+      Cabol_uplc.Optimize.optimize_at_level optimization
+        uplc_prog.Cabol_uplc.Uplc_ast.term
+    in
+    let uplc_prog =
+      { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term }
+    in
+    let post_opt_result =
+      Cabol_uplc.Structural_validator.validate_program_structure uplc_prog
+    in
+    if post_opt_result.errors <> [] then begin
+      Printf.eprintf "UPLC structural errors after optimization (compiler bug):\n";
+      List.iter
+        (fun err ->
+          Printf.eprintf "  - %s\n"
+            (Cabol_uplc.Structural_validator.string_of_structural_issue err))
+        post_opt_result.errors;
+      raise (Direct_error 1)
+    end;
+    (final_prog, uplc_prog)
+  in
+  let run_plain () =
+    Cabol_cps.Transform_perform.sweep_suppressed_by_flag := true;
+    Fun.protect
+      ~finally:(fun () ->
+        Cabol_cps.Transform_perform.sweep_suppressed_by_flag := false)
+      (fun () ->
+        try `Ok (once ()) with
+        | Direct_error code -> `Fail code
+        | exn ->
+            Printf.eprintf "plain pipeline raised: %s\n%!"
+              (Printexc.to_string exn);
+            raise exn)
+  in
+  let run_swept () =
+    match Sys.getenv_opt "CABOL_DEBUG_SWEEP_FAIL" with
+    | Some mode when not (direct_sweep_suppressed_here ()) ->
+        if mode = "raise" then
+          raise
+            (Failure "CABOL_DEBUG_SWEEP_FAIL=raise (lane-42 R8 test hook)")
+        else (
+          Printf.eprintf
+            "CABOL_DEBUG_SWEEP_FAIL forced the swept pipeline to refuse \
+             (lane-42 R8 test hook); the artifact gate keeps the plain \
+             pipeline's result\n\
+             %!";
+          `Fail 1)
+    | _ -> (
+        try `Ok (once ()) with
+        | Direct_error code -> `Fail code
+        | exn ->
+            Printf.eprintf "swept pipeline raised: %s\n%!"
+              (Printexc.to_string exn);
+            `Fail 1)
+  in
+  let log decision =
+    if direct_cont_stats_enabled () then
+      Printf.eprintf "cont-stats gate decision=%s\n%!" decision
+  in
+  (* A swept-pipeline exception (including the forced-failure hook)
+     falls back to the plain pipeline; a plain-pipeline exception
+     propagates, exactly as the unswept pipeline alone. A `Fail in
+     the kept variant exits with the same code and the already-printed
+     messages. *)
+  let first, fell_back =
+    try (run_swept (), false)
+    with _ ->
+      let plain =
+        match run_plain () with
+        | `Ok pair -> pair
+        | `Fail code -> exit code
+      in
+      (`Ok plain, true)
+  in
+  if fell_back then
+    match first with
+    | `Ok pair -> pair
+    | `Fail code -> exit code
+  else
+    match first with
+    | `Fail _ ->
+        (* The swept pipeline failed or refused: the result is whatever
+           the plain pipeline gives. *)
+        (match run_plain () with
+        | `Ok pair -> pair
+        | `Fail code -> exit code)
+    | `Ok pair ->
+        if Sys.getenv_opt "CABOL_DEBUG_NO_GATE" = Some "1" then pair
+        else if !Cabol_cps.Transform_perform.sweep_last_shared <= 0 then pair
+        else
+          (match run_plain () with
+          | `Fail _ ->
+              (* The swept pipeline passes a check the plain one fails:
+                 the result is what the unswept pipeline alone gives. *)
+              log "plain(pipeline-failed)";
+              exit 1
+          | `Ok plain_pair -> (
+              let swept_len =
+                direct_exact_flat_bytes (snd pair)
+              in
+              let plain_len =
+                direct_exact_flat_bytes (snd plain_pair)
+              in
+              match (swept_len, plain_len) with
+              | Some s, Some p when s < p ->
+                  log (Printf.sprintf "swept flat=%d plain=%d" s p);
+                  pair
+              | Some s, Some p ->
+                  log (Printf.sprintf "plain flat=%d swept=%d" p s);
+                  plain_pair
+              | _ ->
+                  log "plain(unencodable)";
+                  plain_pair))
+
 let print_backend_diagnostics ~verbose
     (diags : Cabol_backend.Diagnostic.t list) =
   List.iter
@@ -690,48 +876,10 @@ let run_command (opts : Cli_args.run_options) =
                 (Cabol_cps.Transform_error.to_string err);
               exit 1 )
       in
-      let final_prog =
-        Cabol_cps.Optimize.optimize_at_level opts.optimization_level cps_prog
+      let _, uplc_prog =
+        direct_optimized_uplc ~optimization:opts.optimization_level program
+          cps_prog
       in
-      let field_info =
-        Cabol_cps.Field_analysis.analyze_program program final_prog
-      in
-      let uplc_prog =
-        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
-          field_info final_prog.params final_prog.body
-      in
-
-      (* Structural validation before optimization — catch free variables
-         before dead binding elimination can mask them. *)
-      let structural_result = Cabol_uplc.Structural_validator.validate_program_structure uplc_prog in
-      if structural_result.errors <> [] then begin
-        Printf.eprintf "UPLC structural errors:\n";
-        List.iter (fun err ->
-          Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue err)
-        ) structural_result.errors;
-        exit 1
-      end;
-
-      let optimized_term =
-        Cabol_uplc.Optimize.optimize_at_level opts.optimization_level
-          uplc_prog.Cabol_uplc.Uplc_ast.term
-      in
-      let uplc_prog = { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term } in
-
-      (* Re-validate AFTER optimization: the aggressive O2/O3 passes
-         (beta reduction, CSE, let-floating) rewrite the term, so a
-         structural defect introduced by an optimizer bug would
-         otherwise ship silently. The pre-optimization check above
-         cannot see post-optimization output. *)
-      let post_opt_result =
-        Cabol_uplc.Structural_validator.validate_program_structure uplc_prog in
-      if post_opt_result.errors <> [] then begin
-        Printf.eprintf "UPLC structural errors after optimization (compiler bug):\n";
-        List.iter (fun err ->
-          Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue err)
-        ) post_opt_result.errors;
-        exit 1
-      end;
 
       let uplc_text = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
 
@@ -803,49 +951,15 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
                 (Cabol_cps.Transform_error.to_string err);
               exit 1 )
       in
-      let final_prog =
-        Cabol_cps.Optimize.optimize_at_level opts.optimization_level cps_prog
+      (* DEF-F-07 (still holds via [direct_optimized_uplc], which runs
+         the same pre- and post-optimization structural checks with the
+         same messages on whichever variant the artifact gate keeps;
+         the unit pin is unchanged, see test/test_negative.ml
+         test_blueprint_validation_path_rejects_invalid_uplc). *)
+      let _, uplc_prog =
+        direct_optimized_uplc ~optimization:opts.optimization_level program
+          cps_prog
       in
-      let field_info = Cabol_cps.Field_analysis.analyze_program program final_prog in
-      let uplc_prog =
-        Cabol_uplc.Codegen_textual.generate_validator_program_with_field_info
-          field_info final_prog.params final_prog.body
-      in
-      (* DEF-F-07: blueprint skipped the structural UPLC checks that
-         run_command applies pre- and post-optimization, so a structural
-         defect (e.g. a free variable an optimizer bug unmasked) would
-         flow into the emitted blueprint unflagged. Mirror run_command.
-         Recorded justification (r1 review, finding 2): there is no
-         fail-before regression test for this gate because no legal
-         CABOL source can reach it carrying a structural defect — that
-         takes a live codegen/optimizer bug, the very defect class the
-         gate exists to catch — and blueprint_command lives in the
-         `cabol` executable (src/dune), whose modules test stanzas
-         cannot link. The gate's decision is pinned at unit level by
-         test/test_negative.ml
-         (test_blueprint_validation_path_rejects_invalid_uplc). *)
-      let structural_result = Cabol_uplc.Structural_validator.validate_program_structure uplc_prog in
-      if structural_result.errors <> [] then begin
-        Printf.eprintf "UPLC structural errors:\n";
-        List.iter (fun err ->
-          Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue err)
-        ) structural_result.errors;
-        exit 1
-      end;
-      let optimized_term =
-        Cabol_uplc.Optimize.optimize_at_level opts.optimization_level
-          uplc_prog.Cabol_uplc.Uplc_ast.term
-      in
-      let uplc_prog = { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term } in
-      let post_opt_result =
-        Cabol_uplc.Structural_validator.validate_program_structure uplc_prog in
-      if post_opt_result.errors <> [] then begin
-        Printf.eprintf "UPLC structural errors after optimization (compiler bug):\n";
-        List.iter (fun err ->
-          Printf.eprintf "  - %s\n" (Cabol_uplc.Structural_validator.string_of_structural_issue err)
-        ) post_opt_result.errors;
-        exit 1
-      end;
       let uplc_text = Cabol_uplc.Uplc_pp.string_of_program uplc_prog in
       (* Round-trip through pluc to get flat bytes, then CBOR-wrap. *)
       let flat = pluc_flat_encode uplc_text in

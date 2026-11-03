@@ -221,6 +221,11 @@ val fresh_name : string -> name
 
 val reset_names : unit -> unit
 
+val node_count : term -> int
+(** Term size (every node counts 1, including location wrappers).
+    Measurement only (lane-42 continuation statistics); never used to
+    branch a rewrite. *)
+
 val textual_name : name -> string
 (** Render a binder or occurrence for textual UPLC. *)
 

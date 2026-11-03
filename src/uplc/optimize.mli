@@ -151,6 +151,13 @@ val nulltest_to_list_case : Uplc_ast.term -> Uplc_ast.term
     the nonempty branch binds head and tail with [headList]/[tailList]
     reads on [xs] replaced. *)
 
+val factor_flat_bits : Uplc_ast.term -> int
+(** Estimated flat width in bits of a term. Bound variables use their
+    de Bruijn depth; an estimator for profitability ranking inside the
+    O3 factoring pass, not the encoder. (Lane 42 R7 used it plus a
+    gate margin for the artifact gate; R8 decides on exact encoded
+    bytes instead, so the margin and pick are gone.) *)
+
 val factor_repeated_subtrees : Uplc_ast.term -> Uplc_ast.term
 (** O3-only size-driven code factoring (last in the O3 pipeline, after
     CSE and [share_forced_builtins]): repeated alpha-equivalent

@@ -225,6 +225,19 @@ let fresh_name prefix =
 
 let reset_names () = name_counter := 0
 
+(** Term size. Same count as the default-off pass timer in
+    [Optimize] ([node_count] there): every node counts 1, including
+    location wrappers. Measurement only for the lane-42
+    continuation statistics ([CABOL_DEBUG_CONT_STATS=1]); never used
+    to branch a rewrite. *)
+let rec node_count = function
+  | TLocated (_, t) | Delay t | Force t | Lambda (_, t) -> 1 + node_count t
+  | Apply (f, x) -> 1 + node_count f + node_count x
+  | Case (scrutinee, branches) ->
+      1 + node_count scrutinee
+      + List.fold_left (fun acc branch -> acc + node_count branch) 0 branches
+  | Var _ | Constant _ | Error | Builtin _ -> 1
+
 (** Render a name for textual UPLC. Named binders include their unique so
     distinct internal binders cannot collapse to one textual identifier. *)
 let textual_name = function
