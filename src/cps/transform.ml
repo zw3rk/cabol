@@ -2051,6 +2051,21 @@ let try_input_script_two_count_output_value_guard_fusion ctx
     explicit upper-bound check before ADD/SUBTRACT/COMPUTE. The ON
     SIZE ERROR body is silently dropped — beware of false sense of
     security. *)
+(* Lane 44 r7 (P6): ADD/SUBTRACT integer builtins need raw integers,
+   but an OCCURS element reads as a Data value (every element is stored
+   Data-wrapped). A numeric element is UnIData-unwrapped before the
+   arithmetic via the shared [array_elem_unwrap_primop]; any other
+   operand keeps its term unchanged. Alphanumeric (PIC X/A) elements
+   never reach here: the type checker refuses them in either operand
+   position first ([TYPE001] via [require_type_safe], before lowering). *)
+let with_unwrapped_element_operand ctx op raw_term build =
+  match Transform_expr.array_elem_unwrap_primop ctx op with
+  | Some PUnIData ->
+      let unw = fresh_var "elem_int" in
+      let k = fresh_cont "unwrap_elem" in
+      TLetCont (k, [unw], build (TVar unw), TPrimApp (PUnIData, [raw_term], k))
+  | _ -> build raw_term
+
 let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
   match not_on_size_error with
   | Some stmts ->
@@ -2495,29 +2510,35 @@ and transform_stmt_body ctx stmt =
             let current =
               fst (Transform_expr.transform_identifier ctx id)
             in
-            let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
+            let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             let k = fresh_cont "add" in
             let sum = fresh_var "add_result" in
-            (match Transform_expr.redefines_splice_write ctx id (TVar sum) with
-             | Some splice ->
-                 TLetCont (k, [sum], splice, TPrimApp (PAdd, [current; src_val], k))
-             | None ->
-                 Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add")
+            with_unwrapped_element_operand ctx src.node src_raw
+              (fun src_val ->
+                (match Transform_expr.redefines_splice_write ctx id (TVar sum) with
+                 | Some splice ->
+                     TLetCont (k, [sum], splice, TPrimApp (PAdd, [current; src_val], k))
+                 | None ->
+                     Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add"))
         | OpIdentifier id ->
-            Utils.CpsPatterns.binary_op_assign PAdd
-              (fst (Transform_expr.transform_identifier ctx id))
-              (Transform_expr.transform_operand ~loc:src.loc ctx src.node)
-              id "add"
+            let current =
+              fst (Transform_expr.transform_identifier ctx id)
+            in
+            let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
+            with_unwrapped_element_operand ctx src.node src_raw
+              (fun src_val ->
+                Utils.CpsPatterns.binary_op_assign PAdd current src_val
+                  id "add")
         | OpArrayAccess (arr, indices) ->
             (match indices with
              | [idx] ->
                  let arr_term =
                    fst (Transform_expr.transform_identifier ctx arr)
                  in
-                 let current_val = Transform_expr.transform_operand ctx (OpArrayAccess (arr, indices)) in
+                 let current_raw = Transform_expr.transform_operand ctx (OpArrayAccess (arr, indices)) in
                  let k_add = fresh_cont "add_arr" in
                  let sum = fresh_var "sum" in
-                 let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
+                 let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
                    match idx with
@@ -2528,8 +2549,11 @@ and transform_stmt_body ctx stmt =
                        ListUpdate.update_at_dynamic_index arr_term idx_term (TVar sum) arr
                          (mk_value VUnit)
                  in
-                 TLetCont (k_add, [sum], cont_body,
-                   TPrimApp (PAdd, [current_val; src_val], k_add))
+                 with_unwrapped_element_operand ctx                    (OpArrayAccess (arr, indices)) current_raw
+                   (fun current_val ->
+                     with_unwrapped_element_operand ctx                        src.node src_raw (fun src_val ->
+                       TLetCont (k_add, [sum], cont_body,
+                         TPrimApp (PAdd, [current_val; src_val], k_add))))
              | _ ->
                  Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
         | _ ->
@@ -2584,29 +2608,35 @@ and transform_stmt_body ctx stmt =
             let current =
               fst (Transform_expr.transform_identifier ctx id)
             in
-            let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
+            let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             let k = fresh_cont "sub" in
             let diff = fresh_var "sub_result" in
-            (match Transform_expr.redefines_splice_write ctx id (TVar diff) with
-             | Some splice ->
-                 TLetCont (k, [diff], splice, TPrimApp (PSub, [current; src_val], k))
-             | None ->
-                 Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub")
+            with_unwrapped_element_operand ctx src.node src_raw
+              (fun src_val ->
+                (match Transform_expr.redefines_splice_write ctx id (TVar diff) with
+                 | Some splice ->
+                     TLetCont (k, [diff], splice, TPrimApp (PSub, [current; src_val], k))
+                 | None ->
+                     Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub"))
         | OpIdentifier id ->
-            Utils.CpsPatterns.binary_op_assign PSub
-              (fst (Transform_expr.transform_identifier ctx id))
-              (Transform_expr.transform_operand ~loc:src.loc ctx src.node)
-              id "sub"
+            let current =
+              fst (Transform_expr.transform_identifier ctx id)
+            in
+            let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
+            with_unwrapped_element_operand ctx src.node src_raw
+              (fun src_val ->
+                Utils.CpsPatterns.binary_op_assign PSub current src_val
+                  id "sub")
         | OpArrayAccess (arr, indices) ->
             (match indices with
              | [idx] ->
                  let arr_term =
                    fst (Transform_expr.transform_identifier ctx arr)
                  in
-                 let current_val = Transform_expr.transform_operand ctx (OpArrayAccess (arr, indices)) in
+                 let current_raw = Transform_expr.transform_operand ctx (OpArrayAccess (arr, indices)) in
                  let k_sub = fresh_cont "sub_arr" in
                  let diff = fresh_var "diff" in
-                 let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
+                 let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
                    match idx with
@@ -2617,8 +2647,11 @@ and transform_stmt_body ctx stmt =
                        ListUpdate.update_at_dynamic_index arr_term idx_term (TVar diff) arr
                          (mk_value VUnit)
                  in
-                 TLetCont (k_sub, [diff], cont_body,
-                   TPrimApp (PSub, [current_val; src_val], k_sub))
+                 with_unwrapped_element_operand ctx                    (OpArrayAccess (arr, indices)) current_raw
+                   (fun current_val ->
+                     with_unwrapped_element_operand ctx                        src.node src_raw (fun src_val ->
+                       TLetCont (k_sub, [diff], cont_body,
+                         TPrimApp (PSub, [current_val; src_val], k_sub))))
              | _ ->
                  Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
         | _ ->

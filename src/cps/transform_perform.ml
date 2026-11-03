@@ -898,9 +898,25 @@ and splice_kernel ?(force_gate = false) ?(exit_conts = []) self after t =
       | Some body' -> Some (TLet (x, e, body'))
       | None -> None)
   | TLetCont (k, ps, cont_body, arg) -> (
-      match splice_kernel ~force_gate ~exit_conts self after cont_body with
-      | Some cont_body' -> Some (TLetCont (k, ps, cont_body', arg))
-      | None -> None)
+      (* Lane 44 r7 (G1 fix): a kernel-internal join (the CYCLE
+         continue join) carries the next-iteration logic in
+         [cont_body] and the kernel body — where the loop's exits
+         live — in [arg]. The old rule gave up when [cont_body]
+         held no exit (the BEFORE cycle path just steps and
+         recurses), so a CYCLE loop pasted into a paragraph lost its
+         caller rest (writes dropped). Try both sides and keep every
+         side that threads; each loop exit still receives [after]
+         exactly once (the two sides' exits are exclusive paths). *)
+      match
+        ( splice_kernel ~force_gate ~exit_conts self after cont_body,
+          splice_kernel ~force_gate ~exit_conts self after arg )
+      with
+      | None, None -> None
+      | Some cont_body', None ->
+          Some (TLetCont (k, ps, cont_body', arg))
+      | None, Some arg' -> Some (TLetCont (k, ps, cont_body, arg'))
+      | Some cont_body', Some arg' ->
+          Some (TLetCont (k, ps, cont_body', arg')))
   | TIf (c, th, el) -> (
       let th_self = contains_self_app self th
       and el_self = contains_self_app self el in

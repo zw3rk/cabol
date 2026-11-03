@@ -228,8 +228,11 @@ let check_value name ~source ~datum ~head ~main _ =
 (** Full-output refusal cell (lane 44 r3, B5): parse errors put
     the diagnostic on later lines, past the normalised first line
     [run_exe] keeps. [sub]/[mainsub] pin substrings of HEAD's/MAIN's
-    full compile output. *)
-let check_refusal_full name ~source ~sub ~mainsub _ =
+    full compile output. [absent] (lane 44 r7, N2) pins a
+    substring HEAD's full output must NOT contain (a hint that must
+    not fire); empty disables the check and keeps older call sites
+    unchanged. *)
+let check_refusal_full name ~source ~sub ~mainsub ?(absent = "") _ =
   require_pluc ();
   let _head = require_head () in
   let _main = main_opt () in
@@ -257,7 +260,22 @@ let check_refusal_full name ~source ~sub ~mainsub _ =
       check _head (name ^ "-h") sub;
       (match _main with
       | None -> ()
-      | Some exe -> check exe (name ^ "-m") mainsub))
+      | Some exe -> check exe (name ^ "-m") mainsub);
+      (if absent <> "" then (
+         let apath = Filename.temp_file ("cbl44_" ^ name ^ "-a") ".cabol" in
+         Fun.protect
+           ~finally:(fun () -> (try Sys.remove apath with Sys_error _ -> ()))
+           (fun () ->
+             let oc = open_out_bin apath in
+             Fun.protect
+               ~finally:(fun () -> close_out_noerr oc)
+               (fun () -> output_string oc source);
+             let _, out, _ = compile_path _head apath level in
+             let norm = replace_all out ~sub:apath ~rep:"SRC" in
+             assert_bool
+               (Printf.sprintf "%s: full output unexpectedly contains %S" tag
+                  absent)
+               (not (contains norm ~sub:absent))))))
     levels
 
 (** Refusal cell: HEAD refuses with [sub] in the normalised first
@@ -380,6 +398,13 @@ let int61 = "(program 1.1.0 (con integer 61))"
 let int303 = "(program 1.1.0 (con integer 303))"
 let int337 = "(program 1.1.0 (con integer 337))"
 let int399 = "(program 1.1.0 (con integer 399))"
+let int20 = "(program 1.1.0 (con integer 20))"
+let intn05 = "(program 1.1.0 (con integer -5))"
+
+(** MAIN first-line tag for programs the pre-G1 exe cannot parse
+    (lane 44 r7): MAIN reports a generic syntax error at the new
+    form. *)
+let mainsub_syntax = "CABOL-SYNTAX-ERROR"
 let int04 = "(program 1.1.0 (con integer 4))"
 let int06 = "(program 1.1.0 (con integer 6))"
 let int10 = "(program 1.1.0 (con integer 10))"
@@ -1457,6 +1482,294 @@ let undeclared_until =
        GOBACK RETURNING N.
 |}
 
+(** Lane 44 r7 (G1): PERFORM 3 TIMES runs the body exactly three
+    times. COBOL 3. MAIN cannot parse TIMES. *)
+let times_literal =
+  prog
+    {|       PERFORM 3 TIMES
+         ADD 1 TO N
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (G1): PERFORM 0 TIMES runs zero times. COBOL 0. *)
+let times_zero =
+  prog
+    {|       PERFORM 0 TIMES
+         ADD 1 TO N
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (G1): a negative count runs zero times (n <= 0 runs
+    zero times). COBOL 0. *)
+let times_neg =
+  prog
+    {|       COMPUTE K = 0 - 5.
+       PERFORM K TIMES
+         ADD 1 TO N
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (G1): the count reads a LINKAGE data item
+    (INPUT-N = 3). COBOL 3. *)
+let times_dataitem =
+  prog
+    {|       PERFORM INPUT-N TIMES
+         ADD 1 TO N
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (G1): out-of-line PERFORM para n TIMES runs the
+    paragraph n times (desugared at parse time). COBOL 103. *)
+let times_outline =
+  prog
+    {|       PERFORM PA 3 TIMES.
+       ADD 100 TO N.
+       GOBACK RETURNING N.
+PA.
+       ADD 1 TO N.
+|}
+
+(** Lane 44 r7 (G1): TIMES nested in VARYING multiplies the trips.
+    COBOL 6. *)
+let times_nested_varying =
+  prog
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2
+         PERFORM 3 TIMES
+           ADD 1 TO N
+         END-PERFORM
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (G1): the trip count is bound once at loop entry — a
+    body write to the count item does not change the trip count
+    (K = 3 at entry, body raises K to 6). COBOL 3. *)
+let times_count_fixed =
+  prog
+    {|       MOVE 3 TO K.
+       PERFORM K TIMES
+         ADD 1 TO K
+         ADD 1 TO N
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (G1): WITH TEST AFTER runs the body before the first
+    test — the condition holds at entry (0 < 2) yet the body still
+    runs once. COBOL 1. *)
+let times_after_once =
+  prog
+    {|       PERFORM WITH TEST AFTER UNTIL I < 2
+         ADD 1 TO I
+         ADD 1 TO N
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (G1): WITH TEST AFTER normal termination. COBOL 3. *)
+let times_after_normal =
+  prog
+    {|       PERFORM WITH TEST AFTER UNTIL I > 2
+         ADD 1 TO I
+         ADD 1 TO N
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (G1): EXIT PERFORM CYCLE skips the rest of the
+    iteration (I = 3 adds nothing). COBOL 4. *)
+let cycle_test_after =
+  prog
+    {|       PERFORM WITH TEST AFTER VARYING I FROM 1 BY 1 UNTIL I > 5
+         IF I = 3 EXIT PERFORM CYCLE END-IF
+         ADD 1 TO N
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (G1): CYCLE on the last iteration ends the loop with
+    the accumulated state (I = 3 adds nothing). COBOL 2. *)
+let cycle_last =
+  prog
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF I = 3 EXIT PERFORM CYCLE END-IF
+         ADD 1 TO N
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (G1): CYCLE inside an inline loop of a PERFORMed
+    paragraph threads the paragraph caller's rest (regression cell
+    for the r7 splice fix: the cycle join's exits live in the join
+    argument, which [splice_kernel] used to ignore, dropping the
+    loop's writes). COBOL 2. *)
+let cycle_para_inline =
+  prog
+    {|       PERFORM PA.
+       GOBACK RETURNING N.
+PA.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         IF I = 2 EXIT PERFORM CYCLE END-IF
+         ADD 1 TO N
+       END-PERFORM.
+|}
+
+(** Lane 44 r7 (G1): EXIT PERFORM inside TIMES ends the loop early.
+    COBOL 20. *)
+let exit_in_times =
+  prog
+    {|       PERFORM 5 TIMES
+         ADD 1 TO I
+         IF I = 3 EXIT PERFORM END-IF
+         ADD 10 TO N
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (G1): nested TIMES inside VARYING with writes after
+    the inner loop — the round-3 write-set repair in combination
+    (2 per outer iteration, M = 10/20, N = 2/4). COBOL 24. *)
+let times_nested_writes =
+  prog
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2
+         PERFORM 2 TIMES
+           ADD 1 TO N
+         END-PERFORM
+         ADD 10 TO M
+       END-PERFORM.
+       COMPUTE N = N + M.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (G1): EXIT PERFORM CYCLE outside any inline loop is
+    a located refusal. MAIN cannot parse CYCLE. *)
+let cycle_outside =
+  prog
+    {|       IF INPUT-N = 0 EXIT PERFORM CYCLE END-IF.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (G1): EXIT PERFORM CYCLE directly in a paragraph body
+    (not in an inline loop) is a located refusal. *)
+let cycle_para_bare =
+  prog
+    {|       PERFORM PA.
+       GOBACK RETURNING N.
+PA.
+       EXIT PERFORM CYCLE.
+|}
+
+(** Lane 44 r7 (N2): a jump phrase opening a statement still hints.
+    MAIN reports a generic syntax error for FOO. *)
+let n2_pos =
+  prog
+    {|       GO TO FOO.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (N2): a `*` that is not followed by `>` never starts
+    a comment — the multiply star stays code, the `*>` comment is
+    cut, and no STOP RUN hint fires from the comment. The absent
+    pin fails if the hint regresses. MAIN agrees. *)
+let n2_j08b =
+  prog
+    {|       COMPUTE N = N * 2 2 *> STOP RUN here
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (N2): a data item named GO mid-statement
+    (`MOVE GO TO N M.`) is not a jump — no GO TO hint fires. The
+    absent pin fails if the hint regresses. MAIN agrees. *)
+let n2_go =
+  replace_all prelude ~sub:"01 K PIC 9(5) VALUE 0."
+    ~rep:"01 K PIC 9(5) VALUE 0.\n01 GO PIC 9(5) VALUE 2."
+  ^ {|       MOVE GO TO N M.
+       GOBACK RETURNING N.
+|}
+  ^ postlude
+
+(** Lane 44 r7 (N3/P7): EVALUATE FALSE is a located refusal (TRUE
+    semantics would silently test the wrong polarity). MAIN
+    evaluates it with TRUE semantics (N = 1). *)
+let n3_false =
+  prog
+    {|       EVALUATE FALSE WHEN 1 = 1 ADD 1 TO N END-EVALUATE.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (N3/P7): EVALUATE FALSE WHEN <condition> is the same
+    located refusal (MAIN evaluates with TRUE semantics, N = 1). *)
+let n3_false_when =
+  prog
+    {|       EVALUATE FALSE WHEN I = INPUT-N ADD 1 TO N WHEN OTHER ADD 10 TO N END-EVALUATE.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (N4/P5, KNOWN LIMIT): a trailing write-free inline
+    inner loop (write-free, exit-free) does not thread the inner
+    counter out and drops the body's writes — J reads stale 0 and
+    the ADD is lost, so N = 4 where COBOL gives 44. MAIN gives the
+    same 4: a pre-existing lane-41-class gap that caps the P1
+    repair rather than a regression. This cell documents the
+    limit; fixing it means threading the counter out of
+    unit-valued loops (or splicing the rest as the VARYING outer
+    does). *)
+let n4_writefree =
+  prog
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3 CONTINUE END-PERFORM
+       END-PERFORM.
+       COMPUTE N = J * 10 + I.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (P6): ADD into a numeric OCCURS element unwraps the
+    element (pre-fix: compiles, pluc faults with a type
+    mismatch). COBOL 5. *)
+let p6_add_dest =
+  prog_search
+    {|       ADD 5 TO NUMS (2)
+       MOVE NUMS (2) TO N
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (P6): SUBTRACT with a numeric OCCURS element source
+    (and ADD into an element: -10 + 5). COBOL -5. *)
+let p6_sub_src =
+  prog_search
+    {|       ADD 10 TO NUMS (3)
+       SUBTRACT NUMS (3) FROM N
+       ADD 5 TO N
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r7 (P6): ADD with an alphanumeric (PIC X) element
+    source is a located TYPE001 refusal on both exes (the type
+    checker fires before lowering). *)
+let p6_alnum_src =
+  replace_all prelude_search
+    ~sub:"05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO."
+    ~rep:"05 WORDS PIC X(4) OCCURS 4 TIMES."
+  ^ {|       ADD WORDS (2) TO N
+       GOBACK RETURNING N.
+|}
+  ^ postlude
+
+(** Lane 44 r7 (P6): ADD into an alphanumeric element destination
+    is the same located TYPE001 refusal on both exes. *)
+let p6_alnum_dest =
+  replace_all prelude_search
+    ~sub:"05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO."
+    ~rep:"05 WORDS PIC X(4) OCCURS 4 TIMES."
+  ^ {|       ADD 5 TO WORDS (2)
+       GOBACK RETURNING N.
+|}
+  ^ postlude
+
 let suite =
   "cbl44-perform-control"
   >::: [
@@ -1774,6 +2087,99 @@ let suite =
                ~source:undeclared_until
                ~sub:"SRC:23:22: Undefined condition name 'NOPE'"
                ~mainsub:"Free variable in CPS (compiler bug): NOPE";
+        (* Lane 44 r7 (G1): PERFORM n TIMES value cells. *)
+        "times_literal"
+        >:: check_value "times_literal" ~source:times_literal ~datum:d00
+               ~head:int03 ~main:(`Refuse mainsub_syntax);
+        "times_zero"
+        >:: check_value "times_zero" ~source:times_zero ~datum:d00
+               ~head:int00 ~main:(`Refuse mainsub_syntax);
+        "times_neg"
+        >:: check_value "times_neg" ~source:times_neg ~datum:d00
+               ~head:int00 ~main:(`Refuse mainsub_syntax);
+        "times_dataitem"
+        >:: check_value "times_dataitem" ~source:times_dataitem ~datum:d3_0
+               ~head:int03 ~main:(`Refuse mainsub_syntax);
+        "times_outline"
+        >:: check_value "times_outline" ~source:times_outline ~datum:d00
+               ~head:int103 ~main:(`Refuse mainsub_syntax);
+        "times_nested_varying"
+        >:: check_value "times_nested_varying" ~source:times_nested_varying
+               ~datum:d00 ~head:int06 ~main:(`Refuse mainsub_syntax);
+        "times_count_fixed"
+        >:: check_value "times_count_fixed" ~source:times_count_fixed
+               ~datum:d00 ~head:int03 ~main:(`Refuse mainsub_syntax);
+        "times_after_once"
+        >:: check_value "times_after_once" ~source:times_after_once
+               ~datum:d00 ~head:int01 ~main:(`Refuse mainsub_syntax);
+        "times_after_normal"
+        >:: check_value "times_after_normal" ~source:times_after_normal
+               ~datum:d00 ~head:int03 ~main:(`Refuse mainsub_syntax);
+        "times_nested_writes"
+        >:: check_value "times_nested_writes" ~source:times_nested_writes
+               ~datum:d00 ~head:int24 ~main:(`Refuse mainsub_syntax);
+        (* Lane 44 r7 (G1): EXIT PERFORM CYCLE value cells. *)
+        "cycle_test_after"
+        >:: check_value "cycle_test_after" ~source:cycle_test_after
+               ~datum:d00 ~head:int04 ~main:(`Refuse mainsub_syntax);
+        "cycle_last"
+        >:: check_value "cycle_last" ~source:cycle_last ~datum:d00
+               ~head:int02 ~main:(`Refuse mainsub_syntax);
+        "cycle_para_inline"
+        >:: check_value "cycle_para_inline" ~source:cycle_para_inline
+               ~datum:d00 ~head:int02 ~main:(`Refuse mainsub_syntax);
+        "exit_in_times"
+        >:: check_value "exit_in_times" ~source:exit_in_times ~datum:d00
+               ~head:int20 ~main:(`Refuse mainsub_syntax);
+        (* Lane 44 r7 (G1): CYCLE refusals outside inline loops. *)
+        "cycle_outside"
+        >:: check_refusal "cycle_outside" ~source:cycle_outside ~datum:d00
+               ~sub:"EXIT PERFORM CYCLE is only supported directly inside"
+               ~mainsub:mainsub_syntax;
+        "cycle_para_bare"
+        >:: check_refusal "cycle_para_bare" ~source:cycle_para_bare
+               ~datum:d00
+               ~sub:"EXIT PERFORM CYCLE is only supported directly inside"
+               ~mainsub:mainsub_syntax;
+        (* Lane 44 r7 (G3 N2): jump-hint fires-or-not cells. *)
+        "n2_pos"
+        >:: check_refusal_full "n2_pos" ~source:n2_pos
+               ~sub:"GO TO is not supported" ~mainsub:"Unknown keyword 'FOO'";
+        "n2_j08b"
+        >:: check_refusal_full "n2_j08b" ~source:n2_j08b
+               ~sub:"Unknown keyword 'here'" ~mainsub:"Unknown keyword 'here'"
+               ~absent:"STOP RUN is not supported";
+        "n2_go"
+        >:: check_refusal_full "n2_go" ~source:n2_go
+               ~sub:"Unknown keyword 'M'" ~mainsub:"Unknown keyword 'M'"
+               ~absent:"GO TO is not supported";
+        (* Lane 44 r7 (G3 N3/P7): EVALUATE FALSE refusals. *)
+        "n3_false"
+        >:: check_refusal "n3_false" ~source:n3_false ~datum:d00
+               ~sub:"EVALUATE FALSE is not supported" ~main_value:int01;
+        "n3_false_when"
+        >:: check_refusal "n3_false_when" ~source:n3_false_when ~datum:d00
+               ~sub:"EVALUATE FALSE is not supported" ~main_value:int01;
+        (* Lane 44 r7 (G3 N4/P5, KNOWN LIMIT): write-free trailing
+           inner loop. *)
+        "n4_writefree"
+        >:: check_value "n4_writefree" ~source:n4_writefree ~datum:d00
+               ~head:int04 ~main:(`Value int04);
+        (* Lane 44 r7 (G3 P6): OCCURS element in ADD/SUBTRACT. *)
+        "p6_add_dest"
+        >:: check_value "p6_add_dest" ~source:p6_add_dest ~datum:d00
+               ~head:int05
+               ~main:(`Value "Type mismatch: Expected integer constant");
+        "p6_sub_src"
+        >:: check_value "p6_sub_src" ~source:p6_sub_src ~datum:d00
+               ~head:intn05
+               ~main:(`Value "Type mismatch: Expected integer constant");
+        "p6_alnum_src"
+        >:: check_refusal "p6_alnum_src" ~source:p6_alnum_src ~datum:d00
+               ~sub:"TYPE001";
+        "p6_alnum_dest"
+        >:: check_refusal "p6_alnum_dest" ~source:p6_alnum_dest ~datum:d00
+               ~sub:"TYPE001";
       ]
 
 let () = run_test_tt_main suite
