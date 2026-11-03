@@ -35,18 +35,22 @@
 ' would let a counterparty pick a wide interval and satisfy both
 ' branches at once (index.pebble:28-29).
 '
-' The locked AdaBasic surface exposes only the validity interval's
-' effective LOWER bound (Ctx.ValidityStart, LD-A3); the upper
-' bound has no locked spelling (ABA-08, ABA-20), and there is no
-' transaction input/output inspection, no value or lovelace
-' predicate, and no inline-datum decode of an output. The accept
-' arm therefore owes four inexpressible legs beside its signer
-' leg: the finite upper bound at or before the deadline, exactly
-' one escrow input counted by payment credential
-' (index.pebble:54-56), a payment output to the seller of at
-' least price (index.pebble:61-64), and that output carrying an
-' inline datum tagging it with the spent UTxO's own ref
-' (index.pebble:66-69). Accepting on the signer leg alone would
+' The locked AdaBasic surface exposes the validity interval's
+' effective LOWER bound (Ctx.ValidityStart, LD-A3) and UPPER-bound
+' fences (Ctx.ValidityEnd, ABA-46), the typed value predicates
+' (ABA-25), and continuation output-datum reads (ABA-45); there is
+' still no transaction input/output inspection or census, and no
+' output inline-datum decode beyond the continuation scan. The
+' accept arm therefore still owes inexpressible legs beside its
+' signer leg: exactly one escrow input counted by payment
+' credential (index.pebble:54-56), which no census spelling
+' counts, and the payment output's inline datum tagging it with
+' the spent UTxO's own ref (index.pebble:66-69), whose own-ref
+' operand has no sanctioned spelling. The upper-bound fence
+' (index.pebble:49-50) and the seller-payment floor
+' (index.pebble:61-64) have sanctioned spellings now (ABA-46,
+' ABA-25) but are not rendered while the arm's remaining legs
+' stay unverifiable. Accepting on the signer leg alone would
 ' let a datum-configured seller take the escrow after the
 ' deadline -- an unverified state transition -- so the arm fails
 ' closed (posture ladder rung b, ABA-22; CU-017/CU-211 posture).
@@ -56,11 +60,15 @@
 ' REQUIRE Ctx.ValidityStart > Deadline, matching the source's own
 ' strict > on the Finite lower bound (index.pebble:81; ABA-21: the
 ' source's operator decides). Deviation: the source's Finite
-' destructure rejects an open lower bound (index.pebble:80) while
-' the locked projection maps a finite open bound to t + 1 ms and
-' rejects only infinite or malformed bounds (LD-A3), so the
-' artifact can accept an open-bound refund the source would
-' reject. settle renders both signer legs and nothing else --
+' destructure takes the raw lower-bound point ignoring closure
+' (index.pebble:80) and the strict > rejects the equality case
+' there, while the locked projection maps a finite open bound to
+' t + 1 ms (LD-A3) -- so the artifact can accept an open-bound
+' refund at the deadline the source rejects. In short: for a
+' finite open lower bound, which the ledger does not produce,
+' this translation reads t+1 per LD-A3 where the source reads t;
+' for every ledger-built (closed) lower bound the fences agree.
+' settle renders both signer legs and nothing else --
 ' exactly the source's policy. recover renders the source's
 ' check-free accept.
 '
@@ -81,8 +89,9 @@
 ' Stronger: accept accepts nothing where the source accepts a
 ' non-empty class; recover rejects malformed/missing-datum sweeps
 ' the source accepts; the four-field decode is stricter than the
-' source's one-field state decode. Weaker: refund accepts open-
-' lower-bound transactions the source's Finite destructure rejects.
+' source's one-field state decode. Weaker: refund accepts the
+' open-bound-at-deadline tick the source's raw-point strict >
+' rejects.
 ' Configuration-dependent: buyer, seller, and price are datum-
 ' selected rather than compile-time-selected, so comparisons only
 ' align when the deposit datum names the true parties.
