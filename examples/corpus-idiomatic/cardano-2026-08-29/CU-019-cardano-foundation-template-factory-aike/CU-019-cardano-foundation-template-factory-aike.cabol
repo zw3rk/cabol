@@ -34,8 +34,13 @@
       * match (factory.ak 17-19, 30).
       *
       * Capability gaps on the locked surface (per CBL-26), recorded
-      * not silenced. The translated subset keeps the redeemer-shape
-      * discipline only:
+      * not silenced. Lane 53 takes the fail-closed rung (CBL-28
+      * rung b) for the only transition: accepting on the
+      * redeemer-shape discipline alone would authorize unverified
+      * product authorization, so the CreateProduct arm rejects.
+      * Net acceptance relation (CBL-28, lane 53): strictly
+      * STRONGER than the source — the artifact accepts no spends,
+      * so every source-valid product authorization rejects:
       *   - owner (VerificationKeyHash) and factory_marker_policy
       *     (PolicyId) are validator parameters; the surface has no
       *     parameter declaration form, so key_signed(
@@ -108,10 +113,16 @@
       *
            EVALUATE MATCHING REDEEMER
                WHEN CONSTR 0 (PRODUCT-POLICY-ID, PRODUCT-ID)
-      *    Owner signature, marker continuity on the spent and
-      *    continuing outputs, product-mint exactness, and the
-      *    datum's product-list update are recorded surface limits.
-                   ACCEPT
+      *    CreateProduct (lane 53 fail-closed, CBL-28 rung b).
+      *    The owner signature, marker continuity on the spent
+      *    and continuing outputs, product-mint exactness, and
+      *    the datum's product-list update (factory.ak 32-61)
+      *    need input/output/mint/value introspection with no
+      *    attested locked construct (CBL-25). Accepting on the
+      *    redeemer shape alone would authorize unverified
+      *    product authorization, so the arm rejects.
+                       REJECT BECAUSE
+                           "CREATE-PRODUCT CHECKS CANNOT BE VERIFIED"
                WHEN OTHER
                    REJECT BECAUSE "UNRECOGNISED FACTORY REDEEMER"
            END-EVALUATE.
