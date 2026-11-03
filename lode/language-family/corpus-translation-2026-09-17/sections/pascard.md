@@ -1659,3 +1659,20 @@ In-source form, a Free Pascal long switch where a `{...}` comment would start: `
 ### PAS-04 vs PAS-05-amended spelling note (lane 49 round 2, 2026-11-03)
 
 PAS-04's evidenced `PaymentKeyHash` spelling names the source-ecosystem field type; in-file datum-record declarations follow the PAS-05-amended builtin lattice (`PubKeyHash`/`Integer`) — the amended row governs declarations (CU-032/148/231/235/236 re-spelled `PaymentKeyHash` → `PubKeyHash`, each now compiles; any other `PaymentKeyHash` declaration still refuses `PASC-E2504`). Older rows stand unchanged.
+
+**PAS-36 — Sanctioned compositions of sanctioned legs (user decision 2026-11-03; lane 49 round 4).** A program whose only obstacle is one of the four compositions below now compiles on the canonical route (shared composition path, `src/pascard/canonical_v2.ml`; no new teaching shortcuts). Older rows stand unchanged; a leg the register does not sanction keeps its existing refusal. Operand law (PAS-08): key-hash slots take a datum field or a declared const spelling a 28-byte key — no UTF-8 teaching atom remains (FAM-2, user decision 2026-11-03).
+
+- Flat single and double `SignedBy` over datum/const operands under a spending purpose (PAS-07/08).
+- Case-dispatched minting arms under a minting purpose: the flat FC04 mint idiom (one-shot authority reference plus exactly-one mint, or exactly-one mint alone) and bare-accept arms (PAS-11/22).
+- Declared const operands inside case arms wherever a datum operand is sanctioned (signer, deadline, digest) (PAS-08/10).
+- Strict `StartsAfter` admitted everywhere its inclusive twin `StartsAtOrAfter` is sanctioned (same operand classes — datum field, integer literal, declared const), with the strict tick law: validity-lower equal to the bound rejects, bound-plus-one accepts (PAS-07/10).
+
+**DO** — [vector TBD: flat single SignedBy(Datum.x) unit] compiles; [vector TBD: accept vector] accepts and [vector TBD: reject vector] rejects by check on PasCard and on the CABOL translation with identical verdicts.
+
+**DO** — [vector TBD: flat double SignedBy unit] compiles; both-signer and single-signer vectors recorded.
+
+**DO** — [vector TBD: minting case unit] compiles under purpose minting; the mint arm and the bare arm each carry accept and reject vectors.
+
+**DO** — [vector TBD: const-operand arm unit] compiles; [vector TBD: StartsAfter arm unit] compiles with the strict tick vectors bound REJECT and bound-plus-one ACCEPT.
+
+**DON'T** — still refused with the reason named: CU-021 (undeclared preimage), CU-201 (placeholder TxId, PAS-11), CU-170/172/174/175/182/205 (value predicates in case arms, PAS-22 DON'T), flat signer-plus-validity pairs outside the four compositions (e.g. CU-041/042/050/154/164/208/211), datum-digest arms (e.g. CU-022/024/141/142), and signer legs under a minting purpose (e.g. CU-053).

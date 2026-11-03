@@ -1311,8 +1311,14 @@ let general_unsupported_error : F.error =
 
 let of_frag r = Result.map_error (fun e -> `Shape e) r
 
-let wrap_general_require ~scope ~context_var ~tag ~datum_index pred span success
-    : (F.fragment, family_shape_error) result =
+(** F2 (user decision 2026-11-03): the four sanctioned compositions lower
+    on this shared canonical path. [~purpose] selects the script-purpose
+    gate for context reads (spending arms vs minting arms). Mint legs lower
+    only under a minting purpose and non-mint legs only under spending; the
+    admission predicates enforce the split, and the leg constructors below
+    assume it. *)
+let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
+    span success : (F.fragment, family_shape_error) result =
   match pred with
   | P.V2_signed_by { signer = P.Bytes_lit (pkh, use_span); _ } ->
       of_frag
@@ -1342,6 +1348,17 @@ let wrap_general_require ~scope ~context_var ~tag ~datum_index pred span success
       in
       of_frag
         (F.validity_starts_at_or_after ~scope ~context_var ~deadline
+           ~site:(case_site ~tag ~role:"validity" span)
+           ~reject:"pascard: validity lower bound not met" ~success)
+  | P.V2_validity_starts_after { deadline = P.Int_lit deadline; _ } ->
+      (* F2: strict twin of the sanctioned inclusive lit leg. The bound
+         rejects; bound-plus-one accepts (strict tick law). *)
+      let* deadline =
+        of_frag
+          (finite_int ~code:"PASC-P5-E009" ~label:"deadline" span deadline)
+      in
+      of_frag
+        (F.validity_starts_after ~scope ~context_var ~deadline
            ~site:(case_site ~tag ~role:"validity" span)
            ~reject:"pascard: validity lower bound not met" ~success)
   | P.V2_validity_starts_at_or_after
@@ -1426,12 +1443,22 @@ let wrap_general_require ~scope ~context_var ~tag ~datum_index pred span success
                    ~overflow_reject:"pascard: too many paid outputs" ~success)))
   | P.V2_redeemer_sha256 { digest = P.Bytes_lit (digest, _); _ } -> (
       match hex_bytes digest with
-      | None -> Error (`Shape general_unsupported_error)
-      | Some digest_bytes ->
+      | Some digest_bytes when Bytes.length digest_bytes = 32 ->
           of_frag
             (F.redeemer_hash_is ~scope ~context_var ~digest:digest_bytes
                ~site:(case_site ~tag ~role:"sha256" span)
-               ~reject:"pascard: redeemer sha256 mismatch" ~success))
+               ~reject:"pascard: redeemer sha256 mismatch" ~success)
+      | _ when String.length digest = 28 ->
+          (* F2: a declared digest const resolves to decoded 28 bytes
+             (PaymentKeyHash-typed consts), not a hex string. Lowered
+             faithfully; a 32-byte sha256 can never equal 28 bytes, so
+             the arm is unsatisfiable but fail-closed. *)
+          of_frag
+            (F.redeemer_hash_is ~scope ~context_var
+               ~digest:(Bytes.of_string digest)
+               ~site:(case_site ~tag ~role:"sha256" span)
+               ~reject:"pascard: redeemer sha256 mismatch" ~success)
+      | _ -> Error (`Shape general_unsupported_error))
   (* R-P (2026-10-03): typed Constr redeemer reads as predicate operands.
      Each read walks ScriptContext -> redeemer -> UnConstrData and fails
      closed on a non-Constr redeemer, an out-of-range index, or a payload
@@ -1441,7 +1468,7 @@ let wrap_general_require ~scope ~context_var ~tag ~datum_index pred span success
       { signer = P.Bytes_redeemer_field { index; index_span };
         span = use_span; _ } ->
       of_frag
-        (F.with_redeemer_field ~purpose:F.Guard_spending ~scope ~context_var
+        (F.with_redeemer_field ~purpose ~scope ~context_var
            ~index ~element:F.Datum_bytes
            ~site:(case_site ~tag ~role:"signer.redeemer" index_span)
            ~reject:"pascard: redeemer signer unreadable"
@@ -1456,7 +1483,7 @@ let wrap_general_require ~scope ~context_var ~tag ~datum_index pred span success
       { deadline = P.Int_redeemer_field { index; index_span };
         span = use_span; _ } ->
       of_frag
-        (F.with_redeemer_field ~purpose:F.Guard_spending ~scope ~context_var
+        (F.with_redeemer_field ~purpose ~scope ~context_var
            ~index ~element:F.Datum_int
            ~site:(case_site ~tag ~role:"validity.redeemer" index_span)
            ~reject:"pascard: redeemer deadline unreadable"
@@ -1469,7 +1496,7 @@ let wrap_general_require ~scope ~context_var ~tag ~datum_index pred span success
       { deadline = P.Int_redeemer_field { index; index_span };
         span = use_span; _ } ->
       of_frag
-        (F.with_redeemer_field ~purpose:F.Guard_spending ~scope ~context_var
+        (F.with_redeemer_field ~purpose ~scope ~context_var
            ~index ~element:F.Datum_int
            ~site:(case_site ~tag ~role:"validity.redeemer" index_span)
            ~reject:"pascard: redeemer deadline unreadable"
@@ -1480,7 +1507,7 @@ let wrap_general_require ~scope ~context_var ~tag ~datum_index pred span success
   | P.V2_validity_starts_at_or_after
       { deadline = P.Int_redeemer_tag tag_span; span = use_span; _ } ->
       of_frag
-        (F.with_redeemer_tag ~purpose:F.Guard_spending ~scope ~context_var
+        (F.with_redeemer_tag ~purpose ~scope ~context_var
            ~site:(case_site ~tag ~role:"tag" tag_span)
            ~reject:"pascard: redeemer tag unreadable"
            ~body:(fun tag_var ->
@@ -1491,7 +1518,7 @@ let wrap_general_require ~scope ~context_var ~tag ~datum_index pred span success
   | P.V2_validity_starts_after
       { deadline = P.Int_redeemer_tag tag_span; span = use_span; _ } ->
       of_frag
-        (F.with_redeemer_tag ~purpose:F.Guard_spending ~scope ~context_var
+        (F.with_redeemer_tag ~purpose ~scope ~context_var
            ~site:(case_site ~tag ~role:"tag" tag_span)
            ~reject:"pascard: redeemer tag unreadable"
            ~body:(fun tag_var ->
@@ -1506,14 +1533,14 @@ let wrap_general_require ~scope ~context_var ~tag ~datum_index pred span success
           { index = minimum_index; index_span = minimum_span };
         span = paid_span; _ } ->
       of_frag
-        (F.with_redeemer_field ~purpose:F.Guard_spending ~scope ~context_var
+        (F.with_redeemer_field ~purpose ~scope ~context_var
            ~index:beneficiary_index ~element:F.Datum_bytes
            ~site:
              (case_site ~tag ~role:"paid.beneficiary.redeemer"
                 beneficiary_span)
            ~reject:"pascard: paid beneficiary unreadable"
            ~body:(fun paid_var ->
-             F.with_redeemer_field ~purpose:F.Guard_spending ~scope
+             F.with_redeemer_field ~purpose ~scope
                ~context_var ~index:minimum_index ~element:F.Datum_int
                ~site:
                  (case_site ~tag ~role:"paid.minimum.redeemer" minimum_span)
@@ -1529,9 +1556,24 @@ let wrap_general_require ~scope ~context_var ~tag ~datum_index pred span success
                    ~overflow_site:(case_site ~tag ~role:"paid.overflow" span)
                    ~reject:"pascard: value paid below minimum"
                    ~overflow_reject:"pascard: too many paid outputs" ~success)))
+  | P.V2_authority_spent { tx_id; index; span = use_span; _ } ->
+      (* F2: FC04 one-shot authority leg. The tx_id resolved to 32 bytes;
+         placeholders never reach this constructor (PAS-11). *)
+      of_frag
+        (F.minting_authority_input_spent ?max_inputs:None ~scope ~context_var
+           ~tx_id:(Bytes.of_string tx_id) ~index
+           ~site:(case_site ~tag ~role:"authority" use_span)
+           ~reject:"pascard: authority input not spent" ~success)
+  | P.V2_mints_exactly_one { span = use_span; _ } ->
+      (* F2: FC04 exactly-one-mint leg (alone or above the authority leg). *)
+      of_frag
+        (F.minting_exactly_one_token ?max_policies:None ~scope ~context_var
+           ~site:(case_site ~tag ~role:"mint" use_span)
+           ~reject:"pascard: mint is not exactly one token" ~success)
   | _ -> Error (`Shape general_unsupported_error)
 
-let compose_general_arm ~scope ~context_var ~datum_index (arm : P.v2_case_arm) =
+let compose_general_arm ~scope ~purpose ~context_var ~datum_index
+    (arm : P.v2_case_arm) =
   let tag = arm.P.constructor.P.tag in
   match List.rev arm.P.body with
   | P.V2_accept accept_span :: prefix_rev -> (
@@ -1547,8 +1589,8 @@ let compose_general_arm ~scope ~context_var ~datum_index (arm : P.v2_case_arm) =
               let* success = acc in
               match stmt with
               | P.V2_require (pred, span) ->
-                  wrap_general_require ~scope ~context_var ~tag ~datum_index pred
-                    span success
+                  wrap_general_require ~scope ~purpose ~context_var ~tag
+                    ~datum_index pred span success
               | P.V2_accept _ | P.V2_case _ ->
                   Error (`Shape general_unsupported_error))
             requires (Ok terminal))
@@ -1568,11 +1610,14 @@ let first_unsupported_span (arm : P.v2_case_arm) =
               { deadline = P.Int_redeemer_field _; _ }
           | P.V2_validity_starts_at_or_after
               { deadline = P.Int_redeemer_tag _; _ }
+          | P.V2_validity_starts_after { deadline = P.Int_lit _; _ }
           | P.V2_validity_starts_after { deadline = P.Int_datum _; _ }
           | P.V2_validity_starts_after
               { deadline = P.Int_redeemer_field _; _ }
           | P.V2_validity_starts_after
               { deadline = P.Int_redeemer_tag _; _ }
+          | P.V2_authority_spent _
+          | P.V2_mints_exactly_one _
           | P.V2_validity_datum_deadline _
           | P.V2_value_paid_to_at_least
               { beneficiary = P.Bytes_lit _; amount = P.Int_lit _; _ }
@@ -1654,7 +1699,154 @@ let arm_max_redeemer_index (arm : P.v2_case_arm) : int option =
   | -1 -> None
   | max_index -> Some max_index
 
-let try_general_case_fragment ~scope (program : P.v2_program) :
+(** F2 (user decision 2026-11-03): the sanctioned minting-arm shape.
+    Every arm ends in accept; each require is either the FC04 one-shot
+    authority reference, exactly-one mint (alone or above the authority
+    leg), or nothing (bare accept). Signer, validity, paid, and digest
+    legs under a minting purpose stay refused. *)
+let is_mint_leg pred =
+  match pred with
+  | P.V2_authority_spent _ | P.V2_mints_exactly_one _ -> true
+  | _ -> false
+
+let arm_is_minting_shape (arm : P.v2_case_arm) =
+  match List.rev arm.P.body with
+  | P.V2_accept _ :: prefix_rev ->
+      List.for_all
+        (function
+          | P.V2_require (pred, _) -> is_mint_leg pred
+          | _ -> false)
+        prefix_rev
+  | _ -> false
+
+let program_is_minting_case (program : P.v2_program) =
+  match program.P.body with
+  | [ P.V2_case { arms; default; _ } ] ->
+      default = [] && arms <> []
+      && List.for_all arm_is_minting_shape arms
+  | _ -> false
+
+(** F2: the sanctioned general-case shape for a spending program — every
+    arm ends in accept and every require is on the shared allowlist
+    ([first_unsupported_span] is the single source of truth), with no
+    mint legs (those belong to the minting shape above). Multi-arm,
+    mixed, and value-bearing cases keep flowing to teaching. *)
+let arm_is_spending_shape (arm : P.v2_case_arm) =
+  match List.rev arm.P.body with
+  | P.V2_accept _ :: prefix_rev ->
+      Option.is_none (first_unsupported_span arm)
+      && List.for_all
+           (function
+             | P.V2_require (pred, _) -> not (is_mint_leg pred)
+             | _ -> false)
+           prefix_rev
+  | _ -> false
+
+let program_is_spending_case (program : P.v2_program) =
+  match program.P.body with
+  | [ P.V2_case { arms; default; _ } ] ->
+      default = [] && arms <> []
+      && List.for_all arm_is_spending_shape arms
+  | _ -> false
+
+(** True when the program declares a datum record with fields (the
+    spending datum-constr guard reads them; minting programs with datum
+    fields stay on the teaching route). *)
+let has_datum_fields (program : P.v2_program) =
+  List.exists
+    (fun record -> record.P.fields <> [])
+    program.P.records
+
+(** F2 (user decision 2026-11-03): flat single and double [SignedBy]
+    bodies over datum fields or declared consts (both resolve to
+    [Bytes_lit]/[Bytes_datum]). Anything else in a flat body — validity,
+    paid, digest, mint, case — stays on the teaching route. *)
+let is_flat_signer_body (program : P.v2_program) =
+  let legs_ok = function
+    | P.V2_require (P.V2_signed_by { signer = P.Bytes_lit _; _ }, _) -> true
+    | P.V2_require (P.V2_signed_by { signer = P.Bytes_datum _; _ }, _) -> true
+    | _ -> false
+  in
+  match program.P.body with
+  | [ P.V2_require _ as r1; P.V2_accept _ ] -> legs_ok r1
+  | [ P.V2_require _ as r1; P.V2_require _ as r2; P.V2_accept _ ] ->
+      legs_ok r1 && legs_ok r2
+  | _ -> false
+
+(** Lower a flat 1-2 signer body: one purpose-gated context decode, then
+    the signer legs in source order, then unit. Lit operands lower by
+    constant key; datum operands resolve through the program's single
+    record ([`Refused] carries the located E023). Only
+    [is_flat_signer_body] shapes reach here. *)
+let build_flat_signer_fragment ~scope ~context_var ~records
+    (body : P.v2_statement list) : (F.fragment, family_shape_error) result =
+  let wrap_leg leg_index pred span success =
+    let flat_site role =
+      site (Printf.sprintf "pascard.v2.flat.leg%d.%s" leg_index role) span
+    in
+    match pred with
+    | P.V2_signed_by { signer = P.Bytes_lit (pkh, _); _ } ->
+        of_frag
+          (E.signer_present ~bounds:E.bounds
+             ~overflow_site:(flat_site "signer.overflow")
+             ~overflow_reject:"pascard: too many signatories" ~scope
+             ~context_var ~pkh:(Bytes.of_string pkh)
+             ~site:(flat_site "signer")
+             ~reject:"pascard: required signer missing" ~success)
+    | P.V2_signed_by { signer = P.Bytes_datum field; span = use_span; _ } ->
+        let* index = record_datum_index ~span:use_span records field in
+        of_frag
+          (F.with_datum_field ~scope ~context_var ~index ~element:F.Datum_bytes
+             ~site:(flat_site "signer.datum")
+             ~reject:"pascard: signer datum unreadable"
+             ~body:(fun pkh_var ->
+               E.signer_present_bound ~bounds:E.bounds
+                 ~overflow_site:(flat_site "signer.overflow")
+                 ~overflow_reject:"pascard: too many signatories" ~scope
+                 ~context_var ~pkh_var ~site:(flat_site "signer")
+                 ~reject:"pascard: required signer missing" ~success))
+    | _ -> Error (`Shape general_unsupported_error)
+  in
+  match List.rev body with
+  | P.V2_accept accept_span :: prefix_rev -> (
+      let terminal =
+        F.unit_success ~scope ~site:(site "pascard.v2.flat.accept" accept_span)
+      in
+      match terminal with
+      | Error err -> Error (`Shape err)
+      | Ok terminal -> (
+          let reqs =
+            List.rev prefix_rev
+            |> List.filter_map (function
+                 | P.V2_require (pred, span) -> Some (pred, span)
+                 | _ -> None)
+          in
+          match
+            List.fold_right
+              (fun (leg_index, (pred, span)) acc ->
+                let* success = acc in
+                wrap_leg leg_index pred span success)
+              (List.mapi (fun i req -> (i, req)) reqs)
+              (Ok terminal)
+          with
+          | Ok legs ->
+              of_frag
+                (F.with_decoded_context ~purpose:F.Guard_spending ~scope
+                   ~context_var
+                   ~decoder_use_site:
+                     (site "pascard.v2.flat.projection" accept_span)
+                   ~stable_projection_site:None
+                   ~reject:"pascard: context purpose mismatch" ~body:(fun _ ->
+                     Ok legs))
+          | Error _ as err -> err))
+  | _ -> Error (`Shape general_unsupported_error)
+
+(** F2 (user decision 2026-11-03): [~purpose] selects the
+    script-purpose gate for the decoded context. Minting programs reach
+    this fragment only for the sanctioned minting-arm shape; a minting
+    program that also declares datum fields stays on the teaching route
+    (the datum-constr guard below is spending-specific). *)
+let try_general_case_fragment ~scope ~purpose (program : P.v2_program) :
     family_fragment_attempt option =
   match program.P.parameters, program.P.body with
   | [ context ],
@@ -1665,7 +1857,9 @@ let try_general_case_fragment ~scope (program : P.v2_program) :
           arms; default; span = case_span; _ } ]
     when context.P.typ = P.Scalar P.ScriptContext && context.P.immutable
          && same_context context entry_context && default = [] && arms <> []
-         && not (is_canonical_vault_lit_pair arms) -> (
+         && not (is_canonical_vault_lit_pair arms)
+         && (purpose <> F.Guard_minting || not (has_datum_fields program))
+       -> (
       let datum_index ~span name =
         record_datum_index ~span program.P.records name
       in
@@ -1673,8 +1867,8 @@ let try_general_case_fragment ~scope (program : P.v2_program) :
         | [] -> Ok (List.rev acc)
         | (arm : P.v2_case_arm) :: rest -> (
             match
-              compose_general_arm ~scope ~context_var:context.P.spelling
-                ~datum_index arm
+              compose_general_arm ~scope ~purpose
+                ~context_var:context.P.spelling ~datum_index arm
             with
             | Error (`Refused diagnostic) -> Error (`Located diagnostic)
             | Error (`Shape err)
@@ -1724,7 +1918,7 @@ let try_general_case_fragment ~scope (program : P.v2_program) :
           in
           let projection = site "case.projection" projection_span in
           let dispatch =
-            F.with_decoded_context ~purpose:F.Guard_spending ~scope
+            F.with_decoded_context ~purpose ~scope
               ~context_var:context.P.spelling ~decoder_use_site:projection
               ~stable_projection_site:(Some projection)
               ~reject:"pascard: unknown action"
@@ -1750,11 +1944,15 @@ let try_general_case_fragment ~scope (program : P.v2_program) :
   | _ -> None
 
 let use_teaching_route ?purpose:_ (program : P.v2_program) =
-  (* Canonical residuals stay Spending-only (PASC-P5-E013). Source-stated
+  (* Canonical residuals stay Spending-only (PASC-P5-E013), except the
+     F2-sanctioned shapes below (user decision 2026-11-03): flat 1-2
+     SignedBy bodies and allowlisted case arms under Spending, and the
+     FC04 mint-idiom/bare-accept arms under Minting. Source-stated
      remaining purposes — empty accept included — belong to teaching
      [declare_purpose], not the FC00 Spending decoder. *)
   match program.P.purpose with
-  | Some Cabol_kernel.Script_context.Minting
+  | Some Cabol_kernel.Script_context.Minting ->
+      not (program_is_minting_case program)
   | Some Cabol_kernel.Script_context.Rewarding
   | Some Cabol_kernel.Script_context.Certifying
   | Some Cabol_kernel.Script_context.Voting
@@ -1763,7 +1961,11 @@ let use_teaching_route ?purpose:_ (program : P.v2_program) =
   | Some Cabol_kernel.Script_context.Spending | None -> (
       match flagship program with
       | Ok _ -> false
-      | Error _ -> not (is_fc05_case program.P.body))
+      | Error _ ->
+          not
+            (is_fc05_case program.P.body
+            || is_flat_signer_body program
+            || program_is_spending_case program))
 
 (** Canonical (non-teaching) admission through fragment construction and
     source-map loc validation — the same seam [compile_typed] owns before
@@ -1809,7 +2011,14 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
   match bound_error with
   | Some diagnostic -> Error [ diagnostic ]
   | None ->
-  if purpose <> Cabol_kernel.Script_context.Spending then
+  let purpose_admitted =
+    purpose = Cabol_kernel.Script_context.Spending
+    || purpose = Cabol_kernel.Script_context.Minting
+       && program_is_minting_case program
+  in
+  (* F2: Minting is admitted only for the sanctioned minting-arm shape;
+     every other non-Spending purpose keeps the E013 refusal. *)
+  if not purpose_admitted then
     Error
       (failure "PASC-P5-E013"
          "v2 canonical residuals support only Spending purpose")
@@ -1982,12 +2191,39 @@ let admit_canonical_typed ?(purpose : Cabol_kernel.Script_context.purpose option
                                    ~language_id:"pascard" ())
                           | _ -> Error teach_err, None)
                       | None -> (
-                          match try_general_case_fragment ~scope program with
+                          let guard =
+                            match purpose with
+                            | Cabol_kernel.Script_context.Minting ->
+                                F.Guard_minting
+                            | _ -> F.Guard_spending
+                          in
+                          match
+                            try_general_case_fragment ~scope ~purpose:guard
+                              program
+                          with
                           | Some (Family_built fragment_result) ->
                               fragment_result, None
                           | Some (Family_located diagnostic) ->
                               Error teach_err, Some diagnostic
                           | None -> Error teach_err, None)))
+              | _ when purpose = Cabol_kernel.Script_context.Spending
+                && is_flat_signer_body program -> (
+                  match program.P.parameters with
+                  | [ context ] ->
+                      (match
+                         build_flat_signer_fragment ~scope ~context_var:context.P.spelling
+                           ~records:program.P.records program.P.body
+                       with
+                       | Ok fragment -> (Ok fragment, None)
+                       | Error (`Shape err) -> (Error err, None)
+                       | Error (`Refused diagnostic) ->
+                           (* The [`Refused] E023 carries the located
+                              diagnostic; the fragment error below never
+                              surfaces (the located diagnostic does). *)
+                           ( Error
+                               { F.code = "PASC-P5-E023"; message = "flat signer body: datum field unreadable" },
+                             Some diagnostic ))
+                  | _ -> Error { F.code = "PASC-P5-E012"; message }, None)
               | _ -> Error { F.code = "PASC-P5-E012"; message }, None)
           | _, Error error -> Error error, None
         in
