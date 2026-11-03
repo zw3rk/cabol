@@ -38,6 +38,7 @@ module Canonical_v2 : sig
   type parsed = {
     surface : Surface_ast.v2_program;
     typed : Pascore.v2_program;
+    warnings : Surface_ast.diagnostic list;
   }
   val parse :
     ?filename:string -> string -> (parsed, Surface_bridge.error) result

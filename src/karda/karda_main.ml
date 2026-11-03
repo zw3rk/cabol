@@ -32,6 +32,9 @@ let usage () =
     \    [-O LEVEL | --no-optimize]\n\
     \  (no -O and no --no-optimize compiles at O3; -O LEVEL is 0..3; --no-optimize is -O0)\n\
     \    [--beneficiary PKH --minimum INT --deadline INT]\n\
+    \    (probe-only specialization for the FC01 live route: on any other\n\
+    \     route the flags are ignored with a stderr warning and the artifact\n\
+    \     is unchanged)\n\
     \    [--params SIDECAR]\n\
     \    [--mode residual|fixture-residual]\n\
     \    [--flagship fc05]  (optional catalog overlay; not required for compile)\n\
@@ -780,6 +783,26 @@ let cmd_compile ?requested_optimization ?(requested_flagship : string option)
             "warning: --flagship %s is not honored: this source is not an %s program, so the overlay has no effect (KARD-E2400); compiling via the route that owns the source"
             flagship (String.uppercase_ascii flagship))
    | _ -> ());
+  (* R3 (controller decision): a probe-only specialization the source's route
+     ignores is never silent. Compile proceeds unchanged (rc and UPLC are
+     identical with or without the flags); one stderr warning names the
+     ignored flags and states they do not affect the artifact. *)
+  (match fc01_specialization with
+   | Some _
+     when not (Karda_cli_honesty.consumes_fc01_specialization src) ->
+       prerr_endline
+         "warning: --beneficiary/--minimum/--deadline are not honored: this \
+          source does not take the FC01 live route, so the probe-only \
+          specialization does not affect the artifact"
+   | Some _ | None -> ());
+  (match fc05_specialization with
+   | Some _
+     when not (Karda_cli_honesty.consumes_fc05_specialization src) ->
+       prerr_endline
+         "warning: --flagship fc05 --beneficiary/--custodian/--minimum/--deadline \
+          are not honored: this source does not take the FC05 vault route, so \
+          the probe-only specialization does not affect the artifact"
+   | Some _ | None -> ());
   match
     (try Some (compile_for_cli ()) with
      | Invalid_argument msg ->

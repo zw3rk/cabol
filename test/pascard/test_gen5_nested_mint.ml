@@ -267,10 +267,11 @@ let test_gen4_single_helper_still_compiles _ =
   reject compiled "wrong signer" (data ~signatories:[ pkh_ben ]);
   reject compiled "missing signer" (data ~signatories:[])
 
-(* − default spending + MintsExactlyOne fail-closes (purpose mismatch). *)
+(* − default spending + MintsExactlyOne fail-closes with the located
+   purpose refusal [PASC-E2330] naming Spending (lane 49 P2). *)
 let test_spending_mints_exactly_one_fail_closes _ =
   assert_fail_closed ~label:"default spending + MintsExactlyOne"
-    ~must_codes:[ "PASC-P5-E022" ] spending_mints_exactly_one_source
+    ~must_codes:[ "PASC-E2330" ] spending_mints_exactly_one_source
 
 (* − recursive call inside the same function fail-closes. *)
 let test_recursive_call_fail_closes _ =

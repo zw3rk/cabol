@@ -37,8 +37,9 @@
       * Must be signed by beneficiary
            VALIDATE SIGNATURE OF BENEFICIARY.
       *
-      * Must be after deadline
-           VALIDATE TIME-RANGE IS AFTER DEADLINE.
+      * Must be at or after deadline (inclusive fence: the validity
+      * lower bound is at least the deadline)
+           VALIDATE TIME-RANGE IS AT OR AFTER DEADLINE.
       *
            ACCEPT.
 

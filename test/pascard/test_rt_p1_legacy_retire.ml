@@ -19,7 +19,13 @@
      (runtime evidence P11: [PASC-P5-E010] "expected ';'") is asserted
      against the new diagnostic: the same source that produced it now
      produces the retire code, and neither the code nor the captured text
-     appears. *)
+     appears.
+   R reg_RT_P1_retired_fixtures_pinned — R2 lane (review N4, 2026-11-03):
+     the 15 retired v1 fixture files themselves (every legacy-classified
+     file under test/pascard/fixtures except require_chain.pascard,
+     which the L31 fence already reads) are pinned as expected
+     [PASC-CLI-LEGACY-RETIRE] refusals, so the kept evidence is
+     exercised. *)
 
 open OUnit2
 
@@ -172,6 +178,77 @@ let test_reg_RT_P1_expected_semicolon_gone _ =
      in
      go 0)
 
+let project_root =
+  let rec loop directory =
+    if Sys.file_exists (Filename.concat directory "dune-project") then directory
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then failwith "could not find project root"
+      else loop parent
+  in
+  loop (Filename.dirname Sys.executable_name)
+
+let fixture_path name =
+  Filename.concat
+    (Filename.concat project_root "test/pascard/fixtures")
+    name
+
+(* Every legacy-classified fixture file except require_chain.pascard
+   (read by the L31 fence through the sealed legacy parser). Verified
+   2026-11-03: each refuses through the product route with exactly the
+   retirement diagnostic (main-exe probe and this loop). *)
+let retired_fixture_files =
+  [ "accept.pascard"; "c01_live_case.pascard"; "c01_live_sc.pascard";
+    "c06_live_sc.pascard"; "let_bind.pascard"; "lovelace_leq_ok.pascard";
+    "multi_require.pascard"; "purpose_minting.pascard";
+    "purpose_minting_params_first.pascard"; "redeemer_unit.pascard";
+    "reject.pascard"; "reject_bare.pascard"; "require_eq_ok.pascard";
+    "require_eq_var.pascard"; "require_false.pascard" ]
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () -> really_input_string ic (in_channel_length ic))
+
+let test_reg_RT_P1_retired_fixtures_pinned _ =
+  assert_equal ~msg:"retired fixture count" 15
+    (List.length retired_fixture_files);
+  List.iter
+    (fun name ->
+      let path = fixture_path name in
+      assert_bool (name ^ ": fixture file exists") (Sys.file_exists path);
+      let src = read_file path in
+      let outcome = P.compile_source src in
+      assert_equal ~msg:(name ^ ": no artifacts") None
+        outcome.Compile.artifacts;
+      let codes =
+        List.map (fun (d : Diag.t) -> d.Diag.code) outcome.Compile.diagnostics
+      in
+      assert_bool
+        (name ^ ": carries the retirement diagnostic, got: "
+        ^ String.concat ", " codes)
+        (List.mem retire_code codes);
+      assert_bool (name ^ ": no generic E010")
+        (not (List.mem "PASC-P5-E010" codes));
+      (match
+         List.find_opt (fun (d : Diag.t) -> d.Diag.code = retire_code)
+           outcome.Compile.diagnostics
+       with
+      | None -> assert_failure (name ^ ": retire diagnostic missing")
+      | Some d -> (
+          match d.Diag.primary with
+          | Some loc -> assert_equal ~msg:(name ^ ": primary line") 1 loc.Diag.line_start
+          | None -> assert_failure (name ^ ": retire diagnostic unlocated")));
+      (* check_source agrees with compile on the file. *)
+      let check = P.check_source src in
+      let check_codes = List.map (fun (d : Diag.t) -> d.Diag.code) check in
+      assert_bool (name ^ ": check carries the retirement diagnostic")
+        (List.mem retire_code check_codes);
+      assert_bool (name ^ ": check has an error")
+        (Diag.has_error check))
+    retired_fixture_files
+
 let () =
   run_test_tt_main
     ("test-rt-p1-legacy-retire"
@@ -182,4 +259,6 @@ let () =
            >:: test_rt_p1_neg_no_generic_e010_for_legacy;
            "reg_RT_P1_expected_semicolon_gone"
            >:: test_reg_RT_P1_expected_semicolon_gone;
+           "reg_RT_P1_retired_fixtures_pinned"
+           >:: test_reg_RT_P1_retired_fixtures_pinned;
          ])

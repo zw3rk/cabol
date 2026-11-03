@@ -38,7 +38,7 @@
 program PlutusAppsUseCasePubKey;
 plutus v3
 purpose spending
-type PubKeyDatum record owner:PaymentKeyHash
+type PubKeyDatum record owner:PubKeyHash
 params Context: ScriptContext of PubKeyDatum
 redeemer _
 begin

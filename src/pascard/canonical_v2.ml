@@ -21,6 +21,7 @@ type flagship = Fc01 | Fc03
 type parsed = {
   surface : S.v2_program;
   typed : P.v2_program;
+  warnings : S.diagnostic list;
 }
 
 let parse ?(filename = "<input>") source =
@@ -29,7 +30,7 @@ let parse ?(filename = "<input>") source =
     Surface_resolve.resolve_v2_with_set_expr_spans
       ~set_expr_spans:bridged.set_expr_spans bridged.program
   with
-  | Ok typed -> Ok { surface = bridged.program; typed }
+  | Ok (typed, warnings) -> Ok { surface = bridged.program; typed; warnings }
   | Error diagnostics -> Error (Surface_bridge.Diagnostics diagnostics)
 
 let scalar_type_name = function
@@ -335,6 +336,29 @@ let failure_of_surface_error (error : Surface_bridge.error) : B.Compile.compile_
               ~origin:B.Diagnostic.Parser ~language_id:"pascard" ();
           ];
       }
+
+(** Surface teaching-atom warnings as backend [Warning] diagnostics (P1
+    diagnostics lane, 2026-11-03). Same span/note rendering as the refusal
+    channel above, but [Warning] severity so outcomes still carry artifacts
+    and [Diagnostic.has_error] stays false. *)
+let warnings_of_surface_diagnostics (warnings : S.diagnostic list) :
+    B.Diagnostic.t list =
+  List.map
+    (fun (diagnostic : S.diagnostic) ->
+      let notes =
+        match diagnostic.S.related with
+        | None -> []
+        | Some span ->
+            let s = span.S.start_pos in
+            let e = span.S.end_pos in
+            [ Printf.sprintf "related %s:%d:%d-%d:%d" span.S.filename s.line
+                s.column e.line e.column ]
+      in
+      B.Diagnostic.warning ~code:diagnostic.S.code
+        ~message:diagnostic.S.message
+        ~primary:(diagnostic_loc_of_span diagnostic.S.primary)
+        ~notes ~origin:B.Diagnostic.Typing ~language_id:"pascard" ())
+    warnings
 
 let flagship (program : P.v2_program) =
   match program.P.body with
@@ -2202,7 +2226,8 @@ let check_source ?purpose ?(filename = "<input>") ?output_file source =
   match parse ~filename source with
   | Error error -> (failure_of_surface_error error).diagnostics
   | Ok parsed ->
-      check_typed ?purpose ~filename ?output_file ~source parsed.typed
+      warnings_of_surface_diagnostics parsed.warnings
+      @ check_typed ?purpose ~filename ?output_file ~source parsed.typed
 
 let compile_typed_without_fences ?requested_optimization ?config
     ?(purpose : Cabol_kernel.Script_context.purpose option = None)
@@ -2396,7 +2421,15 @@ let compile_typed ?config ?purpose ?filename ?output_file ~source __p1 =
 let compile_source_with ?requested_optimization ?config ?purpose ?(filename = "<input>") ?output_file source =
   match parse ~filename source with
   | Error error -> failure_of_surface_error error
-  | Ok parsed -> compile_typed_with ?requested_optimization ?config ?purpose ~filename ?output_file ~source parsed.typed
+  | Ok parsed ->
+      let outcome =
+        compile_typed_with ?requested_optimization ?config ?purpose ~filename ?output_file ~source parsed.typed
+      in
+      (* P1 warnings annotate every outcome (success or refusal): they never
+         block, so they append after the lowerer's own diagnostics. *)
+      { outcome with
+        diagnostics =
+          outcome.diagnostics @ warnings_of_surface_diagnostics parsed.warnings }
 
 let compile_source ?config ?purpose ?filename ?output_file __p1 =
   compile_source_with ?config ?purpose ?filename ?output_file __p1

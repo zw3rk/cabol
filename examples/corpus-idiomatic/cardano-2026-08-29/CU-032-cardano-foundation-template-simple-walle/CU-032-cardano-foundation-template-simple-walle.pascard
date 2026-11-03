@@ -40,7 +40,7 @@
 program CardanoFoundationTemplateSimpleWallet;
 plutus v3
 purpose spending
-type SimpleWalletDatum record owner:PaymentKeyHash
+type SimpleWalletDatum record owner:PubKeyHash
 params Context: ScriptContext of SimpleWalletDatum
 redeemer _
 begin
