@@ -45,7 +45,13 @@ val expect_bytes28 :
   reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
 val expect_key_hash_list :
   ?policy:Cabol_common.Check_policy.t ->
-  ?list_var:Cps_ast.var -> reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+  ?list_var:Cps_ast.var -> reject:string -> Cps_ast.var -> Cps_ast.term ->
+  Cps_ast.term
+val expect_fixed_occurs :
+  ?policy:Cabol_common.Check_policy.t ->
+  ?list_var:Cps_ast.var -> n:int ->
+  elem:(Cps_ast.var -> Cps_ast.term -> Cps_ast.term) ->
+  reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
 val expect_interval_lower :
   ?policy:Cabol_common.Check_policy.t -> ?ledger_shape:bool ->
   ?vars:interval_vars -> reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
@@ -98,6 +104,7 @@ val cached_txinfo_list :
 val txinfo_typed_children :
   Transform_context.context -> (int * Cabol_common.Ast.data_description) list
 val check_txinfo_positions : Transform_context.context -> unit
+val refuse_unsupported_occurs : Transform_context.context -> unit
 val boundary_field_var : Transform_context.context -> int -> Cps_ast.var
 val range_boundary : Transform_context.context -> bool
 val sigs_boundary : Transform_context.context -> bool

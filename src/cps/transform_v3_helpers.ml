@@ -242,6 +242,37 @@ let expect_key_hash_list ?(policy = Policy.all_on) ?list_var ~reject data_var bo
   else
     walked
 
+(** A fixed [OCCURS n TIMES] table in a positional record: one field
+    holding a Data list of exactly [n] elements, each checked by
+    [elem]. The kind is proven before the unwrap; every step is
+    null-tested before it is taken, so a short or long list ends in
+    the script's own [error] term, never in a builtin fault (the
+    "total decode" rule above). [elem] is the per-element check
+    selected by the item's declared kind: [expect_bytes28] for
+    PAYMENT-KEY-HASH, an integer check for INTEGER / POSIX-TIME, a
+    bytes check for BYTE-STRING, and no check for an untyped or group
+    item (a group element is a Constr the reader destructures; an
+    untyped element has no kind to prove). A fixed table is one field:
+    the declared count is the list length, not extra Constr fields
+    (CU-032's banner: [owner pkh (n entries)] is one entry of the
+    datum Constr; the indexed reader unLists that same field). *)
+let expect_fixed_occurs ?(policy = Policy.all_on) ?list_var ~n ~elem ~reject
+    data_var body =
+  let lst =
+    match list_var with Some v -> v | None -> fresh_var "v3_fix_list"
+  in
+  let elem_vars = List.init n (fun _ -> fresh_var "v3_fix_elem") in
+  let fields = List.mapi (fun i v -> (i, v)) elem_vars in
+  let checked = List.fold_right (fun v acc -> elem v acc) elem_vars body in
+  let listed =
+    bind_primop PUnListData [ TVar data_var ] lst
+      (validate_exact_list_with_fields_explicit ~policy ~force_explicit:true
+         ~from_var:lst ~expected:n ~fields ~reject checked)
+  in
+  if Policy.class_on policy Policy.Fault_guards then
+    require_kind ~policy ~kind:KList ~reject data_var listed
+  else listed
+
 (** Variables the interval check binds for the statements that read the
     same interval later (they reuse the decomposition instead of walking
     TxInfo, interval, bound, point and closure again). *)
@@ -403,8 +434,57 @@ let check_declared ?(policy = Policy.all_on) ?(ledger_shape = false) ?list_var
     let discarded = fresh_var "v3_fault_unwrap" in
     bind_primop op [ TVar data_var ] discarded body
   in
-  match d.declared_type, d.occurs_dynamic with
-  | Some DtPaymentKeyHash, true ->
+  (* A static OCCURS n TIMES item in a positional record is one field
+     holding a Data list of exactly n elements (same shape the indexed
+     reader unLists); the scalar arms below would demand one scalar
+     element instead, which no datum satisfies together with the
+     reader. FIELD-INDEX aliases keep the legacy treatment: the index
+     names a ledger field whose length the ledger owns (the signatory
+     scan bound), so no shape is asserted there. *)
+  match d.occurs with
+  | Some (n, _) when d.field_index = None ->
+      if skip_ledger then
+        match list_var with
+        | Some v -> bind_primop PUnListData [ TVar data_var ] v body
+        | None -> body
+      else
+        let elem_int hd cont =
+          if fault_on then require_kind ~policy ~kind:KInt ~reject hd cont
+          else
+            let discarded = fresh_var "v3_fault_unwrap" in
+            bind_primop PUnIData [ TVar hd ] discarded cont
+        in
+        let elem_bytes hd cont =
+          if fault_on then require_kind ~policy ~kind:KBytes ~reject hd cont
+          else
+            let discarded = fresh_var "v3_fault_unwrap" in
+            bind_primop PUnBData [ TVar hd ] discarded cont
+        in
+        (match d.declared_type with
+         | Some DtPaymentKeyHash ->
+             expect_fixed_occurs ~policy ?list_var ~n
+               ~elem:(expect_bytes28 ~policy ~reject) ~reject data_var body
+         | Some (DtInteger | DtPosixTime) ->
+             expect_fixed_occurs ~policy ?list_var ~n ~elem:elem_int ~reject
+               data_var body
+         | Some DtByteString ->
+             expect_fixed_occurs ~policy ?list_var ~n ~elem:elem_bytes ~reject
+               data_var body
+         | Some DtPosixTimeRange ->
+             (* Refused at compile time by [refuse_unsupported_occurs]
+                before lowering runs; reaching here means the guard was
+                bypassed, so fail loudly instead of emitting a program. *)
+             Transform_error.raise
+               (Transform_error.UnsupportedPattern
+                  (Printf.sprintf
+                     "OCCURS item %s declares USAGE POSIX-TIME-RANGE, which \
+                      the datum boundary cannot check" d.name))
+         | None ->
+             expect_fixed_occurs ~policy ?list_var ~n
+               ~elem:(fun _ cont -> cont) ~reject data_var body)
+  | _ -> (
+      match d.declared_type, d.occurs_dynamic with
+      | Some DtPaymentKeyHash, true ->
       if skip_ledger then
         let lst =
           match list_var with Some v -> v | None -> fresh_var "v3_kh_list"
@@ -429,7 +509,7 @@ let check_declared ?(policy = Policy.all_on) ?(ledger_shape = false) ?list_var
   | Some DtPosixTimeRange, false ->
       expect_interval_lower ~policy ~ledger_shape ?vars:interval_vars ~reject
         data_var body
-  | None, _ -> body
+  | None, _ -> body)
 
 (** As [validate_exact_list], while projecting selected fields from the same
     fixed chain.  This keeps outer constructor fields bound once and avoids
@@ -613,6 +693,35 @@ let check_txinfo_positions ctx =
               name its field with FIELD-INDEX."
              d.name idx txinfo_field_count (txinfo_field_count - 1)))
     (txinfo_children ctx)
+
+(** A static OCCURS item whose element kind the boundary cannot check is
+    refused at compile time, at the declaration site, before any
+    projection is generated: emitting a gate the reader cannot satisfy
+    would compile an always-reject program. Today that is USAGE
+    POSIX-TIME-RANGE (an interval element has no boundary check and an
+    indexed read unwraps it as an integer and faults). The scan covers
+    every LINKAGE record, so every [check_declared] path is guarded. *)
+let refuse_unsupported_occurs ctx =
+  let rec scan entries =
+    List.iter
+      (fun e ->
+        match e.node with
+        | ConditionName _ -> ()
+        | DataDescription d -> (
+            (match d.occurs, d.declared_type with
+             | Some _, Some DtPosixTimeRange ->
+                 Transform_error.raise_located (Some e.loc)
+                   (Printf.sprintf
+                      "OCCURS item %s declares USAGE POSIX-TIME-RANGE: an \
+                       interval table has no datum-boundary check and an \
+                       indexed read would fault; remove OCCURS or change \
+                       the usage."
+                      d.name)
+             | _ -> ());
+            scan d.subordinates))
+      entries
+  in
+  List.iter (fun (_, _, entries) -> scan entries) ctx.linkage_records
 
 (** Fresh CPS temporaries for the TxInfo legacy decode ([unpack_constr_fields],
     [extract_txinfo_field]). Source identifiers must start with a letter

@@ -8686,6 +8686,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
      The checked list and interval decomposition are bound to fixed names
      the VALIDATE statements reuse. *)
   H.check_txinfo_positions ctx;
+  H.refuse_unsupported_occurs ctx;
   let txinfo_typed_children = H.txinfo_typed_children ctx in
   let txinfo_bound_idxs = List.map fst txinfo_typed_children in
   let with_txinfo_typed body =
