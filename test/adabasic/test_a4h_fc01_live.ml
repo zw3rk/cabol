@@ -498,8 +498,12 @@ let test_measurement_same_artifact _ =
            -> 100,315).
            Strict Bool closure: CPU 26,009,231 -> 27,813,801, memory
            100,315 -> 107,716. The ceilings are the new measured values. *)
-        assert_bool (Printf.sprintf "FC01 CPU hard ceiling (%d)" cpu) (cpu <= 27813801);
-        assert_bool (Printf.sprintf "FC01 memory hard ceiling (%d)" memory) (memory <= 107716);
+        (* Lane 48r2 (null-proven purpose gate): the gate prefix grows,
+           so measured CPU 27,813,801 -> 29,327,060 and memory 107,716
+           -> 113,548. Verdicts unchanged (same-test live and malformed
+           matrices still pass). *)
+        assert_bool (Printf.sprintf "FC01 CPU hard ceiling (%d)" cpu) (cpu <= 29327060);
+        assert_bool (Printf.sprintf "FC01 memory hard ceiling (%d)" memory) (memory <= 113548);
         Printf.sprintf "cpu=%d mem=%d" cpu memory
     | F.Cost_unavailable reason -> assert_failure reason
   in

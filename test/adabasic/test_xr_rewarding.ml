@@ -221,6 +221,20 @@ let assert_reject ~label arts ctx =
     | Eval.Failure m -> assert_bool (label ^ ": reject message") (m <> "")
     | _ -> ()
 
+(* A reject via the program's own Error term: the reference CEK surfaces
+   the error term as the bare "error term" failure, while a builtin
+   machine fault carries its own text (lane 48r2 S4: malformed Rewarding
+   payloads must take the explicit-check path, never a fault). *)
+let assert_reject_error_term ~label arts ctx =
+  let outcome = Eval.evaluate_validator_with_data arts ctx in
+  match outcome with
+  | Eval.Failure m ->
+      assert_equal ~msg:(label ^ ": Error term (not a machine fault)")
+        "error term" m
+  | Eval.Unsupported message ->
+      assert_failure (label ^ " unsupported: " ^ message)
+  | Eval.Success _ -> assert_failure (label ^ ": expected reject")
+
 let assert_code_and_position ~label ~code ~line ~column (d, text) =
   assert_bool
     (Printf.sprintf "%s: expected code %s, got [%s]" label code text)
@@ -515,19 +529,42 @@ let test_wrong_purpose_rejects_located _ =
          (d_constr P.ScriptInfo.rewarding_tag
             [ script_credential reward_hash; d_i 0 ])
   in
-  assert_reject ~label:"rewarding script info wrong arity" arts wrong_arity_ctx
+  assert_reject ~label:"rewarding script info wrong arity" arts wrong_arity_ctx;
+  (* A zero-field RewardingScript errors on the exact-arity shape check
+     (lane 48r2 S4) — fail closed, never a machine fault. *)
+  let zero_field_ctx =
+    rewarding_ctx ~cred:(script_credential reward_hash) ~payload ()
+    |> with_script_info (d_constr P.ScriptInfo.rewarding_tag [])
+  in
+  assert_reject_error_term ~label:"rewarding script info zero fields" arts
+    zero_field_ctx;
+  (* A non-constr credential errors on the explicit kind test. *)
+  let bad_cred_ctx =
+    rewarding_ctx ~cred:(script_credential reward_hash) ~payload ()
+    |> with_script_info (d_constr P.ScriptInfo.rewarding_tag [ d_i 5 ])
+  in
+  assert_reject_error_term ~label:"rewarding credential not a constr" arts
+    bad_cred_ctx;
+  (* A non-bytestring credential payload errors on the explicit kind test. *)
+  let bad_cred_payload_ctx =
+    rewarding_ctx ~cred:(script_credential reward_hash) ~payload ()
+    |> with_script_info
+         (d_constr P.ScriptInfo.rewarding_tag [ d_constr 0 [ d_i 5 ] ])
+  in
+  assert_reject_error_term ~label:"rewarding credential payload not bytes"
+    arts bad_cred_payload_ctx
 
 let test_payload_fail_closed _ =
   let arts =
     compile_artifacts ~label:"payload" (source "REWARD_CREDENTIAL_EQ(PayTo)")
   in
   let cred = script_credential reward_hash in
-  (* A non-constr payload (the teaching integer redeemer) faults the
-     machine on the unwrap — fail closed. *)
-  assert_reject ~label:"payload not a constr" arts
+  (* A non-constr payload errors on the explicit kind test (lane 48r2 S4)
+     — fail closed, never a machine fault. *)
+  assert_reject_error_term ~label:"payload not a constr" arts
     (rewarding_ctx ~cred ~payload:(d_i 5) ());
-  (* A wrong field count fails closed on the exact-arity shape check. *)
-  assert_reject ~label:"payload wrong field count" arts
+  (* A wrong field count errors on the null-proven shape check. *)
+  assert_reject_error_term ~label:"payload wrong field count" arts
     (rewarding_ctx ~cred ~payload:(d_constr 0 [ cred ]) ())
 
 (* ------------------------------------------------------------------ *)

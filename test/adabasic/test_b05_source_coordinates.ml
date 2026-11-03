@@ -233,8 +233,12 @@ let test_claim_uplc_identity _ =
      f2945368783691af52e036e3c45ad9d8 (beta2 inlines the
      post-pv11 redexes; parameter coordinates unchanged;
      CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old hashes). *)
-  assert_uplc_identity "claim" artifacts "128916465e83fa2114229659bc49de17"
-    "f2945368783691af52e036e3c45ad9d8"
+  (* Lane 48r2 (null-proven purpose gate): pretty
+     128916465e83fa2114229659bc49de17 -> 52ec585a7199d8c9343d6a31e46555eb,
+     compact f2945368783691af52e036e3c45ad9d8 ->
+     da37f4709a05ac324690dcab521277a2. Coordinates unchanged. *)
+  assert_uplc_identity "claim" artifacts "52ec585a7199d8c9343d6a31e46555eb"
+    "da37f4709a05ac324690dcab521277a2"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -329,8 +333,12 @@ let test_cancel_parameter_truth _ =
      3a6b8085ed82fae7f56253bd5c7e5a8c ->
      15cec3c71bb125db283599017b3e8ee9 (same beta2 cause;
      coordinates unchanged). *)
-  assert_uplc_identity "cancel" artifacts "eed7e76b4f8b4fd24ded8bb5fd22350c"
-    "15cec3c71bb125db283599017b3e8ee9"
+  (* Lane 48r2 (null-proven purpose gate): pretty
+     eed7e76b4f8b4fd24ded8bb5fd22350c -> 963626cf4c2d0eaf13e66487a7a7bc69,
+     compact 15cec3c71bb125db283599017b3e8ee9 ->
+     5a176a7b60dffee62843f360540abdb9. Coordinates unchanged. *)
+  assert_uplc_identity "cancel" artifacts "963626cf4c2d0eaf13e66487a7a7bc69"
+    "5a176a7b60dffee62843f360540abdb9"
 
 (* Refund (refund.abas): Seller declared physical line 4 and used by the
    signer REQUIRE on physical line 7 (column 31); Deadline declared physical
@@ -395,8 +403,12 @@ let test_refund_parameter_truth _ =
      a0d2f4fe540b2fcc30318e24d3f45387 ->
      da4b2d44ee087c5f1b3d195577e82d13 (same beta2 cause;
      coordinates unchanged). *)
-  assert_uplc_identity "refund" artifacts "43b68730cc5196730c0a2f64c37bcfec"
-    "da4b2d44ee087c5f1b3d195577e82d13"
+  (* Lane 48r2 (null-proven purpose gate): pretty
+     43b68730cc5196730c0a2f64c37bcfec -> d367580202f8757846d502a9838687fd,
+     compact da4b2d44ee087c5f1b3d195577e82d13 ->
+     dee9f6ae8e21b829a107f6ea015842af. Coordinates unchanged. *)
+  assert_uplc_identity "refund" artifacts "d367580202f8757846d502a9838687fd"
+    "dee9f6ae8e21b829a107f6ea015842af"
 
 let suite =
   "b05-source-coordinates"

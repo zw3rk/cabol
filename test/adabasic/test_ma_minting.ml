@@ -225,6 +225,20 @@ let assert_reject ~label arts ctx =
     | Eval.Failure m -> assert_bool (label ^ ": reject message") (m <> "")
     | _ -> ()
 
+(* A reject via the program's own Error term: the reference CEK surfaces
+   the error term as the bare "error term" failure, while a builtin
+   machine fault carries its own text (lane 48r2 S4: malformed Minting
+   payloads must take the explicit-check path, never a fault). *)
+let assert_reject_error_term ~label arts ctx =
+  let outcome = Eval.evaluate_validator_with_data arts ctx in
+  match outcome with
+  | Eval.Failure m ->
+      assert_equal ~msg:(label ^ ": Error term (not a machine fault)")
+        "error term" m
+  | Eval.Unsupported message ->
+      assert_failure (label ^ " unsupported: " ^ message)
+  | Eval.Success _ -> assert_failure (label ^ ": expected reject")
+
 let assert_code_and_position ~label ~code ~line ~column (d, text) =
   assert_bool
     (Printf.sprintf "%s: expected code %s, got [%s]" label code text)
@@ -511,24 +525,33 @@ let test_wrong_purpose_rejects_located _ =
          (d_constr P.ScriptInfo.minting_tag [ d_b own_policy; d_i 0 ])
   in
   assert_reject ~label:"minting script info wrong arity" arts wrong_arity_ctx;
-  (* A non-bytestring CurrencySymbol faults the decode — fail closed. *)
+  (* A non-bytestring CurrencySymbol errors on the explicit kind test
+     (lane 48r2 S4) — fail closed, never a machine fault. *)
   let bad_policy_ctx =
     minting_ctx ~policy:own_policy ~payload ()
     |> with_script_info (d_constr P.ScriptInfo.minting_tag [ d_i 9 ])
   in
-  assert_reject ~label:"malformed currency symbol" arts bad_policy_ctx
+  assert_reject_error_term ~label:"malformed currency symbol" arts
+    bad_policy_ctx;
+  (* A zero-field MintingScript errors on the exact-arity shape check. *)
+  let zero_field_ctx =
+    minting_ctx ~policy:own_policy ~payload ()
+    |> with_script_info (d_constr P.ScriptInfo.minting_tag [])
+  in
+  assert_reject_error_term ~label:"minting script info zero fields" arts
+    zero_field_ctx
 
 let test_payload_fail_closed _ =
   let arts =
     compile_artifacts ~label:"payload"
       (source "MINTS_OWN_ASSET_AT_LEAST(TokenName, Amount)")
   in
-  (* A non-constr payload (the teaching integer redeemer) faults the
-     machine on the unwrap — fail closed. *)
-  assert_reject ~label:"payload not a constr" arts
+  (* A non-constr payload errors on the explicit kind test
+     (lane 48r2 S4) — fail closed, never a machine fault. *)
+  assert_reject_error_term ~label:"payload not a constr" arts
     (minting_ctx ~policy:own_policy ~payload:(d_i 5) ());
-  (* A wrong field count fails closed on the exact-arity shape check. *)
-  assert_reject ~label:"payload wrong field count" arts
+  (* A wrong field count errors on the null-proven shape check. *)
+  assert_reject_error_term ~label:"payload wrong field count" arts
     (minting_ctx ~policy:own_policy
        ~payload:(d_constr 0 [ d_b token_name ])
        ())

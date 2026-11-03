@@ -833,20 +833,24 @@ let test_measure_cancel _ =
       (* EQ re-pin: pretty 29,434 -> 43,110, compact -> 22,328, flat -> 641,
          double -> 647.
          Limit removal, 2026-10-14: measured Cancel pretty 43,110 -> 35,060,
-         compact 22,328 -> 18,516, flat 641 -> 567, double-CBOR 647 -> 573. *)
+         compact 22,328 -> 18,516, flat 641 -> 567, double-CBOR 647 -> 573.
+         Lane 48r2 (null-proven purpose gate): the gate prefix grows, so
+         measured Cancel pretty 35,060 -> 37,814, compact 18,516 ->
+         19,022, flat 567 -> 613, double-CBOR 573 -> 619. Verdicts
+         unchanged (accept/reject matrices in this file still pass). *)
       assert_bool "cancel pretty ceiling"
-        (measurement.sizes.pretty_uplc_bytes <= 35060);
-      assert_available_under "cancel compact" 18516 measurement.sizes.compact_uplc_bytes;
+        (measurement.sizes.pretty_uplc_bytes <= 37814);
+      assert_available_under "cancel compact" 19022 measurement.sizes.compact_uplc_bytes;
       (match measurement.sizes.compact_uplc_bytes with
        | F.Available value when value > 16000 ->
-           Printf.printf "%s: %d bytes; hard ceiling remains 18516 bytes\n%!"
+           Printf.printf "%s: %d bytes; hard ceiling remains 19022 bytes\n%!"
              cancel_compact_margin_limitation value
        | F.Available _ -> ()
        | F.Unavailable reason ->
            assert_failure ("cancel compact unavailable: " ^ reason));
       assert_available_under "cancel source map" 30000 measurement.sizes.source_map_bytes;
-      assert_available_under "cancel flat" 567 measurement.sizes.flat_uplc_bytes;
-      assert_available_under "cancel double-CBOR" 573 measurement.sizes.double_cbor_bytes;
+      assert_available_under "cancel flat" 613 measurement.sizes.flat_uplc_bytes;
+      assert_available_under "cancel double-CBOR" 619 measurement.sizes.double_cbor_bytes;
       assert_measured_cost "cancel cost" measurement.execution_cost
 
 let test_cancel_artifact_and_live_terms _ =
@@ -857,10 +861,11 @@ let test_cancel_artifact_and_live_terms _ =
   assert_equal "Cancel" evidence.validator_name;
   assert_equal "Spending" evidence.purpose;
   assert_equal "Residual" evidence.residual_mode;
-  (* Limit removal, 2026-10-14: measured Cancel compact 18,516. *)
+  (* Limit removal, 2026-10-14: measured Cancel compact 18,516.
+     Lane 48r2 (null-proven purpose gate): 18,516 -> 19,022. *)
   assert_bool "cancel compact ceiling"
     (match evidence.sizes.compact_uplc_bytes with
-     | F.Available value -> value <= 18516
+     | F.Available value -> value <= 19022
      | F.Unavailable _ -> false);
   assert_bool "claim has live context decoding"
     (let text = claim_evidence.cps_text in
@@ -1333,9 +1338,11 @@ let test_all_size_ceilings _ =
   assert_bool "Claim pretty ceiling" (claim_evidence.sizes.pretty_uplc_bytes <= 271878);
   assert_available_under "Claim compact" 110000 claim_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Claim source map" 100000 claim_evidence.sizes.source_map_bytes;
-  (* Enrolled S=8 remaining-counter: measured pretty 29,434. *)
-  assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 35060);
-  assert_available_under "Cancel compact" 18516 cancel_evidence.sizes.compact_uplc_bytes;
+  (* Enrolled S=8 remaining-counter: measured pretty 29,434.
+     Lane 48r2 (null-proven purpose gate): Cancel pretty 35,060 ->
+     37,814, compact 18,516 -> 19,022. *)
+  assert_bool "Cancel pretty ceiling" (cancel_evidence.sizes.pretty_uplc_bytes <= 37814);
+  assert_available_under "Cancel compact" 19022 cancel_evidence.sizes.compact_uplc_bytes;
   assert_available_under "Cancel source map" 30000 cancel_evidence.sizes.source_map_bytes;
   List.iter
     (fun (label, compiled, flat_cap, double_cap, context) ->
@@ -1351,9 +1358,11 @@ let test_all_size_ceilings _ =
     (* S1 rebased: measured Claim flat/double 1,783/1,789.
        Strict Bool closure: measured Claim flat/double 2,207/2,213.
        Limit removal, 2026-10-14: Claim flat/double 2,132/2,138;
-       Cancel flat/double 567/573. *)
+       Cancel flat/double 567/573.
+       Lane 48r2 (null-proven purpose gate): Cancel flat/double
+       567/573 -> 613/619. *)
     [ ("Claim", claim, 2132, 2138, spending_context [10]);
-      ("Cancel", cancel, 567, 573,
+      ("Cancel", cancel, 613, 619,
        spending_context ~signatories:["custodian"] []) ]
 
 (* 2026-08-22 adversarial review item 5: reordered Claim REQUIREs refuse
