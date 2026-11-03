@@ -276,10 +276,11 @@ let test_gen5_minting_still_compiles _ =
   reject compiled "empty mint" (minting_data ~entries:[] ());
   reject compiled "spending context is not a minting residual" (spending_data ())
 
-(* − default spending + MintsExactlyOne still fail-closes. *)
+(* − default spending + MintsExactlyOne still fail-closes, now with
+   the located purpose refusal [PASC-E2330] naming Spending (lane 49 P2). *)
 let test_spending_mints_exactly_one_fail_closes _ =
   assert_fail_closed ~label:"default spending + MintsExactlyOne"
-    ~must_codes:[ "PASC-P5-E022" ] spending_mints_exactly_one_source
+    ~must_codes:[ "PASC-E2330" ] spending_mints_exactly_one_source
 
 let suite =
   "gen7-purposes"

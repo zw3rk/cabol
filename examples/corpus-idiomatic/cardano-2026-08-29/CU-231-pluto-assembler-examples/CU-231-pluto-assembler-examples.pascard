@@ -81,7 +81,7 @@
 program PlutoAssemblerExamples;
 plutus v3
 purpose spending
-type BeneficiaryDatum record beneficiary:PaymentKeyHash
+type BeneficiaryDatum record beneficiary:PubKeyHash
 params Context: ScriptContext of BeneficiaryDatum
 redeemer _
 begin
