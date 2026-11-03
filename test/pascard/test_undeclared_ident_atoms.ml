@@ -260,6 +260,133 @@ let test_withdraws_cred_undeclared_warns _ =
   ignore
     (assert_single_warning ~label:"WithdrawsFrom" ~line:5 ~name:"credz" src)
 
+(* R2 lane (review B1, 2026-11-03) — AuthoritySpent TxId operand law
+   (PAS-11 amended: the TxId is a quoted 64-hex literal). A bare name is
+   never raw-spelling bytes: undeclared non-hex refuses E010 naming the
+   identifier; undeclared hex-alphabet refuses E005 (quote it); a declared
+   PaymentKeyHash const resolves to 28 bytes, so it refuses E010 (not
+   the 32-byte TxId); the quoted 64-hex twin compiles warning-free.
+   Resolution runs before optimization, so every cell holds at default
+   and at -O 1. *)
+
+module Opt = Cabol_common.Optimization_level
+
+let txid_shell txid_src =
+  Printf.sprintf
+    {|program TxidProbe;
+params Context
+purpose minting
+begin
+  require Context.Tx.AuthoritySpent(%s, 0);
+  require Context.Tx.MintsExactlyOne();
+  accept
+end.|} txid_src
+
+let contains ~sub text =
+  let n = String.length sub and m = String.length text in
+  let rec go i =
+    if i + n > m then false
+    else if String.sub text i n = sub then true
+    else go (i + 1)
+  in
+  if n = 0 then true else go 0
+
+let refuses_at_both_levels ~label ~code ~line src =
+  List.iter
+    (fun level ->
+      let out =
+        match level with
+        | None -> compile src
+        | Some requested_optimization ->
+            P.compile_source_with ~requested_optimization src
+      in
+      assert_equal
+        ~msg:(label ^ ": no artifacts")
+        None out.Compile.artifacts;
+      let matching =
+        List.filter
+          (fun (d : Diag.t) ->
+            d.Diag.severity = Diag.Error && String.equal d.Diag.code code)
+          out.Compile.diagnostics
+      in
+      assert_bool
+        (label ^ ": missing " ^ code ^ " in: "
+        ^ String.concat "; "
+            (List.map
+               (fun (d : Diag.t) -> d.Diag.code ^ " @" ^ d.Diag.message)
+               out.Compile.diagnostics))
+        (matching <> []);
+      List.iter
+        (fun (d : Diag.t) ->
+          assert_equal ~msg:(label ^ ": line") line (primary_line label d))
+        matching)
+    [ None; Some Opt.O1 ]
+
+let test_txid_undeclared_name_refuses _ =
+  refuses_at_both_levels ~label:"TxId(mytxid)" ~code:"PASC-P5-E010" ~line:5
+    (txid_shell "mytxid");
+  let out = compile (txid_shell "mytxid") in
+  assert_bool "TxId(mytxid): names the identifier"
+    (List.exists
+       (fun (d : Diag.t) -> contains ~sub:"mytxid" d.Diag.message)
+       out.Compile.diagnostics)
+
+let test_txid_unquoted_hex_refuses _ =
+  let hex64 =
+    "a123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  in
+  refuses_at_both_levels ~label:"TxId(hex64)" ~code:"PASC-P5-E005" ~line:5
+    (txid_shell hex64);
+  let out = compile (txid_shell hex64) in
+  assert_bool "TxId(hex64): says to quote it"
+    (List.exists
+       (fun (d : Diag.t) -> contains ~sub:"quote" d.Diag.message)
+       out.Compile.diagnostics)
+
+let test_txid_declared_const_refuses _ =
+  let src =
+    Printf.sprintf
+      {|program TxidConstProbe;
+params Context
+purpose minting
+const tx: PaymentKeyHash = "%s";
+begin
+  require Context.Tx.AuthoritySpent(tx, 0);
+  require Context.Tx.MintsExactlyOne();
+  accept
+end.|}
+      "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+  in
+  refuses_at_both_levels ~label:"TxId(const)" ~code:"PASC-P5-E010" ~line:6
+    src;
+  let out = compile src in
+  assert_bool "TxId(const): names the constant and the 32-byte law"
+    (List.exists
+       (fun (d : Diag.t) ->
+         contains ~sub:"\"tx\"" d.Diag.message
+         && contains ~sub:"32-byte" d.Diag.message)
+       out.Compile.diagnostics)
+
+let test_txid_quoted_compiles _ =
+  let hex64 =
+    "a123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  in
+  List.iter
+    (fun level ->
+      let out =
+        match level with
+        | None -> compile (txid_shell ("\"" ^ hex64 ^ "\""))
+        | Some requested_optimization ->
+            P.compile_source_with ~requested_optimization
+              (txid_shell ("\"" ^ hex64 ^ "\""))
+      in
+      assert_bool "TxId(quoted): no error"
+        (not (Diag.has_error out.Compile.diagnostics));
+      assert_equal ~msg:"TxId(quoted): no warnings" [] (warnings_of out);
+      assert_bool "TxId(quoted): artifact present"
+        (out.Compile.artifacts <> None))
+    [ None; Some Opt.O1 ]
+
 let () =
   run_test_tt_main
     ("test-undeclared-ident-atoms"
@@ -292,4 +419,12 @@ let () =
            >:: test_own_hash_expected_undeclared_warns;
            "WithdrawsFrom cred warns"
            >:: test_withdraws_cred_undeclared_warns;
+           "TxId(mytxid) refuses E010 naming it"
+           >:: test_txid_undeclared_name_refuses;
+           "TxId(unquoted hex64) refuses E005 (quote it)"
+           >:: test_txid_unquoted_hex_refuses;
+           "TxId(declared const) refuses E010 (not 32 bytes)"
+           >:: test_txid_declared_const_refuses;
+           "TxId(quoted hex64) compiles warning-free"
+           >:: test_txid_quoted_compiles;
          ])

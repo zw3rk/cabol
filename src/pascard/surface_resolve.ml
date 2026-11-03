@@ -1848,9 +1848,54 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
           { context = expect_context context;
             digest = expect_digest_operand digest; span }
     | S.V2_authority_spent { context; tx_id; index; index_span; span; _ } ->
+        (* R2 lane (review B1, 2026-11-03): a bare name in TxId position is
+           never raw-spelling bytes. A declared PaymentKeyHash const resolves
+           to its bytes (which must be the 32-byte TxId, else E010); an
+           unquoted hex-alphabet spelling refuses E005 (quote it); any other
+           undeclared name refuses E010 naming the identifier. PAS-11
+           amended: the TxId is a quoted 64-hex literal. *)
+        let refuse_txid_undeclared ident_span name =
+          if is_hex_alphabet name then (
+            add "PASC-P5-E005" ident_span
+              (Printf.sprintf
+                 "undeclared hexadecimal authority TxId identifier %S must \
+                  be a quoted 64-hex literal (quote it); unquoted hex must \
+                  not become ASCII bytes" name);
+            "")
+          else (
+            add "PASC-P5-E010" ident_span
+              (Printf.sprintf
+                 "unknown authority TxId %S: the TxId is a quoted 64-hex \
+                  literal or a declared constant (PAS-11)" name);
+            "")
+        in
+        let resolve_txid_name ident_span name =
+          match find_pkh_constant name with
+          | Some constant ->
+              if String.length constant.P.value <> 32 then (
+                add "PASC-P5-E010" ident_span
+                  (Printf.sprintf
+                     "declared constant %S is %d bytes, not the 32-byte \
+                      authority TxId this slot requires (PAS-11)" name
+                     (String.length constant.P.value));
+                "")
+              else constant.P.value
+          | None -> (
+              match find_int_constant name, find_constant name with
+              | Some _, _ | _, Some _ ->
+                  add "PASC-P5-E010" ident_span
+                    (Printf.sprintf
+                       "declared constant %S is not a 32-byte authority TxId \
+                        (PAS-11)" name);
+                  ""
+              | None, None -> refuse_txid_undeclared ident_span name)
+        in
         let tx_value =
           match tx_id with
-          | S.Payment_key_hash_literal { value; _ } -> value
+          | S.Payment_key_hash_literal { value; span = name_span } ->
+              resolve_txid_name name_span value
+          | S.Identifier ident ->
+              resolve_txid_name ident.S.span ident.S.spelling
           | S.String_literal { value; span = lit_span } -> (
               match decode_quoted_txid lit_span value with
               | Some decoded -> decoded
