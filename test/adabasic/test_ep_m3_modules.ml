@@ -266,13 +266,34 @@ let with_uses source name =
   in
   String.concat "\n" (insert lines)
 
+(* W1 (lane 50 r2) re-spelled CU-146 with in-file Ping/Pong/Stop CONSTR
+   declarations so the unit compiles standalone; the module-resolution
+   path below needs the labels to come from the module (an in-file
+   declaration plus the module one is E2213), so strip exactly those
+   three in-file lines before adding USES. The asserted arm behavior
+   is unchanged. *)
+let strip_infile_pingpong_types source =
+  let is_infile = function
+    | "TYPE Ping AS CONSTR 0 ()" | "TYPE Pong AS CONSTR 1 ()"
+    | "TYPE Stop AS CONSTR 2 ()" ->
+        true
+    | _ -> false
+  in
+  String.split_on_char '\n' source
+  |> List.filter (fun line -> not (is_infile (String.trim line)))
+  |> String.concat "\n"
+
 let test_cu146_with_module _ =
   assert_equal ~msg:"PingPong is not mined" None
     (Datums.find "PingPong")
     ~printer:(fun _ -> "some");
   let dir = make_temp_dir "pingpong" in
   ignore (write_file dir "PingPong.abas" pingpong_module);
-  let source = with_uses (read_file cu146_path) "PingPong" in
+  let source =
+    with_uses
+      (strip_infile_pingpong_types (read_file cu146_path))
+      "PingPong"
+  in
   let use_path = write_file dir "cu146.abas" source in
   let arts = Ctx.compile_ok "CU-146 with module" ~filename:use_path source in
   let _, _, ctx, _, _, _, _, _, _, _ = base_ctx () in
