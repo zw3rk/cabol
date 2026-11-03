@@ -251,11 +251,15 @@ let decode_script_context supply span ~context_var ~txinfo_var ~redeemer_var
     (Builder.prim sp C.PUnConstrData [ v sp context_var ] sc_pair_k)
 
 (* TxInfo → its field list, checking the Conway constructor tag. *)
+(* Lane 48r3 B2: the TxInfo envelope is tag 0 with exactly 16 Conway
+   fields (the readers' business stays the fields themselves). *)
 let decode_txinfo supply span ~txinfo_var ~txinfo_fields_var body =
   constr_tagged supply span ~label:"TxInfo" ~from_data:txinfo_var
     ~tag:Layout.TxInfo.constr_tag
     ~reject_message:"TxInfo constructor tag mismatch"
-    ~fields_var:txinfo_fields_var body
+    ~fields_var:txinfo_fields_var
+    (exact_list supply span ~label:"TxInfo" ~from_var:txinfo_fields_var
+       ~expected:(Layout.TxInfo.treasury_donation + 1) body)
 
 (* [lhs_term <= rhs_var] succeeds, else error [reject]. *)
 let threshold supply span ~lhs_term ~rhs_var ~reject ~success =
