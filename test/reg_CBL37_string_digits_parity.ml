@@ -32,12 +32,19 @@
     - base-fault -> CBL-72: 23
     - base-fault -> CBL-73: 3
     - base-fault -> CBL-76: 3
+    - base-fault -> CBL-79: 7 (lane 45 R1/R4)
     - base-fault -> evalfault-identical: 43 + 17 (r8) = 60
-    - base-fault -> value: 43 + 8 (r8) = 51
-    - base-error -> value: 0 + 6 (r8) = 6
+    - base-fault -> value: 42 + 8 (r8) = 50
+    - base-error -> value: 1 + 6 (r8) = 7 (lane 45 R3 tally-write row;
+      BASE refuses the TALLYING statement)
+    - base-error -> CBL-79: 4 (lane 45 R2/R3 tally-write rows)
+    - base-error -> CBL-67: 1 (lane 45 R3 tally-write row)
+    - base-error -> CBL-74: 1 (lane 45 R3 tally-write row)
     - base-ok -> CBL-76: 27
+    - base-ok -> CBL-79: 2 (lane 45 R1 STRING-source repairs)
+    - base-ok -> CBL-80: 4 (lane 45 R5 oversize-VALUE repairs)
     - base-ok -> identical: 71 + 27 (r8) = 98
-    264 + 58 = 322 pairs executed (259 rows + 5 datum rows, all
+    264 + 58 + 17 = 339 pairs executed (276 rows + 5 datum rows, all
     listed; plus 21 r8 rows + 37 r8 datum rows, all listed).
     The invariant is: HEAD never changes a successful base result,
     except programs that declare a numeric item with a non-numeric
@@ -694,7 +701,7 @@ let row_g_binary_bare_len =
     ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = Value "(con integer 3)" }
+    head = Cbl ("CBL-79", 14, 23, "LENGTH OF N is a USAGE BINARY integer (PIC 9(3)); CABOL does not model binary storage width") }
 (* base: BaseValue bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_g_binary_bare_sdel =
   { name = "g-binary-bare-sdel";
@@ -708,7 +715,7 @@ let row_g_binary_bare_ssrc =
     ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Cbl ("CBL-79", 13, 11, "STRING source N is a USAGE BINARY integer (PIC 9(3)); it holds an integer, not character data; use a DISPLAY item.") }
 (* base: BaseValue bytestring # *)
 let row_g_binary_bare_udel =
   { name = "g-binary-bare-udel";
@@ -736,7 +743,7 @@ let row_g_binary_qual_ssrc =
     ws = "       01 GRP.\n          05 N PIC 9(3) USAGE BINARY VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n";
     stmts = "           STRING N OF GRP DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.";
     base = BaseValue "bytestring #2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #3034322d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    head = Cbl ("CBL-79", 14, 11, "STRING source N OF GRP is a USAGE BINARY integer (PIC 9(3)); it holds an integer, not character data; use a DISPLAY item.") }
 (* base: BaseValue bytestring # *)
 let row_g_binary_qual_udel =
   { name = "g-binary-qual-udel";
@@ -815,6 +822,233 @@ let row_g_data_qual_usrc =
     base = BaseFault "Evaluation error: Encountered error term";
     head = EvalFault "Evaluation error: Encountered error term" }
 (* base: BaseFault Type mismatch: Expected list constant *)
+(* base: "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer." *)
+(* Lane 45 R3: after an integer TALLYING write the item stays an integer, so the later character-role use refuses located. BASE refuses the TALLYING statement (CBL-65, old message).
+   base: BaseError. *)
+let row_r3_b_after_tally_ssrc =
+  { name = "r3-b-after-tally-ssrc";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 5.
+       01 OUT PIC X(24) VALUE \"------------------------\".
+";
+    stmts = "           UNSTRING \"A,B\" DELIMITED BY \",\" INTO OUT TALLYING IN N END-UNSTRING.
+           STRING N DELIMITED BY SIZE INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+";
+    base = BaseError "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer.";
+    head = Cbl ("CBL-79", 14, 11, "STRING source N is a USAGE BINARY integer (PIC 9(3)); it holds an integer, not character data; use a DISPLAY item.") }
+(* base: "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer." *)
+(* Lane 45 R2+R3: LENGTH OF after a TALLYING write refuses (unsupported storage width).
+   base: BaseError. *)
+let row_r3_b_after_tally_len =
+  { name = "r3-b-after-tally-len";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 5.
+       01 OUT PIC X(24) VALUE \"------------------------\".
+       01 L PIC 9(3) VALUE 0.
+";
+    stmts = "           UNSTRING \"A,B\" DELIMITED BY \",\" INTO OUT TALLYING IN N END-UNSTRING.
+           COMPUTE L = LENGTH OF N.
+           GOBACK RETURNING L.
+";
+    base = BaseError "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer.";
+    head = Cbl ("CBL-79", 15, 23, "LENGTH OF N is a USAGE BINARY integer (PIC 9(3)); CABOL does not model binary storage width") }
+(* base: "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer." *)
+(* Lane 45 R3 positive: integer uses keep working after the tally write (5 + 1 tally + 10).
+   base: BaseError. *)
+let row_r3_b_after_tally_arith =
+  { name = "r3-b-after-tally-arith";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 5.
+       01 OUT PIC X(24) VALUE \"------------------------\".
+       01 L PIC 9(3) VALUE 0.
+";
+    stmts = "           UNSTRING \"A,B\" DELIMITED BY \",\" INTO OUT TALLYING IN N END-UNSTRING.
+           COMPUTE L = N + 10.
+           GOBACK RETURNING L.
+";
+    base = BaseError "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer.";
+    head = Value "(con integer 16)" }
+(* base: "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer." *)
+(* Lane 45 R3: LENGTH-BYTES refuses located after the tally write (was an evaluation fault).
+   base: BaseError. *)
+let row_r3_b_after_tally_flen =
+  { name = "r3-b-after-tally-flen";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 5.
+       01 OUT PIC X(24) VALUE \"------------------------\".
+       01 L PIC 9(3) VALUE 0.
+";
+    stmts = "           UNSTRING \"A,B\" DELIMITED BY \",\" INTO OUT TALLYING IN N END-UNSTRING.
+           COMPUTE L = FUNCTION LENGTH-BYTES(N).
+           GOBACK RETURNING L.
+";
+    base = BaseError "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer.";
+    head = Cbl ("CBL-74", 15, 45, "LENGTH-BYTES expects a bytestring; N is numeric (PIC 9(3))") }
+(* base: "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer." *)
+(* Lane 45 R3: comparison with bytes refuses located after the tally write (was an evaluation fault).
+   base: BaseError. *)
+let row_r3_b_after_tally_cmp =
+  { name = "r3-b-after-tally-cmp";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 5.
+       01 OUT PIC X(24) VALUE \"------------------------\".
+";
+    stmts = "           UNSTRING \"A,B\" DELIMITED BY \",\" INTO OUT TALLYING IN N END-UNSTRING.
+           IF N = \"007\" ACCEPT ELSE REJECT END-IF.
+           GOBACK RETURNING OUT.
+";
+    base = BaseError "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it is declared USAGE BINARY, which the compiler initializes to an empty bytestring, not an integer.";
+    head = Cbl ("CBL-67", 14, 22, "cannot compare numeric N (PIC 9(3)) with alphanumeric literal \"007\"\nhint: compare with 007, or use a PIC X item") }
+(* base: "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it holds raw Data (USAGE DATA)." *)
+(* Lane 45 R3 DATA twin of r3-b-after-tally-ssrc.
+   base: BaseError. *)
+let row_r3_d_after_tally_ssrc =
+  { name = "r3-d-after-tally-ssrc";
+    ws = "       01 N PIC 9(3) USAGE DATA VALUE 5.
+       01 OUT PIC X(24) VALUE \"------------------------\".
+";
+    stmts = "           UNSTRING \"A,B\" DELIMITED BY \",\" INTO OUT TALLYING IN N END-UNSTRING.
+           STRING N DELIMITED BY SIZE INTO OUT END-STRING.
+           GOBACK RETURNING OUT.
+";
+    base = BaseError "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it holds raw Data (USAGE DATA).";
+    head = Cbl ("CBL-79", 14, 11, "STRING source N is a USAGE DATA integer (PIC 9(3)); it holds an integer, not character data; use a DISPLAY item.") }
+(* base: "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it holds raw Data (USAGE DATA)." *)
+(* Lane 45 R2+R3 DATA twin of r3-b-after-tally-len.
+   base: BaseError. *)
+let row_r3_d_after_tally_len =
+  { name = "r3-d-after-tally-len";
+    ws = "       01 N PIC 9(3) USAGE DATA VALUE 5.
+       01 OUT PIC X(24) VALUE \"------------------------\".
+       01 L PIC 9(3) VALUE 0.
+";
+    stmts = "           UNSTRING \"A,B\" DELIMITED BY \",\" INTO OUT TALLYING IN N END-UNSTRING.
+           COMPUTE L = LENGTH OF N.
+           GOBACK RETURNING L.
+";
+    base = BaseError "error: [CBL-65] UNSTRING TALLYING IN counter N must be an integer item: it holds raw Data (USAGE DATA).";
+    head = Cbl ("CBL-79", 15, 23, "LENGTH OF N is a USAGE DATA integer (PIC 9(3)); CABOL does not model binary storage width") }
+(* base: "Type mismatch: Expected bytestring constant" *)
+(* Lane 45 R4: the INSPECT REPLACING target refuses located (was an evaluation fault).
+   base: BaseFault Type mismatch: Expected bytestring constant. *)
+let row_r4_b_irepl_target =
+  { name = "r4-b-irepl-target";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.
+       01 OUT PIC X(24) VALUE \"------------------------\".
+";
+    stmts = "           INSPECT N REPLACING ALL \"A\" BY \"B\".
+           GOBACK RETURNING N.
+";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-79", 13, 19, "INSPECT target N is a USAGE BINARY integer (PIC 9(3)); it holds an integer, not character data; use a DISPLAY item.") }
+(* base: "Type mismatch: Expected bytestring constant" *)
+(* Lane 45 R4: the INSPECT search operand refuses located (was an evaluation fault).
+   base: BaseFault Type mismatch: Expected bytestring constant. *)
+let row_r4_b_irepl_search =
+  { name = "r4-b-irepl-search";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.
+       01 OUT PIC X(24) VALUE \"------------------------\".
+";
+    stmts = "           INSPECT OUT REPLACING ALL N BY \"B\".
+           GOBACK RETURNING OUT.
+";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-79", 13, 11, "INSPECT search operand N is a USAGE BINARY integer (PIC 9(3)); it holds an integer, not character data; use a DISPLAY item.") }
+(* base: "Type mismatch: Expected bytestring constant" *)
+(* Lane 45 R4: the INSPECT replacement refuses located (was an evaluation fault).
+   base: BaseFault Type mismatch: Expected bytestring constant. *)
+let row_r4_b_irepl_repl =
+  { name = "r4-b-irepl-repl";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.
+       01 OUT PIC X(24) VALUE \"------------------------\".
+";
+    stmts = "           INSPECT OUT REPLACING ALL \"-\" BY N.
+           GOBACK RETURNING OUT.
+";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-79", 13, 11, "INSPECT replacement N is a USAGE BINARY integer (PIC 9(3)); it holds an integer, not character data; use a DISPLAY item.") }
+(* base: "Type mismatch: Expected list constant" *)
+(* Lane 45 R4: the TALLYING search item refuses located (was an evaluation fault).
+   base: BaseFault Type mismatch: Expected list constant. *)
+let row_r4_b_tally_search =
+  { name = "r4-b-tally-search";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.
+       01 OUT PIC X(24) VALUE \"------------------------\".
+       01 L PIC 9(3) VALUE 0.
+";
+    stmts = "           INSPECT OUT TALLYING L FOR ALL N.
+           GOBACK RETURNING L.
+";
+    base = BaseFault "Type mismatch: Expected list constant";
+    head = Cbl ("CBL-79", 14, 11, "INSPECT search operand N is a USAGE BINARY integer (PIC 9(3)); it holds an integer, not character data; use a DISPLAY item.") }
+(* base: "Type mismatch: Expected integer constant" *)
+(* Lane 45 R4: the TALLYING target refuses located (BASE evaluates the empty-bytes binding and faults).
+   base: BaseFault Type mismatch: Expected integer constant. *)
+let row_r4_b_tally_target =
+  { name = "r4-b-tally-target";
+    ws = "       01 N PIC 9(3) USAGE BINARY VALUE 42.
+       01 OUT PIC X(24) VALUE \"------------------------\".
+       01 L PIC 9(3) VALUE 0.
+       01 Q PIC X(1) VALUE \"A\".
+";
+    stmts = "           INSPECT N TALLYING L FOR ALL Q.
+           GOBACK RETURNING L.
+";
+    base = BaseFault "Type mismatch: Expected integer constant";
+    head = Cbl ("CBL-79", 15, 19, "INSPECT target N is a USAGE BINARY integer (PIC 9(3)); it holds an integer, not character data; use a DISPLAY item.") }
+(* base: "Type mismatch: Expected bytestring constant" *)
+(* Lane 45 R4 DATA twin of r4-b-irepl-target.
+   base: BaseFault Type mismatch: Expected bytestring constant. *)
+let row_r4_d_irepl_target =
+  { name = "r4-d-irepl-target";
+    ws = "       01 N PIC 9(3) USAGE DATA VALUE 42.
+       01 OUT PIC X(24) VALUE \"------------------------\".
+";
+    stmts = "           INSPECT N REPLACING ALL \"A\" BY \"B\".
+           GOBACK RETURNING N.
+";
+    base = BaseFault "Type mismatch: Expected bytestring constant";
+    head = Cbl ("CBL-79", 13, 19, "INSPECT target N is a USAGE DATA integer (PIC 9(3)); it holds an integer, not character data; use a DISPLAY item.") }
+(* base: "integer 42" *)
+(* Lane 45 R5: an oversized integer VALUE is a located declaration refusal (BASE binds 42).
+   base: BaseValue integer 42. *)
+let row_r5_binary_wide =
+  { name = "r5-binary-wide";
+    ws = "       01 N PIC 9(1) USAGE BINARY VALUE 42.
+";
+    stmts = "           GOBACK RETURNING N.
+";
+    base = BaseValue "integer 42";
+    head = Cbl ("CBL-80", 9, 40, "numeric item N (PIC 9(1)) cannot have the VALUE 42: 42 needs 2 digits but PIC 9(1) holds 1; use a wider PIC or a smaller VALUE") }
+(* base: "integer 42" *)
+(* Lane 45 R5 DATA twin of r5-binary-wide.
+   base: BaseValue integer 42. *)
+let row_r5_data_wide =
+  { name = "r5-data-wide";
+    ws = "       01 N PIC 9(1) USAGE DATA VALUE 42.
+";
+    stmts = "           GOBACK RETURNING N.
+";
+    base = BaseValue "integer 42";
+    head = Cbl ("CBL-80", 9, 38, "numeric item N (PIC 9(1)) cannot have the VALUE 42: 42 needs 2 digits but PIC 9(1) holds 1; use a wider PIC or a smaller VALUE") }
+(* base: "integer 42" *)
+(* Lane 45 R5 DISPLAY twin: the fit rule is usage-independent.
+   base: BaseValue integer 42. *)
+let row_r5_display_wide =
+  { name = "r5-display-wide";
+    ws = "       01 N PIC 9(1) VALUE 42.
+";
+    stmts = "           GOBACK RETURNING N.
+";
+    base = BaseValue "integer 42";
+    head = Cbl ("CBL-80", 9, 27, "numeric item N (PIC 9(1)) cannot have the VALUE 42: 42 needs 2 digits but PIC 9(1) holds 1; use a wider PIC or a smaller VALUE") }
+(* base: "integer -5" *)
+(* Lane 45 R5: a negative VALUE on an unsigned PIC refuses (BASE binds -5).
+   base: BaseValue integer -5. *)
+let row_r5_unsigned_negative =
+  { name = "r5-unsigned-negative";
+    ws = "       01 N PIC 9(2) VALUE -5.
+";
+    stmts = "           GOBACK RETURNING N.
+";
+    base = BaseValue "integer -5";
+    head = Cbl ("CBL-80", 9, 27, "numeric item N (PIC 9(2)) cannot have the VALUE -5: PIC 9(2) is unsigned but the VALUE is negative; add S to the PIC or use a non-negative VALUE") }
 let row_g_nopic_int_bare_len =
   { name = "g-nopic-int-bare-len";
     ws = "       01 N VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
@@ -2732,6 +2966,23 @@ let rows = [
   row_g_data_qual_ssrc;
   row_g_data_qual_udel;
   row_g_data_qual_usrc;
+  row_r3_b_after_tally_ssrc;
+  row_r3_b_after_tally_len;
+  row_r3_b_after_tally_arith;
+  row_r3_b_after_tally_flen;
+  row_r3_b_after_tally_cmp;
+  row_r3_d_after_tally_ssrc;
+  row_r3_d_after_tally_len;
+  row_r4_b_irepl_target;
+  row_r4_b_irepl_search;
+  row_r4_b_irepl_repl;
+  row_r4_b_tally_search;
+  row_r4_b_tally_target;
+  row_r4_d_irepl_target;
+  row_r5_binary_wide;
+  row_r5_data_wide;
+  row_r5_display_wide;
+  row_r5_unsigned_negative;
   row_g_nopic_int_bare_len;
   row_g_nopic_int_bare_sdel;
   row_g_nopic_int_bare_ssrc;
@@ -3693,11 +3944,21 @@ let test_matrix_cells _ =
     source contributed nothing, and an empty UNSTRING delimiter
     matched nothing. With the VALUE honored N holds the integer 42,
     so the byte-context rules judge it as one (CBL-70 for
-    delimiters) or contribute its S1 digits (sources) — the base
-    success is superseded by the repair, not preserved. *)
+    delimiters; lane 45 R1 refuses BINARY/DATA integer STRING
+    sources with CBL-79 instead of contributing S1 digits) — the
+    base success is superseded by the repair, not preserved. *)
 let lane45_dropped_value_repairs =
   [ "g-binary-bare-sdel"; "g-binary-bare-ssrc"; "g-binary-bare-udel";
     "g-binary-qual-sdel"; "g-binary-qual-ssrc"; "g-binary-qual-udel" ]
+
+(** Lane 45 R5 (oversize-VALUE repair): these rows declare a numeric
+    item with an integer VALUE that does not fit the PIC. Their base
+    success pinned the unchecked-VALUE defect R5 repairs: BASE binds
+    the oversized VALUE, while HEAD refuses it located with CBL-80
+    (the fit rule #151 enforces for byte widths). *)
+let lane45_oversize_value_rows =
+  [ "r5-binary-wide"; "r5-data-wide"; "r5-display-wide";
+    "r5-unsigned-negative" ]
 
 (** Round-6 invariant over the pinned pairs: HEAD never changes a
     successful base result, except programs that declare a numeric
@@ -3716,12 +3977,20 @@ let test_matrix_invariant _ =
   List.iter
     (fun row ->
       match row.base, row.head with
-      (* Lane 45 G2: the dropped-VALUE repairs above supersede their
-         base success (CBL-70 for delimiters, S1 digits for sources). *)
+      (* Lane 45 G2/R1: the dropped-VALUE repairs above supersede
+         their base success (CBL-70 for delimiters, CBL-79 for
+         BINARY/DATA integer sources, S1 digits for DISPLAY
+         sources). *)
       | BaseValue _, Cbl ("CBL-70", _, _, _)
+        when List.mem row.name lane45_dropped_value_repairs -> ()
+      | BaseValue _, Cbl ("CBL-79", _, _, _)
         when List.mem row.name lane45_dropped_value_repairs -> ()
       | BaseValue _, Value _
         when List.mem row.name lane45_dropped_value_repairs -> ()
+      (* Lane 45 R5: the oversize-VALUE repairs above supersede
+         their base success (CBL-80 declaration refusal). *)
+      | BaseValue _, Cbl ("CBL-80", _, _, _)
+        when List.mem row.name lane45_oversize_value_rows -> ()
       | BaseValue v, Value h ->
           assert_equal ~msg:(row.name ^ ": base success forces identical HEAD")
             ("(con " ^ v ^ ")") h

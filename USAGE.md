@@ -418,6 +418,39 @@ any `VALUE` on a `PIC X` item without a `BYTE-STRING` usage.
 `Midnight` targets are unaffected. Register entry: CBL-78
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+A `USAGE BINARY` or `USAGE DATA` numeric item that holds an integer
+is a located compile error wherever the language needs character
+data from it (CBL-79). Such an item is an integer — a numeric
+`VALUE` binds the COBOL integer, and an integer write keeps that
+classification — so a `STRING` source, `LENGTH OF`, or an `INSPECT`
+byte operand (target, search, replacement, `TALLYING` search item)
+refuses with CBL-79 naming the item, its usage and its role:
+
+```
+prog.cabol:13:11: error: [CBL-79] STRING source N is a USAGE BINARY integer (PIC 9(3)); it holds an integer, not character data; use a DISPLAY item.
+```
+
+`LENGTH OF` such an item reports that CABOL does not model binary
+storage width. Numeric `DISPLAY` sources keep their digit behaviour,
+and the integer `TALLYING` counter stays allowed. `Midnight`
+targets are unaffected. Register entry: CBL-79
+in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+A numeric item whose integer `VALUE` does not fit its `PIC` is a
+located compile error (CBL-80), reported at the `VALUE` literal
+before any statement check runs. Standard `VALUE` rules prohibit
+nonzero-digit truncation, so an oversized or wrongly-signed
+initializer cannot stand:
+
+```
+prog.cabol:9:40: error: [CBL-80] numeric item N (PIC 9(1)) cannot have the VALUE 42: 42 needs 2 digits but PIC 9(1) holds 1; use a wider PIC or a smaller VALUE
+```
+
+Still legal: any fitting integer `VALUE` on any usage, `VALUE 0`,
+and a negative `VALUE` on a signed picture whose digits fit.
+`Midnight` targets are unaffected. Register entry: CBL-80
+in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## Conditions must be Bool (CBL-66)
 
 On the Cardano target, every condition position — `IF`,

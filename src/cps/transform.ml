@@ -49,6 +49,9 @@ type string_operand_shape =
   | SIntWidth of int * string  (** WS unsigned PIC 9 scalar: width, name *)
   | SIntElemWidth of int * string  (** OCCURS unsigned PIC 9 element: width, array *)
   | SSigned of string * string  (** signed source: name, pic (CBL-69) *)
+  | SBinaryInt of string * string * string
+      (** WS USAGE BINARY/DATA numeric source holding an integer:
+          name, usage, pic (CBL-79) *)
 
 let rec operand_mentions id = function
   | OpIdentifier name -> same_ident id name
@@ -3091,7 +3094,10 @@ and ws_string_desc_shape ctx name is_alias d op =
       | Some pic when string_pic_is_signed pic -> SSigned (name, pic)
       | Some pic when String.contains pic '9' ->
           if kind_is_int then
-            SIntWidth (Redefines_utils.pic_length pic, name)
+            match d.usage with
+            | Some Binary when not is_alias -> SBinaryInt (name, "BINARY", pic)
+            | Some Data when not is_alias -> SBinaryInt (name, "DATA", pic)
+            | _ -> SIntWidth (Redefines_utils.pic_length pic, name)
           else SBytes
       | _ -> SBytes)
 
@@ -3354,6 +3360,16 @@ and raise_string_signed_source name pic =
            "STRING source %s is signed (PIC %s); use an unsigned PIC 9 \
             or alphanumeric item." name pic))
 
+and raise_string_binary_source name usage pic =
+  Error.raise
+    (Error.StringRule
+       ( string_stmt_loc (),
+         "CBL-79",
+         Printf.sprintf
+           "STRING source %s is a USAGE %s integer (PIC %s); it holds \
+            an integer, not character data; use a DISPLAY item."
+           name usage pic))
+
 and raise_string_delimiter what detail =
   Error.raise
     (Error.StringRule
@@ -3501,12 +3517,12 @@ and note_string_digits_use ctx =
 (** Bind a STRING source's bytes to [src_var]: numeric shapes go
     through the shared formatter ([SIntLit] is static), OCCURS PIC
     X/A elements are [PUnBData]-unwrapped (the lane-37 fix), and
-    everything else keeps today's term. [SSigned] is unreachable
-    here (the statement checks refuse it first) and falls back to
-    today's term defensively. *)
+    everything else keeps today's term. [SSigned] and [SBinaryInt]
+    are unreachable here (the statement checks refuse them first)
+    and fall back to today's term defensively. *)
 and bind_string_source ctx op src_var shape rest =
   match shape with
-  | SBytes | SSigned _ ->
+  | SBytes | SSigned _ | SBinaryInt _ ->
       TLet (src_var, Transform_expr.transform_operand ctx op, rest)
   | SIntLit digits ->
       TLet
@@ -3802,9 +3818,11 @@ and transform_string_stmt ctx s =
     (fun (op, _, src_shape, delim_info) ->
       (match src_shape with
        | SSigned (name, pic) -> raise_string_signed_source name pic
+       | SBinaryInt (name, usage, pic) ->
+           raise_string_binary_source name usage pic
        | _ -> ());
       (match src_shape with
-       | SSigned _ -> ()
+       | SSigned _ | SBinaryInt _ -> ()
        | _ ->
            if ctx.cbl57_active then
              (match string_source_no_pic_detail ctx op with
@@ -9807,9 +9825,10 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      PIC/VALUE width check inside it) so a numeric item with a
      non-numeric VALUE reports CBL-76 at the literal rather than
      the width error. CBL-77 first (pre-pass above), then CBL-61,
-     then CBL-76 and CBL-78, as documented on each check. CBL-61,
-     CBL-76 and CBL-78 read only the DATA DIVISION declarations and
-     the target gate — nothing the lowering computes. *)
+     then CBL-76, CBL-78 and CBL-80, as documented on each check.
+     CBL-61, CBL-76, CBL-78 and CBL-80 read only the DATA DIVISION
+     declarations and the target gate — nothing the lowering
+     computes. *)
   Transform_expr.check_ws_linkage_clashes ~cbl57_active prog.data;
   Transform_expr.check_cbl76_numeric_values ~cbl57_active prog.data;
   (* Lane 45 G3: a BYTE-STRING item with a numeric/boolean VALUE is a
@@ -9817,6 +9836,11 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      shapes: CBL-76 is numeric-PIC with non-numeric VALUE), before the
      PIC/VALUE width check and any statement check. *)
   Transform_expr.check_cbl78_bytestring_values ~cbl57_active prog.data;
+  (* Lane 45 R5: a numeric item whose integer VALUE does not fit its
+     PIC is a located CBL-80 error at the literal — after CBL-76/78
+     (disjoint shapes: those are non-numeric VALUEs), before the
+     PIC/VALUE width check and any statement check. *)
+  Transform_expr.check_cbl80_numeric_value_fits ~cbl57_active prog.data;
   (* Lane 39: PIC width vs VALUE length sanity check (#151 / #158),
      moved out of [transform_data_division] (which must run before the
      reference pre-pass above to build its context). It still runs

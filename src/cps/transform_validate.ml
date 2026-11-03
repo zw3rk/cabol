@@ -1450,6 +1450,55 @@ let transform_assert ctx atype =
 
 (** {2 INSPECT statement transforms} *)
 
+(** Lane 45 R4: refuse a USAGE BINARY/DATA integer in an INSPECT
+    byte position (CBL-79, Cardano only): the inspected target, a
+    REPLACING search operand, a replacement, or a TALLYING search
+    item. [role] names the position for the diagnostic ("target",
+    "search operand", "replacement"); [loc] is the recorded operand
+    span for written operands, else the statement start. The integer
+    TALLYING counter itself is never refused. *)
+let refuse_inspect_binary_data ctx ~role ~loc op =
+  if ctx.cbl57_active then (
+    match Transform_expr.binary_data_int_operand ctx op with
+    | None -> ()
+    | Some (name, usage, pic) ->
+        Error.raise
+          (Error.StringRule
+             ( loc,
+               "CBL-79",
+               Printf.sprintf
+                 "INSPECT %s %s is a USAGE %s integer (PIC %s); it \
+                  holds an integer, not character data; use a \
+                  DISPLAY item." role name usage pic )))
+
+(** Statement start for INSPECT read operands (search, replacement,
+    TALLYING search item): those carry no spans — the parser records
+    spans for written operands only. *)
+let inspect_stmt_loc () =
+  match !Utils.current_stmt_loc with
+  | Some l -> l
+  | None -> Cabol_common.Ast.dummy_loc
+
+(** Lane 45 R4: the INSPECT target variant (TALLYING and
+    REPLACING) — both positions read the entry binding as bytes, and
+    the fixpoint records the target as a write (the REPLACING byte
+    write, the TALLYING [W_never] entry), poisoning the
+    write-sensitive kind — so the declaration (initial integer)
+    decides. *)
+let refuse_inspect_target ctx ~loc op =
+  if ctx.cbl57_active then (
+    match Transform_expr.binary_data_int_decl_operand ctx op with
+    | None -> ()
+    | Some (name, usage, pic) ->
+        Error.raise
+          (Error.StringRule
+             ( loc,
+               "CBL-79",
+               Printf.sprintf
+                 "INSPECT target %s is a USAGE %s integer (PIC %s); it \
+                  holds an integer, not character data; use a \
+                  DISPLAY item." name usage pic )))
+
 (** Transform INSPECT statement into CPS code.
     Generates recursive counting functions via fix combinator. *)
 let transform_inspect ctx target tallying for_what =
@@ -1483,6 +1532,20 @@ let transform_inspect ctx target tallying for_what =
          ?loc:(Transform_expr.resolve_id_loc ctx id)
          id
          (Transform_expr.binding_kind_of ctx id));
+  (* Lane 45 R4 (after CBL-57/CBL-62, which keep precedence): a USAGE
+     BINARY/DATA integer in a byte position is CBL-79. The TALLYING
+     counter itself stays allowed (never checked here). The target
+     reads the entry binding as bytes; its fixpoint write entry
+     poisons the write-sensitive kind, so the declaration decides
+     there. *)
+  refuse_inspect_target ctx
+    ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+    (OpIdentifier target);
+  (match for_what with
+   | InspectIdentifier id | InspectAll id ->
+       refuse_inspect_binary_data ctx ~role:"search operand"
+         ~loc:(inspect_stmt_loc ()) (OpIdentifier id)
+   | InspectAnyAsset _ -> ());
   let tally_var = lookup_var ctx tallying in
   match for_what with
   | InspectIdentifier id ->
@@ -1905,6 +1968,18 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
     ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
     target
     (Transform_expr.binding_kind_of ctx target);
+  (* Lane 45 R4 (after CBL-57/CBL-62, which keep precedence): a USAGE
+     BINARY/DATA integer as the inspected target, the search operand
+     or the replacement is CBL-79. The target's fixpoint write entry
+     poisons the write-sensitive kind, so the declaration decides
+     there; search and replacement are pure reads. *)
+  refuse_inspect_target ctx
+    ~loc:(Transform_expr.write_operand_loc ctx ~target:0)
+    (OpIdentifier target);
+  refuse_inspect_binary_data ctx ~role:"search operand"
+    ~loc:(inspect_stmt_loc ()) search_op;
+  refuse_inspect_binary_data ctx ~role:"replacement"
+    ~loc:(inspect_stmt_loc ()) replacement_op;
   (* DEF-B-09: freshen the fix-combinator self binder. *)
   let self_v = fresh_var "self" in
   let target_var = lookup_var ctx target in
