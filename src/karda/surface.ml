@@ -1645,9 +1645,40 @@ let compile_family_always_accept_impl ?requested_optimization
   let locs =
     get (Fragment.to_source_map_locs ~output_file fragment)
   in
+  (* Lane 48r3 B2/B3: the shared payload gate proves the TxInfo envelope
+     (tag 0, 16 fields) and the ScriptInfo payload shapes on top of the
+     discharged tag gate, identically on both branches. The non-spending
+     branch otherwise checks neither; the spending decoded-context branch
+     checks no payload shapes. The wrapper's binders are deterministic in
+     [term0], so the evidence recomputes the same names the wrapper
+     bound. *)
+  let term0 = Fragment.term fragment in
+  let term1 =
+    Purpose_gate.gate_payload_term
+      ~sp:(Cps_builder.synthetic_span ~filename:"karda-payload-gate" ())
+      ~context_var:"ctx"
+      ~reject:
+        (Printf.sprintf "karda: malformed %s ScriptInfo payload"
+           (Cabol_kernel.Script_context.purpose_to_string purpose))
+      ~purpose:(Purpose_gate.of_kernel_purpose purpose)
+      ~body:term0
+  in
+  let gate_names = Purpose_gate.payload_binder_names ~body:term0 in
+  let gate_loc = ast_loc purpose_span in
+  let locs =
+    { locs with
+      Backend_input.loc_map =
+        List.map (fun name -> (name, gate_loc)) gate_names
+        @ locs.Backend_input.loc_map;
+      Backend_input.use_locs =
+        List.map (fun name -> (name, gate_loc)) gate_names
+        @ locs.Backend_input.use_locs;
+      Backend_input.use_site_names =
+        gate_names @ locs.Backend_input.use_site_names }
+  in
   let program =
     Cps_builder.program ~name:"karda-fc00-accept" ~params:[ "ctx" ]
-      ~body:(Fragment.term fragment) ()
+      ~body:term1 ()
   in
   let config =
     let c = Backend_config.default () in
