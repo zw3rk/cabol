@@ -78,6 +78,9 @@
     against the ledger decoder) and undone unless the full program
     bytes strictly shrink, so shipped shrinking is measured, not
     modeled; unmeasurable terms fail closed (the take is undone).
+    The fee comparison is then re-run on the measured byte delta
+    ([before_len - after_len]) against the same charged steps, and
+    the take is undone when the measured saving does not cover them.
     Greedy largest-saving-first with recomputation after each take,
     like the factoring pass; vetoed takes are skipped in later
     rounds.
@@ -849,7 +852,7 @@ let bound_mult ~is_z prelude_set core steps =
     Mode [A0] shares scope-agreed occurrences (identical free-name
     resolution) with a dummy unit parameter; mode [P] passes the
     differing free variables as parameters, factoring-style. *)
-type take_info = { mode_a : bool; saving : int; total : int; ancestor : step list; mult : int }
+type take_info = { mode_a : bool; saving : int; total : int; ancestor : step list; mult : int; steps : int }
 
 type decision = Take of take_info | Refuse of string
 
@@ -994,7 +997,12 @@ and decide_param ~is_z _prelude prelude_set core _key g _first_set =
     census time. [mult] is the ancestor's own evaluations per run
     (the shared definition is bound there, so its binding steps are
     paid [mult] times); [total] is the summed per-occurrence path
-    bound (each call site pays its own evaluations). *)
+    bound (each call site pays its own evaluations). The estimator
+    fee comparison here is only a pre-filter: after the take is
+    applied and its bytes measured, [share_core] re-runs the fee
+    comparison on the measured byte delta ([before_len - after_len])
+    against the same charged [steps], and undoes the take when the
+    measured saving does not cover them (N3). *)
 and decide_fee g _free params mult total mode_a anc =
   let n = g.count in
   let body_bits = g.bits in
@@ -1008,7 +1016,7 @@ and decide_fee g _free params mult total mode_a anc =
       + (Factor_model.factor_steps_per_call k * total)
     in
     let fee_added = float_of_int steps *. Factor_model.factor_lovelace_per_cek_step in
-    if fee_saved >= fee_added then Take { mode_a; saving; total; ancestor = anc; mult } else Refuse "fee"
+    if fee_saved >= fee_added then Take { mode_a; saving; total; ancestor = anc; mult; steps } else Refuse "fee"
 
 (** Substitute globally-fresh variables for free names. The
     replacements never occur in the term, so no capture is possible
@@ -1296,10 +1304,23 @@ let rec share_core ~is_z prelude prelude_set used core =
         let before_len = match !cur_len with Some l -> l | None -> max_int in
         (match after_len with
         | Some l when l < before_len ->
-            current := candidate;
-            cur_len := Some l;
-            if stats_enabled () then
-              Printf.eprintf "postshare verify-shrinks round=%d bytes=%d->%d\n%!" !bound before_len l
+            (* N3: confirm the fee comparison on the measured byte
+               delta, not the estimator saving: a take whose measured
+               saving does not cover its charged steps is undone. *)
+            let fee_saved_m =
+              float_of_int (before_len - l) *. Factor_model.factor_lovelace_per_byte
+            in
+            let fee_added_m = float_of_int t.steps *. Factor_model.factor_lovelace_per_cek_step in
+            if fee_saved_m >= fee_added_m then (
+              current := candidate;
+              cur_len := Some l;
+              if stats_enabled () then
+                Printf.eprintf "postshare verify-shrinks round=%d bytes=%d->%d\n%!" !bound before_len l)
+            else (
+              skipped := key :: !skipped;
+              if stats_enabled () then
+                Printf.eprintf "postshare verify-fee-undo round=%d bytes=%d->%d steps=%d\n%!" !bound
+                  before_len l t.steps)
         | _ ->
             skipped := key :: !skipped;
             if stats_enabled () then
