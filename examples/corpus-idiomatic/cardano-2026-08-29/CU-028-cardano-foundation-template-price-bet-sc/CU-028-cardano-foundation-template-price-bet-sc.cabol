@@ -59,9 +59,10 @@
       * deployment):
       *   - WS-ORACLE-HASH is PricebetConfig.oracleScriptHash
       *     (:14-17), a spending-validator parameter with no
-      *     locked construct. Unresolved, the oracle probe finds
-      *     no reference input and WIN fails closed; JOIN and
-      *     TIMEOUT do not consult it.
+      *     locked construct. Unresolved (compiles to empty, so
+      *     the probe matches only an empty-hash credential),
+      *     and WIN fails closed by lane-53 design regardless;
+      *     JOIN and TIMEOUT do not consult it.
       *   - WS-OWN-HASH is this validator's own script hash (the
       *     bet UTxO's address credential and the continuation
       *     output's address, :57/:66): a spending validator has
@@ -126,14 +127,20 @@
       * surface cannot distinguish inline from resolved-hashed
       * decode (CU-008 record).
       *
-      * Posture (CBL-28): rung (a) — expressible-subset
-      * faithful translation on all three arms; no leg fails
-      * closed (the signature fences are the design's own
-      * authorization anchors; CU-008 posture, flagged for
-      * reviewer reconciliation against the CU-117 fail-closed
-      * lineage). Net acceptance relation: weaker than the
-      * source on the beacon leg, the oracle-index selection
-      * leg, payment-credential-only address matching (which
+      * Posture (CBL-28, lane 53): rung (b) fail-closed on WIN,
+      * rung (a) expressible-subset on JOIN and TIMEOUT. WIN's
+      * player-signature, deadline, timestamp-window and
+      * rate-cross legs are expressed, but the oracle beacon leg
+      * (quantityOf === 1, :116-126) has no value probe; lane 53
+      * confirmed the forgery with a concrete vector
+      * (CU-028.mismatch-tag1: forged oracle datum at the probe
+      * hash, no beacon anywhere — source rejects, artifact
+      * accepted) and fail-closed the arm
+      * (REJECT BECAUSE "WIN CHECKS CANNOT BE VERIFIED").
+      * Net acceptance relation: strictly STRONGER than the
+      * source on WIN (every signed win rejects); weaker than the
+      * source on the oracle-index selection leg,
+      * payment-credential-only address matching (which
       * also bounds JOIN's doubling when a second input shares
       * the payment credential under a different staking
       * credential), and non-negative out-of-range oracle
@@ -175,7 +182,6 @@
           05 WS-DOUBLE          PIC S9(18) USAGE COMP-5 VALUE 0.
        01 WS-TIME.
           05 WS-NOW             PIC S9(18) USAGE COMP-5 VALUE 0.
-          05 WS-ORACLE-TIME     PIC S9(18) USAGE COMP-5 VALUE 0.
        01 WS-TAGS.
           05 WS-TAG             PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-NEW-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
@@ -187,14 +193,11 @@
           05 WS-CROSS-LHS       PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-CROSS-RHS       PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-NEW-RATE        USAGE DATA.
-          05 WS-ORACLE-RATE     USAGE DATA.
        01 WS-JOIN-READS.
           05 WS-JOINER          PIC X(28).
           05 WS-NEW-PLAYER      USAGE DATA.
           05 WS-NEW-OWNER       PIC X(28).
           05 WS-NEW-DEADLINE    PIC S9(18) USAGE COMP-5 VALUE 0.
-       01 WS-WIN-READS.
-          05 WS-PLAYER-PKH      PIC X(28).
       *    Per-arm bind target (FC05 pattern): WIN's oracle
       *    reference-input index (Action.Win field 0).
        01 WS-BIND-WIN.
@@ -266,7 +269,17 @@
                    WHEN CONSTR 0 ()
                        PERFORM JOIN-BET
                    WHEN CONSTR 1 (WIN-ORACLE-IDX)
-                       PERFORM WIN-BET
+      *    WIN (lane 53 fail-closed, CBL-28 rung b): the player
+      *    signature, deadline, timestamp-window and rate-cross
+      *    legs are expressed, but the oracle beacon leg
+      *    (quantityOf(oracleScriptHash, "ORACLE") === 1 on the
+      *    oracle reference input,
+      *    PricebetValidator.scala:116-126) has no value probe
+      *    and cannot be restated (banner). Accepting on a forged
+      *    datum alone would pay an unentitled player — the exact
+      *    forgery the beacon exists to stop — so the arm rejects.
+                       REJECT BECAUSE
+                           "WIN CHECKS CANNOT BE VERIFIED"
                    WHEN CONSTR 2 ()
                        PERFORM TIMEOUT-BET
                    WHEN OTHER
@@ -366,73 +379,6 @@
                COMPUTE WS-CROSS-RHS = WS-BET-NUM * WS-OTHER-DEN
                IF WS-CROSS-LHS IS NOT EQUAL TO WS-CROSS-RHS
                    REJECT BECAUSE "EXCHANGE RATE MUST NOT CHANGE"
-               END-IF.
-      *
-       WIN-BET.
-      *
-      *    The bet must be joined (:103) and the player signs
-      *    (:104-105).
-               CALL "data-constr-tag"
-                  USING PLAYER OF PRICEBET-DATUM
-                     RETURNING WS-TAG
-               IF WS-TAG IS NOT EQUAL TO 0
-                   REJECT BECAUSE "NO PLAYER JOINED YET"
-               END-IF
-               CALL "data-constr-field-bytes"
-                  USING PLAYER OF PRICEBET-DATUM 0
-                     RETURNING WS-PLAYER-PKH
-               VALIDATE SIGNATURE OF WS-PLAYER-PKH
-      *    Before the deadline (:108): the source negates the
-      *    strict isEntirelyAfter, so the effective lower bound
-      *    must be at or before the deadline (banner: time
-      *    fences, infinite-bound corner).
-               CALL "tx-valid-from" RETURNING WS-NOW
-               IF WS-NOW IS GREATER THAN DEADLINE OF PRICEBET-DATUM
-                   REJECT BECAUSE "DEADLINE PASSED"
-               END-IF
-      *    The redeemer's oracle-input index (:110): negative
-      *    indexes fail here as the source's at() throws;
-      *    non-negative out-of-range indexes are not checkable
-      *    (no list-length intrinsic) and the index never
-      *    selects the input — the probes pick the first
-      *    reference input at the oracle script (banner).
-               IF WIN-ORACLE-IDX IS LESS THAN 0
-                   REJECT BECAUSE "ORACLE INPUT INDEX IS NEGATIVE"
-               END-IF
-      *    The oracle input must sit at the oracle script with
-      *    an inline state (:111-115 credential, :128-131
-      *    inline): the probe errors when none matches — the
-      *    same reject direction (banner: selection deviation).
-               CALL "read-reference-input-datum-field-int"
-                  USING WS-ORACLE-HASH 0 RETURNING WS-ORACLE-TIME
-      *    The oracle timestamp must be inside the validity
-      *    window (:133-138): the strict isEntirelyAfter is
-      *    effective start > timestamp.
-               IF WS-NOW IS NOT GREATER THAN WS-ORACLE-TIME
-                   REJECT BECAUSE
-                      "ORACLE TIMESTAMP OUTSIDE VALIDITY RANGE"
-               END-IF
-      *    The rate comparison (:140-145): the source's Ord
-      *    cross products — the oracle rate strictly exceeds
-      *    the bet rate iff or.num * bet.den > or.den *
-      *    bet.num (vendored prelude Prelude.scala:208-209) —
-      *    spelled field-wise + COMPUTE (banner: fixed-width).
-               CALL "read-reference-input-datum-field-data"
-                  USING WS-ORACLE-HASH 1 RETURNING WS-ORACLE-RATE
-               CALL "data-constr-field-int"
-                  USING WS-ORACLE-RATE 0 RETURNING WS-OTHER-NUM
-               CALL "data-constr-field-int"
-                  USING WS-ORACLE-RATE 1 RETURNING WS-OTHER-DEN
-               CALL "data-constr-field-int"
-                  USING EXCHANGE-RATE OF PRICEBET-DATUM 0
-                     RETURNING WS-BET-NUM
-               CALL "data-constr-field-int"
-                  USING EXCHANGE-RATE OF PRICEBET-DATUM 1
-                     RETURNING WS-BET-DEN
-               COMPUTE WS-CROSS-LHS = WS-OTHER-NUM * WS-BET-DEN
-               COMPUTE WS-CROSS-RHS = WS-OTHER-DEN * WS-BET-NUM
-               IF WS-CROSS-LHS IS NOT GREATER THAN WS-CROSS-RHS
-                   REJECT BECAUSE "ORACLE RATE MUST EXCEED BET RATE"
                END-IF.
       *
        TIMEOUT-BET.
