@@ -477,6 +477,65 @@ let test_fc06 =
            ~lower:2000 ~outputs:[ other10 ] (),
          `Reject )) ]
 
+(** G3 (Karda WP2): the G1-APPROVED guard forms already lower on the canonical
+    route; pin their value semantics through the production compiler and the
+    fixed pluc. KRD-20 view-comparison disjunction and KRD-42 view arithmetic
+    over checked views. Credentials are 28 bytes; the view argument is their
+    hex spelling. *)
+
+let party_a = 0x61
+let party_b = 0x62
+let party_addr b = String.make 28 (Char.chr b)
+
+let party_hex b =
+  String.concat "" (List.init 28 (fun _ -> Printf.sprintf "%02x" b))
+
+let three_field_datum = data_constr 0 [ data_b "ben"; data_i 0; data_i 1000 ]
+
+let test_view_disjunction =
+  let src =
+    Printf.sprintf
+      "purpose: spending\n\
+       paid: tx[`outputs;`lovelace_at(\"%s\")]\n\
+       locked: tx[`outputs;`lovelace_at(\"%s\")]\n\
+       require[\"funded\"] (paid >= 2000000) | (locked >= 1)\n"
+      (party_hex party_a) (party_hex party_b)
+  in
+  check ~label:"view_disjunction" src
+    [ ( "left high accepts",
+        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
+          ~outputs:[ (party_addr party_a, 3000000); (party_addr party_b, 0) ]
+          (),
+        `Accept );
+      ( "right high accepts",
+        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
+          ~outputs:[ (party_addr party_a, 0); (party_addr party_b, 5) ] (),
+        `Accept );
+      ( "both low rejects",
+        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
+          ~outputs:[ (party_addr party_a, 0); (party_addr party_b, 0) ] (),
+        `Reject ) ]
+
+let test_view_arithmetic =
+  let src =
+    Printf.sprintf
+      "purpose: spending\n\
+       paid: tx[`outputs;`lovelace_at(\"%s\")]\n\
+       price: 1000\n\
+       qty: 2\n\
+       require[\"fee short\"] paid >= price * qty\n"
+      (party_hex party_a)
+  in
+  check ~label:"view_arithmetic" src
+    [ ( "exact product accepts",
+        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
+          ~outputs:[ (party_addr party_a, 2000) ] (),
+        `Accept );
+      ( "one short rejects",
+        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
+          ~outputs:[ (party_addr party_a, 1999) ] (),
+        `Reject ) ]
+
 let () =
   run_test_tt_main
     ( "pluc-value-battery"
@@ -491,4 +550,6 @@ let () =
            "FC03 port" >:: test_fc03;
            "FC05 claim" >:: test_fc05_claim;
            "FC05 port" >:: test_fc05_port;
-           "FC06 port" >:: test_fc06 ] )
+           "FC06 port" >:: test_fc06;
+           "view disjunction" >:: test_view_disjunction;
+           "view arithmetic" >:: test_view_arithmetic ] )
