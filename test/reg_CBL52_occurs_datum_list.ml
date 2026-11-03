@@ -501,6 +501,354 @@ let test_range_occurs_refuses _ =
             (count_sub "OCCURS item R-TBL" rendered > 0
              && count_sub "POSIX-TIME-RANGE" rendered > 0))
 
+(* ---------- BYTE-STRING table without PIC (B1) ---------- *)
+
+(* A BYTE-STRING table with no PIC: the gate checks bytes and the
+   reader must unwrap bytes too (pre-fix the reader picked unIData
+   for the missing PIC, so a valid datum faulted). *)
+let bytes_datum_group =
+  {|             03 B-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 B-TBL USAGE BYTE-STRING OCCURS 2 TIMES.
+                04 B-N USAGE INTEGER.
+|}
+
+let bytes_src ~id =
+  prog ~id ~ws:"\n       01 WS-PAD PIC X(1).\n"
+    ~linkage:(linkage_of_datum bytes_datum_group)
+    {|       MAIN-LOGIC.
+           IF FUNCTION EQUALS-BYTES(B-TBL(1), "abc")
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+
+let bytes_datum elems =
+  Printf.sprintf "Constr 0 [List [%s], I 0]" (String.concat ", " elems)
+
+let abc = "B #616263"
+
+let test_bytes_accept _ =
+  require_pluc ();
+  let arg = spending_arg "" (bytes_datum [ abc; abc ]) in
+  let uplc_o1 =
+    compile_source ~label:"c52-bytes-acc" ~source:(bytes_src ~id:"REG-C52-BYTES") Opt.O1
+  in
+  check_accept ~label:"bytes-accept-O1" ~uplc:uplc_o1 ~arg;
+  let uplc_o0 =
+    compile_source ~label:"c52-bytes-acc0" ~source:(bytes_src ~id:"REG-C52-BYTES") Opt.O0
+  in
+  check_accept ~label:"bytes-accept-O0" ~uplc:uplc_o0 ~arg
+
+(* An integer where bytes belong rejects in the element check — never
+   a reader unIData fault — in both the consumed and the
+   never-consumed slot. *)
+let test_bytes_reject_bad_used _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-bytes-bu" ~source:(bytes_src ~id:"REG-C52-BYTES") Opt.O1 in
+  check_reject ~label:"bytes-bad-used" ~uplc
+    ~arg:(spending_arg "" (bytes_datum [ "I 7"; abc ]))
+
+let test_bytes_reject_bad_unused _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-bytes-bn" ~source:(bytes_src ~id:"REG-C52-BYTES") Opt.O1 in
+  check_reject ~label:"bytes-bad-unused" ~uplc
+    ~arg:(spending_arg "" (bytes_datum [ abc; "I 7" ]))
+
+let test_bytes_reject_short _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-bytes-short" ~source:(bytes_src ~id:"REG-C52-BYTES") Opt.O1 in
+  check_reject ~label:"bytes-short" ~uplc
+    ~arg:(spending_arg "" (bytes_datum [ abc ]))
+
+let test_bytes_reject_long _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-bytes-long" ~source:(bytes_src ~id:"REG-C52-BYTES") Opt.O1 in
+  check_reject ~label:"bytes-long" ~uplc
+    ~arg:(spending_arg "" (bytes_datum [ abc; abc; abc ]))
+
+let test_bytes_reject_scalar _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-bytes-scal" ~source:(bytes_src ~id:"REG-C52-BYTES") Opt.O1 in
+  check_reject ~label:"bytes-scalar" ~uplc
+    ~arg:(spending_arg "" (Printf.sprintf "Constr 0 [%s, I 0]" abc))
+
+(* ---------- RANGE refusal scope (B2) ---------- *)
+
+(* An untagged record's interior is opaque to the datum boundary, so a
+   POSIX-TIME-RANGE table there compiles (pre-fix the whole-tree scan
+   refused it). The program never reads the table and ACCEPTs. *)
+let untagged_range_src ~id =
+  prog ~id ~ws:"\n       01 WS-PAD PIC X(1).\n"
+    ~linkage:(linkage_of_datum
+       {|             03 D.
+                04 R-TBL USAGE POSIX-TIME-RANGE OCCURS 2 TIMES.
+|})
+    {|       MAIN-LOGIC.
+           ACCEPT.
+|}
+
+let test_range_untagged_compiles _ =
+  require_pluc ();
+  let txid = "B #" ^ String.make 64 'a' in
+  let datum =
+    Printf.sprintf "Constr 0 [Constr 0 [%s, I 0], Constr 0 []]" txid
+  in
+  let arg = spending_arg "" datum in
+  let uplc_o1 =
+    compile_source ~label:"c52-range-untag"
+      ~source:(untagged_range_src ~id:"REG-C52-RANGE-U") Opt.O1
+  in
+  check_accept ~label:"range-untagged-O1" ~uplc:uplc_o1 ~arg;
+  let uplc_o0 =
+    compile_source ~label:"c52-range-untag0"
+      ~source:(untagged_range_src ~id:"REG-C52-RANGE-U") Opt.O0
+  in
+  check_accept ~label:"range-untagged-O0" ~uplc:uplc_o0 ~arg
+
+(* ---------- PIC-only and implicit-integer tables (N1) ---------- *)
+
+(* A PIC X table with no typed USAGE: elements are bytes. *)
+let pic_datum_group =
+  {|             03 X-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 X-TBL PIC X(3) OCCURS 2 TIMES.
+                04 X-N USAGE INTEGER.
+|}
+
+let pic_src ~id =
+  prog ~id ~ws:"\n       01 WS-PAD PIC X(1).\n"
+    ~linkage:(linkage_of_datum pic_datum_group)
+    {|       MAIN-LOGIC.
+           IF FUNCTION EQUALS-BYTES(X-TBL(1), "abc")
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+
+let pic_datum elems =
+  Printf.sprintf "Constr 0 [List [%s], I 0]" (String.concat ", " elems)
+
+let test_pic_accept _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-pic-acc" ~source:(pic_src ~id:"REG-C52-PIC") Opt.O1 in
+  check_accept ~label:"pic-accept" ~uplc
+    ~arg:(spending_arg "" (pic_datum [ abc; "B #646566" ]))
+
+(* A wrong-kind element faults pre-fix (unBData) in the consumed slot
+   and is silently accepted pre-fix in the other slot; both reject in
+   the error term post-fix. *)
+let test_pic_reject_bad_used _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-pic-bu" ~source:(pic_src ~id:"REG-C52-PIC") Opt.O1 in
+  check_reject ~label:"pic-bad-used" ~uplc
+    ~arg:(spending_arg "" (pic_datum [ "I 7"; abc ]))
+
+let test_pic_reject_bad_unused _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-pic-bn" ~source:(pic_src ~id:"REG-C52-PIC") Opt.O1 in
+  check_reject ~label:"pic-bad-unused" ~uplc
+    ~arg:(spending_arg "" (pic_datum [ abc; "I 7" ]))
+
+let test_pic_reject_short _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-pic-short" ~source:(pic_src ~id:"REG-C52-PIC") Opt.O1 in
+  check_reject ~label:"pic-short" ~uplc
+    ~arg:(spending_arg "" (pic_datum [ abc ]))
+
+let test_pic_reject_scalar _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-pic-scal" ~source:(pic_src ~id:"REG-C52-PIC") Opt.O1 in
+  check_reject ~label:"pic-scalar" ~uplc
+    ~arg:(spending_arg "" (Printf.sprintf "Constr 0 [%s, I 0]" abc))
+
+(* A table with neither PIC nor USAGE: the missing-PIC integer
+   fallback — elements are integers. *)
+let imp_datum_group =
+  {|             03 I-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 I-TBL OCCURS 2 TIMES.
+                04 I-N USAGE INTEGER.
+|}
+
+let imp_src ~id =
+  prog ~id ~ws:"\n       01 WS-PAD PIC X(1).\n"
+    ~linkage:(linkage_of_datum imp_datum_group)
+    {|       MAIN-LOGIC.
+           IF FUNCTION EQ-INTEGER(I-TBL(1), 7)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+
+let imp_datum elems =
+  Printf.sprintf "Constr 0 [List [%s], I 0]" (String.concat ", " elems)
+
+let test_imp_accept _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-imp-acc" ~source:(imp_src ~id:"REG-C52-IMP") Opt.O1 in
+  check_accept ~label:"imp-accept" ~uplc
+    ~arg:(spending_arg "" (imp_datum [ "I 7"; "I 7" ]))
+
+let test_imp_reject_bad_used _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-imp-bu" ~source:(imp_src ~id:"REG-C52-IMP") Opt.O1 in
+  check_reject ~label:"imp-bad-used" ~uplc
+    ~arg:(spending_arg "" (imp_datum [ "B #61"; "I 7" ]))
+
+let test_imp_reject_bad_unused _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-imp-bn" ~source:(imp_src ~id:"REG-C52-IMP") Opt.O1 in
+  check_reject ~label:"imp-bad-unused" ~uplc
+    ~arg:(spending_arg "" (imp_datum [ "I 7"; "B #61" ]))
+
+let test_imp_reject_short _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-imp-short" ~source:(imp_src ~id:"REG-C52-IMP") Opt.O1 in
+  check_reject ~label:"imp-short" ~uplc
+    ~arg:(spending_arg "" (imp_datum [ "I 7" ]))
+
+(* ---------- GROUP-element tables (N2) ---------- *)
+
+(* A non-Constr element, a wrong-kind subordinate field, a short
+   element, and a bad never-consumed element all reject in the error
+   term (pre-fix: unConstrData / unIData / headList faults, or a silent
+   accept of the unused slot). *)
+let test_grp_reject_bad_element _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-grp-belem" ~source:(grp_src ~id:"REG-C52-GRP") Opt.O1 in
+  let datum =
+    Printf.sprintf "Constr 0 [List [%s, I 7]]" (grp_constr k1 5)
+  in
+  check_reject ~label:"grp-bad-element" ~uplc ~arg:(spending_arg "" datum)
+
+let test_grp_reject_bad_field _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-grp-bfld" ~source:(grp_src ~id:"REG-C52-GRP") Opt.O1 in
+  let datum =
+    Printf.sprintf "Constr 0 [List [%s, %s]]" (grp_constr k1 5)
+      (Printf.sprintf "Constr 0 [%s, B #61]" k2)
+  in
+  check_reject ~label:"grp-bad-field" ~uplc ~arg:(spending_arg "" datum)
+
+let test_grp_reject_missing_child _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-grp-bmiss" ~source:(grp_src ~id:"REG-C52-GRP") Opt.O1 in
+  let datum =
+    Printf.sprintf "Constr 0 [List [%s, Constr 0 [%s]]]" (grp_constr k1 5) k2
+  in
+  check_reject ~label:"grp-missing-child" ~uplc ~arg:(spending_arg "" datum)
+
+let test_grp_reject_bad_unused _ =
+  require_pluc ();
+  let uplc = compile_source ~label:"c52-grp-bun" ~source:(grp_src ~id:"REG-C52-GRP") Opt.O1 in
+  let datum =
+    Printf.sprintf "Constr 0 [List [I 7, %s]]" (grp_constr k2 7)
+  in
+  check_reject ~label:"grp-bad-unused" ~uplc ~arg:(spending_arg "" datum)
+
+(* ---------- NESTED tables (N3) ---------- *)
+
+(* A static table buried in an ordinary nested group is still exactly
+   its declared count, wherever it sits. *)
+let nested_datum_group tag =
+  Printf.sprintf
+    {|             03 N-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 NEST%s.
+                   20 N-TBL USAGE INTEGER OCCURS 2 TIMES.
+|} tag
+
+let nested_src ~id tag =
+  prog ~id ~ws:"\n       01 WS-PAD PIC X(1).\n"
+    ~linkage:(linkage_of_datum (nested_datum_group tag))
+    {|       MAIN-LOGIC.
+           IF FUNCTION EQ-INTEGER(N-TBL(2), 7)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+
+let nested_datum elems =
+  Printf.sprintf "Constr 0 [Constr 0 [List [%s]]]"
+    (String.concat ", " elems)
+
+let test_nested_accept _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-nst-acc" ~source:(nested_src ~id:"REG-C52-NST" "") Opt.O1
+  in
+  check_accept ~label:"nested-accept" ~uplc
+    ~arg:(spending_arg "" (nested_datum [ "I 5"; "I 7" ]))
+
+(* A long table is silently accepted pre-fix; short/scalar/miskind
+   legs fault in the reader pre-fix. All reject in the error term
+   post-fix. *)
+let test_nested_reject_long _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-nst-long" ~source:(nested_src ~id:"REG-C52-NST" "") Opt.O1
+  in
+  check_reject ~label:"nested-long" ~uplc
+    ~arg:(spending_arg "" (nested_datum [ "I 5"; "I 7"; "I 9" ]))
+
+let test_nested_reject_short _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-nst-short" ~source:(nested_src ~id:"REG-C52-NST" "") Opt.O1
+  in
+  check_reject ~label:"nested-short" ~uplc
+    ~arg:(spending_arg "" (nested_datum [ "I 5" ]))
+
+let test_nested_reject_scalar _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-nst-scal" ~source:(nested_src ~id:"REG-C52-NST" "") Opt.O1
+  in
+  check_reject ~label:"nested-scalar" ~uplc
+    ~arg:(spending_arg "" "Constr 0 [Constr 0 [I 7]]")
+
+let test_nested_reject_bad_kind _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-nst-kind" ~source:(nested_src ~id:"REG-C52-NST" "") Opt.O1
+  in
+  check_reject ~label:"nested-bad-kind" ~uplc
+    ~arg:(spending_arg "" (nested_datum [ "I 5"; "B #61" ]))
+
+(* Same legs with a TAGged nested group. *)
+let test_nestedtag_accept _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-ntg-acc"
+      ~source:(nested_src ~id:"REG-C52-NTG" " USAGE DATA TAG 0") Opt.O1
+  in
+  check_accept ~label:"nestedtag-accept" ~uplc
+    ~arg:(spending_arg "" (nested_datum [ "I 5"; "I 7" ]))
+
+let test_nestedtag_reject_long _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-ntg-long"
+      ~source:(nested_src ~id:"REG-C52-NTG" " USAGE DATA TAG 0") Opt.O1
+  in
+  check_reject ~label:"nestedtag-long" ~uplc
+    ~arg:(spending_arg "" (nested_datum [ "I 5"; "I 7"; "I 9" ]))
+
+let test_nestedtag_reject_short _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-ntg-short"
+      ~source:(nested_src ~id:"REG-C52-NTG" " USAGE DATA TAG 0") Opt.O1
+  in
+  check_reject ~label:"nestedtag-short" ~uplc
+    ~arg:(spending_arg "" (nested_datum [ "I 5" ]))
+
+let test_nestedtag_reject_scalar _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-ntg-scal"
+      ~source:(nested_src ~id:"REG-C52-NTG" " USAGE DATA TAG 0") Opt.O1
+  in
+  check_reject ~label:"nestedtag-scalar" ~uplc
+    ~arg:(spending_arg "" "Constr 0 [Constr 0 [I 7]]")
+
 let suite =
   "reg-CBL52-occurs-datum-list"
   >::: [
@@ -523,6 +871,39 @@ let suite =
          "UNTYPED table element reads" >:: test_unt_accept;
          "UNTYPED scalar field rejects" >:: test_unt_reject_scalar;
          "RANGE table refuses at compile time" >:: test_range_occurs_refuses;
+         "BYTE-STRING table accepts (O1+O0)" >:: test_bytes_accept;
+         "BYTE-STRING bad used element rejects" >:: test_bytes_reject_bad_used;
+         "BYTE-STRING bad unused element rejects"
+         >:: test_bytes_reject_bad_unused;
+         "BYTE-STRING short table rejects" >:: test_bytes_reject_short;
+         "BYTE-STRING long table rejects" >:: test_bytes_reject_long;
+         "BYTE-STRING scalar field rejects" >:: test_bytes_reject_scalar;
+         "RANGE in untagged record compiles and accepts (O1+O0)"
+         >:: test_range_untagged_compiles;
+         "PIC-only table accepts" >:: test_pic_accept;
+         "PIC-only bad used element rejects" >:: test_pic_reject_bad_used;
+         "PIC-only bad unused element rejects" >:: test_pic_reject_bad_unused;
+         "PIC-only short table rejects" >:: test_pic_reject_short;
+         "PIC-only scalar field rejects" >:: test_pic_reject_scalar;
+         "implicit-integer table accepts" >:: test_imp_accept;
+         "implicit-integer bad used element rejects"
+         >:: test_imp_reject_bad_used;
+         "implicit-integer bad unused element rejects"
+         >:: test_imp_reject_bad_unused;
+         "implicit-integer short table rejects" >:: test_imp_reject_short;
+         "GROUP bad element rejects" >:: test_grp_reject_bad_element;
+         "GROUP bad subordinate field rejects" >:: test_grp_reject_bad_field;
+         "GROUP short element rejects" >:: test_grp_reject_missing_child;
+         "GROUP bad unused element rejects" >:: test_grp_reject_bad_unused;
+         "nested table accepts" >:: test_nested_accept;
+         "nested long table rejects" >:: test_nested_reject_long;
+         "nested short table rejects" >:: test_nested_reject_short;
+         "nested scalar field rejects" >:: test_nested_reject_scalar;
+         "nested bad element kind rejects" >:: test_nested_reject_bad_kind;
+         "nested-TAG table accepts" >:: test_nestedtag_accept;
+         "nested-TAG long table rejects" >:: test_nestedtag_reject_long;
+         "nested-TAG short table rejects" >:: test_nestedtag_reject_short;
+         "nested-TAG scalar field rejects" >:: test_nestedtag_reject_scalar;
        ]
 
 let () = run_test_tt_main suite
