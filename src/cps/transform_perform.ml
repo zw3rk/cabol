@@ -272,12 +272,23 @@ let rec contains_self_app name t =
     with a raw local helper; only application nodes made by
     [Cps_builder] carry wrappers), and widening here could newly
     refuse other front ends' wrapped fix spines. See
-    [tail_applies_var] for the occurring shape. *)
+    [tail_applies_var] for the occurring shape.
+    Lane 42 r11, B1: the exemption is sound only when the fix
+    application provably yields a deferred closure — the self-lambda's
+    body (through [TLocated]) is itself a [lambda] application, the
+    loop-kernel shape the transform (varying/until/map) and the front
+    ends (e.g. FC03's nested parameter lambdas) produce. A self-lambda
+    whose body halts immediately [(fix (lambda self. THalt ...))]
+    runs that halt when the fix is evaluated, so it may halt and must
+    be refused. *)
 let loop_self_of e =
   match strip_located_term e with
   | TApp (TValue (VBuiltin "fix"), [ selflam ]) -> (
       match strip_located_term selflam with
-      | TApp (TValue (VBuiltin "lambda"), [ TVar self; _ ]) -> Some self
+      | TApp (TValue (VBuiltin "lambda"), [ TVar self; body ]) -> (
+          match strip_located_term body with
+          | TApp (TValue (VBuiltin "lambda"), _) -> Some self
+          | _ -> None)
       | _ -> None)
   | _ -> None
 
