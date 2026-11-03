@@ -407,8 +407,9 @@ let admit_teaching_locs ~filename ~output_file ~(program_span : S.span)
       []
 
 (** Lane 48r2 S3: the payload gate for pure gate programs (no legs).
-    The teaching route refuses [--unchecked] outright, so the check runs
-    under default checks alone. *)
+    Lane 48r3 B3: the gate applies independently of the legs on every
+    teaching program. The teaching route refuses [--unchecked] outright,
+    so the check runs under default checks alone. *)
 let payload_gate_name = function
   | Cabol_kernel.Script_context.Spending -> "Spending"
   | Cabol_kernel.Script_context.Minting -> "Minting"
@@ -598,8 +599,12 @@ let compile_fragment_legs ?bounds ?requested_optimization ?config ~filename ~out
   | Error diagnostics -> { artifacts = None; diagnostics }
   | Ok fragment ->
       (* Lane 48r2 S3: pure gate programs (no legs) prove the payload
-         shapes; programs with legs decode what they read. *)
-      let payload_span = if legs = [] then Some purpose_span else None in
+         shapes; programs with legs decode what they read. Lane 48r3 B3:
+         a satisfied policy leg must not remove the ScriptInfo field
+         checks, so the payload gate applies independently of the legs:
+         legs decode what they read, and the gate proves the TxInfo
+         envelope and the payload shapes on every route. *)
+      let payload_span = Some purpose_span in
       finish_teaching_fragment_with ?requested_optimization ?config ~filename ~output_file ~source ~purpose
         ~program_span ~payload_span fragment
 
