@@ -810,7 +810,7 @@
 ; Lane 43 round 4 (review r2 N2): flat-encoder battery against the
 ; real pluc on PATH (fail closed when absent: the battery skips with
 ; a message). Compares Cabol_uplc.Flat_encode hex with pluc flat
-; output on all 212 adversarial cases; cases pluc rejects must
+; output on all 216 adversarial cases; cases pluc rejects must
 ; encode to None.
 (test
  (name flat_encode_pluc_battery)
