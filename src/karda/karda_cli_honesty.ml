@@ -33,7 +33,10 @@ type route =
   | Unsupported of string
 
 let pluc_apply_of_data (data : data) : string =
-  Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
+  (* GEN-12 (lane47, K2): pluc 0.2.0 spells the five Data constructors with
+     initial capitals, so the --arg must go through the shared
+     subprocess-boundary normalizer instead of the raw pretty-printer. *)
+  Cabol_backend.Pluc_process.data_constant data
 
 let constr tag fields = Constr (Z.of_int tag, fields)
 let nothing = constr P.Maybe.nothing_tag []
@@ -196,7 +199,23 @@ let fixture_from_source_literals (src : string) : data option =
       let resolve_key key = Option.value (List.assoc_opt key string_bindings) ~default:key in
       match Family_policy.recognise program with
       | Some legs when legs.authorized <> [] ->
-          let authorized = List.map resolve_key legs.authorized in
+          (* The residual compares decoded key hashes (56-hex literals
+             decode to 28 bytes on the public located route), so the
+             fixture signs with the same decoded keys. A key the decoder
+             refuses keeps its raw spelling here; the compile already
+             refused that source, so this arm is unreachable for it. *)
+          let dummy_span : Syntax.span =
+            { start_pos = { line = 1; column = 1 };
+              end_pos = { line = 1; column = 1 } }
+          in
+          let decode_key raw =
+            match Hex_literal.decode_payment_key_hash ~span:dummy_span raw with
+            | Ok decoded -> decoded
+            | Error _ -> raw
+          in
+          let authorized =
+            List.map (fun key -> decode_key (resolve_key key)) legs.authorized
+          in
           let validity_lower =
             match legs.deadline with Some d -> d | None -> 2000
           in
