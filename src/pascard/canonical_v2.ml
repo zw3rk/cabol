@@ -1556,7 +1556,8 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
                    ~overflow_site:(case_site ~tag ~role:"paid.overflow" span)
                    ~reject:"pascard: value paid below minimum"
                    ~overflow_reject:"pascard: too many paid outputs" ~success)))
-  | P.V2_authority_spent { tx_id; index; span = use_span; _ } ->
+  | P.V2_authority_spent { tx_id; index; span = use_span; _ }
+    when purpose = F.Guard_minting ->
       (* F2: FC04 one-shot authority leg. The tx_id resolved to 32 bytes;
          placeholders never reach this constructor (PAS-11). *)
       of_frag
@@ -1564,7 +1565,8 @@ let wrap_general_require ~scope ~purpose ~context_var ~tag ~datum_index pred
            ~tx_id:(Bytes.of_string tx_id) ~index
            ~site:(case_site ~tag ~role:"authority" use_span)
            ~reject:"pascard: authority input not spent" ~success)
-  | P.V2_mints_exactly_one { span = use_span; _ } ->
+  | P.V2_mints_exactly_one { span = use_span; _ }
+    when purpose = F.Guard_minting ->
       (* F2: FC04 exactly-one-mint leg (alone or above the authority leg). *)
       of_frag
         (F.minting_exactly_one_token ?max_policies:None ~scope ~context_var
@@ -1596,7 +1598,7 @@ let compose_general_arm ~scope ~purpose ~context_var ~datum_index
             requires (Ok terminal))
   | _ -> Error (`Shape general_unsupported_error)
 
-let first_unsupported_span (arm : P.v2_case_arm) =
+let first_unsupported_span ~purpose (arm : P.v2_case_arm) =
   List.find_map
     (function
       | P.V2_require (pred, span) -> (
@@ -1617,7 +1619,8 @@ let first_unsupported_span (arm : P.v2_case_arm) =
           | P.V2_validity_starts_after
               { deadline = P.Int_redeemer_tag _; _ }
           | P.V2_authority_spent _
-          | P.V2_mints_exactly_one _
+          | P.V2_mints_exactly_one _ ->
+              if purpose = F.Guard_minting then None else Some span
           | P.V2_validity_datum_deadline _
           | P.V2_value_paid_to_at_least
               { beneficiary = P.Bytes_lit _; amount = P.Int_lit _; _ }
@@ -1734,7 +1737,7 @@ let program_is_minting_case (program : P.v2_program) =
 let arm_is_spending_shape (arm : P.v2_case_arm) =
   match List.rev arm.P.body with
   | P.V2_accept _ :: prefix_rev ->
-      Option.is_none (first_unsupported_span arm)
+      Option.is_none (first_unsupported_span ~purpose:F.Guard_spending arm)
       && List.for_all
            (function
              | P.V2_require (pred, _) -> not (is_mint_leg pred)
@@ -1877,7 +1880,7 @@ let try_general_case_fragment ~scope ~purpose (program : P.v2_program) :
                 Error
                   (`Unsupported
                      (Option.value
-                        (first_unsupported_span arm)
+                        (first_unsupported_span ~purpose arm)
                         ~default:arm.P.span))
             | Error (`Shape err) -> Error (`Frag err)
             | Ok branch_body ->
