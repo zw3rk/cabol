@@ -32,8 +32,10 @@
       *
       * Datum shapes (spending datum, Just payload), Constr tags:
       *   Constr 0 INITIATION
-      *     field 0 initiator (payment-key hash)
-      *     field 1 initiator assets (asset bundle, opaque here)
+      *     field 0 initiator (Address: Constr 0 [credential,
+      *       staking]; checked, CHECK-INITIATOR-SHAPE)
+      *     field 1 initiator assets (MValue pair shape;
+      *       checked, CHECK-INIT-ASSETS)
       *   Constr 1 ACTIVE-ESCROW
       *     field 0 initiator, field 1 initiator assets,
       *     field 2 recipient, field 3 recipient assets
@@ -43,25 +45,36 @@
       *
       * Recorded surface limits (unit limitations, not silenced):
       * CancelTrade over Initiation is fully translated (lane 53
-      * r2, CANCEL-TRADE): the outref-identified own input, the
-      * exactly-one-input / no-output full-address counts, the
-      * input's inline Initiation datum, and the initiator's
-      * pubkey signature. Remaining gaps: the ActiveEscrow
-      * continuation on the deposited output with matching
-      * initiator/recipient/bundles, asset-bundle equality
-      * (from_asset_list), and value checks (value_geq / merge /
-      * get_all_value_to). Lane 53 keeps the fail-closed rung
-      * (CBL-28 rung b) on RecipientDeposit, on CancelTrade over
-      * ActiveEscrow, and on CompleteTrade: accepting on the
-      * datum state or the signature policy alone would
-      * authorize unverified deposits and fund diversion.
+      * r2, CANCEL-TRADE; typed datum shape lane 53 r4): the
+      * outref-identified own input, the exactly-one-input /
+      * no-output full-address counts, the input's inline
+      * Initiation datum with its full typed shape (Address
+      * constructor/arity, Credential constructor/arity and
+      * bytes, Option<StakeCredential> staking shape, MValue
+      * pair shape — escrow.ak 97 cast, address.ak 22-25,
+      * escrow.ak 16-17), the nullary CancelTrade redeemer
+      * shape, and the initiator's pubkey signature. Remaining
+      * gaps: the ActiveEscrow continuation on the deposited
+      * output with matching initiator/recipient/bundles,
+      * asset-bundle equality (from_asset_list), and value
+      * checks (value_geq / merge / get_all_value_to). Lane 53
+      * keeps the fail-closed rung (CBL-28 rung b) on
+      * RecipientDeposit, on CancelTrade over ActiveEscrow,
+      * and on CompleteTrade: accepting on the datum state or
+      * the signature policy alone would authorize unverified
+      * deposits and fund diversion.
       *
-      * Net acceptance relation (CBL-28, lane 53 r2): exact on
-      * CancelTrade over Initiation; strictly STRONGER everywhere
-      * else — no deposit, ActiveEscrow cancel, or completion
-      * accepts. Source parties are full Addresses; the
-      * Initiation-cancel path reads the whole initiator Address
-      * and requires a pubkey payment credential whose key signs
+      * Net acceptance relation (CBL-28, lane 53 r4): exact on
+      * CancelTrade over Initiation (verified per leg: valid
+      * initiation-cancel accepts; unsigned, wrong-signer,
+      * continuing-output, second-same-address-input,
+      * missing-own-input, hashed-datum, datum/address/
+      * credential/staking/asset-shape and redeemer-arity cases
+      * reject); strictly STRONGER everywhere else — no
+      * deposit, ActiveEscrow cancel, or completion accepts.
+      * Source parties are full Addresses; the Initiation-cancel
+      * path checks the whole initiator Address shape and
+      * requires a pubkey payment credential whose key signs
       * (address_pub_key expect Some).
       *
        SCRIPT-PURPOSE. SPENDING.
@@ -110,6 +123,31 @@
           05 WS-AE-REC-ASSETS   USAGE DATA.
           05 WS-CRED            USAGE DATA.
           05 WS-PKH             PIC X(28).
+      *    Typed Initiation shape scratch (lane 53 r4): the
+      *    Address/Credential/staking rebuilds and the MValue
+      *    pair walks (escrow.ak 16-25/97).
+       01 WS-INITIATOR-SHAPE.
+          05 WS-SCRED           USAGE DATA.
+          05 WS-STAKE           USAGE DATA.
+          05 WS-CRED2           USAGE DATA.
+          05 WS-OUTER           USAGE DATA.
+          05 WS-NEXT            USAGE DATA.
+          05 WS-PAIR            USAGE DATA.
+          05 WS-INNER           USAGE DATA.
+          05 WS-WALK2           USAGE DATA.
+          05 WS-NEXT2           USAGE DATA.
+          05 WS-PAIR2           USAGE DATA.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-EXPECTED        USAGE DATA.
+          05 WS-CRED-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-STAKE-TAG       PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PTAG            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-POL             PIC X(28).
+          05 WS-NAME            PIC X(32).
+          05 WS-AMT             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-P1              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-P2              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-P3              PIC S9(18) USAGE COMP-5 VALUE 0.
       *
        LINKAGE SECTION.
       * ScriptContext = Constr 0 [TxInfo, Redeemer, ScriptInfo]
@@ -151,8 +189,8 @@
       * the procedure still gates the spent input's own inline
       * datum, initiator credential and signature.
              03 ESCROW-DATUM   USAGE DATA TAG 0 OPTIONAL.
-                04 INITIATOR    USAGE DATA. *> Address credential + staking
-                04 INIT-ASSETS  USAGE DATA. *> MValue nested map
+                04 INITIATOR    USAGE DATA. *> Address, shape-checked
+                04 INIT-ASSETS  USAGE DATA. *> MValue, shape-checked
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-ESCROW.
@@ -183,6 +221,19 @@
       *    (CANCEL-INITIATION). The ActiveEscrow subcase keeps
       *    the fail-closed rung: the repay-BOTH-deposits value
       *    legs (escrow.ak 106-134) are recorded in the banner.
+      *    CancelTrade is nullary (escrow.ak 29-33), so the
+      *    redeemer must equal Constr 1 [] whole-Data (lane
+      *    53 r4) — a trailing field rejects.
+                       MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+                       MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                           TO WS-EXPECTED
+                       CALL "data-equals"
+                           USING REDEEMER WS-EXPECTED
+                           RETURNING WS-EQ
+                       IF WS-EQ IS NOT EQUAL TO 1
+                           REJECT BECAUSE
+                              "CANCEL REDEEMER NOT EXACT"
+                       END-IF
                        PERFORM CANCEL-TRADE
                    WHEN CONSTR 2 ()
       *    CompleteTrade (lane 53 fail-closed, CBL-28 rung b):
@@ -278,16 +329,15 @@
            END-EVALUATE
            EVALUATE MATCHING WS-INPUT-DATUM
                WHEN CONSTR 0 (WS-INITIATOR, WS-INIT-ASSETS)
-                   CALL "data-constr-field-data"
-                       USING WS-INITIATOR 0 RETURNING WS-CRED
-                   EVALUATE MATCHING WS-CRED
-                       WHEN CONSTR 0 (WS-PKH)
-                           VALIDATE SIGNATURE OF WS-PKH
-                               USING TX-INFO OF SCRIPT-CONTEXT
-                       WHEN OTHER
-                           REJECT BECAUSE
-                              "INITIATOR MUST BE A PUBKEY ADDRESS"
-                   END-EVALUATE
+      *    Typed Initiation shape (lane 53 r4): the spending
+      *    datum cast (escrow.ak 97) requires the full
+      *    EscrowDatum decode — Address constructor/arity,
+      *    Credential constructor/arity and bytes, staking
+      *    shape, and the MValue pair shape — so the checks
+      *    below restate it before the signature leg.
+                   PERFORM CHECK-INITIATOR-SHAPE
+                   VALIDATE SIGNATURE OF WS-PKH
+                       USING TX-INFO OF SCRIPT-CONTEXT
                WHEN CONSTR 1 (WS-AE-INITIATOR, WS-AE-INIT-ASSETS,
                        WS-AE-RECIPIENT, WS-AE-REC-ASSETS)
                    REJECT BECAUSE
@@ -295,5 +345,228 @@
                WHEN OTHER
                    REJECT BECAUSE "ESCROW DATUM NOT RECOGNISED"
            END-EVALUATE.
+      *
+       CHECK-INITIATOR-SHAPE.
+      *
+      *    Typed Initiation shape (lane 53 r4; the escrow.ak 97
+      *    cast to EscrowDatum): the initiator Address is
+      *    Constr 0 [credential, staking] exactly (address.ak
+      *    22-25); the payment credential is Constr 0 [pubkey
+      *    bytes] exactly (address_pub_key, vodka_address);
+      *    the staking slot keeps the source
+      *    Option<StakeCredential> shape; the assets keep the
+      *    source MValue pair shape. The signature leg reads
+      *    WS-PKH set here.
+      *
+           CALL "data-constr-field-data"
+               USING WS-INITIATOR 0 RETURNING WS-SCRED
+           CALL "data-constr-field-data"
+               USING WS-INITIATOR 1 RETURNING WS-STAKE
+           CALL "data-constr-tag"
+               USING WS-SCRED RETURNING WS-CRED-TAG
+           IF WS-CRED-TAG IS NOT EQUAL TO 0
+               REJECT BECAUSE
+                  "INITIATOR MUST BE A PUBKEY ADDRESS"
+           END-IF
+           CALL "data-constr-field-bytes"
+               USING WS-SCRED 0 RETURNING WS-PKH
+           MOVE FUNCTION LIST-DATA(WS-PKH) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+               TO WS-EXPECTED
+           CALL "data-equals"
+               USING WS-SCRED WS-EXPECTED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE
+                  "INITIATOR CREDENTIAL MALFORMED"
+           END-IF
+           MOVE FUNCTION LIST-DATA(WS-SCRED, WS-STAKE)
+               TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+               TO WS-EXPECTED
+           CALL "data-equals"
+               USING WS-INITIATOR WS-EXPECTED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "INITIATOR ADDRESS MALFORMED"
+           END-IF
+           PERFORM CHECK-STAKE-SHAPE
+           PERFORM CHECK-INIT-ASSETS.
+      *
+       CHECK-STAKE-SHAPE.
+      *
+      *    Staking slot (lane 53 r4): Option<StakeCredential>
+      *    (address.ak 24) — None is Constr 1 [] exactly; Some
+      *    is Constr 0 [Referenced<Credential>] exactly, with
+      *    Inline as Constr 0 [credential] and Pointer as
+      *    Constr 1 [three ints] (address.ak 64-77). Each
+      *    credential is Constr 0/1 [bytes] exactly.
+      *
+           CALL "data-constr-tag"
+               USING WS-STAKE RETURNING WS-STAKE-TAG
+           IF WS-STAKE-TAG IS EQUAL TO 1
+               MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                   TO WS-EXPECTED
+               CALL "data-equals"
+                   USING WS-STAKE WS-EXPECTED RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE
+                      "INITIATOR STAKING MALFORMED"
+               END-IF
+           ELSE
+               IF WS-STAKE-TAG IS NOT EQUAL TO 0
+                   REJECT BECAUSE
+                      "INITIATOR STAKING MALFORMED"
+               END-IF
+               CALL "data-constr-field-data"
+                   USING WS-STAKE 0 RETURNING WS-SCRED
+               PERFORM CHECK-STAKE-CRED
+               MOVE FUNCTION LIST-DATA(WS-SCRED)
+                   TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                   TO WS-EXPECTED
+               CALL "data-equals"
+                   USING WS-STAKE WS-EXPECTED RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE
+                      "INITIATOR STAKING MALFORMED"
+               END-IF
+           END-IF.
+      *
+       CHECK-STAKE-CRED.
+      *
+      *    A staked credential (lane 53 r4): Inline is Constr 0
+      *    holding a Constr 0/1 [bytes] credential exactly;
+      *    Pointer is Constr 1 holding exactly three ints.
+      *
+           CALL "data-constr-tag"
+               USING WS-SCRED RETURNING WS-CRED-TAG
+           IF WS-CRED-TAG IS EQUAL TO 0
+               CALL "data-constr-field-data"
+                   USING WS-SCRED 0 RETURNING WS-CRED2
+               CALL "data-constr-tag"
+                   USING WS-CRED2 RETURNING WS-STAKE-TAG
+               IF WS-STAKE-TAG IS NOT EQUAL TO 0
+                   IF WS-STAKE-TAG IS NOT EQUAL TO 1
+                       REJECT BECAUSE
+                          "INITIATOR STAKING MALFORMED"
+                   END-IF
+               END-IF
+               CALL "data-constr-field-bytes"
+                   USING WS-CRED2 0 RETURNING WS-POL
+               MOVE FUNCTION LIST-DATA(WS-POL) TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(
+                   WS-STAKE-TAG, WS-FIELDS)
+                   TO WS-EXPECTED
+               CALL "data-equals"
+                   USING WS-CRED2 WS-EXPECTED RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE
+                      "INITIATOR STAKING MALFORMED"
+               END-IF
+               MOVE FUNCTION LIST-DATA(WS-CRED2)
+                   TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+                   TO WS-EXPECTED
+               CALL "data-equals"
+                   USING WS-SCRED WS-EXPECTED RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE
+                      "INITIATOR STAKING MALFORMED"
+               END-IF
+           ELSE
+               IF WS-CRED-TAG IS NOT EQUAL TO 1
+                   REJECT BECAUSE
+                      "INITIATOR STAKING MALFORMED"
+               END-IF
+               CALL "data-constr-field-int"
+                   USING WS-SCRED 0 RETURNING WS-P1
+               CALL "data-constr-field-int"
+                   USING WS-SCRED 1 RETURNING WS-P2
+               CALL "data-constr-field-int"
+                   USING WS-SCRED 2 RETURNING WS-P3
+               MOVE FUNCTION LIST-DATA(WS-P1, WS-P2, WS-P3)
+                   TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(1, WS-FIELDS)
+                   TO WS-EXPECTED
+               CALL "data-equals"
+                   USING WS-SCRED WS-EXPECTED RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE
+                      "INITIATOR STAKING MALFORMED"
+               END-IF
+           END-IF.
+      *
+       CHECK-INIT-ASSETS.
+      *
+      *    Initiator assets (lane 53 r4): MValue is
+      *    Pairs<PolicyId, Pairs<AssetName, Int>> (escrow.ak
+      *    16-17) — a List of Constr 0 [policy bytes, List of
+      *    Constr 0 [name bytes, Int]] pairs. The walk below
+      *    enforces the full recursive shape; an empty bundle
+      *    passes (valid twin carries List []).
+      *
+           MOVE WS-INIT-ASSETS TO WS-OUTER
+           PERFORM UNTIL FUNCTION NULL-LIST(WS-OUTER)
+               MOVE FUNCTION HEAD-LIST(WS-OUTER) TO WS-PAIR
+               PERFORM CHECK-ASSET-PAIR
+               MOVE FUNCTION TAIL-LIST(WS-OUTER) TO WS-NEXT
+               MOVE WS-NEXT TO WS-OUTER
+           END-PERFORM.
+      *
+       CHECK-ASSET-PAIR.
+      *
+      *    One outer pair (lane 53 r4): Constr 0 [policy
+      *    bytes, List] exactly; the inner list walks the
+      *    (name, amount) pairs.
+      *
+           CALL "data-constr-tag"
+               USING WS-PAIR RETURNING WS-PTAG
+           IF WS-PTAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "INITIATOR ASSETS MALFORMED"
+           END-IF
+           CALL "data-constr-field-bytes"
+               USING WS-PAIR 0 RETURNING WS-POL
+           CALL "data-constr-field-data"
+               USING WS-PAIR 1 RETURNING WS-INNER
+           MOVE WS-INNER TO WS-WALK2
+           PERFORM UNTIL FUNCTION NULL-LIST(WS-WALK2)
+               MOVE FUNCTION HEAD-LIST(WS-WALK2) TO WS-PAIR2
+               PERFORM CHECK-NAME-PAIR
+               MOVE FUNCTION TAIL-LIST(WS-WALK2) TO WS-NEXT2
+               MOVE WS-NEXT2 TO WS-WALK2
+           END-PERFORM
+           MOVE FUNCTION LIST-DATA(WS-POL, WS-INNER)
+               TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+               TO WS-EXPECTED
+           CALL "data-equals"
+               USING WS-PAIR WS-EXPECTED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "INITIATOR ASSETS MALFORMED"
+           END-IF.
+      *
+       CHECK-NAME-PAIR.
+      *
+      *    One inner pair (lane 53 r4): Constr 0 [name bytes,
+      *    Int] exactly.
+      *
+           CALL "data-constr-tag"
+               USING WS-PAIR2 RETURNING WS-PTAG
+           IF WS-PTAG IS NOT EQUAL TO 0
+               REJECT BECAUSE "INITIATOR ASSETS MALFORMED"
+           END-IF
+           CALL "data-constr-field-bytes"
+               USING WS-PAIR2 0 RETURNING WS-NAME
+           CALL "data-constr-field-int"
+               USING WS-PAIR2 1 RETURNING WS-AMT
+           MOVE FUNCTION LIST-DATA(WS-NAME, WS-AMT)
+               TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS)
+               TO WS-EXPECTED
+           CALL "data-equals"
+               USING WS-PAIR2 WS-EXPECTED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "INITIATOR ASSETS MALFORMED"
+           END-IF.
       *
        END CONTRACT CU-017-ESCROW.
