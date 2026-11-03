@@ -37,16 +37,20 @@
 ' Contexts.scala:138) while Ctx.ValidityStart reads t+1ms, so the
 ' artifact is one millisecond looser there; on an unbounded lower
 ' range with a degenerate timeout <= 0 the source (defaulting the
-' bound to 0) can accept where the artifact rejects.
+' bound to 0) can accept where the artifact rejects. In short: for
+' a finite open lower bound, which the ledger does not produce,
+' this translation reads t+1 per LD-A3 where the source reads t;
+' for every ledger-built (closed) lower bound the fences agree.
 '
 ' Receiver claim (Action.Reveal): the source requires a finite
 ' validity-range upper bound with validTo <= timeout
 ' (HtlcValidator.scala:62-64), the receiver's signature (:65), and
-' sha3_256(preimage) == image (:66). The locked surface exposes no
-' validity upper bound (ABA-20 gap), no redeemer payload binding
-' beyond bare SELECT CASE (ABA-20 gap), and no crypto predicate
-' (sha3_256 unsanctioned; even the pre-lock SHA2_256_EQ is a
-' different hash), so the claim cannot be verified; it fails
+' sha3_256(preimage) == image (:66). Validity upper-bound fences
+' (ABA-46) and redeemer payload binds (ABA-12 amendment) are
+' sanctioned spellings since, so neither is the blocker; the
+' blocker is the sha3_256 preimage check, which has no sanctioned
+' crypto predicate (unsanctioned; even the pre-lock SHA2_256_EQ is
+' a different hash), so the claim cannot be verified; it fails
 ' closed (ABA-22 rung b) rather than authorize an unproven
 ' takeover of the locked funds.
 '
@@ -91,10 +95,10 @@ VALIDATOR Htlc
             ' Receiver claim by preimage. Source: finite upper
             ' bound with validTo <= timeout, receiver signature,
             ' and sha3_256(preimage) == image
-            ' (HtlcValidator.scala:62-66). Upper-bound access,
-            ' redeemer payload binding, and sha3_256 are all
-            ' unsanctioned on the locked surface (ABA-20), so
-            ' the claim cannot be verified; it fails closed
+            ' (HtlcValidator.scala:62-66). The upper-bound fence
+            ' (ABA-46) and payload binds (ABA-12 amendment) are
+            ' sanctioned spellings; the sha3_256 check is not,
+            ' so the claim cannot be verified; it fails closed
             ' rather than authorize an unproven takeover of
             ' the locked funds.
             REJECT "preimage claim cannot be verified"

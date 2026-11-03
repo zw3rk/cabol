@@ -6,9 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Reveal leg fails closed (REJECT "preimage claim cannot be verified"): validTo <= timeout (:62-64), receiver signature (:65), and sha3_256(preimage)==image (:66) are all inexpressible — no validity upper-bound projection, no redeemer payload binding, no crypto predicate (ABA-20).
+- Reveal leg fails closed (REJECT "preimage claim cannot be verified"): validTo <= timeout (:62-64), receiver signature (:65), and sha3_256(preimage)==image (:66); the upper-bound fence (ABA-46) and payload binds (ABA-12 amendment) are sanctioned spellings, while the sha3_256 check has no sanctioned crypto predicate (unsanctioned; pre-lock SHA2_256_EQ is a different hash) — so the leg stays fail-closed on the hash leg.
 - Net acceptance relation: artifact accepts strictly fewer spends than the source; Timeout arm boundary-exact on closed lower bounds, Reveal arm a fail-closed subset.
-- Open finite lower bound t: source reads the raw point t (:57 via IntervalBound.finite) while Ctx.ValidityStart reads t+1ms (LD-A3) — artifact one millisecond looser on this non-ledger-convention class.
+- Open finite lower bound t: source reads the raw point t (:57 via IntervalBound.finite) while Ctx.ValidityStart reads t+1ms (LD-A3) — artifact one millisecond looser on this non-ledger-convention class. In short: for a finite open lower bound, which the ledger does not produce, this translation reads t+1 per LD-A3 where the source reads t; for every ledger-built (closed) lower bound the fences agree.
 - Unbounded lower validity range with degenerate datum timeout <= 0: source (validFrom defaults to 0, :57) can accept where the artifact rejects (LD-A3 infinite bounds reject when evaluated).
 - Unknown/malformed redeemer: CASE ELSE REJECT "unsupported redeemer" stands in for the source's to[Action] decode failure (:55); non-spending and malformed-datum failures ride on SPENDING CONTEXT and the DIM (LD-A3), mirroring :43,54.
 - USES HtlcConfigV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern); no schema products resolve at campaign base — accepted-pending-route situation (A6).
