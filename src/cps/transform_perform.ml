@@ -2949,9 +2949,10 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     variable (no user-visible name); the count is a literal or WS
     numeric item, evaluated once at loop entry (bound outside the
     fix spine, so a body write to the count item cannot change the
-    trip count — COBOL semantics) and compared with full
-    [CondCompare] kind checking (a non-numeric count refuses with
-    a located kind error). [n <= 0] runs zero times: the entry test
+    trip count — COBOL semantics). The original count operand is
+    kind-checked before the alias is bound (lane 44 r9, review R5
+    B3): a proven-nonnumeric or undeclared count is a located
+    refusal. [n <= 0] runs zero times: the entry test
     1 > n already holds. EXIT PERFORM and EXIT PERFORM CYCLE use
     the same exit/continue-join machinery as VARYING. *)
 let transform_perform_times (transform_stmts : transform_stmts_fn)
@@ -2964,6 +2965,25 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
   (* DEF-B-09: freshen the fix-combinator self binder (see above). *)
   let self_v = fresh_var "self" in
   let counter_var = fresh_var "times" in
+  (* Lane 44 r9 (review R5 B3): check the ORIGINAL count operand
+     before the alias is introduced. The synthesized UNTIL
+     comparison below reads the fresh [times_n] alias, so it can
+     no longer tell an alphanumeric (or undeclared) count from a
+     number — an alnum count compiled and faulted in the backend,
+     an undeclared one died as an unlocated BE-CPS-WF free
+     variable. An undeclared count keeps the located
+     undeclared-name refusal; a proven-nonnumeric one is refused
+     at its own span. [`Data]/[`Unknown] keep today's behavior
+     (LINKAGE-adjacent shapes and binder-less API contexts). *)
+  Transform_expr.refuse_undeclared_compare_operand ctx count.loc
+    { node = Cabol_common.Ast.AEOperand count.node; loc = count.loc };
+  (match Transform_expr.operand_runtime_kind ctx count.node with
+  | `Bytes | `Bool | `List | `Utxo ->
+      Error.raise_located (Some count.loc)
+        (Printf.sprintf
+           "PERFORM TIMES count %s is not numeric: the count must be an integer literal or a numeric data item"
+           (Cabol_common.Ast_pp.show_operand count.node))
+  | `Int | `Data | `Unknown -> ());
   (* The count is evaluated once: bind it outside the loop. A
      literal is a constant; a WS item read stays stable even when
      the body writes the item. *)
