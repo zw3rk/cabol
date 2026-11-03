@@ -349,7 +349,8 @@ let forced_sweep_refusal language_id : compile_outcome =
     rejects the plain variant ("Term nesting too deep in flat
     encode"); the gate then keeps the swept variant (2267/4335),
     which pluc accepts and which values-identical (see the R8
-    report). *)
+    report). Those three are measured cases, not a general guarantee
+    that a selected program satisfies pluc's depth limit. *)
 let exact_flat_bytes (prog : Cabol_uplc.Uplc_ast.program) : int option =
   match
     (try
@@ -359,23 +360,27 @@ let exact_flat_bytes (prog : Cabol_uplc.Uplc_ast.program) : int option =
   | None -> None
   | Some bytes -> Some (Bytes.length bytes)
 
-(** Lane-42 R8 artifact gate. Guarantee: for every program, the
-    emitted UPLC is either the plain pipeline's output, or the swept
-    output when both encode and the swept encoding is strictly
-    smaller. The plain pipeline is byte-identical to main when the
-    sweep shares nothing (S2: the sweep returns its input tree
-    physically unchanged with zero shares, codegen emit-once is gated
-    on the sweep-only [shared_k_] prefix, and the guard re-check
-    never fires on guard-passing input). Hence the flat size never
-    exceeds main's wherever main's size is measurable (both variants
-    pluc-encodable): the encoder is byte-exact against pluc there
-    (212-case battery; every survey firing cross-checked, 0
-    kept-larger). Where main's artifact exceeds pluc's nesting limit
-    (unmeasurable, undeployable via the CLI flat path), the encoder
-    still yields bytes and the gate keeps the swept variant, which
-    pluc accepts and which is values-identical (3 survey programs).
-    The gate does not bound CPU or memory; fee can rise when a size
-    win is smaller than the added execution cost.
+(** Lane-42 R8 artifact gate. Guarantee (with the gate enabled):
+    for every program, the emitted UPLC is either the plain
+    pipeline's output, or the swept output when both encode and the
+    swept encoding is strictly smaller. [CABOL_DEBUG_NO_GATE=1]
+    bypasses the comparison by design and returns the swept
+    pipeline's result unchecked. The plain pipeline is byte-identical
+    to main when the sweep shares nothing (S2: the sweep returns its
+    input tree physically unchanged with zero shares, codegen
+    emit-once is gated on the sweep-only [shared_k_] prefix, and the
+    guard re-check never fires on guard-passing input). Hence the
+    flat size never exceeds main's wherever main's size is measurable
+    (both variants pluc-encodable): the encoder is byte-exact against
+    pluc there (212-case battery; every survey firing cross-checked,
+    0 kept-larger). Where main's artifact exceeds pluc's nesting
+    limit (unmeasurable, undeployable via the CLI flat path), the
+    encoder still yields bytes and the gate keeps the swept variant,
+    which pluc accepts and which is values-identical (3 measured
+    survey programs, not a general guarantee that a selected program
+    satisfies pluc's depth limit). The gate decides on flat bytes
+    only; it does not bound CPU, memory, fee, or latency. Fee can
+    rise when a size win is smaller than the added execution cost.
 
     The swept pipeline runs first (unchanged behavior, including its
     diagnostics and stderr). When it shares at least one group
@@ -384,13 +389,15 @@ let exact_flat_bytes (prog : Cabol_uplc.Uplc_ast.program) : int option =
     afterwards) and the two COMPLETE final programs are compared by
     exact encoded bytes: the swept variant is kept only when both
     encode and [swept_bytes < plain_bytes]; every other case (either
-    variant unencodable, encoder [None], an exception, a compile
-    error or refusal in either pipeline) keeps the plain (unswept)
-    variant. Either kept outcome is numbering-identical to a
-    standalone run of its mode (each run resets per-call state at
-    entry), and source maps stay consistent with the kept variant
-    because whole outcomes are swapped. Only programs where the
-    sweep fires pay the second pipeline. *)
+    variant unencodable, encoder [None], an in-process exception, a
+    compile error or refusal in either pipeline) keeps the plain
+    (unswept) variant. An external timeout or kill of the compiler
+    process cannot trigger this in-process fallback. Either kept
+    outcome is numbering-identical to a standalone run of its mode
+    (each run resets per-call state at entry), and source maps stay
+    consistent with the kept variant because whole outcomes are
+    swapped. Only programs where the sweep fires pay the second
+    pipeline. *)
 let gate_pick_winner first second =
   let log decision =
     if cont_stats_enabled () then
@@ -768,11 +775,12 @@ let compile_once ?requested_optimization (config : Backend_config.t)
     when it shares ([Transform_perform.sweep_last_shared] > 0) and the
     gate is enabled, the pipeline reruns with the sweep suppressed and
     the exact-size winner is kept ([gate_pick_winner]). When the swept
-    pipeline fails, refuses, or raises, the plain pipeline still runs
-    and its result is returned (the result is always what the unswept
-    pipeline alone gives). Runs under the compiler-state lock held by
-    [compile_from_cps], so the suppression flag cannot leak to a
-    concurrent compile. *)
+    pipeline fails, refuses, or raises in-process, the plain pipeline
+    still runs and its result is returned (the result is always what
+    the unswept pipeline alone gives). An external timeout or kill of
+    the compiler process cannot trigger this in-process fallback.
+    Runs under the compiler-state lock held by [compile_from_cps], so
+    the suppression flag cannot leak to a concurrent compile. *)
 let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
     (input : Backend_input.t) : compile_outcome =
   let run_plain () =
@@ -797,9 +805,11 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
         else forced_sweep_refusal (language_id_of input)
     | _ -> compile_once ?requested_optimization config input
   in
-  (* The swept pipeline raising means the result is whatever the plain
-     pipeline gives (its outcome, or its own exception, exactly as the
-     unswept pipeline alone). A plain-pipeline exception propagates. *)
+  (* An in-process raise in the swept pipeline means the result is
+     whatever the plain pipeline gives (its outcome, or its own
+     exception, exactly as the unswept pipeline alone). An external
+     timeout or kill cannot land here. A plain-pipeline exception
+     propagates. *)
   let first, fell_back =
     try (run_swept (), false) with _ -> (run_plain (), true)
   in
