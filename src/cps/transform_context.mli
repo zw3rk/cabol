@@ -247,6 +247,10 @@ type context = {
   data_index_names : string list;
       (** Lane 44 r8 (G1): every OCCURS ... INDEXED BY name declared
           in the DATA DIVISION. See the [.ml] comment. *)
+  program_binders_available : bool;
+      (** Lane 44 r8 (G2): the whole-program binder pre-pass ran, so
+          the undeclared-comparison refusal may fire. See the [.ml]
+          comment. *)
 }
 val empty_context : context
 val lookup_var :

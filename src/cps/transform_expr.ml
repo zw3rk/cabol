@@ -11279,33 +11279,42 @@ let collect_data_index_names ctx =
     exempts it and the read keeps its main lowering. Declared items
     (the lane-44 B4 value-arm repair) pass through untouched. Only
     bare top-level identifier sides are checked; undeclared names
-    nested inside larger arithmetic keep today's behavior. *)
+    nested inside larger arithmetic keep today's behavior. The
+    refusal only fires where the whole-program binder information
+    is available (lane 44 r8 G2:
+    [Transform_context.program_binders_available]); a lowering-API
+    context with no program keeps main's behavior. *)
 let refuse_undeclared_compare_operand ctx loc side =
-  match side.node with
-  | AEOperand (OpIdentifier id)
-    when not (is_scriptinfo_name id) -> (
-      match resolve_operand_decl ctx (OpIdentifier id) with
-      | D_bare R_unknown
-        when not
-               (List.exists
-                  (fun (b, _) -> same_ident b id)
-                  ctx.lane34_binder_stack)
-             && not
-                  (List.exists
-                     (fun b -> same_ident b id)
-                     ctx.pattern_binders)
-             && not
-                  (List.exists
-                     (fun b -> same_ident b id)
-                     ctx.program_bound_names)
-             && not
-                  (List.exists
-                     (fun b -> same_ident b id)
-                     ctx.data_index_names) ->
-          Error.raise_located (Some loc)
-            (Error.to_string (Error.UndefinedCondition ("<unknown>", id)))
-      | _ -> ())
-  | _ -> ()
+  (* Lane 44 r8 (G2): without the whole-program binder lists the
+     hook cannot tell bound from unbound, so it stays silent and
+     the lowering behaves as on main. *)
+  if not ctx.program_binders_available then ()
+  else
+    match side.node with
+    | AEOperand (OpIdentifier id)
+      when not (is_scriptinfo_name id) -> (
+        match resolve_operand_decl ctx (OpIdentifier id) with
+        | D_bare R_unknown
+          when not
+                 (List.exists
+                    (fun (b, _) -> same_ident b id)
+                    ctx.lane34_binder_stack)
+               && not
+                    (List.exists
+                       (fun b -> same_ident b id)
+                       ctx.pattern_binders)
+               && not
+                    (List.exists
+                       (fun b -> same_ident b id)
+                       ctx.program_bound_names)
+               && not
+                    (List.exists
+                       (fun b -> same_ident b id)
+                       ctx.data_index_names) ->
+            Error.raise_located (Some loc)
+              (Error.to_string (Error.UndefinedCondition ("<unknown>", id)))
+        | _ -> ())
+    | _ -> ()
 
 let rec transform_condition ?(position = "IF") ctx cond =
   TLocated (cond.loc, transform_condition_body ~position ctx cond)

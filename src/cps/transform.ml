@@ -10062,7 +10062,9 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
   in
   (* Lane 44 r8 (G1): the DATA DIVISION's declaration-side binders
      (OCCURS ... INDEXED BY names, WORKING-STORAGE and LINKAGE, at
-     any level) for the undeclared-comparison refusal exemption. *)
+     any level) for the undeclared-comparison refusal exemption.
+     Lane 44 r8 (G2): both binder lists are complete from here on,
+     so the refusal may fire. *)
   let data_index_names = Transform_expr.collect_data_index_names ctx in
   let ctx =
     {
@@ -10075,6 +10077,7 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       lane34_data_kinds;
       program_bound_names;
       data_index_names;
+      program_binders_available = true;
     }
   in
 

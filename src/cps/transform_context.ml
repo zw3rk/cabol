@@ -544,6 +544,17 @@ type context = {
       reads such a name exactly as main does. Computed once per
       program in [Transform.transform_program_unlocked]; default
       []. *)
+  program_binders_available : bool;
+  (** Lane 44 r8 (G2): the whole-program binder pre-pass ran, so
+      [program_bound_names] and [data_index_names] above are
+      complete for this program and the undeclared-comparison
+      refusal may fire. A hand-built context (a lowering-API caller
+      with no program, e.g. the CPS producer seam tests) keeps the
+      default [false]: the refusal stays silent and the lowering
+      behaves as on main. An API caller that does supply complete
+      binder lists may set this to [true] to opt into the refusal.
+      Set once per program in [Transform.transform_program_
+      unlocked]; default [false]. *)
 }
 
 (** Empty context for initialization *)
@@ -604,6 +615,7 @@ let empty_context =
     lane37_written_keys = [];
     program_bound_names = [];
     data_index_names = [];
+    program_binders_available = false;
   }
 
 (** {2 LINKAGE ScriptContext pieces}
