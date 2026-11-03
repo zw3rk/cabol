@@ -950,9 +950,14 @@ let test_source_mutation_changes_public_artifact _ =
          e77fdd1b7e562f83ffe9821306cc068d ->
          dec442b056a52689676b02e4a8b1564a (beta2 inlines post-pv11
          redexes; fee drops; CABOL_DEBUG_UPLC_DISABLE=beta2
-         reproduces the old fingerprint). *)
+         reproduces the old fingerprint).
+         Lane 48r2 S5 (2026-11-03): baseline
+         dec442b056a52689676b02e4a8b1564a ->
+         d0837cd7680e3d99f94729f0ddc20734 (adapter index
+         Data -> Integer grows the elaborated cast prelude;
+         verdicts unchanged per the route suites). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "dec442b056a52689676b02e4a8b1564a"
+        ~printer:(fun s -> s) "d0837cd7680e3d99f94729f0ddc20734"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -984,8 +989,11 @@ let test_source_mutation_changes_public_artifact _ =
          O3 beta2 single-shot cleanup, 2026-10-26: mutant
          36f2d019cdebaa6ce5c793f231ca74b9 ->
          219b7ec9e0362b0e4553909884b6c50e (same beta2 cause). *)
+      (* Lane 48r2 S5 (2026-11-03): mutant
+         219b7ec9e0362b0e4553909884b6c50e -> b056b0f443f80f9d8bed4296ec473656
+         (same adapter cause as the baseline above). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "219b7ec9e0362b0e4553909884b6c50e"
+        ~printer:(fun s -> s) "b056b0f443f80f9d8bed4296ec473656"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
@@ -1315,11 +1323,14 @@ let unwrap_double_cbor_compiled_code hex =
     148 bytes (force over Bool case with all-delay branches elided;
     verdict unchanged per campaign equality).
     O3 beta2 single-shot cleanup, 2026-10-26: the identity shrank
-    to 138 bytes (post-pv11 redexes inlined; verdict unchanged). *)
-let fc00_aiken_flat_byte_length = 138
+    to 138 bytes (post-pv11 redexes inlined; verdict unchanged).
+    Lane 48r2 S5 (2026-11-03): the identity grew to 146 bytes
+    (adapter index Data -> Integer; verdict unchanged per the
+    route suites and the family matrix). *)
+let fc00_aiken_flat_byte_length = 146
 
 let fc00_aiken_flat_sha256 =
-  "2358be6252a757813eb9cc93d73c39300fca5a9931b17c72d8cff861df746f44"
+  "49da09a4b04f7bc7110bf2b1c14b0b47e75d86d14e8d172a00ff34fc907a235b"
 
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)
