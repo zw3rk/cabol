@@ -431,9 +431,10 @@ let lowering_error_outcome ~span ~inner ~message =
       ];
   }
 
+let e2401_body_message = "checked validator body has no supported AdaBasic lowering"
+
 let e2401_outcome ~span =
-  lowering_error_outcome ~span ~inner:"ABAS-E2401"
-    ~message:"checked validator body has no supported AdaBasic lowering"
+  lowering_error_outcome ~span ~inner:"ABAS-E2401" ~message:e2401_body_message
 
 let e2402_outcome ~span =
   lowering_error_outcome ~span ~inner:"ABAS-E2402"
@@ -1789,273 +1790,295 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
   in
   let contract = normalize_compile_constants contract in
   let contract = Basic_core_residual.inline_helpers contract in
-  match contract.validators with
-  | [] -> e2401_outcome ~span:contract.span
-  | _ :: _ :: _ as validators ->
-      let primary =
-        match validators with
-        | v :: _ -> v.Core.span
-        | [] -> contract.span
-      in
-      multi_validator_outcome ~filename ~span:primary
-        ~contract_name:contract.name
-        (List.map (fun (validator : Core.validator) -> validator.Core.name)
-           validators)
-  | [ validator ] when validator.Core.parameters <> []
-                     && validator.Core.context <> None ->
-      (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35, citing
-         SUB-PARAM-1): the sanctioned parameter spelling dispatches here,
-         BEFORE the pre-lane route chain, so a parameterized CONTEXT
-         validator is never claimed by a parameter-unaware route. The
-         parameter-aware CONTEXT route lowers the declared names as the
-         program's LEADING CPS binders (`ctx` final) and threads the
-         sidecar's values as Backend_config.script_params; with no --params
-         the declared-unvalued audit list keeps the curried form under the
-         backend's BE-PARAM-AUDIT warning. *)
-      let declared =
-        List.map
-          (fun (binding : Core.binding) -> binding.declared_name)
-          validator.parameters
-      in
-      (match resolve_script_params ~types:validator.parameters
-               ~path:script_params_path ~declared () with
-       | Error outcome -> outcome
-       | Ok script_params -> (
-           match
-             Ctx.compile_source_for_output_with ?requested_optimization ~script_params ~output_file
-               ~filename ~source contract
-           with
-           | Ok outcome ->
-               keep ~route:"parameters" ~span:validator.span outcome
-           | Error error -> context_lowering_outcome error))
-  | [ validator ] when validator.Core.parameters <> []
-                     && script_params_path <> None ->
-      (* The pre-existing factory plans (parameters without a CONTEXT line)
-         bind their values from the contract policy flags — the sidecar is
-         not a factory mechanism, and silently ignoring it would dress an
-         unapplied sidecar up as a deployment. *)
-      sidecar_scope_error_outcome
-        ~reason:"this validator declares PARAMETER bindings for the factory \
-                 routes, which bind values from the contract policy flags"
-  | [ validator ] when validator.Core.parameters <> []
-                     && validator.Core.context = None
-                     && is_catalog_validator validator.Core.name ->
-      (* Lane 50 (A1): a lone factory-shape validator (PARAMETERs, no
-         CONTEXT line) never lowers on the plain route — name the exact
-         contract command instead of the body lowering confusion. *)
-      parameterized_factory_outcome ~filename ~span:validator.span
-        ~contract_name:contract.name validator.Core.name
-  | [ validator ] ->
-      (* The route chain: the EP-ADABASIC pure and general routes first,
-         then the earlier routes. Reached with no --params, or with a
-         sidecar that binds against the empty declaration below. *)
-      let chain () =
-      (* EP-ADABASIC M1: R1 validators (no purpose) lower through the
-         pure route, which ignores the context argument. R2 (ANY) has
-         no lowering yet (M2 wires it); it is honestly E2401. *)
-      match Basic_pure_cps.try_compile_with ?requested_optimization ~output_file ~filename ~source contract
-              validator with
-      | Basic_pure_cps.Compiled outcome ->
-          keep ~route:"pure" ~span:validator.span outcome
-      | Basic_pure_cps.Lowering_error error ->
-          context_lowering_outcome error
-      | Basic_pure_cps.Not_applicable -> (
-      match validator.Core.purpose with
-      (* EP-ADABASIC M2: R2 lowers through the general route (no
-         purpose check); what it declines stays honestly E2401. The
-         enrolled legs never see R1/R2. *)
-      | Some Core.Any -> (
-          match
-            Basic_general_cps.try_compile_with ?requested_optimization
-              ~check_policy:policy ~output_file ~filename ~source contract
-              validator
-          with
-          | Basic_general_cps.Compiled outcome -> outcome
-          | Basic_general_cps.Lowering_error error ->
-              context_lowering_outcome error
-          | Basic_general_cps.Not_applicable ->
-              e2401_outcome ~span:validator.span)
-      | _ -> (
-      match
-        Basic_core_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source contract
-          validator
-      with
-      | Basic_core_residual.Compiled outcome ->
-          keep ~route:"core" ~span:validator.span outcome
-      | Basic_core_residual.Lowering_error error ->
-          context_lowering_outcome error
-      | Basic_core_residual.Not_applicable -> (
-      (* Gap-closure 2026-10-03 lane V-A: the typed multi-asset value
-         predicates own SPENDING datum-WITH bodies whose REQUIRE legs are all
-         lane-V-A builtins; anything else falls through to the CONTEXT
-         residual / structural routes below. *)
-      match
-        Basic_value_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
-          contract validator
-      with
-      | Basic_value_residual.Compiled outcome ->
-          keep ~route:"value" ~span:validator.span outcome
-      | Basic_value_residual.Lowering_error error ->
-          context_lowering_outcome error
-      | Basic_value_residual.Not_applicable ->
-      (* Gap-closure 2026-10-03 lane D-A: the output-datum / continuation
-         reads own SPENDING datum-WITH bodies whose REQUIRE legs are all
-         lane-D-A builtins; anything else falls through to the CONTEXT
-         residual / structural routes below. *)
-      match
-        Basic_datum_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
-          contract validator
-      with
-      | Basic_datum_residual.Compiled outcome ->
-          keep ~route:"datum" ~span:validator.span outcome
-      | Basic_datum_residual.Lowering_error error ->
-          context_lowering_outcome error
-      | Basic_datum_residual.Not_applicable ->
-      (* Gap-closure 2026-10-03 lane T-A: the validity-interval UPPER bound
-         (Ctx.ValidityEnd fences) plus rider signer legs own SPENDING
-         datum-WITH bodies carrying at least one fence leg (additive-only:
-         a signer-only body uses no new form and keeps its owning route);
-         anything else falls through to the CONTEXT residual / structural
-         routes below. *)
-      match
-        Basic_validity_end_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
-          contract validator
-      with
-      | Basic_validity_end_residual.Compiled outcome ->
-          keep ~route:"validity-end" ~span:validator.span outcome
-      | Basic_validity_end_residual.Lowering_error error ->
-          context_lowering_outcome error
-      | Basic_validity_end_residual.Not_applicable ->
-      (* Gap-closure 2026-10-03 lane X-R: the rewarding boundary owns every
-         REWARDING CONTEXT validator (the purpose line is the carrier): a
-         WITH PAYLOAD AS <record> body over REWARD_* legs lowers through
-         Basic_rewarding_residual; any other REWARDING CONTEXT shape is
-         refused with that route's located diagnostic (fail closed). Bodies
-         without the purpose line keep their exact previous routes (GEN-7
-         purpose-gated empty ACCEPT; ABAS-E2402). *)
-      match
-        Basic_rewarding_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
-          contract validator
-      with
-      | Basic_rewarding_residual.Compiled outcome ->
-          keep ~route:"rewarding" ~span:validator.span outcome
-      | Basic_rewarding_residual.Lowering_error error ->
-          general_fallback ?requested_optimization ~check_policy:policy
-            ~route:"rewarding" ~output_file ~filename ~source contract validator
-            ~refused:(fun () -> context_lowering_outcome error)
-      | Basic_rewarding_residual.Not_applicable ->
-      (* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary
-         owns every MINTING CONTEXT validator whose body decodes WITH
-         PAYLOAD AS <record> over MINTS_OWN_* legs (the purpose line is the
-         carrier). Claiming is shape-narrow on purpose: every other minting
-         shape keeps its exact pre-lane route (GEN-5 structural mint-only,
-         GEN-10 CONTEXT minting over the enrolled legs, the empty-ACCEPT
-         E2402 law) — additive-only. *)
-      match
-        Basic_minting_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
-          contract validator
-      with
-      | Basic_minting_residual.Compiled outcome ->
-          keep ~route:"minting" ~span:validator.span outcome
-      | Basic_minting_residual.Lowering_error error ->
-          context_lowering_outcome error
-      | Basic_minting_residual.Not_applicable ->
-      (* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
-         boundaries own every CERTIFYING / VOTING / PROPOSING CONTEXT
-         validator that reaches this chain (the purpose line is the
-         carrier; GEN-7 purpose-gated empty ACCEPT — with or without a
-         CONTEXT — is owned by Basic_core_residual above and never arrives
-         here). A WITH PAYLOAD AS <record> body over the purpose's own
-         governance legs lowers through Basic_governance_residual; any
-         other shape is refused with that route's located diagnostic
-         (fail closed, never a silent accept). Bodies without one of the
-         three purposes or without a context keep their exact previous
-         routes (GEN-7; ABAS-E2402). *)
-      match
-        Basic_governance_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
-          contract validator
-      with
-      | Basic_governance_residual.Compiled outcome ->
-          keep ~route:"governance" ~span:validator.span outcome
-      | Basic_governance_residual.Lowering_error error ->
-          general_fallback ?requested_optimization ~check_policy:policy
-            ~route:"governance" ~output_file ~filename ~source contract validator
-            ~refused:(fun () -> context_lowering_outcome error)
-      | Basic_governance_residual.Not_applicable ->
-      (* Purpose owns the route before CONTEXT-versus-structural selection.
-         GEN-5 mint-only MINTING + TRANSACTION_MINTS_EXACTLY_ONE, GEN-6
-         structural SHA2_256_EQ, GEN-11 FUNCTION+SHA2 after
-         [inline_helpers], GEN-7 purpose-gated empty ACCEPT on
-         CERTIFYING / REWARDING / VOTING / PROPOSING, and GEN-10 CONTEXT
-         minting / CONTEXT hashlock+signer of enrolled legs are owned by
-         [try_compile] and must not fall through here. Remaining
-         non-Spending structural shapes stay ABAS-E2402; remaining
-         CONTEXT shapes try the general lowering first (review A-1) and
-         keep E2402 only when it declines. Spending empty ACCEPT stays
-         the structural route below. *)
-      match validator.purpose with
-      | Some
-          ( Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
-          | Core.Proposing ) -> (
-          (* Review A-1: CONTEXT validators the enrolled routes decline
-             fall through to the general lowering; structural ones keep
-             E2402, as does anything the general route declines. *)
-          match validator.context with
-          | None -> e2402_outcome ~span:validator.span
-          | Some _ -> (
-              match
-                Basic_general_cps.try_compile_with ?requested_optimization
-                  ~check_policy:policy ~output_file ~filename ~source contract
-                  validator
-              with
-              | Basic_general_cps.Compiled outcome -> outcome
-              | Basic_general_cps.Lowering_error error ->
-                  context_lowering_outcome error
-              | Basic_general_cps.Not_applicable ->
-                  e2402_outcome ~span:validator.span))
-      (* EP-ADABASIC M2: R2 is dispatched to the general route
-         above (no purpose check); reaching here with ANY would be a
-         cascade defect, kept honestly E2401. R1 never reaches here. *)
-      | None | Some Core.Any -> e2401_outcome ~span:validator.span
-      | Some Core.Spending -> (
-          match validator.context with
-          | Some _ -> (
-              match
-                Basic_general_cps.try_compile_with ?requested_optimization
-                  ~check_policy:policy ~output_file ~filename ~source contract
-                  validator
-              with
-              | Basic_general_cps.Compiled outcome -> outcome
-              | Basic_general_cps.Lowering_error error ->
-                  context_lowering_outcome error
-              | Basic_general_cps.Not_applicable -> (
-                  match
-                    Ctx.compile_source_for_output_with ?requested_optimization ~output_file ~filename
-                      ~source contract
-                  with
-                  | Ok outcome ->
-                      keep ~route:"context" ~span:validator.span outcome
-                  | Error error -> context_lowering_outcome error))
-          | None ->
-              if Cabol_common.Check_policy.any_off policy then
-                keep ~route:"structural" ~span:validator.span
-                  (e2402_outcome ~span:validator.span)
-              else
-                compile_structural_validator ?requested_optimization
-                  ~output_file ~filename source contract validator))))
-      in
-      (* --params with no PARAMETER section to bind (every parameterized
-         shape was dispatched above): an entry-bearing sidecar is a hard
-         BE-PARAM-ARITY refusal, never a silent ignore; a genuinely empty
-         sidecar declares nothing and applies nothing, so the plain chain
-         compiles byte-identically. *)
-      if script_params_path = None then chain ()
-      else
-        (match resolve_script_params ~path:script_params_path ~declared:[] () with
+  let outcome =
+    match contract.validators with
+    | [] -> e2401_outcome ~span:contract.span
+    | _ :: _ :: _ as validators ->
+        let primary =
+          match validators with
+          | v :: _ -> v.Core.span
+          | [] -> contract.span
+        in
+        multi_validator_outcome ~filename ~span:primary
+          ~contract_name:contract.name
+          (List.map (fun (validator : Core.validator) -> validator.Core.name)
+             validators)
+    | [ validator ] when validator.Core.parameters <> []
+                       && validator.Core.context <> None ->
+        (* Residual-closure 2026-10-05 stage R4 wave 1 lane A (ABA-35, citing
+           SUB-PARAM-1): the sanctioned parameter spelling dispatches here,
+           BEFORE the pre-lane route chain, so a parameterized CONTEXT
+           validator is never claimed by a parameter-unaware route. The
+           parameter-aware CONTEXT route lowers the declared names as the
+           program's LEADING CPS binders (`ctx` final) and threads the
+           sidecar's values as Backend_config.script_params; with no --params
+           the declared-unvalued audit list keeps the curried form under the
+           backend's BE-PARAM-AUDIT warning. *)
+        let declared =
+          List.map
+            (fun (binding : Core.binding) -> binding.declared_name)
+            validator.parameters
+        in
+        (match resolve_script_params ~types:validator.parameters
+                 ~path:script_params_path ~declared () with
          | Error outcome -> outcome
-         (* bind against the empty declaration can only succeed as [] —
-            nothing declared, nothing applied. *)
-         | Ok _ -> chain ())
+         | Ok script_params -> (
+             match
+               Ctx.compile_source_for_output_with ?requested_optimization ~script_params ~output_file
+                 ~filename ~source contract
+             with
+             | Ok outcome ->
+                 keep ~route:"parameters" ~span:validator.span outcome
+             | Error error -> context_lowering_outcome error))
+    | [ validator ] when validator.Core.parameters <> []
+                       && script_params_path <> None ->
+        (* The pre-existing factory plans (parameters without a CONTEXT line)
+           bind their values from the contract policy flags — the sidecar is
+           not a factory mechanism, and silently ignoring it would dress an
+           unapplied sidecar up as a deployment. *)
+        sidecar_scope_error_outcome
+          ~reason:"this validator declares PARAMETER bindings for the factory \
+                   routes, which bind values from the contract policy flags"
+    | [ validator ] ->
+        (* The route chain: the EP-ADABASIC pure and general routes first,
+           then the earlier routes. Reached with no --params, or with a
+           sidecar that binds against the empty declaration below. *)
+        let chain () =
+        (* EP-ADABASIC M1: R1 validators (no purpose) lower through the
+           pure route, which ignores the context argument. R2 (ANY) has
+           no lowering yet (M2 wires it); it is honestly E2401. *)
+        match Basic_pure_cps.try_compile_with ?requested_optimization ~output_file ~filename ~source contract
+                validator with
+        | Basic_pure_cps.Compiled outcome ->
+            keep ~route:"pure" ~span:validator.span outcome
+        | Basic_pure_cps.Lowering_error error ->
+            context_lowering_outcome error
+        | Basic_pure_cps.Not_applicable -> (
+        match validator.Core.purpose with
+        (* EP-ADABASIC M2: R2 lowers through the general route (no
+           purpose check); what it declines stays honestly E2401. The
+           enrolled legs never see R1/R2. *)
+        | Some Core.Any -> (
+            match
+              Basic_general_cps.try_compile_with ?requested_optimization
+                ~check_policy:policy ~output_file ~filename ~source contract
+                validator
+            with
+            | Basic_general_cps.Compiled outcome -> outcome
+            | Basic_general_cps.Lowering_error error ->
+                context_lowering_outcome error
+            | Basic_general_cps.Not_applicable ->
+                e2401_outcome ~span:validator.span)
+        | _ -> (
+        match
+          Basic_core_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source contract
+            validator
+        with
+        | Basic_core_residual.Compiled outcome ->
+            keep ~route:"core" ~span:validator.span outcome
+        | Basic_core_residual.Lowering_error error ->
+            context_lowering_outcome error
+        | Basic_core_residual.Not_applicable -> (
+        (* Gap-closure 2026-10-03 lane V-A: the typed multi-asset value
+           predicates own SPENDING datum-WITH bodies whose REQUIRE legs are all
+           lane-V-A builtins; anything else falls through to the CONTEXT
+           residual / structural routes below. *)
+        match
+          Basic_value_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
+            contract validator
+        with
+        | Basic_value_residual.Compiled outcome ->
+            keep ~route:"value" ~span:validator.span outcome
+        | Basic_value_residual.Lowering_error error ->
+            context_lowering_outcome error
+        | Basic_value_residual.Not_applicable ->
+        (* Gap-closure 2026-10-03 lane D-A: the output-datum / continuation
+           reads own SPENDING datum-WITH bodies whose REQUIRE legs are all
+           lane-D-A builtins; anything else falls through to the CONTEXT
+           residual / structural routes below. *)
+        match
+          Basic_datum_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
+            contract validator
+        with
+        | Basic_datum_residual.Compiled outcome ->
+            keep ~route:"datum" ~span:validator.span outcome
+        | Basic_datum_residual.Lowering_error error ->
+            context_lowering_outcome error
+        | Basic_datum_residual.Not_applicable ->
+        (* Gap-closure 2026-10-03 lane T-A: the validity-interval UPPER bound
+           (Ctx.ValidityEnd fences) plus rider signer legs own SPENDING
+           datum-WITH bodies carrying at least one fence leg (additive-only:
+           a signer-only body uses no new form and keeps its owning route);
+           anything else falls through to the CONTEXT residual / structural
+           routes below. *)
+        match
+          Basic_validity_end_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
+            contract validator
+        with
+        | Basic_validity_end_residual.Compiled outcome ->
+            keep ~route:"validity-end" ~span:validator.span outcome
+        | Basic_validity_end_residual.Lowering_error error ->
+            context_lowering_outcome error
+        | Basic_validity_end_residual.Not_applicable ->
+        (* Gap-closure 2026-10-03 lane X-R: the rewarding boundary owns every
+           REWARDING CONTEXT validator (the purpose line is the carrier): a
+           WITH PAYLOAD AS <record> body over REWARD_* legs lowers through
+           Basic_rewarding_residual; any other REWARDING CONTEXT shape is
+           refused with that route's located diagnostic (fail closed). Bodies
+           without the purpose line keep their exact previous routes (GEN-7
+           purpose-gated empty ACCEPT; ABAS-E2402). *)
+        match
+          Basic_rewarding_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
+            contract validator
+        with
+        | Basic_rewarding_residual.Compiled outcome ->
+            keep ~route:"rewarding" ~span:validator.span outcome
+        | Basic_rewarding_residual.Lowering_error error ->
+            general_fallback ?requested_optimization ~check_policy:policy
+              ~route:"rewarding" ~output_file ~filename ~source contract validator
+              ~refused:(fun () -> context_lowering_outcome error)
+        | Basic_rewarding_residual.Not_applicable ->
+        (* Residual-closure 2026-10-05 stage R3 lane MA: the minting boundary
+           owns every MINTING CONTEXT validator whose body decodes WITH
+           PAYLOAD AS <record> over MINTS_OWN_* legs (the purpose line is the
+           carrier). Claiming is shape-narrow on purpose: every other minting
+           shape keeps its exact pre-lane route (GEN-5 structural mint-only,
+           GEN-10 CONTEXT minting over the enrolled legs, the empty-ACCEPT
+           E2402 law) — additive-only. *)
+        match
+          Basic_minting_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
+            contract validator
+        with
+        | Basic_minting_residual.Compiled outcome ->
+            keep ~route:"minting" ~span:validator.span outcome
+        | Basic_minting_residual.Lowering_error error ->
+            context_lowering_outcome error
+        | Basic_minting_residual.Not_applicable ->
+        (* Residual-closure 2026-10-05 stage R3 wave 2 lane XA: the governance
+           boundaries own every CERTIFYING / VOTING / PROPOSING CONTEXT
+           validator that reaches this chain (the purpose line is the
+           carrier; GEN-7 purpose-gated empty ACCEPT — with or without a
+           CONTEXT — is owned by Basic_core_residual above and never arrives
+           here). A WITH PAYLOAD AS <record> body over the purpose's own
+           governance legs lowers through Basic_governance_residual; any
+           other shape is refused with that route's located diagnostic
+           (fail closed, never a silent accept). Bodies without one of the
+           three purposes or without a context keep their exact previous
+           routes (GEN-7; ABAS-E2402). *)
+        match
+          Basic_governance_residual.try_compile_with ?requested_optimization ~output_file ~filename ~source
+            contract validator
+        with
+        | Basic_governance_residual.Compiled outcome ->
+            keep ~route:"governance" ~span:validator.span outcome
+        | Basic_governance_residual.Lowering_error error ->
+            general_fallback ?requested_optimization ~check_policy:policy
+              ~route:"governance" ~output_file ~filename ~source contract validator
+              ~refused:(fun () -> context_lowering_outcome error)
+        | Basic_governance_residual.Not_applicable ->
+        (* Purpose owns the route before CONTEXT-versus-structural selection.
+           GEN-5 mint-only MINTING + TRANSACTION_MINTS_EXACTLY_ONE, GEN-6
+           structural SHA2_256_EQ, GEN-11 FUNCTION+SHA2 after
+           [inline_helpers], GEN-7 purpose-gated empty ACCEPT on
+           CERTIFYING / REWARDING / VOTING / PROPOSING, and GEN-10 CONTEXT
+           minting / CONTEXT hashlock+signer of enrolled legs are owned by
+           [try_compile] and must not fall through here. Remaining
+           non-Spending structural shapes stay ABAS-E2402; remaining
+           CONTEXT shapes try the general lowering first (review A-1) and
+           keep E2402 only when it declines. Spending empty ACCEPT stays
+           the structural route below. *)
+        match validator.purpose with
+        | Some
+            ( Core.Minting | Core.Certifying | Core.Rewarding | Core.Voting
+            | Core.Proposing ) -> (
+            (* Review A-1: CONTEXT validators the enrolled routes decline
+               fall through to the general lowering; structural ones keep
+               E2402, as does anything the general route declines. *)
+            match validator.context with
+            | None -> e2402_outcome ~span:validator.span
+            | Some _ -> (
+                match
+                  Basic_general_cps.try_compile_with ?requested_optimization
+                    ~check_policy:policy ~output_file ~filename ~source contract
+                    validator
+                with
+                | Basic_general_cps.Compiled outcome -> outcome
+                | Basic_general_cps.Lowering_error error ->
+                    context_lowering_outcome error
+                | Basic_general_cps.Not_applicable ->
+                    e2402_outcome ~span:validator.span))
+        (* EP-ADABASIC M2: R2 is dispatched to the general route
+           above (no purpose check); reaching here with ANY would be a
+           cascade defect, kept honestly E2401. R1 never reaches here. *)
+        | None | Some Core.Any -> e2401_outcome ~span:validator.span
+        | Some Core.Spending -> (
+            match validator.context with
+            | Some _ -> (
+                match
+                  Basic_general_cps.try_compile_with ?requested_optimization
+                    ~check_policy:policy ~output_file ~filename ~source contract
+                    validator
+                with
+                | Basic_general_cps.Compiled outcome -> outcome
+                | Basic_general_cps.Lowering_error error ->
+                    context_lowering_outcome error
+                | Basic_general_cps.Not_applicable -> (
+                    match
+                      Ctx.compile_source_for_output_with ?requested_optimization ~output_file ~filename
+                        ~source contract
+                    with
+                    | Ok outcome ->
+                        keep ~route:"context" ~span:validator.span outcome
+                    | Error error -> context_lowering_outcome error))
+            | None ->
+                if Cabol_common.Check_policy.any_off policy then
+                  keep ~route:"structural" ~span:validator.span
+                    (e2402_outcome ~span:validator.span)
+                else
+                  compile_structural_validator ?requested_optimization
+                    ~output_file ~filename source contract validator))))
+        in
+        (* --params with no PARAMETER section to bind (every parameterized
+           shape was dispatched above): an entry-bearing sidecar is a hard
+           BE-PARAM-ARITY refusal, never a silent ignore; a genuinely empty
+           sidecar declares nothing and applies nothing, so the plain chain
+           compiles byte-identically. *)
+        if script_params_path = None then chain ()
+        else
+          (match resolve_script_params ~path:script_params_path ~declared:[] () with
+           | Error outcome -> outcome
+           (* bind against the empty declaration can only succeed as [] —
+              nothing declared, nothing applied. *)
+           | Ok _ -> chain ())
+  in
+  (* Lane 50 (A1): a lone factory-shape validator (PARAMETERs, no CONTEXT
+     line, contract-route name) that the chain above leaves with exactly the
+     old E2401 body refusal never lowered on the plain route — name the
+     exact contract command instead of the body lowering confusion. Shapes
+     the chain lowers (the frozen single-action envelopes, any future
+     route) compile untouched: the replacement only fires on the exact old
+     refusal. *)
+  match contract.validators with
+  | [ validator ]
+    when validator.Core.parameters <> [] && validator.Core.context = None
+         && is_catalog_validator validator.Core.name -> (
+      match outcome with
+      | {
+       Compile.artifacts = None;
+       diagnostics =
+         [
+           {
+             Cabol_backend.Diagnostic.code = "ABAS-LOWER";
+             message;
+             _
+           };
+         ];
+      }
+        when String.equal message ("[ABAS-E2401] " ^ e2401_body_message) ->
+          parameterized_factory_outcome ~filename ~span:validator.span
+            ~contract_name:contract.name validator.Core.name
+      | _ -> outcome)
+  | _ -> outcome
 
 let missing_validator_parse_error (error : Syntax.error) =
   String.equal error.code "ABAS-E2101"

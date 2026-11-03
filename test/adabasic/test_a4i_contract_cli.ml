@@ -588,7 +588,10 @@ let test_parser_and_surface_diagnostics _ =
   expect "ABAS-CLI-CONTRACT-LIVE-OUTPUT"
     (eval_args recovery_source "Cancel" ["--custodian-hex"; ff]
        ["--tx-output"; one ^ ":bad"]);
-  expect "ABAS-A4G-FC05-ENVELOPE"
+  (* Lane 50 (A1): --validator Claim on the single-Claim FC01 file no longer
+     surfaces the FC05-envelope misfire; it redirects to the Vesting route
+     (whose beneficiary/deadline flags are the true requirements). *)
+  expect "ABAS-CLI-CONTRACT-VALIDATOR"
     ["contract"; "check"; vesting_source; "--validator"; "Claim";
      "--beneficiary-hex"; one; "--deadline"; "100"; "--minimum"; "1"]
 
