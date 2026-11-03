@@ -535,11 +535,22 @@ let contract_route_outcome ~span ~message ~notes =
       ];
   }
 
-let multi_validator_outcome ~filename ~span ~contract_name names =
+let multi_validator_outcome ~filename ~span ~contract_name contract names =
   let commands =
     List.map
       (fun name ->
-        (name, contract_command ~filename ~contract_name ~single:false name))
+        (* Lane 50 (r4 N1): a catalog name alone does not make the
+           contract route exist for this file — the named overlay
+           must also admit it. A Claim outside the FC05 Claim-then-
+           Cancel envelope (or the FC01 exactly-Claim envelope) gets
+           no command, so the mixed Claim/Open fixture no longer
+           points at a route that fails fast on its own envelope. *)
+        let command =
+          if overlay_envelope_admits ~contract_name name contract then
+            contract_command ~filename ~contract_name ~single:false name
+          else None
+        in
+        (name, command))
       names
   in
   let notes = List.filter_map snd commands in
@@ -1849,7 +1860,7 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
           | [] -> contract.span
         in
         multi_validator_outcome ~filename ~span:primary
-          ~contract_name:contract.name
+          ~contract_name:contract.name contract
           (List.map (fun (validator : Core.validator) -> validator.Core.name)
              validators)
     | [ validator ] when validator.Core.parameters <> []

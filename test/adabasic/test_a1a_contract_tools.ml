@@ -444,11 +444,13 @@ let test_factory_hint_only_when_envelope_admits _ =
          output; "--beneficiary-hex"; one; "--deadline"; "100"]
         "ABAS-A4H-FC01-ENVELOPE")
 
-(* Lane 50 (r2 R2): a multi-validator file with non-catalog names has no
-   contract route — the refusal says so instead of pointing at one, on the
-   plain route and on `contract compile --validator <name>` (both reach the
-   same shape check). A mixed file names the routed validator's command and
-   the unrouted names honestly. *)
+(* Lane 50 (r2 R2, r4 N1): a multi-validator file with non-catalog names
+   has no contract route — the refusal says so instead of pointing at one,
+   on the plain route and on `contract compile --validator <name>` (both
+   reach the same shape check). A mixed file names no command either: a
+   catalog name (Claim) outside its overlay envelope (FC05 Claim-then-
+   Cancel, FC01 exactly-Claim) is unrouted too, since the contract route
+   would refuse it on its own envelope. *)
 let test_multi_validator_without_catalog_names_has_no_contract_route _ =
   with_temp_dir "adabasic-a1a-no-route-" (fun directory ->
       let output = Filename.concat directory "gate.uplc" in
@@ -493,11 +495,9 @@ let test_multi_validator_without_catalog_names_has_no_contract_route _ =
         (Printf.sprintf
            "%s:3:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` compiles \
             one validator; contract `MixedWays` declares 2 validators \
-            (Claim, Open): compile Claim with the contract route; there is \
-            no contract route for Open\n\
-            note: adabasic contract compile --validator Claim %s -o %s \
-            --beneficiary-hex <56-hex> --deadline <n> --minimum <n>\n"
-           mixed (Filename.quote mixed) (Filename.quote "Claim.uplc"))
+            (Claim, Open): there is no contract route for these \
+            validators\n"
+           mixed)
         stderr)
 
 let test_vesting_claim_selects_vesting_overlay _ =
