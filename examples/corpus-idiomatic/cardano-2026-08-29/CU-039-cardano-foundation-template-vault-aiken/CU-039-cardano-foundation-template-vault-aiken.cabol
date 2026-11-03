@@ -62,17 +62,17 @@
       * inline WithdrawDatum whose lock_time is already in the past,
       * vault.ak 53-64) have no attested construct on the locked
       * surface (no output scanning, no address-typed fields, no
-      * value arithmetic — CBL-25); those checks are not restated,
-      * and the owner signature (key_signed, vault.ak 67/95) is the
-      * expressed gate. Fail-closed (CBL-28 rung b) was not taken:
-      * rejecting WITHDRAW/CANCEL outright would disable the
-      * owner's own scheduling and abort paths — a stronger
-      * deviation than the disclosed weaker relation. Net
-      * acceptance relation: weaker than the source (an owner-signed
-      * WITHDRAW/CANCEL may violate conservation; a reschedule may
-      * backdate or omit the lock_time stamp) and narrower
+      * value arithmetic — CBL-25); those checks are not restated.
+      * Lane 53 takes the fail-closed rung (CBL-28 rung b) for
+      * WITHDRAW and CANCEL: accepting on the owner signature
+      * (key_signed, vault.ak 67/95) alone would authorize
+      * fund-draining schedules and cancels, so both arms reject.
+      * Net acceptance relation (CBL-28, lane 53): WITHDRAW and
+      * CANCEL are strictly stronger than the source (every
+      * owner-signed schedule/abort rejects) and narrower
       * (datum-less WITHDRAW/CANCEL unavailable); FINALIZE matches
-      * the source. Non-spending purposes reject at the tagged
+      * the source (time fence plus owner signature, no output
+      * checks there). Non-spending purposes reject at the tagged
       * LINKAGE boundary (SPENDING-INFO TAG 1), the locked
       * surface's spelling of the source else(_) fail arm
       * (vault.ak 101-103).
@@ -132,13 +132,15 @@
            IF VAULT-DATUM IS NOT OMITTED
                EVALUATE MATCHING REDEEMER
                    WHEN CONSTR 0 ()
-      *    WITHDRAW (schedule or re-schedule). The source also
-      *    requires the conservation leg and the
-      *    per-continuing-output lock_time-in-past discipline —
-      *    recorded surface limits; expressed: the owner's
-      *    signature (vault.ak 67).
-                       VALIDATE SIGNATURE OF OWNER-PKH OF VAULT-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
+      *    WITHDRAW (lane 53 fail-closed, CBL-28 rung b). The
+      *    source also requires the conservation leg and the
+      *    per-continuing-output lock_time-in-past discipline
+      *    (vault.ak 47-64, 66) — inexpressible with no output
+      *    scanning, address-typed fields, or value arithmetic
+      *    (CBL-25). Accepting on the owner signature alone would
+      *    authorize fund-draining reschedules, so the arm rejects.
+                       REJECT BECAUSE
+                           "WITHDRAW CHECKS CANNOT BE VERIFIED"
                    WHEN CONSTR 1 ()
       *    FINALIZE (collect). The validity range must start
       *    strictly after waitTime + lock_time (vodka valid_after,
@@ -153,12 +155,14 @@
                        VALIDATE SIGNATURE OF OWNER-PKH OF VAULT-DATUM
                            USING TX-INFO OF SCRIPT-CONTEXT
                    WHEN CONSTR 2 ()
-      *    CANCEL (abort the schedule). The source also requires
-      *    the conservation leg (funds stay in the vault) — a
-      *    recorded surface limit; expressed: the owner's
-      *    signature (vault.ak 95).
-                       VALIDATE SIGNATURE OF OWNER-PKH OF VAULT-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
+      *    CANCEL (lane 53 fail-closed, CBL-28 rung b). The source
+      *    also requires the conservation leg (funds stay in the
+      *    vault, vault.ak 88-94) — inexpressible with no output
+      *    scanning or value arithmetic (CBL-25). Accepting on the
+      *    owner signature alone would authorize fund-draining
+      *    cancels, so the arm rejects.
+                       REJECT BECAUSE
+                           "CANCEL CHECKS CANNOT BE VERIFIED"
                    WHEN OTHER
                        REJECT BECAUSE "VAULT REDEEMER NOT RECOGNISED"
                END-EVALUATE
