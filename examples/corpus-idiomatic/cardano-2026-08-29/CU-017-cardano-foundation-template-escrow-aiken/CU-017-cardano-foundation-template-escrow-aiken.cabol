@@ -49,8 +49,15 @@
       * asset-bundle equality (from_asset_list), and value checks
       * (value_geq / merge / get_all_value_to). The locked CABOL
       * surface has no value arithmetic, bundle comparison, output
-      * selection, or address-typed fields, so this artifact carries
-      * the state discipline and the signature policy only. Source
+      * selection, or address-typed fields. Lane 53 takes the
+      * fail-closed rung (CBL-28 rung b) for all three arms:
+      * accepting on the datum state or the signature policy alone
+      * would authorize unverified deposits and fund diversion, so
+      * every action arm rejects.
+      *
+      * Net acceptance relation (CBL-28, lane 53): strictly STRONGER
+      * than the source — the artifact accepts no spends, so every
+      * source-valid deposit, cancel, and completion rejects. Source
       * parties are full Addresses (address_pub_key, expect Some);
       * the artifact models them as payment-key hashes, the
       * extraction's only success path.
@@ -118,11 +125,36 @@
            IF ESCROW-DATUM IS NOT OMITTED
                EVALUATE MATCHING REDEEMER
                    WHEN CONSTR 0 (RD-RECIPIENT, RD-RECIPIENT-ASSETS)
-                       PERFORM VALIDATE-DEPOSIT
+      *    RecipientDeposit (lane 53 fail-closed, CBL-28 rung b):
+      *    no signature is required (escrow.ak 50-51), but the
+      *    single input/output at the script address, inline
+      *    datums, Initiation -> ActiveEscrow party/bundle
+      *    preservation and value_geq deposit legs (escrow.ak
+      *    53-87) need input/output/value introspection with no
+      *    attested locked construct (CBL-25). Accepting on the
+      *    datum state alone would authorize unverified deposits,
+      *    so the arm rejects.
+                       REJECT BECAUSE
+                           "DEPOSIT CHECKS CANNOT BE VERIFIED"
                    WHEN CONSTR 1 ()
-                       PERFORM VALIDATE-CANCEL
+      *    CancelTrade (lane 53 fail-closed, CBL-28 rung b): the
+      *    initiator/either-party signatures are expressible, but
+      *    the single-input/no-output legs and the repay-BOTH-
+      *    deposits legs (escrow.ak 95-134) are
+      *    input/output/value gaps (CBL-25). Accepting on
+      *    signatures alone would let a party pocket the other's
+      *    funds, so the arm rejects.
+                       REJECT BECAUSE
+                           "CANCEL CHECKS CANNOT BE VERIFIED"
                    WHEN CONSTR 2 ()
-                       PERFORM VALIDATE-COMPLETE
+      *    CompleteTrade (lane 53 fail-closed, CBL-28 rung b):
+      *    BOTH parties must sign, but the single-input/no-output
+      *    legs and the crossed-bundle value legs (escrow.ak
+      *    138-162) are input/output/value gaps (CBL-25).
+      *    Accepting on signatures alone would authorize
+      *    settlement without the atomic swap, so the arm rejects.
+                       REJECT BECAUSE
+                           "COMPLETE CHECKS CANNOT BE VERIFIED"
                    WHEN OTHER
                        REJECT BECAUSE
                            "ESCROW REDEEMER NOT RECOGNISED"
@@ -131,61 +163,5 @@
            ELSE
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
            END-IF.
-      *
-       VALIDATE-DEPOSIT.
-      *
-      *    RecipientDeposit: no signature; the locked side must be in
-      *    the Initiation state. The redeemer names the recipient and
-      *    bundle; the output-side checks (ActiveEscrow continuation
-      *    on the single output at the script address, bundle
-      *    equality, value deposited) are recorded surface limits.
-           EVALUATE MATCHING ESCROW-DATUM
-               WHEN CONSTR 0 (IN-INITIATOR, IN-INITIATOR-ASSETS)
-                   ACCEPT
-               WHEN OTHER
-                   REJECT BECAUSE "DEPOSIT REQUIRES INITIATION STATE"
-           END-EVALUATE.
-      *
-       VALIDATE-CANCEL.
-      *
-      *    CancelTrade: an Initiation is reclaimed by the initiator's
-      *    signature alone; an ActiveEscrow may be unwound by either
-      *    party. Repaying both original deposits is a recorded
-      *    surface limit.
-           EVALUATE MATCHING ESCROW-DATUM
-               WHEN CONSTR 0 (IN-INITIATOR, IN-INITIATOR-ASSETS)
-                   VALIDATE SIGNATURE OF IN-INITIATOR
-               WHEN CONSTR 1 (AC-INITIATOR, AC-INITIATOR-ASSETS,
-                       AC-RECIPIENT, AC-RECIPIENT-ASSETS)
-                   IF SIGNATORY CONTAINS AC-INITIATOR OR SIGNATORY
-                           CONTAINS AC-RECIPIENT
-                       ACCEPT
-                   ELSE
-                       REJECT BECAUSE
-                           "CANCEL REQUIRES A PARTY SIGNATURE"
-                   END-IF
-               WHEN OTHER
-                   REJECT BECAUSE "CANCEL DATUM SHAPE NOT RECOGNISED"
-           END-EVALUATE.
-      *
-       VALIDATE-COMPLETE.
-      *
-      *    CompleteTrade: the bundles cross and BOTH parties must
-      *    sign (neither party can force settlement). The crossed
-      *    value checks are recorded surface limits.
-           EVALUATE MATCHING ESCROW-DATUM
-               WHEN CONSTR 1 (AC-INITIATOR, AC-INITIATOR-ASSETS,
-                       AC-RECIPIENT, AC-RECIPIENT-ASSETS)
-                   IF SIGNATORY CONTAINS AC-INITIATOR AND SIGNATORY
-                           CONTAINS AC-RECIPIENT
-                       ACCEPT
-                   ELSE
-                       REJECT BECAUSE
-                           "COMPLETE REQUIRES BOTH PARTY SIGNATURES"
-                   END-IF
-               WHEN OTHER
-                   REJECT BECAUSE
-                       "COMPLETE REQUIRES ACTIVE ESCROW STATE"
-           END-EVALUATE.
       *
        END CONTRACT CU-017-ESCROW.

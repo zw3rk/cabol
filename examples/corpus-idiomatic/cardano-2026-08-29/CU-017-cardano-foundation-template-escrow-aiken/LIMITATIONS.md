@@ -21,7 +21,8 @@ Lane uncertainties for the reviewer: 1) `USES EscrowDatumV1` follows the fixture
 
 ## cabol
 
-- Value policy is NOT enforced (strictly weaker, never stronger): value_geq/merge deposit check (escrow.ak 80-85), Cancel repayment of both deposits (112-123), Complete crossed transfers (148-153) — CBL-25 no-value-arithmetic gap on the locked surface.
+- Value policy is NOT enforced: value_geq/merge deposit check (escrow.ak 80-85), Cancel repayment of both deposits (112-123), Complete crossed transfers (148-153) — CBL-25 no-value-arithmetic gap on the locked surface; lane 53 fail-closed all three arms (CBL-28 rung b) instead of accepting on datum state/signatures alone.
+- Net acceptance relation (CBL-28, lane 53): strictly STRONGER than the source — every action arm rejects (`REJECT BECAUSE "DEPOSIT/CANCEL/COMPLETE CHECKS CANNOT BE VERIFIED"`), so every source-valid deposit, cancel, and completion rejects; lane vectors CU-017.mismatch-tag0/tag1/tag2 (empty-output spends the source's continuation/repayment/crossing legs reject) now reject.
 - Asset-bundle equality via from_asset_list (escrow.ak 64-75) not expressible (CBL-25 structural-equality gap); MValue fields bound as opaque USAGE DATA and never compared.
 - Tx-shape checks dropped: exactly-one input plus stated outputs at the script address via inputs_at/outputs_at (escrow.ak 51-52, 96-97, 139-140) — no address-keyed input/output selection exists on the surface.
 - Output-side datum checks dropped: deposited output must carry the ActiveEscrow continuation with matching initiator/recipient/bundles (escrow.ak 53-86) — output datums are unreachable; the artifact enforces the input-side Initiation precondition (escrow.ak 55-56) instead.
