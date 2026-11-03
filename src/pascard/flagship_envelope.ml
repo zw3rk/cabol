@@ -108,9 +108,14 @@ type report =
   | Native_report of available_report
   | Unavailable_report of unavailable_report
 
+(* FAM-2 (user decision 2026-11-03): ben/a1/a2/a3 are declared as the
+   family's frozen credentials (frozen_ben / fc03_a1/a2/a3 in
+   test/family/test_portfolio.ml); corpus artifacts name every signer
+   via a declared const (PAS-08). *)
 let fc01_source =
   {|program CanonicalClaimV2;
 params Context
+const ben: PaymentKeyHash = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
 begin
   require Context.Tx.SignedBy(ben);
   require Context.Validity.StartsAtOrAfter(1000);
@@ -122,6 +127,9 @@ let fc03_source =
   {|program CanonicalThresholdV2;
 params Context
 type AuthorizerSet = set of PaymentKeyHash max 3;
+const a1: PaymentKeyHash = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3";
+const a2: PaymentKeyHash = "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15";
+const a3: PaymentKeyHash = "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb";
 const Authorizers: AuthorizerSet = set(a1, a2, a3);
 begin
   require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2;
