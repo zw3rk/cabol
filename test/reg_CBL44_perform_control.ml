@@ -1290,6 +1290,173 @@ let exit_nested_same_iter =
        GOBACK RETURNING N.
 |}
 
+(** Lane 44 r6 (review R3 B2): probe header with MP MAP-OF and D
+    USAGE DATA linkage fields, shared by the MATCHING review
+    program. *)
+let prelude_probe =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(6) VALUE 0.
+01 M PIC 9(6) VALUE 0.
+01 W PIC 9(3) VALUE 7.
+01 TXT PIC X(8) VALUE "ABC ABC ".
+01 FLAG-X PIC X(1) VALUE "Y".
+  88 IS-YES VALUE "Y".
+01 REC-X.
+  05 FIELD-X PIC 9(3) VALUE 7.
+01 TAB-X.
+  05 NUMS PIC 9(3) OCCURS 3 TIMES VALUE 7.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+15 MP MAP-OF INTEGER TO INTEGER.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+|}
+
+let prog_probe body = prelude_probe ^ body ^ postlude
+
+(** Datum with D = Constr 0 [TxOutRef #00/0] (the review's .args). *)
+let dprobe_utxo =
+  datum_arg "Constr 0 [I 0, Map [], Constr 0 [Constr 0 [B #00, I 0]]]"
+
+let int00 = "(program 1.1.0 (con integer 0))"
+
+(** Lane 44 r6 (review R3 B1): implicit local bound by MOVE inside
+    a NOT ON SIZE ERROR handler, read in the same handler (ADD).
+    COBOL 1 (M=1). Pre-fix HEAD (r5) newly refused; MAIN compiles. *)
+let handler_add_not_on_size =
+  prog
+    {|       ADD 1 TO N
+        NOT ON SIZE ERROR
+        MOVE 7 TO LOCAL-X
+        IF LOCAL-X = 7 ADD 1 TO M END-IF
+        END-ADD.
+       GOBACK RETURNING M.
+|}
+
+(** Lane 44 r6 (review R3 B1): SUBTRACT variant. COBOL 1. *)
+let handler_subtract_not_on_size =
+  prog
+    {|       SUBTRACT 1 FROM N
+        NOT ON SIZE ERROR
+        MOVE 7 TO LOCAL-X
+        IF LOCAL-X = 7 ADD 1 TO M END-IF
+        END-SUBTRACT.
+       GOBACK RETURNING M.
+|}
+
+(** Lane 44 r6 (review R3 B1): COMPUTE variant. COBOL 1. *)
+let handler_compute_not_on_size =
+  prog
+    {|       COMPUTE N = 1
+        NOT ON SIZE ERROR
+        MOVE 7 TO LOCAL-X
+        IF LOCAL-X = 7 ADD 1 TO M END-IF
+        END-COMPUTE.
+       GOBACK RETURNING M.
+|}
+
+(** Lane 44 r6 (review R3 B1, other hook arm): the literal on the
+    left, the handler-bound name on the right. COBOL 1. *)
+let handler_rhs =
+  prog
+    {|       ADD 1 TO N NOT ON SIZE ERROR MOVE 7 TO LOCAL-X IF 7 = LOCAL-X ADD 1 TO M END-IF END-ADD.
+       GOBACK RETURNING M.
+|}
+
+(** Lane 44 r6 (review R3 B1, boolean hook arm): MOVE TRUE binds,
+    LOCAL-X = TRUE reads. COBOL 1. *)
+let handler_bool =
+  prog
+    {|       ADD 1 TO N NOT ON SIZE ERROR MOVE TRUE TO LOCAL-X IF LOCAL-X = TRUE ADD 1 TO M END-IF END-ADD.
+       GOBACK RETURNING M.
+|}
+
+(** Lane 44 r6 (B1 control): the ON SIZE ERROR handler is dropped
+    at lowering (UPLC integers are unbounded), so the MOVE and the
+    read vanish with it — M stays 0 on every exe. *)
+let handler_on_size_dropped =
+  prog
+    {|       ADD 1 TO N
+        ON SIZE ERROR
+        MOVE 7 TO LOCAL-X
+        IF LOCAL-X = 7 ADD 1 TO M END-IF
+        END-ADD.
+       GOBACK RETURNING M.
+|}
+
+(** Lane 44 r6 (review R3 B2): MATCHING arm binder read in a
+    PERFORMed paragraph (BIND-X = CURRENT-SPENDING-UTXO holds for
+    the Constr-0 datum). COBOL 1. Pre-fix HEAD newly refused. *)
+let matching_para_utxo =
+  prog_probe
+    {|       EVALUATE MATCHING D WHEN CONSTR 0 (BIND-X)
+       PERFORM CHECK-X
+       WHEN OTHER CONTINUE END-EVALUATE.
+       GOBACK RETURNING N.
+CHECK-X.
+       IF BIND-X = CURRENT-SPENDING-UTXO ADD 1 TO N END-IF.
+|}
+
+(** Lane 44 r6 (review R3 B3): explicit SEARCH VARYING binder read
+    in a PERFORMed paragraph (index 1 hits). COBOL 1. *)
+let search_para_index =
+  prog_search
+    {|       SEARCH NUMS VARYING SEARCH-X AT END CONTINUE WHEN SEARCH-X = 1 PERFORM CHECK-X END-SEARCH.
+       GOBACK RETURNING N.
+CHECK-X.
+       IF SEARCH-X = 1 ADD 1 TO N END-IF.
+|}
+
+(** Lane 44 r6 (review R3 B3): generated TABLE_IDX binder read in
+    a PERFORMed paragraph. COBOL 1. *)
+let search_auto_para_index =
+  prog_search
+    {|       SEARCH NUMS AT END CONTINUE WHEN NUMS_IDX = 1 PERFORM CHECK-X END-SEARCH.
+       GOBACK RETURNING N.
+CHECK-X.
+       IF NUMS_IDX = 1 ADD 1 TO N END-IF.
+|}
+
+(** Lane 44 r6: genuinely undeclared name in IF (LHS) keeps the
+    located refusal (no BE-CPS-WF). Pre-fix MAIN crashes with a
+    free-variable compiler bug. *)
+let undeclared_if =
+  prog
+    {|       IF NOPE = 1 ADD 1 TO N END-IF.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r6: genuinely undeclared name on the RHS keeps the
+    located refusal. *)
+let undeclared_rhs =
+  prog
+    {|       IF N = NOPE ADD 1 TO N END-IF.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r6: genuinely undeclared name in UNTIL keeps the
+    located refusal. *)
+let undeclared_until =
+  prog
+    {|       PERFORM UNTIL NOPE > 3
+         ADD 1 TO N
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
 let suite =
   "cbl44-perform-control"
   >::: [
@@ -1557,6 +1724,56 @@ let suite =
                ~source:exit_unthreadable_located ~datum:d00
                ~sub:"SRC:26:8: cannot lower EXIT PERFORM here"
                ~mainsub:exit_outside_sub;
+        (* Lane 44 r6 (review R3 B1): handler-bound implicit locals. *)
+        "handler_add_not_on_size"
+        >:: check_value "handler_add_not_on_size"
+               ~source:handler_add_not_on_size ~datum:d00 ~head:int01
+               ~main:(`Value int01);
+        "handler_subtract_not_on_size"
+        >:: check_value "handler_subtract_not_on_size"
+               ~source:handler_subtract_not_on_size ~datum:d00 ~head:int01
+               ~main:(`Value int01);
+        "handler_compute_not_on_size"
+        >:: check_value "handler_compute_not_on_size"
+               ~source:handler_compute_not_on_size ~datum:d00 ~head:int01
+               ~main:(`Value int01);
+        "handler_rhs"
+        >:: check_value "handler_rhs" ~source:handler_rhs ~datum:d00
+               ~head:int01 ~main:(`Value int01);
+        "handler_bool"
+        >:: check_value "handler_bool" ~source:handler_bool ~datum:d00
+               ~head:int01 ~main:(`Value int01);
+        "handler_on_size_dropped"
+        >:: check_value "handler_on_size_dropped"
+               ~source:handler_on_size_dropped ~datum:d00 ~head:int00
+               ~main:(`Value int00);
+        (* Lane 44 r6 (review R3 B2/B3): binder reads in PERFORMed
+           paragraphs. *)
+        "matching_para_utxo"
+        >:: check_value "matching_para_utxo" ~source:matching_para_utxo
+               ~datum:dprobe_utxo ~head:int01 ~main:(`Value int01);
+        "search_para_index"
+        >:: check_value "search_para_index" ~source:search_para_index
+               ~datum:d00 ~head:int01 ~main:(`Value int01);
+        "search_auto_para_index"
+        >:: check_value "search_auto_para_index"
+               ~source:search_auto_para_index ~datum:d00 ~head:int01
+               ~main:(`Value int01);
+        (* Lane 44 r6: genuinely undeclared controls keep the located
+           refusal (MAIN crashes with a free-variable compiler bug). *)
+        "undeclared_if"
+        >:: check_refusal_full "undeclared_if" ~source:undeclared_if
+               ~sub:"SRC:23:11: Undefined condition name 'NOPE'"
+               ~mainsub:"Free variable in CPS (compiler bug): NOPE";
+        "undeclared_rhs"
+        >:: check_refusal_full "undeclared_rhs" ~source:undeclared_rhs
+               ~sub:"SRC:23:11: Undefined condition name 'NOPE'"
+               ~mainsub:"Free variable in CPS (compiler bug): NOPE";
+        "undeclared_until"
+        >:: check_refusal_full "undeclared_until"
+               ~source:undeclared_until
+               ~sub:"SRC:23:22: Undefined condition name 'NOPE'"
+               ~mainsub:"Free variable in CPS (compiler bug): NOPE";
       ]
 
 let () = run_test_tt_main suite
