@@ -116,6 +116,16 @@
 CONTRACT FamilyPlutusAppsGovernance
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (GovInput: MintTokens = Constr 0, ProposeChange = Constr 1,
+' AddVote = Constr 2, FinishVoting = Constr 3, Check = Constr 4).
+' Arm bodies unchanged.
+TYPE MintTokens AS CONSTR 0 ()
+TYPE ProposeChange AS CONSTR 1 ()
+TYPE AddVote AS CONSTR 2 ()
+TYPE FinishVoting AS CONSTR 3 ()
+TYPE Check AS CONSTR 4 ()
+
 VALIDATOR Machine
     SPENDING CONTEXT Ctx
 

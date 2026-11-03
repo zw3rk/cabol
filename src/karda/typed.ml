@@ -774,9 +774,20 @@ let rec infer ?(names = []) ?resolve_name schema expression =
                             { source; typ;
                               form = Checked_equality_each (right, left) }
                       | None ->
-                          error ~code:"KARD-E2304" expression
-                            "equality requires same-typed scalar operands or a \
-                             bounded Output/Input/Asset vector and matching scalar"))))
+                          (* G2 (class 5): the first clause below holds only
+                             on schemas with scalar equality enabled
+                             (minting-array); on the canonical route that
+                             clause never fires, so promising it misleads
+                             (`6 = 6` refuses). Name the route law instead. *)
+                          if schema.allow_scalar_equality then
+                            error ~code:"KARD-E2304" expression
+                              "equality requires same-typed scalar operands or a \
+                               bounded Output/Input/Asset vector and matching scalar"
+                          else
+                            error ~code:"KARD-E2304" expression
+                              "scalar equality is not available on this route; \
+                               equality needs a bounded Output/Input/Asset \
+                               vector and a matching scalar"))))
   | Syntax.Mask_where (source_expr, mask_expr) ->
       (match infer ~names ?resolve_name schema source_expr,
              infer ~names ?resolve_name schema mask_expr with
@@ -2165,6 +2176,11 @@ let validate_plan_program ?(schema = default_schema) program =
 let string_of_schema_error (error : schema_error) =
   Printf.sprintf "%s at `%s`: %s" error.code error.path error.message
 
-let string_of_error error =
-  Printf.sprintf "%s %s: %s" error.code
-    (Syntax.string_of_span error.span) error.message
+(* G2 (class 5, DEBT-DEFECTS-4): located check errors name the file they came
+   from. The default keeps the historical rendering byte-identical. *)
+let string_of_error ?(path = "") error =
+  let legacy =
+    Printf.sprintf "%s %s: %s" error.code
+      (Syntax.string_of_span error.span) error.message
+  in
+  if String.equal path "" then legacy else Printf.sprintf "%s:%s" path legacy

@@ -42,11 +42,13 @@
 ' Stop-redeemer spend of the state UTXO, from any state,
 ' unconditionally.
 '
-' Leg postures (ABA-22). The Stop leg is expressible in full:
-' the source arm matches any state and its runner checks are
-' constant True, so constructor selection plus ACCEPT
-' reproduces the arm exactly -- rung (a), the
-' expressible-subset default. The two turn legs are
+' Leg postures (ABA-22, revised r4 A1). The Stop leg's policy is
+' vacuous (runner checks constant True), but the source reaches
+' the step table only through its typed datum decode, which this
+' surface cannot spell (no schema module resolves, no DIM) -- so
+' the leg fails closed, rung (b): a bare ACCEPT would authorize
+' Stop spends of datum-less or malformed-datum UTxOs the source
+' rejects. The two turn legs are
 ' inexpressible, rung (b) fail-closed. Their gates need the
 ' old-state datum discrimination: PingPongState is a
 ' three-constructor enum, no schema module for it resolves at
@@ -64,12 +66,11 @@
 ' so none is added -- a Ctx.Signers or Ctx.ValidityStart gate
 ' would strengthen the policy (CU-142 same-repo precedent). The
 ' datum is not decoded: the leg postures above are decided on
-' the redeemer alone, so the artifact has no USES and no DIM,
-' and the source's typed datum decode (a datum that does not
-' decode as a PingPongState never reaches the step table) is
-' structurally invisible here; on the Stop leg this is the one
-' class where the artifact accepts what the source rejects
-' (recorded gap, ABA-20).
+' the redeemer alone, so the artifact has no USES and no DIM.
+' The source's typed datum decode (a datum that does not decode
+' as a PingPongState never reaches the step table) is
+' structurally invisible here; rather than accept the undecodable
+' class, every leg fails closed (r4 A1).
 '
 ' The off-chain half -- the initialise/ping/pong/stop endpoints
 ' (:119-120, :139-140, :145-146, :148-149), the wait branch of
@@ -81,20 +82,21 @@
 ' is client and compile plumbing with no on-chain counterpart
 ' on this surface.
 '
-' Net acceptance relation: the artifact accepts exactly the
-' Stop-redeemer spends of the state UTXO (any datum state, no
-' datum decode) and nothing else. The source additionally
-' accepts the two turn legs when the transaction re-locks the
-' preserved value under the new state's inline datum, and it
-' rejects Stop-redeemer spends whose datum fails to decode as a
-' PingPongState. Overall the artifact is neither weaker nor
-' stronger than the source: it matches the source on the Stop
-' leg up to the invisible decode class, and it is strictly
-' stronger (rejects more) on the two turn legs. The artifact
-' must not be deployed in the source's place.
+' Net acceptance relation (revised r4 A1): strictly stronger
+' than the source -- every arm fails closed (ABA-22 rung b).
+' This unit has rejection coverage only (no accept-leg evidence).
+' The artifact must not be deployed in the source's place.
 
 CONTRACT FamilyPlutusAppsPingPong
 TARGET PlutusV3
+
+' Redeemer tags mined from the CABOL translation of this CU (Input,
+' unstableMakeIsData order: Ping = Constr 0, Pong = Constr 1,
+' Stop = Constr 2). Every arm fails closed (r4 A1); rejection
+' coverage only.
+TYPE Ping AS CONSTR 0 ()
+TYPE Pong AS CONSTR 1 ()
+TYPE Stop AS CONSTR 2 ()
 
 VALIDATOR PingPong
     SPENDING CONTEXT Ctx
@@ -112,11 +114,14 @@ VALIDATOR PingPong
             ' the provenance notes).
             REJECT "pong transition cannot be verified"
         CASE Stop
-            ' The (_, Stop) leg (:91) matches any state and the
-            ' source's final-step checks are constant True, so
-            ' the faithful translation of this leg is the bare
-            ' accept (see the provenance notes).
-            ACCEPT
+            ' The (_, Stop) leg (:91) matches any well-formed
+            ' state and the source's final-step checks are
+            ' constant True -- but malformed or missing datums
+            ' never reach the step table, and the typed datum
+            ' decode is unspellable here (no USES, no DIM), so
+            ' the leg fails closed rather than accepting on the
+            ' bare tag (ABA-22 rung b, r4 A1).
+            REJECT "stop state decode cannot be verified"
         CASE ELSE
             ' Input has no other constructors (PingPong.hs:62);
             ' this covers the redeemer-shape class the typed

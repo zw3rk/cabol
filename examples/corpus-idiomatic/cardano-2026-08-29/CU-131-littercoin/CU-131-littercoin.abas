@@ -62,6 +62,13 @@ CONTRACT FamilyLittercoin
 TARGET PlutusV3
 USES LittercoinDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (EVALUATE MATCHING order: AddAda = Constr 0, Mint = Constr 1,
+' Burn = Constr 2). Arm bodies unchanged.
+TYPE AddAda AS CONSTR 0 ()
+TYPE Mint AS CONSTR 1 ()
+TYPE Burn AS CONSTR 2 ()
+
 VALIDATOR LittercoinPool
     SPENDING CONTEXT Ctx
     ' Requiring and decoding the reserve datum mirrors the source's

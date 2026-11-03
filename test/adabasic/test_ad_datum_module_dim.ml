@@ -318,6 +318,85 @@ let test_equivalence_with_with_datum _ =
   assert_reject ~label:"strict with at bound" strict_with at_bound
 
 (* ------------------------------------------------------------------ *)
+(* WP2 (lane 50 r3): the appended DIM constructors resolve and check.
+   One check-positive per (USES module, DIM type, legs) triple, plus the
+   E2218 cell for the shared-name collision (CU-210's Helios fields are
+   not in the CU-138 EscrowDatum record — one spelling, one shape). *)
+
+let wp2_source ~uses ~datum_type ~dim legs =
+  String.concat "\n"
+    ([ "CONTRACT T";
+       "TARGET PlutusV3";
+       "USES " ^ uses;
+       "VALIDATOR V";
+       "  SPENDING CONTEXT Ctx";
+       Printf.sprintf "  DIM %s AS %s = Ctx.Datum" dim datum_type ]
+    @ List.map (fun leg -> "  " ^ leg) legs
+    @ [ "END VALIDATOR";
+        "END CONTRACT";
+        "" ])
+
+let test_wp2_authored_dims_check _ =
+  let check_ok ~label ~uses ~datum_type ~dim legs =
+    let source = wp2_source ~uses ~datum_type ~dim legs in
+    let program =
+      match Parser.parse ~filename:"ad_dim.abas" source with
+      | Ok program -> program
+      | Error error -> assert_failure (label ^ ": parse refused: " ^ error.code)
+    in
+    match Check.check program with
+    | Error error ->
+        assert_failure
+          (label ^ ": check refused: " ^ Syntax.error_to_string error)
+    | Ok _ -> ()
+  in
+  check_ok ~label:"CU-212 TwoPartyEscrowDatum" ~uses:"TwoPartyEscrowDatumV1"
+    ~datum_type:"TwoPartyEscrowDatum" ~dim:"EscrowState"
+    [ "REQUIRE EscrowState.Buyer IN Ctx.Signers";
+      "REQUIRE Ctx.ValidityStart > EscrowState.Deadline";
+      "ACCEPT" ];
+  check_ok ~label:"CU-138 EscrowDatum" ~uses:"EscrowDatumV1"
+    ~datum_type:"EscrowDatum" ~dim:"DepositDatum"
+    [ "REQUIRE DepositDatum.Contributor IN Ctx.Signers";
+      "REQUIRE Ctx.ValidityStart >= DepositDatum.Deadline";
+      "ACCEPT" ];
+  check_ok ~label:"CU-117 VestingParams" ~uses:"VestingParamsV1"
+    ~datum_type:"VestingParams" ~dim:"VestingDatum"
+    [ "REQUIRE VestingDatum.Source IN Ctx.Signers";
+      "REQUIRE Ctx.ValidityStart >= VestingDatum.Deadline";
+      "ACCEPT" ];
+  check_ok ~label:"CU-057 FluidSwapDatum" ~uses:"FluidSwapDatumV1"
+    ~datum_type:"FluidSwapDatum" ~dim:"SwapTerms"
+    [ "REQUIRE SwapTerms.OwnerAdaPubkeyHash IN Ctx.Signers";
+      "REQUIRE Ctx.ValidityStart > SwapTerms.Deadline";
+      "ACCEPT" ];
+  check_ok ~label:"CU-147 IDState" ~uses:"IDStateV1" ~datum_type:"IDState"
+    ~dim:"CredentialDatum"
+    [ "REQUIRE CredentialDatum.HolderAddress IN Ctx.Signers"; "ACCEPT" ];
+  check_ok ~label:"CU-232 SignerDatum" ~uses:"SignerDatumV1"
+    ~datum_type:"SignerDatum" ~dim:"SpendDatum"
+    [ "REQUIRE SpendDatum.RequiredSigner IN Ctx.Signers"; "ACCEPT" ];
+  check_ok ~label:"CU-025 PaymentSplitterDatum" ~uses:"PaymentSplitterDatumV1"
+    ~datum_type:"PaymentSplitterDatum" ~dim:"SplitDatum" [ "ACCEPT" ];
+  check_ok ~label:"CU-022 HtlcConfig" ~uses:"HtlcConfigV1"
+    ~datum_type:"HtlcConfig" ~dim:"Config"
+    [ "REQUIRE Config.Committer IN Ctx.Signers";
+      "REQUIRE Ctx.ValidityStart >= Config.Timeout";
+      "ACCEPT" ];
+  check_ok ~label:"CU-030 PartiesDatum" ~uses:"PartiesDatumV1"
+    ~datum_type:"PartiesDatum" ~dim:"Parties"
+    [ "REQUIRE Parties.Recipient IN Ctx.Signers"; "ACCEPT" ];
+  (* The shared EscrowDatum name carries only the CU-138 record: CU-210's
+     Helios field is unknown there (located E2218 at the field). *)
+  let helios_read =
+    wp2_source ~uses:"EscrowDatumV1" ~datum_type:"EscrowDatum"
+      ~dim:"EscrowState"
+      [ "REQUIRE EscrowState.BeneficiaryPkh IN Ctx.Signers"; "ACCEPT" ]
+  in
+  expect_located_check_error ~label:"E2218 Helios field not in EscrowDatum"
+    ~code:"ABAS-E2218" ~line:7 ~column:23 helios_read
+
+(* ------------------------------------------------------------------ *)
 (* Check-positive: the synthesized record is the declared type         *)
 
 let test_check_positive_synth_record _ =
@@ -470,6 +549,23 @@ let test_gate_keeps_unlowered_shapes _ =
   expect_located_check_error ~label:"no context line" ~code:"ABAS-E2279" ~line:5
     ~column:3 no_context
 
+(* Lane 50 (A2, W2): a scalar DIM whose initializer has the wrong scalar
+   type is a type error (ABAS-E2206, the legacy ABAS-COERCE no-coercion law),
+   not the ABAS-E2279 datum-shape gate. Matching scalars, module types, and
+   datum reads keep the gate (pinned in the gate test above). *)
+let test_scalar_dim_mismatch_is_coercion_error _ =
+  let error =
+    check_error ~label:"E2206 scalar mismatch"
+      (module_source ~dim_line:"  DIM Flag AS Bool = 5" ())
+  in
+  assert_equal ~msg:"E2206: code" ~printer:(fun s -> s) "ABAS-E2206" error.code;
+  assert_equal ~msg:"E2206: line" 7 error.span.start.line;
+  assert_equal ~msg:"E2206: column" 3 error.span.start.column;
+  assert_equal ~msg:"E2206: exact message"
+    "DIM Flag declares Boolean but the initializer has type Integer — no \
+     implicit coercion"
+    error.message
+
 (* ------------------------------------------------------------------ *)
 (* Merge law for two validators DIMming one datum spelling (fix round)  *)
 
@@ -578,10 +674,14 @@ let suite =
          "located shape refusals" >:: test_located_shape_refusals;
          "the gate keeps every unlowered shape" >::
          test_gate_keeps_unlowered_shapes;
+         "scalar DIM mismatch is a coercion error, not E2279" >::
+         test_scalar_dim_mismatch_is_coercion_error;
          "merge: same-shape same-spelling second DIM accepted" >::
          test_merge_same_shape_second_dim_accepted;
          "merge: case-colliding spelling refuses E2213" >::
          test_merge_case_folded_spelling_refuses;
+         "WP2 appended DIM constructors resolve and check" >::
+         test_wp2_authored_dims_check;
        ]
 
 let () = run_test_tt_main suite

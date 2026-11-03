@@ -66,6 +66,10 @@ CONTRACT FamilyPebbleLinearVesting
 TARGET PlutusV3
 USES VestingDatumV1
 
+' Redeemer tag mined from the CABOL translation of this CU
+' (Claim = Constr 0 (WS-AMOUNT)). Arm bodies unchanged.
+TYPE Claim AS CONSTR 0 ()
+
 VALIDATOR LinearVesting
     SPENDING CONTEXT Ctx
     DIM VestingState AS VestingDatum = Ctx.Datum

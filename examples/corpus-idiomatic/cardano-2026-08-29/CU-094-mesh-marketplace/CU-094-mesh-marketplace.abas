@@ -64,6 +64,11 @@ CONTRACT FamilyMeshMarketplace
 TARGET PlutusV3
 USES MarketplaceDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (Buy = Constr 0 [], Close = Constr 1 []). Arm bodies unchanged.
+TYPE Buy AS CONSTR 0 ()
+TYPE Close AS CONSTR 1 ()
+
 VALIDATOR Marketplace
     SPENDING CONTEXT Ctx
     ' Requiring and decoding the listing datum mirrors the source's

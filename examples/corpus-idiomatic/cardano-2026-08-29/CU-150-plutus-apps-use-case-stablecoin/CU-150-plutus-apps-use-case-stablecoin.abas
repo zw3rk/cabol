@@ -116,6 +116,10 @@
 CONTRACT FamilyStablecoin
 TARGET PlutusV3
 
+' Redeemer tag mined from the CABOL translation of this CU
+' (Input = Constr 0 [SCAction, SignedMessage]). Arm bodies unchanged.
+TYPE Input AS CONSTR 0 ()
+
 VALIDATOR Machine
     SPENDING CONTEXT Ctx
 

@@ -153,13 +153,15 @@ let compiled_artifacts ~label ~path src : Artifacts.t =
         (label ^ " must compile, got: "
         ^ String.concat "; " (List.map Diag.to_string out.diagnostics))
 
+(* G2 (class 5, DEBT-DEFECTS-4): [auto_message] compiles via
+   [~path:"auto.karda"], so bridge legacy strings carry the file prefix. *)
 let legacy_syntax =
-  "karda syntax line 1, column 13-line 1, column 13: expected an expression"
+  "auto.karda:karda syntax line 1, column 13-line 1, column 13: expected an expression"
 
 let legacy_typing_e2304 =
-  "KARD-E2304 line 1, column 4-line 1, column 9: equality requires \
-   same-typed scalar operands or a bounded Output/Input/Asset vector and \
-   matching scalar"
+  "auto.karda:KARD-E2304 line 1, column 4-line 1, column 9: scalar equality \
+   is not available on this route; equality needs a bounded \
+   Output/Input/Asset vector and a matching scalar"
 
 let legacy_table_e1008 =
   "auto.karda:1:1: KARD-E1008: the tabular dialect is not Karda: \"TABLE\" \
@@ -264,10 +266,14 @@ let test_auto_legacy_typing _ =
 
 let test_auto_legacy_narrowing_missing_version _ =
   let src = "ctx: ScriptContext\nrequire[\"x\"] 1\n" in
-  assert_equal ~printer:Fun.id legacy_narrow_missing_version (auto_message src)
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_narrow_missing_version)
+    (auto_message src)
 
 let test_auto_legacy_script_argument_missing_version _ =
   let src = "purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n" in
+  (* This shape refuses on the Structured_refuse path, whose legacy keeps the
+     historical unprefixed rendering. *)
   assert_equal ~printer:Fun.id legacy_sa_missing_version (auto_message src)
 
 let test_narrowing_split_error_legacy _ =
@@ -1544,7 +1550,8 @@ let test_narrowing_unknown_record_field_type _ =
        assert_equal ~printer:Fun.id legacy_narrow_malformed_record_e2604
          (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected public Error E2604");
-  assert_equal ~printer:Fun.id legacy_narrow_malformed_record_e2604
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_narrow_malformed_record_e2604)
     (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
@@ -1567,7 +1574,8 @@ let test_narrowing_record_missing_colon _ =
        assert_equal ~printer:Fun.id legacy_narrow_malformed_record_e2604
          (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected public Error E2604");
-  assert_equal ~printer:Fun.id legacy_narrow_malformed_record_e2604
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_narrow_malformed_record_e2604)
     (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
@@ -1625,7 +1633,9 @@ let test_narrowing_unknown_type_no_decoy _ =
        assert_equal ~printer:Fun.id legacy_e2606
          (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected public Error E2606");
-  assert_equal ~printer:Fun.id legacy_e2606 (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_e2606)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -1649,7 +1659,9 @@ let test_narrowing_missing_colon_no_decoy _ =
        assert_equal ~printer:Fun.id legacy_e2606
          (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected public Error E2606");
-  assert_equal ~printer:Fun.id legacy_e2606 (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_e2606)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -1697,7 +1709,9 @@ let test_narrowing_constr_nonnumeric_tag _ =
    | Error e ->
        assert_equal ~printer:Fun.id legacy (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected Error");
-  assert_equal ~printer:Fun.id legacy (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -1820,7 +1834,9 @@ let test_script_argument_datum_missing_colon_indented _ =
    | Ok _ -> assert_failure "expected Error"
    | exception Invalid_argument s ->
        assert_failure ("expected Result Error, got IA: " ^ s));
-  assert_equal ~printer:Fun.id legacy (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -1863,7 +1879,9 @@ let test_well_typed_unsupported_e2213_lowering _ =
     "KARD-E2213 line 1, column 1-line 1, column 5: canonical lowering through \
      Surface.compile_auto is not yet supported"
   in
-  assert_equal ~printer:Fun.id legacy (auto_message src);
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy)
+    (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
   in
@@ -2104,7 +2122,8 @@ let test_mode_conflict_lowering_origin _ =
   let path = "mode-conflict.karda" in
   let src = "  MODE RESIDUAL\nASSERT \"ben\" IN SIGNERS\n" in
   (* Public compile_auto must keep the historical column-1 point text. *)
-  assert_equal ~printer:Fun.id legacy_mode_conflict
+  assert_equal ~printer:Fun.id
+    ("mode-conflict.karda:" ^ legacy_mode_conflict)
     (try
        ignore
          (Surface.compile_auto ~path
@@ -2127,7 +2146,8 @@ let test_mode_conflict_lowering_origin _ =
 let test_mode_conflict_unindented_native_and_legacy _ =
   let path = "mode-conflict-flush.karda" in
   let src = "MODE RESIDUAL\nASSERT \"ben\" IN SIGNERS\n" in
-  assert_equal ~printer:Fun.id legacy_mode_conflict
+  assert_equal ~printer:Fun.id
+    ("mode-conflict-flush.karda:" ^ legacy_mode_conflict)
     (try
        ignore
          (Surface.compile_auto ~path
@@ -2510,7 +2530,8 @@ let test_narrowing_field_missing_type_question _ =
        assert_equal ~printer:Fun.id legacy_narrow_malformed_record_e2604
          (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected public Error E2604");
-  assert_equal ~printer:Fun.id legacy_narrow_malformed_record_e2604
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_narrow_malformed_record_e2604)
     (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)
@@ -2532,7 +2553,8 @@ let test_narrowing_field_empty_record _ =
        assert_equal ~printer:Fun.id legacy_narrow_malformed_record_e2604
          (Cabol_karda.Typed.string_of_error e)
    | Ok _ -> assert_failure "expected public Error E2604");
-  assert_equal ~printer:Fun.id legacy_narrow_malformed_record_e2604
+  assert_equal ~printer:Fun.id
+    ("auto.karda:" ^ legacy_narrow_malformed_record_e2604)
     (auto_message src);
   let out =
     assert_no_exception_escape (fun () -> Surface.compile_located ~path src)

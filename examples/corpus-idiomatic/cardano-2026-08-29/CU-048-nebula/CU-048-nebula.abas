@@ -69,6 +69,13 @@ CONTRACT FamilyNebulaTrade
 TARGET PlutusV3
 USES NebulaTradeDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (TradeAction = Sell Constr 0 | Buy Constr 1 | Cancel Constr 2).
+' Arm bodies unchanged.
+TYPE Sell AS CONSTR 0 ()
+TYPE Buy AS CONSTR 1 ()
+TYPE Cancel AS CONSTR 2 ()
+
 VALIDATOR Trade
     SPENDING CONTEXT Ctx
     ' The source reads the trade datum in every arm (the Bid variant for

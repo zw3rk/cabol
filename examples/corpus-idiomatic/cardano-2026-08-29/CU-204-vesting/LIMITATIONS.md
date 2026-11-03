@@ -6,7 +6,7 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- No capability gap: both redeemer arms are fully expressible on the locked surface; every source policy leg is translated, none dropped or tightened (posture rung a, ABA-22).
+- No capability gap on ledger-built (closed) lower bounds: both redeemer arms are fully expressible on the locked surface; every source policy leg is translated, none dropped or tightened (posture rung a, ABA-22). Open-bound corner: Helios time_range.start is the raw bound point (vendored helios.js __helios__timerange__start, sibling sections) while Ctx.ValidityStart normalizes open t -> t+1 ms (LD-A3) — Cancel is one tick stricter and Claim is one tick wider there. In short: for a finite open lower bound, which the ledger does not produce, this translation reads t+1 per LD-A3 where the source reads t; for every ledger-built (closed) lower bound the fences agree.
 - Helios .trace("VS1:".."VS4:") labels are host-side debug annotations around the same booleans, not on-chain policy; not translated.
 - USES VestingDatumV1 is the campaign datum-module stand-in carrying the source's three-field struct Datum (Creator/Beneficiary/Deadline PascalCased, PubKeyHash->PaymentKeyHash, Time->PosixTime); the module name collides with the fixture's two-field module, disclosed per CU-041 precedent.
 - Boundary readings are strict < and strict > as the source spells them (vesting.hl:21,28), deliberately diverging from the locked FC01 fixture's inclusive >= DO example, whose own source policy was inclusive (ABA-21); at exactly the deadline neither arm accepts -- the source's own boundary, preserved.

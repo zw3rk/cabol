@@ -68,6 +68,10 @@ CONTRACT FamilyVesting
 TARGET PlutusV3
 USES ConfigV1
 
+' Redeemer tag mined from the CABOL translation of this CU
+' (Action = Constr 0). Arm bodies otherwise unchanged.
+TYPE Action AS CONSTR 0 ()
+
 VALIDATOR Vesting
     SPENDING CONTEXT Ctx
     ' Decode the spent datum once; a missing or malformed datum
@@ -86,7 +90,13 @@ VALIDATOR Vesting
             ' signature nor any time check bounds a payout, and a
             ' signature alone would let the beneficiary drain the
             ' contract ahead of its vesting schedule.
-            REQUIRE VestingConfig.Beneficiary IN Ctx.Signers
+            ' W1 (lane 50 r2): the beneficiary-signature REQUIRE
+            ' below is dead policy — the arm ends in an
+            ' unconditional REJECT either way — and its field is
+            ' not in the mined ConfigV1 module, so it is kept as
+            ' documentation only. Policy unchanged: this arm
+            ' accepts nothing with or without it.
+            ' REQUIRE VestingConfig.Beneficiary IN Ctx.Signers
             REJECT "withdrawal cannot be verified"
         CASE ELSE
             ' The source's Action decode fails on any other
