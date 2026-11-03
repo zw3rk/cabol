@@ -159,6 +159,20 @@
       *    vault.ak 75).
       *
            IF VAULT-DATUM IS NOT OMITTED
+      *    Nullary redeemer shape (lane 53 r4): every Action
+      *    constructor (WITHDRAW/FINALIZE/CANCEL, vault.ak 20-24)
+      *    is nullary, so the redeemer must equal Constr tag []
+      *    whole-Data — a trailing field rejects.
+               CALL "data-constr-tag"
+                   USING REDEEMER RETURNING WS-DTAG
+               MOVE FUNCTION LIST-DATA() TO WS-FIELDS
+               MOVE FUNCTION CONSTR-DATA(WS-DTAG, WS-FIELDS)
+                   TO WS-EXPECTED
+               CALL "data-equals"
+                   USING REDEEMER WS-EXPECTED RETURNING WS-EQ
+               IF WS-EQ IS NOT EQUAL TO 1
+                   REJECT BECAUSE "VAULT REDEEMER NOT EXACT"
+               END-IF
                EVALUATE MATCHING REDEEMER
                    WHEN CONSTR 0 ()
       *    WITHDRAW (schedule; lane 53 r2 rung a): conservation,
