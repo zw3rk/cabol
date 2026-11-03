@@ -67,13 +67,16 @@
       * (rung b): the double-satisfaction NFT sums fold arbitrary
       * token names with no key-enumeration construct.
       *
-      * Net acceptance relation (CBL-28, lane 53 r3): exact on BID
-      * (verified per leg: genuine first bids and exact-refund
-      * second bids accept; unsigned, not-higher, late,
-      * seller-bidder, index, staking, wrong-script, NFT-less,
-      * datum-mismatch, underfunded and unrefunded/misrefunded
-      * cases reject); END strictly stronger; minting invocations
-      * reject at the boundary decode.
+      * Net acceptance relation (CBL-28, lane 53 r4): exact on BID
+      * on every value leg and datum field kind (verified per
+      * leg: genuine first bids and exact-refund second bids
+      * accept; unsigned, not-higher, late, seller-bidder,
+      * index, staking, wrong-script, NFT-less, datum-mismatch,
+      * itemId-kind, underfunded and unrefunded/misrefunded
+      * cases reject); strictly stronger on datum tag/arity
+      * (decoder ignores, artifact requires tag 0); END strictly
+      * stronger; minting invocations reject at the boundary
+      * decode.
       *   - One LINKAGE boundary declares exactly one ScriptInfo
       *     constructor (LD-C3: TAG 1 is the one purpose
       *     declaration), so the source's mint purpose (START and
@@ -84,18 +87,29 @@
       *     the locked surface (no validator-parameter construct);
       *     it is unused in the source's spending arm and used only
       *     by the (dropped) mint arm.
-      *   - The redeemer's payload (bidder, bid amount, indices) is
-      *     carried by three alternative constructors; no attested
-      *     LINKAGE spelling types a multi-constructor redeemer, so
-      *     REDEEMER stays opaque USAGE DATA and every
-      *     payload-driven check (bidder signature, bidder !=
-      *     seller, bid > highest, index consistency) is not
-      *     restated.
-      *   - Input, output and value introspection (indexed input
-      *     vs outRef, script-credential check, total auction NFTs
-      *     spent, continuing/refund/winner/seller output checks)
-      *     has no attested construct; those source checks are not
-      *     restated.
+      *   - The Bid redeemer binds its five fields positionally
+      *     (WHEN CONSTR 1 with five binds, lane 53 r2); field
+      *     kinds decode on the bind (bidder bytes, indices and
+      *     amount integers), exactly as the source's derived
+      *     decoder does positionally. START (four fields) and
+      *     END (three fields) reject unconditionally: the source
+      *     fails START in spending and the END value legs stay
+      *     fail-closed (rung b).
+      *   - Redeemer tag/arity (lane 53 r4): the pinned Scalus
+      *     0.18.2 derived decoder checks the enum tag and reads
+      *     case fields positionally, ignoring trailing fields —
+      *     and so does the artifact (tag-checked WHEN dispatch,
+      *     prefix binds). No verdict turns on redeemer tag or
+      *     trailing fields in any arm.
+      *   - Datum tag/arity (lane 53 r4): the derived case-class
+      *     decoder ignores the Constr tag and trailing fields,
+      *     enforcing only per-field kinds — but the artifact's
+      *     input-datum match requires tag 0 and the spending
+      *     boundary requires tag 0 with exactly five fields, so
+      *     a tag-1 or extra-field datum rejects here where the
+      *     source decoder accepts (fail-closed strengthening,
+      *     recorded in unit limitations). Field kinds agree on
+      *     both sides, including itemId bytes (entry check).
       *   - The source reads its state from the spent input's
       *     inline datum (requiring a script credential); the
       *     artifact reads the same content from the ScriptInfo
@@ -126,9 +140,8 @@
       *
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-      *    Per-arm bind target for the Maybe highest-bidder field
-      *    (FC05 pattern: WHEN CONSTR binds rebind into DATA
-      *    DIVISION names).
+      *    Bytes scratch (lane 53 r4): the itemId kind check
+      *    decodes into WS-WINNER (no other arm reads it).
        01 WS-BIND-BIDDER.
           05 WS-WINNER          PIC X(28).
       *    BID walks (PLACE-BID, lane 53 r2): the redeemer payload
@@ -235,6 +248,12 @@
       *    redeemer then drives the state machine.
       *
            IF AUCTION-DATUM IS NOT OMITTED
+      *    Datum field kind (lane 53 r4): itemId is ByteString
+      *    (Auction.scala 34-41), so it must decode as bytes —
+      *    an integer itemId rejects here.
+               CALL "data-as-bytestring"
+                   USING ITEM-ID OF AUCTION-DATUM
+                      RETURNING WS-WINNER
                EVALUATE MATCHING REDEEMER
                   WHEN CONSTR 0 ()
       *    START. The source fails unconditionally in spending:
