@@ -32,7 +32,11 @@
     fires on the DISPLAY-containing probe and bytes shrink), and the
     two reject orders prove the shared calls still run once each, in
     program order (a moved/duplicated effect would fail at a
-    different copy or change the value). *)
+    different copy or change the value). N1 term-level cells drive
+    Share_post_factor directly on the review's escaping-lambda
+    probes (Z loop of 64): a bool-branch or over-saturated
+    pair/list-branch lambda must be refused (output unchanged),
+    values pinned, fee not raised. *)
 
 open OUnit2
 
@@ -638,6 +642,251 @@ let fee_of_bytes bytes cpu mem =
   +. float_of_int mem *. 0.0577
   +. float_of_int cpu *. 0.0000721
 
+(** N1 esc cells (review r2): a case-branch lambda that escapes the
+    case — bool scrutinee (branch is a value) or an over-saturated
+    pair/list branch (result lambda escapes to an unknown consumer) —
+    must be refused by the multiplicity bound: the shared call would
+    run per loop iteration while charged once (term-level fee rise).
+    Each cell drives Share_post_factor directly on the reviewer's
+    term (Z loop of 64 summing [g i]): the output must be unchanged
+    (take refused), values before/after equal (pinned), fee not
+    raised. e0 is the control (lambda straight in argument position,
+    refused before and after). *)
+
+(** Evaluate a closed program, returning [(rc, full stdout)]. *)
+let eval_closed_full uplc_text =
+  let uplc_path = Filename.temp_file "cbl43_ev0_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc uplc_text);
+      let cmd =
+        Printf.sprintf "pluc --timeout 60 %s 2>&1"
+          (Filename.quote uplc_path)
+      in
+      let ic = Unix.open_process_in cmd in
+      let buf = Buffer.create 256 in
+      (try
+         while true do
+           Buffer.add_string buf (input_line ic);
+           Buffer.add_char buf '\n'
+         done
+       with End_of_file -> ());
+      let status = Unix.close_process_in ic in
+      let rc =
+        match status with
+        | Unix.WEXITED n -> n
+        | _ -> 127
+      in
+      (rc, Buffer.contents buf))
+
+(** pluc-syntax printer for the esc terms (the repository printer
+    renders data/list/pair constants in a form pluc rejects). *)
+let esc_print =
+  let module A = Cabol_uplc.Uplc_ast in
+  let module PP = Cabol_uplc.Uplc_pp in
+  let rec pdata = function
+    | A.I n -> "I " ^ Z.to_string n
+    | A.B b -> "B #" ^ PP.hex_of_bytes b
+    | A.Constr (t, fs) ->
+        "Constr " ^ Z.to_string t ^ " ["
+        ^ String.concat ", " (List.map pdata fs)
+        ^ "]"
+    | A.Map ps ->
+        "Map ["
+        ^ String.concat ", "
+            (List.map (fun (k, v) -> "(" ^ pdata k ^ ", " ^ pdata v ^ ")") ps)
+        ^ "]"
+    | A.DataList ds -> "List [" ^ String.concat ", " (List.map pdata ds) ^ "]"
+  in
+  let rec pbare = function
+    | A.Integer n -> Z.to_string n
+    | A.ByteString b -> "#" ^ PP.hex_of_bytes b
+    | A.String s -> "\"" ^ PP.string_literal s ^ "\""
+    | A.Unit -> "()"
+    | A.Bool b -> if b then "True" else "False"
+    | A.Data d -> pdata d
+    | A.List (_, cs) -> "[" ^ String.concat ", " (List.map pbare cs) ^ "]"
+    | A.Pair (_, _, a, b) -> "(" ^ pbare a ^ ", " ^ pbare b ^ ")"
+  in
+  let pconst = function
+    | A.Integer _ as c -> "(con integer " ^ pbare c ^ ")"
+    | A.ByteString _ as c -> "(con bytestring " ^ pbare c ^ ")"
+    | A.String _ as c -> "(con string " ^ pbare c ^ ")"
+    | A.Unit -> "(con unit ())"
+    | A.Bool _ as c -> "(con bool " ^ pbare c ^ ")"
+    | A.Data _ as c -> "(con data " ^ pbare c ^ ")"
+    | A.List (ty, _) as c ->
+        "(con "
+        ^ Format.asprintf "%a" PP.pp_builtin_type (A.TyList ty)
+        ^ " " ^ pbare c ^ ")"
+    | A.Pair (t1, t2, _, _) as c ->
+        "(con "
+        ^ Format.asprintf "%a" PP.pp_builtin_type (A.TyPair (t1, t2))
+        ^ " " ^ pbare c ^ ")"
+  in
+  let rec pterm = function
+    | A.TLocated (_, t) -> pterm t
+    | A.Var _ as v -> PP.string_of_term v
+    | A.Lambda (n, b) -> "(lam " ^ PP.string_of_term (A.Var n) ^ " " ^ pterm b ^ ")"
+    | A.Apply (f, x) -> "[" ^ pterm f ^ " " ^ pterm x ^ "]"
+    | A.Delay t -> "(delay " ^ pterm t ^ ")"
+    | A.Force t -> "(force " ^ pterm t ^ ")"
+    | A.Error -> "(error)"
+    | A.Builtin b -> PP.string_of_term (A.Builtin b)
+    | A.Case (s, bs) ->
+        "(case " ^ pterm s
+        ^ String.concat "" (List.map (fun b -> " " ^ pterm b) bs)
+        ^ ")"
+    | A.Constant c -> pconst c
+  in
+  fun t -> "(program 1.1.0 " ^ pterm t ^ ")"
+
+let esc_zcomb () =
+  let module A = Cabol_uplc.Uplc_ast in
+  let f = A.Name ("zf", 101) and x = A.Name ("zx", 102) and v = A.Name ("zv", 103) in
+  let half =
+    A.Lambda (x, A.Apply (A.Var f, A.Lambda (v, A.Apply (A.Apply (A.Var x, A.Var x), A.Var v))))
+  in
+  A.Lambda (f, A.Apply (half, half))
+
+let esc_ebody y =
+  let module A = Cabol_uplc.Uplc_ast in
+  let i k = A.Constant (A.Integer (Z.of_int k)) in
+  let app2 b x y = A.Apply (A.Apply (A.Builtin b, x), y) in
+  let big a b c =
+    app2 A.AddInteger
+      (app2 A.AddInteger
+         (app2 A.MultiplyInteger
+            (app2 A.AddInteger
+               (app2 A.MultiplyInteger (app2 A.SubtractInteger a b) (i 100))
+               (app2 A.QuotientInteger
+                  (app2 A.SubtractInteger
+                     (app2 A.MultiplyInteger a (i 7))
+                     (app2 A.MultiplyInteger b (i 3)))
+                  (app2 A.AddInteger c (i 1))))
+            (i 10))
+         (app2 A.QuotientInteger a b))
+      (app2 A.MultiplyInteger (app2 A.SubtractInteger a b)
+         (app2 A.SubtractInteger a b))
+  in
+  app2 A.AddInteger
+    (app2 A.MultiplyInteger (big y (i 2) (i 1)) (i 1000))
+    (big y (i 2) (i 1))
+
+(** Z loop of 64 summing [g i]. *)
+let esc_loop_apply z g =
+  let module A = Cabol_uplc.Uplc_ast in
+  let n s = A.Name (s, 1) in
+  let i k = A.Constant (A.Integer (Z.of_int k)) in
+  let app2 b x y = A.Apply (A.Apply (A.Builtin b, x), y) in
+  let ite c t e =
+    A.Force
+      (A.Apply
+         (A.Apply
+            (A.Apply (A.Force (A.Builtin A.IfThenElse), c), A.Delay t),
+          A.Delay e))
+  in
+  let self = n "self" and iv = n "i" in
+  let step =
+    A.Lambda (self, A.Lambda (iv,
+      ite (app2 A.LessThanInteger (A.Var iv) (i 64))
+        (app2 A.AddInteger (A.Apply (g, A.Var iv))
+           (A.Apply (A.Var self, app2 A.AddInteger (A.Var iv) (i 1))))
+        (i 0)))
+  in
+  A.Apply (A.Apply (z, step), i 0)
+
+let app2_add a b =
+  let module A = Cabol_uplc.Uplc_ast in
+  A.Apply (A.Apply (A.Builtin A.AddInteger, a), b)
+
+let esc_core name z =
+  let module A = Cabol_uplc.Uplc_ast in
+  let n s = A.Name (s, 1) in
+  let v s = A.Var (A.Name (s, 1)) in
+  let i k = A.Constant (A.Integer (Z.of_int k)) in
+  let g = n "g" in
+  let body =
+    match name with
+    | `Lam_arg -> A.Lambda (n "y", esc_ebody (v "y"))
+    | `Case_bool ->
+        A.Case
+          ( A.Constant (A.Bool true),
+            [ A.Lambda (n "y", i 0); A.Lambda (n "y", esc_ebody (v "y")) ] )
+    | `Case_pair ->
+        A.Case
+          ( A.Constant
+              (A.Pair
+                 ( A.TyInteger,
+                   A.TyInteger,
+                   A.Integer (Z.of_int 4),
+                   A.Integer (Z.of_int 9) )),
+            [
+              A.Lambda
+                ( n "p",
+                  A.Lambda
+                    ( n "q",
+                      A.Lambda
+                        ( n "y",
+                          app2_add (esc_ebody (v "y"))
+                            (app2_add (v "p") (v "q")) ) ) );
+            ] )
+    | `Case_list ->
+        A.Case
+          ( A.Constant
+              (A.List (A.TyInteger, [ A.Integer (Z.of_int 4) ])),
+            [
+              A.Lambda (n "y", i 0);
+              A.Lambda
+                ( n "h",
+                  A.Lambda
+                    ( n "t",
+                      A.Lambda
+                        ( n "y",
+                          app2_add (esc_ebody (v "y")) (v "h") ) ) );
+            ] )
+  in
+  A.Apply (A.Lambda (g, esc_loop_apply z (A.Var g)), body)
+
+(** One esc cell: the take must be refused (output unchanged), the
+    value pinned and equal before/after, the fee not raised.
+    [~eval:false] asserts refusal only: pluc cannot apply a case
+    scrutinee that is a list constant, so the list probe has no
+    value/fee evidence (it still exercises the bound rule). *)
+let check_esc ?(eval = true) name build want =
+  let _ = require_pluc () in
+  let z = esc_zcomb () in
+  let core = build z in
+  let before_u = esc_print core in
+  let after_u =
+    esc_print
+      (Cabol_uplc.Share_post_factor.share_post_factor ~is_z:(fun t -> t == z)
+         core)
+  in
+  assert_equal
+    ~msg:(name ^ ": escaping case-branch lambda must be refused (output unchanged)")
+    before_u after_u;
+  if eval then (
+    let fee_of u =
+      let rc, out = eval_closed_full u in
+      assert_equal ~msg:(name ^ ": must evaluate") 0 rc;
+      let value, cpu, mem = parse_budget out in
+      (value, fee_of_bytes (flat_bytes u) cpu mem)
+    in
+    let bv, bf = fee_of before_u in
+    let av, af = fee_of after_u in
+    assert_bool
+      (Printf.sprintf "%s: before value %S lacks prefix %S" name bv want)
+      (starts_with bv ~prefix:want);
+    assert_equal ~msg:(name ^ ": value before <> after") bv av;
+    assert_bool
+      (Printf.sprintf "%s: fee after %.2f > before %.2f" name af bf)
+      (af <= bf))
+
 (** T2 fee cell: at 64 outputs fee(HEAD) <= fee(L42R5). States whether
     the take was refused (HEAD bytes identical to L42R5) or taken. *)
 let check_permv2_fee _ =
@@ -729,6 +978,23 @@ let suite =
                    ]);
          "c43_perm_drv" >:: check_perm_drv;
          "c43_permv2_fee" >:: check_permv2_fee;
+         "c43_esc_lam_arg"
+         >:: (fun _ ->
+               check_esc "c43_esc_lam_arg" (esc_core `Lam_arg)
+                 "(program 1.1.0 (con integer 2037043008))");
+         "c43_esc_case_bool"
+         >:: (fun _ ->
+               check_esc "c43_esc_case_bool" (esc_core `Case_bool)
+                 "(program 1.1.0 (con integer 2037043008))");
+         "c43_esc_case_pair"
+         >:: (fun _ ->
+               check_esc "c43_esc_case_pair" (esc_core `Case_pair)
+                 "(program 1.1.0 (con integer 2037043840))");
+         "c43_esc_case_list"
+         >:: (fun _ ->
+               check_esc ~eval:false "c43_esc_case_list"
+                 (esc_core `Case_list)
+                 "");
        ]
 
 let () = run_test_tt_main suite
