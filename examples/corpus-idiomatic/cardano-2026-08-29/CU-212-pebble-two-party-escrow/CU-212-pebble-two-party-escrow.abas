@@ -131,10 +131,15 @@ VALIDATOR TwoPartyEscrow
             ' are all unexposed on the locked surface, so the arm
             ' cannot be enforced.
             ' Folded into this arm: source spend recover() on no
-            ' state (index.pebble:92-95) shares wire tag Constr 0
-            ' with accept (escrow.ts:12-17; tags must be distinct
-            ' within one SELECT, CU-213 precedent), so tag dispatch
-            ' cannot name them separately. The driver dispatches a
+            ' state (index.pebble:92-95) shares outer wire tag
+            ' Constr 0 with accept at the same empty payload --
+            ' escrow.ts:13 accept = Constr(0, []), escrow.ts:16
+            ' recover = Constr(0, []) reached only when the datum
+            ' does not parse as a state (r4 A1 verified against
+            ' the pinned driver; no invented or merged tags, B3
+            ' rule satisfied) -- so tag dispatch cannot name them
+            ' separately (tags must be distinct within one SELECT,
+            ' CU-213 precedent). The driver dispatches a
             ' tag-0 spend with a parsing datum to the accept path
             ' (recover fires only when the datum does not parse as
             ' a state, escrow.ts:16-17), and the DIM already rejects
