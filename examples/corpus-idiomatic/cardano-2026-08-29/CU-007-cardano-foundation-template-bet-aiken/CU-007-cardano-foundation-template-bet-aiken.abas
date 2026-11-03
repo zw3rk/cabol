@@ -34,7 +34,10 @@ USES BetDatumV1
 
 ' Redeemer tags mined from the CABOL translation of this CU (Action:
 ' JOIN = Constr 0 fieldless, ANNOUNCE_WINNER = Constr 1); the winner
-' field stays unread — see the arm note. Arm bodies unchanged.
+' field stays unread — see the arm note. Both arms fail closed
+' (r4 A1); this unit has rejection coverage only (no accept-leg
+' evidence). Net acceptance relation: strictly stronger than the
+' source.
 TYPE Join AS CONSTR 0 ()
 TYPE AnnounceWinner AS CONSTR 1 ()
 
@@ -65,25 +68,25 @@ VALIDATOR Bet
             REJECT "join cannot be verified"
         CASE AnnounceWinner
             ' Source action ANNOUNCE_WINNER, spelled in this
-            ' surface's PascalCase action-label style. The
-            ' expressible policy: the oracle (read from the spent
-            ' datum) has signed, and settlement happens strictly
-            ' after expiration (source valid_after on the tx
-            ' validity range; the pinned vodka 0.1.23 helper is
-            ' strict, hence > and not >=).
-            REQUIRE BetState.Oracle IN Ctx.Signers
-            REQUIRE Ctx.ValidityStart > BetState.Expiration
-            ' Not enforceable here: the redeemer's winner field
-            ' (no redeemer-field access beyond bare SELECT CASE)
-            ' so the winner-must-be-a-player disjunction is
-            ' dropped, the joined-bet precondition (empty-bytes
+            ' surface's PascalCase action-label style. The source
+            ' settles real value (bet.ak:126-143): the oracle has
+            ' signed, settlement is strictly after expiration
+            ' (source valid_after; the pinned vodka 0.1.23 helper
+            ' is strict, hence > and not >=), the bet was joined,
+            ' the winner is one of the players, and the single
+            ' payout output pays the winner's key address carrying
+            ' no datum. Only the oracle signature and the time
+            ' fence are expressible here; the redeemer's winner
+            ' field (no redeemer-field access beyond bare SELECT
+            ' CASE), the joined-bet precondition (empty-bytes
             ' sentinel again), and the payout-shape checks
-            ' (exactly one output, paid to the winner's key
-            ' address, carrying no datum) because no transaction
-            ' output inspection exists on this surface. This arm
-            ' therefore accepts some transactions the source
-            ' would reject.
-            ACCEPT
+            ' (exactly one output, winner key address, NoDatum)
+            ' need transaction output inspection this surface
+            ' does not have. Accepting on signature and time alone
+            ' would authorize unpaid or misrouted settlements the
+            ' source rejects, so the arm fails closed (ABA-22
+            ' rung b, r4 A1).
+            REJECT "settlement legs cannot be verified"
         CASE ELSE
             REJECT "unsupported redeemer"
     END SELECT
