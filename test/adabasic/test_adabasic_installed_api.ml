@@ -28,12 +28,14 @@ let read path = In_channel.with_open_bin path In_channel.input_all
 
 type command_result = { status : int; stdout : string; stderr : string }
 
-(* DEBT-ADABASIC-INSTALLED-API-COLOR (lane 50, A3): the OCaml compiler
-   colourises diagnostics when it decides output is colourful, and the exact
-   diagnostic pins below then fail on the embedded ANSI escapes. Colour
-   carries no diagnostic content, so the capture normalises it away here —
-   never in the compiler under test. Belt and braces: the colour mode is
-   also forced off for every child (see [installed_command]). *)
+(* DEBT-ADABASIC-INSTALLED-API-COLOR (lane 50, A3; r2 R1): the OCaml
+   compiler colourises diagnostics when it decides output is colourful, and
+   the exact diagnostic pins below then fail on the embedded ANSI escapes.
+   Colour carries no diagnostic content, so the capture normalises it away
+   here — never in the compiler under test. Belt and braces: the colour
+   mode is also forced off in each child command string (see
+   [installed_command]); it is never set with [Unix.putenv], which would
+   trip OUnit's environment-unchanged check on the test that sets it. *)
 let strip_ansi text =
   let length = String.length text in
   let buffer = Buffer.create length in
@@ -101,8 +103,10 @@ let with_source prefix contents f =
 
 let installed_command compiler arguments =
   (* Test-environment half of the COLOR fix: never let children colourise.
-     [strip_ansi] above is the backstop; this keeps the raw bytes clean. *)
-  Unix.putenv "OCAML_COLOR" "never";
+     [strip_ansi] above is the backstop; this keeps the raw bytes clean.
+     The mode rides in the child command string only — never [Unix.putenv],
+     which mutates the test process environment and trips OUnit's
+     environment-unchanged check (r2 R1: adabasic-installed-api:0). *)
   assert_tool "ocamlfind";
   assert_tool compiler;
   assert_bool
@@ -110,7 +114,7 @@ let installed_command compiler arguments =
     (Sys.file_exists installed_facade);
   let path = findlib_path () in
   let prefix =
-    Printf.sprintf "OCAMLPATH=%s ocamlfind"
+    Printf.sprintf "OCAML_COLOR=never OCAMLPATH=%s ocamlfind"
       (Filename.quote (install_root ^ ":" ^ path))
   in
   let query = run_capture (prefix ^ " query cabol.adabasic") in
