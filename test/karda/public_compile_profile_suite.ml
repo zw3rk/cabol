@@ -955,9 +955,14 @@ let test_source_mutation_changes_public_artifact _ =
          dec442b056a52689676b02e4a8b1564a ->
          d0837cd7680e3d99f94729f0ddc20734 (adapter index
          Data -> Integer grows the elaborated cast prelude;
-         verdicts unchanged per the route suites). *)
+         verdicts unchanged per the route suites).
+         Lane 48r3 B2/B3 (2026-11-03): baseline
+         d0837cd7680e3d99f94729f0ddc20734 ->
+         3b4d9466987d25097bf316b947de366e (shared TxInfo envelope
+         and payload law on the Karda array route; verdicts unchanged
+         per the route suites and the family matrix). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "d0837cd7680e3d99f94729f0ddc20734"
+        ~printer:(fun s -> s) "3b4d9466987d25097bf316b947de366e"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -991,9 +996,13 @@ let test_source_mutation_changes_public_artifact _ =
          219b7ec9e0362b0e4553909884b6c50e (same beta2 cause). *)
       (* Lane 48r2 S5 (2026-11-03): mutant
          219b7ec9e0362b0e4553909884b6c50e -> b056b0f443f80f9d8bed4296ec473656
-         (same adapter cause as the baseline above). *)
+         (same adapter cause as the baseline above).
+         Lane 48r3 B2/B3 (2026-11-03): mutant
+         b056b0f443f80f9d8bed4296ec473656 ->
+         dc57180229a2e1e9ed5085a754bc7900 (same gate cause as the
+         baseline above). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "b056b0f443f80f9d8bed4296ec473656"
+        ~printer:(fun s -> s) "dc57180229a2e1e9ed5085a754bc7900"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
@@ -1326,11 +1335,16 @@ let unwrap_double_cbor_compiled_code hex =
     to 138 bytes (post-pv11 redexes inlined; verdict unchanged).
     Lane 48r2 S5 (2026-11-03): the identity grew to 146 bytes
     (adapter index Data -> Integer; verdict unchanged per the
-    route suites and the family matrix). *)
-let fc00_aiken_flat_byte_length = 146
+    route suites and the family matrix).
+    Lane 48r3 B3 (2026-11-03): the Karda public array route now
+    proves the shared TxInfo envelope and payload law, so the
+    always-accept identity grows to 524 bytes (verdict unchanged
+    per the route suites and the family matrix: own-ok accepts,
+    malformed rejects). *)
+let fc00_aiken_flat_byte_length = 524
 
 let fc00_aiken_flat_sha256 =
-  "49da09a4b04f7bc7110bf2b1c14b0b47e75d86d14e8d172a00ff34fc907a235b"
+  "0188c7d46b2988fc0e0179a4eb31014bc95d1a2188dd90b6ab41cff570863e92"
 
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)
