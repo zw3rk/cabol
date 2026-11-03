@@ -14,7 +14,18 @@ module OL = Cabol_common.Optimization_level
 let pkh_alice = "alice"
 let pkh_bob = "bob"
 let pkh_ben = "ben"
-let pkh_carol = "carol"
+
+(* FAM-2 (user decision 2026-11-03): sources that pin a fixed signer or a
+   fixed paid-to party must declare it as a const spelling a frozen 28-byte
+   key. [key_ben] reuses the family frozen ben credential; [key_alice] is a
+   clearly synthetic frozen key. Fixture vectors that must match carry the
+   decoded keys; non-matching negatives keep short names as arbitrary bytes. *)
+let frozen_ben_hex =
+  "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+let frozen_alice_hex =
+  "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+let frozen_carol_hex =
+  "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
 
 let compile src = Cabol_pascard.Pascard.compile_source src
 
@@ -63,6 +74,10 @@ let decode_hex hex =
   match Cabol_backend.Residual_line_dsl.decode_hex hex with
   | Some bytes -> Bytes.to_string bytes
   | None -> assert_failure ("bad hex: " ^ hex)
+
+let key_ben = decode_hex frozen_ben_hex
+let key_alice = decode_hex frozen_alice_hex
+let key_carol = decode_hex frozen_carol_hex
 
 let assert_unit ~label arts data =
   let ev = Eval.evaluate_validator_with_data arts data in
@@ -228,35 +243,39 @@ let test_public_compile_legs_two_validity_no_find_map _ =
 
 (* —— 3. Two paid legs —— *)
 
+(* FAM-2: the two paid-to parties are declared consts spelling frozen keys;
+   the const block holds the hex so the vectors below carry the same bytes. *)
 let two_paid_source ~a1 ~n1 ~a2 ~n2 =
   Printf.sprintf
     {|program TwoPaid;
 params Context
+const ben: PaymentKeyHash = "%s";
+const carol: PaymentKeyHash = "%s";
 begin
   require Context.Tx.ValuePaidToAtLeast(%s, %d);
   require Context.Tx.ValuePaidToAtLeast(%s, %d);
   accept
 end.|}
-    a1 n1 a2 n2
+    frozen_ben_hex frozen_carol_hex a1 n1 a2 n2
 
 let test_two_paid_conjunction _ =
-  let src = two_paid_source ~a1:pkh_ben ~n1:40 ~a2:pkh_carol ~n2:10 in
+  let src = two_paid_source ~a1:"ben" ~n1:40 ~a2:"carol" ~n2:10 in
   let arts = arts_of ~label:"two paid" src in
   assert_fail ~label:"paid missing carol" arts
-    (spending_ctx ~outputs:[ (pkh_ben, 40) ] ());
+    (spending_ctx ~outputs:[ (key_ben, 40) ] ());
   assert_fail ~label:"paid missing ben" arts
-    (spending_ctx ~outputs:[ (pkh_carol, 10) ] ());
+    (spending_ctx ~outputs:[ (key_carol, 10) ] ());
   assert_unit ~label:"paid both" arts
-    (spending_ctx ~outputs:[ (pkh_ben, 40); (pkh_carol, 10) ] ());
+    (spending_ctx ~outputs:[ (key_ben, 40); (key_carol, 10) ] ());
   let mutant_first =
     arts_of ~label:"paid mutant first"
-      (two_paid_source ~a1:pkh_ben ~n1:99 ~a2:pkh_carol ~n2:10)
+      (two_paid_source ~a1:"ben" ~n1:99 ~a2:"carol" ~n2:10)
   in
   assert_bool "mutating first paid changes UPLC"
     (arts.Arts.uplc_text <> mutant_first.Arts.uplc_text);
   let mutant_second =
     arts_of ~label:"paid mutant second"
-      (two_paid_source ~a1:pkh_ben ~n1:40 ~a2:pkh_carol ~n2:99)
+      (two_paid_source ~a1:"ben" ~n1:40 ~a2:"carol" ~n2:99)
   in
   assert_bool "mutating second paid changes UPLC"
     (arts.Arts.uplc_text <> mutant_second.Arts.uplc_text)
@@ -415,32 +434,37 @@ let test_two_authority_conjunction _ =
 
 (* —— 7. Mixed legs (signer ∧ validity ∧ paid) —— *)
 
+(* FAM-2: the fixed signer and the fixed paid-to party are declared consts
+   spelling frozen keys; the const block holds the hex so the vectors below
+   carry the same decoded bytes. *)
 let mixed_source =
   Printf.sprintf
     {|program MixedLegs;
 params Context
+const alice: PaymentKeyHash = "%s";
+const ben: PaymentKeyHash = "%s";
 begin
-  require Context.Tx.SignedBy(%s);
+  require Context.Tx.SignedBy(alice);
   require Context.Validity.StartsAtOrAfter(1000);
-  require Context.Tx.ValuePaidToAtLeast(%s, 40);
+  require Context.Tx.ValuePaidToAtLeast(ben, 40);
   accept
 end.|}
-    pkh_alice pkh_ben
+    frozen_alice_hex frozen_ben_hex
 
 let test_mixed_legs_preserve_all _ =
   let arts = arts_of ~label:"mixed" mixed_source in
   assert_fail ~label:"mixed missing signer" arts
     (spending_ctx ~signatories:[ pkh_bob ] ~validity_lower:1000
-       ~outputs:[ (pkh_ben, 40) ] ());
+       ~outputs:[ (key_ben, 40) ] ());
   assert_fail ~label:"mixed missing validity" arts
-    (spending_ctx ~signatories:[ pkh_alice ] ~validity_lower:0
-       ~outputs:[ (pkh_ben, 40) ] ());
+    (spending_ctx ~signatories:[ key_alice ] ~validity_lower:0
+       ~outputs:[ (key_ben, 40) ] ());
   assert_fail ~label:"mixed missing paid" arts
-    (spending_ctx ~signatories:[ pkh_alice ] ~validity_lower:1000
-       ~outputs:[ (pkh_ben, 1) ] ());
+    (spending_ctx ~signatories:[ key_alice ] ~validity_lower:1000
+       ~outputs:[ (key_ben, 1) ] ());
   assert_unit ~label:"mixed all ok" arts
-    (spending_ctx ~signatories:[ pkh_alice ] ~validity_lower:1000
-       ~outputs:[ (pkh_ben, 40) ] ())
+    (spending_ctx ~signatories:[ key_alice ] ~validity_lower:1000
+       ~outputs:[ (key_ben, 40) ] ())
 
 (* —— 8. Datum shortcut (teaching Datum.* fields) —— *)
 
@@ -576,15 +600,17 @@ let accept_not_terminal_code = "PASC-P5-E012"
 
 let accept_not_terminal_message = "accept must be the final statement"
 
+(* FAM-2: the fixed signer is a declared const spelling a frozen key. *)
 let after_accept_source =
   {|program AfterAccept;
 params Context
+const alice: PaymentKeyHash = "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1";
 begin
   accept
   require Context.Tx.SignedBy(alice);
 end.|}
 
-(* Line 5: "  require Context.Tx.SignedBy(alice);"
+(* Line 6: "  require Context.Tx.SignedBy(alice);"
    len=37 → columns 3..37 inclusive, exclusive end 38. *)
 let assert_located_accept_not_terminal ~label ~via out =
   assert_equal ~msg:(label ^ ": artifacts=None (" ^ via ^ ")") None
@@ -606,9 +632,9 @@ let assert_located_accept_not_terminal ~label ~via out =
   match d.Diag.primary with
   | None -> assert_failure (label ^ ": missing primary span (" ^ via ^ ")")
   | Some loc ->
-      assert_equal ~msg:(label ^ ": start line (" ^ via ^ ")") 5
+      assert_equal ~msg:(label ^ ": start line (" ^ via ^ ")") 6
         loc.Diag.line_start;
-      assert_equal ~msg:(label ^ ": end line (" ^ via ^ ")") 5 loc.Diag.line_end;
+      assert_equal ~msg:(label ^ ": end line (" ^ via ^ ")") 6 loc.Diag.line_end;
       assert_equal ~msg:(label ^ ": start column (" ^ via ^ ")") 3
         loc.Diag.col_start;
       assert_equal ~msg:(label ^ ": end column (" ^ via ^ ")") 38
@@ -876,10 +902,12 @@ let test_teaching_program_mapping_at_declaration_not_purpose _ =
 
 (* —— Fixed Signer + Validity_datum(deadline) — FC01-shaped composition —— *)
 
+(* FAM-2: the fixed signer is a declared const spelling the frozen ben key. *)
 let fixed_signer_datum_deadline_source =
   {|program FixedSignerDatumDeadline;
 params Context
 purpose spending
+const ben: PaymentKeyHash = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
 type VestingDatum record
   beneficiary: PaymentKeyHash;
   deadline: Integer;
@@ -910,13 +938,13 @@ let test_fixed_signer_plus_validity_datum _ =
       }
   in
   let good =
-    Fx.to_script_context_data ~signatories:[ pkh_ben ] ~validity_lower:1000 fx
+    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:1000 fx
   in
   let bad_signer =
     Fx.to_script_context_data ~signatories:[ pkh_alice ] ~validity_lower:1000 fx
   in
   let bad_time =
-    Fx.to_script_context_data ~signatories:[ pkh_ben ] ~validity_lower:0 fx
+    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:0 fx
   in
   assert_unit ~label:"fixed+datum both legs ok" arts good;
   assert_fail ~label:"fixed signer leg load-bearing" arts bad_signer;
@@ -957,11 +985,11 @@ let test_fixed_signer_plus_validity_datum _ =
                 && m.Smr.original_column = col0)
               decoded.Smr.named_mappings
           in
-          (* L9 SignedBy(ben); L10 StartsAtOrAfter(Datum.deadline) — Ast col 3. *)
-          assert_bool "teaching.signer a4g at fixed SignedBy (L9C3)"
-            (has_named ~stable:"teaching.signer.L9C3" ~line0:8 ~col0:3);
-          assert_bool "datum-deadline at Validity_datum REQUIRE (L10C3)"
-            (has_named ~stable:"datum-deadline" ~line0:9 ~col0:3)
+          (* L10 SignedBy(ben); L11 StartsAtOrAfter(Datum.deadline) — Ast col 3. *)
+          assert_bool "teaching.signer a4g at fixed SignedBy (L10C3)"
+            (has_named ~stable:"teaching.signer.L10C3" ~line0:9 ~col0:3);
+          assert_bool "datum-deadline at Validity_datum REQUIRE (L11C3)"
+            (has_named ~stable:"datum-deadline" ~line0:10 ~col0:3)
 
 (* —— Fixed Signer + Validity_datum: source order must survive lowering ——
    Partitioned lowering wraps deadline outside every signer, so Signer→deadline
@@ -969,10 +997,12 @@ let test_fixed_signer_plus_validity_datum _ =
    retained located legs in source order must emit distinct UPLC for the two
    orders (runtime conjunction alone is not a sufficient check). *)
 
+(* FAM-2: the fixed signer is a declared const spelling the frozen ben key. *)
 let fixed_deadline_then_signer_source =
   {|program FixedDeadlineThenSigner;
 params Context
 purpose spending
+const ben: PaymentKeyHash = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
 type VestingDatum record
   beneficiary: PaymentKeyHash;
   deadline: Integer;
@@ -1004,13 +1034,13 @@ let test_fixed_signer_deadline_source_order_emitted _ =
       }
   in
   let good =
-    Fx.to_script_context_data ~signatories:[ pkh_ben ] ~validity_lower:1000 fx
+    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:1000 fx
   in
   let bad_signer =
     Fx.to_script_context_data ~signatories:[ pkh_alice ] ~validity_lower:1000 fx
   in
   let bad_time =
-    Fx.to_script_context_data ~signatories:[ pkh_ben ] ~validity_lower:0 fx
+    Fx.to_script_context_data ~signatories:[ key_ben ] ~validity_lower:0 fx
   in
   let encode_site text =
     let buffer = Buffer.create (String.length text * 3) in
@@ -1110,10 +1140,12 @@ let test_fixed_signer_deadline_source_order_emitted _ =
    datum_refusal_span currently assumes a Signer_datum beneficiary prefix, so
    fixed Signer + unknown/duplicate Validity_datum can point at the valid signer. *)
 
+(* FAM-2: the fixed signer is a declared const spelling the frozen ben key. *)
 let fixed_signer_unknown_validity_source =
   {|program FixedSignerUnknownValidity;
 params Context
 purpose spending
+const ben: PaymentKeyHash = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
 type VestingDatum record
   unlock_time: Integer;
 end;
@@ -1123,15 +1155,17 @@ begin
   accept
 end.|}
 
-(* L9 unlock_time require: len=62 → columns 3..62 inclusive, exclusive end 63. *)
+(* L10 unlock_time require: len=62 → columns 3..62 inclusive, exclusive end 63. *)
 let test_fixed_signer_unknown_validity_e022_at_datum _ =
   assert_exact_unsupported ~label:"fixed Signer + unknown Datum.unlock_time"
-    ~line:9 ~col_start:3 ~col_end:63 fixed_signer_unknown_validity_source
+    ~line:10 ~col_start:3 ~col_end:63 fixed_signer_unknown_validity_source
 
+(* FAM-2: the fixed signer is a declared const spelling the frozen ben key. *)
 let fixed_signer_duplicate_validity_source =
   {|program FixedSignerDupValidity;
 params Context
 purpose spending
+const ben: PaymentKeyHash = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
 type VestingDatum record
   beneficiary: PaymentKeyHash;
   deadline: Integer;
@@ -1143,18 +1177,20 @@ begin
   accept
 end.|}
 
-(* L11 second deadline require (extra after the accepted pair shape). *)
+(* L12 second deadline require (extra after the accepted pair shape). *)
 let test_fixed_signer_duplicate_validity_e022_at_extra _ =
   assert_exact_unsupported
     ~label:"fixed Signer + duplicate Datum.deadline"
-    ~line:11 ~col_start:3 ~col_end:60 fixed_signer_duplicate_validity_source
+    ~line:12 ~col_start:3 ~col_end:60 fixed_signer_duplicate_validity_source
 
 (* —— General E022 ownership: first combination-breaking leg, not the valid Signer —— *)
 
+(* FAM-2: the fixed signer/party are declared consts spelling the frozen ben key. *)
 let fixed_signer_deadline_then_paid_source =
   {|program FixedSignerDeadlinePaid;
 params Context
 purpose spending
+const ben: PaymentKeyHash = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
 type VestingDatum record
   beneficiary: PaymentKeyHash;
   deadline: Integer;
@@ -1166,16 +1202,18 @@ begin
   accept
 end.|}
 
-(* L11 Paid REQUIRE: len=49 → columns 3..49 inclusive, exclusive end 50. *)
+(* L12 Paid REQUIRE: len=49 → columns 3..49 inclusive, exclusive end 50. *)
 let test_fixed_signer_deadline_paid_e022_at_paid _ =
   assert_exact_unsupported
     ~label:"fixed Signer+deadline then Paid"
-    ~line:11 ~col_start:3 ~col_end:50 fixed_signer_deadline_then_paid_source
+    ~line:12 ~col_start:3 ~col_end:50 fixed_signer_deadline_then_paid_source
 
+(* FAM-2: the fixed signer is a declared const spelling the frozen ben key. *)
 let fixed_signer_then_signer_datum_deadline_source =
   {|program FixedSignerPlusSignerDatum;
 params Context
 purpose spending
+const ben: PaymentKeyHash = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
 type VestingDatum record
   beneficiary: PaymentKeyHash;
   deadline: Integer;
@@ -1187,11 +1225,11 @@ begin
   accept
 end.|}
 
-(* L10 conflicting Signer_datum REQUIRE: len=49 → columns 3..49 inclusive, exclusive end 50. *)
+(* L11 conflicting Signer_datum REQUIRE: len=49 → columns 3..49 inclusive, exclusive end 50. *)
 let test_fixed_signer_then_signer_datum_e022_at_signer_datum _ =
   assert_exact_unsupported
     ~label:"fixed Signer then Signer_datum+deadline"
-    ~line:10 ~col_start:3 ~col_end:50 fixed_signer_then_signer_datum_deadline_source
+    ~line:11 ~col_start:3 ~col_end:50 fixed_signer_then_signer_datum_deadline_source
 
 (* Unlowerable Redeemer.Sha256 digest must keep a located E022 on the REQUIRE.
    Odd-length hex fails hex_bytes inside wrap_leg; that must not become a

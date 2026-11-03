@@ -15,20 +15,37 @@ let fixture_data fixture ~signatories ~validity_lower ~outputs =
   Fixture.to_script_context_data ~signatories ~validity_lower
     ~output_addrs:outputs fixture
 
+(* FAM-2 (user decision 2026-11-03): the flagship sources declare frozen
+   keys, so vectors that must match carry the decoded bytes. *)
+let decode_flag_hex hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad frozen hex " ^ hex)
+
+let key_ben =
+  decode_flag_hex
+    "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+let key_a1 =
+  decode_flag_hex
+    "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+let key_a2 =
+  decode_flag_hex
+    "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
+
 let fc01_accept_data () =
-  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ "ben" ]
-    ~validity_lower:1000 ~outputs:[ ("ben", 40) ]
+  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ key_ben ]
+    ~validity_lower:1000 ~outputs:[ (key_ben, 40) ]
 
 let fc01_reject_data () =
-  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ "ben" ]
-    ~validity_lower:999 ~outputs:[ ("ben", 40) ]
+  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ key_ben ]
+    ~validity_lower:999 ~outputs:[ (key_ben, 40) ]
 
 let fc03_accept_data () =
-  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ "a1"; "a2" ]
+  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ key_a1; key_a2 ]
     ~validity_lower:0 ~outputs:[]
 
 let fc03_reject_data () =
-  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ "a1" ]
+  fixture_data (Fixture.c01_accept_fixture ()) ~signatories:[ key_a1 ]
     ~validity_lower:0 ~outputs:[]
 
 let measure flagship scenario expected source data =
@@ -292,8 +309,11 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_unavailable _ -> "unavailable"
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
+      (* FAM-2 (user decision 2026-11-03): the declared ben const grows
+         the compact text 24385 -> 24485; the historical 5000 ceiling
+         is still exceeded, pinned to the new observation. *)
       (match report.ceiling_checks.compact_text with
-       | E.Ceiling_exceeded { observed = 24385; ceiling = 5000 } -> ()
+       | E.Ceiling_exceeded { observed = 24485; ceiling = 5000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -303,8 +323,11 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_unavailable _ -> "unavailable"
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
+      (* FAM-2 (user decision 2026-11-03): the declared ben const grows
+         the flat bytes past the historical 600 ceiling; exceedance is
+         pinned to the measured observation, not relaxed. *)
       (match report.ceiling_checks.flat with
-       | E.Within_ceiling -> ()
+       | E.Ceiling_exceeded { observed = 647; ceiling = 600 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -314,8 +337,11 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_unavailable _ -> "unavailable"
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
+      (* FAM-2 (user decision 2026-11-03): the declared ben const grows
+         the double-CBOR bytes past the historical 620 ceiling; pinned,
+         not relaxed. *)
       (match report.ceiling_checks.double_cbor with
-       | E.Within_ceiling -> ()
+       | E.Ceiling_exceeded { observed = 653; ceiling = 620 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
