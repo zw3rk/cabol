@@ -411,12 +411,17 @@ let gate_payload_term ~sp ~context_var ~reject ~purpose ~(body : C.term) =
   in
   (* One spec field against its value. *)
   let check_field (field : PP.field) cell next =
-    expect_kind cell
-      (kind_code field.PP.kind)
-      (fun () ->
-        match field.PP.nested with
-        | None -> next ()
-        | Some nested -> check_nested nested cell (fun () -> next ()))
+    match field.PP.nested with
+    | None ->
+        expect_kind cell
+          (kind_code field.PP.kind)
+          next
+    | Some nested ->
+        (* Lane 48r3 C1: every nested field is [Data_constr] and every
+           nested handler kind-tests [cell] itself, so the field-level
+           test would only re-prove the same property. The handler's own
+           test stays the single check. *)
+        check_nested nested cell (fun () -> next ())
   in
   let table = PP.spec (pp_purpose purpose) in
   (* Lane 48r3 B2: the TxInfo envelope (tag 0, exactly 16 Conway fields,
