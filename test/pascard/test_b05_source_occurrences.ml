@@ -34,9 +34,16 @@ let test_canonical_optimized_origins _ =
     (* lane 33 beta2 (2026-10-26): O3 inlines the single-use redex, moving the
        strict argument to its use site, so traversal meets 6:11 before 7:13;
        positions unchanged — the existence assertion below still checks every
-       exact position. *)
+       exact position.
+       Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload in
+       the shared canonical purpose gate): the gate binds ctx once more at
+       each require site, so at O0/O1/O2 every occurrence appears twice, in
+       the same order; O3 still meets 6:11 before 7:13, once each. No
+       position is lost or moved — only the multiplicity grows. *)
     let expected =
-      match level with L.O0 | L.O1 | L.O2 -> [7,13;6,11] | L.O3 -> [6,11;7,13]
+      match level with
+      | L.O0 | L.O1 | L.O2 -> [7,13;6,11;7,13;6,11]
+      | L.O3 -> [6,11;7,13]
     in
     assert_equal ~msg:"each occurrence retains its own position after UPLC reordering"
       expected positions;
@@ -76,9 +83,13 @@ let test_derived_map_and_bytes _ =
     (* lane 33 beta2 (2026-10-26): O3 inlines the single-use redex, moving the
        strict argument to its use site, so the derived map follows the new
        exact order; positions unchanged — the exact-position assertion in the
-       origins test above still checks every position. *)
+       origins test above still checks every position.
+       Lane 48r3: same gate-added ctx use per require site as above — the
+       derived map doubles at O0/O1/O2 in the same order; O3 unchanged. *)
     let expected =
-      match level with L.O0 | L.O1 | L.O2 -> [7,13;6,11] | L.O3 -> [6,11;7,13]
+      match level with
+      | L.O0 | L.O1 | L.O2 -> [7,13;6,11;7,13;6,11]
+      | L.O3 -> [6,11;7,13]
     in
     assert_equal ~msg:"derived mapping follows the term's reordered use sites"
       ~printer:(fun ps -> String.concat "," (List.map (fun (line,col) -> Printf.sprintf "%d:%d" line col) ps))
@@ -91,11 +102,17 @@ let test_derived_map_and_bytes _ =
        the use-evidence override covers all four ctx nodes instead of leaving
        the (3,1) declaration origin; the off shape keeps the origin (verified
        with CABOL_DEBUG_UPLC_DISABLE=beta2; no position is lost — the
-       non-override map still carries both (3,1) entries at O3). *)
+       non-override map still carries both (3,1) entries at O3).
+       Lane 48r3: the gate-added ctx uses are likewise covered by the
+       override, so every ctx node maps to the explicit evidence (10 nodes
+       at O0/O1/O3, 11 at O2 where the O2 pipeline keeps one extra node);
+       the non-override map still carries the real use-site positions. *)
     let explicit_expected =
       match level with
-      | L.O0 | L.O1 | L.O2 -> [3,1;99,2;99,2;99,2]
-      | L.O3 -> [99,2;99,2;99,2;99,2]
+      | L.O0 -> List.init 10 (fun _ -> (99,2))
+      | L.O1 -> List.init 10 (fun _ -> (99,2))
+      | L.O2 -> List.init 11 (fun _ -> (99,2))
+      | L.O3 -> List.init 10 (fun _ -> (99,2))
     in
     assert_equal ~msg:"explicit use evidence overrides uses while leaving the structural parameter origin"
       ~printer:(fun ps -> String.concat "," (List.map (fun (line,col) -> Printf.sprintf "%d:%d" line col) ps))

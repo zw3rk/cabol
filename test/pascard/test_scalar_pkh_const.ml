@@ -368,7 +368,9 @@ let test_unused_scalar_const_route_invariant _ =
      Lane 48r2 (null-proven tag gate pool 24->32 + S3 canonical payload
      gate, whose binders O3 renames into the z scheme): purpose-site
      z-mappings 75 -> 209 at O3, bare and unused alike (the unused-const
-     invariant is the equality). Positions still verified. *)
+     invariant is the equality). Positions still verified.
+     Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload):
+     purpose-site z-mappings 209 -> 319 at O3, bare and unused alike. *)
   List.iter
     (fun level ->
       let lvl_bare = assert_compile_ok_at level "bare accept" bare_accept in
@@ -396,10 +398,10 @@ let test_unused_scalar_const_route_invariant _ =
           assert_equal ~msg:"unused route explicit O3 reproduces default"
             unused.Arts.uplc_text lvl_unused.Arts.uplc_text;
           assert_equal ~msg:"bare purpose site still maps at O3"
-            ~printer:string_of_int 209
+            ~printer:string_of_int 319
             (count_gate_at ~label:"bare" ~map:lvl_bare_map ~line0:3);
           assert_equal ~msg:"unused purpose site still maps at O3"
-            ~printer:string_of_int 209
+            ~printer:string_of_int 319
             (count_gate_at ~label:"unused" ~map:lvl_unused_map ~line0:4))
     [ OL.O0; OL.O1; OL.O2; OL.O3 ];
   assert_bool "bare accept still succeeds"
