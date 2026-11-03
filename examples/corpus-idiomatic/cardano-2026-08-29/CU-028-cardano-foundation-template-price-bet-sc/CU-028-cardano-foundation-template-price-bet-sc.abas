@@ -71,8 +71,9 @@
 '   transition.
 ' - Win's oracle authentication (:110-145) is entirely
 '   inexpressible: no reference-input access (:110
-'   tx.referenceInputs.at(index); the Win index payload is itself
-'   unreadable beyond constructor selection, ABA-20), no address
+'   tx.referenceInputs.at(index); the Win index payload bind is
+'   sanctioned since (ABA-12 amendment) but unrendered while the
+'   reference-input co-legs stay inexpressible), no address
 '   credential projection or bytestring equality against
 '   oracleScriptHash (:111-115), no value/token inspection for
 '   the one-shot beacon quantityOf(oracleScriptHash, "ORACLE")
@@ -91,7 +92,8 @@
 ' acceptance relation: Join strictly stronger (accepts nothing
 ' where the source accepts well-formed joins); Win weaker (a
 ' player-signed pre-deadline spend is accepted with no oracle
-' evidence); Timeout exact; the surface also rejects the
+' evidence); Timeout exact on closed lower bounds (one tick
+' wider on open bounds, recorded below); the surface also rejects the
 ' non-finite-bound class the source's negation would accept
 ' (LD-A3 rejects evaluating an infinite validity start; the
 ' negated isEntirelyAfter yields true there — fail-closed tick,
@@ -163,7 +165,13 @@ VALIDATOR PriceBet
             ACCEPT
         CASE Timeout
             ' Owner reclaim after the deadline (:149, :152) —
-            ' both legs fully expressible; this arm is exact.
+            ' the signature leg exact; the fence (:152,
+            ' isEntirelyAfter, raw-point strict) is exact on closed
+            ' lower bounds and one tick wider on open bounds. In
+            ' short: for a finite open lower bound, which the ledger
+            ' does not produce, this translation reads t+1 per LD-A3
+            ' where the source reads t; for every ledger-built
+            ' (closed) lower bound the fences agree.
             REQUIRE BetState.Owner IN Ctx.Signers
             REQUIRE Ctx.ValidityStart > BetState.Deadline
             ACCEPT
