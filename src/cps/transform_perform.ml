@@ -266,21 +266,39 @@ let rec contains_self_app name t =
 
 (** If [e] is a loop fixpoint application [(fix (lambda self. ...))],
     return the self binder name. Loops are the only producers of
-    [fix] applications. *)
+    [fix] applications. Head and binder positions are matched through
+    [TLocated] (lane 42 r10, F1): source locations are transparent,
+    and front ends that build CPS with a located constructor on every
+    node (CardaLog FC03 via [Cps_builder], which wraps the applied
+    variable too) still build this exact shape. *)
 let loop_self_of e =
   match strip_located_term e with
-  | TApp (TValue (VBuiltin "fix"), [ selflam ]) -> (
-      match strip_located_term selflam with
-      | TApp (TValue (VBuiltin "lambda"), [ TVar self; _ ]) -> Some self
+  | TApp (f, [ selflam ]) -> (
+      match strip_located_term f with
+      | TValue (VBuiltin "fix") -> (
+          match strip_located_term selflam with
+          | TApp (g, [ self; _ ]) -> (
+              match strip_located_term g with
+              | TValue (VBuiltin "lambda") -> (
+                  match strip_located_term self with
+                  | TVar s -> Some s
+                  | _ -> None)
+              | _ -> None)
+          | _ -> None)
       | _ -> None)
   | _ -> None
 
 (** True iff [tail] invokes the loop bound by [TLet (lv, fix, tail)]:
     a direct application, possibly under the VARYING-IN-MAP
-    variant's [PUnMapData] bind. *)
+    variant's [PUnMapData] bind. The applied head is matched through
+    [TLocated] (lane 42 r10, F1): [Cps_builder.app] wraps the head
+    variable, so without this the guard misreads a genuine loop tail
+    call as a non-loop binding and refuses a tree that satisfies the
+    invariant. *)
 let rec tail_applies_var lv t =
   match strip_located_term t with
-  | TApp (TVar v, _) -> v = lv
+  | TApp (f, _) -> (
+      match strip_located_term f with TVar v -> v = lv | _ -> false)
   | TLetCont (_, _, cont_body, _) -> tail_applies_var lv cont_body
   | _ -> false
 

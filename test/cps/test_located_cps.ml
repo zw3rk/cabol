@@ -1028,6 +1028,83 @@ let test_k4_guard_refuses_halt_erasing_tlet _ =
         ("H1 refusal must name the paragraph, got: " ^ msg)
         (k4_contains msg "cannot lower PERFORM of PA"))
 
+(* Lane 42 r10, F1: the loop-binding skip sees through [TLocated] at
+   head and binder positions. Front ends that build CPS with a located
+   constructor on every node (CardaLog FC03 via [Cps_builder], which
+   wraps the applied tail variable) build a genuine loop binding the
+   guard must not refuse. The negative controls pin that the
+   transparency changes nothing for genuine halt-erasures: a wrapped
+   head applying a different variable, and a wrapped non-fix halting
+   binding, are still refused. *)
+let test_k4_guard_sees_through_located_loop_tail _ =
+  let stmt_loc = loc "k4-located.cabol" 7 in
+  let run_guard term =
+    try
+      Transform_utils.with_stmt_loc stmt_loc (fun () ->
+          Transform_perform.assert_no_halt_erase ~para:"PA" term);
+      None
+    with Transform_error.Error (Transform_error.Located (_, msg)) ->
+      Some msg
+  in
+  let kernel =
+    TIf (TVar "c", THalt (TValue (VInt 5)), THalt (TValue (VInt 6)))
+  in
+  let fix_spine =
+    TApp
+      ( TValue (VBuiltin "fix"),
+        [ TApp (TValue (VBuiltin "lambda"), [ TVar "self"; kernel ]) ] )
+  in
+  (* (a) The FC03 shape: tail call head wrapped in [TLocated]. *)
+  let wrapped_tail = TLocated (outer_loc, TApp (TVar "lv", [])) in
+  (match run_guard (TLet ("lv", fix_spine, wrapped_tail)) with
+  | None -> ()
+  | Some msg ->
+      assert_failure
+        ("K4 guard refused a located-wrapped loop tail call: " ^ msg));
+  (* (b) Fully wrapped fix spine: fix/lambda/binder all located. *)
+  let wrapped_spine =
+    TLocated
+      ( outer_loc,
+        TApp
+          ( TLocated (inner_loc, TValue (VBuiltin "fix")),
+            [
+              TLocated
+                ( use_loc,
+                  TApp
+                    ( TLocated (origin_loc, TValue (VBuiltin "lambda")),
+                      [ TLocated (inner_loc, TVar "self"); kernel ] ) );
+            ] ) )
+  in
+  (match run_guard (TLet ("lv", wrapped_spine, wrapped_tail)) with
+  | None -> ()
+  | Some msg ->
+      assert_failure
+        ("K4 guard refused a fully wrapped loop binding: " ^ msg));
+  (* (c) Wrapped head applying a DIFFERENT variable is not the bound
+     loop: still refused. *)
+  let wrong_tail = TLocated (outer_loc, TApp (TVar "other", [])) in
+  (match run_guard (TLet ("lv", fix_spine, wrong_tail)) with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse a loop spine applied by another variable"
+  | Some msg ->
+      assert_bool
+        ("H1 refusal must name the paragraph, got: " ^ msg)
+        (k4_contains msg "cannot lower PERFORM of PA"));
+  (* (d) Wrapped non-fix halting binding is still refused. *)
+  let wrapped_halt_tail = TLocated (outer_loc, TApp (TVar "x", [])) in
+  (match
+     run_guard
+       (TLet ("x", THalt (TValue (VInt 5)), wrapped_halt_tail))
+   with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse a wrapped halt-erasing TLet"
+  | Some msg ->
+      assert_bool
+        ("H1 refusal must name the paragraph, got: " ^ msg)
+        (k4_contains msg "cannot lower PERFORM of PA"))
+
 let suite =
   "located CPS"
   >::: [
@@ -1111,6 +1188,8 @@ let suite =
          >:: test_array_lowering_keeps_historical_names_without_collision;
          "K4 guard refuses halt-erasing TLet with located H1"
          >:: test_k4_guard_refuses_halt_erasing_tlet;
+         "K4 guard sees through located loop tail"
+         >:: test_k4_guard_sees_through_located_loop_tail;
        ]
 
 let () = run_test_tt_main suite
