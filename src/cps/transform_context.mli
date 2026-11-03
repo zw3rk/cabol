@@ -235,6 +235,9 @@ type context = {
       (** Lane 34 round 8: every storage key targeted by at least one
           procedure write, from the same write walk the lane-37
           fixpoint consumes. See the [.ml] comment. *)
+  program_bound_names : string list;
+      (** Lane 44 r5 (F2/N1): every name bound by a procedure write
+          anywhere in the program. See the [.ml] comment. *)
 }
 val empty_context : context
 val lookup_var :

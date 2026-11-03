@@ -11122,22 +11122,36 @@ let find_datum_description linkage_records name =
     (fun (_record_name, _loc, entries) -> scan entries)
     linkage_records
 
+(** True iff [id] is a V3 ScriptInfo identity name
+    ([scriptinfo_name_purposes]): the preamble binds the raw name, so
+    a comparison read of it is bound exactly as main compiled it; a
+    wrong-purpose read is refused by [require_scriptinfo_name_purpose]
+    on the normal path, which this refusal must not preempt. *)
+let is_scriptinfo_name id =
+  List.exists
+    (fun (n, _, _) -> same_ident n id)
+    scriptinfo_name_purposes
+
 (** Lane 44 r5 (F2/N1; F1 c07b): a bare identifier in a comparison
     that denotes nothing — no DATA DIVISION item and no flow-local
     binding — is a user error, not a free CPS binder. Refuse it
     located, with the historical [UndefinedCondition] wording (main's
     diagnostic for an undeclared condition name), instead of lowering
     the read to an unbound [TVar] (a [BE-CPS-WF] free-variable crash).
-    Flow-local binders keep their binding: an enclosing loop's
-    counter (and its binder-stack siblings) and a MATCHING arm bind
-    resolve [R_unknown] by design — the fix kernel / arm [TLet] binds
-    the raw name — exactly as main compiled them. Declared items
-    (the lane-44 B4 value-arm repair) pass through untouched. Only
-    bare top-level identifier sides are checked; undeclared names
-    nested inside larger arithmetic keep today's behavior. *)
+    Bound-but-undeclared names keep their binding: an enclosing
+    loop's counter (and its binder-stack siblings), a MATCHING arm
+    bind, a program-wide procedure write (implicit MOVE/… locals),
+    and a V3 ScriptInfo identity name (preamble-bound; the purpose
+    gate still judges misuse) resolve [R_unknown] by design — the
+    fix kernel / arm [TLet] / write / preamble binds the raw name —
+    exactly as main compiled them. Declared items (the lane-44 B4
+    value-arm repair) pass through untouched. Only bare top-level
+    identifier sides are checked; undeclared names nested inside
+    larger arithmetic keep today's behavior. *)
 let refuse_undeclared_compare_operand ctx loc side =
   match side.node with
-  | AEOperand (OpIdentifier id) -> (
+  | AEOperand (OpIdentifier id)
+    when not (is_scriptinfo_name id) -> (
       match resolve_operand_decl ctx (OpIdentifier id) with
       | D_bare R_unknown
         when not
@@ -11147,7 +11161,11 @@ let refuse_undeclared_compare_operand ctx loc side =
              && not
                   (List.exists
                      (fun b -> same_ident b id)
-                     ctx.pattern_binders) ->
+                     ctx.pattern_binders)
+             && not
+                  (List.exists
+                     (fun b -> same_ident b id)
+                     ctx.program_bound_names) ->
           Error.raise_located (Some loc)
             (Error.to_string (Error.UndefinedCondition ("<unknown>", id)))
       | _ -> ())

@@ -509,6 +509,17 @@ type context = {
       ([lane34_data_kinds], same walk's fifth return) answers; an
       unlisted item holds its native empty-bytestring initial value
       (round 9, N2: Bytes, no longer the Data term). *)
+  program_bound_names : string list;
+  (** Lane 44 r5 (F2/N1): every name bound by a procedure write
+      anywhere in the program (MOVE/COMPUTE/ADD/SUBTRACT/SET/STRING/
+      UNSTRING/INSPECT destinations, CALL RETURNING, loop counters),
+      flow-insensitive over every paragraph and entry-point body.
+      An undeclared name on this list is an implicit flow-local
+      (the write's [TLet] binds the raw name), so a comparison read
+      of it is bound exactly as main compiled it; a name off this
+      list (and off every flow binder) is genuinely unbound.
+      Computed once per program in [Transform.transform_program_
+      unlocked]; default []. *)
 }
 
 (** Empty context for initialization *)
@@ -566,6 +577,7 @@ let empty_context =
     cbl62_multiply_bound = [];
     lane38_builtin_dropped = [];
     lane37_written_keys = [];
+    program_bound_names = [];
   }
 
 (** {2 LINKAGE ScriptContext pieces}

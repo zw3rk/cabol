@@ -9845,6 +9845,29 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
            e.node.entry_sentences)
          prog.procedure.node.entry_points)
   in
+  (* Lane 44 r5 (F2/N1): the same whole-program walk as the lane-37
+     fixpoint above, collecting every write-bound name
+     ([Transform_perform.collect_body_mutations] destinations and
+     counters, flow-insensitive over every paragraph and entry-point
+     body). An undeclared name on this list is an implicit
+     flow-local — the write's [TLet] binds the raw name — so the
+     undeclared-comparison refusal exempts it exactly as main
+     compiled it. *)
+  let program_bound_names =
+    let all =
+      List.concat_map
+        (fun (p : Cabol_common.Ast.paragraph Cabol_common.Ast.node) ->
+          List.concat p.node.sentences)
+        prog.procedure.node.paragraphs
+      @ List.concat_map List.concat
+          (List.map
+             (fun (e : Cabol_common.Ast.entry_point Cabol_common.Ast.node) ->
+               e.node.entry_sentences)
+             prog.procedure.node.entry_points)
+    in
+    Transform_perform.collect_body_mutations
+      ~condition_values:ctx.Transform_context.condition_values all
+  in
   let ctx =
     {
       ctx with
@@ -9854,6 +9877,7 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       lane34_void_spellings;
       lane34_rebind_counts;
       lane34_data_kinds;
+      program_bound_names;
     }
   in
   (* Lane 37 round 8 (controller decision 2a): pre-pass observation
