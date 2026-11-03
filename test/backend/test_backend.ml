@@ -1856,6 +1856,10 @@ let test_w11_cost_envelope _ =
     | None -> assert_failure (name ^ ": expected compile artifacts")
     | Some arts ->
         let measured = String.length arts.uplc_text in
+        assert_bool
+          (Printf.sprintf "%s: rendered UPLC text length=%d cap=%d" name
+             measured cap)
+          (measured <= cap);
         assert_equal ~msg:(name ^ ": residual mode")
           (Some Backend_artifacts.Residual)
           arts.residual_mode
