@@ -11132,7 +11132,7 @@ let is_scriptinfo_name id =
     (fun (n, _, _) -> same_ident n id)
     scriptinfo_name_purposes
 
-(** Lane 44 r5 (F2/N1; F1 c07b): a bare identifier in a comparison
+(** Lane 44 r5 (F2/N1; F1 c07b), r6 (review R3 B1/B2/B3): a bare identifier in a comparison
     that denotes nothing — no DATA DIVISION item and no flow-local
     binding — is a user error, not a free CPS binder. Refuse it
     located, with the historical [UndefinedCondition] wording (main's
@@ -11140,14 +11140,18 @@ let is_scriptinfo_name id =
     the read to an unbound [TVar] (a [BE-CPS-WF] free-variable crash).
     Bound-but-undeclared names keep their binding: an enclosing
     loop's counter (and its binder-stack siblings), a MATCHING arm
-    bind, a program-wide procedure write (implicit MOVE/… locals),
-    and a V3 ScriptInfo identity name (preamble-bound; the purpose
-    gate still judges misuse) resolve [R_unknown] by design — the
-    fix kernel / arm [TLet] / write / preamble binds the raw name —
-    exactly as main compiled them. Declared items (the lane-44 B4
-    value-arm repair) pass through untouched. Only bare top-level
-    identifier sides are checked; undeclared names nested inside
-    larger arithmetic keep today's behavior. *)
+    bind, a program-wide procedure write (implicit MOVE/… locals,
+    including writes inside NOT ON SIZE ERROR handler bodies — the
+    ON handler is dropped at lowering and never binds), a
+    whole-program MATCHING arm bind, a SEARCH/SEARCH ALL index
+    (explicit VARYING or generated TABLE_IDX), and a V3
+    ScriptInfo identity name (preamble-bound; the purpose gate still
+    judges misuse) resolve [R_unknown] by design — the fix kernel /
+    arm [TLet] / write / preamble binds the raw name — exactly as
+    main compiled them. Declared items (the lane-44 B4 value-arm
+    repair) pass through untouched. Only bare top-level identifier
+    sides are checked; undeclared names nested inside larger
+    arithmetic keep today's behavior. *)
 let refuse_undeclared_compare_operand ctx loc side =
   match side.node with
   | AEOperand (OpIdentifier id)

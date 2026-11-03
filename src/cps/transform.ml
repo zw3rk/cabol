@@ -9845,8 +9845,9 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
            e.node.entry_sentences)
          prog.procedure.node.entry_points)
   in
-  (* Lane 44 r5 (F2/N1): the same whole-program walk as the lane-37
-     fixpoint above, collecting every write-bound name
+  (* Lane 44 r5 (F2/N1) + r6 (review R3 B1/B2/B3): the same
+     whole-program walk as the lane-37 fixpoint above, collecting
+     every name the lowering binds as a flow-local
      ([Transform_perform.collect_body_mutations] destinations and
      counters, flow-insensitive over every paragraph and entry-point
      body). An undeclared name on this list is an implicit
@@ -9855,7 +9856,17 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      compiled it. MAP iteration binders count as bound too
      ([include_map_binders]): a MAP binder read in a comparison
      compiles on main/HEAD3 even inside a performed paragraph
-     (Z2b), so refusing it would be a new refusal. *)
+     (Z2b), so refusing it would be a new refusal. Lane 44 r6 adds
+     the three exemption-only widenings (NOT ON SIZE ERROR handler
+     bodies, MATCHING arm binds, SEARCH/SEARCH ALL indices): each
+     is bound by the lowering ([TLet] or fix parameter) but never
+     threaded as a loop accumulator, so every lowering call site
+     keeps the defaults and loop-accumulator semantics are
+     unchanged — only this refusal exemption widens.
+     (STRING/UNSTRING auxiliaries stay uncollected by design: the
+     lowering reads the pointer/tally before rebinding it, so an
+     aux written solely by STRING/UNSTRING is a free variable on
+     MAIN too.) *)
   let program_bound_names =
     let all =
       List.concat_map
@@ -9870,7 +9881,8 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
     in
     Transform_perform.collect_body_mutations
       ~condition_values:ctx.Transform_context.condition_values
-      ~include_map_binders:true all
+      ~include_map_binders:true ~include_handler_bodies:true
+      ~include_arm_binders:true ~include_search_indices:true all
   in
   let ctx =
     {

@@ -1615,7 +1615,36 @@ let parent_of_condition condition_values id =
     nested) are collected transitively through [ctx]'s paragraph
     snapshot, by storage binding like every direct write form, so a
     loop threads exactly what its body writes. Without [ctx] the
-    historical direct-only collection applies. *)
+    historical direct-only collection applies.
+
+    Lane 44 r6 (review R3 B1/B2/B3): the program-wide bound-names
+    pre-pass (transform.ml) reuses this walk to exempt every name
+    the lowering binds as a flow-local from the undeclared-comparison
+    refusal. Three exemption-only flags widen the collection to names
+    the lowering binds but loop accumulators must NOT thread
+    (loop-accumulator semantics unchanged: every lowering call site
+    keeps the defaults):
+    - [include_handler_bodies]: recurse into ADD/SUBTRACT/COMPUTE
+      NOT ON SIZE ERROR bodies (sequenced inline by
+      wrap_size_error_handlers, so their writes bind; the ON SIZE
+      ERROR handler is dropped at lowering and never binds);
+    - [include_arm_binders]: EVALUATE MATCHING arm binds (the arm
+      [TLet] binds the raw name);
+    - [include_search_indices]: SEARCH/SEARCH ALL explicit VARYING
+      and generated TABLE_IDX indices (the unrolled [TLet] binds the
+      index per position, with no prior read of the name).
+    STRING/UNSTRING auxiliaries (WITH POINTER, TALLYING IN) are
+    deliberately NOT collected: the lowering reads the current
+    pointer/tally BEFORE rebinding it (transform_string_stmt's
+    [p_term], finish_unstring's [tally_old]), so a name written
+    solely by STRING/UNSTRING is a free variable on MAIN too
+    (BE-CPS-WF, e.g. r3g string-pointer/unstring-tally) — exempting
+    it would trade the located refusal for that same crash. A
+    pre-initialized auxiliary (MOVE first) is already covered by the
+    MOVE rule, the only MAIN-compilable shape.
+    The [collect] match below is exhaustive over the statement type
+    (lane-44 r3 A1 precedent): a new AST arm is a compile error, not
+    a silent exemption miss. *)
 (* Lane 40 (controller decision 2026-10-31: correctness over D1):
    the P1 CORR-leaf expansion below and the P2 paragraph expansion
    in [collect_named] apply to every program. A UPLC change in a
@@ -1624,7 +1653,9 @@ let parent_of_condition condition_values id =
    loop-called paragraph kept BASE3's cross-iteration staleness
    (silent 0 instead of the written value). *)
 let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
-    ?(include_map_binders = false) stmts =
+    ?(include_map_binders = false) ?(include_handler_bodies = false)
+    ?(include_arm_binders = false) ?(include_search_indices = false)
+    stmts =
   (* G3.3: loop accumulators thread the SET write's storage binding
      (via [Transform_expr.set_condition_write_name]), not the bare
      88-parent name — otherwise a SET on a multiply-declared parent
@@ -1669,22 +1700,53 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
   let visited = Hashtbl.create 16 in
   let rec collect acc (stmt : statement node) =
     match stmt.node with
-    | AddStmt { dest; _ } -> (
-        match dest_var dest with
-        | Some v -> v :: acc
-        | None -> (
-            match array_base dest with
-            | Some a -> a :: acc
-            | None -> acc))
-    | SubtractStmt { dest; _ } -> (
-        match dest_var dest with
-        | Some v -> v :: acc
-        | None -> (
-            match array_base dest with
-            | Some a -> a :: acc
-            | None -> acc))
-    | ComputeStmt { dest; extra_dests; _ } ->
-        dest :: extra_dests @ acc
+    | AddStmt { dest; not_on_size_error; _ } -> (
+        let acc =
+          match dest_var dest with
+          | Some v -> v :: acc
+          | None -> (
+              match array_base dest with
+              | Some a -> a :: acc
+              | None -> acc)
+        in
+        (* Lane 44 r6 (B1): the NOT ON SIZE ERROR handler is sequenced
+           inline (wrap_size_error_handlers), so a MOVE (or any nested
+           write) inside it binds exactly like a top-level write. The
+           ON SIZE ERROR handler is dropped at lowering (UPLC integers
+           are unbounded), so its writes never bind and are NOT
+           collected — exempting them would trade the located refusal
+           for a free-variable crash. Exemption-only: accumulators
+           keep the historical direct-dest threading. *)
+        if include_handler_bodies then
+          (match not_on_size_error with
+          | Some stmts -> List.fold_left collect acc stmts
+          | None -> acc)
+        else acc)
+    | SubtractStmt { dest; not_on_size_error; _ } -> (
+        let acc =
+          match dest_var dest with
+          | Some v -> v :: acc
+          | None -> (
+              match array_base dest with
+              | Some a -> a :: acc
+              | None -> acc)
+        in
+        (* Lane 44 r6 (B1): as for AddStmt above (NOT ON only; the ON
+           handler is dropped at lowering). *)
+        if include_handler_bodies then
+          (match not_on_size_error with
+          | Some stmts -> List.fold_left collect acc stmts
+          | None -> acc)
+        else acc)
+    | ComputeStmt { dest; extra_dests; not_on_size_error; _ } ->
+        let acc = dest :: extra_dests @ acc in
+        (* Lane 44 r6 (B1): as for AddStmt above (NOT ON only; the ON
+           handler is dropped at lowering). *)
+        if include_handler_bodies then
+          (match not_on_size_error with
+          | Some stmts -> List.fold_left collect acc stmts
+          | None -> acc)
+        else acc
     | MoveStmt (src, dest) -> (
         match dest_var dest with
         | None -> (
@@ -1780,6 +1842,15 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
          | Some stmts -> List.fold_left collect acc stmts
          | None -> acc)
     | EvaluateMatchingStmt { arms; when_other; _ } ->
+        (* Lane 44 r6 (B2): the arm binds ([TLet] per arm in
+           transform_evaluate_matching) bind the raw names even where
+           the paragraph using them is defined. Exemption-only:
+           binds are iteration rebinds, never accumulators. *)
+        let acc =
+          if include_arm_binders then
+            List.concat_map (fun arm -> arm.arm_binds) arms @ acc
+          else acc
+        in
         let acc =
           List.fold_left
             (fun acc arm -> List.fold_left collect acc arm.arm_stmts)
@@ -1794,12 +1865,31 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
     | UnstringStmt { targets; _ } -> targets @ acc
     | InspectStmt { tallying; _ } -> tallying :: acc
     | InspectReplacingStmt { target; _ } -> target :: acc
-    | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+    | SearchStmt
+        (SearchBasic { table_name; varying; at_end; when_clauses; _ }) ->
+        (* Lane 44 r6 (B3): the unrolled [TLet] binds the index per
+           position — the explicit VARYING binder or the generated
+           TABLE_IDX (transform_search_unrolled). Exemption-only:
+           indices are iteration rebinds, never accumulators. *)
+        let acc =
+          if include_search_indices then
+            (match varying with
+            | Some v -> v
+            | None -> table_name ^ "_IDX")
+            :: acc
+          else acc
+        in
         let acc = List.fold_left collect acc at_end in
         List.fold_left
           (fun acc (_, stmts) -> List.fold_left collect acc stmts)
           acc when_clauses
-    | SearchStmt (SearchAll { at_end; when_clause = (_, stmts); _ }) ->
+    | SearchStmt (SearchAll { table_name; at_end; when_clause = (_, stmts); _ }) ->
+        (* Lane 44 r6 (B3): SEARCH ALL always uses the generated
+           index. Exemption-only, as above. *)
+        let acc =
+          if include_search_indices then (table_name ^ "_IDX") :: acc
+          else acc
+        in
         let acc = List.fold_left collect acc at_end in
         List.fold_left collect acc stmts
     | CallStmt { returning; _ } ->
@@ -1839,7 +1929,22 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
                   pairs
                 @ acc
             | _ -> dest_record :: acc))
-    | _ -> acc
+    | MoveDisclosureStmt _ ->
+        (* No binding: Cardano refuses MOVE WITH DISCLOSURE at
+           lowering (transform.ml); Midnight is a separate target
+           whose files this walk's consumer never surveys. *)
+        acc
+    | GobackStmt _ | AcceptStmt | DisplayStmt _ | ExitCircuitStmt
+    | ExitPerformStmt | ContinueStmt | ValidateStmt _ | AssertStmt _
+    | RejectStmt _ | RejectTransactionStmt _ ->
+        (* Lane 44 r6: exhaustive no-bind arm (r3 A1 precedent) — none
+           of these binds a user spelling (GOBACK/ACCEPT/DISPLAY/
+           EXIT/CONTINUE/VALIDATE/ASSERT/REJECT store nothing;
+           transform_expr.ml documents the same enumeration). A new
+           statement constructor fails to compile here until it is
+           classified, so a future binder cannot silently miss the
+           exemption. *)
+        acc
   (* P2 (lane 40): collect one performed paragraph's writes,
      transitively through the paragraphs it PERFORMs, with the same
      storage-binding mapping as direct writes (SET parents via
