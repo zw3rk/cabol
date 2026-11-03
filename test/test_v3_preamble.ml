@@ -49,7 +49,9 @@ let script_info c =
   | A.Rewarding -> constr c.script_tag [ constr 0 [ b "stake" ] ]
   | A.Certifying -> constr c.script_tag [ i 0; constr 0 [] ]
   | A.Voting -> constr c.script_tag [ constr 0 [] ]
-  | A.Proposing -> constr c.script_tag [ i 0; constr 0 [] ]
+  | A.Proposing ->
+      constr c.script_tag
+        [ i 0; constr 0 [ i 0; constr 0 [ b "stake" ]; constr 6 [] ] ]
 
 let context ?(context_tag = 0) ?(context_fields = None) ?(tx = None)
     ?(redeemer_data_opt = None) ?(info = None) () =
@@ -65,6 +67,9 @@ let context ?(context_tag = 0) ?(context_fields = None) ?(tx = None)
 
 let valid_context c =
   context ~tx:(Some (txinfo ())) ~info:(Some (script_info c)) ()
+
+let with_script_info _c tag fields =
+  context ~tx:(Some (txinfo ())) ~info:(Some (constr tag fields)) ()
 
 let source_for c =
   Printf.sprintf
@@ -289,6 +294,56 @@ let assert_reject c artifact label data =
         (Printf.sprintf "%s: %s must reject, got %s" c.label label
            (Backend.Eval_reference.string_of_outcome outcome))
 
+(** Lane 48r2 S2: under the default profile every malformed ScriptInfo
+    ends in the script error term — never an evaluator fault, never an
+    accept. *)
+let assert_reject_check c artifact label data =
+  match eval artifact data with
+  | Backend.Eval_reference.Failure "error term" -> ()
+  | Backend.Eval_reference.Failure message ->
+      assert_failure
+        (Printf.sprintf "%s: %s must end in the error term, got fault: %s"
+           c.label label message)
+  | outcome ->
+      assert_failure
+        (Printf.sprintf "%s: %s must reject, got %s" c.label label
+           (Backend.Eval_reference.string_of_outcome outcome))
+
+(** Lane 48r2 S2: ill-typed first-level payloads per purpose (the
+    review's worked holes), plus nested tag-bound violations. *)
+let payload_ill_fields c =
+  match c.purpose with
+  | A.Minting -> [ [ i 0 ] ]
+  | A.Spending ->
+      [ [ i 5; constr 0 [ datum ] ];
+        [ constr 0 [ b "txid"; b "not-an-int" ]; constr 0 [ datum ] ];
+        [ constr 0 [ i 5 ]; constr 0 [ datum ] ] ]
+  | A.Rewarding -> [ [ i 5 ] ]
+  | A.Certifying ->
+      [ [ b "not-an-index"; constr 0 [] ];
+        [ i 0; i 0 ];
+        [ i 0; constr 11 [] ] ]
+  | A.Voting -> [ [ i 5 ]; [ constr 3 [] ] ]
+  | A.Proposing ->
+      [ [ b "not-an-index"; constr 0 [] ];
+        [ i 0; i 0 ];
+        [ i 0; constr 0 [ i 0; constr 0 [ b "return" ]; constr 7 [] ] ] ]
+
+let test_v3_payload_law _ =
+  List.iter
+    (fun c ->
+      let artifact, _, _ = compile c in
+      assert_accept c artifact (valid_context c);
+      List.iteri
+        (fun index fields ->
+          assert_reject_check c artifact
+            (Printf.sprintf "ill-typed payload %d" index)
+            (with_script_info c c.script_tag fields))
+        (payload_ill_fields c);
+      assert_reject_check c artifact "zero ScriptInfo fields"
+        (with_script_info c c.script_tag []))
+    cases
+
 let test_exact_list_helper_shape _ =
   let term =
     Cabol_cps.Transform_v3_helpers.validate_exact_list_with_fields
@@ -449,9 +504,6 @@ END CONTRACT FIELD-INDEX-CACHE-POSITION.
              (Cabol_cps.Field_resolver.position_chain_for_result
                 records params result))
 
-let with_script_info _c tag fields =
-  context ~tx:(Some (txinfo ())) ~info:(Some (constr tag fields)) ()
-
 let wrong_tag c =
   if c.script_arity = 1 then
     if c.script_tag = 0 then 2 else 0
@@ -606,6 +658,8 @@ let suite =
       test_txinfo_decode_once_with_consuming_wrappers;
     "cached LINKAGE projection honors FIELD-INDEX" >::
       test_cached_linkage_field_position_uses_field_index;
-    "runtime exact purpose and outer shapes" >:: test_v3_preamble_runtime ]
+    "runtime exact purpose and outer shapes" >:: test_v3_preamble_runtime;
+    "payload law ends malformed ScriptInfo in the error term" >::
+      test_v3_payload_law ]
 
 let () = run_test_tt_main suite

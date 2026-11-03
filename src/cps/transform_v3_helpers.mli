@@ -40,6 +40,11 @@ val expect_constr_exact :
   ?policy:Cabol_common.Check_policy.t ->
   ?fields_var:Cps_ast.var -> tag:int -> arity:int -> fields:(int * Cps_ast.var) list ->
   reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
+val check_nested_field :
+  ?policy:Cabol_common.Check_policy.t ->
+  reject:string ->
+  Cabol_common.Purpose_payload.field ->
+  Cps_ast.var -> Cps_ast.term -> Cps_ast.term
 val expect_bytes28 :
   ?policy:Cabol_common.Check_policy.t ->
   reject:string -> Cps_ast.var -> Cps_ast.term -> Cps_ast.term
