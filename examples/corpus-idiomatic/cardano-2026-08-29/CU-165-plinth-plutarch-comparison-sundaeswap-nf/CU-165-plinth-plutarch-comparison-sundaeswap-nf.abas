@@ -143,6 +143,13 @@
 CONTRACT FamilySettings
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (SettingsRedeemer: SettingsAdminUpdate = Constr 0,
+' TreasuryAdminUpdate = Constr 1, DeriveAsDataStruct declaration
+' order). Arm bodies unchanged.
+TYPE SettingsAdminUpdate AS CONSTR 0 ()
+TYPE TreasuryAdminUpdate AS CONSTR 1 ()
+
 VALIDATOR Settings
     SPENDING CONTEXT Ctx
 

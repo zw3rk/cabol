@@ -138,6 +138,15 @@
 CONTRACT FamilyMarloweContractForDifference
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU (the
+' model's Marlowe inputs: Constr 0/1 the two margin IDeposits,
+' Constr 2/3 the two price IChoices, Constr 4 timeout close);
+' the CASE labels are the InputContent constructor names, tagged
+' with the first model input of each class. Arm bodies unchanged.
+TYPE IDeposit AS CONSTR 0 ()
+TYPE IChoice AS CONSTR 2 ()
+TYPE INotify AS CONSTR 4 ()
+
 VALIDATOR ContractForDifference
     SPENDING CONTEXT Ctx
 
