@@ -2416,6 +2416,89 @@ type canonical_route_located =
   [ canonical_route
   | `Array_live_staged of Array_live_impl.staged_result ]
 
+(** G2 (class 5): first [Boolean_and]/[Boolean_or] node in required positions,
+    if any. Conjunctions/disjunctions that no route owns (family, value-view,
+    and the live graphs all missed) otherwise fall through to the default
+    schema, whose E2001 blames a projection that checks fine alone. Naming
+    the combination at its own span states the real problem. *)
+let rec find_boolean_combinator_expr (expression : Syntax.expr Syntax.located) :
+    (Syntax.span * string) option =
+  let join (left : Syntax.expr Syntax.located) (right : Syntax.expr Syntax.located) =
+    match find_boolean_combinator_expr left with
+    | Some found -> Some found
+    | None -> find_boolean_combinator_expr right
+  in
+  match expression.Syntax.node with
+  | Syntax.Boolean_and _ ->
+      Some (expression.Syntax.span, "conjunction (`&`)")
+  | Syntax.Boolean_or _ ->
+      Some (expression.Syntax.span, "disjunction (`|`)")
+  | Syntax.Int_each operand
+  | Syntax.Credential_each operand
+  | Syntax.Lovelace_of operand
+  | Syntax.Sha256_of operand
+  | Syntax.Reduction (_, operand)
+  | Syntax.Scan operand ->
+      find_boolean_combinator_expr operand
+  | Syntax.Equality_each (left, right)
+  | Syntax.Mask_where (left, right)
+  | Syntax.Membership (left, right)
+  | Syntax.Greater_equal (left, right)
+  | Syntax.Greater_than (left, right)
+  | Syntax.Mul (left, right)
+  | Syntax.Div (left, right)
+  | Syntax.Mod (left, right) ->
+      join left right
+  | Syntax.Array_literal elements ->
+      List.find_map find_boolean_combinator_expr elements
+  | Syntax.Generic_each (_, operands) ->
+      List.find_map find_boolean_combinator_expr operands
+  | Syntax.Alignment alignment ->
+      (match
+         find_boolean_combinator_expr alignment.Syntax.left
+       with
+       | Some found -> Some found
+       | None -> (
+           match find_boolean_combinator_expr alignment.Syntax.right with
+           | Some found -> Some found
+           | None ->
+               find_boolean_combinator_expr alignment.Syntax.missing
+               |> (function
+                   | Some found -> Some found
+                   | None ->
+                       find_boolean_combinator_expr alignment.Syntax.on)))
+  | Syntax.Lookup (left, middle, right) ->
+      (match find_boolean_combinator_expr left with
+       | Some found -> Some found
+       | None -> (
+           match find_boolean_combinator_expr middle with
+           | Some found -> Some found
+           | None -> (
+               match right with
+               | None -> None
+               | Some operand -> find_boolean_combinator_expr operand)))
+  | Syntax.Value_view _ | Syntax.String_literal _ | Syntax.Integer_literal _
+  | Syntax.Name _ | Syntax.Projection _ ->
+      None
+
+let find_boolean_combinator_span (program : Syntax.program) :
+    (Syntax.span * string) option =
+  List.find_map
+    (fun (statement : Syntax.statement Syntax.located) ->
+      match statement.Syntax.node with
+      | Syntax.Binding binding -> find_boolean_combinator_expr binding.Syntax.value
+      | Syntax.Require require ->
+          find_boolean_combinator_expr require.Syntax.predicate
+      | Syntax.Require_always_accept _ | Syntax.Purpose _ | Syntax.Params _ ->
+          None)
+    program
+
+let boolean_combinator_message (name : string) : string =
+  Printf.sprintf
+    "%s of guard legs has no lowering on the canonical route; sequence the \
+     legs as separate require[\"msg\"; cond] guards ending 1b (KRD-07)"
+    name
+
 let canonical_route_unguarded ?(path = "") ?(source = "")
     (program : Syntax.program) : canonical_route_located =
   (* KRD-29 ownership law: a parameter block lowers ONLY through the
@@ -2439,7 +2522,21 @@ let canonical_route_unguarded ?(path = "") ?(source = "")
           else
             match Typed.check_program program with
             | Ok _ -> `Unsupported
-            | Error default_error -> raise_typed default_error))
+            | Error default_error -> (
+                (* A family-classified program misses on configuration or
+                   ownership (a missing specialization, a dispatch mismatch),
+                   never on its `&`/`|` alone: keep the owning route's
+                   diagnostic for those. Only an unclassified program's
+                   combination genuinely has no owner. *)
+                match find_boolean_combinator_span program with
+                | Some (span, name)
+                  when String.equal default_error.Typed.code "KARD-E2001"
+                       && Semantic_specialization.classify program = None ->
+                    raise_typed ~origin:Diagnostic.Lowering
+                      { Typed.code = "KARD-E2213";
+                        span;
+                        message = boolean_combinator_message name }
+                | Some _ | None -> raise_typed default_error)))
 
 let canonical_route_raw (program : Syntax.program) : canonical_route =
   (* KRD-29 ownership law, as {!canonical_route_unguarded}: a parameter
@@ -2463,8 +2560,19 @@ let canonical_route_raw (program : Syntax.program) : canonical_route =
       else
         match Typed.check_program program with
         | Ok _ -> `Unsupported
-        | Error default_error ->
-            refuse default_error
+        | Error default_error -> (
+            (* As above: family-classified programs keep their owning
+               route's diagnostic; only unclassified combinations are
+               named here. *)
+            match find_boolean_combinator_span program with
+            | Some (span, name)
+              when String.equal default_error.Typed.code "KARD-E2001"
+                   && Semantic_specialization.classify program = None ->
+                refuse
+                  { Typed.code = "KARD-E2213";
+                    span;
+                    message = boolean_combinator_message name }
+            | Some _ | None -> refuse default_error)
 
 (** Public classifier. Owned default-schema refusals stay as the legacy
     [Invalid_argument] string; compile paths use {!canonical_route_raw} so
@@ -2531,7 +2639,8 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
       minimum = specialization.Fc05_live.minimum;
       deadline = specialization.Fc05_live.deadline }
   in
-  let route_miss ~(first_statement : Syntax.statement Syntax.located) =
+  let route_miss ~(first_statement : Syntax.statement Syntax.located)
+      ~(program : Syntax.program) =
     match route_control with
     | Expected route ->
         let label =
@@ -2546,11 +2655,40 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
             Printf.sprintf "checked program is not the canonical %s plan" label
         }
     | Auto ->
-        { Typed.code = "KARD-E2213";
-          span = first_statement.Syntax.span;
-          message =
-            "canonical lowering through Surface.compile_auto is not yet supported"
-        }
+        (* G2 (class 5, M36 pattern): the blanket "not yet supported" is
+           unactionable. Name the distinguishable shapes: a program with no
+           require guard, and a guard-leg conjunction/disjunction no route
+           owns. Anything else keeps the generic text. *)
+        let has_require =
+          List.exists
+            (fun (statement : Syntax.statement Syntax.located) ->
+              match statement.Syntax.node with
+              | Syntax.Require _ | Syntax.Require_always_accept _ -> true
+              | Syntax.Purpose _ | Syntax.Params _ | Syntax.Binding _ -> false)
+            program
+        in
+        if not has_require then
+          { Typed.code = "KARD-E2213";
+            span = first_statement.Syntax.span;
+            message =
+              "no require guard: the policy states bindings but no condition \
+               to enforce; end the policy with require[\"msg\"; cond] and 1b \
+               (KRD-07)"
+          }
+        else
+          (match find_boolean_combinator_span program with
+           | Some (span, name)
+             when Semantic_specialization.classify program = None ->
+               { Typed.code = "KARD-E2213";
+                 span;
+                 message = boolean_combinator_message name }
+           | Some _ | None ->
+               { Typed.code = "KARD-E2213";
+                 span = first_statement.Syntax.span;
+                 message =
+                   "canonical lowering through Surface.compile_auto is not yet \
+                    supported"
+               })
   in
   (* After exact checked recognition succeeds, lower/compile failure is final.
      Pass the original checked program into lower_checked: those cores save the
@@ -2621,7 +2759,7 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
                 Semantic_specialization.normalize_checked
                   Semantic_specialization.Fc01 checked
               with
-              | None -> refuse (route_miss ~first_statement)
+              | None -> refuse (route_miss ~first_statement ~program)
               | Some _ ->
                   finish_owned_fc01 ~program specialization checked))
   in
@@ -2646,7 +2784,7 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
                 Semantic_specialization.normalize_checked
                   Semantic_specialization.Fc05 checked
               with
-              | None -> refuse (route_miss ~first_statement)
+              | None -> refuse (route_miss ~first_statement ~program)
               | Some _ ->
                   finish_owned_fc05 ~program specialization checked))
   in
@@ -2669,7 +2807,7 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
                 Semantic_specialization.normalize_checked
                   Semantic_specialization.Fc03 checked
               with
-              | None -> refuse (route_miss ~first_statement)
+              | None -> refuse (route_miss ~first_statement ~program)
               | Some _ -> finish_owned_fc03 ~program checked))
   in
   (* Coarse hint only: schema/check/exact recognition miss → None (fall through). *)
@@ -3067,7 +3205,7 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
          with
          | `Fc01 ->
              (match fc01_specialization with
-              | None -> refuse (route_miss ~first_statement)
+              | None -> refuse (route_miss ~first_statement ~program)
               | Some specialization ->
                   refuse_declared_purpose_mismatch
                     ~inferred:Cabol_kernel.Script_context.Spending program;
@@ -3080,7 +3218,7 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
          | `Fc05 ->
              (match fc05_specialization with
               | None ->
-                  refuse (route_miss ~first_statement)
+                  refuse (route_miss ~first_statement ~program)
               | Some specialization ->
                   refuse_declared_purpose_mismatch
                     ~inferred:Cabol_kernel.Script_context.Spending program;
@@ -3144,7 +3282,7 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
                else refuse error
            | Ok outcome -> outcome)
          | `Unsupported ->
-          let error = route_miss ~first_statement in
+          let error = route_miss ~first_statement ~program in
           if located_diagnostics then
             raise_typed ~origin:Diagnostic.Lowering error
           else refuse error)
@@ -3160,23 +3298,23 @@ let compile_without_header_impl ?requested_optimization ?(name = "Karda-surface-
            if Syntax.declared_params program <> None then
              (* KRD-29: the flagship plans cannot carry a parameter block —
                 refuse rather than lower one with the declaration dropped. *)
-             refuse (route_miss ~first_statement)
+             refuse (route_miss ~first_statement ~program)
            else
            (match fc01_specialization with
-            | None -> refuse (route_miss ~first_statement)
+            | None -> refuse (route_miss ~first_statement ~program)
             | Some specialization ->
                 compile_owned_fc01 ~first_statement:first_statement program
                   specialization)
        | Expected `Fc03 ->
            if Syntax.declared_params program <> None then
-             refuse (route_miss ~first_statement)
+             refuse (route_miss ~first_statement ~program)
            else compile_owned_fc03 ~first_statement:first_statement program
        | Expected `Fc05 ->
            if Syntax.declared_params program <> None then
-             refuse (route_miss ~first_statement)
+             refuse (route_miss ~first_statement ~program)
            else
            (match fc05_specialization with
-            | None -> refuse (route_miss ~first_statement)
+            | None -> refuse (route_miss ~first_statement ~program)
             | Some specialization ->
                 compile_owned_fc05 ~first_statement:first_statement program
                   specialization)
@@ -3431,11 +3569,17 @@ let compile_auto_with ?requested_optimization ?(name = "Karda-surface-residual")
           ?residual_mode ?params_sidecar ~route_control:Auto src
       with
       | Typed.Refuse error ->
+          (* G2 (class 5, DEBT-DEFECTS-4): the legacy CLI string names the
+             source file. The default sentinel is not a real file, so it
+             keeps the historical rendering. *)
+          let legacy_path =
+            if String.equal path public_fc03_default_path then "" else path
+          in
           let legacy =
             if String.equal error.Typed.code "KARD-E2000" then
-              Syntax.string_of_parse_error
+              Syntax.string_of_parse_error ~path:legacy_path
                 { Syntax.span = error.Typed.span; message = error.Typed.message }
-            else Typed.string_of_error error
+            else Typed.string_of_error ~path:legacy_path error
           in
           raise (Invalid_argument legacy)
       | Structured_refuse.Controlled error ->

@@ -16,6 +16,8 @@ notes (L-5); bare verdicts without evidence are invalid.
 
 ## 1. The six scored classes
 
+**Fidelity and decoding strictness (user decision 2026-11-03).** Apply the family-wide rule in `STYLE-GUIDE.md` ("Family-wide decision: decoding strictness of datums and redeemers"): do not score as a fidelity defect an accepted encoding whose difference from the source lies only in data the translation does not read (disclosed in `LIMITATIONS.md`); do score as blocking any malformed encoding that makes the translation read a different value than the source for a field feeding a signature, amount, recipient or address, token, deadline or state-selection check, with a concrete context.
+
 1. **Fidelity (blocking):** any policy-bearing literal, branch, or operator in
    the source that is missing, altered, or inverted in the translation without
    a limitations entry → `REVISE`/`REJECT`.

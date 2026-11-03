@@ -45,24 +45,32 @@
       * guards (no second state token, withdrawal from the pointed
       * logic; proxy.ak 105-146) have no expressible leg here.
       *
-      * Parameter (CBL-30): the validator parameter utxo_ref (the
-      * seed) has no locked construct and no expressible consumer —
-      * its only use feeds the state-token name derivation, and
-      * while GRAMMAR section 6 has FUNCTION SHA3-256 and
-      * APPEND-BYTES, the source's int.to_string decimal rendering
-      * of the output index has no intrinsic (CBL-25), so the
-      * derivation is not restated and the parameter is not
-      * relocated to the datum.
+      * Parameter (CBL-30, CBL-41): the validator parameter utxo_ref
+      * (the seed outref) is relocatable as a Data parameter — an
+      * outref is none of the FAM-2-barred identities — and its
+      * only use, the state-token name sha3_256(txid ++
+      * int.to_string(index)), is expressible: lane 53 r2 proves
+      * by execution the sha3_256 CALL (PK), the COMPUTE MOD/DIV
+      * decimal split (Q1/Q2), and the cons-bytestring digit
+      * prepend over an empty start (Q4R/Q5R). The INIT/UPDATE
+      * full-arm builds that would consume the name are deferred,
+      * so the parameter stays undeclared and both arms stay
+      * rung (b).
       *
-      * Net acceptance relation (CBL-28): weaker than source on
-      * UPDATE (an owner-signed update is accepted without the
-      * state-token, continuing-output, and new-owner opt-in legs);
-      * stronger on SPEND (rejects all — the non-state-UTxO guard
-      * and pointed-logic withdrawal delegation need input-value
-      * and withdrawal-map introspection with no attested locked
-      * construct, so the arm fails closed rather than authorize
-      * unverified withdrawals); total on the minting purposes
-      * (boundary decode).
+      * Net acceptance relation (CBL-28, lane 53 r2): strictly
+      * stronger than source on UPDATE (every owner-signed update
+      * rejects — the state-token, continuing-output, and
+      * new-owner opt-in legs have attested constructs, lane 53
+      * r2 idioms and sha3 probes, but the arm is unbuilt, so it
+      * stays rung b); stronger on SPEND (rejects all — the
+      * pointed-logic withdrawal delegation has an attested
+      * Script-credential membership spelling (split
+      * LIST-DATA/CONSTR-DATA MOVEs build the Script Credential
+      * Constr for count-tx-withdrawals-at-credential —
+      * demonstrated by the lane 53 r3 focused review's
+      * closed_docs credential probe), but the full delegation
+      * arm is unbuilt, so it stays rung b);
+      * total on the minting purposes (boundary decode).
       *
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
@@ -121,15 +129,17 @@
       *       path to fall back on, so the arm fails closed
       *       (CBL-28 rung b) instead of accepting unverified
       *       withdrawals.
-      *    3. UPDATE (Constr 1): the current owner must sign
-      *       (proxy.ak 230). The source's remaining UPDATE legs —
-      *       the spent UTxO carries the state token, a continuing
-      *       output holds it at the script address with the
-      *       rotated inline ProxyDatum, and a new owner co-signs
-      *       to opt in (proxy.ak 195-235) — are output/value/
-      *       datum-introspection gaps; accepting on the owner
-      *       signature alone is weaker than source (CBL-28
-      *       rung a).
+      *    3. UPDATE (Constr 1, lane 53 fail-closed, CBL-28
+      *       rung b): the current owner must sign (proxy.ak 230),
+      *       and the remaining UPDATE legs — the spent UTxO carries
+      *       the state token, a continuing output holds it at the
+      *       script address with the rotated inline ProxyDatum, and
+      *       a new owner co-signs to opt in (proxy.ak 195-235) —
+      *       have attested constructs (lane 53 r2 output/value/
+      *       datum walks and sha3 name probes) but the arm is
+      *       unbuilt. Accepting on the owner signature alone would
+      *       authorize unverified pointer rotation, so the arm
+      *       rejects.
       *
            IF PROXY-DATUM IS NOT OMITTED
                EVALUATE MATCHING REDEEMER
@@ -137,8 +147,8 @@
                        REJECT BECAUSE
                            "SPEND DELEGATION CANNOT BE VERIFIED"
                    WHEN CONSTR 1 ()
-                       VALIDATE SIGNATURE OF OWNER-PKH OF PROXY-DATUM
-                           USING TX-INFO OF SCRIPT-CONTEXT
+                       REJECT BECAUSE
+                           "UPDATE CHECKS CANNOT BE VERIFIED"
                    WHEN OTHER
                        REJECT BECAUSE
                            "PROXY REDEEMER NOT RECOGNISED"

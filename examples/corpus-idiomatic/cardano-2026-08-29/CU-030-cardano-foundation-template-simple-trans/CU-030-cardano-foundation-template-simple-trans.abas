@@ -51,19 +51,17 @@
 ' (:81), the withdraw-all no-own-output arm (:82-84), the
 ' partial-withdraw residual accounting balance - withdraw with
 ' unchanged datum (:85-97), and the exceeds-balance failure (:98).
-' The arm accepts on the recipient's signature (rung a).
+' The amount leg is unbindable on this bindless arm, so the arm
+' fails closed (ABA-22 rung b, r4 A1) rather than accepting on the
+' signature alone (no rung-a entitlement: the signature never
+' suffices without the positive amount).
 '
-' Net acceptance relation: neither weaker nor stronger than the
-' source (ABA-22's third vocabulary item), as a per-arm split. The
-' Deposit arm is strictly stronger than the source: it rejects every
-' Deposit spend the source accepts, because the accounting legs that
-' gate each source-accepted deposit are inexpressible and the arm
-' fails closed. The Withdraw arm is strictly weaker than the source:
-' it accepts a strict superset of the source's recipient-signed
-' withdraws (every value-accounting leg above is dropped), bounded
-' by the recipient's source-granted full-drain entitlement
-' (:82-84); on this arm alone, no party gains spending power the
-' source did not already grant.
+' Net acceptance relation: strictly stronger than the source
+' (accepts strictly fewer transactions). Both arms fail closed:
+' Deposit rejects every source-accepted deposit (accounting legs
+' inexpressible), and Withdraw rejects every source-accepted
+' withdraw (amount leg inexpressible). This unit has rejection
+' coverage only (no accept-leg evidence).
 '
 ' Schema note: USES PartiesDatumV1 is a campaign datum-module stand-in
 ' (fixture VestingDatumV1 pattern; no schema products resolve at this
@@ -75,6 +73,8 @@
 
 CONTRACT FamilySimpleTransfer
 TARGET PlutusV3
+TYPE Deposit AS CONSTR 0 ()
+TYPE Withdraw AS CONSTR 1 ()
 USES PartiesDatumV1
 
 VALIDATOR SimpleTransfer
@@ -96,10 +96,12 @@ VALIDATOR SimpleTransfer
             ' arm fails closed (ABA-22 rung b; CU-022 Reveal precedent).
             REJECT "deposit accounting cannot be verified"
         CASE Withdraw
-            ' Withdraw must be signed by the recipient
-            ' (SimpleTransferValidator.scala:80).
-            REQUIRE Parties.Recipient IN Ctx.Signers
-            ACCEPT
+            ' Withdraw must be signed by the recipient AND move a
+            ' positive amount (SimpleTransferValidator.scala:80-81).
+            ' The amount payload is unbindable on this bindless arm,
+            ' so the arm fails closed (ABA-22 rung b, r4 A1): the
+            ' signature alone does not entail the transition.
+            REJECT "withdrawal accounting cannot be verified"
         CASE ELSE
             REJECT "unsupported redeemer"
     END SELECT

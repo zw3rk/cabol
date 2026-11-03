@@ -57,6 +57,16 @@ CONTRACT FamilyLottery
 TARGET PlutusV3
 USES LotteryDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (LotteryRedeemer = Constr 0 Reveal1 | Constr 1 Reveal2 |
+' Constr 2 Timeout1 | Constr 3 Timeout2 | Constr 4 Settle). Arm bodies
+' unchanged.
+TYPE Reveal1 AS CONSTR 0 ()
+TYPE Reveal2 AS CONSTR 1 ()
+TYPE Timeout1 AS CONSTR 2 ()
+TYPE Timeout2 AS CONSTR 3 ()
+TYPE Settle AS CONSTR 4 ()
+
 VALIDATOR Lottery
     SPENDING CONTEXT Ctx
     ' The source requires an inline datum on the spent input

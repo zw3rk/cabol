@@ -84,6 +84,12 @@ CONTRACT FamilyMuesliSwapOrderBook
 TARGET PlutusV3
 USES OrderDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (OrderAction = Constr 0 CancelOrder | Constr 1 FullMatch).
+' Arm bodies unchanged.
+TYPE CancelOrder AS CONSTR 0 ()
+TYPE FullMatch AS CONSTR 1 ()
+
 VALIDATOR Order
     SPENDING CONTEXT Ctx
     ' The source decodes its typed OrderDatum before dispatching

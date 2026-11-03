@@ -19,16 +19,27 @@
 ' are translated with the source's own conditions in the source's
 ' order (posture ladder rung a, ABA-22); no leg is dropped.
 '
-' The source reads now as the transaction validity range's start
-' (vesting.hl:16); Ctx.ValidityStart is the locked projection of the
-' same bound (ABA-08/ABA-14). The source spells both boundary
-' comparisons itself -- strict < in the Cancel arm (vesting.hl:21)
-' and strict > in the Claim arm (vesting.hl:28) -- and no validity-
-' range helper intervenes, so the operators carry over as written
-' (ABA-21: the source decides; a fixture's own inclusive deadline is
-' not a license to read every fence inclusively). At exactly the
-' deadline neither arm accepts; that boundary tick is the source's
-' own. This deliberately differs from the locked FC01 fixture's
+' The source reads now as the transaction validity range's raw
+' start (vesting.hl:16; the pinned vendored helios.js reads
+' __helios__timerange__start as the raw bound field, sibling
+' cardalog/pascard sections); Ctx.ValidityStart is the locked
+' projection of the same bound with LD-A3 normalization
+' (ABA-08/ABA-14: closed t stays t, open t reads t+1). The source
+' spells both boundary comparisons itself -- strict < in the
+' Cancel arm (vesting.hl:21) and strict > in the Claim arm
+' (vesting.hl:28) -- and no validity-range helper intervenes, so
+' the operators carry over as written (ABA-21: the source decides;
+' a fixture's own inclusive deadline is not a license to read
+' every fence inclusively). At exactly the deadline neither arm
+' accepts; that boundary tick is the source's own. On a finite
+' open bound the two readings differ by one tick per arm: Cancel
+' is one tick stricter (open deadline-1 accepted by the source's
+' raw start, rejected here) and Claim is one tick wider (open
+' deadline rejected by the source, accepted here). In short: for
+' a finite open lower bound, which the ledger does not produce,
+' this translation reads t+1 per LD-A3 where the source reads t;
+' for every ledger-built (closed) lower bound the fences agree.
+' This deliberately differs from the locked FC01 fixture's
 ' inclusive >= (family_vesting_claim.abas:11), whose own source
 ' policy was inclusive. The pinned repo's off-chain drivers set no
 ' validity range at all, so the on-chain operators are the only
@@ -41,11 +52,13 @@
 ' (LD-A4) and is unreachable for the source's own redeemer type.
 '
 ' Net acceptance relation: per (datum, redeemer, tx) triple the
-' artifact accepts exactly what the source accepts -- Cancel iff the
+' artifact accepts exactly what the source accepts on every
+' ledger-built (closed) lower bound -- Cancel iff the
 ' validity-range start is strictly before the deadline and the
 ' creator signed; Claim iff it is strictly after the deadline and
-' the beneficiary signed; anything else rejects. Neither weaker nor
-' stronger.
+' the beneficiary signed; anything else rejects. On the finite
+' open-bound class Cancel is one tick stricter and Claim is one
+' tick wider (recorded above). Neither weaker nor stronger.
 '
 ' Schema note: USES VestingDatumV1 is a campaign datum-module
 ' stand-in (fixture VestingDatumV1 pattern; no schema products

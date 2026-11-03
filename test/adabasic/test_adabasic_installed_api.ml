@@ -28,6 +28,38 @@ let read path = In_channel.with_open_bin path In_channel.input_all
 
 type command_result = { status : int; stdout : string; stderr : string }
 
+(* DEBT-ADABASIC-INSTALLED-API-COLOR (lane 50, A3; r2 R1): the OCaml
+   compiler colourises diagnostics when it decides output is colourful, and
+   the exact diagnostic pins below then fail on the embedded ANSI escapes.
+   Colour carries no diagnostic content, so the capture normalises it away
+   here — never in the compiler under test. Belt and braces: the colour
+   mode is also forced off in each child command string (see
+   [installed_command]); it is never set with [Unix.putenv], which would
+   trip OUnit's environment-unchanged check on the test that sets it. *)
+let strip_ansi text =
+  let length = String.length text in
+  let buffer = Buffer.create length in
+  let rec loop index =
+    if index >= length then Buffer.contents buffer
+    else if
+      text.[index] = '\027' && index + 1 < length && text.[index + 1] = '['
+    then
+      let finish = ref (index + 2) in
+      while
+        !finish < length
+        && not
+             (let c = text.[!finish] in
+              c >= '@' && c <= '~')
+      do
+        incr finish
+      done;
+      loop (if !finish < length then !finish + 1 else !finish)
+    else (
+      Buffer.add_char buffer text.[index];
+      loop (index + 1))
+  in
+  loop 0
+
 let run_capture command =
   let stdout_path = Filename.temp_file "adabasic_installed_api" ".stdout" in
   let stderr_path = Filename.temp_file "adabasic_installed_api" ".stderr" in
@@ -42,7 +74,9 @@ let run_capture command =
           (Printf.sprintf "%s >%s 2>%s" command
              (Filename.quote stdout_path) (Filename.quote stderr_path))
       in
-      { status; stdout = read stdout_path; stderr = read stderr_path })
+      { status;
+        stdout = strip_ansi (read stdout_path);
+        stderr = strip_ansi (read stderr_path) })
 
 let findlib_path () =
   let result = run_capture "ocamlfind printconf path" in
@@ -68,6 +102,11 @@ let with_source prefix contents f =
     (fun () -> f source)
 
 let installed_command compiler arguments =
+  (* Test-environment half of the COLOR fix: never let children colourise.
+     [strip_ansi] above is the backstop; this keeps the raw bytes clean.
+     The mode rides in the child command string only — never [Unix.putenv],
+     which mutates the test process environment and trips OUnit's
+     environment-unchanged check (r2 R1: adabasic-installed-api:0). *)
   assert_tool "ocamlfind";
   assert_tool compiler;
   assert_bool
@@ -75,7 +114,7 @@ let installed_command compiler arguments =
     (Sys.file_exists installed_facade);
   let path = findlib_path () in
   let prefix =
-    Printf.sprintf "OCAMLPATH=%s ocamlfind"
+    Printf.sprintf "OCAML_COLOR=never OCAMLPATH=%s ocamlfind"
       (Filename.quote (install_root ^ ":" ^ path))
   in
   let query = run_capture (prefix ^ " query cabol.adabasic") in
@@ -153,12 +192,22 @@ let baseline_interfaces =
        Z.t option. Omitted UP TO is None. Digest re-pinned. *)
     ("basic_core.mli", "e2f28aa6fc327e3960a5ce6a5b15576f");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
-    ("basic_fc01_residual.mli", "89aba6cc0336bfb61dded6159311a394");
+    (* Lane 50 round 2 (R2): the FC01 vesting envelope predicate
+       exact_envelope joins the interface for the plain-compile
+       contract-route hint gate. Additive only; digest re-pinned. *)
+    ("basic_fc01_residual.mli", "e12b040f032322d1875f319d1eae494f");
     (* DEF-I-04 regression: configured_parameters and the policy type are
        now exported so the previously-raising empty-parameter arm can be
        called directly. Additive only; digest updated 2026-09-28. *)
-    ("basic_fc03_residual.mli", "d29e76babc17d188d075b4cc8c1ae52c");
-    ("basic_fc05_residual.mli", "0b8e765782d3c4b51529cbc72898eba3");
+    (* Lane 50 round 2 (R2): the FC03 validator-envelope predicate
+       exact_validator joins the interface for the plain-compile
+       contract-route hint gate. Additive only; digest re-pinned. *)
+    ("basic_fc03_residual.mli", "074f4d14ef68dd8ddf4313714e64599e");
+    (* Lane 50 round 2 (R2): the FC05 factory envelope predicate
+       check_canonical_envelope joins the interface for the
+       plain-compile contract-route hint gate. Additive only; digest
+       re-pinned. *)
+    ("basic_fc05_residual.mli", "4abdfcf09847c2cf41fa79f8a70eaa93");
     ("basic_fc06_residual.mli", "2c280f8b2cf775ada0ab1de4ffac8755");
     ("basic_function_graph.mli", "72198c7b6105c6c0899d4ec35cdc6339");
     ("basic_pluc_measurement.mli", "adf9c553565b928f0b9b39a0954a0b91");

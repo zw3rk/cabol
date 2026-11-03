@@ -42,7 +42,7 @@
 program PysccPrototypeExample;
 plutus v3
 purpose spending
-type CancelDatum record pubkeyhash:PaymentKeyHash
+type CancelDatum record pubkeyhash:PubKeyHash
 params Context: ScriptContext of CancelDatum
 redeemer _
 begin

@@ -112,9 +112,23 @@ let client_source =
    Cabol_common.Purpose_payload unit), S2 (transform_v3_helpers.mli)
    and S4 (additive [gate_payload_term] / [payload_binder_names] in
    Purpose_gate). Every Pascard value keeps its exact type; only the
-   digest moves. Lower and Surface_bridge do not move. *)
+   digest moves. Lower and Surface_bridge do not move.
+
+   Lane 49 re-pin (Pascard only, 2026-11-03): the P1 diagnostics lane
+   adds the additive [warnings] field to [Canonical_v2.parsed]
+   (teaching-atom warnings travel with [Ok]) and the matching payload
+   to [resolve_v2_with_set_expr_spans]/[resolve_v2]; every old value
+   keeps its exact type and the installed unit inventory is unchanged.
+   Lower and Surface_bridge do not move.
+
+   Lane 48r4 merge re-pin (Pascard only): merging main 4d9041ab3 (lane
+   49) into the lane-48 branch combines both transitive closures, so
+   the digest is neither side's: recomputed from a fresh
+   @install build of the merged tree via ocamlobjinfo
+   (Interfaces imported row for Cabol_pascard__Pascard). Lower and
+   Surface_bridge are unchanged by the merge. *)
 let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
-let pascard_cmi_digest = "1444cec89f5788168f390b5c3b5b7e3c"
+let pascard_cmi_digest = "e8ebbd72d8929d2a06c98641ed8c4425"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"

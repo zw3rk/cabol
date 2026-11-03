@@ -1057,6 +1057,55 @@ The exit status is pluc's: 0 when the program evaluates (accept), 6 on an
 evaluation error such as the script's error term (reject), 2 when pluc cannot
 parse the program or an argument.
 
+### Evaluate Karda programs with the reference evaluator and with pluc
+`karda eval FILE.karda` compiles the program and runs the in-tree reference
+evaluator against a teaching fixture derived from the source itself: literal
+authorized keys become the signatories and a literal deadline bounds the
+validity range. Exit status 0 means the fixture accepts; 1 is a reject or
+compile error; 3 means there is no truthful fixture (a datum-bound program
+such as the FC01 claim/port, declared script parameters, an unsupported
+residual, or a residual that hits `error` under the fixture instead of
+deciding).
+```bash
+karda eval examples/karda/shared_signer.karda
+# exit 0, Success(unit) under [FIXTURE-FROM-SOURCE]
+karda eval examples/family/contracts/FC01-vesting/karda/claim.karda
+# exit 3: datum-bound programs have no teaching fixture
+```
+The fixture is friendly by design: it satisfies the source's own legs, so a
+rejecting vector (missing signer, early validity) needs an explicit hostile
+ScriptContext. Compile first, then apply the context with
+the fixed `pluc` (0.2.0 spells the five Data constructors capitalized:
+`Constr`, `Map`, `List`, `I`, `B`):
+```bash
+karda compile examples/family/contracts/FC01-vesting/karda/claim.karda -o claim.uplc
+pluc claim.uplc --arg '(con data (Constr 0 [...ScriptContext...]))'
+# exit 0 prints (program 1.1.0 (con unit ())) for accept; a validator
+# reject exits 6 with "Evaluation error: Encountered error term".
+```
+`karda cost FILE.karda` measures ledger cost through the same teaching
+fixture via `pluc --costs-stdout`; it needs `pluc` on PATH (exit 3 without
+it) and reports `pluc`'s failure when the fixture rejects.
+
+`karda compile` also accepts `--beneficiary PKH --minimum INT --deadline INT`
+(the three must be supplied together), but on an FC01 compile they are
+accepted and have no effect on the artifact: the specialization feeds only
+the compile-time probe fixture, never the residual
+(`src/karda/fc01_live_core.ml`: "The optional specialization remains for
+probe/compatibility only: changing it must not change the emitted UPLC.
+Compile still probes the artifact against a context whose datum carries the
+stated specialization, so a self-inconsistent probe still refuses."). The
+family ports (FC01 claim/port) read beneficiary and deadline from the
+spending datum at run time, so the flags do not reach them either — a
+`--minimum 40` vs `--minimum 60` compile of the FC01 claim is byte-identical
+(GEN-8: the factory-flag overlay "stays probe-only on FC01/FC03"). When the
+flags are supplied but the source takes a route that ignores them, `karda
+compile` prints one stderr warning naming the ignored flags (e.g. `warning:
+--beneficiary/--minimum/--deadline are not honored: ... does not affect the
+artifact`); the warning changes neither the exit code nor the UPLC. No
+warning is printed when the source takes the FC01 live route that consumes
+the specialization.
+
 ### Generate a CIP-57 Plutus blueprint
 ```bash
 cabol blueprint contract.cabol -o contract.plutus.json
