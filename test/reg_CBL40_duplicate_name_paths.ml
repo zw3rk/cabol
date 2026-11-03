@@ -115,6 +115,8 @@ let d_link =
 
 let d_wsdiv2 = datum_arg "Constr 0 [Constr 0 [I 42]]"
 
+let d_bind = datum_arg "Constr 0 [Constr 0 [I 42]]"
+
 (** Datum for the UNUSED-linkage audit probes: INPUT-DATA/UNUSED is
     PIC 9 holding 0. *)
 let d0 = datum_arg "Constr 0 [I 0]"
@@ -122,15 +124,26 @@ let d0 = datum_arg "Constr 0 [I 0]"
 let int0 = "(program 1.1.0 (con integer 0))"
 let int1 = "(program 1.1.0 (con integer 1))"
 let int2 = "(program 1.1.0 (con integer 2))"
+let int4 = "(program 1.1.0 (con integer 4))"
 let int6 = "(program 1.1.0 (con integer 6))"
 let int7 = "(program 1.1.0 (con integer 7))"
+let int24 = "(program 1.1.0 (con integer 24))"
+let int42 = "(program 1.1.0 (con integer 42))"
+let mem_limit = "Memory limit exceeded"
 let bs41 = "(program 1.1.0 (con bytestring #41))"
+let bs_empty = "(program 1.1.0 (con bytestring #))"
+let bs_zzz = "(program 1.1.0 (con bytestring #7a7a7a))"
+let bs_lt042gt = "(program 1.1.0 (con bytestring #3c3034323e))"
 let bs042 = "(program 1.1.0 (con bytestring #303432))"
 let grp7 = "(program 1.1.0 (con data (Constr 0 [I 7])))"
 
 (** Full value: "042" followed by twenty "-" separators. Asserted by
     prefix (the exact expansion is in the P3 cell comment). *)
 let bs042d = "(program 1.1.0 (con bytestring #303432"
+
+(** Full value: "42" followed by three "-" separators (width-2
+    formatting of 42). Asserted by prefix. *)
+let bs422d = "(program 1.1.0 (con bytestring #34322d2d2d))"
 
 let fault_unBData = "Type mismatch: unBData((I 7)) failed"
 let fault_unIData = "Type mismatch: unIData((Constr 0 [I 7])) failed"
@@ -385,6 +398,227 @@ let check_refuse name ~source ~sub ~base2 _ =
       | Some exe ->
           check_base tag level base2_exe base2
             (run_exe exe ~label:(name ^ "-b2") source_text level "")))
+    levels
+
+(** S3 map helpers: extract the "mappings" string from a
+    source-map JSON blob (the VLQ alphabet never contains a quote,
+    so a naive scan to the closing quote is exact) and decode the
+    0-based source lines it attributes anywhere. *)
+let extract_mappings json =
+  let key = "\"mappings\"" in
+  let lj = String.length json and lk = String.length key in
+  let rec find i =
+    if i + lk > lj then failwith "source map has no mappings field"
+    else if String.sub json i lk = key then i + lk
+    else find (i + 1)
+  in
+  let rec colon i =
+    if i >= lj then failwith "source map mappings field has no value"
+    else if json.[i] = ':' then i + 1
+    else colon (i + 1)
+  in
+  let rec quote i =
+    if i >= lj then failwith "source map mappings value not a string"
+    else if json.[i] = '"' then i + 1
+    else quote (i + 1)
+  in
+  let s = quote (colon (find 0)) in
+  let rec close i =
+    if i >= lj then failwith "source map mappings string unterminated"
+    else if json.[i] = '"' then i
+    else close (i + 1)
+  in
+  String.sub json s (close s - s)
+
+let vlq_digit c =
+  match c with
+  | 'A' .. 'Z' -> Char.code c - Char.code 'A'
+  | 'a' .. 'z' -> Char.code c - Char.code 'a' + 26
+  | '0' .. '9' -> Char.code c - Char.code '0' + 52
+  | '+' -> 62
+  | '/' -> 63
+  | _ -> failwith "source map mappings: bad VLQ digit"
+
+(** Decode one signed VLQ value at [pos]; returns (value, next). *)
+let decode_vlq s pos =
+  let rec go shift acc i =
+    let d = vlq_digit s.[i] in
+    let acc = acc lor ((d land 31) lsl shift) in
+    if d land 32 = 0 then (acc, i + 1) else go (shift + 5) acc (i + 1)
+  in
+  let raw, next = go 0 0 pos in
+  ((if raw land 1 = 1 then -(raw lsr 1) else raw lsr 1), next)
+
+(** Every 0-based source line attributed anywhere in [mappings]. *)
+let mappings_src_lines mappings =
+  let seen = Hashtbl.create 64 in
+  let n = String.length mappings in
+  let src = ref 0 in
+  let i = ref 0 in
+  while !i < n do
+    (match mappings.[!i] with
+    | ';' | ',' -> incr i
+    | _ ->
+        let _, j = decode_vlq mappings !i in
+        i := j;
+        if !i < n then (
+          match mappings.[!i] with
+          | ';' | ',' -> ()
+          | _ ->
+              let _, j = decode_vlq mappings !i in
+              i := j;
+              let dl, j = decode_vlq mappings !i in
+              i := j;
+              src := !src + dl;
+              Hashtbl.replace seen !src ();
+              let _, j = decode_vlq mappings !i in
+              i := j;
+              if !i < n then (
+                match mappings.[!i] with
+                | ';' | ',' -> ()
+                | _ ->
+                    let _, j = decode_vlq mappings !i in
+                    i := j)))
+  done;
+  Hashtbl.fold (fun k () acc -> k :: acc) seen []
+
+let read_file_bin path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let n = in_channel_length ic in
+      let b = Bytes.create n in
+      really_input ic b 0 n;
+      Bytes.to_string b)
+
+(** Compile the already-written [source_path] with [exe] at [level]
+    to the caller's out paths; returns (uplc, map) contents. *)
+let compile_map exe source_path level uplc_path map_path =
+  let cmd =
+    Printf.sprintf "%s compile %s -o %s --source-map --source-map-file %s%s"
+      (Filename.quote exe) (Filename.quote source_path)
+      (Filename.quote uplc_path) (Filename.quote map_path)
+      (match level with `O1 -> " -O 1" | `Default -> "")
+  in
+  let ic = Unix.open_process_in (cmd ^ " 2>&1") in
+  (try
+     while true do
+       ignore (input_line ic)
+     done
+   with End_of_file -> ());
+  let status = Unix.close_process_in ic in
+  let rc =
+    match status with
+    | Unix.WEXITED n -> n
+    | _ -> 127
+  in
+  if rc <> 0 then failwith "map-cell compile failed";
+  (read_file_bin uplc_path, read_file_bin map_path)
+
+(** Map cell: from the same source and output paths, HEAD and BASE3
+    emit byte-identical UPLC and byte-identical source maps, and the
+    map attributes the pasted paragraph to [perform_line_0]
+    (0-based source line of the PERFORM call site). *)
+let check_map_same name ~source ~perform_line_0 _ =
+  List.iter
+    (fun (level, lname) ->
+      let tag = name ^ "-" ^ lname in
+      let path = Filename.temp_file ("cbl40_" ^ name) ".cabol" in
+      let uplc_path = path ^ ".uplc" in
+      let map_path = path ^ ".map" in
+      Fun.protect
+        ~finally:(fun () ->
+          List.iter
+            (fun p -> (try Sys.remove p with Sys_error _ -> ()))
+            [ path; uplc_path; map_path ])
+        (fun () ->
+          let oc = open_out_bin path in
+          Fun.protect
+            ~finally:(fun () -> close_out_noerr oc)
+            (fun () -> output_string oc source);
+          let hu, hm = compile_map head_exe path level uplc_path map_path in
+          (match base3_exe with
+          | None -> skip_if true (tag ^ ": BASE3 not provided")
+          | Some exe ->
+              let bu, bm = compile_map exe path level uplc_path map_path in
+              assert_equal ~msg:(tag ^ ": UPLC differs from BASE3")
+                ~printer:(fun s -> s)
+                bu hu;
+              assert_equal ~msg:(tag ^ ": source map differs from BASE3")
+                ~printer:(fun s -> s)
+                bm hm;
+              let lines = mappings_src_lines (extract_mappings hm) in
+              assert_bool
+                (Printf.sprintf "%s: no map entry at PERFORM line (0-based %d)"
+                   tag perform_line_0)
+                (List.mem perform_line_0 lines))))
+    levels
+
+(** Refusal cell for a NEW round-3 refusal: HEAD refuses with [sub]
+    (substring of the normalised first line) at both levels, while
+    the bases still compile — BASE3 / BASE2 outcomes are the recorded
+    [base3] / [base2] (values need [datum], as in a value cell). *)
+let check_refuse_new name ~source ~datum ~sub ~base3 ~base2 _ =
+  require_pluc ();
+  List.iter
+    (fun (level, lname) ->
+      let tag = name ^ "-" ^ lname in
+      let h = run_exe head_exe ~label:(name ^ "-h") source level datum in
+      (match h with
+      | `Refuse line ->
+          assert_bool
+            (Printf.sprintf "%s: HEAD refusal %S lacks %S" tag line sub)
+            (contains line ~sub)
+      | `Eval line ->
+          assert_failure
+            (Printf.sprintf "%s: HEAD evaluated (%s), want refusal with %S" tag
+               line sub));
+      (match base3_exe with
+      | None -> skip_if true (tag ^ ": BASE3 not provided")
+      | Some exe ->
+          check_base tag level base3_exe base3
+            (run_exe exe ~label:(name ^ "-b3") source level datum));
+      (match base2_exe with
+      | None -> skip_if true (tag ^ ": BASE2 not provided")
+      | Some exe ->
+          check_base tag level base2_exe base2
+            (run_exe exe ~label:(name ^ "-b2") source level datum)))
+    levels
+
+(** Lane 40 T1: identical declarations bind first-match, so both
+    declaration orders must produce byte-identical UPLC (HEAD, both
+    levels). Value agreement is pinned by the two [check_value]
+    cells; this cell pins the order-independence of the bytes. *)
+let check_uplc_ident name ~source_first ~source_second _ =
+  List.iter
+    (fun (level, lname) ->
+      let tag = name ^ "-" ^ lname in
+      let with_path source f =
+        let path = Filename.temp_file ("cbl40_" ^ name) ".cabol" in
+        Fun.protect
+          ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+          (fun () ->
+            let oc = open_out_bin path in
+            Fun.protect
+              ~finally:(fun () -> close_out_noerr oc)
+              (fun () -> output_string oc source);
+            f path)
+      in
+      let uplc label source =
+        with_path source (fun path ->
+            match compile_path head_exe path level with
+            | 0, _, Some u -> u
+            | rc, out, _ ->
+                assert_failure
+                  (Printf.sprintf "%s: HEAD %s compile failed (rc=%d): %s" tag
+                     label rc (first_line out)))
+      in
+      let u1 = uplc "first" source_first in
+      let u2 = uplc "second" source_second in
+      assert_equal ~msg:(tag ^ ": HEAD UPLC differs across declaration order")
+        ~printer:(fun s -> s)
+        u1 u2)
     levels
 
 (** Lane 40 P1: the loop must thread the CORR leaf bindings, not the
@@ -781,6 +1015,40 @@ DO-CORR.
        MOVE CORRESPONDING A TO B.
 |}
 
+(** Lane 40 S2 (review B2): a dataless item carrying only 88s is
+    an elementary CORR leaf unconditionally — condition names are
+    never moved and never block a pair. Reviewer p6_dl_corr_ret:
+    SET ON-A stores integer 1 in F OF G (p6_dl_set_read_g agrees on
+    every exe); the CORR move copies whatever F OF G holds. The
+    SET-vs-MOVE representation gap itself (MOVE "1" TO F gives #31)
+    is backlog, untouched here. *)
+let s2_dl_corr_ret =
+  prog ~id:"S2-DL-CORR-RET"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 A.
+10 F.
+88 ON-A VALUE "1".
+01 H.
+05 B.
+10 F.
+88 ON-B VALUE "1".
+01 R PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       SET ON-A TO TRUE.
+       MOVE CORRESPONDING A TO B.
+       GOBACK RETURNING F OF H.
+|}
+
 (** A loop calling a paragraph whose body is a direct CORR: the
     paragraph's write threads through the loop. *)
 let p2_loop_para_corr =
@@ -808,6 +1076,189 @@ MAIN-LOGIC.
        GOBACK RETURNING N OF H.
 DO-CORR.
        MOVE CORRESPONDING A TO B.
+|}
+
+(** Lane 40 S1 (review B1): a loop body that is ONLY [PERFORM p
+    THRU q] must splice the range's writes across iterations, like
+    the multi-statement body path. Reviewer p2_thru_single_vary:
+    VARYING with the tail adding 2 twice. *)
+let s1_thru_single_vary =
+  prog ~id:"S1-THRU-SINGLE-VARY"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9 VALUE 0.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM PA THRU PB END-PERFORM.
+       GOBACK RETURNING N.
+PA.
+       CONTINUE.
+PB.
+       ADD 2 TO N.
+|}
+
+(** Lane 40 S1 (review B1): single-statement THRU body with the
+    loop counter advanced in the range head; the counter must
+    advance or the loop never terminates. Reviewer
+    p2_thru_single_counter_head. *)
+let s1_thru_single_head =
+  prog ~id:"S1-THRU-SINGLE-HEAD"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9 VALUE 0.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM UNTIL I > 1 PERFORM PA THRU PB END-PERFORM.
+       GOBACK RETURNING N.
+PA.
+       ADD 1 TO I.
+PB.
+       ADD 2 TO N.
+|}
+
+(** Lane 40 S1 (review B1): single-statement THRU body under an
+    UNTIL over the accumulated value itself. Reviewer
+    p2_thru_single_until_n. *)
+let s1_thru_single_until_n =
+  prog ~id:"S1-THRU-SINGLE-UNTIL-N"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9 VALUE 0.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM UNTIL N > 3 PERFORM PA THRU PB END-PERFORM.
+       GOBACK RETURNING N.
+PA.
+       CONTINUE.
+PB.
+       ADD 2 TO N.
+|}
+
+(** Lane 40 S1 (review B1): nested THRU ranges — the range head
+    paragraph itself performs a second THRU range. Both ranges'
+    writes thread through the loop (two iterations of 10 + 2). *)
+let s1_nested_thru =
+  prog ~id:"S1-NESTED-THRU"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9 VALUE 0.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM PA THRU PB END-PERFORM.
+       GOBACK RETURNING N.
+PA.
+       PERFORM PX THRU PY.
+PB.
+       ADD 2 TO N.
+PX.
+       CONTINUE.
+PY.
+       ADD 10 TO N.
+|}
+
+(** Lane 40 S1 (review B1): a single PERFORM of a paragraph whose
+    body is itself a THRU range. Already right on L40R2 via the
+    single-paragraph splice (regression pin: byte-identical UPLC
+    before/after S1); stale on both bases. *)
+let s1_para_thru =
+  prog ~id:"S1-PARA-THRU"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9 VALUE 0.
+01 I PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2 PERFORM P END-PERFORM.
+       GOBACK RETURNING N.
+P.
+       PERFORM PA THRU PB.
+PA.
+       CONTINUE.
+PB.
+       ADD 2 TO N.
+|}
+
+(** Lane 40 S3 (review N1): the reviewer's sm6d reproducer —
+    paragraph Q (a VARYING loop followed by an IF) performed once
+    after an IF. The pasted body must stay attributed to the PERFORM
+    call site (1-based line 26, 0-based 25), not the preceding IF
+    (line 23). Embedded byte-for-byte from the reviewer probe so the
+    line numbers are the ones mapcmp reported. *)
+let s3_sm6d =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. REVIEW-PROBE.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 J PIC 9 VALUE 0.
+01 R PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       IF I > 5
+       REJECT BECAUSE "A"
+       END-IF.
+       PERFORM Q.
+       REJECT BECAUSE "X".
+Q.
+       PERFORM VARYING J FROM 1 BY 1 UNTIL J > 2
+           ADD 1 TO R
+       END-PERFORM.
+       IF R < 1
+           REJECT BECAUSE "Y"
+       END-IF.
+END CONTRACT REVIEW-PROBE.
 |}
 
 (** Lane 40 P3: qualified MAP dispatch must use the referenced
@@ -1264,11 +1715,12 @@ MAIN-LOGIC.
        GOBACK RETURNING N OF G.
 |}
 
-(** Audit P3 binders: a MATCHING bind over a WS-duplicate name
-    observes the FIRST declaration (M OF G, PIC 9(3)): the bind
-    formats the integer 42 as "042", then the twenty preloaded
-    dashes follow. The bases resolve the bind to the LAST
-    declaration (M OF H, PIC X(3)) and fault holding raw Data. *)
+(** Lane 40 S4 (review N2, before/after): a MATCHING bind over a
+    WS-duplicate name with CONFLICTING conversions (M OF G PIC 9(3)
+    vs M OF H PIC X(3)) was a first-match value (HEAD bound M OF G:
+    "042" + twenty dashes; both bases faulted holding raw Data).
+    After S4 it is a CBL-77 refusal at the binder's span, and the
+    renamed twin below keeps the value coverage. *)
 let a_bind_wsdiv2 =
   prog ~id:"A-BIND-WSDIV2"
     {|DATA DIVISION.
@@ -1294,6 +1746,799 @@ WHEN CONSTR 0 (m)
 STRING m DELIMITED BY SIZE INTO OUT END-STRING
 END-EVALUATE.
 GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 S4: renamed twin of [a_bind_wsdiv2] keeping the value
+    coverage — H.M becomes H.K, so the binder is singly-declared and
+    binds M OF G on every exe (byte-identical UPLC everywhere). *)
+let s4_abind_uniq =
+  prog ~id:"S4-ABIND-UNIQ"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(3).
+01 H.
+05 K PIC X(3).
+01 OUT PIC X(23) VALUE "-----------------------".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+EVALUATE MATCHING D
+WHEN CONSTR 0 (m)
+STRING m DELIMITED BY SIZE INTO OUT END-STRING
+END-EVALUATE.
+GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 S4 (review N2, before/after): reviewer p3_bind_pic_first
+    (G.M PIC 9(3), H.M MAP-OF) was a first-match value on HEAD
+    ("042--") and a run-time fault on both bases; after S4 it is a
+    CBL-77 refusal at the binder's span. *)
+let s4_bind_pic_first =
+  prog ~id:"S4-BIND-PIC-FIRST"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(3).
+01 H.
+05 M MAP-OF INTEGER TO INTEGER.
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 S4: renamed twin of [s4_bind_pic_first] — H.M becomes
+    H.K, so the binder binds the unique M OF G (byte-identical UPLC
+    to the old first-match value on every exe). *)
+let s4_pic_uniq =
+  prog ~id:"S4-PIC-UNIQ"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(3).
+01 H.
+05 K MAP-OF INTEGER TO INTEGER.
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 S4 (review N2, before/after): reviewer p3_bind_map_first
+    (declarations swapped: G.M MAP-OF, H.M PIC 9(3)) was a run-time
+    fault on HEAD and a first-match value on both bases; after S4 it
+    is the same CBL-77 refusal at the binder's span. *)
+let s4_bind_map_first =
+  prog ~id:"S4-BIND-MAP-FIRST"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M MAP-OF INTEGER TO INTEGER.
+01 H.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 S4: renamed twin of [s4_bind_map_first] — G.M becomes
+    G.K, so the binder binds the unique M OF H (byte-identical UPLC
+    to the old first-match value on every exe). *)
+let s4_map_uniq =
+  prog ~id:"S4-MAP-UNIQ"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 K MAP-OF INTEGER TO INTEGER.
+01 H.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 T1 (review B3): same-conversion duplicates whose
+    pictures differ are ambiguous — G.M PIC 9(3) vs H.M PIC 9(2):
+    first-match binds "042--" in this order and "42---" swapped.
+    After T1 both orders refuse CBL-77 at the binder's span. *)
+let t1_bind_w3_w2 =
+  prog ~id:"T1-BIND-W3-W2"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(3).
+01 H.
+05 M PIC 9(2).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 T1 (review B3): declaration-order swap of
+    [t1_bind_w3_w2] — G.M PIC 9(2), H.M PIC 9(3). After T1 this
+    order refuses with the same CBL-77 at the binder's span. *)
+let t1_bind_w2_w3 =
+  prog ~id:"T1-BIND-W2-W3"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(2).
+01 H.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 T1 (review B3): G.M PIC S9(3) vs H.M PIC 9(3) — the
+    accept/refuse flips with declaration order under first-match
+    (this order: CBL-69; swapped: accepted). After T1 both orders
+    refuse CBL-77 at the binder's span. *)
+let t1_bind_signed_first =
+  prog ~id:"T1-BIND-SIGNED-FIRST"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC S9(3).
+01 H.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 T1 (review B3): declaration-order swap of
+    [t1_bind_signed_first] — G.M PIC 9(3), H.M PIC S9(3). After T1
+    this order refuses with the same CBL-77 at the binder's span. *)
+let t1_bind_signed_second =
+  prog ~id:"T1-BIND-SIGNED-SECOND"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(3).
+01 H.
+05 M PIC S9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 T1: identical-declaration duplicates keep first-match —
+    G.M PIC 9(3), H.M PIC 9(3): "042--" on every exe, both orders,
+    byte-identical UPLC across the swap (pinned by
+    [check_uplc_ident] below). *)
+let t1_bind_ident_gh =
+  prog ~id:"T1-BIND-IDENT-GH"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(3).
+01 H.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 T1: declaration-order swap of [t1_bind_ident_gh] — the
+    H record is declared first. Identical declarations, so the same
+    "042--" on every exe. *)
+let t1_bind_ident_hg =
+  prog ~id:"T1-BIND-IDENT-HG"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 H.
+05 M PIC 9(3).
+01 G.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 Q1 (review B4): G.M sits under an OCCURS parent, H.M
+    is plain — same bare key, different chains. The OCCURS-parent
+    order evaluates "042--"; the swapped order faults at run time.
+    After Q1 both orders refuse CBL-77 at the binder's span. *)
+let q1_bind_occurs_first =
+  prog ~id:"Q1-BIND-OCCURS-FIRST"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 T OCCURS 2 TIMES.
+10 M PIC 9(3).
+01 H.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 Q1 (review B4): declaration-order swap of
+    [q1_bind_occurs_first] — the plain H record is declared first.
+    After Q1 this order refuses with the same CBL-77 at the binder's
+    span. *)
+let q1_bind_occurs_second =
+  prog ~id:"Q1-BIND-OCCURS-SECOND"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 H.
+05 M PIC 9(3).
+01 G.
+05 T OCCURS 2 TIMES.
+10 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 Q1 (review B4): the OCCURS DYNAMIC parent variant —
+    same order-dependence (value vs run-time fault), same refusal
+    after Q1. *)
+let q1_bind_occdyn_first =
+  prog ~id:"Q1-BIND-OCCDYN-FIRST"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 T OCCURS DYNAMIC.
+10 M PIC 9(3).
+01 H.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 Q1 (review B4): declaration-order swap of
+    [q1_bind_occdyn_first]. *)
+let q1_bind_occdyn_second =
+  prog ~id:"Q1-BIND-OCCDYN-SECOND"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 H.
+05 M PIC 9(3).
+01 G.
+05 T OCCURS DYNAMIC.
+10 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 Q1 (review B4): the OCCURS grandparent variant — M two
+    levels under the OCCURS table. Same order-dependence, same
+    refusal after Q1. *)
+let q1_bind_deep_first =
+  prog ~id:"Q1-BIND-DEEP-FIRST"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 T OCCURS 2 TIMES.
+10 U.
+15 M PIC 9(3).
+01 H.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 Q1 (review B4): declaration-order swap of
+    [q1_bind_deep_first]. *)
+let q1_bind_deep_second =
+  prog ~id:"Q1-BIND-DEEP-SECOND"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 H.
+05 M PIC 9(3).
+01 G.
+05 T OCCURS 2 TIMES.
+10 U.
+15 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING m DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 Q1 (review B4): two-operand STRING — the same chain
+    gap with a "<" ... ">" frame. *)
+let q1_bind_strtwo_first =
+  prog ~id:"Q1-BIND-STRTWO-FIRST"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 T OCCURS 2 TIMES.
+10 M PIC 9(3).
+01 H.
+05 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING "<" m ">" DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 Q1 (review B4): declaration-order swap of
+    [q1_bind_strtwo_first]. *)
+let q1_bind_strtwo_second =
+  prog ~id:"Q1-BIND-STRTWO-SECOND"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 H.
+05 M PIC 9(3).
+01 G.
+05 T OCCURS 2 TIMES.
+10 M PIC 9(3).
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       STRING "<" m ">" DELIMITED BY SIZE INTO OUT END-STRING
+       END-EVALUATE.
+       GOBACK RETURNING OUT.
+|}
+
+(** Lane 40 Q1 (review N17): picture-less groups with different
+    subordinates — same bare key, different subtrees. MOVE
+    CORRESPONDING pairs the first declaration's subordinates, so
+    the two orders return different values ("zzz" vs empty). After
+    Q1 both orders refuse CBL-77 at the binder's span. *)
+let q1_bind_corr_b_first =
+  prog ~id:"Q1-BIND-CORR-B-FIRST"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M.
+10 A PIC 9(3).
+01 H.
+05 M.
+10 B PIC X(3).
+10 C PIC 9.
+01 RG.
+05 A PIC 9(3) VALUE 0.
+05 B PIC X(3) VALUE "zzz".
+05 C PIC 9 VALUE 0.
+01 OUT PIC X(5) VALUE "-----".
+01 OUT9 PIC 9(5) VALUE 0.
+01 R PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       MOVE CORRESPONDING m TO RG
+       END-EVALUATE.
+       GOBACK RETURNING B OF RG.
+|}
+
+(** Lane 40 Q1 (review N17): declaration-order swap of
+    [q1_bind_corr_b_first]. *)
+let q1_bind_corr_b_second =
+  prog ~id:"Q1-BIND-CORR-B-SECOND"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 H.
+05 M.
+10 B PIC X(3).
+10 C PIC 9.
+01 G.
+05 M.
+10 A PIC 9(3).
+01 RG.
+05 A PIC 9(3) VALUE 0.
+05 B PIC X(3) VALUE "zzz".
+05 C PIC 9 VALUE 0.
+01 OUT PIC X(5) VALUE "-----".
+01 OUT9 PIC 9(5) VALUE 0.
+01 R PIC 9 VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       MOVE CORRESPONDING m TO RG
+       END-EVALUATE.
+       GOBACK RETURNING B OF RG.
+|}
+
+(** Lane 40 Q1 (review B4): the k17 OCCURS-parent shape with a
+    MOVE sink — accepted as 42 under T1 (identical bare keys) in
+    both orders. The chain key refuses it now, like the STRING
+    twin. *)
+let q1_bind_move_first =
+  prog ~id:"Q1-BIND-MOVE-FIRST"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 T OCCURS 2 TIMES.
+10 M PIC 9(3).
+01 H.
+05 M PIC 9(3).
+01 OUT9 PIC 9(5) VALUE 0.
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       MOVE m TO OUT9
+       END-EVALUATE.
+       GOBACK RETURNING OUT9.
+|}
+
+(** Lane 40 Q1 (review B4): declaration-order swap of
+    [q1_bind_move_first] — the plain G record is declared first. *)
+let q1_bind_move_second =
+  prog ~id:"Q1-BIND-MOVE-SECOND"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 M PIC 9(3).
+01 H.
+05 T OCCURS 2 TIMES.
+10 M PIC 9(3).
+01 OUT9 PIC 9(5) VALUE 0.
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       MOVE m TO OUT9
+       END-EVALUATE.
+       GOBACK RETURNING OUT9.
+|}
+
+(** Lane 40 Q1: identical declarations under identical contexts —
+    both M under the same OCCURS shape — keep first-match: 42 on
+    every exe, both orders, byte-identical UPLC across the swap
+    (pinned by [check_uplc_ident] below). *)
+let q1_bind_ident_occ_gh =
+  prog ~id:"Q1-BIND-IDENT-OCC-GH"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G.
+05 T OCCURS 2 TIMES.
+10 M PIC 9(3).
+01 H.
+05 T OCCURS 2 TIMES.
+10 M PIC 9(3).
+01 OUT9 PIC 9(5) VALUE 0.
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       MOVE m TO OUT9
+       END-EVALUATE.
+       GOBACK RETURNING OUT9.
+|}
+
+(** Lane 40 Q1: declaration-order swap of [q1_bind_ident_occ_gh] —
+    identical declarations, identical contexts, so the same 42 on
+    every exe. *)
+let q1_bind_ident_occ_hg =
+  prog ~id:"Q1-BIND-IDENT-OCC-HG"
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 H.
+05 T OCCURS 2 TIMES.
+10 M PIC 9(3).
+01 G.
+05 T OCCURS 2 TIMES.
+10 M PIC 9(3).
+01 OUT9 PIC 9(5) VALUE 0.
+01 OUT PIC X(5) VALUE "-----".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TX.
+10 FILLER PIC X.
+05 RDM.
+10 FILLER PIC X.
+05 SCRIPT-INFO.
+10 DATUM.
+15 D USAGE DATA.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE MATCHING D
+       WHEN CONSTR 0 (m)
+       MOVE m TO OUT9
+       END-EVALUATE.
+       GOBACK RETURNING OUT9.
 |}
 
 (** Shared skeleton for the bare-N refusal probes: N duplicated
@@ -1567,6 +2812,16 @@ MAIN-LOGIC.
 
 let amb_n = "[CBL-77] N is ambiguous (N OF A, N OF B); qualify it"
 let amb_m = "[CBL-77] M is ambiguous (M OF G, M OF H); qualify it"
+let amb_m_pat = "[CBL-77] m is ambiguous (M OF G, M OF H); qualify it"
+let amb_m_pat_hg = "[CBL-77] m is ambiguous (M OF H, M OF G); qualify it"
+
+(** Lane 40 Q1 (review B4): the OCCURS parent's immediate name, not
+    the 01 record's, is what the declaration message names. *)
+let amb_m_th = "[CBL-77] m is ambiguous (M OF T, M OF H); qualify it"
+let amb_m_ht = "[CBL-77] m is ambiguous (M OF H, M OF T); qualify it"
+let amb_m_uh = "[CBL-77] m is ambiguous (M OF U, M OF H); qualify it"
+let amb_m_hu = "[CBL-77] m is ambiguous (M OF H, M OF U); qualify it"
+let amb_m_gt = "[CBL-77] m is ambiguous (M OF G, M OF T); qualify it"
 
 let suite =
   "CBL40"
@@ -1633,6 +2888,32 @@ let suite =
          >:: check_value "p2_loop_para_corr" ~source:p2_loop_para_corr
                 ~datum:d0 ~head:int1 ~base3:(`Value int2)
                 ~base2:(`Value int2);
+         (* S1 *)
+         "s1_thru_single_vary"
+         >:: check_value "s1_thru_single_vary" ~source:s1_thru_single_vary
+                ~datum:d0 ~head:int4 ~base3:(`Value int0)
+                ~base2:(`Value int0);
+         "s1_thru_single_head"
+         >:: check_value "s1_thru_single_head" ~source:s1_thru_single_head
+                ~datum:d0 ~head:int4 ~base3:(`Value mem_limit)
+                ~base2:(`Value mem_limit);
+         "s1_thru_single_until_n"
+         >:: check_value "s1_thru_single_until_n"
+                ~source:s1_thru_single_until_n ~datum:d0 ~head:int4
+                ~base3:(`Value mem_limit) ~base2:(`Value mem_limit);
+         "s1_nested_thru"
+         >:: check_value "s1_nested_thru" ~source:s1_nested_thru ~datum:d0
+                ~head:int24 ~base3:(`Value int0) ~base2:(`Value int0);
+         "s1_para_thru"
+         >:: check_value "s1_para_thru" ~source:s1_para_thru ~datum:d0
+                ~head:int4 ~base3:(`Value int0) ~base2:(`Value int0);
+         (* S2 *)
+         "s2_dl_corr_ret"
+         >:: check_value "s2_dl_corr_ret" ~source:s2_dl_corr_ret ~datum:d0
+                ~head:int1 ~base3:(`Value bs_empty) ~base2:(`Value int1);
+         (* S3 *)
+         "s3_sm6d"
+         >:: check_map_same "s3_sm6d" ~source:s3_sm6d ~perform_line_0:25;
          (* P3 *)
          "p3_map_g"
          >:: check_value "p3_map_g" ~source:p3_map_g ~datum:d_map ~head:int7
@@ -1714,10 +2995,131 @@ let suite =
                 ~head:int1
                 ~base3:(`Value int1) ~base2:(`Value int1);
          "a_bind_wsdiv2"
-         >:: check_value "a_bind_wsdiv2" ~source:a_bind_wsdiv2 ~datum:d_wsdiv2
-                ~head:bs042d
+         >:: check_refuse_new "a_bind_wsdiv2" ~source:a_bind_wsdiv2
+                ~datum:d_wsdiv2 ~sub:amb_m_pat
                 ~base3:(`Value fault_bsconst)
                 ~base2:(`Value fault_bsconst);
+         (* S4 *)
+         "s4_abind_uniq"
+         >:: check_value "s4_abind_uniq" ~source:s4_abind_uniq ~datum:d_bind
+                ~head:bs042d
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "s4_bind_pic_first"
+         >:: check_refuse_new "s4_bind_pic_first" ~source:s4_bind_pic_first
+                ~datum:d_bind ~sub:amb_m_pat
+                ~base3:(`Value fault_bsconst)
+                ~base2:(`Value fault_bsconst);
+         "s4_pic_uniq"
+         >:: check_value "s4_pic_uniq" ~source:s4_pic_uniq ~datum:d_bind
+                ~head:bs042d
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "s4_bind_map_first"
+         >:: check_refuse_new "s4_bind_map_first" ~source:s4_bind_map_first
+                ~datum:d_bind ~sub:amb_m_pat
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "s4_map_uniq"
+         >:: check_value "s4_map_uniq" ~source:s4_map_uniq ~datum:d_bind
+                ~head:bs042d
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         (* T1 (review B3) *)
+         "t1_bind_w3_w2"
+         >:: check_refuse_new "t1_bind_w3_w2" ~source:t1_bind_w3_w2
+                ~datum:d_bind ~sub:amb_m_pat
+                ~base3:(`Value bs422d) ~base2:(`Value bs422d);
+         "t1_bind_w2_w3"
+         >:: check_refuse_new "t1_bind_w2_w3" ~source:t1_bind_w2_w3
+                ~datum:d_bind ~sub:amb_m_pat
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "t1_bind_signed_first"
+         >:: check_refuse_new "t1_bind_signed_first"
+                ~source:t1_bind_signed_first ~datum:d_bind ~sub:amb_m_pat
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "t1_bind_signed_second"
+         >:: check_refuse_new "t1_bind_signed_second"
+                ~source:t1_bind_signed_second ~datum:d_bind ~sub:amb_m_pat
+                ~base3:(`Refuse "CBL-69") ~base2:(`Refuse "CBL-69");
+         "t1_bind_ident_gh"
+         >:: check_value "t1_bind_ident_gh" ~source:t1_bind_ident_gh
+                ~datum:d_bind ~head:bs042d
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "t1_bind_ident_hg"
+         >:: check_value "t1_bind_ident_hg" ~source:t1_bind_ident_hg
+                ~datum:d_bind ~head:bs042d
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "t1_bind_ident_swap"
+         >:: check_uplc_ident "t1_bind_ident_swap"
+                ~source_first:t1_bind_ident_gh
+                ~source_second:t1_bind_ident_hg;
+         (* Q1 (review B4 + N17) *)
+         "q1_bind_occurs_first"
+         >:: check_refuse_new "q1_bind_occurs_first"
+                ~source:q1_bind_occurs_first ~datum:d_bind ~sub:amb_m_th
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "q1_bind_occurs_second"
+         >:: check_refuse_new "q1_bind_occurs_second"
+                ~source:q1_bind_occurs_second ~datum:d_bind ~sub:amb_m_ht
+                ~base3:(`Value fault_bsconst)
+                ~base2:(`Value fault_bsconst);
+         "q1_bind_occdyn_first"
+         >:: check_refuse_new "q1_bind_occdyn_first"
+                ~source:q1_bind_occdyn_first ~datum:d_bind ~sub:amb_m_th
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "q1_bind_occdyn_second"
+         >:: check_refuse_new "q1_bind_occdyn_second"
+                ~source:q1_bind_occdyn_second ~datum:d_bind ~sub:amb_m_ht
+                ~base3:(`Value fault_bsconst)
+                ~base2:(`Value fault_bsconst);
+         "q1_bind_deep_first"
+         >:: check_refuse_new "q1_bind_deep_first"
+                ~source:q1_bind_deep_first ~datum:d_bind ~sub:amb_m_uh
+                ~base3:(`Value bs042d) ~base2:(`Value bs042d);
+         "q1_bind_deep_second"
+         >:: check_refuse_new "q1_bind_deep_second"
+                ~source:q1_bind_deep_second ~datum:d_bind ~sub:amb_m_hu
+                ~base3:(`Value fault_bsconst)
+                ~base2:(`Value fault_bsconst);
+         "q1_bind_strtwo_first"
+         >:: check_refuse_new "q1_bind_strtwo_first"
+                ~source:q1_bind_strtwo_first ~datum:d_bind ~sub:amb_m_th
+                ~base3:(`Value bs_lt042gt) ~base2:(`Value bs_lt042gt);
+         "q1_bind_strtwo_second"
+         >:: check_refuse_new "q1_bind_strtwo_second"
+                ~source:q1_bind_strtwo_second ~datum:d_bind ~sub:amb_m_ht
+                ~base3:(`Value fault_bsconst)
+                ~base2:(`Value fault_bsconst);
+         "q1_bind_corr_b_first"
+         >:: check_refuse_new "q1_bind_corr_b_first"
+                ~source:q1_bind_corr_b_first ~datum:d_bind ~sub:amb_m_pat
+                ~base3:(`Value bs_zzz) ~base2:(`Value bs_zzz);
+         "q1_bind_corr_b_second"
+         >:: check_refuse_new "q1_bind_corr_b_second"
+                ~source:q1_bind_corr_b_second ~datum:d_bind
+                ~sub:amb_m_pat_hg ~base3:(`Value bs_empty)
+                (* BASE2 (l38) fails the H-first CORR at both levels;
+                   the first output line differs by level ("CPS
+                   optimizations: ..." at -O 1, "[BE-CPS-WF] ..."
+                   at default), so pin the shared prefix. *)
+                ~base2:(`Refuse "CPS");
+         "q1_bind_move_first"
+         >:: check_refuse_new "q1_bind_move_first"
+                ~source:q1_bind_move_first ~datum:d_bind ~sub:amb_m_th
+                ~base3:(`Value int42) ~base2:(`Value int42);
+         "q1_bind_move_second"
+         >:: check_refuse_new "q1_bind_move_second"
+                ~source:q1_bind_move_second ~datum:d_bind ~sub:amb_m_gt
+                ~base3:(`Value int42) ~base2:(`Value int42);
+         "q1_bind_ident_occ_gh"
+         >:: check_value "q1_bind_ident_occ_gh" ~source:q1_bind_ident_occ_gh
+                ~datum:d_bind ~head:int42
+                ~base3:(`Value int42) ~base2:(`Value int42);
+         "q1_bind_ident_occ_hg"
+         >:: check_value "q1_bind_ident_occ_hg" ~source:q1_bind_ident_occ_hg
+                ~datum:d_bind ~head:int42
+                ~base3:(`Value int42) ~base2:(`Value int42);
+         "q1_bind_ident_occ_swap"
+         >:: check_uplc_ident "q1_bind_ident_occ_swap"
+                ~source_first:q1_bind_ident_occ_gh
+                ~source_second:q1_bind_ident_occ_hg;
          (* refusals *)
          "r_bare_read"
          >:: check_refuse "r_bare_read" ~source:r_bare_read ~sub:amb_n

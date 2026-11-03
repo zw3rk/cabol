@@ -617,10 +617,12 @@ let legacy_e2215 =
   "KARD-E2215 line 7, column 17-line 7, column 24: sha256' digest must be \
    64 hex characters (32 bytes), got \"" ^ legacy_e2215_digest ^ "\""
 
+(* G2 (class 5): scalar equality is refused with the route law on schemas
+   without scalar equality (including the default schema). *)
 let legacy_typing_e2304 =
-  "KARD-E2304 line 1, column 4-line 1, column 9: equality requires \
-   same-typed scalar operands or a bounded Output/Input/Asset vector and \
-   matching scalar"
+  "KARD-E2304 line 1, column 4-line 1, column 9: scalar equality is not \
+   available on this route; equality needs a bounded Output/Input/Asset \
+   vector and a matching scalar"
 
 let legacy_n_split_v4 =
   "KARD-E2602 line 1, column 9-line 1, column 9: unknown Plutus version \
@@ -889,11 +891,12 @@ let () =
            | None ->
                prerr_endline "public sha missing";
                exit 1)));
-  (* MODE conflict: auto keeps historical 1:1 point text; located uses MODE token. *)
+  (* MODE conflict: auto keeps historical 1:1 point text; located uses MODE token.
+     G2 (class 5, DEBT-DEFECTS-4): the bridge legacy string names the file. *)
   let legacy_mode =
-    "KARD-E2470 line 1, column 1-line 1, column 1: the source declares MODE \
-     residual (line 1) but the caller requested mode fixture-residual; remove \
-     one of them"
+    "mode.karda:KARD-E2470 line 1, column 1-line 1, column 1: the source \
+     declares MODE residual (line 1) but the caller requested mode \
+     fixture-residual; remove one of them"
   in
   let mode_src = "  MODE RESIDUAL\nASSERT \"ben\" IN SIGNERS\n" in
   (try

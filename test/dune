@@ -513,6 +513,20 @@
  (action
   (run %{test})))
 
+; Lane 52: an OCCURS table inside a USAGE DATA TAG datum group is one
+; field holding a Data List of exactly n elements. The shared gate now
+; checks that shape (element kind per PIC/USAGE); unsupported element
+; kinds refuse at compile time, located. Evaluated with the real pluc
+; on PATH (fail closed when absent).
+(test
+ (name reg_CBL52_occurs_datum_list)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_CBL52_occurs_datum_list)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; CBL-62: unsubscripted table-field references refuse with the located
 ; [CBL-62] diagnostic at every element position; whole-table positions
 ; (SEARCH, LENGTH OF, CONTAINS, DISPLAY, INSPECT target) and subscripted
@@ -790,6 +804,34 @@
   (setenv OUNIT_RUNNER sequential
    (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
     (run %{test})))))
+; Lane 43 round 4 (review r2 N2): flat-encoder battery against the
+; real pluc on PATH (fail closed when absent: the battery skips with
+; a message). Compares Cabol_uplc.Flat_encode hex with pluc flat
+; output on all 212 adversarial cases; cases pluc rejects must
+; encode to None.
+(test
+ (name flat_encode_pluc_battery)
+ (libraries ounit2 unix cabol_uplc zarith)
+ (modules flat_encode_pluc_battery)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
+; Lane 41 r5: branch continuations (review N12 — every IF/EVALUATE/
+; SEARCH/MATCHING arm runs the rest exactly once; halts keep none).
+; Same value-level route (real exes, real pluc on PATH), at O1 and
+; default. HEAD pins plus recorded BASE3 (CABOL_CBL41B_BASE3, lane-39
+; base) and R4 (CABOL_CBL41B_R4, lane-41 round-4 exe) outcomes.
+; Without a base exe its assertions SKIP, never pass.
+(test
+ (name reg_CBL41b_branch_continuations)
+ (libraries ounit2 unix)
+ (modules reg_CBL41b_branch_continuations)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
 
 ; Lane 43: post-factor UPLC sharing value regression suite. Same
 ; value-level route (real exes, real pluc on PATH), at O1 and default.
@@ -891,6 +933,21 @@
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
    cabol.lsp lsp ounit2 str unix)
  (modules reg_CBL68_move_literal_width)
+ (deps ../src/cabol.exe)
+ (action
+  (chdir %{workspace_root}
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
+; Lane 34 round 6 (controller decision 2026-10-29): MAP iteration
+; binders, SELECT-bound names and WS USAGE DATA items prove their
+; kinds; CBL-67 refuses their mismatched comparisons at every level.
+(test
+ (name reg_CBL67_binder_select_data)
+ (libraries cabol.parser cabol.common cabol.validation cabol.cps
+   cabol.lsp lsp ounit2 str unix)
+ (modules reg_CBL67_binder_select_data)
  (deps ../src/cabol.exe)
  (action
   (chdir %{workspace_root}

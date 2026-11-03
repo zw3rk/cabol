@@ -120,6 +120,16 @@
 CONTRACT FamilyHydrozoaDisputeResolution
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (DisputeRedeemer, source 30-56: Vote = Constr 0 [VoteRedeemer],
+' Tally = Constr 1 [TallyRedeemer], Resolve = Constr 2 [],
+' Abstain = Constr 3 []); the payload fields stay unread. Arm
+' bodies unchanged.
+TYPE Vote AS CONSTR 0 ()
+TYPE Tally AS CONSTR 1 ()
+TYPE Resolve AS CONSTR 2 ()
+TYPE Abstain AS CONSTR 3 ()
+
 VALIDATOR DisputeResolution
     SPENDING CONTEXT Ctx
 

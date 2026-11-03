@@ -8080,3 +8080,20 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
 | ADV-S8: docs contradict HEAD | Readiness/STATE/ARCHITECTURE/GAPS refreshed; SCRATCH/ gitignored (2026-08-22) |
 | Route audits: adabasic eval vs compile; explain honesty; keyhash parity | eval routes through compiled artifact; explain cannot-determine (no fabricated ACCEPT); keyhashes hex-decode on every route (2026-08-21) |
 | Interval closure booleans never read; before inclusive | Plutus-correct: upper-exclusive before; closure booleans honored end-to-end (2026-08-21) |
+
+## 2026-11-02 Lane-34 base move re-pins lanes 36/37 MAIN-base suites (lane 41 r8 finding)
+
+- **OPEN (lanes 36/37 owners):** `reg_CBL66_67_68_homonyms` (36 cells) and
+  `reg_CBL37_unknown_is_main` (279 cells) pin `CABOL_MATRIX_BASE` to the
+  pre-lane-34 main exe (`cost-run/main-618f03406`). Against lane-34 main
+  (`l34-e02451ac0`) the MAIN-side pins fail (32 + 225): lane-34 front-end
+  kind proofs (`lane34_binder_kind` / `operand_runtime_kind`) flip base-side
+  accept/refuse on inline homonym/unknown cells — e.g. `h67-grp-NofH-num`
+  and `sh-arith-bare` compile on old main (rc 0) but refuse on lane-34 main
+  (rc 1, byte-identical refusal text to the merged HEAD). The merged HEAD
+  inherits the lane-34 refusal correctly (all HEAD-side asserts pass); the
+  failures are the suites' historical-MAIN pins, not a merge regression.
+  With the historical base both suites are green (36/36, 279/279).
+  Re-pinning MAIN to lane-34 main is a lanes 36/37 decision. Evidence:
+  `scratchpad/takeover/loops/r8/evidence-*.cabol`,
+  `scratchpad/takeover/loops/r8/pluc_baseflip.py`.

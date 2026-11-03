@@ -147,7 +147,7 @@ val format_source : string -> (string, parse_error) result
 val pretty : program -> string
 val string_of_position : position -> string
 val string_of_span : span -> string
-val string_of_parse_error : parse_error -> string
+val string_of_parse_error : ?path:string -> parse_error -> string
 
 (** Canonical source spelling of a Plutus V3 purpose ([spending],
     [minting], [certifying], [rewarding], [voting], [proposing]). *)

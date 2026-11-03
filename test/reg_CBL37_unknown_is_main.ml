@@ -223,19 +223,26 @@ let source_of_cell (c : cell) =
 
 let raw_tmp = Filename.get_temp_dir_name ()
 
-let compile_with exe ~label:_ ~source ~hook ~budget ~opt =
+(** Lane 34 round 7 (controller decision Y2): [~totprec:true]
+    compiles the child with the lane-34 precision rules off
+    ([CABOL_DEBUG_UPLC_DISABLE=totprec] as a per-command [env]
+    prefix), so the byte-identity assertions below compare the
+    pre-lane-34 optimizer bytes. The test process environment is
+    never mutated (OUnit2 fails tests that change it). *)
+let compile_with ?(totprec = false) exe ~label:_ ~source ~hook ~budget ~opt =
   let path = Filename.temp_file ~temp_dir:raw_tmp "uim" ".cabol" in
   let out = path ^ ".uplc" in
   let oc = open_out path in
   output_string oc source;
   close_out oc;
   let env =
-    (match hook with
+    ((if totprec then [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ] else [])
+    @ (match hook with
     | None -> []
     | Some h -> [ "CABOL_DEBUG_OPERAND_KIND=" ^ h ])
     @ (match budget with
     | None -> []
-    | Some b -> [ "CABOL_DEBUG_PERFORM_CALL_BUDGET=" ^ string_of_int b ])
+    | Some b -> [ "CABOL_DEBUG_PERFORM_CALL_BUDGET=" ^ string_of_int b ]))
   in
   let env_prefix =
     String.concat " "
@@ -303,9 +310,34 @@ let eval_uplc uplc arg =
     | Unix.WEXITED n -> n
     | _ -> 127
   in
+  (* Lane 34 round 7: a pluc fault line carries the evaluated temp
+     file and its own layout line ("/tmp/...uplc:LINE:COL: ..."), both
+     of which differ between runs of the same source without any
+     semantic difference. Compare the fault kind (or the result value
+     on success), never the temp path or layout lines. *)
+  let is_digits s =
+    String.length s > 0
+    && String.for_all (fun ch -> ch >= '0' && ch <= '9') s
+  in
+  let cut_file s =
+    let needle = ".uplc:" in
+    let nn = String.length needle and hn = String.length s in
+    let rec go i =
+      if i + nn > hn then s
+      else if String.sub s i nn = needle then
+        String.trim (String.sub s (i + nn) (hn - i - nn))
+      else go (i + 1)
+    in
+    go 0
+  in
   let first =
     match String.split_on_char '\n' output with
-    | l :: _ -> String.trim l
+    | l :: _ -> (
+        match String.split_on_char ':' (cut_file (String.trim l)) with
+        | a :: b :: rest when is_digits a && is_digits (String.trim b)
+          ->
+            String.trim (String.concat ":" rest)
+        | _ -> String.trim l)
     | [] -> ""
   in
   (rc, first, output)
@@ -511,6 +543,16 @@ let lane37f_exe = Sys.getenv_opt "CABOL_LANE37_F"
     only gate PERFORM CALL unrolling, never condition checks. *)
 let check_unknown_lenient (c : cell) =
   if c.ckind <> KUnknown then ()
+  else if c.cout = Refuse "CBL-67" then
+    (* Lane-34 round-7 carve-out: a KUnknown cell whose decided outcome
+       is [Refuse "CBL-67"] refuses by the lane-34 proven-Data rule,
+       which lane 37 predates (L37F has no CBL-67 at all, so it
+       compiles there by construction) — the lane-36 Unknown-leniency
+       comparison against L37F is vacuous for it. Lane 36 never refuses
+       a KUnknown cell, so this only ever triggers for lane-34 Data
+       proofs. The refusal itself is pinned by [check_outcome]'s
+       [Refuse] branch (HEAD code, MAIN compiles). *)
+    ()
   else
     match c.cout with
     | RefuseMsg _ | RefuseBothMsg _ | BothFault _ ->
@@ -532,6 +574,10 @@ let check_unknown_lenient (c : cell) =
               compile_with head_exe ~label:c.cname ~source ~hook:None
                 ~budget:None ~opt
             in
+            let _, _, hsw_uplc, _ =
+              compile_with head_exe ~label:c.cname ~source ~hook:None
+                ~budget:None ~opt ~totprec:true
+            in
             let l_rc, l_out, l_uplc, _ =
               compile_with lane_exe ~label:c.cname ~source ~hook:None
                 ~budget:None ~opt
@@ -544,12 +590,23 @@ let check_unknown_lenient (c : cell) =
                  (code <> "[CBL-66]" && code <> "[CBL-67]"));
             assert_equal ~msg:(tag ^ " rc") l_rc h_rc;
             if h_rc = 0 then (
-              let eq = uplc_equal h_uplc l_uplc in
+              (* Lane 34 round 7 (controller decision Y2): the rules-on
+                 assertion — HEAD with the precision rules on evaluates
+                 the same verdict as L37F. *)
+              let h_eval = eval_uplc h_uplc c.cdatum in
+              let l_eval = eval_uplc l_uplc c.cdatum in
+              let eq = uplc_equal hsw_uplc l_uplc in
               unlink_quiet h_uplc;
+              unlink_quiet hsw_uplc;
               unlink_quiet l_uplc;
+              let h_rc3, h_first, _ = h_eval in
+              let l_rc3, l_first, _ = l_eval in
+              assert_equal ~msg:(tag ^ " eval rc") l_rc3 h_rc3;
+              assert_equal ~msg:(tag ^ " eval value") l_first h_first;
               assert_bool (tag ^ ": UPLC differs from L37F") eq)
             else (
               unlink_quiet h_uplc;
+              unlink_quiet hsw_uplc;
               unlink_quiet l_uplc;
               if diag_code l_ref <> diag_code h_ref then
                 (* Codeless refusals (syntax errors, linkage faults)
@@ -560,17 +617,28 @@ let check_unknown_lenient (c : cell) =
                 assert_refusal_d4 tag h_ref l_ref))
           [ "o1"; "default" ])
 
-let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
+let check_outcome tag c h_rc h_out h_uplc hsw_uplc m_rc m_out m_uplc =
   match c.cout with
   | Identical ->
       assert_equal ~msg:(tag ^ " compile rc") m_rc h_rc;
       if h_rc = 0 then (
-        let eq = uplc_equal h_uplc m_uplc in
+        (* Lane 34 round 7 (controller decision Y2): the rules-on
+           assertion — HEAD with the precision rules on evaluates the
+           same verdict as MAIN. Byte identity uses the switch set. *)
+        let h_eval = eval_uplc h_uplc c.cdatum in
+        let m_eval = eval_uplc m_uplc c.cdatum in
+        let eq = uplc_equal hsw_uplc m_uplc in
         unlink_quiet h_uplc;
+        unlink_quiet hsw_uplc;
         unlink_quiet m_uplc;
+        let h_erc, h_first, _ = h_eval in
+        let m_erc, m_first, _ = m_eval in
+        assert_equal ~msg:(tag ^ " eval rc") m_erc h_erc;
+        assert_equal ~msg:(tag ^ " eval value") m_first h_first;
         assert_bool (tag ^ ": UPLC bytes differ") eq)
       else (
         unlink_quiet h_uplc;
+        unlink_quiet hsw_uplc;
         unlink_quiet m_uplc;
         assert_refusal_same tag c (refusal_text h_out) (refusal_text m_out))
   | Accept ->
@@ -582,6 +650,7 @@ let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
         if m_rc = 0 then Some (eval_uplc m_uplc c.cdatum) else None
       in
       unlink_quiet h_uplc;
+      unlink_quiet hsw_uplc;
       unlink_quiet m_uplc;
       log_eval tag "HEAD" h_eval;
       log_eval tag "MAIN" m_eval;
@@ -603,6 +672,7 @@ let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
         if m_rc = 0 then Some (eval_uplc m_uplc c.cdatum) else None
       in
       unlink_quiet h_uplc;
+      unlink_quiet hsw_uplc;
       unlink_quiet m_uplc;
       log_eval tag "HEAD" h_eval;
       log_eval tag "MAIN" m_eval;
@@ -635,6 +705,7 @@ let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
   | Refuse code ->
       let h_ref = refusal_text h_out in
       unlink_quiet h_uplc;
+      unlink_quiet hsw_uplc;
       unlink_quiet m_uplc;
       assert_bool
         (Printf.sprintf "%s: HEAD compiles, want %s" tag code)
@@ -713,6 +784,7 @@ let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
       let h_ref = refusal_text h_out in
       let m_ref = refusal_text m_out in
       unlink_quiet h_uplc;
+      unlink_quiet hsw_uplc;
       unlink_quiet m_uplc;
       assert_bool
         (Printf.sprintf "%s: HEAD compiles, want %s" tag code)
@@ -725,6 +797,7 @@ let check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc =
       assert_refusal_same tag c h_ref m_ref
   | Excluded ->
       unlink_quiet h_uplc;
+      unlink_quiet hsw_uplc;
       unlink_quiet m_uplc;
       assert_bool (tag ^ ": HEAD compiles, want pre-lowering refusal")
         (h_rc <> 0);
@@ -762,6 +835,10 @@ let run_cell (c : cell) _ =
             compile_with head_exe ~label:c.cname ~source
               ~hook:None ~budget ~opt
           in
+          let _, _, hsw_uplc, _ =
+            compile_with head_exe ~label:c.cname ~source ~hook:None
+              ~budget ~opt ~totprec:true
+          in
           let m_rc, m_out, m_uplc, _ =
             compile_with main_exe ~label:c.cname ~source
               ~hook:None ~budget ~opt
@@ -788,12 +865,12 @@ let run_cell (c : cell) _ =
              assert_equal ~msg:(tag ^ " J3 Unknown hook: compile rc")
                m_rc h_rc;
              if h_rc = 0 then (
-               let eq = uplc_equal h_uplc m_uplc in
+               let eq = uplc_equal hsw_uplc m_uplc in
                assert_bool (tag ^ " J3 Unknown hook: UPLC bytes differ") eq)
              else
                assert_refusal_same tag c (refusal_text h_out)
                  (refusal_text m_out)));
-          check_outcome tag c h_rc h_out h_uplc m_rc m_out m_uplc)
+          check_outcome tag c h_rc h_out h_uplc hsw_uplc m_rc m_out m_uplc)
         c.cbudgets)
     levels;
   (* (3) Lane-36 Unknown-leniency step (C3): no CBL-66/67 refusal on
@@ -2281,8 +2358,11 @@ let cells =
       crule = "J4 SELECT SLX length, identical"; cbudgets = b1 };
     { cname = "j-sel-S9-cmp"; cws = ws_sel_S9; clinkage = linkage_unused;
       cbody = cmp_body "SLX" "\"AB\""; cdatum = default_datum; chook = ""; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 SELECT SLX comparison, identical"; cbudgets = b1 };
+      cout = Refuse "CBL-67";
+      crule = "lane 34 round 6: SELECT SLX binds a raw Data term, so the \
+               comparison is CBL-67 (was Identical before the Data \
+               proof); MAIN compiles";
+      cbudgets = b1 };
     { cname = "j-sel-S9-arith"; cws = ws_sel_S9 ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
       cout = Identical;

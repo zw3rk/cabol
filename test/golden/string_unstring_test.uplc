@@ -1,63 +1,59 @@
 (program 1.1.0
-[(lam factor_13161
-   [(lam factor_13159
-      [(lam factor_13156
-         (lam ctx_0
-           (case
-             [factor_13159 ctx_0]
-             (error)
+[(lam factor_13156
+   (lam ctx_0
+     (case
+       [factor_13156 ctx_0]
+       (error)
+       (case
+         [(builtin unConstrData) ctx_0]
+         (lam pv11_pair_a_13104
+           (lam pv11_pair_b_13105
              (case
-               [(builtin unConstrData) ctx_0]
-               (lam pv11_pair_a_13104
-                 (lam pv11_pair_b_13105
-                   (case
-                     [(builtin equalsInteger)
-                       pv11_pair_a_13104
-                       (con integer 0)]
-                     (error)
+               [(builtin equalsInteger) pv11_pair_a_13104 (con integer 0)]
+               (error)
+               (case
+                 pv11_pair_b_13105
+                 (lam pv11_list_h_13154
+                   (lam pv11_list_t_13155
                      (case
-                       pv11_pair_b_13105
-                       (lam pv11_list_h_13154
-                         (lam pv11_list_t_13155
-                           (case
-                             pv11_list_t_13155
-                             (lam pv11_list_h_13152
-                               (lam pv11_list_t_13153
-                                 [(lam D_REDEEMER_12930
+                       pv11_list_t_13155
+                       (lam pv11_list_h_13152
+                         (lam pv11_list_t_13153
+                           [(lam D_REDEEMER_12930
+                              (case
+                                pv11_list_t_13153
+                                (lam pv11_list_h_13150
+                                  (lam pv11_list_t_13151
                                     (case
-                                      pv11_list_t_13153
-                                      (lam pv11_list_h_13150
-                                        (lam pv11_list_t_13151
-                                          (case
-                                            pv11_list_t_13151
-                                            (lam pv11_list_h_13148
-                                              (lam pv11_list_t_13149 (error)))
-                                            (case
-                                              [factor_13159 pv11_list_h_13154]
-                                              (error)
+                                      pv11_list_t_13151
+                                      (lam pv11_list_h_13148
+                                        (lam pv11_list_t_13149 (error)))
+                                      (case
+                                        [factor_13156 pv11_list_h_13154]
+                                        (error)
+                                        (case
+                                          [(builtin unConstrData)
+                                            pv11_list_h_13154]
+                                          (lam pv11_pair_a_13102
+                                            (lam pv11_pair_b_13103
                                               (case
-                                                [(builtin unConstrData)
-                                                  pv11_list_h_13154]
-                                                (lam pv11_pair_a_13102
-                                                  (lam pv11_pair_b_13103
-                                                    (case
-                                                      [(builtin equalsInteger)
-                                                        pv11_pair_a_13102
-                                                        (con integer 0)]
-                                                      (error)
+                                                [(builtin equalsInteger)
+                                                  pv11_pair_a_13102
+                                                  (con integer 0)]
+                                                (error)
+                                                (case
+                                                  pv11_pair_b_13103
+                                                  (lam pv11_list_h_13146
+                                                    (lam pv11_list_t_13147
                                                       (case
-                                                        pv11_pair_b_13103
-                                                        (lam pv11_list_h_13146
-                                                          (lam pv11_list_t_13147
+                                                        pv11_list_t_13147
+                                                        (lam pv11_list_h_13144
+                                                          (lam pv11_list_t_13145
                                                             (case
-                                                              pv11_list_t_13147
-                                                              (lam pv11_list_h_13144
-                                                                (lam pv11_list_t_13145
+                                                              pv11_list_t_13145
+                                                              (lam pv11_list_h_13142
+                                                                (lam pv11_list_t_13143
                                                                   (case
-                                                                    pv11_list_t_13145
-                                                                    (lam pv11_list_h_13142
-                                                                    (lam pv11_list_t_13143
-                                                                    (case
                                                                     pv11_list_t_13143
                                                                     (lam pv11_list_h_13140
                                                                     (lam pv11_list_t_13141
@@ -115,7 +111,7 @@
                                                                     pv11_list_t_13117]
                                                                     (error)
                                                                     (case
-                                                                    [factor_13159
+                                                                    [factor_13156
                                                                     pv11_list_h_13150]
                                                                     (error)
                                                                     (case
@@ -143,7 +139,7 @@
                                                                     (lam pv11_list_t_13111
                                                                     (error)))
                                                                     (case
-                                                                    [factor_13159
+                                                                    [factor_13156
                                                                     pv11_list_h_13112]
                                                                     (error)
                                                                     (case
@@ -189,33 +185,11 @@
                                                                     [(lam unstr_ended_80_13061
                                                                     [(lam unstr_m_83_13063
                                                                     [(lam unstr_ismatch_86_13065
-                                                                    [(lam unstr_scaneff_105_13074
-                                                                    [(lam unstr_fmatch_112_13077
-                                                                    [(lam unstr_fnomatch_114_13078
                                                                     [(lam unstr_newscan_117_13079
                                                                     [(lam unstr_newexamined_118_13080
                                                                     [(lam unstr_m_123_13082
-                                                                    [(lam unstr_nmlen_127_13084
-                                                                    [(lam unstr_fmlen_129_13085
                                                                     [(lam unstr_act1_139_13090
-                                                                    [(lam unstr_scaneff_145_13093
-                                                                    [(lam unstr_fmatch_152_13096
-                                                                    [(lam unstr_fnomatch_154_13097
                                                                     (con unit ()))
-                                                                    [factor_13156
-                                                                    unstr_scaneff_145_13093
-                                                                    unstr_nmlen_127_13084
-                                                                    str_cat_50_13040]])
-                                                                    [factor_13156
-                                                                    unstr_scaneff_145_13093
-                                                                    unstr_fmlen_129_13085
-                                                                    str_cat_50_13040]])
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    unstr_srclen_66_13041
-                                                                    unstr_newscan_117_13079]
-                                                                    unstr_newscan_117_13079
-                                                                    unstr_srclen_66_13041)])
                                                                     [(builtin addInteger)
                                                                     (force
                                                                     [(force
@@ -226,12 +200,6 @@
                                                                     (delay
                                                                     (con integer 1))])
                                                                     (con integer 1)]])
-                                                                    [(builtin subtractInteger)
-                                                                    unstr_m_123_13082
-                                                                    unstr_newscan_117_13079]])
-                                                                    [(builtin subtractInteger)
-                                                                    unstr_srclen_66_13041
-                                                                    unstr_newscan_117_13079]])
                                                                     (case
                                                                     [(builtin lessThanInteger)
                                                                     unstr_newscan_117_13079
@@ -275,16 +243,6 @@
                                                                     unstr_dellen_67_13042])
                                                                     (delay
                                                                     unstr_srclen_66_13041)]))])])
-                                                                    [factor_13156
-                                                                    unstr_scaneff_105_13074
-                                                                    unstr_srclen_66_13041
-                                                                    str_cat_50_13040]])
-                                                                    [factor_13156
-                                                                    unstr_scaneff_105_13074
-                                                                    unstr_m_83_13063
-                                                                    str_cat_50_13040]])
-                                                                    [factor_13161
-                                                                    unstr_srclen_66_13041]])
                                                                     (case
                                                                     [(builtin lessThanInteger)
                                                                     unstr_m_83_13063
@@ -362,9 +320,14 @@
                                                                     (con bytestring #7c)
                                                                     [(builtin appendByteString)
                                                                     (con bytestring #78797a)
-                                                                    [factor_13156
+                                                                    [(builtin sliceByteString)
                                                                     str_tailstart_35_13033
+                                                                    (case
+                                                                    [(builtin lessThanInteger)
                                                                     str_tailraw_37_13034
+                                                                    (con integer 0)]
+                                                                    str_tailraw_37_13034
+                                                                    (con integer 0))
                                                                     (con bytestring #)]]]]]])
                                                                     [(builtin subtractInteger)
                                                                     str_oldlen_8_13021
@@ -379,8 +342,12 @@
                                                                     (con integer 0)
                                                                     str_have_24_13027]
                                                                     (con integer 32)]])
-                                                                    [factor_13161
-                                                                    str_oldlen_8_13021]])
+                                                                    (case
+                                                                    [(builtin lessThanInteger)
+                                                                    str_oldlen_8_13021
+                                                                    (con integer 0)]
+                                                                    (con integer 0)
+                                                                    str_oldlen_8_13021)])
                                                                     [(builtin lengthOfByteString)
                                                                     (con bytestring #)]]
                                                                     (error)))
@@ -414,34 +381,18 @@
                                                                     (error))))
                                                                     (error))))
                                                                     (error))))
-                                                                    (error))))
                                                               (error))))
-                                                        (error))))))))))
-                                      (error)))
-                                   [(force (builtin headList))
-                                     pv11_list_t_13155]]))
-                             (error))))
-                       (error)))))))))
-        (lam unstr_scaneff_145_13157
-          (lam unstr_nmlen_127_13158
-            [(builtin sliceByteString)
-              unstr_scaneff_145_13157
-              (case
-                [(builtin lessThanInteger)
-                  unstr_nmlen_127_13158
-                  (con integer 0)]
-                unstr_nmlen_127_13158
-                (con integer 0))]))])
-     (lam ctx_13160
-       [(force (builtin chooseData))
-         ctx_13160
-         (con bool True)
-         (con bool False)
-         (con bool False)
-         (con bool False)
-         (con bool False)])])
-  (lam unstr_srclen_66_13162
-    (case
-      [(builtin lessThanInteger) unstr_srclen_66_13162 (con integer 0)]
-      (con integer 0)
-      unstr_srclen_66_13162))])
+                                                        (error))))
+                                                  (error))))))))))
+                                (error)))
+                             [(force (builtin headList)) pv11_list_t_13155]]))
+                       (error))))
+                 (error)))))))))
+  (lam ctx_13157
+    [(force (builtin chooseData))
+      ctx_13157
+      (con bool True)
+      (con bool False)
+      (con bool False)
+      (con bool False)
+      (con bool False)])])

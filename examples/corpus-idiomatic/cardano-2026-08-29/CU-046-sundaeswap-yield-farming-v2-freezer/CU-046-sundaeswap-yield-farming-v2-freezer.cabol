@@ -80,16 +80,19 @@
       *     (CBL-17; the LOCK:48/CU-157:336 spelling; LD-C3:
       *     the verb tests list membership, no crypto). Exact.
       *   - After (5): the range must start at or after the
-      *     datum time — VALIDATE TIME-RANGE ... IS AT OR AFTER
-      *     WS-FENCE-TIME (the >= family per CBL-27; CU-111:192/
-      *     CU-112:82/CU-022:130 spellings). Exact on the closed
-      *     lower bound; the open-lower corner is the recorded
-      *     deviation below.
+      *     datum time — multisig.ak:52-59: closed lower lo >=
+      *     t, open lower lo > t, non-finite False. Spelled as
+      *     an explicit closure-aware read of the validity
+      *     interval (CHECK-AFTER): the raw finite endpoint and
+      *     the closure bit are read with the data-constr
+      *     probes (CBL-41/CBL-67) and compared against the
+      *     fence time — exact on every corner, closed and
+      *     open.
       *   - Before (4): the range must end before the datum time
-      *     — VALIDATE TIME-RANGE ... IS BEFORE WS-FENCE-TIME
-      *     (the upper-bound mirror per CBL-27; the CU-005:128/
-      *     CU-007:287/CU-012:272 spelling). One-tick corners
-      *     recorded below.
+      *     — multisig.ak:44-51: closed upper hi <= t, open
+      *     upper hi < t, non-finite False. Spelled as the
+      *     upper-bound mirror read (CHECK-BEFORE) — exact on
+      *     every corner, closed and open.
       *   - AllOf (1) / AnyOf (2) / AtLeast (3): recursive tree
       *     walks over List<MultisigScript> — the locked surface
       *     has no recursion and no tree-list enumeration
@@ -101,29 +104,24 @@
       *     authorize unlocks the owner's policy never allowed.
       *   - WHEN OTHER: keyed reject (CBL-14).
       *
-      * Time-fence mapping note (CBL-27): this helper carries no
-      * pinned mapping; the derivation is disclosed and flagged
-      * for review. After's closed arm is time <= lo — the
-      * inclusive family — spelled IS AT OR AFTER (effective
-      * lower bound F >= t; LD-C3: infinite or malformed lower
-      * bounds reject, matching the arm's non-finite False).
-      * Corner deltas (exact integers, CBL-27 normalization
-      * closed b->b, open b->b+1 lower / b->b-1 upper):
+      * Time-fence mapping note (lane 53 r2): the source arms
+      * branch on the closure bit, so no single effective-bound
+      * verb (IS AFTER / IS AT OR AFTER / IS BEFORE /
+      * IS AT OR BEFORE) is exact — each is fail-open or
+      * fail-closed on some corner (the round-1 corner deltas
+      * are removed by this spelling). The CHECK paragraphs read
+      * the raw finite endpoint and the closure tag directly
+      * with the data-constr probes:
       *   - After, closed lower: lo >= t — exact.
-      *   - After, open lower: the source requires lo > t (lo >=
-      *     t+1); the verb requires F = lo+1 >= t (lo >= t-1) —
-      *     accepts lo = t-1 and lo = t where the source rejects
-      *     (fail-open, up to two ticks).
-      *   - Before, closed upper: the source accepts hi <= t;
-      *     the verb requires U = hi < t (hi <= t-1) — rejects
-      *     hi = t where the source accepts (fail-closed, one
-      *     tick).
-      *   - Before, open upper: the source requires hi < t (hi
-      *     <= t-1); the verb requires U = hi-1 < t (hi <= t) —
-      *     accepts hi = t where the source rejects (fail-open,
-      *     one tick).
-      *   - Non-finite bounds: the source arm is False; LD-C3
-      *     rejects infinite/malformed — same verdict.
+      *   - After, open lower: lo > t — exact.
+      *   - Before, closed upper: hi <= t — exact.
+      *   - Before, open upper: hi < t — exact.
+      *   - Non-finite bounds: the source arm is False; a
+      *     non-Finite extended point rejects — same verdict.
+      *   - Malformed interval shapes (non-Constr, short field
+      *     lists, non-Bool closure): the probes trap and the
+      *     arm rejects where the source's decode fails — same
+      *     verdict.
       *
       * Recorded gaps and disclosed deviations (CBL-26/CBL-28):
       *   - AllOf/AnyOf/AtLeast arms fail closed (strictly
@@ -131,7 +129,6 @@
       *     unlocks in the source when its key signs and rejects
       *     here; every tree-owned freezer is unspendable under
       *     this artifact alone.
-      *   - The After/Before one-tick corner deltas above.
       *   - Redeemer: bound opaque (LOCK:31) — any Data passes
       *     where the source's Void typecheck rejects non-Void
       *     redeemers (weaker corner; the locked boundary's
@@ -163,24 +160,19 @@
       *     >18-digit ms times are out-of-spec (recorded).
       *
       * Net acceptance relation (CBL-28): the Signature arm is
-      * exact; After is exact on closed lower bounds and weaker
-      * on the open-lower corner; Before is stronger by one
-      * tick on closed upper bounds and weaker by one tick on
-      * open upper bounds; AllOf/AnyOf/AtLeast are strictly
-      * stronger (reject-all). Neither uniformly weaker nor
-      * stronger than the source.
+      * exact; After and Before are exact on every bound corner
+      * (closed, open, non-finite); AllOf/AnyOf/AtLeast are
+      * strictly stronger (reject-all). Neither uniformly weaker
+      * nor stronger than the source.
       *
-      * Flagged for review (derived, unpinned mappings and
-      * unexercised compositions): the After -> IS AT OR AFTER
-      * and Before -> IS BEFORE mappings for this helper
-      * (CBL-27 names no aicone pin — derived above, corner
-      * deltas stated); EVALUATE MATCHING over a datum-borne
-      * field of an OPTIONAL spending datum with WS bind
-      * targets (the CU-157:332 shape, applied to the owner
-      * tree itself rather than inside a walk);
-      * VALIDATE TIME-RANGE with a WORKING-STORAGE scalar
-      * operand (the verbs' cited precedents bind datum fields;
-      * the operand is a plain identifier either way).
+      * Flagged for review (unexercised compositions):
+      * EVALUATE MATCHING over a datum-borne field of an
+      * OPTIONAL spending datum with WS bind targets (the
+      * CU-157:332 shape, applied to the owner tree itself
+      * rather than inside a walk); the closure-aware bound
+      * reads via the data-constr probes on a DATA-declared
+      * validity interval (the CU-157 data-equals probing idiom
+      * and the CU-028 walk idiom, applied to the range).
       *
       * Locked-form artifact: accepted-pending-route per A6 —
       * today's check route still rejects the locked fixture
@@ -203,6 +195,16 @@
           05 WS-OWNER-KEY       PIC X(28).
        01 WS-FENCE-BINDS.
           05 WS-FENCE-TIME      PIC S9(18) USAGE COMP-5 VALUE 0.
+      *    Closure-aware bound reads (CHECK-BEFORE /
+      *    CHECK-AFTER): the navigated bound, its extended
+      *    point, its closure bit, and the two constr tags.
+       01 WS-RANGE-BINDS.
+          05 WS-BOUND           USAGE DATA.
+          05 WS-EXTENDED        USAGE DATA.
+          05 WS-CLOSURE         USAGE DATA.
+          05 WS-EXT-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CLO-TAG         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-BOUND-END       PIC S9(18) USAGE COMP-5 VALUE 0.
        01 WS-ATLEAST-BINDS.
           05 WS-ATLEAST-NEED    PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-ATLEAST-TREES   USAGE DATA.
@@ -218,7 +220,11 @@
              03 FILLER         USAGE DATA. *> mint
              03 FILLER         USAGE DATA. *> certificates
              03 FILLER         USAGE DATA. *> withdrawals
-             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+      *    The validity interval is bound raw (no
+      *    POSIX-TIME-RANGE pre-decomposition): CHECK-BEFORE
+      *    and CHECK-AFTER read the endpoint and the closure
+      *    bit explicitly with the data-constr probes.
+             03 RANGE-DATA       USAGE DATA.
              03 SIGNATORY
                 PIC X(28) USAGE PAYMENT-KEY-HASH
                 OCCURS DYNAMIC.
@@ -287,16 +293,13 @@
                           "ATLEAST OWNER POLICY NOT EVALUABLE HERE"
                    WHEN CONSTR 4 (WS-FENCE-TIME)
       *    Before (multisig.ak:44-51): the range must END before
-      *    the datum time — upper-bound mirror (CBL-27); corner
-      *    deltas in the banner.
-                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                           IS BEFORE WS-FENCE-TIME
+      *    the datum time — closure-aware upper-bound read.
+                       PERFORM CHECK-BEFORE
                    WHEN CONSTR 5 (WS-FENCE-TIME)
       *    After (multisig.ak:52-59): the range must START at or
-      *    after the datum time — the inclusive family (CBL-27;
-      *    corner deltas in the banner).
-                       VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                           IS AT OR AFTER WS-FENCE-TIME
+      *    after the datum time — closure-aware lower-bound
+      *    read.
+                       PERFORM CHECK-AFTER
                    WHEN OTHER
       *    Other owner shapes fail the source's type decode
       *    (Aiken pmatch; the blueprint pins six constructors).
@@ -307,4 +310,76 @@
            ELSE
                REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
            END-IF.
+      *
+       CHECK-BEFORE.
+      *
+      *    Before (multisig.ak:44-51): the upper bound must be
+      *    Finite(hi) — closed accepts iff hi <= the fence
+      *    time, open accepts iff hi < the fence time; a
+      *    non-finite upper bound is False. Field 1 of the
+      *    interval is the upper bound; field 0 of a bound is
+      *    the extended point, field 1 the closure bit.
+      *
+           CALL "data-constr-field-data"
+               USING RANGE-DATA 1 RETURNING WS-BOUND
+           CALL "data-constr-field-data"
+               USING WS-BOUND 0 RETURNING WS-EXTENDED
+           CALL "data-constr-tag"
+               USING WS-EXTENDED RETURNING WS-EXT-TAG
+           IF WS-EXT-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "BEFORE NEEDS FINITE UPPER BOUND"
+           END-IF
+           CALL "data-constr-field-int"
+               USING WS-EXTENDED 0 RETURNING WS-BOUND-END
+           CALL "data-constr-field-data"
+               USING WS-BOUND 1 RETURNING WS-CLOSURE
+           CALL "data-constr-tag"
+               USING WS-CLOSURE RETURNING WS-CLO-TAG
+           IF WS-CLO-TAG IS EQUAL TO 1
+               IF WS-BOUND-END IS GREATER THAN WS-FENCE-TIME
+                   REJECT BECAUSE "RANGE ENDS AFTER FENCE"
+               END-IF
+           ELSIF WS-CLO-TAG IS EQUAL TO 0
+               IF WS-BOUND-END IS NOT LESS THAN WS-FENCE-TIME
+                   REJECT BECAUSE "RANGE ENDS AT OR AFTER FENCE"
+               END-IF
+           ELSE
+               REJECT BECAUSE "BOUND CLOSURE NOT A BOOL"
+           END-IF.
+      *
+       CHECK-AFTER.
+      *
+      *    After (multisig.ak:52-59): the lower bound must be
+      *    Finite(lo) — closed accepts iff lo >= the fence
+      *    time, open accepts iff lo > the fence time; a
+      *    non-finite lower bound is False. Field 0 of the
+      *    interval is the lower bound.
+      *
+           CALL "data-constr-field-data"
+               USING RANGE-DATA 0 RETURNING WS-BOUND
+           CALL "data-constr-field-data"
+               USING WS-BOUND 0 RETURNING WS-EXTENDED
+           CALL "data-constr-tag"
+               USING WS-EXTENDED RETURNING WS-EXT-TAG
+           IF WS-EXT-TAG IS NOT EQUAL TO 1
+               REJECT BECAUSE "AFTER NEEDS FINITE LOWER BOUND"
+           END-IF
+           CALL "data-constr-field-int"
+               USING WS-EXTENDED 0 RETURNING WS-BOUND-END
+           CALL "data-constr-field-data"
+               USING WS-BOUND 1 RETURNING WS-CLOSURE
+           CALL "data-constr-tag"
+               USING WS-CLOSURE RETURNING WS-CLO-TAG
+           IF WS-CLO-TAG IS EQUAL TO 1
+               IF WS-BOUND-END IS LESS THAN WS-FENCE-TIME
+                   REJECT BECAUSE "RANGE STARTS BEFORE FENCE"
+               END-IF
+           ELSIF WS-CLO-TAG IS EQUAL TO 0
+               IF WS-BOUND-END IS NOT GREATER THAN WS-FENCE-TIME
+                   REJECT BECAUSE "RANGE STARTS AT OR BEFORE FENCE"
+               END-IF
+           ELSE
+               REJECT BECAUSE "BOUND CLOSURE NOT A BOOL"
+           END-IF.
+      *
        END CONTRACT CU-046-SUNDAESWAP-YIELD-FARMING-V2-FREEZER.

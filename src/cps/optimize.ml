@@ -1384,17 +1384,46 @@ let sweep_sub_o3_floor = 300
     (the optimizer compresses depth far below the pluc limit, so no
     depth cap is needed); O1/O2 share giants within [sweep_depth_cap]
     and above [sweep_sub_o3_floor]; O0 (no CPS optimizations) does
-    not share. *)
+    not share.
+
+    Lane-42 r6 (merge with lane 41 MAINX): the sweep runs at the
+    optimizer entry, i.e. AFTER lane 41's always-on
+    [Transform_perform.assert_no_halt_erase] at the end of the CPS
+    transform. The sweep's output must therefore still satisfy the
+    guard invariant, so the guard is re-run on the sweep output here
+    (always on, like the transform guard): any violation is a loud
+    refusal, never a silent erasure. The re-check is sound for
+    transform-produced trees (never fires on guard-passing input):
+    the sweep creates no [TLet]
+    (shares bind via [TLetCont], call sites become [TContApp] over
+    variable operands, and [TContApp] operands are walked out of tail
+    but hold no halt), and moves no [THalt] into a stricter position
+    (hoisted bodies sit in [TLetCont] continuation position, which the
+    guard walks in tail position; replaced occurrences become
+    [TContApp], with [may_halt] false). A tree that passed the
+    transform guard still passes after the sweep. Front ends that
+    build CPS directly (CardaLog FC03 via [Cps_builder]) never pass
+    the transform guard; the re-check reads their loop bindings
+    through [TLocated] (lane 42 r10, F1), so genuine located-wrapped
+    loop tails are not misread as halt-erasures. *)
 let sweep_at_level level body =
+  let checked swept =
+    Transform_perform.assert_no_halt_erase swept;
+    swept
+  in
+  (* Lane-42 R7: reset the share count on every entry so readers never
+     see a stale count (O0 and suppressed runs share nothing). *)
+  Transform_perform.sweep_last_shared := 0;
   match level with
   | Cabol_common.Optimization_level.O0 -> body
   | Cabol_common.Optimization_level.O1 | Cabol_common.Optimization_level.O2
     ->
-      Transform_perform.sweep_shared_continuations
-        ~depth_cap:(Some sweep_depth_cap)
-        ~min_nodes:(Some sweep_sub_o3_floor) body
+      checked
+        (Transform_perform.sweep_shared_continuations
+           ~depth_cap:(Some sweep_depth_cap)
+           ~min_nodes:(Some sweep_sub_o3_floor) body)
   | Cabol_common.Optimization_level.O3 ->
-      Transform_perform.sweep_shared_continuations body
+      checked (Transform_perform.sweep_shared_continuations body)
 
 (** Apply optimizations based on level *)
 let optimize_at_level level prog =

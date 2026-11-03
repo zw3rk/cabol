@@ -76,6 +76,11 @@ type evaluation = Cabol_backend.Eval_reference.t
 val parameter_error : string
 val malformed_core : string
 val canonical_envelope : string
+
+(** Lane 50 (r2 R2): the FC03 multisig validator-envelope predicate, reused
+    by the plain-[compile] contract-route hint gate so the hint only names a
+    [--validator Authorize] command the multisig envelope would admit. *)
+val exact_validator : Basic_core.contract -> (Basic_core.validator, error) result
 val unsupported_validator : string
 val backend_failure : string
 val error_to_string : error -> string

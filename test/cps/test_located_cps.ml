@@ -960,6 +960,295 @@ let test_array_lowering_keeps_historical_names_without_collision _ =
                      "tail_1_k_k_1" ) ) ) ))
     (Optimize.optimize_array_accesses array_no_collision_input)
 
+(* Lane 41 r11, E3 (REVIEW-R3 N11/K4): the always-on halt-erasure guard
+   refuses a [TLet] that sequences a rest after a term that may halt,
+   with the located H1 message naming the paragraph. No source program
+   reaches the guard after K1/K2, so this direct unit call is the
+   backstop's permanent positive control. The loop-binding skip is
+   pinned alongside: a [TLet] binding the fix spine (a closure value)
+   applied by its tail is not sequencing and must not refuse, while a
+   [TLet] binding the whole loop application (the invocation with
+   reachable halts, not the bare fix value) is still refused. *)
+let k4_contains haystack needle =
+  let hn = String.length haystack and nn = String.length needle in
+  let rec scan i =
+    if i + nn > hn then false
+    else if String.sub haystack i nn = needle then true
+    else scan (i + 1)
+  in
+  scan 0
+
+let test_k4_guard_refuses_halt_erasing_tlet _ =
+  let stmt_loc = loc "k4-guard.cabol" 42 in
+  let run_guard term =
+    try
+      Transform_utils.with_stmt_loc stmt_loc (fun () ->
+          Transform_perform.assert_no_halt_erase ~para:"PA" term);
+      None
+    with Transform_error.Error (Transform_error.Located (loc_opt, msg)) ->
+      Some (loc_opt, msg)
+  in
+  (* (a) A TLet sequencing a rest after a halting term is refused,
+     located at the statement, naming the paragraph. *)
+  let halting = TLet ("x", THalt (TValue (VInt 5)), TVar "rest") in
+  (match run_guard halting with
+  | None ->
+      assert_failure "K4 guard did not refuse TLet with may-halt bound term"
+  | Some (loc_opt, msg) ->
+      assert_bool
+        ("H1 refusal must name the paragraph, got: " ^ msg)
+        (k4_contains msg "cannot lower PERFORM of PA");
+      (match loc_opt with
+      | Some l -> assert_loc_equal stmt_loc l
+      | None -> assert_failure "K4 refusal is unlocated"));
+  (* (b) A TLet binding the loop fix value (a deferred closure:
+     the self-lambda's body is itself a parameter lambda, the shape
+     the transform and the front ends produce) applied by its tail is
+     not sequencing: the kernel halts run only on invocation.
+     No refusal. *)
+  let kernel =
+    TIf (TVar "c", THalt (TValue (VInt 5)), THalt (TValue (VInt 6)))
+  in
+  let deferred_kernel =
+    TApp (TValue (VBuiltin "lambda"), [ TVar "arg"; kernel ])
+  in
+  let fix_spine =
+    TApp
+      ( TValue (VBuiltin "fix"),
+        [
+          TApp
+            (TValue (VBuiltin "lambda"), [ TVar "self"; deferred_kernel ]);
+        ] )
+  in
+  let loop_binding = TLet ("lv", fix_spine, TApp (TVar "lv", [])) in
+  (match run_guard loop_binding with
+  | None -> ()
+  | Some (_, msg) ->
+      assert_failure ("K4 guard refused a loop binding: " ^ msg));
+  (* (c) A TLet binding the whole loop application (the invocation with
+     reachable halts, not the bare fix value) is still refused. *)
+  (match run_guard (TLet ("x", loop_binding, TVar "rest")) with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse TLet binding a loop application"
+  | Some (_, msg) ->
+      assert_bool
+        ("H1 refusal must name the paragraph, got: " ^ msg)
+        (k4_contains msg "cannot lower PERFORM of PA"))
+
+(* Lane 42 r10, F1, tightened r11, B1/N1: the loop-binding skip sees
+   through [TLocated] at tail-call head position, but only for a
+   genuine deferred closure (self-lambda body is itself a [lambda]).
+   Front ends that build CPS with a located constructor on every node
+   (CardaLog FC03 via [Cps_builder], which wraps the applied tail
+   variable's head) build such a binding and the guard must not
+   refuse it. The negative controls pin that the transparency changes
+   nothing for genuine halt-erasures: a wrapped head applying a
+   different variable, a wrapped non-fix halting binding, and the
+   reviewer's immediately-halting fix shape (wrapped and unwrapped),
+   are all still refused. *)
+let test_k4_guard_sees_through_located_loop_tail _ =
+  let stmt_loc = loc "k4-located.cabol" 7 in
+  let run_guard term =
+    try
+      Transform_utils.with_stmt_loc stmt_loc (fun () ->
+          Transform_perform.assert_no_halt_erase ~para:"PA" term);
+      None
+    with Transform_error.Error (Transform_error.Located (_, msg)) ->
+      Some msg
+  in
+  (* Lane 42 r11, B1/N1: the positive fixture is a genuine deferred
+     closure — the self-lambda's body is itself a parameter lambda,
+     the loop-kernel shape the transform and the front ends (FC03)
+     produce. The reviewer's fake-fix shape [fix (lambda self. THalt
+     ...)] halts when the fix is evaluated, so it may halt and both
+     its unwrapped and head-wrapped forms must be refused. *)
+  let kernel =
+    TIf (TVar "c", THalt (TValue (VInt 5)), THalt (TValue (VInt 6)))
+  in
+  let deferred_kernel =
+    TApp (TValue (VBuiltin "lambda"), [ TVar "arg"; kernel ])
+  in
+  let fix_spine =
+    TApp
+      ( TValue (VBuiltin "fix"),
+        [
+          TApp
+            (TValue (VBuiltin "lambda"), [ TVar "self"; deferred_kernel ]);
+        ] )
+  in
+  let fake_fix_spine =
+    TApp
+      ( TValue (VBuiltin "fix"),
+        [
+          TApp
+            ( TValue (VBuiltin "lambda"),
+              [ TVar "self"; THalt (TValue (VInt 5)) ] );
+        ] )
+  in
+  (* (a) The FC03 shape: the tail call HEAD wrapped in [TLocated]
+     ([TApp (TLocated (loc, TVar "lv"), ...)], what [Cps_builder.app]
+     builds), over a genuine deferred closure. No refusal. *)
+  let wrapped_head_tail =
+    TApp (TLocated (outer_loc, TVar "lv"), [])
+  in
+  (match run_guard (TLet ("lv", fix_spine, wrapped_head_tail)) with
+  | None -> ()
+  | Some msg ->
+      assert_failure
+        ("K4 guard refused a located-head loop tail call: " ^ msg));
+  (* (b) Head-wrapped call applying a DIFFERENT variable is not the
+     bound loop: still refused. *)
+  let wrong_head_tail =
+    TApp (TLocated (outer_loc, TVar "other"), [])
+  in
+  (match run_guard (TLet ("lv", fix_spine, wrong_head_tail)) with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse a loop spine applied by another variable"
+  | Some msg ->
+      assert_bool
+        ("H1 refusal must name the paragraph, got: " ^ msg)
+        (k4_contains msg "cannot lower PERFORM of PA"));
+  (* (c) Head-wrapped non-fix halting binding is still refused. *)
+  let wrapped_halt_tail =
+    TApp (TLocated (outer_loc, TVar "x"), [])
+  in
+  (match
+     run_guard
+       (TLet ("x", THalt (TValue (VInt 5)), wrapped_halt_tail))
+   with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse a wrapped halt-erasing TLet"
+  | Some msg ->
+      assert_bool
+        ("H1 refusal must name the paragraph, got: " ^ msg)
+        (k4_contains msg "cannot lower PERFORM of PA"));
+  (* (d) The reviewer's fake-fix shape (unwrapped): [fix] applied to a
+     self-lambda whose body halts immediately is not a deferred
+     closure — the halt runs at binding time — so the following halt
+     is erased and the binding must be refused. *)
+  (match
+     run_guard (TLet ("lv", fake_fix_spine, TApp (TVar "lv", [])))
+   with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse an immediately-halting fix binding"
+  | Some msg ->
+      assert_bool
+        ("H1 refusal must name the paragraph, got: " ^ msg)
+        (k4_contains msg "cannot lower PERFORM of PA"));
+  (* (e) The same fake-fix shape with a located-wrapped head (the r10
+     extension made this pass): still refused. *)
+  (match
+     run_guard
+       (TLet
+          ( "lv",
+            fake_fix_spine,
+            TApp (TLocated (outer_loc, TVar "lv"), []) ))
+   with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse a head-wrapped immediately-halting fix binding"
+  | Some msg ->
+      assert_bool
+        ("H1 refusal must name the paragraph, got: " ^ msg)
+        (k4_contains msg "cannot lower PERFORM of PA"))
+
+(* Lane 42 r12, B1 residual (REVIEW-R5): the inner [lambda] application
+   is a closure constructor only for the two shapes codegen lowers to
+   [Lambda] — zero arguments (the marker itself) and exactly
+   [[param; body]] with [param] a variable (through [TLocated]).
+   One argument, two arguments with a non-variable first argument,
+   and three or more arguments are ordinary strict identity
+   applications that evaluate their arguments when the fix is
+   evaluated: not loops (no loop exemption), and conservatively
+   may-halt, so the guard refuses them. The zero and proper forms
+   stay accepted. *)
+let test_k4_guard_refuses_nonclosure_marker_shapes _ =
+  let stmt_loc = loc "k4-marker-shapes.cabol" 7 in
+  let run_guard term =
+    try
+      Transform_utils.with_stmt_loc stmt_loc (fun () ->
+          Transform_perform.assert_no_halt_erase ~para:"PA" term);
+      None
+    with Transform_error.Error (Transform_error.Located (_, msg)) ->
+      Some msg
+  in
+  let refused_msg term =
+    match run_guard term with
+    | None -> None
+    | Some msg ->
+        assert_bool
+          ("H1 refusal must name the paragraph, got: " ^ msg)
+          (k4_contains msg "cannot lower PERFORM of PA");
+        Some msg
+  in
+  let halt = THalt (TValue (VInt 5)) in
+  let unit = TValue VUnit in
+  let lam x b = TApp (TValue (VBuiltin "lambda"), [ TVar x; b ]) in
+  let fix_of args =
+    TApp
+      ( TValue (VBuiltin "fix"),
+        [ lam "self" (TApp (TValue (VBuiltin "lambda"), args)) ] )
+  in
+  let bind args =
+    TLet ("lv", fix_of args, TApp (TLocated (outer_loc, TVar "lv"), [ unit ]))
+  in
+  (* (a) Zero arguments: the marker itself, an identity closure.
+     Accepted, and provably evaluates nothing at binding time. *)
+  let zero = fix_of [] in
+  assert_equal ~msg:"zero-arg marker must be may-halt-free" false
+    (Transform_perform.may_halt zero);
+  (match refused_msg (bind []) with
+  | None -> ()
+  | Some msg ->
+      assert_failure ("K4 guard refused a zero-arg closure marker: " ^ msg));
+  (* (b) Proper [param; body]: closure construction, body unevaluated.
+     Accepted (may-halt through the kernel, exempt as a loop). *)
+  let proper = fix_of [ TVar "arg"; halt ] in
+  assert_equal ~msg:"proper closure marker must stay may-halt" true
+    (Transform_perform.may_halt proper);
+  (match refused_msg (bind [ TVar "arg"; halt ]) with
+  | None -> ()
+  | Some msg ->
+      assert_failure ("K4 guard refused a proper closure marker: " ^ msg));
+  (* (c) One constant argument: strict application, not a loop. *)
+  let one_constant = fix_of [ TValue (VInt 5) ] in
+  assert_equal ~msg:"one-constant marker must be may-halt" true
+    (Transform_perform.may_halt one_constant);
+  (match refused_msg (bind [ TValue (VInt 5) ]) with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse a one-argument marker application"
+  | Some _ -> ());
+  (* (d) One call argument: strict application executes the halt. *)
+  let one_call = fix_of [ TApp (lam "arg" halt, [ unit ]) ] in
+  assert_equal ~msg:"one-call marker must be may-halt" true
+    (Transform_perform.may_halt one_call);
+  (match refused_msg (bind [ TApp (lam "arg" halt, [ unit ]) ]) with
+  | None ->
+      assert_failure "K4 guard did not refuse a one-call marker application"
+  | Some _ -> ());
+  (* (e) Two arguments with a non-variable first argument: strict. *)
+  let two_nonbinder = fix_of [ lam "arg" halt; unit ] in
+  assert_equal ~msg:"two-nonbinder marker must be may-halt" true
+    (Transform_perform.may_halt two_nonbinder);
+  (match refused_msg (bind [ lam "arg" halt; unit ]) with
+  | None ->
+      assert_failure
+        "K4 guard did not refuse a two-nonbinder marker application"
+  | Some _ -> ());
+  (* (f) Three arguments: successive strict application. *)
+  let three = fix_of [ lam "arg" (lam "arg2" halt); unit; unit ] in
+  assert_equal ~msg:"three-arg marker must be may-halt" true
+    (Transform_perform.may_halt three);
+  (match refused_msg (bind [ lam "arg" (lam "arg2" halt); unit; unit ]) with
+  | None ->
+      assert_failure "K4 guard did not refuse a three-arg marker application"
+  | Some _ -> ())
+
 let suite =
   "located CPS"
   >::: [
@@ -1041,6 +1330,12 @@ let suite =
          >:: test_array_lowering_declines_continuation_capture;
          "array lowering keeps historical names without collision"
          >:: test_array_lowering_keeps_historical_names_without_collision;
+         "K4 guard refuses halt-erasing TLet with located H1"
+         >:: test_k4_guard_refuses_halt_erasing_tlet;
+         "K4 guard sees through located loop tail"
+         >:: test_k4_guard_sees_through_located_loop_tail;
+         "K4 guard refuses non-closure marker shapes"
+         >:: test_k4_guard_refuses_nonclosure_marker_shapes;
        ]
 
 let () = run_test_tt_main suite
