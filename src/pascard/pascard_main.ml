@@ -719,16 +719,19 @@ let cmd_compile_public_profile ?requested_optimization
                   prerr_endline message;
                   2)))
 
-(** Parse + type-check only (no backend compile / no UPLC emit). *)
+(** Parse + type-check only (no backend compile / no UPLC emit).
+
+    R2 lane (review N1, 2026-11-03): the old text advertised
+    [--unchecked]/[--checked], which [pascard check] does not parse
+    (only [pascard compile] consumes run-time check classes) — the text
+    is now true. *)
 let check_usage () =
   prerr_endline
     "Usage:\n\
     \  pascard check FILE.pascard\n\
     \  parses and type-checks FILE.pascard without emitting UPLC;\n\
     \  exit 0 prints `ok: FILE`, a refusal prints `fail: FILE` plus the\n\
-    \  located diagnostics.\n\
-    \  --unchecked=CLASS[,CLASS...] and --checked=CLASS|all select run-time\n\
-    \  check classes (ledger-context, fault-guards, purpose); --checked wins"
+    \  located diagnostics."
 
 let cmd_check path ~family_diagnostic =
   let diags = Pascard.check_file path in
