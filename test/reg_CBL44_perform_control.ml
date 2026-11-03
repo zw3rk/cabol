@@ -865,6 +865,173 @@ let parse_exit_section =
        GOBACK RETURNING N.
 |}
 
+let int18 = "(program 1.1.0 (con integer 18))"
+let int24 = "(program 1.1.0 (con integer 24))"
+
+(** Shared prelude with NO declared counters: nested VARYING loops
+    use implicit (undeclared) counters. *)
+let prelude_implicit =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+15 INPUT-M PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+|}
+
+let prog_implicit body = prelude_implicit ^ body ^ postlude
+
+(** Lane 44 r5 (F1, min/v1): nested inline PERFORM VARYING with
+    UNDECLARED (implicit) counters keeps main's loop-local binding —
+    the inner counter is the inner loop's own fix parameter, in no
+    outer accumulator set. COBOL 18 (inner J sums 1+2+3 per outer
+    iteration). Pre-fix MAIN and HEADL1 give 18; the f6 threading
+    crashed with a free binder. *)
+let implicit_nested_counter_read =
+  prog_implicit
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+               ADD J TO N
+           END-PERFORM
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r5 (F1, min/v4): same shape with the inner counter never
+    read (write-free inner body). COBOL 9. Pre-fix MAIN and HEADL1
+    give 9. *)
+let implicit_nested_counter_unread =
+  prog_implicit
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+               ADD 1 TO N
+           END-PERFORM
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r5 (F1, min/v5): an implicit stand-alone counter loop
+    followed by implicit nested counters. COBOL 24 (K sums 1+2+3,
+    then 18 as above). Pre-fix MAIN and HEADL1 give 24. *)
+let implicit_nested_outer_counter =
+  prog_implicit
+    {|       PERFORM VARYING K FROM 1 BY 1 UNTIL K > 3
+           ADD K TO N
+       END-PERFORM.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+               ADD J TO N
+           END-PERFORM
+       END-PERFORM.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r5 (F1, r1 p2/c07b): the outer IF condition names
+    INPUT-M, which the map linkage does not declare. Every loop exit
+    is threadable now (inner map EXIT, outer EXIT after the inner
+    loop), so the compiler reaches the condition and must refuse it
+    located instead of lowering an unbound read to a free CPS
+    binder. Pre-fix MAIN refuses on the EXIT position (old scanner
+    text); the lane-44 exes up to HEAD3 crash with a free binder. *)
+let implicit_counter_in_map_outer =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 J PIC 9(5) VALUE 0.
+01 K PIC 9(5) VALUE 0.
+01 KK PIC 9(5).
+01 VV PIC 9(5).
+01 WS-TABLE.
+   05 NUMS PIC 9(5) OCCURS 4 TIMES VALUE ZERO.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 MP MAP-OF INTEGER TO INTEGER.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+         PERFORM VARYING KK, VV IN MP
+           IF VV > I EXIT PERFORM END-IF
+           ADD 1 TO N
+         END-PERFORM
+         ADD 10 TO M
+         IF I = INPUT-M EXIT PERFORM END-IF
+       END-PERFORM.
+       COMPUTE N = N + M + I.
+       GOBACK RETURNING N.
+END CONTRACT PROBE.
+|}
+
+(** Lane 44 r5 (F2/N1, r2 q3/e11): WHEN <undeclared name> under a
+    subject is main's located UndefinedCondition refusal, not a free
+    CPS binder. Pre-fix MAIN refuses unlocated with the historical
+    text; HEAD3 crashes with a free binder. *)
+let evaluate_undeclared_when_item =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 W PIC 9(3) VALUE 7.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       EVALUATE W WHEN NOPE ADD 1 TO N WHEN OTHER ADD 9 TO N END-EVALUATE.
+       GOBACK RETURNING N.
+END CONTRACT PROBE.
+|}
+
+(** Lane 44 r5 (F3/N6, r2 q2d/w6): the unthreadable-EXIT refusal
+    carries its source location. Pre-fix MAIN refuses on the EXIT
+    position (old scanner text); HEAD3 refuses with the same words
+    but no location. *)
+let exit_unthreadable_located =
+  prog_search
+    {|       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 5
+         PERFORM VARYING J FROM 1 BY 1 UNTIL J > 3
+           CONTINUE
+         END-PERFORM
+         IF I = 2 EXIT PERFORM END-IF
+       END-PERFORM.
+       COMPUTE N = J * 10 + I.
+       GOBACK RETURNING N.
+|}
+
 (** Lane 44 r3 (REVIEW B1, p3/d01): EXIT PERFORM in a SEARCH AT END
     arm of the inner of two nested loops binds the inner loop now
     (the outer loop's own IF EXIT still binds the outer loop).
@@ -1358,6 +1525,38 @@ let suite =
                ~sub:
                  "EXIT SECTION is not supported: restructure with IF"
                ~mainsub:"Syntax error";
+        (* Lane 44 r5 (F1): implicit counters keep main's loop-local
+           binding (min/v1, v4, v5 shapes). *)
+        "implicit_nested_counter_read"
+        >:: check_value "implicit_nested_counter_read"
+               ~source:implicit_nested_counter_read ~datum:d00 ~head:int18
+               ~main:(`Value int18);
+        "implicit_nested_counter_unread"
+        >:: check_value "implicit_nested_counter_unread"
+               ~source:implicit_nested_counter_unread ~datum:d00 ~head:int09
+               ~main:(`Value int09);
+        "implicit_nested_outer_counter"
+        >:: check_value "implicit_nested_outer_counter"
+               ~source:implicit_nested_outer_counter ~datum:d00 ~head:int24
+               ~main:(`Value int24);
+        (* Lane 44 r5 (F1/c07b, F2, F3): located refusals replace
+           free binders. Subs span the SRC line:col prefix and the
+           wording, pinning the location itself. *)
+        "implicit_counter_in_map_outer"
+        >:: check_refusal "implicit_counter_in_map_outer"
+               ~source:implicit_counter_in_map_outer ~datum:dmap_hit
+               ~sub:"SRC:33:13: Undefined condition name 'INPUT-M'"
+               ~mainsub:exit_outside_sub;
+        "evaluate_undeclared_when_item"
+        >:: check_refusal "evaluate_undeclared_when_item"
+               ~source:evaluate_undeclared_when_item ~datum:d00
+               ~sub:"SRC:20:24: Undefined condition name 'NOPE'"
+               ~mainsub:"Undefined condition name 'NOPE' for variable '<unknown>'";
+        "exit_unthreadable_located"
+        >:: check_refusal "exit_unthreadable_located"
+               ~source:exit_unthreadable_located ~datum:d00
+               ~sub:"SRC:26:8: cannot lower EXIT PERFORM here"
+               ~mainsub:exit_outside_sub;
       ]
 
 let () = run_test_tt_main suite
