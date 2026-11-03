@@ -225,11 +225,48 @@ let check_value name ~source ~datum ~head ~main _ =
       check_main tag level base_present main outcome)
     levels
 
-(** Refusal cell: HEAD and MAIN both refuse. [sub] pins the HEAD
-    refusal text; [mainsub] (default [sub]) pins the pre-fix MAIN
-    refusal text — they differ since lane 44 r3 names the construct
-    (A3) while MAIN keeps the old wording. *)
-let check_refusal name ~source ~datum ~sub ?(mainsub = sub) _ =
+(** Full-output refusal cell (lane 44 r3, B5): parse errors put
+    the diagnostic on later lines, past the normalised first line
+    [run_exe] keeps. [sub]/[mainsub] pin substrings of HEAD's/MAIN's
+    full compile output. *)
+let check_refusal_full name ~source ~sub ~mainsub _ =
+  require_pluc ();
+  let _head = require_head () in
+  let _main = main_opt () in
+  List.iter
+    (fun (level, lname) ->
+      let tag = name ^ "-" ^ lname in
+      let check exe label want =
+        let path = Filename.temp_file ("cbl44_" ^ label) ".cabol" in
+        Fun.protect
+          ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+          (fun () ->
+            let oc = open_out_bin path in
+            Fun.protect
+              ~finally:(fun () -> close_out_noerr oc)
+              (fun () -> output_string oc source);
+            let rc, out, _ = compile_path exe path level in
+            let norm = replace_all out ~sub:path ~rep:"SRC" in
+            assert_bool
+              (Printf.sprintf "%s: rc=%d, want refusal" tag rc)
+              (rc <> 0);
+            assert_bool
+              (Printf.sprintf "%s: full output lacks %S" tag want)
+              (contains norm ~sub:want))
+      in
+      check _head (name ^ "-h") sub;
+      (match _main with
+      | None -> ()
+      | Some exe -> check exe (name ^ "-m") mainsub))
+    levels
+
+(** Refusal cell: HEAD refuses with [sub] in the normalised first
+    line. [mainsub] (default [sub]) pins the pre-fix MAIN refusal
+    text — they differ since lane 44 r3 names the construct (A3)
+    while MAIN keeps the old wording. [main_value], when given,
+    asserts MAIN instead evaluates to that UPLC prefix (a repair
+    whose pre-fix behavior evaluated, e.g. lane 44 r3 B4). *)
+let check_refusal name ~source ~datum ~sub ?(mainsub = sub) ?main_value _ =
   require_pluc ();
   let _head = require_head () in
   let _main = main_opt () in
@@ -252,7 +289,11 @@ let check_refusal name ~source ~datum ~sub ?(mainsub = sub) _ =
         | Some exe -> run_exe exe ~label:(name ^ "-m") source level datum
       in
       let base_present = match _main with None -> None | Some _ -> Some () in
-      check_main tag level base_present (`Refuse mainsub) outcome)
+      check_main tag level base_present
+        (match main_value with
+        | Some v -> `Value v
+        | None -> `Refuse mainsub)
+        outcome)
     levels
 
 (** Shared prelude: N/M accumulators, I/J counters, INPUT-N/M datum
@@ -341,6 +382,7 @@ let int337 = "(program 1.1.0 (con integer 337))"
 let int399 = "(program 1.1.0 (con integer 399))"
 let int04 = "(program 1.1.0 (con integer 4))"
 let int06 = "(program 1.1.0 (con integer 6))"
+let int10 = "(program 1.1.0 (con integer 10))"
 let int07 = "(program 1.1.0 (con integer 7))"
 let int19 = "(program 1.1.0 (con integer 19))"
 let int69 = "(program 1.1.0 (con integer 69))"
@@ -676,6 +718,152 @@ let prog_data body = prelude_data ^ body ^ postlude
     (falls to WHEN OTHER). *)
 let dmatch_hit = datum_arg "Constr 0 [Constr 0 [I 42]]"
 let dmatch_miss = datum_arg "Constr 0 [Constr 1 [I 42]]"
+
+(** Lane 44 r3 (B4): alphanumeric items for EVALUATE value arms. *)
+let prelude_alpha =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 M PIC 9(5) VALUE 0.
+01 I PIC 9(5) VALUE 0.
+01 CODE-X PIC X(5) VALUE "HELLO".
+01 CODE-Y PIC X(5) VALUE "WORLD".
+01 CODE-Z PIC X(5) VALUE "HELLO".
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+|}
+
+let prog_alpha body = prelude_alpha ^ body ^ postlude
+
+(** Lane 44 r3 (B4): an 88 condition-name for the WHEN refusal. *)
+let prelude_88 =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. PROBE.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 N PIC 9(5) VALUE 0.
+01 FLAG-X PIC X(1) VALUE "N".
+   88 IS-YES VALUE "Y".
+01 I PIC 9(5) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 INPUT-N PIC 9(5).
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+|}
+
+let prog_88 body = prelude_88 ^ body ^ postlude
+
+(** Lane 44 r3 (B4): alphanumeric literal and data-item value arms.
+    COBOL 1 (CODE-X = "HELLO" hits the literal arm). Pre-fix MAIN
+    refuses the whole program (the data-item arm is an undefined
+    condition there). *)
+let evaluate_alpha_literal =
+  prog_alpha
+    {|       EVALUATE CODE-X WHEN "HELLO" ADD 1 TO N WHEN CODE-Y ADD 2 TO N WHEN OTHER ADD 4 TO N END-EVALUATE.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (B4): data-item arm taken (CODE-X = CODE-Z =
+    "HELLO"). COBOL 1. Pre-fix MAIN refuses. *)
+let evaluate_alpha_item =
+  prog_alpha
+    {|       EVALUATE CODE-X WHEN CODE-Z ADD 1 TO N WHEN OTHER ADD 4 TO N END-EVALUATE.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (B4): data-item comparison misses (CODE-Y =
+    "WORLD" vs CODE-X = "HELLO"), falls to WHEN OTHER. COBOL 4.
+    Pre-fix MAIN refuses. *)
+let evaluate_alpha_other =
+  prog_alpha
+    {|       EVALUATE CODE-Y WHEN CODE-X ADD 1 TO N WHEN OTHER ADD 4 TO N END-EVALUATE.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (B4): numeric subject vs alphanumeric data item is
+    a located kind mismatch. Identical refusal on every exe,
+    including pre-fix MAIN (CBL-67 predates the lane). *)
+let evaluate_alpha_mismatch =
+  prog_alpha
+    {|       EVALUATE N WHEN CODE-X ADD 1 TO N WHEN OTHER ADD 2 TO N END-EVALUATE.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (B4): WHEN <condition-name> under a non-TRUE subject
+    refuses with a located error suggesting EVALUATE TRUE.
+    Pre-fix MAIN instead tests the condition and takes WHEN OTHER
+    (FLAG-X = "N"): 2. *)
+let evaluate_cond_name_refused =
+  prog_88
+    {|       EVALUATE N WHEN IS-YES ADD 1 TO N WHEN OTHER ADD 2 TO N END-EVALUATE.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (B4) control: EVALUATE TRUE WHEN <condition-name>
+    is unchanged (FLAG-X set to "Y", arm taken). COBOL 1 on every
+    exe. *)
+let evaluate_true_cond_name =
+  prog_88
+    {|       MOVE "Y" TO FLAG-X.
+       EVALUATE TRUE WHEN IS-YES ADD 1 TO N WHEN OTHER ADD 2 TO N END-EVALUATE.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (B4): WHEN <low> THRU <high> range comparison (the
+    parser already accepts THRU in EVALUATE). COBOL 1 on INPUT-N=3
+    (in [3,7]), 10 on INPUT-N=9 (OTHER). Same on every exe. *)
+let evaluate_thru_range =
+  prog
+    {|       EVALUATE INPUT-N WHEN 3 THRU 7 ADD 1 TO N WHEN OTHER ADD 10 TO N END-EVALUATE.
+       GOBACK RETURNING N.
+|}
+
+(** Lane 44 r3 (B5): unsupported jumps stay unsupported, but the
+    parser reports a located error naming the structured
+    alternative (pre-fix MAIN already refuses as a generic syntax
+    error — no new refusal, clearer message). *)
+let parse_go_to =
+  prog
+    {|       GO TO DONE-PARA.
+       GOBACK RETURNING N.
+|}
+let parse_stop_run =
+  prog
+    {|       STOP RUN.
+       GOBACK RETURNING N.
+|}
+let parse_exit_paragraph =
+  prog
+    {|       EXIT PARAGRAPH.
+       GOBACK RETURNING N.
+|}
+let parse_exit_section =
+  prog
+    {|       EXIT SECTION.
+       GOBACK RETURNING N.
+|}
 
 (** Lane 44 r3 (REVIEW B1, p3/d01): EXIT PERFORM in a SEARCH AT END
     arm of the inner of two nested loops binds the inner loop now
@@ -1114,6 +1302,62 @@ let suite =
         >:: check_value "exit_nested_same_iter"
                ~source:exit_nested_same_iter ~datum:d00 ~head:int32
                ~main:(`Refuse exit_outside_sub);
+        (* Lane 44 r3 (B4): EVALUATE value arms. *)
+        "evaluate_alpha_literal"
+        >:: check_value "evaluate_alpha_literal"
+               ~source:evaluate_alpha_literal ~datum:d00 ~head:int01
+               ~main:(`Refuse "Undefined condition name");
+        "evaluate_alpha_item"
+        >:: check_value "evaluate_alpha_item"
+               ~source:evaluate_alpha_item ~datum:d00 ~head:int01
+               ~main:(`Refuse "Undefined condition name");
+        "evaluate_alpha_other"
+        >:: check_value "evaluate_alpha_other"
+               ~source:evaluate_alpha_other ~datum:d00 ~head:int04
+               ~main:(`Refuse "Undefined condition name");
+        "evaluate_alpha_mismatch"
+        >:: check_refusal "evaluate_alpha_mismatch"
+               ~source:evaluate_alpha_mismatch ~datum:d00
+               ~sub:"cannot compare numeric N"
+               ~mainsub:"Undefined condition name";
+        "evaluate_cond_name_refused"
+        >:: check_refusal "evaluate_cond_name_refused"
+               ~source:evaluate_cond_name_refused ~datum:d00
+               ~sub:"condition-names are tested only under EVALUATE TRUE"
+               ~main_value:int02;
+        "evaluate_true_cond_name"
+        >:: check_value "evaluate_true_cond_name"
+               ~source:evaluate_true_cond_name ~datum:d00 ~head:int01
+               ~main:(`Value int01);
+        "evaluate_thru_range_in"
+        >:: check_value "evaluate_thru_range_in"
+               ~source:evaluate_thru_range ~datum:d3_0 ~head:int01
+               ~main:(`Value int01);
+        "evaluate_thru_range_out"
+        >:: check_value "evaluate_thru_range_out"
+               ~source:evaluate_thru_range ~datum:d9_0 ~head:int10
+               ~main:(`Value int10);
+        (* Lane 44 r3 (B5): jump errors name the alternative. *)
+        "parse_go_to"
+        >:: check_refusal_full "parse_go_to" ~source:parse_go_to
+               ~sub:"GO TO is not supported: use PERFORM / EVALUATE"
+               ~mainsub:"Syntax error";
+        "parse_stop_run"
+        >:: check_refusal_full "parse_stop_run" ~source:parse_stop_run
+               ~sub:"STOP RUN is not supported: use GOBACK"
+               ~mainsub:"Syntax error";
+        "parse_exit_paragraph"
+        >:: check_refusal_full "parse_exit_paragraph"
+               ~source:parse_exit_paragraph
+               ~sub:
+                 "EXIT PARAGRAPH is not supported: restructure with IF"
+               ~mainsub:"Syntax error";
+        "parse_exit_section"
+        >:: check_refusal_full "parse_exit_section"
+               ~source:parse_exit_section
+               ~sub:
+                 "EXIT SECTION is not supported: restructure with IF"
+               ~mainsub:"Syntax error";
       ]
 
 let () = run_test_tt_main suite
