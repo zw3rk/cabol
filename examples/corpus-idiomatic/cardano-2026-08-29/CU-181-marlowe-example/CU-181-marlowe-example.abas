@@ -164,6 +164,19 @@
 CONTRACT FamilyMarloweStructuredProducts
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU (the
+' model's Marlowe inputs: Constr 0 premium IDeposit, Constr 1
+' repayment IDeposit, Constr 2 price-feed IChoice, Constr 3
+' exercise IDeposit, Constr 4 timeout close). The exercise decision
+' and the barrier observation SHARE model tag 2 (the state selects
+' the leg, which tag dispatch cannot express), so both classes
+' fold into the single CASE BarrierObservation arm below — both
+' rejected, policy unchanged. Arm bodies otherwise unchanged.
+TYPE BondPurchase AS CONSTR 0 ()
+TYPE BondRedemption AS CONSTR 1 ()
+TYPE BarrierObservation AS CONSTR 2 ()
+TYPE UnderlyingDelivery AS CONSTR 3 ()
+
 VALIDATOR ReverseConvertible
     SPENDING CONTEXT Ctx
 
@@ -204,20 +217,18 @@ VALIDATOR ReverseConvertible
             ' barrier parameter, the role authorization, and the
             ' knock-in continuation are all unverifiable here (see
             ' the provenance notes).
-            REJECT "barrier observation cannot be verified"
-        CASE ExerciseChoice
-            ' The European put's exercise decision at maturity
-            ' (StructuredProducts.hs:107-117 with Options.hs:88-132):
-            ' with a price feed, a choice bounded
-            ' [0,100_000_000_000] closes the contract when the
-            ' observed price is greater than the strike and
+            ' Folded into this arm: the European put's exercise
+            ' decision at maturity (StructuredProducts.hs:107-117
+            ' with Options.hs:88-132) — with a price feed, a choice
+            ' bounded [0,100_000_000_000] closes the contract when
+            ' the observed price is greater than the strike and
             ' otherwise exercises; without a feed, the Role
             ' "OptionCounterparty"'s "Exercise Put" choice bounded
-            ' [0,1] decides. The choice match, the bounds, the
-            ' chosen value against the strike parameter, and the
-            ' exercise continuation are all unverifiable here (see
-            ' the provenance notes).
-            REJECT "put exercise decision cannot be verified"
+            ' [0,1] decides. It shares model tag 2 with the barrier
+            ' observation (the state selects the leg), so tag
+            ' dispatch cannot name it separately; it rejected here
+            ' exactly as its own arm did.
+            REJECT "price-feed choice (barrier observation or put exercise decision) cannot be verified"
         CASE UnderlyingDelivery
             ' The exercised put's settlement (depositAndPay,
             ' Options.hs:148-155): an exact match of ratio units of

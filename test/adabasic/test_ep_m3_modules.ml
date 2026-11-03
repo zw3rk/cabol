@@ -266,13 +266,35 @@ let with_uses source name =
   in
   String.concat "\n" (insert lines)
 
+(* W1 (lane 50 r2) re-spelled CU-146 with in-file Ping/Pong/Stop CONSTR
+   declarations so the unit compiles standalone; the module-resolution
+   path below needs the labels to come from the module (an in-file
+   declaration plus the module one is E2213), so strip exactly those
+   three in-file lines before adding USES. Arm behavior follows the
+   unit's r4 A1 posture (all arms reject); only the resolution path
+   is pinned here. *)
+let strip_infile_pingpong_types source =
+  let is_infile = function
+    | "TYPE Ping AS CONSTR 0 ()" | "TYPE Pong AS CONSTR 1 ()"
+    | "TYPE Stop AS CONSTR 2 ()" ->
+        true
+    | _ -> false
+  in
+  String.split_on_char '\n' source
+  |> List.filter (fun line -> not (is_infile (String.trim line)))
+  |> String.concat "\n"
+
 let test_cu146_with_module _ =
   assert_equal ~msg:"PingPong is not mined" None
     (Datums.find "PingPong")
     ~printer:(fun _ -> "some");
   let dir = make_temp_dir "pingpong" in
   ignore (write_file dir "PingPong.abas" pingpong_module);
-  let source = with_uses (read_file cu146_path) "PingPong" in
+  let source =
+    with_uses
+      (strip_infile_pingpong_types (read_file cu146_path))
+      "PingPong"
+  in
   let use_path = write_file dir "cu146.abas" source in
   let arts = Ctx.compile_ok "CU-146 with module" ~filename:use_path source in
   let _, _, ctx, _, _, _, _, _, _, _ = base_ctx () in
@@ -284,9 +306,91 @@ let test_cu146_with_module _ =
   let constr tag = U.Constr (Z.of_int tag, []) in
   Ctx.reject arts "CU-146 Ping arm rejects" (with_redeemer (constr 0) ctx);
   Ctx.reject arts "CU-146 Pong arm rejects" (with_redeemer (constr 1) ctx);
-  Ctx.accept arts "CU-146 Stop arm accepts" (with_redeemer (constr 2) ctx);
+  (* Lane 50 (r4 A1): the Stop arm fails closed -- the source reaches
+     its step table only through its typed datum decode (PingPong.hs),
+     which no USES/DIM spells, so a bare tag-2 accept would authorize
+     malformed-datum spends the source rejects. Module resolution
+     (the subject of this test) is unchanged: labels still resolve
+     from the module and the unit still compiles. *)
+  Ctx.reject arts "CU-146 Stop arm rejects (r4 A1 fail-closed)"
+    (with_redeemer (constr 2) ctx);
   Ctx.reject arts "CU-146 unknown tag hits ELSE"
     (with_redeemer (constr 9) ctx)
+
+(* ------------------------------------------------------------------ *)
+(* CU-136 Collect restoration (lane 50 r5 N1)                           *)
+
+let cu136_path =
+  Filename.concat project_root
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.abas"
+
+let campaign_datum ~contributor ~deadline ~collection_deadline ~owner =
+  U.Constr
+    ( Z.zero,
+      [
+        U.B (Bytes.of_string contributor);
+        U.I (Z.of_int deadline);
+        U.I (Z.of_int collection_deadline);
+        U.B (Bytes.of_string owner);
+      ] )
+
+let test_cu136_collect_restored _ =
+  let source = read_file cu136_path in
+  let arts = Ctx.compile_ok "CU-136 restored" ~filename:cu136_path source in
+  let _, _, ctx, with_signatories, with_valid_range, with_maybe_datum,
+      interval, bound, finite, huge =
+    base_ctx ()
+  in
+  let contributor = String.make 28 'c' in
+  let owner = String.make 28 'o' in
+  let datum =
+    just
+      (campaign_datum ~contributor ~deadline:500 ~collection_deadline:1000
+         ~owner)
+  in
+  let with_redeemer redeemer = function
+    | U.Constr (tag, [ txinfo; _; script_info ]) ->
+        U.Constr (tag, [ txinfo; redeemer; script_info ])
+    | _ -> assert_failure "expected ScriptContext Constr"
+  in
+  let constr tag = U.Constr (Z.of_int tag, []) in
+  let collect range signers =
+    ctx
+    |> with_signatories signers |> with_valid_range range
+    |> with_maybe_datum datum
+    |> with_redeemer (constr 0)
+  in
+  (* Lane 50 (r5 N1) vectors: the restored Collect arm accepts the
+     closed [500,999] and half-open [500,1000) windows under the
+     owner signature and rejects the early lower bound, the closed
+     upper bound at the collection deadline, and the missing
+     signature. *)
+  Ctx.accept arts "CU-136 Collect accepts closed [500,999]"
+    (collect
+       (interval (bound (finite 500) true) (bound (finite 999) true))
+       [ owner ]);
+  Ctx.accept arts "CU-136 Collect accepts half-open [500,1000)"
+    (collect
+       (interval (bound (finite 500) true) (bound (finite 1000) false))
+       [ owner ]);
+  Ctx.reject arts "CU-136 Collect rejects early lower 499"
+    (collect
+       (interval (bound (finite 499) true) (bound (finite 999) true))
+       [ owner ]);
+  Ctx.reject arts "CU-136 Collect rejects closed upper 1000"
+    (collect
+       (interval (bound (finite 500) true) (bound (finite 1000) true))
+       [ owner ]);
+  Ctx.reject arts "CU-136 Collect rejects missing signature"
+    (collect
+       (interval (bound (finite 500) true) (bound (finite 999) true))
+       []);
+  (* Control: the Refund arm keeps its established behavior. *)
+  Ctx.accept arts "CU-136 Refund still accepts contributor past deadline"
+    (ctx
+    |> with_signatories [ contributor ]
+    |> with_valid_range (interval (bound (finite 1000) true) huge)
+    |> with_maybe_datum datum |> with_redeemer (constr 1))
 
 (* ------------------------------------------------------------------ *)
 (* Resolution order and located errors                                  *)
@@ -379,6 +483,7 @@ let suite =
          "vesting field types" >:: test_vesting_field_types;
          "tempdir datum module" >:: test_tempdir_datum_module;
          "CU-146 with module" >:: test_cu146_with_module;
+         "CU-136 Collect restored" >:: test_cu136_collect_restored;
          "sibling beats embedded" >:: test_sibling_beats_embedded;
          "USES nowhere is located" >:: test_uses_nowhere_located;
          "MODULE rejects VALIDATOR" >:: test_module_rejects_validator;

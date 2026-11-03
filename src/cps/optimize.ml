@@ -21,6 +21,19 @@ let disabled_passes () =
 let pass_enabled name = not (List.mem name (disabled_passes ()))
 let gate name pass term = if pass_enabled name then pass term else term
 
+(** Default-off continuation statistics (lane 42 W1): with
+    [CABOL_DEBUG_CONT_STATS=1], the fixpoint loops below report one
+    [cont-stats cps-pass ...] line per round with the CPS node count.
+    Normal builds (flag unset) only pay one environment lookup per
+    round. *)
+let cont_stats_enabled () =
+  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+
+let note_cps_pass tag round term =
+  if cont_stats_enabled () then
+    Printf.eprintf "cont-stats cps-pass %s round=%d nodes=%d\n%!" tag round
+      (Transform_perform.cps_node_count term)
+
 (** Optimization statistics (DEAD-2: the [dead_code_eliminated] field
     is gone — it was written once by [reset_stats] and never updated
     or read anywhere in [src/] or [test/]). *)
@@ -553,13 +566,17 @@ let optimize_all_passes term =
   |> optimize_array_accesses (* Array access optimization *)
 
 (** Run multiple optimization passes until fixed point *)
-let rec optimize_fixpoint term =
-  let term' = optimize_all_passes term in
-  if semantic_equal term term' then term' else optimize_fixpoint term'
+let optimize_fixpoint ?(tag = "fixpoint") term =
+  let rec go round term =
+    note_cps_pass tag round term;
+    let term' = optimize_all_passes term in
+    if semantic_equal term term' then term' else go (round + 1) term'
+  in
+  go 0 term
 
 let optimize_program_fixpoint prog =
   reset_stats ();
-  let optimized = { prog with body = optimize_fixpoint prog.body } in
+  let optimized = { prog with body = optimize_fixpoint ~tag:"o2" prog.body } in
   if stats.substitutions > 0 || stats.constants_folded > 0 || 
      stats.field_accesses_optimized > 0 || stats.array_accesses_optimized > 0 then
     Printf.eprintf "CPS optimizations: %d substitutions, %d constants folded, %d field accesses, %d array accesses\n"
@@ -1305,12 +1322,13 @@ and inline_cont k params cont_body term =
   | (TValue _ | TVar _ | TError _) as t -> t
 
 (** Run shrinking reductions to fixpoint *)
-let shrink_fixpoint term =
-  let rec go term =
+let shrink_fixpoint ?(tag = "shrink") term =
+  let rec go round term =
+    note_cps_pass tag round term;
     let term' = shrink_term term in
-    if semantic_equal term term' then term' else go term'
+    if semantic_equal term term' then term' else go (round + 1) term'
   in
-  go term
+  go 0 term
 
 (** Serializes whole-level optimization (RESOURCE-1). [stats] is one
     process-global record and every level resets it before its passes
@@ -1334,6 +1352,79 @@ let with_optimize_lock f =
   Mutex.lock optimize_mutex;
   Fun.protect ~finally:(fun () -> Mutex.unlock optimize_mutex) f
 
+(** Lane-42 continuation-sharing depth cap (sub-O3 levels only):
+    without the O3 float, top-hoisted shares add ~2 UPLC text levels
+    each, and pluc refuses terms nested past 1024 (CU-059 sits at 956
+    under L41). Cap CPS depth at 940/2.2 = 427, where 940 is the
+    UPLC-text safety line and 2.2 conservatively bounds the observed
+    O1/O2 codegen depth expansion (max 2.13 on corpus). Programs
+    already at the cap keep lane-41 bytes, which flat-encode. *)
+let sweep_depth_cap = 427
+
+(** Lane-42 sub-O3 sweep floor (lane 42 W5): O1/O2 share only giant
+    groups. The O1/O2 outputs carry cross-lane byte-identity and
+    inline-count pins (CBL62 matrix O1, CBL37-unknown O1, backend
+    producer seams at O1): measured pin-breaking sweep groups are
+    34 nodes (matrix search cells), 49 (seams index conversion),
+    109/264 (seams datum replacements), 113 (CBL37 search loop), so
+    the sub-O3 floor sits above all of them. O1/O2 programs with only
+    small duplicated exits keep lane-41 bytes exactly (pins hold);
+    giants still share (the O1/O2 wins on large programs persist).
+    O3 keeps the [Transform_perform.min_share_nodes] floor (user
+    decision 2026-11-02, option B): only groups large enough that no
+    tracked program grows are shared, so default-level small-group
+    wins the O3 pipeline keeps (e.g. CU-163/CU-230) are intentionally
+    given up — a precise post-factor UPLC sharing pass (option D) is
+    the follow-up lane that recovers them. *)
+let sweep_sub_o3_floor = 300
+
+(** Lane-42 continuation sharing (runs first, at the optimizer
+    entry, once all threading/substitution/functions/chunks are
+    complete): O3 shares groups above [Transform_perform.min_share_nodes]
+    (the optimizer compresses depth far below the pluc limit, so no
+    depth cap is needed); O1/O2 share giants within [sweep_depth_cap]
+    and above [sweep_sub_o3_floor]; O0 (no CPS optimizations) does
+    not share.
+
+    Lane-42 r6 (merge with lane 41 MAINX): the sweep runs at the
+    optimizer entry, i.e. AFTER lane 41's always-on
+    [Transform_perform.assert_no_halt_erase] at the end of the CPS
+    transform. The sweep's output must therefore still satisfy the
+    guard invariant, so the guard is re-run on the sweep output here
+    (always on, like the transform guard): any violation is a loud
+    refusal, never a silent erasure. The re-check is sound for
+    transform-produced trees (never fires on guard-passing input):
+    the sweep creates no [TLet]
+    (shares bind via [TLetCont], call sites become [TContApp] over
+    variable operands, and [TContApp] operands are walked out of tail
+    but hold no halt), and moves no [THalt] into a stricter position
+    (hoisted bodies sit in [TLetCont] continuation position, which the
+    guard walks in tail position; replaced occurrences become
+    [TContApp], with [may_halt] false). A tree that passed the
+    transform guard still passes after the sweep. Front ends that
+    build CPS directly (CardaLog FC03 via [Cps_builder]) never pass
+    the transform guard; the re-check reads their loop bindings
+    through [TLocated] (lane 42 r10, F1), so genuine located-wrapped
+    loop tails are not misread as halt-erasures. *)
+let sweep_at_level level body =
+  let checked swept =
+    Transform_perform.assert_no_halt_erase swept;
+    swept
+  in
+  (* Lane-42 R7: reset the share count on every entry so readers never
+     see a stale count (O0 and suppressed runs share nothing). *)
+  Transform_perform.sweep_last_shared := 0;
+  match level with
+  | Cabol_common.Optimization_level.O0 -> body
+  | Cabol_common.Optimization_level.O1 | Cabol_common.Optimization_level.O2
+    ->
+      checked
+        (Transform_perform.sweep_shared_continuations
+           ~depth_cap:(Some sweep_depth_cap)
+           ~min_nodes:(Some sweep_sub_o3_floor) body)
+  | Cabol_common.Optimization_level.O3 ->
+      checked (Transform_perform.sweep_shared_continuations body)
+
 (** Apply optimizations based on level *)
 let optimize_at_level level prog =
   with_optimize_lock (fun () ->
@@ -1341,11 +1432,16 @@ let optimize_at_level level prog =
   | Cabol_common.Optimization_level.O0 -> prog  (* No CPS optimizations *)
   | Cabol_common.Optimization_level.O1 ->
       reset_stats ();
-      let optimized = { prog with body = optimize_term prog.body } in
+      let optimized =
+        { prog with body = optimize_term (sweep_at_level level prog.body) }
+      in
       if stats.substitutions > 0 then
         Printf.eprintf "CPS optimizations: %d substitutions\n" stats.substitutions;
       optimized
-  | Cabol_common.Optimization_level.O2 -> optimize_program_fixpoint prog  (* All optimizations with fixpoint *)
+  | Cabol_common.Optimization_level.O2 ->
+      optimize_program_fixpoint
+        { prog with body = sweep_at_level level prog.body }
+      (* All optimizations with fixpoint *)
   | Cabol_common.Optimization_level.O3 ->
       (* O3: All O2 passes + NOT elimination + shrinking reductions *)
       (* Ruling 25 (C16): successful O3 compiles are silent; the O3
@@ -1357,10 +1453,10 @@ let optimize_at_level level prog =
          so the silence contract covers O3 only.) *)
       reset_stats ();
       let body =
-        prog.body
-        |> optimize_fixpoint    (* O2 passes first *)
+        sweep_at_level level prog.body
+        |> optimize_fixpoint ~tag:"o3-pre"    (* O2 passes first *)
         |> gate "notelim" eliminate_not (* Eliminate NOT patterns before shrinking *)
         |> gate "shrink" shrink_fixpoint (* Then CPS shrinking reductions *)
-        |> optimize_fixpoint    (* Re-run O2 to clean up after shrinking *)
+        |> optimize_fixpoint ~tag:"o3-post"    (* Re-run O2 to clean up after shrinking *)
       in
       { prog with body })

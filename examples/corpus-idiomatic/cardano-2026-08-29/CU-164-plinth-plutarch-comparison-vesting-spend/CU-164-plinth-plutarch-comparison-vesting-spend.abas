@@ -67,6 +67,11 @@ CONTRACT FamilyPlinthVesting
 TARGET PlutusV3
 USES VestingDatumV1
 
+' Redeemer tag mined from the CABOL translation of this CU
+' (Release = Constr 0 [amount, ...]); the amount field stays
+' unread. Arm bodies unchanged.
+TYPE Release AS CONSTR 0 ()
+
 VALIDATOR Vesting
     SPENDING CONTEXT Ctx
     ' Requiring and decoding the vesting datum mirrors the

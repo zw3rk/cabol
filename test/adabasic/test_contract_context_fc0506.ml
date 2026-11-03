@@ -404,10 +404,15 @@ END CONTRACT
       | [] -> assert_failure "expected a diagnostic"
       | d :: _ -> (
           (* MENV: precise code wins on every route; the generic ABAS-CHECK
-             envelope is retired. *)
+             envelope is retired.
+             Lane 50 (A2, DEBT-DEFECTS-3): the message carries the bare
+             problem text (the location/code prefix renders once via
+             [primary]/[code]), pinned exactly below. *)
           assert_equal ~msg:"public check envelope" "ABAS-E-NARROW" d.code;
-          assert_bool "inner narrow code in message"
-            (includes d.message "ABAS-E-NARROW");
+          assert_equal ~msg:"exact narrow message"
+            "WITH … SCRIPT AS \"MINTING\" disagrees with validator purpose \
+             SPENDING"
+            d.message;
           assert_bool "message names the purpose disagreement"
             (includes d.message "MINTING" && includes d.message "SPENDING");
           match d.primary with

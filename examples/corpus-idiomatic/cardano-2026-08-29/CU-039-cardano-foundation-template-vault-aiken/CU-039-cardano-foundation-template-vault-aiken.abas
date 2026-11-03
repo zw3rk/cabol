@@ -45,6 +45,13 @@ CONTRACT FamilyVault
 TARGET PlutusV3
 USES WithdrawDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU (Action:
+' WITHDRAW = Constr 0, FINALIZE = Constr 1, CANCEL = Constr 2, Aiken
+' declaration order). Arm bodies unchanged.
+TYPE Withdraw AS CONSTR 0 ()
+TYPE Finalize AS CONSTR 1 ()
+TYPE Cancel AS CONSTR 2 ()
+
 VALIDATOR Vault
     SPENDING CONTEXT Ctx
     ' A missing or malformed datum rejects here (the spend datum is

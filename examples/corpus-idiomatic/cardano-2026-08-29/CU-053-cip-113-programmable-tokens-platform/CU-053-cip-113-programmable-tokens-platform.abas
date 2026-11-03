@@ -105,6 +105,14 @@
 CONTRACT FamilyBlacklistMint
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (types.ak:99-106: BlacklistInit = Constr 0, BlacklistInsert =
+' Constr 1, BlacklistRemove = Constr 2). The source is minting;
+' this shell is spending (see header). Arm bodies unchanged.
+TYPE BlacklistInit AS CONSTR 0 ()
+TYPE BlacklistInsert AS CONSTR 1 ()
+TYPE BlacklistRemove AS CONSTR 2 ()
+
 VALIDATOR BlacklistMint
     SPENDING CONTEXT Ctx
 

@@ -139,6 +139,16 @@
 CONTRACT FamilyMarloweGuaranteedCouponBond
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU (the
+' model's Marlowe inputs: Constr 0 guarantor IDeposit, Constr 1
+' borrower IDeposit, Constr 2 coupon IDeposit, Constr 3 repay
+' IDeposit); the CASE labels name the four deposit classes (see
+' header). Arm bodies unchanged.
+TYPE Guarantee AS CONSTR 0 ()
+TYPE Fund AS CONSTR 1 ()
+TYPE Coupon AS CONSTR 2 ()
+TYPE Repay AS CONSTR 3 ()
+
 VALIDATOR GuaranteedCouponBond
     SPENDING CONTEXT Ctx
 

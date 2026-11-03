@@ -120,6 +120,14 @@
 CONTRACT FamilyMarloweFinancialSwap
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU (the
+' model's Marlowe inputs: Constr 0 offer IDeposit, Constr 1
+' counter IDeposit, Constr 2 timeout close); the CASE labels name
+' the two deposit classes (see header), and ELSE covers the
+' timeout-close class. Arm bodies unchanged.
+TYPE AdaDeposit AS CONSTR 0 ()
+TYPE OtherDeposit AS CONSTR 1 ()
+
 VALIDATOR FinancialSwap
     SPENDING CONTEXT Ctx
 

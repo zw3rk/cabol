@@ -154,6 +154,13 @@
 CONTRACT FamilyProgrammableLogicGlobal
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (TransferAct = Constr 0 [transferProofs, mintProofs]; SeizeAct =
+' Constr 1 [directoryNodeIdx, inputIdxs, ...]); the proof fields
+' stay unread. Arm bodies unchanged.
+TYPE TransferAct AS CONSTR 0 ()
+TYPE SeizeAct AS CONSTR 1 ()
+
 VALIDATOR ProgrammableLogicGlobal
     SPENDING CONTEXT Ctx
 

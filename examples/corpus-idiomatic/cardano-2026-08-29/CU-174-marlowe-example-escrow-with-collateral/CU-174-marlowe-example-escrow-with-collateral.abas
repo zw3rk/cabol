@@ -106,6 +106,15 @@
 CONTRACT FamilyMarloweEscrowWithCollateral
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU (the
+' model's Marlowe inputs: Constr 0-2 IDeposits, Constr 3-6
+' IChoices, Constr 7 timeout close); the CASE labels are the
+' InputContent constructor names, tagged with the first model
+' input of each class. Arm bodies unchanged.
+TYPE IDeposit AS CONSTR 0 ()
+TYPE IChoice AS CONSTR 3 ()
+TYPE INotify AS CONSTR 7 ()
+
 VALIDATOR EscrowWithCollateral
     SPENDING CONTEXT Ctx
 

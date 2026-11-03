@@ -78,7 +78,7 @@ val fold_constants : Cps_ast.term -> Cps_ast.term
 val optimize_term : Cps_ast.term -> Cps_ast.term
 val optimize_program : Cps_ast.program -> Cps_ast.program
 val optimize_all_passes : Cps_ast.term -> Cps_ast.term
-val optimize_fixpoint : Cps_ast.term -> Cps_ast.term
+val optimize_fixpoint : ?tag:string -> Cps_ast.term -> Cps_ast.term
 val optimize_program_fixpoint :
   Cps_ast.program -> Cps_ast.program
 val count_occurrences :
@@ -103,7 +103,7 @@ val inline_cont :
   Cps_ast.cont ->
   Cps_ast.var list ->
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term
-val shrink_fixpoint : Cps_ast.term -> Cps_ast.term
+val shrink_fixpoint : ?tag:string -> Cps_ast.term -> Cps_ast.term
 val optimize_at_level :
   Cabol_common.Optimization_level.t ->
   Cps_ast.program -> Cps_ast.program

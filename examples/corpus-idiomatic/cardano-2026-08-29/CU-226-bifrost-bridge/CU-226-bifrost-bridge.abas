@@ -147,34 +147,38 @@
 CONTRACT FamilyBifrostPegIn
 TARGET PlutusV3
 
+' Wire tag (r4 B3): the source's withdraw redeemer is
+' PegInWithdrawRedeemer, outer Constr 0 [config_ref_input_index,
+' action_type] (types/peg-in.ak:113-117; endpoint peg-in.ak:214);
+' Close and CompletePegIn are NESTED ActionType tags
+' (types/peg-in.ak:74, :85), not outer redeemer tags, and this
+' surface cannot dispatch on nested tags -- so no nested label is
+' declared. The mint redeemer (PegInMintRedeemer, outer Constr 0,
+' types/peg-in.ak:35-40) belongs to the minting purpose, which this
+' spending shell never sees; no Mint label is declared either
+' (no invented tags, ABA-12). Every arm rejects.
+TYPE Withdraw AS CONSTR 0 ()
+
 VALIDATOR PegIn
     SPENDING CONTEXT Ctx
 
     SELECT CASE REDEEMER
-        CASE Mint
-            ' The mint endpoint (peg-in.ak:99-212): one PIR NFT
-            ' minted to this script's address, bound to a
-            ' block-confirmed Bitcoin deposit. Needs the oracle
-            ' reference input, MPF and merkle proofs, the deposit
-            ' binding, the created pin, and output/datum equality;
-            ' all are unspellable here (see the provenance notes).
-            REJECT "peg-in request mint cannot be verified"
-        CASE Close
-            ' The withdraw endpoint's Close action
-            ' (peg-in.ak:237-337): owner authorization plus a
-            ' NeverSwept spi exclusion after the 30-day timeout or
-            ' a Duplicate CPI membership proof, with the PIR NFT
-            ' burnt and no bridged-token movement; all are
-            ' unspellable here (see the provenance notes).
-            REJECT "peg-in close cannot be verified"
-        CASE CompletePegIn
-            ' The withdraw endpoint's CompletePegIn action
-            ' (peg-in.ak:338-495): sweep membership in the
-            ' singleton's spi_root, the depositor's BIP-322
-            ' signature over the binding digest, the exact fBTC
-            ' mint to the recipient, and the CPI-trie insert; all
-            ' are unspellable here (see the provenance notes).
-            REJECT "peg-in completion cannot be verified"
+        CASE Withdraw
+            ' The withdraw endpoint (peg-in.ak:214-495), outer tag 0:
+            ' Close (peg-in.ak:237-337) needs owner authorization
+            ' plus a NeverSwept spi exclusion after the 30-day
+            ' timeout or a Duplicate CPI membership proof, with the
+            ' PIR NFT burnt and no bridged-token movement;
+            ' CompletePegIn (peg-in.ak:338-495) needs sweep
+            ' membership in the singleton's spi_root, the
+            ' depositor's BIP-322 signature over the binding
+            ' digest, the exact fBTC mint to the recipient, and the
+            ' CPI-trie insert. Which nested action arrives is
+            ' unknowable here (nested tags unspellable), and every
+            ' leg is in any case unspellable (see the provenance
+            ' notes) -- so the whole outer arm rejects (ABA-22
+            ' rung b, r4 B3).
+            REJECT "peg-in withdrawal cannot be verified"
         CASE ELSE
             ' The source's spend endpoint takes an opaque redeemer
             ' and never selects on it; its same-script-withdrawal

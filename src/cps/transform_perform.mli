@@ -21,8 +21,12 @@ val has_terminal_unit : Cps_ast.term -> bool
 val replace_terminal_unit :
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term
 val append_after_loop_exits :
+  ?site:string ->
   ?force_gate:bool ->
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
+(* First source line in preorder with a real filename, or 0 for fully
+   synthesized terms. Lane-42 statistics attribution. *)
+val cont_stats_line : Cps_ast.term -> int
 val branch_halts : Cps_ast.term -> bool
 val reaches_thalt : Cps_ast.term -> bool
 val may_halt : Cps_ast.term -> bool
@@ -41,6 +45,11 @@ val substitute_paragraph_markers :
   (string * Cps_ast.term) list ->
   Cps_ast.term -> Cps_ast.term * bool
 val cps_node_count : Cps_ast.term -> int
+val cps_max_depth : Cps_ast.term -> int
+val sweep_shared_continuations :
+  ?depth_cap:int option -> ?min_nodes:int option -> Cps_ast.term -> Cps_ast.term
+val sweep_last_shared : int ref
+val sweep_suppressed_by_flag : bool ref
 val marker_occurrences : Cps_ast.term -> (string, int) Hashtbl.t
 val thru_range_names : string list -> string -> string -> string list
 val direct_sites_in_stmts :

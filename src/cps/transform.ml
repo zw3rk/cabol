@@ -6942,8 +6942,8 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                      unchanged. *)
                   let body =
                     match
-                      Transform_perform.append_after_loop_exits s_term
-                        rest_term
+                      Transform_perform.append_after_loop_exits
+                        ~site:"stmt-join-cached" s_term rest_term
                     with
                     | Some t -> t
                     | None
@@ -7009,8 +7009,8 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                      inside accumulator scope); the TLet fallback is
                      unchanged. *)
                   (match
-                     Transform_perform.append_after_loop_exits s_term
-                       rest_term
+                     Transform_perform.append_after_loop_exits
+                       ~site:"stmt-join" s_term rest_term
                    with
                    | Some t -> t
                    | None
@@ -8743,6 +8743,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
      The checked list and interval decomposition are bound to fixed names
      the VALIDATE statements reuse. *)
   H.check_txinfo_positions ctx;
+  H.refuse_unsupported_occurs ctx;
   let txinfo_typed_children = H.txinfo_typed_children ctx in
   let txinfo_bound_idxs = List.map fst txinfo_typed_children in
   let with_txinfo_typed body =
@@ -10149,6 +10150,11 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
        one argument the V3 ledger applies. [Apply_params.apply_leading]
        removes exactly this leading prefix. *)
     params = List.map fst ctx.script_params @ ["ctx"];
+    (* Lane 42 W4: continuation sharing lives in the level-aware CPS
+       optimizer ([Optimize.optimize_at_level] entry), not here: the
+       depth budget that keeps sub-O3 artifacts flat-encodable
+       depends on the optimization level, which the transform does
+       not know. This tree is lane-41-identical. *)
     body = v3_body;
     var_encodings;
   }

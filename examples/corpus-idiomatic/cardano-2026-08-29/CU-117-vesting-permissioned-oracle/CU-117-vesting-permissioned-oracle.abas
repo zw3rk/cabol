@@ -56,6 +56,8 @@
 
 CONTRACT FamilyVestingOracleFee
 TARGET PlutusV3
+TYPE ClaimRedeemer AS CONSTR 0 ()
+TYPE RefundRedeemer AS CONSTR 1 ()
 USES VestingParamsV1
 
 VALIDATOR Vesting
