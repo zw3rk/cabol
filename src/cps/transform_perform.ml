@@ -1718,8 +1718,25 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx stmts =
            (COBOL: the counter keeps its last value). A same-named
            outer counter still excludes it below (case-insensitive).
            MAP key/value binders are iteration rebinds, not
-           counters: unchanged. *)
-        List.fold_left collect (varying :: acc) body
+           counters: unchanged.
+           Lane 44 r5 (F1): an UNDECLARED (implicit) counter keeps
+           main's loop-local binding — the inner loop's own fix
+           parameter initialised from FROM, in no outer accumulator
+           set (post-loop reads are unbound on main too). Threading
+           it would hand the outer fix an accumulator initialiser for
+           an unbound name ([BE-CPS-WF] free binder), so only a
+           declared data item is threaded. Without a resolution
+           context (function-body paragraph analysis) keep the r3
+           threading. *)
+        let inner_acc =
+          match ctx with
+          | None -> [ varying ]
+          | Some c -> (
+              match Transform_expr.find_data_desc c varying with
+              | None -> []
+              | Some _ -> [ varying ])
+        in
+        List.fold_left collect (inner_acc @ acc) body
     | PerformStmt (PerformUntil { body; _ }) ->
         List.fold_left collect acc body
     | PerformStmt (PerformVaryingMap { body; _ }) ->
