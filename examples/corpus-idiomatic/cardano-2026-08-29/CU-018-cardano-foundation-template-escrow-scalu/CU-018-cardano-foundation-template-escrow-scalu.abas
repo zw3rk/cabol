@@ -65,6 +65,13 @@ CONTRACT FamilyEscrow
 TARGET PlutusV3
 USES ConfigV1
 
+' Redeemer tags mined from the CABOL translation of this CU (Action
+' enum, declaration order: Constr 0 DEPOSIT, Constr 1 PAY,
+' Constr 2 REFUND). Arm bodies unchanged.
+TYPE Deposit AS CONSTR 0 ()
+TYPE Pay AS CONSTR 1 ()
+TYPE Refund AS CONSTR 2 ()
+
 VALIDATOR Escrow
     SPENDING CONTEXT Ctx
     ' Decode the spent escrow datum once; a missing or malformed

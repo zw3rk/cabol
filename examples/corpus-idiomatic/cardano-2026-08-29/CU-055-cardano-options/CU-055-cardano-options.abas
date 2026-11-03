@@ -120,6 +120,17 @@ CONTRACT FamilyCardanoOptions
 TARGET PlutusV3
 USES OptionsDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (OptionsRedeemer, redeemers.ak 4-20, declaration order:
+' CloseOrUpdateProposal = Constr 0, PurchaseContract = Constr 1,
+' ExecuteContract = Constr 2, CloseExpiredContract = Constr 3,
+' UpdatePaymentAddress = Constr 4). Arm bodies unchanged.
+TYPE CloseOrUpdateProposal AS CONSTR 0 ()
+TYPE PurchaseContract AS CONSTR 1 ()
+TYPE ExecuteContract AS CONSTR 2 ()
+TYPE CloseExpiredContract AS CONSTR 3 ()
+TYPE UpdatePaymentAddress AS CONSTR 4 ()
+
 VALIDATOR Options
     SPENDING CONTEXT Ctx
     ' The source arms take a typed OptionsDatum parameter and error on

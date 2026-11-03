@@ -92,6 +92,13 @@
 CONTRACT FamilyIssuanceMint
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (MintingRegistryProof: RefInput = Constr 0, OutputIndex =
+' Constr 1, declaration order). The source is minting; this shell
+' is spending (see header). Arm bodies unchanged.
+TYPE RefInput AS CONSTR 0 ()
+TYPE OutputIndex AS CONSTR 1 ()
+
 VALIDATOR IssuanceMint
     SPENDING CONTEXT Ctx
 

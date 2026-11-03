@@ -47,6 +47,12 @@ let contains_sub ~(sub : string) (s : string) : bool =
     in
     loop 0
 
+(** G2 (class 5, DEBT-DEFECTS-4): legacy CLI refusal strings name the source
+    file ([path ^ ":" ^ ...]). Code assertions below pin the filename prefix
+    together with the exact code. *)
+let has_code_prefix ~path code diagnostic =
+  contains_sub ~sub:(path ^ ":" ^ code) diagnostic
+
 (** Run a source through [Surface.compile_auto], folding both the
     [Invalid_argument] route and the Error-diagnostic route into one
     [Error message] so refusal tests can assert on the text. *)
@@ -5842,7 +5848,7 @@ let test_cli_compile_auto_canonical_diagnostic _ =
       really_input ic buf 0 len;
       close_in ic;
       let output = Bytes.sub_string buf 0 len in
-      assert_equal ~printer:String.escaped (expected ^ "\n") output;
+      assert_equal ~printer:String.escaped ((tmp ^ ":") ^ expected ^ "\n") output;
       assert_bool "canonical CLI diagnostic has no vector fallback"
         (not (contains_sub ~sub:"karda vector" (String.lowercase_ascii output)));
       assert_bool "canonical CLI diagnostic has no surface fallback"
@@ -6515,8 +6521,7 @@ let test_k1c_public_fc03_negative_policy _ =
     | Ok _ -> assert_failure (label ^ ": expected " ^ code)
     | Error diagnostic ->
         assert_bool (label ^ ": missing exact code in " ^ diagnostic)
-          (String.length diagnostic >= String.length code
-           && String.sub diagnostic 0 (String.length code) = code);
+          (has_code_prefix ~path:public_fc03_path code diagnostic);
         assert_bool (label ^ ": diagnostic lost source location")
           (contains_sub ~sub:"line " diagnostic);
         assert_bool (label ^ ": diagnostic lost useful message")
@@ -6619,8 +6624,7 @@ let test_k1d_public_fc01_specialization_diagnostics _ =
     | Ok _ -> assert_failure (label ^ ": expected configured error")
     | Error message ->
         assert_bool (label ^ ": diagnostic code is not exact in " ^ message)
-          (String.length message >= String.length code
-           && String.sub message 0 (String.length code) = code);
+          (has_code_prefix ~path:public_fc01_path code message);
         assert_bool (label ^ ": diagnostic lost real source location")
           (contains_sub ~sub:"line 1, column 1" message)
   in
@@ -6923,8 +6927,7 @@ let test_k1e_public_fc05_surface_and_plan _ =
    | Ok _ -> assert_failure "K1E unconfigured FC05 must fail closed"
    | Error diagnostic ->
        assert_bool ("K1E unsupported diagnostic code: " ^ diagnostic)
-         (String.length diagnostic >= String.length "KARD-E2213"
-          && String.sub diagnostic 0 (String.length "KARD-E2213") = "KARD-E2213");
+         (has_code_prefix ~path:public_fc05_path "KARD-E2213" diagnostic);
        assert_bool "K1E unsupported diagnostic location"
          (contains_sub ~sub:"line 1, column 1" diagnostic));
   let direct_plan = public_fc05_plan () in
@@ -7203,8 +7206,7 @@ let test_k1e_public_fc05_dispatch_and_isolation _ =
   | Ok _ -> assert_failure "K1E FC01 specialization must not select FC05"
   | Error diagnostic ->
       assert_bool "K1E FC05 retains unsupported diagnostic with FC01 config"
-        (String.length diagnostic >= String.length "KARD-E2213"
-         && String.sub diagnostic 0 (String.length "KARD-E2213") = "KARD-E2213")
+        (has_code_prefix ~path:public_fc05_path "KARD-E2213" diagnostic)
 
 let test_k1e_public_fc05_specialization_diagnostics _ =
   let assert_code label code specialization =
@@ -7218,8 +7220,7 @@ let test_k1e_public_fc05_specialization_diagnostics _ =
     | Ok _ -> assert_failure (label ^ ": expected configured error")
     | Error message ->
         assert_bool (label ^ ": diagnostic code is not exact in " ^ message)
-          (String.length message >= String.length code
-           && String.sub message 0 (String.length code) = code);
+          (has_code_prefix ~path:public_fc05_path code message);
         assert_bool (label ^ ": diagnostic lost real source location")
           (contains_sub ~sub:"line 1, column 1" message)
   in

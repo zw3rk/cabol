@@ -129,6 +129,15 @@
 CONTRACT FamilyCardanoMasterpiece
 TARGET PlutusV3
 
+' Redeemer tag mined from the CABOL translation of this CU: on the
+' wire the STATE datum's tag selects the entry, not a redeemer tag
+' (commit = edit = hatch = Constr 0; contracts.ts 217-229). The
+' sibling translation keeps a single WHEN CONSTR 0 arm branching on
+' the datum; tag dispatch here likewise admits exactly one arm, so
+' the three entry classes fold into the single CASE Commit arm
+' below — all three rejected, policy unchanged.
+TYPE Commit AS CONSTR 0 ()
+
 VALIDATOR Masterpiece
     SPENDING CONTEXT Ctx
 
@@ -143,24 +152,17 @@ VALIDATOR Masterpiece
             ' token value checks, the root datum decode, list
             ' cursor walking, and CID recomputation -- none of
             ' which this surface exposes.
-            REJECT "root commit cannot be verified"
-        CASE Edit
-            ' Source spend edit(stewardRects) on LeafNode
-            ' (masterpiece.pebble:264-336): chunk integrity plus
-            ' stewardship-signed coverage of every changed pixel.
-            ' Needs reference-input scanning, the stewardship
-            ' policy id, address-credential inspection,
-            ' requiredSigners, rect-name formatting, and
-            ' byte-level chunk comparison -- all unexposed here.
-            REJECT "leaf edit cannot be verified"
-        CASE Hatch
-            ' Source spend hatch() on Nursery
-            ' (masterpiece.pebble:345-391): peel one all-white
+            ' Folded into this arm: source spend edit(stewardRects)
+            ' on LeafNode (masterpiece.pebble:264-336) — chunk
+            ' integrity plus stewardship-signed coverage of every
+            ' changed pixel — and source spend hatch() on Nursery
+            ' (masterpiece.pebble:345-391) — peel one all-white
             ' leaf off the nursery in index order with strict
-            ' marker conservation. Needs output inspection,
-            ' marker counts, and the leaf/nursery datum decodes
-            ' -- all unexposed here.
-            REJECT "nursery hatch cannot be verified"
+            ' marker conservation. All three share wire tag Constr
+            ' 0 (the state datum selects the entry), so tag dispatch
+            ' cannot name them separately; they rejected here
+            ' exactly as their own arms did.
+            REJECT "masterpiece entry (commit, edit, or hatch) cannot be verified"
         CASE ELSE
             ' The source defines exactly three spend entries
             ' (masterpiece.pebble:176,264,345); CASE ELSE is the

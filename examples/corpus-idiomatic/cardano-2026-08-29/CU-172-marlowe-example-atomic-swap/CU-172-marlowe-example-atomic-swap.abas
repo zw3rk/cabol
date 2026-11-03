@@ -111,6 +111,13 @@
 CONTRACT FamilyMarloweAtomicSwap
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU (the
+' model's Marlowe inputs: Constr 0 NormalInput Ada-provider
+' IDeposit, Constr 1 Other-provider IDeposit, Constr 2 timeout
+' close); ELSE covers the timeout-close class. Arm bodies unchanged.
+TYPE AdaDeposit AS CONSTR 0 ()
+TYPE OtherDeposit AS CONSTR 1 ()
+
 VALIDATOR AtomicSwap
     SPENDING CONTEXT Ctx
 

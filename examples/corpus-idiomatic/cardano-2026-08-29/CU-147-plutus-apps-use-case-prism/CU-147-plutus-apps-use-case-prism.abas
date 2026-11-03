@@ -49,16 +49,18 @@
 ' post-revocation UTxO never arises through this entry (see the
 ' net relation).
 '
-' PresentCredential (:66-70) keeps its one policy leg: the holder
+' PresentCredential (:66-70) keeps one expressible leg: the holder
 ' must sign (:68), spelled as typed membership in Ctx.Signers
-' (LD-A3); the state and value are unchanged (:69), so the arm has
-' no other source constraint and accepts (CU-138 Refund posture for
-' a fully expressible arm). The state-machine runner's
-' continuation-output framing -- the spend must re-lock State
-' Active carrying the unchanged value -- is generic machinery, and
-' this surface exposes no output or value access (ABA-08/ABA-20),
-' so an accepted Present spend is not proven to continue the
-' machine (weaker; see the net relation).
+' (LD-A3). But the source's transition also constrains the
+' outcome state -- State Active carrying the unchanged value
+' (:69) -- which the on-chain runner enforces as a continuing
+' output (mustPayToTheScriptWithInlineDatum, S5). A signature
+' alone does not prove the machine continues: accepting it
+' would authorize spends that consume the credential with no
+' continuing script output (funds to a key address), a class the
+' source rejects. Output and value access are unexposed
+' (ABA-08/ABA-20), so the arm fails closed (ABA-22 rung b,
+' r4 A1), matching the Revoke arm's posture.
 '
 ' RevokeCredential (:71-76) keeps its one expressible leg -- the
 ' credential authority must sign (:73) -- and then fails closed
@@ -76,12 +78,11 @@
 ' compile/codec plumbing; neither has an on-chain counterpart on
 ' this surface.
 '
-' Net acceptance relation: neither weaker nor stronger. Weaker on
-' Present: the artifact accepts holder-signed spends with no
-' continuation proof, and the holder is datum-named rather than
-' instance-pinned. Stronger on Revoke: the artifact accepts no
-' revoke at all, while the source accepts authority-signed revokes
-' that burn exactly the credential token.
+' Net acceptance relation (revised r4 A1): strictly stronger
+' than the source -- every arm fails closed (ABA-22 rung b).
+' This unit has rejection coverage only (no accept-leg evidence).
+' The holder is datum-named rather than instance-pinned
+' (ABA-24(3)); that relocation is moot under reject-all.
 '
 ' Schema note: USES IDStateV1 is a campaign datum-module stand-in
 ' (fixture VestingDatumV1 pattern; no schema products resolve at
@@ -94,6 +95,8 @@
 
 CONTRACT FamilyPlutusAppsPrism
 TARGET PlutusV3
+TYPE PresentCredential AS CONSTR 0 ()
+TYPE RevokeCredential AS CONSTR 1 ()
 USES IDStateV1
 
 VALIDATOR Credential
@@ -104,11 +107,15 @@ VALIDATOR Credential
 
     SELECT CASE REDEEMER
         CASE PresentCredential
-            ' The credential holder must sign (StateMachine.hs:68);
-            ' the state and value stay unchanged (:69). The runner's
-            ' continuation framing is unchecked (see notes above).
-            REQUIRE CredentialDatum.HolderAddress IN Ctx.Signers
-            ACCEPT
+            ' The credential holder must sign
+            ' (StateMachine.hs:68), and the outcome must re-lock
+            ' State Active with the unchanged value (:69, runner
+            ' S5) -- which needs output and value access this
+            ' surface does not expose (ABA-08/ABA-20). The
+            ' signature alone does not prove the machine
+            ' continues, so the arm fails closed (ABA-22 rung b,
+            ' r4 A1).
+            REJECT "credential continuation cannot be verified"
         CASE RevokeCredential
             ' The credential authority must sign
             ' (StateMachine.hs:73).

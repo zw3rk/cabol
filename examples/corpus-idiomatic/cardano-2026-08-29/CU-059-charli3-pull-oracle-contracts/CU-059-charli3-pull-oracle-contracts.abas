@@ -198,6 +198,18 @@
 CONTRACT FamilyCharli3PullOracle
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (OracleRedeemer, redeemer.ak 21-29: OdvAggregate = Constr 0,
+' OdvAggregateMsg = Constr 1, RedeemRewards = Constr 2,
+' ManageSettings = Constr 3, ScaleDown = Constr 4,
+' DismissRewards = Constr 5). Arm bodies unchanged.
+TYPE OdvAggregate AS CONSTR 0 ()
+TYPE OdvAggregateMsg AS CONSTR 1 ()
+TYPE RedeemRewards AS CONSTR 2 ()
+TYPE ManageSettings AS CONSTR 3 ()
+TYPE ScaleDown AS CONSTR 4 ()
+TYPE DismissRewards AS CONSTR 5 ()
+
 VALIDATOR OracleManager
     SPENDING CONTEXT Ctx
 

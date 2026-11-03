@@ -132,6 +132,12 @@
 CONTRACT FamilyProgrammableLogicBase
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (SpendViaGlobal = Constr 0 [index], SpendViaSeize = Constr 1
+' [index]). Arm bodies unchanged.
+TYPE SpendViaGlobal AS CONSTR 0 ()
+TYPE SpendViaSeize AS CONSTR 1 ()
+
 VALIDATOR BaseSpend
     SPENDING CONTEXT Ctx
 

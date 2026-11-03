@@ -5,9 +5,11 @@
    leg the program states) — stamp [FIXTURE-FROM-SOURCE] — so the original
    K19 repro decides truthfully instead of failing opaque.
 
-   RT-K1: when the residual still hits `error` under a teaching fixture
-   (fixture fidelity cannot be established), eval refuses with the exit-3
-   machinery and an honest diagnostic — never a bare Failure("error term").
+   RT-K1 (Lane47): shared_signer — the K20 repro — now decides truthfully
+   under FIXTURE-FROM-SOURCE (the fixture decodes the source's hex keys),
+   so eval accepts with exit 0 and never prints a bare Failure("error term").
+   The exit-3 refusal machinery itself stays pinned by test_params_spelling
+   ("CLI: eval refuses a parameter-declaring source (exit 3)").
 
    RT-K2: [karda compile FILE --flagship X] refuses (E2400 wording, as
    [plan] does) when the source does not itself classify as flagship X,
@@ -92,18 +94,21 @@ let test_LD_K4_L40_unparsable_is_unsupported _ =
         (contains_sub ~sub:"does not parse" reason)
   | _ -> assert_failure "unparsable source must get the Unsupported verdict"
 
-(** RT-K1 - : when fixture fidelity cannot be established, eval refuses
-    with the exit-3 machinery and names the gap — the opaque
-    Failure("error term") print is gone (K20 repro). *)
-let test_RT_K1_error_term_refuses_exit3 _ =
-  let status, stdout, stderr =
+(** RT-K1 - (Lane47): the K20 repro (shared_signer) decides truthfully under
+    the source's own fixture — the hex keys the source declares decode to
+    the credentials the policy checks — so eval accepts with exit 0 and the
+    opaque Failure("error term") print stays gone. *)
+let test_RT_K1_shared_signer_accepts _ =
+  let status, stdout, _stderr =
     run_cli [ "eval"; example "shared_signer.karda" ]
   in
   assert_bool "no opaque constructor print"
     (not (contains_sub ~sub:"Failure(\"error term\")" stdout));
-  assert_bool "stderr names the fixture-fidelity gap"
-    (contains_sub ~sub:"fixture does not establish" stderr);
-  assert_equal ~printer:string_of_int ~msg:"exit 3" 3 status
+  assert_bool "stamp is FIXTURE-FROM-SOURCE"
+    (contains_sub ~sub:"[FIXTURE-FROM-SOURCE]" stdout);
+  assert_bool "outcome is a truthful accept"
+    (contains_sub ~sub:"Success(unit)" stdout);
+  assert_equal ~printer:string_of_int ~msg:"exit 0" 0 status
 
 (** RT-K2: compile --flagship never ignores silently. GEN-8 pins that a
     non-FC05 source still compiles under the overlay (probe-only), so the
@@ -186,7 +191,7 @@ let suite =
   "karda RT-K1 RT-K2 LD-K4 L40" >::: [
     "LD-K4 K19 source fixture accepts" >:: test_LD_K4_k19_source_fixture_accepts;
     "LD-K4 L40 unparsable unsupported" >:: test_LD_K4_L40_unparsable_is_unsupported;
-    "RT-K1 error term refuses exit 3" >:: test_RT_K1_error_term_refuses_exit3;
+    "RT-K1 shared signer source fixture accepts" >:: test_RT_K1_shared_signer_accepts;
     "RT-K2 flagship not ignored" >:: test_RT_K2_flagship_not_ignored;
     "reg_RT_K2_flagship_honored" >:: reg_RT_K2_flagship_honored;
     "reg_RT_K1_LD_K4_fixture_literals" >:: reg_RT_K1_LD_K4_fixture_literals;

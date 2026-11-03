@@ -24,13 +24,14 @@ Lane uncertainties for the reviewer: Source sha256 verified by running shasum -a
 
 ## cabol
 
-- Owner-signature gate key_signed(extra_signatories, owner) (factory.ak:62) not restated: owner is a compile-time validator parameter and the locked surface has no validator-parameter declaration form (CBL-26).
-- factory_marker_policy (PolicyId) parameter likewise undeclarable; the marker identity survives only in comments.
-- has_nft_strict marker-on-spent-output check (factory.ak:37-42) not restated: no value/asset introspection on the locked tagged boundary.
-- Exactly-one continuing output at the factory address carrying the marker (outputs_at + outputs_with, factory.ak:46-49) not restated: no output-scanning construct.
-- only_minted_token qty-1 exactness (factory.ak:51-52) not restated: mint slot is opaque FILLER; FC04's FIELD-INDEX MINT/INSPECT shape is pre-lock canonical and was not mixed into the tagged LINKAGE.
-- Continuing output's InlineDatum FactoryDatum decode and list.has(products, product_policy_id) update check (factory.ak:54-60) not restated: continuing-output datum is unreachable.
-- Expressible subset is the redeemer-shape discipline only; the artifact under-approximates the source (nothing strengthened, A2/CBL-26 honesty rule).
+- Owner-signature gate key_signed(extra_signatories, owner) (factory.ak:62) not restated: owner is a validator parameter barred by FAM-2 (CBL-41 SCRIPT-PARAMETERS carries Data config only, never key/policy/script identity) and appears nowhere in the script context.
+- factory_marker_policy (PolicyId) parameter likewise barred from every carrier (source, sidecar, and context); the marker identity survives only in comments.
+- has_nft_strict marker-on-spent-output check (factory.ak:37-42): single-point value probe attested (value-of-nth-input-asset) but unusable without the barred marker policy.
+- Exactly-one continuing output at the factory address carrying the marker (outputs_at + outputs_with, factory.ak:46-49) not restated: needs the barred marker policy plus a full-address output walk.
+- only_minted_token qty-1 exactness (factory.ak:51-52): mint probes attested (value-of-mint-asset + count-mint-assets; the redeemer-supplied product policy/name are usable operands) but the arm is blocked elsewhere.
+- Continuing output's InlineDatum FactoryDatum decode attested (output-datum reads); the list.has(products, product_policy_id) update check (factory.ak:54-60) has an attested membership spelling (NULL-LIST/HEAD-LIST/TAIL-LIST plus data-equals walks, including late hits — demonstrated by the lane 53 r3 focused review's closed_docs probes, correcting the r2 "no construct" claim). The Update arm stays rung (b) on the FAM-2/CBL-41 validator-param identity bar.
+- Expressible subset was the redeemer-shape discipline only; lane 53 fail-closed the CreateProduct arm (CBL-28 rung b, `REJECT BECAUSE "CREATE-PRODUCT CHECKS CANNOT BE VERIFIED"`) instead of accepting on shape alone.
+- Net acceptance relation (CBL-28, lane 53): strictly STRONGER than the source — the artifact accepts no spends, so every source-valid product authorization rejects; lane vector CU-019.mismatch-tag0 (shapely redeemer, no signers/inputs/outputs/mint; source factory.ak:32-62 requires marker input, continuing output, mint, datum update, owner signature) now rejects.
 - product_policy_id typed PIC X(28) where the Aiken ByteArray is length-untyped (CU-005 banner convention); product_id bound opaque USAGE DATA (variable-length token name).
 - Spent-output datum declared opaque USAGE DATA OPTIONAL (FACTORY-DATUM) and no omitted-datum rejection added: the source never reads _datum_opt, so requiring it would strengthen the policy.
 - find_input(inputs, oref) (factory.ak:32) treated as structural - the CABOL spending entry binds the referenced output by construction - not restated as a check.

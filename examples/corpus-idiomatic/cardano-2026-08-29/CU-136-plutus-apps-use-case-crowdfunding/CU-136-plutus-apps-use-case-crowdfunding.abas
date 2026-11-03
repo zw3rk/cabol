@@ -43,19 +43,32 @@
 ' Both legs then ACCEPT: the one arm this surface expresses
 ' completely.
 '
-' COLLECT (dispatch :171-175, validCollection :154-160) keeps its
-' expressible regime legs: the owner signature (:160) and the lower
-' fence of the half-open interval [campaignDeadline,
-' campaignCollectionDeadline) (:124-127,158; ValidityInterval.interval
-' is inclusive-lower / exclusive-upper -- ValidityInterval.hs:57-60,
-' 68-70,106-110). The upper fence rides
-' the validity upper bound, which has no locked spelling (LD-A3
-' exposes only Ctx.ValidityStart; ABA-20, the CU-135 upper-fence
-' gap), and without it an owner-signed spend could drain the pot
-' after the collection deadline -- exactly when the contributors'
-' refunds open. Accepting on the kept legs would authorize that
-' forbidden transition, so the arm fails closed (ABA-22 rung b; the
-' CU-012 Withdraw/Reclaim posture).
+' COLLECT (dispatch :171-175, validCollection :154-160) is fully
+' expressible (restored lane 50 r5 per the r3 reviewer's proven
+' form). The owner signature (:160) is IN Ctx.Signers (ABA-15);
+' the half-open window [campaignDeadline, campaignCollectionDeadline)
+' (:124-127,158; ValidityInterval.interval is inclusive-lower /
+' exclusive-upper -- ValidityInterval.hs:57-60,68-70,106-110)
+' rides both validity projections: the lower fence is the
+' inclusive >= family on Ctx.ValidityStart (LD-A3 bound
+' normalization; ABA-21; the CU-112 and CU-154 precedent for this
+' same helper family), and the upper fence is REQUIRE
+' Ctx.ValidityEnd < CampaignDatum.CollectionDeadline (ABA-46; the
+' strict spelling the valid-before helper family pins).
+' Ctx.ValidityEnd mirrors the lower-bound law (closed t reads t,
+' open t reads t - 1 ms, infinite bounds fail the fence closed),
+' so the upper leg is exact on every bound class the ledger
+' builds, including the open-upper corner (open deadline reads
+' deadline - 1 < deadline, matching the source's containment).
+' The lower leg carries the same pinned one-millisecond
+' open-lower-bound band as the refund arm (the source's
+' containment is strict there while the Ctx.ValidityStart reading
+' is inclusive). In short: for a finite open lower bound, which
+' the ledger does not produce, this translation reads t+1 per
+' LD-A3 where the source reads t; for every ledger-built
+' (closed) lower bound the fences agree. Vectors: [500,999] and
+' [500,1000) ACCEPT; lower 499, closed upper 1000, and missing
+' owner signature REJECT.
 '
 ' The contribute endpoint (contribution payment :203-212, refund
 ' claim :214-230), the scheduleCollection endpoint (:235-254), the
@@ -67,9 +80,11 @@
 ' weaker nor stronger than the source, apart from the pinned
 ' one-millisecond open-lower-bound band (where the source's
 ' containment is strict and the Ctx.ValidityStart reading is
-' inclusive) and the datum-instance change above; on the collect arm
-' the artifact accepts nothing the source accepts, so it is strictly
-' stronger there; overall neither weaker nor stronger.
+' inclusive) and the datum-instance change above; on the collect
+' arm the artifact matches the source on every closed or
+' non-finite bound and is one tick wider only on the same
+' open-lower-bound band; overall neither weaker nor stronger
+' (modulo the datum-instance change).
 '
 ' Schema note: USES CampaignV1 is a campaign datum-module stand-in
 ' (fixture VestingDatumV1 pattern; no schema products resolve at
@@ -83,6 +98,12 @@
 CONTRACT FamilyPlutusAppsCrowdfunding
 TARGET PlutusV3
 USES CampaignV1
+
+' Redeemer tags mined from the CABOL translation of this CU
+' (CampaignAction, declaration order: Collect = Constr 0,
+' Refund = Constr 1). Arm bodies unchanged.
+TYPE Collect AS CONSTR 0 ()
+TYPE Refund AS CONSTR 1 ()
 
 VALIDATOR Crowdfunding
     SPENDING CONTEXT Ctx
@@ -107,11 +128,16 @@ VALIDATOR Crowdfunding
             ' Expressible regime legs, fixture sign-first order.
             REQUIRE CampaignDatum.Owner IN Ctx.Signers
             ' Lower fence of the [deadline, collectionDeadline)
-            ' window (:124-127,158; upper bound exclusive per
-            ' ValidityInterval.hs:68-70,106-110); the upper fence
-            ' is inexpressible (see the provenance notes).
+            ' window (:124-127,158; inclusive-lower per
+            ' ValidityInterval.hs:57-60,68-70): the inclusive >=
+            ' family on Ctx.ValidityStart (LD-A3; ABA-21).
             REQUIRE Ctx.ValidityStart >= CampaignDatum.Deadline
-            REJECT "collection cannot be verified"
+            ' Upper fence of the window: the validity range must
+            ' end strictly before the collection deadline
+            ' (ValidityInterval.hs:68-70,106-110; the ABA-46
+            ' strict spelling for the valid-before family).
+            REQUIRE Ctx.ValidityEnd < CampaignDatum.CollectionDeadline
+            ACCEPT
         CASE ELSE
             ' The source's untyped redeemer decode fails on any
             ' other data (CampaignAction, :99,136).
