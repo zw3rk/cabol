@@ -170,7 +170,42 @@ let rec collect_stmt_locs value_map acc stmt =
             :: (map_name, stmt.loc)
             :: acc
           in
-          List.fold_left (collect_stmt_locs value_map) acc' body)
+          List.fold_left (collect_stmt_locs value_map) acc' body
+      | PerformTimes { count; body } ->
+          (* Lane 44 r7 (G1): the count is a read (identifier) or a
+             literal; the internal counter binds no source name. *)
+          let acc' =
+            match count.node with
+            | OpIdentifier id -> (id, stmt.loc) :: acc
+            | _ -> acc
+          in
+          List.fold_left (collect_stmt_locs value_map) acc' body
+      | PerformTestAfter inner -> (
+          match inner with
+          | PerformVarying { varying; until; body; _ } ->
+              let acc' = (varying, stmt.loc) :: acc in
+              let acc'' = collect_condition_locs value_map acc' until in
+              List.fold_left (collect_stmt_locs value_map) acc'' body
+          | PerformUntil { until; body } ->
+              let acc' = collect_condition_locs value_map acc until in
+              List.fold_left (collect_stmt_locs value_map) acc' body
+          | PerformVaryingMap { key_var; value_var; map_name; body } ->
+              let acc' =
+                (key_var, stmt.loc)
+                :: (value_var, stmt.loc)
+                :: (map_name, stmt.loc)
+                :: acc
+              in
+              List.fold_left (collect_stmt_locs value_map) acc' body
+          | PerformTimes { count; body } ->
+              let acc' =
+                match count.node with
+                | OpIdentifier id -> (id, stmt.loc) :: acc
+                | _ -> acc
+              in
+              List.fold_left (collect_stmt_locs value_map) acc' body
+          | PerformTestAfter _ | PerformParagraph _ | PerformThru _ ->
+              acc))
       
   | DisplayStmt op ->
       (* Track display operands *)
@@ -324,6 +359,7 @@ let rec collect_stmt_locs value_map acc stmt =
   | GobackStmt _   (* The Some-case is handled separately above. *)
   | ExitCircuitStmt
   | ExitPerformStmt
+  | ExitPerformCycleStmt
   | ContinueStmt -> acc
 
 and collect_condition_locs value_map acc cond =

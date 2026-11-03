@@ -536,6 +536,21 @@ let compute_cbl62_multiply_bound (prog : Cabol_common.Ast.program) : string list
         bump key_var;
         bump value_var;
         walk_stmts body
+    | PerformTimes { body; _ } ->
+        (* Lane 44 r7 (G1): the TIMES counter is a fresh internal
+           (no source name to count); only the body binds. *)
+        walk_stmts body
+    | PerformTestAfter inner -> (
+        (* Lane 44 r7 (G1): the wrapper binds nothing itself. *)
+        match inner with
+        | PerformVaryingMap { key_var; value_var; body; _ } ->
+            bump key_var;
+            bump value_var;
+            walk_stmts body
+        | PerformVarying { body; _ } | PerformUntil { body; _ }
+        | PerformTimes { body; _ } ->
+            walk_stmts body
+        | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ())
   in
   List.iter
     (fun (para : paragraph node) ->
@@ -3424,7 +3439,9 @@ let check_cbl77_program ctx prog =
       | ValidateStmt v -> validate ctx sloc v
       | AssertStmt a -> assert_walk ctx sloc a
       | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt
-      | ExitCircuitStmt | ExitPerformStmt | ContinueStmt -> ()
+      | ExitCircuitStmt | ExitPerformStmt | ExitPerformCycleStmt
+      | ContinueStmt ->
+          ()
       | DisplayStmt op ->
           check_cbl77_operand ctx ~loc:(op_loc sloc op) op
       | StringStmt s ->
@@ -3552,6 +3569,46 @@ let check_cbl77_program ctx prog =
             }
           in
           stmts ctx' body
+      | PerformTimes { count; body } ->
+          (* Lane 44 r7 (G1): the count is a read (literal or WS
+             numeric item); the internal counter binds no source
+             name. *)
+          check_cbl77_operand ctx ~loc:(op_loc st.loc count.node)
+            count.node;
+          stmts ctx body
+      | PerformTestAfter inner -> (
+          (* Lane 44 r7 (G1): the wrapper is transparent — the
+             wrapped loop's own CBL-77 rule applies. *)
+          match inner with
+          | PerformVarying { varying; from; by; until; body } ->
+              check_cbl77_bare ctx ~loc:(write_loc st 0) varying;
+              check_cbl77_operand ctx ~loc:(op_loc st.loc from.node)
+                from.node;
+              check_cbl77_operand ctx ~loc:(op_loc st.loc by.node) by.node;
+              cond ctx until.loc until.node;
+              stmts ctx body
+          | PerformUntil { until; body } ->
+              cond ctx until.loc until.node;
+              stmts ctx body
+          | PerformVaryingMap { key_var; value_var; map_name; body } ->
+              check_cbl77_bare ctx ~loc:(id_loc st.loc map_name) map_name;
+              let ctx' =
+                {
+                  ctx with
+                  local_overrides =
+                    (key_var, (key_var, K_element))
+                    :: (value_var, (value_var, K_element))
+                    :: ctx.local_overrides;
+                  iteration_binders =
+                    key_var :: value_var :: ctx.iteration_binders;
+                }
+              in
+              stmts ctx' body
+          | PerformTimes { count; body } ->
+              check_cbl77_operand ctx ~loc:(op_loc st.loc count.node)
+                count.node;
+              stmts ctx body
+          | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ())
     and check_ops ctx loc = function
       | [] -> ()
       | op :: rest ->
@@ -5710,6 +5767,28 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
       lane37_writes_of_stmts ctx
         (ScopeMap (key_var, value_var) :: scope)
         body
+  | PerformStmt (PerformTimes { body; _ }) ->
+      (* Lane 44 r7 (G1): the TIMES counter is a fresh internal
+         (no source write entry); the count is a read. *)
+      lane37_writes_of_stmts ctx scope body
+  | PerformStmt (PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent — the wrapped
+         loop's own write rule applies. *)
+      match inner with
+      | PerformVarying { varying; from; by; body; _ } ->
+          at_here (lane37_write_keys ctx varying)
+            (W_copy2 (from.node, by.node))
+            (Some varying)
+          @ lane37_writes_of_stmts ctx
+              (ScopeCounter (varying, from.node, by.node) :: scope)
+              body
+      | PerformUntil { body; _ } | PerformTimes { body; _ } ->
+          lane37_writes_of_stmts ctx scope body
+      | PerformVaryingMap { key_var; value_var; body; _ } ->
+          lane37_writes_of_stmts ctx
+            (ScopeMap (key_var, value_var) :: scope)
+            body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> [])
   | PerformStmt (PerformParagraph _ | PerformThru _) -> []
   | IfStmt { then_stmts; else_stmts; _ } ->
       lane37_writes_of_stmts ctx scope then_stmts
@@ -5768,7 +5847,7 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
       at_here (lane37_write_keys ctx target) W_never (Some target)
   | ValidateStmt _ | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _
   | GobackStmt _ | AcceptStmt | DisplayStmt _ | ExitCircuitStmt
-  | ExitPerformStmt | ContinueStmt ->
+  | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt ->
       []
 
 and lane37_writes_of_stmts ctx (scope : lane37_scope) stmts =
@@ -5826,6 +5905,22 @@ let rec lane34_binds_of_stmt ctx st =
       String.uppercase_ascii key_var
       :: String.uppercase_ascii value_var
       :: lane34_binds_of_stmts ctx body
+  | PerformStmt (PerformTimes { body; _ }) ->
+      (* Lane 44 r7 (G1): the TIMES counter is a fresh internal —
+         no source spelling bound. *)
+      lane34_binds_of_stmts ctx body
+  | PerformStmt (PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G1): the wrapper binds nothing itself. *)
+      match inner with
+      | PerformVarying { varying; body; _ } ->
+          String.uppercase_ascii varying :: lane34_binds_of_stmts ctx body
+      | PerformVaryingMap { key_var; value_var; body; _ } ->
+          String.uppercase_ascii key_var
+          :: String.uppercase_ascii value_var
+          :: lane34_binds_of_stmts ctx body
+      | PerformUntil { body; _ } | PerformTimes { body; _ } ->
+          lane34_binds_of_stmts ctx body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> [])
   | PerformStmt (PerformParagraph _ | PerformThru _) -> []
   | IfStmt { then_stmts; else_stmts; _ } ->
       lane34_binds_of_stmts ctx then_stmts
@@ -5863,7 +5958,7 @@ let rec lane34_binds_of_stmt ctx st =
   | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
   | RejectTransactionStmt _ | GobackStmt _ | AcceptStmt | DisplayStmt _
   | StringStmt _ | UnstringStmt _ | SetStmt _ | CallStmt _
-  | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
+  | ExitCircuitStmt | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt ->
       []
 
 and lane34_binds_of_stmts ctx stmts =

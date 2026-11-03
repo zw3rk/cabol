@@ -81,8 +81,17 @@ let direct_sites_in_stmts paragraph_names stmts =
         List.iter bump (thru_range_names paragraph_names from_para to_para)
     | PerformStmt
         (PerformVarying { body; _ } | PerformUntil { body; _ }
-        | PerformVaryingMap { body; _ }) ->
+        | PerformVaryingMap { body; _ } | PerformTimes { body; _ }) ->
         stmts_walk body
+    | PerformStmt (PerformTestAfter inner) -> (
+        (* Lane 44 r7 (G1): sites inside the wrapper count exactly as
+           in the wrapped loop (the parser only produces VARYING /
+           UNTIL / MAP here; the rest is defensive). *)
+        match inner with
+        | PerformVarying { body; _ } | PerformUntil { body; _ }
+        | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+            stmts_walk body
+        | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ())
     | IfStmt { then_stmts; else_stmts; _ } ->
         stmts_walk then_stmts;
         opt_walk else_stmts
@@ -1543,6 +1552,7 @@ and opt_has_exit_perform = function
 and stmt_has_exit_perform (s : statement node) =
   match s.node with
   | ExitPerformStmt -> true
+  | ExitPerformCycleStmt -> false
   | IfStmt { then_stmts; else_stmts; _ } ->
       body_has_exit_perform then_stmts
       || opt_has_exit_perform else_stmts
@@ -1575,6 +1585,73 @@ and stmt_has_exit_perform (s : statement node) =
      transform installs (or refuses) its own join. Out-of-line
      paragraph PERFORMs name paragraphs, not bodies: nothing to
      scan. *)
+  | PerformStmt _ -> false
+  (* No nested statement lists in the remaining arms. *)
+  | MoveStmt _ -> false
+  | MoveDisclosureStmt _ -> false
+  | MoveCorresponding _ -> false
+  | InspectStmt _ -> false
+  | InspectReplacingStmt _ -> false
+  | ValidateStmt _ -> false
+  | AssertStmt _ -> false
+  | RejectStmt _ -> false
+  | RejectTransactionStmt _ -> false
+  | GobackStmt _ -> false
+  | AcceptStmt -> false
+  | DisplayStmt _ -> false
+  | StringStmt _ -> false
+  | UnstringStmt _ -> false
+  | SetStmt _ -> false
+  | CallStmt _ -> false
+  | ExitCircuitStmt -> false
+  | ContinueStmt -> false
+
+(** True iff [stmts] contains an EXIT PERFORM CYCLE at any depth in
+    this loop's body — but NOT inside a nested PERFORM (whose own
+    transform handles its own continue join). Mirrors the EXIT
+    PERFORM scan above (lane 44 r7, G1); likewise exhaustive, so a
+    new AST arm is a compile error, not a silent miss. *)
+let rec body_has_exit_cycle stmts =
+  List.exists stmt_has_exit_cycle stmts
+
+and opt_has_exit_cycle = function
+  | Some stmts -> body_has_exit_cycle stmts
+  | None -> false
+
+and stmt_has_exit_cycle (s : statement node) =
+  match s.node with
+  | ExitPerformCycleStmt -> true
+  | ExitPerformStmt -> false
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      body_has_exit_cycle then_stmts
+      || opt_has_exit_cycle else_stmts
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.exists (fun (_, stmts) -> body_has_exit_cycle stmts)
+        when_clauses
+      || opt_has_exit_cycle when_other
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.exists
+        (fun arm -> body_has_exit_cycle arm.arm_stmts)
+        arms
+      || opt_has_exit_cycle when_other
+  | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+      body_has_exit_cycle at_end
+      || List.exists
+           (fun (_, stmts) -> body_has_exit_cycle stmts)
+           when_clauses
+  | SearchStmt (SearchAll { at_end; when_clause = (_, stmts); _ }) ->
+      body_has_exit_cycle at_end || body_has_exit_cycle stmts
+  | AddStmt { on_size_error; not_on_size_error; _ } ->
+      opt_has_exit_cycle on_size_error
+      || opt_has_exit_cycle not_on_size_error
+  | SubtractStmt { on_size_error; not_on_size_error; _ } ->
+      opt_has_exit_cycle on_size_error
+      || opt_has_exit_cycle not_on_size_error
+  | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+      opt_has_exit_cycle on_size_error
+      || opt_has_exit_cycle not_on_size_error
+  (* A nested inline PERFORM scopes its own CYCLE, exactly as for
+     EXIT PERFORM above. *)
   | PerformStmt _ -> false
   (* No nested statement lists in the remaining arms. *)
   | MoveStmt _ -> false
@@ -1811,6 +1888,28 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
               | Some _ -> [ varying ])
         in
         List.fold_left collect (inner_acc @ acc) body
+    | PerformStmt (PerformTimes { body; _ }) ->
+        (* Lane 44 r7 (G1): the TIMES counter is internal (fresh);
+           only the body writes thread. The count operand is a read. *)
+        List.fold_left collect acc body
+    | PerformStmt (PerformTestAfter inner) -> (
+        (* Lane 44 r7 (G1): the wrapper is transparent to the write
+           set — the wrapped loop's own rule applies. *)
+        match inner with
+        | PerformVarying { varying; body; _ } ->
+            let inner_acc =
+              match ctx with
+              | None -> [ varying ]
+              | Some c -> (
+                  match Transform_expr.find_data_desc c varying with
+                  | None -> []
+                  | Some _ -> [ varying ])
+            in
+            List.fold_left collect (inner_acc @ acc) body
+        | PerformUntil { body; _ } | PerformVaryingMap { body; _ }
+        | PerformTimes { body; _ } ->
+            List.fold_left collect acc body
+        | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> acc)
     | PerformStmt (PerformUntil { body; _ }) ->
         List.fold_left collect acc body
     | PerformStmt (PerformVaryingMap { key_var; value_var; body; _ }) ->
@@ -1935,7 +2034,8 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
            whose files this walk's consumer never surveys. *)
         acc
     | GobackStmt _ | AcceptStmt | DisplayStmt _ | ExitCircuitStmt
-    | ExitPerformStmt | ContinueStmt | ValidateStmt _ | AssertStmt _
+    | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt
+    | ValidateStmt _ | AssertStmt _
     | RejectStmt _ | RejectTransactionStmt _ ->
         (* Lane 44 r6: exhaustive no-bind arm (r3 A1 precedent) — none
            of these binds a user spelling (GOBACK/ACCEPT/DISPLAY/
@@ -2090,6 +2190,34 @@ let prepare_exit_join ~exit_params ~on_exit body =
 let shadow_without_join own_exits outer =
   match own_exits with [] -> [] | _ -> own_exits @ outer
 
+(** Lane 44 r7 (G1): build the optional loop-continue join for a
+    loop. When the body contains EXIT PERFORM CYCLE, mints a fresh
+    continuation [k_cycle] taking the same kernel-state parameters
+    as the exit join and returns [Some (k_cycle, cycle_params)]
+    plus a wrapper placing [TLetCont (k_cycle, cycle_params,
+    on_cycle, <kernel-body>)] around the kernel body, INSIDE the
+    fixpoint lambdas. The join must enclose the kernel (the CYCLE
+    transfers sit in the body) while [on_cycle] re-enters through
+    the fixpoint self binder — so an EXIT PERFORM after a CYCLE
+    still reaches the outer exit join, and the loop application
+    keeps the exact lane-44 shape the halt-erase guard recognises.
+    [on_cycle] is the loop's next-iteration logic — the same term
+    appended after body completions — so CYCLE skips the rest of
+    the iteration and continues with the next one (VARYING step,
+    then the UNTIL test). An EXIT PERFORM CYCLE lowers to
+    [TContApp (k_cycle, cycle_params)] carrying the current kernel
+    state, which the join params shadow for [on_cycle]. Otherwise
+    returns no entry and the identity wrapper. *)
+let prepare_cycle_join ~cycle_params ~on_cycle body =
+  if body_has_exit_cycle body then
+    let k_cycle = fresh_cont "cycle" in
+    let wrap_kernel_body inner =
+      TLetCont (k_cycle, cycle_params, on_cycle, inner)
+    in
+    (Some (k_cycle, cycle_params), wrap_kernel_body)
+  else
+    (None, fun inner -> inner)
+
 (** Transform PERFORM VARYING: counter-based loop.
     Identifies variables mutated in the body (ADD TO, SUBTRACT FROM,
     etc.) and threads them as additional fix combinator parameters
@@ -2114,6 +2242,7 @@ let shadow_without_join own_exits outer =
     code that places work after EXIT PERFORM. *)
 let transform_perform_varying (transform_stmts : transform_stmts_fn)
     ?(tail_stmts : transform_stmts_fn option)
+    ?(test_after = false)
     ctx ~rest_stmts ?cps_rest varying from by until body =
   let rest_stmts_fn =
     match tail_stmts with Some f -> f | None -> transform_stmts
@@ -2212,36 +2341,6 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let own_exits =
     match exit_entry_opt with Some entry -> [ entry ] | None -> []
   in
-  let body_ctx =
-    { body_ctx_pre with
-      current_loop_exits =
-        shadow_without_join own_exits body_ctx_pre.current_loop_exits }
-  in
-  let body_exit_conts = List.map fst body_ctx.current_loop_exits in
-
-  let accumulator_inits =
-    List.map (make_accumulator_init ctx) accumulators
-  in
-  let until_cond =
-    Transform_expr.transform_condition ~position:"PERFORM UNTIL" body_ctx
-      until
-  in
-  let body_term = transform_stmts body_ctx body in
-
-  let recursive_call =
-    let k_inc = fresh_cont "inc" in
-    let inc_result = fresh_var "inc_result" in
-    TLet (counter_var,
-      TLetCont (k_inc, [inc_result], TVar inc_result,
-        TPrimApp (PAdd, [mk_var counter_var; by_term], k_inc)),
-      TApp (mk_var self_v,
-        mk_var counter_var :: List.map mk_var accumulators))
-  in
-
-  let body_with_recurse =
-    extend_body_with_recurse ~exit_conts:body_exit_conts body_term
-      recursive_call
-  in
   (* Lane 44: the until exit transfers through the exit join too, so
      the exit code ([rest_term]) exists exactly once as the join
      body. The until check runs at iteration entry, so passing the
@@ -2252,11 +2351,95 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
         TContApp (k_exit, List.map mk_var exit_params)
     | [] -> rest_term
   in
-  let core_body = TIf (until_cond, until_exit, body_with_recurse) in
+  (* Conditions never lower transfers, so the UNTIL condition is
+     built over [body_ctx_pre] (same overrides and binder stack
+     the exit/cycle stacks do not affect) — [body_ctx] is not
+     available yet (it needs the cycle join below). *)
+  let until_cond =
+    Transform_expr.transform_condition ~position:"PERFORM UNTIL"
+      body_ctx_pre until
+  in
+  (* The next-iteration logic, appended after body completions and
+     forming the continue-join body. [recurse] is the self
+     application inside the kernel, or the whole-loop application
+     ([loop_var]) in the continue join outside the fix spine.
+     BEFORE: step then recurse. AFTER (lane 44 r7, G1): step, then
+     the UNTIL test (on the stepped counter — the COBOL
+     body-step-test order), then exit-or-recurse, so the body runs
+     before the first test. *)
+  let post_body recurse =
+    let k_inc = fresh_cont "inc" in
+    let inc_result = fresh_var "inc_result" in
+    let step recurse =
+      TLet (counter_var,
+        TLetCont (k_inc, [inc_result], TVar inc_result,
+          TPrimApp (PAdd, [mk_var counter_var; by_term], k_inc)),
+        recurse)
+    in
+    if test_after then step (TIf (until_cond, until_exit, recurse))
+    else step recurse
+  in
+  (* Lane 44 r7 (G1): the continue join carries the same
+     parameters and runs the next-iteration logic with the
+     fixpoint self application (in scope: the join wraps the
+     kernel body inside the lambdas). It sits inside the exit-join
+     wrapper so an EXIT PERFORM in the continue path still reaches
+     the exit join. *)
+  let (cycle_entry_opt, wrap_with_cycle_join) =
+    prepare_cycle_join
+      ~cycle_params:(counter_var :: accumulators)
+      ~on_cycle:
+        (post_body
+           (TApp (mk_var self_v,
+              mk_var counter_var :: List.map mk_var accumulators)))
+      body
+  in
+  let own_cycles =
+    match cycle_entry_opt with Some entry -> [ entry ] | None -> []
+  in
+  let body_ctx =
+    { body_ctx_pre with
+      current_loop_exits =
+        shadow_without_join own_exits body_ctx_pre.current_loop_exits;
+      current_loop_cycles =
+        shadow_without_join own_cycles body_ctx_pre.current_loop_cycles }
+  in
+  (* Both stacks thread into the completion-point splice as one
+     list: CYCLE transfers absorb exactly like EXIT transfers (the
+     transfer's value is the completion value). *)
+  let body_exit_conts =
+    List.map fst body_ctx.current_loop_exits
+    @ List.map fst body_ctx.current_loop_cycles
+  in
+
+  let accumulator_inits =
+    List.map (make_accumulator_init ctx) accumulators
+  in
+  let body_term = transform_stmts body_ctx body in
+
+  let recurse_self =
+    TApp (mk_var self_v,
+      mk_var counter_var :: List.map mk_var accumulators)
+  in
+
+  let body_with_recurse =
+    extend_body_with_recurse ~exit_conts:body_exit_conts body_term
+      (post_body recurse_self)
+  in
+  let core_body =
+    if test_after then body_with_recurse
+    else TIf (until_cond, until_exit, body_with_recurse)
+  in
+
+  (* Lane 44 r7 (G1): the continue join wraps the kernel body
+     inside the lambdas (see [prepare_cycle_join]): the CYCLE
+     transfers sit under it, and its next-iteration logic re-enters
+     through the self binder. *)
+  let cycled_body = wrap_with_cycle_join core_body in
 
   let wrapped_body = List.fold_right (fun acc inner ->
     TApp (mk_value (VBuiltin "lambda"), [mk_var acc; inner])
-  ) accumulators core_body in
+  ) accumulators cycled_body in
 
   (* Lane 44: bind the exit join around the whole loop application
      (outside the fix spine), so outer threading reaches the exit
@@ -2291,6 +2474,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     [rest_stmts]. (#157) *)
 let transform_perform_until (transform_stmts : transform_stmts_fn)
     ?(tail_stmts : transform_stmts_fn option)
+    ?(test_after = false)
     ctx ~rest_stmts ?cps_rest until body =
   let rest_stmts_fn =
     match tail_stmts with Some f -> f | None -> transform_stmts
@@ -2345,22 +2529,12 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   let own_exits =
     match exit_entry_opt with Some entry -> [ entry ] | None -> []
   in
-  let body_ctx =
-    { body_ctx_pre with
-      current_loop_exits =
-        shadow_without_join own_exits body_ctx_pre.current_loop_exits }
-  in
-  let body_exit_conts = List.map fst body_ctx.current_loop_exits in
-
-  let accumulator_inits =
-    List.map (make_accumulator_init ctx) mutated
-  in
+  (* Conditions never lower transfers: build over [body_ctx_pre]
+     (see the VARYING lowering). *)
   let until_cond =
-    Transform_expr.transform_condition ~position:"PERFORM UNTIL" body_ctx
-      until
+    Transform_expr.transform_condition ~position:"PERFORM UNTIL"
+      body_ctx_pre until
   in
-  let body_term = transform_stmts body_ctx body in
-
   (* Lane 44: the until exit transfers through the exit join too (see
      the VARYING lowering): the exit code exists exactly once, and
      the until check runs at iteration entry. *)
@@ -2370,15 +2544,65 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
         TContApp (k_exit, List.map mk_var exit_params)
     | [] -> rest_term
   in
+  (* The next-iteration logic (no counter step here): BEFORE recurses
+     at once; AFTER (lane 44 r7, G1) tests first, so the body runs
+     before the first test. [recurse] is the self application inside
+     the kernel, or the whole-loop application in the continue join. *)
+  let post_body recurse =
+    if test_after then TIf (until_cond, until_exit, recurse)
+    else recurse
+  in
+  (* Lane 44 r7 (G1): the continue join carries the same
+     parameters and runs the next-iteration logic with the fixpoint
+     self application (in scope: the join wraps the kernel body
+     inside the lambdas), inside the exit-join wrapper. The
+     accumulator-free loop still applies its unit argument. *)
+  let cycle_recurse_args =
+    match mutated with
+    | [] -> [ mk_value VUnit ]
+    | _ -> List.map mk_var mutated
+  in
+  let (cycle_entry_opt, wrap_with_cycle_join) =
+    prepare_cycle_join
+      ~cycle_params:mutated
+      ~on_cycle:(post_body (TApp (mk_var self_v, cycle_recurse_args)))
+      body
+  in
+  let own_cycles =
+    match cycle_entry_opt with Some entry -> [ entry ] | None -> []
+  in
+  let body_ctx =
+    { body_ctx_pre with
+      current_loop_exits =
+        shadow_without_join own_exits body_ctx_pre.current_loop_exits;
+      current_loop_cycles =
+        shadow_without_join own_cycles body_ctx_pre.current_loop_cycles }
+  in
+  let body_exit_conts =
+    List.map fst body_ctx.current_loop_exits
+    @ List.map fst body_ctx.current_loop_cycles
+  in
+
+  let accumulator_inits =
+    List.map (make_accumulator_init ctx) mutated
+  in
+  let body_term = transform_stmts body_ctx body in
+
+  (* Lane 44 r7 (G1): the continue join wraps the kernel body
+     inside the lambdas (see [prepare_cycle_join]). *)
+  let cycled core = wrap_with_cycle_join core in
 
   if mutated = [] then begin
     let unit_var = fresh_var "u" in
     let recursive_call = TApp (mk_var self_v, [mk_value VUnit]) in
     let body_with_recurse =
       extend_body_with_recurse ~exit_conts:body_exit_conts body_term
-        recursive_call
+        (post_body recursive_call)
     in
-    let core_body = TIf (until_cond, until_exit, body_with_recurse) in
+    let core_body =
+      if test_after then body_with_recurse
+      else TIf (until_cond, until_exit, body_with_recurse)
+    in
 
     (* Lane 44: bind the exit join around the whole loop
        application (outside the fix spine) — see the VARYING
@@ -2390,7 +2614,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
             mk_var self_v;
             TApp (mk_value (VBuiltin "lambda"), [
               mk_var unit_var;
-              core_body
+              cycled core_body
             ])
           ])
         ]),
@@ -2400,15 +2624,18 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
       TApp (mk_var self_v, List.map mk_var mutated) in
     let body_with_recurse =
       extend_body_with_recurse ~exit_conts:body_exit_conts body_term
-        recursive_call
+        (post_body recursive_call)
     in
-    let core_body = TIf (until_cond, until_exit, body_with_recurse) in
+    let core_body =
+      if test_after then body_with_recurse
+      else TIf (until_cond, until_exit, body_with_recurse)
+    in
 
     let first_var = List.hd mutated in
     let rest_vars = List.tl mutated in
     let wrapped_body = List.fold_right (fun v inner ->
       TApp (mk_value (VBuiltin "lambda"), [mk_var v; inner])
-    ) rest_vars core_body in
+    ) rest_vars (cycled core_body) in
 
     wrap_with_exit_join
       (TLet (loop_var,
@@ -2515,6 +2742,7 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
      an EXIT PERFORM after a nested loop binds the lexically
      enclosing loop instead of refusing. *)
   let outer_exits = ctx.current_loop_exits in
+  let outer_cycles = ctx.current_loop_cycles in
   let body_ctx_pre = {
     ctx with
     local_overrides = inner_overrides;
@@ -2533,6 +2761,7 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
       :: (value_var, B_map map_decl.value_type)
       :: ctx.lane34_binder_stack;
     current_loop_exits = outer_exits;
+    current_loop_cycles = outer_cycles;
   } in
   (* DEBT-D9 hybrid: function-body tail loop exits (see above). *)
   let rest_term =
@@ -2551,6 +2780,7 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
         iteration_binders = ctx.iteration_binders;
         lane34_binder_stack = ctx.lane34_binder_stack;
         current_loop_exits = outer_exits;
+        current_loop_cycles = outer_cycles;
       } in
       rest_stmts_fn rest_ctx rest_stmts
   in
@@ -2562,15 +2792,30 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     prepare_exit_join ~exit_params:accumulators ~on_exit:rest_term
       body
   in
+  (* Lane 44 r7 (G1): EXIT PERFORM CYCLE has no next-iteration
+     logic without the loop application in scope — the MAP recursion
+     needs the entry tail, which lives inside the kernel. Refuse
+     loudly (the shadowing below would otherwise turn it into a
+     confusing outer-loop bind or a bare refusal). *)
+  (if body_has_exit_cycle body then
+     Error.raise_located !Utils.current_stmt_loc
+       "EXIT PERFORM CYCLE is not supported in PERFORM VARYING ... \
+        IN ... (MAP) loops: restructure with IF or an UNTIL/VARYING \
+        loop");
   let own_exits =
     match exit_entry_opt with Some entry -> [ entry ] | None -> []
   in
   let body_ctx =
     { body_ctx_pre with
       current_loop_exits =
-        shadow_without_join own_exits body_ctx_pre.current_loop_exits }
+        shadow_without_join own_exits body_ctx_pre.current_loop_exits;
+      current_loop_cycles =
+        shadow_without_join [] body_ctx_pre.current_loop_cycles }
   in
-  let body_exit_conts = List.map fst body_ctx.current_loop_exits in
+  let body_exit_conts =
+    List.map fst body_ctx.current_loop_exits
+    @ List.map fst body_ctx.current_loop_cycles
+  in
   let accumulator_inits =
     List.map (make_accumulator_init ctx) accumulators
   in
@@ -2659,6 +2904,203 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
       bind_primop PUnMapData [map_term] entries_var (
         TApp (mk_var loop_var, TVar entries_var :: accumulator_inits))))
 
+(** Transform PERFORM TIMES: fixed-count loop (lane 44 r7, G1).
+    Mirrors [transform_perform_varying] with an internal counter
+    from 1 by 1 until counter > count. The counter is a fresh
+    variable (no user-visible name); the count is a literal or WS
+    numeric item, evaluated once at loop entry (bound outside the
+    fix spine, so a body write to the count item cannot change the
+    trip count — COBOL semantics) and compared with full
+    [CondCompare] kind checking (a non-numeric count refuses with
+    a located kind error). [n <= 0] runs zero times: the entry test
+    1 > n already holds. EXIT PERFORM and EXIT PERFORM CYCLE use
+    the same exit/continue-join machinery as VARYING. *)
+let transform_perform_times (transform_stmts : transform_stmts_fn)
+    ?(tail_stmts : transform_stmts_fn option)
+    ctx ~rest_stmts ?cps_rest count body =
+  let rest_stmts_fn =
+    match tail_stmts with Some f -> f | None -> transform_stmts
+  in
+  let loop_var = fresh_var "loop" in
+  (* DEF-B-09: freshen the fix-combinator self binder (see above). *)
+  let self_v = fresh_var "self" in
+  let counter_var = fresh_var "times" in
+  (* The count is evaluated once: bind it outside the loop. A
+     literal is a constant; a WS item read stays stable even when
+     the body writes the item. *)
+  let count_term =
+    Transform_expr.transform_operand ~loc:count.loc ctx count.node
+  in
+  let count_raw_var = fresh_var "times_n" in
+  (* A LINKAGE count item reads as Data (like any LINKAGE read);
+     WS items and literals already read as integers. Detect the
+     Data case exactly as the comparison lowerings do, so the
+     bound count is always the unwrapped integer the UNTIL test
+     compares. *)
+  let count_is_data =
+    Transform_expr.is_linkage_field_expr ctx
+      { node = Cabol_common.Ast.AEOperand count.node; loc = count.loc }
+  in
+  let count_int_var =
+    if count_is_data then fresh_var "times_n_int" else count_raw_var
+  in
+  let count_ae op =
+    { node = Cabol_common.Ast.AEOperand op; loc = count.loc }
+  in
+  let counter_ae =
+    count_ae (Cabol_common.Ast.OpIdentifier counter_var)
+  in
+  let count_bound_ae =
+    count_ae (Cabol_common.Ast.OpIdentifier count_int_var)
+  in
+
+  let mutated =
+    collect_body_mutations ~condition_values:ctx.condition_values
+      ~set_parent:(Transform_expr.set_condition_write_name ctx)
+      ~ctx body
+  in
+  let mutated =
+    List.sort_uniq String.compare
+      (mutated @ function_writes_in_body ctx body)
+  in
+  let same_name = String.uppercase_ascii in
+  let accumulators =
+    List.filter (fun v -> same_name v <> same_name counter_var) mutated in
+
+  let inner_overrides =
+    List.map
+      (fun acc ->
+        (acc, (acc, Transform_expr.binding_kind_of ctx acc)))
+      accumulators
+    @ ctx.local_overrides
+  in
+  let body_ctx_pre = {
+    ctx with
+    local_overrides = inner_overrides;
+    lane34_binder_stack =
+      (counter_var, B_counter) :: ctx.lane34_binder_stack;
+    (* The count is TLet-bound outside the fix spine, so the
+       synthesized UNTIL comparison reads a bound (not undeclared)
+       name — extend the lowering-bound exemption the lane-44 r6
+       pre-pass computes program-wide (F2). Fresh names cannot
+       collide, so the scoped extension is precise. Both the raw
+       read and the unwrapped integer are bound. *)
+    program_bound_names =
+      count_int_var :: count_raw_var :: counter_var
+      :: ctx.program_bound_names;
+  } in
+  let rest_term =
+    if rest_stmts = [] then
+      match cps_rest with Some t -> t | None -> mk_value VUnit
+    else
+      rest_stmts_fn body_ctx_pre rest_stmts
+  in
+
+  let (exit_entry_opt, wrap_with_exit_join) =
+    prepare_exit_join ~exit_params:(counter_var :: accumulators)
+      ~on_exit:rest_term body
+  in
+  let own_exits =
+    match exit_entry_opt with Some entry -> [ entry ] | None -> []
+  in
+  let until_exit =
+    match own_exits with
+    | (k_exit, exit_params) :: _ ->
+        TContApp (k_exit, List.map mk_var exit_params)
+    | [] -> rest_term
+  in
+  (* The counter runs while counter > count fails, i.e. the
+     synthesized UNTIL [counter_var > count_var], compared with the
+     same kind checking as a written comparison. Conditions never
+     lower transfers: build over [body_ctx_pre]. *)
+  let until_cond =
+    Transform_expr.transform_condition ~position:"PERFORM TIMES"
+      body_ctx_pre
+      { node =
+          Cabol_common.Ast.CondCompare
+            (counter_ae, Cabol_common.Ast.GreaterThan, count_bound_ae);
+        loc = count.loc }
+  in
+  let int_term n =
+    Transform_expr.transform_operand ~loc:count.loc ctx
+      (Cabol_common.Ast.OpInteger n)
+  in
+  let post_body recurse =
+    let k_inc = fresh_cont "inc" in
+    let inc_result = fresh_var "inc_result" in
+    TLet (counter_var,
+      TLetCont (k_inc, [inc_result], TVar inc_result,
+        TPrimApp (PAdd, [mk_var counter_var; int_term 1], k_inc)),
+      recurse)
+  in
+  let (cycle_entry_opt, wrap_with_cycle_join) =
+    prepare_cycle_join
+      ~cycle_params:(counter_var :: accumulators)
+      ~on_cycle:
+        (post_body
+           (TApp (mk_var self_v,
+              mk_var counter_var :: List.map mk_var accumulators)))
+      body
+  in
+  let own_cycles =
+    match cycle_entry_opt with Some entry -> [ entry ] | None -> []
+  in
+  let body_ctx =
+    { body_ctx_pre with
+      current_loop_exits =
+        shadow_without_join own_exits body_ctx_pre.current_loop_exits;
+      current_loop_cycles =
+        shadow_without_join own_cycles body_ctx_pre.current_loop_cycles }
+  in
+  let body_exit_conts =
+    List.map fst body_ctx.current_loop_exits
+    @ List.map fst body_ctx.current_loop_cycles
+  in
+
+  let accumulator_inits =
+    List.map (make_accumulator_init ctx) accumulators
+  in
+  let body_term = transform_stmts body_ctx body in
+
+  let recurse_self =
+    TApp (mk_var self_v,
+      mk_var counter_var :: List.map mk_var accumulators)
+  in
+  let body_with_recurse =
+    extend_body_with_recurse ~exit_conts:body_exit_conts body_term
+      (post_body recurse_self)
+  in
+  let core_body = TIf (until_cond, until_exit, body_with_recurse) in
+
+  (* Lane 44 r7 (G1): the continue join wraps the kernel body
+     inside the lambdas (see [prepare_cycle_join]). *)
+  let cycled_body = wrap_with_cycle_join core_body in
+
+  let wrapped_body = List.fold_right (fun acc inner ->
+    TApp (mk_value (VBuiltin "lambda"), [mk_var acc; inner])
+  ) accumulators cycled_body in
+
+  let loop_term =
+    wrap_with_exit_join
+      (TLet (loop_var,
+        TApp (mk_value (VBuiltin "fix"), [
+          TApp (mk_value (VBuiltin "lambda"), [
+            mk_var self_v;
+            TApp (mk_value (VBuiltin "lambda"), [
+              mk_var counter_var;
+              wrapped_body
+            ])
+          ])
+        ]),
+        TApp (mk_var loop_var,
+          int_term 1 :: accumulator_inits)))
+  in
+  TLet (count_raw_var, count_term,
+    (if count_is_data then
+       Transform_expr.bind_primop PUnIData [ mk_var count_raw_var ]
+         count_int_var loop_term
+     else loop_term))
+
 (** Top-level PERFORM dispatcher (no rest threading — used when the
     PERFORM is the only / final statement of its enclosing list). *)
 let transform_perform_stmt (transform_stmts : transform_stmts_fn)
@@ -2674,6 +3116,30 @@ let transform_perform_stmt (transform_stmts : transform_stmts_fn)
   | PerformVaryingMap { key_var; value_var; map_name; body } ->
       transform_perform_varying_map transform_stmts ctx ~rest_stmts:[]
         ~key_var ~value_var ~map_name body
+  | PerformTimes { count; body } ->
+      transform_perform_times transform_stmts ctx ~rest_stmts:[] count body
+  | PerformTestAfter inner -> (
+      (* Lane 44 r7 (G1): WITH TEST AFTER unwraps to the same loop
+         with the first test deferred. MAP has no UNTIL test to
+         defer and TIMES has no test at all: refuse loudly (the
+         parser only produces the VARYING/UNTIL shapes; the others
+         are defensive). *)
+      match inner with
+      | PerformVarying { varying; from; by; until; body } ->
+          transform_perform_varying transform_stmts ctx ~rest_stmts:[] ~test_after:true
+            varying from by until body
+      | PerformUntil { until; body } ->
+          transform_perform_until transform_stmts ctx ~rest_stmts:[] ~test_after:true
+            until body
+      | PerformVaryingMap _ ->
+          Error.raise (UnsupportedPattern
+            "WITH TEST AFTER is not supported for PERFORM VARYING ... \
+             IN ... (MAP) loops: the iteration has no UNTIL test to \
+             defer; use WITH TEST BEFORE")
+      | PerformTimes _ | PerformTestAfter _ | PerformParagraph _ | PerformThru _ ->
+          Error.raise (UnsupportedPattern
+            "WITH TEST AFTER wraps an inline PERFORM VARYING or \
+             PERFORM UNTIL loop"))
 
 (* {1 Pasted-size measurement (DEBT-D9 step 1)}
 
@@ -2935,6 +3401,28 @@ let transform_perform_stmt_with_rest (transform_stmts : transform_stmts_fn)
   | PerformVaryingMap { key_var; value_var; map_name; body } ->
       transform_perform_varying_map transform_stmts ?tail_stmts ctx
         ~rest_stmts ?cps_rest ~key_var ~value_var ~map_name body
+  | PerformTimes { count; body } ->
+      transform_perform_times transform_stmts ?tail_stmts ctx
+        ~rest_stmts ?cps_rest count body
+  | PerformTestAfter inner -> (
+      (* Lane 44 r7 (G1): see [transform_perform_stmt]. *)
+      match inner with
+      | PerformVarying { varying; from; by; until; body } ->
+          transform_perform_varying transform_stmts ?tail_stmts ctx
+            ~rest_stmts ?cps_rest ~test_after:true varying from by
+            until body
+      | PerformUntil { until; body } ->
+          transform_perform_until transform_stmts ?tail_stmts ctx
+            ~rest_stmts ?cps_rest ~test_after:true until body
+      | PerformVaryingMap _ ->
+          Error.raise (UnsupportedPattern
+            "WITH TEST AFTER is not supported for PERFORM VARYING ... \
+             IN ... (MAP) loops: the iteration has no UNTIL test to \
+             defer; use WITH TEST BEFORE")
+      | PerformTimes _ | PerformTestAfter _ | PerformParagraph _ | PerformThru _ ->
+          Error.raise (UnsupportedPattern
+            "WITH TEST AFTER wraps an inline PERFORM VARYING or \
+             PERFORM UNTIL loop"))
 
 (* {1 Shared-function hybrid (DEBT-D9 step 2)}
 
@@ -3011,8 +3499,15 @@ let rec stmt_bulk (s : statement node) : int * int =
   | PerformStmt (PerformParagraph _ | PerformThru _) -> (1, 0)
   | PerformStmt
       (PerformVarying { body; _ } | PerformUntil { body; _ }
-      | PerformVaryingMap { body; _ }) ->
+      | PerformVaryingMap { body; _ } | PerformTimes { body; _ }) ->
       deeper (stmts_bulk body)
+  | PerformStmt (PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G1): bulk counts the wrapped loop's body. *)
+      match inner with
+      | PerformVarying { body; _ } | PerformUntil { body; _ }
+      | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+          deeper (stmts_bulk body)
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> (1, 0))
   | IfStmt { then_stmts; else_stmts; _ } ->
       deeper (join (stmts_bulk then_stmts) (opt else_stmts))
   | EvaluateStmt { when_clauses; when_other; _ } ->
@@ -3337,6 +3832,22 @@ let mentioned_identifiers statements =
     | PerformStmt
         (PerformVaryingMap { key_var; value_var; map_name; body }) ->
         stmts (map_name :: key_var :: value_var :: acc) body
+    | PerformStmt (PerformTimes { count; body }) ->
+        (* Lane 44 r7 (G1): the count is a read like FROM/BY. *)
+        stmts (one_op acc count.node) body
+    | PerformStmt (PerformTestAfter inner) -> (
+        (* Lane 44 r7 (G1): the wrapper is transparent. *)
+        match inner with
+        | PerformVarying { varying; from; by; until; body } ->
+            stmts
+              (cond (one_op (one_op (varying :: acc) from.node) by.node)
+                 until.node)
+              body
+        | PerformUntil { until; body } -> stmts (cond acc until.node) body
+        | PerformVaryingMap { key_var; value_var; map_name; body } ->
+            stmts (map_name :: key_var :: value_var :: acc) body
+        | PerformTimes { count; body } -> stmts (one_op acc count.node) body
+        | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> acc)
     | MoveStmt (s, d) -> one_op (one_op acc s.node) d
     | MoveDisclosureStmt (s, d) -> one_op (one_op acc s.node) d
     | MoveCorresponding (src, dst, _) -> src :: dst :: acc
@@ -3408,7 +3919,9 @@ let mentioned_identifiers statements =
         in
         let acc = operands acc c.using_params in
         (match c.returning with Some id -> id :: acc | None -> acc)
-    | ExitCircuitStmt | ExitPerformStmt | ContinueStmt -> acc
+    | ExitCircuitStmt | ExitPerformStmt | ExitPerformCycleStmt
+    | ContinueStmt ->
+        acc
   and stmts acc = function
     | [] -> acc
     | s :: rest -> stmts (stmt acc s) rest

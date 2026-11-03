@@ -193,6 +193,27 @@ let rec perform_mentions id = function
   | PerformVaryingMap { key_var; value_var; map_name; body } ->
       same_ident id key_var || same_ident id value_var
       || same_ident id map_name || stmts_mention id body
+  | PerformTimes { count; body } ->
+      (* Lane 44 r7 (G1): the count is a read; the internal
+         counter binds no source name. *)
+      operand_mentions id count.node || stmts_mention id body
+  | PerformTestAfter inner -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { varying; from; by; until; body } ->
+          same_ident id varying
+          || operand_mentions id from.node
+          || operand_mentions id by.node
+          || condition_mentions id until
+          || stmts_mention id body
+      | PerformUntil { until; body } ->
+          condition_mentions id until || stmts_mention id body
+      | PerformVaryingMap { key_var; value_var; map_name; body } ->
+          same_ident id key_var || same_ident id value_var
+          || same_ident id map_name || stmts_mention id body
+      | PerformTimes { count; body } ->
+          operand_mentions id count.node || stmts_mention id body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> false)
 
 and stmt_mentions id stmt =
   match stmt.node with
@@ -240,7 +261,7 @@ and stmt_mentions id stmt =
   | ValidateStmt v -> validate_mentions id v
   | AssertStmt a -> assert_mentions id a
   | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt | ExitCircuitStmt
-  | ExitPerformStmt | ContinueStmt ->
+  | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt ->
       false
   | GobackStmt op -> Option.fold ~none:false ~some:(operand_mentions id) op
   | DisplayStmt op -> operand_mentions id op
@@ -324,6 +345,23 @@ let stmt_immediate_mentions id stmt =
   | PerformStmt (PerformVaryingMap { key_var; value_var; map_name; _ }) ->
       same_ident id key_var || same_ident id value_var
       || same_ident id map_name
+  | PerformStmt (PerformTimes { count; _ }) ->
+      (* Lane 44 r7 (G1): the count is a read. *)
+      operand_mentions id count.node
+  | PerformStmt (PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { varying; from; by; until; _ } ->
+          same_ident id varying
+          || operand_mentions id from.node
+          || operand_mentions id by.node
+          || condition_immediate_mentions id until
+      | PerformUntil { until; _ } -> condition_immediate_mentions id until
+      | PerformVaryingMap { key_var; value_var; map_name; _ } ->
+          same_ident id key_var || same_ident id value_var
+          || same_ident id map_name
+      | PerformTimes { count; _ } -> operand_mentions id count.node
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> false)
   | PerformStmt (PerformParagraph _ | PerformThru _) -> false
   | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
       operand_mentions id src.node || operand_mentions id dest
@@ -378,7 +416,7 @@ let stmt_immediate_mentions id stmt =
       || List.exists (operand_mentions id) call.using_params
       || Option.fold ~none:false ~some:(same_ident id) call.returning
   | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt | ExitCircuitStmt
-  | ExitPerformStmt | ContinueStmt ->
+  | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt ->
       false
 
 let arith_is_identifier id expr =
@@ -599,8 +637,16 @@ let rec stmt_contains_indexed_value_call txinfo_idx n stmt =
            when_other
   | PerformStmt (PerformVarying { body; _ })
   | PerformStmt (PerformUntil { body; _ })
-  | PerformStmt (PerformVaryingMap { body; _ }) ->
+  | PerformStmt (PerformVaryingMap { body; _ })
+  | PerformStmt (PerformTimes { body; _ }) ->
       stmts_contain_indexed_value_call txinfo_idx n body
+  | PerformStmt (PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { body; _ } | PerformUntil { body; _ }
+      | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+          stmts_contain_indexed_value_call txinfo_idx n body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> false)
   | PerformStmt (PerformParagraph _ | PerformThru _) -> false
   | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
       stmts_contain_indexed_value_call txinfo_idx n at_end
@@ -950,6 +996,22 @@ let rec perform_bare_mentions id = function
   | PerformUntil { until; body } ->
       condition_bare_mentions id until || stmts_bare_mention id body
   | PerformVaryingMap { body; _ } -> stmts_bare_mention id body
+  | PerformTimes { count; body } ->
+      (* Lane 44 r7 (G1): the count is a read. *)
+      operand_bare_mentions id count.node || stmts_bare_mention id body
+  | PerformTestAfter inner -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { from; by; until; body; _ } ->
+          operand_bare_mentions id from.node
+          || operand_bare_mentions id by.node
+          || condition_bare_mentions id until
+          || stmts_bare_mention id body
+      | PerformUntil { until; body } ->
+          condition_bare_mentions id until || stmts_bare_mention id body
+      | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+          stmts_bare_mention id body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> false)
   | PerformParagraph _ | PerformThru _ -> false
 
 and stmt_bare_mentions id stmt =
@@ -1003,7 +1065,8 @@ and stmt_bare_mentions id stmt =
       List.exists (operand_bare_mentions id) call.using_params
   | InspectStmt _ | InspectReplacingStmt _ | MoveCorresponding _
   | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt | ExitCircuitStmt
-  | ExitPerformStmt | ContinueStmt | SetStmt (SetCondition _)
+  | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt
+  | SetStmt (SetCondition _)
   | SearchStmt _ -> false
 
 and stmts_bare_mention id stmts =
@@ -2731,6 +2794,29 @@ and transform_stmt_body ctx stmt =
               out-of-line PERFORM paragraph body cannot exit its \
               caller's loop — restructure with IF or EXIT PERFORM \
               in the inline loop"))
+  | ExitPerformCycleStmt ->
+      (* Lane 44 r7 (G1): transfer to the enclosing loop's continue
+         join at once (installed by transform_perform_varying /
+         _until / _times when the body contains EXIT PERFORM
+         CYCLE). The application carries the kernel-state parameters
+         read from the current bindings, so the loop continues with
+         the next iteration (VARYING step, then the UNTIL test) and
+         no later statement of the iteration runs. Nested loops
+         install their own entry (innermost wins), so this cycles
+         only the closest enclosing inline loop. Outside any inline
+         loop — including a MAP loop, inside a performed paragraph,
+         or at top level — it is a located refusal. *)
+      (match ctx.current_loop_cycles with
+       | (cycle_cont, cycle_params) :: _ ->
+           TContApp (cycle_cont, List.map mk_var cycle_params)
+       | [] ->
+           Error.raise (UnsupportedPattern
+             "EXIT PERFORM CYCLE is only supported directly inside \
+              an inline PERFORM ... END-PERFORM loop body (PERFORM \
+              VARYING / UNTIL / TIMES): an out-of-line PERFORM \
+              paragraph body or a PERFORM VARYING ... IN ... (MAP) \
+              loop body cannot cycle its caller's loop — restructure \
+              with IF"))
   | ContinueStmt ->
       (* COBOL no-op: produces no UPLC, returns VUnit so the
          sequence combinator threads correctly. *)
@@ -6890,9 +6976,13 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                      point (plain terminals as before, nested-loop exits
                      inside accumulator scope); the TLet fallback is
                      unchanged. Lane 44: thread the loop-exit stack so
-                     an EXIT PERFORM transfer absorbs the rest. *)
+                     an EXIT PERFORM transfer absorbs the rest. Lane
+                     44 r7 (G1): the CYCLE stack threads too — an EXIT
+                     PERFORM CYCLE transfer absorbs exactly like an
+                     EXIT PERFORM one. *)
                   let exit_conts =
                     List.map fst cached_ctx.current_loop_exits
+                    @ List.map fst cached_ctx.current_loop_cycles
                   in
                   let body =
                     match
@@ -6973,9 +7063,13 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                      unchanged. Lane 44: the in-scope loop-exit stack
                      threads through, so an EXIT PERFORM transfer (which
                      already runs the loop's exit code) absorbs the
-                     rest instead of running it twice. *)
+                     rest instead of running it twice. Lane 44 r7 (G1):
+                     the CYCLE stack threads too — an EXIT PERFORM
+                     CYCLE transfer absorbs exactly like an EXIT
+                     PERFORM one. *)
                   let exit_conts =
                     List.map fst ctx.current_loop_exits
+                    @ List.map fst ctx.current_loop_cycles
                   in
                   (match
                      Transform_perform.append_after_loop_exits
@@ -9228,8 +9322,17 @@ let selected_script_credential_use_counts ctx selected_names procedure =
           when_other
     | PerformStmt
         (PerformVarying { body; _ } | PerformUntil { body; _ }
-        | PerformVaryingMap { body; _ }) ->
+        | PerformVaryingMap { body; _ } | PerformTimes { body; _ }) ->
         count_stmts body counts
+    | PerformStmt (PerformTestAfter inner) -> (
+        (* Lane 44 r7 (G1): sites inside the wrapper count exactly as
+           in the wrapped loop. *)
+        match inner with
+        | PerformVarying { body; _ } | PerformUntil { body; _ }
+        | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+            count_stmts body counts
+        | PerformTestAfter _ | PerformParagraph _ | PerformThru _ ->
+            counts)
     | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
         let counts = count_stmts at_end counts in
         List.fold_left
@@ -9274,7 +9377,8 @@ let selected_script_credential_use_counts ctx selected_names procedure =
     | PerformStmt (PerformParagraph _ | PerformThru _)
     | InspectStmt _ | ValidateStmt _ | RejectStmt _
     | RejectTransactionStmt _ | GobackStmt _ | AcceptStmt | SetStmt _
-    | ExitCircuitStmt | ExitPerformStmt | ContinueStmt
+    | ExitCircuitStmt | ExitPerformStmt | ExitPerformCycleStmt
+    | ContinueStmt
     | MoveCorresponding _ ->
         counts
   and count_stmts stmts counts =
@@ -9518,7 +9622,7 @@ let rec lovelace_lookup_count_in_stmt ctx stmt =
       Option.fold ~none:0 ~some:(lovelace_lookup_count_in_operand ctx) operand
   | InspectStmt _ | RejectStmt _ | RejectTransactionStmt _
   | AcceptStmt | SetStmt (SetCondition _)
-  | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
+  | ExitCircuitStmt | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt ->
       0
 
 and lovelace_lookup_count_in_perform ctx = function
@@ -9532,6 +9636,27 @@ and lovelace_lookup_count_in_perform ctx = function
       + lovelace_lookup_count_in_stmts ctx body
   | PerformVaryingMap { body; _ } ->
       lovelace_lookup_count_in_stmts ctx body
+  | PerformTimes { count; body } ->
+      (* Lane 44 r7 (G1): the count is a read like FROM/BY. *)
+      lovelace_lookup_count_in_operand ctx count.node
+      + lovelace_lookup_count_in_stmts ctx body
+  | PerformTestAfter inner -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { from; by; until; body; _ } ->
+          lovelace_lookup_count_in_operand ctx from.node
+          + lovelace_lookup_count_in_operand ctx by.node
+          + lovelace_lookup_count_in_condition ctx until
+          + lovelace_lookup_count_in_stmts ctx body
+      | PerformUntil { until; body } ->
+          lovelace_lookup_count_in_condition ctx until
+          + lovelace_lookup_count_in_stmts ctx body
+      | PerformVaryingMap { body; _ } ->
+          lovelace_lookup_count_in_stmts ctx body
+      | PerformTimes { count; body } ->
+          lovelace_lookup_count_in_operand ctx count.node
+          + lovelace_lookup_count_in_stmts ctx body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> 0)
   | PerformParagraph _ | PerformThru _ -> 0
 
 and lovelace_lookup_count_in_search ctx = function
@@ -9666,6 +9791,23 @@ let refuse_script_param_writes ctx proc_div =
           if is_param key_var then refuse loc key_var;
           if is_param value_var then refuse loc value_var;
           List.iter walk body
+      | PerformStmt (PerformTimes { body; _ }) ->
+          (* Lane 44 r7 (G1): the internal counter is fresh (never
+             a param); the body may still write one. *)
+          List.iter walk body
+      | PerformStmt (PerformTestAfter inner) -> (
+          (* Lane 44 r7 (G1): the wrapper is transparent. *)
+          match inner with
+          | PerformVarying { varying; body; _ } ->
+              if is_param varying then refuse loc varying;
+              List.iter walk body
+          | PerformUntil { body; _ } | PerformTimes { body; _ } ->
+              List.iter walk body
+          | PerformVaryingMap { key_var; value_var; body; _ } ->
+              if is_param key_var then refuse loc key_var;
+              if is_param value_var then refuse loc value_var;
+              List.iter walk body
+          | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ())
       | PerformStmt _ -> ()
       | StringStmt { target; _ } -> if is_param target then refuse loc target
       | UnstringStmt { targets; tallying; _ } ->
@@ -9698,7 +9840,8 @@ let refuse_script_param_writes ctx proc_div =
       | ValidateStmt _
       | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _
       | GobackStmt _ | DisplayStmt _ | ContinueStmt
-      | AcceptStmt | ExitCircuitStmt | ExitPerformStmt -> ()
+      | AcceptStmt | ExitCircuitStmt | ExitPerformStmt | ExitPerformCycleStmt
+        -> ()
     in
     List.iter
       (fun (para : paragraph node) ->

@@ -104,6 +104,7 @@ val prepare_exit_join :
 val transform_perform_varying :
   transform_stmts_fn ->
   ?tail_stmts:transform_stmts_fn ->
+  ?test_after:bool ->
   Transform_context.context ->
   rest_stmts:Cabol_common.Ast.statement Cabol_common.Ast.node list ->
   ?cps_rest:Cps_ast.term ->
@@ -116,6 +117,7 @@ val transform_perform_varying :
 val transform_perform_until :
   transform_stmts_fn ->
   ?tail_stmts:transform_stmts_fn ->
+  ?test_after:bool ->
   Transform_context.context ->
   rest_stmts:Cabol_common.Ast.statement Cabol_common.Ast.node list ->
   ?cps_rest:Cps_ast.term ->

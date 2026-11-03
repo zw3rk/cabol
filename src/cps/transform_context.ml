@@ -365,6 +365,10 @@ type context = {
       enclosing loop. Paragraph bodies start with [[]], so a bare
       EXIT PERFORM outside any inline loop keeps its located
       refusal. *)
+  current_loop_cycles : (cont * var list) list;
+      (** Lane 44 r7 (G1): the innermost-first stack of in-scope
+          EXIT PERFORM CYCLE continue joins, mirroring
+          [current_loop_exits]. *)
   in_scriptinfo_match : bool;
   check_policy : Cabol_common.Check_policy.t;
   (** Run-time check classes. Default [all_on]. The preamble drops a
@@ -558,6 +562,7 @@ let empty_context =
     proven_output_script_hashes = [];
     proven_output_script_count_ones = [];
     current_loop_exits = [];
+    current_loop_cycles = [];
     in_scriptinfo_match = false;
     check_policy = Cabol_common.Check_policy.all_on;
     cbl57_active = false;

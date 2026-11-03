@@ -155,6 +155,12 @@ type context = {
   proven_output_script_hashes : proven_output_script_hash list;
   proven_output_script_count_ones : proven_output_script_count_one list;
   current_loop_exits : (Cps_ast.cont * Cps_ast.var list) list;
+  current_loop_cycles : (Cps_ast.cont * Cps_ast.var list) list;
+      (** Lane 44 r7 (G1): the innermost-first stack of in-scope
+          EXIT PERFORM CYCLE continue joins, mirroring
+          [current_loop_exits]. A loop installs one only when its
+          body can cycle (VARYING / UNTIL with a CYCLE in the
+          body); a MAP loop refuses CYCLE instead. *)
   in_scriptinfo_match : bool;
       (** Set while transforming the arm bodies of an [EVALUATE
           MATCHING <script-info item>] under [Any_purpose], where

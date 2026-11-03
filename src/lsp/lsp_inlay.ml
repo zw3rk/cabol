@@ -166,6 +166,29 @@ let collect_operand_uses (prog : Ast.program) =
        | Ast.PerformUntil u ->
          on_cond u.until;
          List.iter on_stmt u.body
+       | Ast.PerformTimes t ->
+         (* Lane 44 r7 (G1): the count is a read like FROM/BY. *)
+         on_operand stmt.loc t.count.node;
+         List.iter on_stmt t.body
+       | Ast.PerformTestAfter inner -> (
+         (* Lane 44 r7 (G1): the wrapper is transparent. *)
+         match inner with
+         | Ast.PerformVarying v ->
+           push v.varying stmt.loc;
+           on_operand stmt.loc v.from.node;
+           on_operand stmt.loc v.by.node;
+           on_cond v.until;
+           List.iter on_stmt v.body
+         | Ast.PerformUntil u ->
+           on_cond u.until;
+           List.iter on_stmt u.body
+         | Ast.PerformVaryingMap _ -> ()
+         | Ast.PerformTimes t ->
+           on_operand stmt.loc t.count.node;
+           List.iter on_stmt t.body
+         | Ast.PerformTestAfter _ | Ast.PerformParagraph _
+         | Ast.PerformThru _ ->
+           ())
        | _ -> ())
     | Ast.InspectStmt s ->
       push s.target stmt.loc;
