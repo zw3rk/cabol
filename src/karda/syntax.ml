@@ -1479,8 +1479,14 @@ let format_source source =
 let string_of_position p = Printf.sprintf "line %d, column %d" p.line p.column
 let string_of_span s = Printf.sprintf "%s-%s" (string_of_position s.start_pos)
     (string_of_position s.end_pos)
-let string_of_parse_error e = Printf.sprintf "karda syntax %s: %s"
-    (string_of_span e.span) e.message
+(* G2 (class 5, DEBT-DEFECTS-4): syntax errors name the file they came from.
+   The default keeps the historical rendering byte-identical; callers with a
+   real source path pass [~path]. *)
+let string_of_parse_error ?(path = "") e =
+  let legacy =
+    Printf.sprintf "karda syntax %s: %s" (string_of_span e.span) e.message
+  in
+  if String.equal path "" then legacy else Printf.sprintf "%s:%s" path legacy
 
 (** [declared_params] with the duplicate-block law enforced: a second
     [params:] block is a hard [Invalid_argument] naming the law, so a route

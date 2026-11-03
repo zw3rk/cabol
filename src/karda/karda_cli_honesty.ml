@@ -33,7 +33,10 @@ type route =
   | Unsupported of string
 
 let pluc_apply_of_data (data : data) : string =
-  Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
+  (* GEN-12 (lane47, K2): pluc 0.2.0 spells the five Data constructors with
+     initial capitals, so the --arg must go through the shared
+     subprocess-boundary normalizer instead of the raw pretty-printer. *)
+  Cabol_backend.Pluc_process.data_constant data
 
 let constr tag fields = Constr (Z.of_int tag, fields)
 let nothing = constr P.Maybe.nothing_tag []
@@ -196,7 +199,23 @@ let fixture_from_source_literals (src : string) : data option =
       let resolve_key key = Option.value (List.assoc_opt key string_bindings) ~default:key in
       match Family_policy.recognise program with
       | Some legs when legs.authorized <> [] ->
-          let authorized = List.map resolve_key legs.authorized in
+          (* The residual compares decoded key hashes (56-hex literals
+             decode to 28 bytes on the public located route), so the
+             fixture signs with the same decoded keys. A key the decoder
+             refuses keeps its raw spelling here; the compile already
+             refused that source, so this arm is unreachable for it. *)
+          let dummy_span : Syntax.span =
+            { start_pos = { line = 1; column = 1 };
+              end_pos = { line = 1; column = 1 } }
+          in
+          let decode_key raw =
+            match Hex_literal.decode_payment_key_hash ~span:dummy_span raw with
+            | Ok decoded -> decoded
+            | Error _ -> raw
+          in
+          let authorized =
+            List.map (fun key -> decode_key (resolve_key key)) legs.authorized
+          in
           let validity_lower =
             match legs.deadline with Some d -> d | None -> 2000
           in
@@ -237,6 +256,65 @@ let classifies_as_flagship (flag : string) (src : string) : bool =
               | "fc05" -> legs.Family_policy.dispatch <> None
               | _ -> false)
           | None -> false))
+
+(** R3 (controller decision): does [src] take the FC01 live route that
+    consumes a [--beneficiary/--minimum/--deadline] specialization? This is
+    exactly the consume condition of the [Auto] hint in
+    [Surface.compile_auto] (coarse FC01 shape, scalar-schema check, and
+    [normalize_checked Fc01] recognition): the family ports take the
+    datum-bound route, which never reads the specialization. *)
+let consumes_fc01_specialization (src : string) : bool =
+  match Syntax.parse src with
+  | Error _ -> false
+  | Ok program -> (
+      match Semantic_specialization.classify_coarse program with
+      | Some Semantic_specialization.Fc01 -> (
+          match
+            Typed.fc01_scalar_schema ~guard_id:Surface.public_fc01_guard_id
+              ~source:"tx.outputs length" ()
+          with
+          | Error _ -> false
+          | Ok schema -> (
+              match Typed.check_program ~schema program with
+              | Error _ -> false
+              | Ok checked -> (
+                  match
+                    Semantic_specialization.normalize_checked
+                      Semantic_specialization.Fc01 checked
+                  with
+                  | Some _ -> true
+                  | None -> false)))
+      | Some _ | None -> false)
+
+(** R3 (controller decision): does [src] take the FC05 vault route that
+    consumes a [--flagship fc05 --beneficiary/--custodian/--minimum/--deadline]
+    specialization? Mirror of {!consumes_fc01_specialization} for the [Auto]
+    FC05 hint. *)
+let consumes_fc05_specialization (src : string) : bool =
+  match Syntax.parse src with
+  | Error _ -> false
+  | Ok program -> (
+      match Semantic_specialization.classify_coarse program with
+      | Some Semantic_specialization.Fc05 -> (
+          match
+            Typed.fc05_schema
+              ~output_guard_id:Surface.public_fc05_output_guard_id
+              ~signer_guard_id:Surface.public_fc05_signer_guard_id
+              ~output_source:"tx.outputs length"
+              ~signer_source:"tx.signatories length" ()
+          with
+          | Error _ -> false
+          | Ok schema -> (
+              match Typed.check_program ~schema program with
+              | Error _ -> false
+              | Ok checked -> (
+                  match
+                    Semantic_specialization.normalize_checked
+                      Semantic_specialization.Fc05 checked
+                  with
+                  | Some _ -> true
+                  | None -> false)))
+      | Some _ | None -> false)
 
 (* M1 (EP-KARDA): locked sources classify here, from what the real parser
    and checker made of them (the combinator, its library-declared purpose

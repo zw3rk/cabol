@@ -66,7 +66,11 @@ PROCEDURE DIVISION.
 MAIN.
     * This will compare RANGE-START > DEADLINE
     VALIDATE TIME-RANGE IS AFTER DEADLINE.
-    
+
+    * This will compare RANGE-START >= DEADLINE (inclusive fence:
+    * lower bound at least the deadline)
+    VALIDATE TIME-RANGE IS AT OR AFTER DEADLINE.
+
     * This will compare RANGE-END < EXPIRY
     VALIDATE TIME-RANGE IS BEFORE EXPIRY.
 ```

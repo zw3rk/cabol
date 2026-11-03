@@ -104,6 +104,106 @@ let fc05_source =
    authorized: claim_selected | cancel_selected\n\
    require[\"vault action unauthorized\"] authorized"
 
+(** R3 (controller decision): the FC01 family port takes the datum-bound route,
+    which never reads a probe-only specialization. *)
+let fc01_port_source =
+  "signed: datum`beneficiary in tx`signatories\n\
+   unlocked: tx`validity`from >= datum`deadline\n\
+   ok: signed & unlocked\n\
+   require[\"vesting claim failed\"] ok"
+
+let general_source =
+  "purpose: spending\nrequire[\"t\"] tx`validity`from >= 1000"
+
+(** G2 (class 5): refusal legacy strings name the real problem and the file.
+    All cases below still refuse (rc 1, no artifacts); only the text is
+    honest. *)
+let refusal_string ~path src =
+  try
+    let outcome = Surface.compile_auto ~path src in
+    match outcome.Compile.artifacts with
+    | Some _ -> assert_failure (path ^ ": expected refusal, compiled")
+    | None ->
+        assert_failure
+          (path ^ ": expected Invalid_argument, got artifact-less outcome")
+  with
+  | Invalid_argument message -> message
+
+let g2_or_self_src =
+  "unlocked: tx`validity`from >= 1000\n\
+   ok: unlocked | unlocked\n\
+   require[\"or self\"] ok"
+
+let g2_count_or_src =
+  "authorized: [\"mallory\"]\n\
+   signed: authorized in tx`signatories\n\
+   flags: int' signed\n\
+   count: +/ flags\n\
+   ok: (count >= 1) | (count >= 1)\n\
+   require[\"or count\"] ok"
+
+let g2_no_require_src = "x: 1"
+let g2_liteq_src = "ok: 6 = 6\nrequire[\"lit eq\"] ok"
+let g2_syntax_src = "ok: 6 =< 6\nrequire[\"t\"] ok"
+
+let test_g2_disjunction_names_combination _ =
+  assert_equal
+    ~msg:"or-self names the disjunction with filename"
+    "g2-or-self.karda:KARD-E2213 line 2, column 5-line 2, column 24: \
+     disjunction (`|`) of guard legs has no lowering on the canonical route; \
+     sequence the legs as separate require[\"msg\"; cond] guards ending 1b \
+     (KRD-07)"
+    (refusal_string ~path:"g2-or-self.karda" g2_or_self_src)
+
+let test_g2_count_disjunction_names_combination _ =
+  assert_equal
+    ~msg:"count-or names the disjunction with filename"
+    "g2-count-or.karda:KARD-E2213 line 5, column 5-line 5, column 32: \
+     disjunction (`|`) of guard legs has no lowering on the canonical route; \
+     sequence the legs as separate require[\"msg\"; cond] guards ending 1b \
+     (KRD-07)"
+    (refusal_string ~path:"g2-count-or.karda" g2_count_or_src)
+
+let test_g2_missing_require_is_actionable _ =
+  assert_equal
+    ~msg:"missing require names the missing guard with filename"
+    "g2-no-require.karda:KARD-E2213 line 1, column 1-line 1, column 5: no \
+     require guard: the policy states bindings but no condition to enforce; \
+     end the policy with require[\"msg\"; cond] and 1b (KRD-07)"
+    (refusal_string ~path:"g2-no-require.karda" g2_no_require_src)
+
+let test_g2_scalar_equality_names_route_law _ =
+  assert_equal
+    ~msg:"scalar equality names the route law with filename"
+    "g2-liteq.karda:KARD-E2304 line 1, column 5-line 1, column 10: scalar \
+     equality is not available on this route; equality needs a bounded \
+     Output/Input/Asset vector and a matching scalar"
+    (refusal_string ~path:"g2-liteq.karda" g2_liteq_src)
+
+let test_g2_syntax_error_names_file _ =
+  let message = refusal_string ~path:"g2-syntax.karda" g2_syntax_src in
+  assert_bool
+    ("syntax error names the file, got: " ^ message)
+    (String.length message >= String.length "g2-syntax.karda:karda syntax "
+    && String.sub message 0 (String.length "g2-syntax.karda:karda syntax ")
+       = "g2-syntax.karda:karda syntax ")
+
+let test_probe_only_specialization_predicates _ =
+  assert_bool "live FC01 consumes fc01 specialization"
+    (Karda_cli_honesty.consumes_fc01_specialization fc01_source);
+  assert_bool "live FC01 does not consume fc05 specialization"
+    (not (Karda_cli_honesty.consumes_fc05_specialization fc01_source));
+  assert_bool "live FC05 consumes fc05 specialization"
+    (Karda_cli_honesty.consumes_fc05_specialization fc05_source);
+  assert_bool "live FC05 does not consume fc01 specialization"
+    (not (Karda_cli_honesty.consumes_fc01_specialization fc05_source));
+  assert_bool "FC01 port ignores fc01 specialization"
+    (not (Karda_cli_honesty.consumes_fc01_specialization fc01_port_source));
+  assert_bool "general source ignores fc01 specialization"
+    (not (Karda_cli_honesty.consumes_fc01_specialization general_source));
+  assert_bool "general source ignores fc05 specialization"
+    (not (Karda_cli_honesty.consumes_fc05_specialization general_source))
+
 let datum_fields = function
   | U.Constr (tag, fields) when Z.equal tag Z.zero -> fields
   | _ -> assert_failure "expected Constr 0 datum"
@@ -287,6 +387,17 @@ let suite =
          "huge-Z fixtures retain Z without host int truncation"
          >:: test_cli_honesty_huge_z_fixture_no_to_int;
          "fitted retained-artifact evaluation"
-         >:: test_cli_honesty_fitted_evaluation ]
+         >:: test_cli_honesty_fitted_evaluation;
+         "probe-only specialization predicates"
+         >:: test_probe_only_specialization_predicates;
+         "G2 disjunction names combination"
+         >:: test_g2_disjunction_names_combination;
+         "G2 count disjunction names combination"
+         >:: test_g2_count_disjunction_names_combination;
+         "G2 missing require is actionable"
+         >:: test_g2_missing_require_is_actionable;
+         "G2 scalar equality names route law"
+         >:: test_g2_scalar_equality_names_route_law;
+         "G2 syntax error names file" >:: test_g2_syntax_error_names_file ]
 
 let () = run_test_tt_main suite

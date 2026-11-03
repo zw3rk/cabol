@@ -326,4 +326,4 @@ val validate_checked_plan : checked_program -> (unit, error) result
 val validate_checked_program_layout : checked_program -> (unit, error) result
 
 val string_of_schema_error : schema_error -> string
-val string_of_error : error -> string
+val string_of_error : ?path:string -> error -> string

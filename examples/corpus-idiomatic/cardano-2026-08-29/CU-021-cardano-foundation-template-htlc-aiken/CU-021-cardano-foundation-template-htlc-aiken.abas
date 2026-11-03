@@ -43,6 +43,12 @@ CONTRACT FamilyHtlc
 TARGET PlutusV3
 USES HtlcDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU (Constr 0
+' GUESS, Constr 1 WITHDRAW); the GUESS answer field stays unread — see
+' the arm note. Arm bodies unchanged.
+TYPE Guess AS CONSTR 0 ()
+TYPE Withdraw AS CONSTR 1 ()
+
 VALIDATOR Htlc
     SPENDING CONTEXT Ctx
     DIM HtlcTerms AS HtlcDatum = Ctx.Datum

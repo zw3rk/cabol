@@ -30,6 +30,11 @@
 ' nets. Accepting without them would authorize arbitrary dispersal
 ' of the locked funds, so the validator fails closed; the policy
 ' each spend owes is stated above and in the lane limitations.
+'
+' Net acceptance relation: strictly stronger than the source --
+' reject-only (r4 A1 label). The artifact accepts nothing the
+' source accepts; this unit has rejection coverage only (no
+' accept-leg evidence).
 ' The source takes its datum as an Option and ignores it, and
 ' ignores its redeemer. The typed decode below is the recorded home
 ' of the relocated payees parameter (no validator-parameter

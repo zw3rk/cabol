@@ -68,6 +68,13 @@ type evaluation = Cabol_backend.Eval_reference.t
 val parameter_error : string
 val malformed_core : string
 val canonical_envelope : string
+
+(** Lane 50 (r2 R2): the FC01 vesting envelope predicate, reused by the
+    plain-[compile] contract-route hint gate so the hint only names a
+    [--validator Vesting] command the vesting envelope would admit (a lone
+    validator that is not exactly Claim never admits it). *)
+val exact_envelope :
+  Basic_core.contract -> (string * int * Basic_core.validator, error) result
 val unsupported_validator : string
 val bound_error : string
 val backend_failure : string

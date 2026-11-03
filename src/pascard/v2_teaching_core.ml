@@ -782,9 +782,12 @@ let check_fixed_signers_deadline_datum ?bounds ~filename ~output_file
   | Ok fragment ->
       admit_teaching_locs ~filename ~output_file ~program_span fragment
 
-(** [MintsExactlyOne] is enrolled on Minting purpose only. A default
-    Spending program that names the mint primitive fail-closes (PASC-P5-E022)
-    rather than emitting a spending residual. *)
+(** [MintsExactlyOne] is enrolled on Minting purpose only. A program under
+    any other purpose that names the mint primitive fail-closes with the
+    located purpose refusal [PASC-E2330] — the same code the R3 era-clause
+    route reports for a mint leg under a foreign purpose (parser.mly's mint
+    gate) — instead of the generic [PASC-P5-E022]. The refusal names the
+    actual purpose (P2 diagnostics lane, 2026-11-03). *)
 let mint_one_purpose_mismatch ~purpose (legs : located_leg list) =
   match purpose with
   | Cabol_kernel.Script_context.Minting -> None
@@ -794,13 +797,24 @@ let mint_one_purpose_mismatch ~purpose (legs : located_leg list) =
           match item.leg with Mint_one -> Some item.span | _ -> None)
         legs
 
+let mint_purpose_refusal ~purpose span : Diag.t =
+  Diag.error ~code:"PASC-E2330"
+    ~message:
+      (Printf.sprintf
+         "MintsExactlyOne() states a minting policy leg, but the declared \
+          purpose is %s; minting legs are minting-only (declare 'purpose \
+          minting')"
+         (Cabol_kernel.Script_context.purpose_to_string purpose))
+    ~primary:(diag_loc_of_span span) ~origin:Diag.Lowering ~language_id ()
+
 let compile_legs ?bounds ?requested_optimization ?config ?(records : P.v2_record list option = None)
     ~filename ~output_file ~source
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Compile.compile_outcome =
   match mint_one_purpose_mismatch ~purpose legs with
-  | Some span -> unsupported_at span
+  | Some span ->
+      { artifacts = None; diagnostics = [ mint_purpose_refusal ~purpose span ] }
   | None ->
       let has_datum = List.exists (fun i -> is_datum_leg i.leg) legs in
       if has_datum then
@@ -849,7 +863,7 @@ let check_legs ?bounds ?(records : P.v2_record list option = None)
     ~(purpose_span : S.span) ~(program_span : S.span) (legs : located_leg list) :
     Diag.t list =
   match mint_one_purpose_mismatch ~purpose legs with
-  | Some span -> (unsupported_at span).diagnostics
+  | Some span -> [ mint_purpose_refusal ~purpose span ]
   | None ->
       let has_datum = List.exists (fun i -> is_datum_leg i.leg) legs in
       if has_datum then

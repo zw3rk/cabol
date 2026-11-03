@@ -581,6 +581,23 @@ type stop =
 let unexpected_structural (token : Syntax.token) =
   { code = malformed; message = "unexpected block terminator"; span = token.span }
 
+(** Lane 50 (A2, W1): an unreachable statement inside an IF/ELSE arm usually
+    means the arm was never closed — the missing END IF (and the mandatory
+    ELSE on this route) reads as dead code after the arm's terminal. The
+    generic message names the symptom; in an IF arm it must name the likely
+    missing terminator too. All other stops keep the generic message. *)
+let unreachable_after_terminal stop span =
+  match stop with
+  | Stop_else ->
+      error_at span unreachable_statement
+        "unreachable statement after terminal in IF arm; the IF block may be \
+         missing ELSE ... END IF before this statement"
+  | Stop_if_or_else ->
+      error_at span unreachable_statement
+        "unreachable statement after terminal in ELSE arm; the block may be \
+         missing END IF before this statement"
+  | _ -> error_at span unreachable_statement "unreachable statement after terminal"
+
 let rec parse_block lines index stop =
   let rec collect acc index =
     if index >= Array.length lines then Ok (List.rev acc, index)
@@ -607,40 +624,35 @@ let rec parse_block lines index stop =
                   | Error error -> Error error
                   | Ok (statement, next) ->
                       if List.exists item_terminal acc then
-                        error_at statement.span unreachable_statement
-                          "unreachable statement after terminal"
+                        unreachable_after_terminal stop statement.span
                       else collect (Statement statement :: acc) next)
              | Some { kind = Keyword Syntax.Select; _ } ->
                  (match parse_select lines index with
                   | Error error -> Error error
                   | Ok (statement, next) ->
                       if List.exists item_terminal acc then
-                        error_at statement.span unreachable_statement
-                          "unreachable statement after terminal"
+                        unreachable_after_terminal stop statement.span
                       else collect (Statement statement :: acc) next)
              | Some { kind = Keyword Syntax.For; _ } ->
                  (match parse_for lines index with
                   | Error error -> Error error
                   | Ok (statement, next) ->
                       if List.exists item_terminal acc then
-                        error_at statement.span unreachable_statement
-                          "unreachable statement after terminal"
+                        unreachable_after_terminal stop statement.span
                       else collect (Statement statement :: acc) next)
              | Some { kind = Keyword Syntax.With; _ } ->
                  (match parse_with lines index with
                   | Error error -> Error error
                   | Ok (statement, next) ->
                       if List.exists item_terminal acc then
-                        error_at statement.span unreachable_statement
-                          "unreachable statement after terminal"
+                        unreachable_after_terminal stop statement.span
                       else collect (Statement statement :: acc) next)
              | Some { kind = Keyword Syntax.Match; _ } ->
                  (match parse_match lines index with
                   | Error error -> Error error
                   | Ok (statement, next) ->
                       if List.exists item_terminal acc then
-                        error_at statement.span unreachable_statement
-                          "unreachable statement after terminal"
+                        unreachable_after_terminal stop statement.span
                       else collect (Statement statement :: acc) next)
              | _ ->
                  (match
@@ -652,8 +664,7 @@ let rec parse_block lines index stop =
                   | Error error -> Error error
                   | Ok item ->
                       if List.exists item_terminal acc then
-                        error_at (span_of_item item) unreachable_statement
-                          "unreachable statement after terminal"
+                        unreachable_after_terminal stop (span_of_item item)
                       else collect (item :: acc) (index + 1)))
   in
   collect [] index
@@ -1364,6 +1375,32 @@ let parse_purpose_context_line (line : Syntax.logical_line) :
             CONTEXT <name>")
   | _ -> None
 
+(** Lane 50 (A2, W3): a purpose-shaped line with an unknown purpose word
+    ([SPENDINGG CONTEXT Ctx]) is not a body statement — it must not reach the
+    assignment parser ("malformed assignment" named the wrong problem). No
+    valid body statement starts with [Identifier] followed by the CONTEXT
+    keyword, so this shape unambiguously names the real problem, located at
+    the purpose word. Every other line keeps the existing path (a
+    purpose-free R1 validator body). *)
+let unknown_purpose_word (line : Syntax.logical_line) : error option =
+  match line_tokens line with
+  | first :: second :: _ when is_keyword Syntax.Context second -> (
+      match first.kind with
+      | Syntax.Identifier spelling when validator_purpose_word first = None ->
+          Some
+            { code = malformed;
+              message =
+                (Printf.sprintf
+                   "unknown purpose %S; the validator purpose line requires \
+                    exactly SPENDING CONTEXT <name>, MINTING CONTEXT <name>, \
+                    CERTIFYING CONTEXT <name>, REWARDING CONTEXT <name>, \
+                    VOTING CONTEXT <name>, PROPOSING CONTEXT <name>, or ANY \
+                    CONTEXT <name>"
+                   spelling);
+              span = first.span }
+      | _ -> None)
+  | _ -> None
+
 (* Shared tail of both validator header forms: find END VALIDATOR, split the
    optional pre-lock CONTEXT prefix from the body, and check the context
    versus parameter laws. [context] is the already-fixed context (the
@@ -1507,11 +1544,14 @@ let parse_canonical_validator lines index =
            let purpose_line = lines.(index + 1) in
            (match parse_purpose_context_line purpose_line with
             | None -> (
-                match parameters (index + 1) [] with
-                | Error error -> Error error
-                | Ok (body_start, parameters) ->
-                    finish_canonical_validator lines validator_token name None
-                      None parameters body_start false)
+                match unknown_purpose_word purpose_line with
+                | Some error -> Error error
+                | None -> (
+                    match parameters (index + 1) [] with
+                    | Error error -> Error error
+                    | Ok (body_start, parameters) ->
+                        finish_canonical_validator lines validator_token name
+                          None None parameters body_start false))
             | Some (Error error) -> Error error
             | Some (Ok (purpose, context_name)) ->
                 (match parameters (index + 2) [] with

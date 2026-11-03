@@ -756,6 +756,28 @@
  (action
   (setenv OUNIT_RUNNER sequential (run %{test}))))
 
+; Lane 49 P1 (2026-11-03): undeclared identifiers are a located diagnostic.
+; Dedicated stanza so the focused executable runs sequentially (host-load
+; law).
+(test
+ (name test_undeclared_ident_atoms)
+ (modules test_undeclared_ident_atoms)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common cabol.uplc ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential (run %{test}))))
+
+; Lane 49 P4/P5 (2026-11-03): CLI presentation cells (STRUCT-W summary /
+; --verbose, check --help) through the built executable.
+(test
+ (name test_cli_diag_summary)
+ (modules test_cli_diag_summary)
+ (libraries cabol.pascard cabol.backend unix ounit2)
+ (deps ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential (run %{test}))))
+
 ; IP lane (gap-closure 2026-10-03): own-script identity + credential
 ; equality tests. Dedicated stanza so the focused executable runs
 ; sequentially (host-load law).

@@ -6,13 +6,13 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- accept arm fails closed: upper-bound, single-input-by-credential, payment>=price, and inline-tag legs unexposed on the locked surface; net relation -- artifact accepts nothing where the source accepts (stronger)
-- full validity interval (upper bound) has no locked spelling (ABA-08/ABA-20): accept's txLatest <= deadline leg is dropped with the arm
-- no transaction input/output inspection, value/lovelace predicates, or output inline-datum decode (ABA-20): accept's payment and tagging legs inexpressible
+- accept arm fails closed: single-input-by-credential census and own-ref inline-tag legs remain unexposed on the locked surface; the upper-bound fence (ABA-46), the seller-payment floor (ABA-25), and continuation output-datum reads (ABA-45) are sanctioned spellings but are not rendered while the arm's remaining legs stay unverifiable; net relation -- artifact accepts nothing where the source accepts (stronger)
+- full validity interval (upper bound) has a sanctioned spelling (ABA-46: REQUIRE Ctx.ValidityEnd <= Deadline); accept's txLatest <= deadline leg is still dropped with the arm because its co-legs (input census, own-ref tagging) stay inexpressible
+- no transaction input/output inspection or census, and no output inline-datum decode beyond the continuation scan (ABA-20 remainder): accept's census and tagging legs inexpressible; typed value predicates (ABA-25) and continuation output-datum reads (ABA-45) are sanctioned but not rendered on this arm
 - buyer/seller/price params relocated into the datum (ABA-24(3) default; no PARAMETER construct, no sanctioned key-hash const spelling per ABA-16/FAM-2): instance/trust-model change -- the script address no longer proves the counterparties
 - relocated datum schema (Buyer/Seller/Price/Deadline) makes the DIM reject the source's own one-field state datums: no arm, recover included, fires on source-shaped deposits
 - Price is decoded but read by no leg (its checking leg is the inexpressible payment output) -- decode-only, disclosed in header
-- refund open-bound deviation: source's Finite destructure rejects an open lower bound (:80); the locked projection maps open t -> t+1 ms (LD-A3), so the artifact can accept open-bound refunds the source rejects (weaker on that class)
+- refund open-bound deviation: source's Finite destructure takes the raw lower-bound point ignoring closure (:80) and the strict > rejects the equality case (:81); the locked projection maps open t -> t+1 ms (LD-A3), so the artifact can accept the open-bound-at-deadline refund the source rejects (weaker on that class). In short: for a finite open lower bound, which the ledger does not produce, this translation reads t+1 per LD-A3 where the source reads t; for every ledger-built (closed) lower bound the fences agree.
 - recover rendered as the source's check-free accept (:95); its stated intent (malformed-datum sweep) is unreachable here because the DIM rejects malformed/missing datums first (artifact stronger on that class)
 - endpoint/field names PascalCased (accept/refund/settle/recover -> AcceptTrade/Refund/Settle/Recover; deadline -> Deadline) per ABA-17 house style; the accept arm label is AcceptTrade because bare `Accept` is the case-insensitive ACCEPT keyword (ABA-18) and cannot head a CASE label — R1 A1 rename, spelling only, no policy change
 - parse route not run (ask forbids parsers/builds): accepted-pending-route, controller verifies per A5/A6

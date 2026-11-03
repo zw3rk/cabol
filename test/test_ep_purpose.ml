@@ -466,6 +466,25 @@ let test_fc01_matches_ref _ =
       String.concat "," (List.map verdict_string verdicts))
     (verdicts ref) (verdicts copy)
 
+(** The FC01 SPEC fence is inclusive: the claim accepts iff the validity
+    lower bound is at least the datum deadline (1000 here). [ref.cabol]
+    must accept exactly at the deadline, not only strictly after it. *)
+let fc01_ctx_at_lower lower =
+  Fx.to_script_context_data ~signatories:[ c01_beneficiary ] ~validity_lower:lower
+    (c01_accept_fixture ())
+
+let fc01_unsigned_ctx_at_lower lower =
+  Fx.to_script_context_data ~signatories:[] ~validity_lower:lower
+    (c01_accept_fixture ())
+
+let test_ref_cabol_deadline_boundary _ =
+  let artifact = compile_cli ~label:"ref" (ref_cabol_src ()) in
+  assert_reject ~label:"ref before deadline" artifact (fc01_ctx_at_lower 999);
+  assert_accept ~label:"ref at deadline" artifact (fc01_ctx_at_lower 1000);
+  assert_accept ~label:"ref after deadline" artifact (fc01_accept_ctx ());
+  assert_reject ~label:"ref unsigned at deadline" artifact
+    (fc01_unsigned_ctx_at_lower 1000)
+
 (* ------------------------------------------------------------------ *)
 (* M1 eval tests: CU-201 mint                                         *)
 (* ------------------------------------------------------------------ *)
@@ -1347,6 +1366,7 @@ let suite =
          "fc01-reject-unsigned-early" >:: test_fc01_reject_unsigned_early;
          "fc01-purpose-matrix" >:: test_fc01_purpose_matrix;
          "fc01-matches-ref" >:: test_fc01_matches_ref;
+         "ref-deadline-boundary" >:: test_ref_cabol_deadline_boundary;
          "cu201-accept-mint" >:: test_cu201_accept_mint;
          "cu201-reject-spending" >:: test_cu201_reject_spending;
          "cu201-reject-wrong-qty" >:: test_cu201_reject_wrong_qty;

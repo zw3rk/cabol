@@ -281,6 +281,62 @@ let test_call_spelling_covers_all_shaped_modules _ =
     m
 
 (* ------------------------------------------------------------------ *)
+(* WP2 (lane 50 r3): the appended AdaBasic DIM constructors. Each new
+   constructor carries the tag-0 record the unit's DIM names, with every
+   field on the four-type decode surface in source order; pre-existing
+   constructors are untouched (their pins above still hold). *)
+
+let test_wp2_authored_constructors _ =
+  let open Family_datums in
+  let check module_name cname ctag names types =
+    let s = must_find module_name in
+    match
+      List.find_opt (fun c -> c.cname = cname) s.constructors
+    with
+    | None -> assert_failure (module_name ^ " records no " ^ cname)
+    | Some c ->
+        assert_equal ~msg:(module_name ^ "." ^ cname ^ " tag") ctag c.ctag;
+        assert_equal ~msg:(module_name ^ "." ^ cname ^ " fields") names
+          (List.map (fun f -> f.fname) c.cfields);
+        assert_equal ~msg:(module_name ^ "." ^ cname ^ " field types") types
+          (List.map (fun f -> type_to_string f.ftype) c.cfields)
+  in
+  check "TwoPartyEscrowDatumV1" "TwoPartyEscrowDatum" 0
+    [ "deadline"; "buyer"; "seller"; "price" ]
+    [ "posix_time"; "pub_key_hash"; "pub_key_hash"; "int" ];
+  check "EscrowDatumV1" "EscrowDatum" 0
+    [ "contributor"; "deadline" ]
+    [ "pub_key_hash"; "posix_time" ];
+  check "HtlcConfigV1" "HtlcConfig" 0
+    [ "committer"; "receiver"; "image"; "timeout" ]
+    [ "pub_key_hash"; "pub_key_hash"; "bytes"; "posix_time" ];
+  check "PartiesDatumV1" "PartiesDatum" 0
+    [ "owner"; "recipient" ]
+    [ "pub_key_hash"; "pub_key_hash" ];
+  check "PaymentSplitterDatumV1" "PaymentSplitterDatum" 0
+    [ "owner" ] [ "pub_key_hash" ];
+  check "VestingParamsV1" "VestingParams" 0
+    [ "source"; "beneficiary"; "fee_address"; "fee"; "deadline"; "limit" ]
+    [ "pub_key_hash"; "pub_key_hash"; "pub_key_hash"; "int"; "posix_time";
+      "int" ];
+  check "IDStateV1" "IDState" 0
+    [ "HolderAddress"; "AuthorityAddress" ]
+    [ "pub_key_hash"; "pub_key_hash" ];
+  check "SignerDatumV1" "SignerDatum" 0
+    [ "RequiredSigner" ] [ "pub_key_hash" ];
+  check "FluidSwapDatumV1" "FluidSwapDatum" 0
+    [ "HashedPassword"; "OwnerAdaPubkeyHash"; "Deadline";
+      "ExternalUserChainPubkey" ]
+    [ "bytes"; "pub_key_hash"; "posix_time"; "bytes" ];
+  (* The previously shapeless modules now resolve a shape; the pinned
+     shape-unrecorded five are untouched (their pin above still holds). *)
+  List.iter
+    (fun n ->
+      assert_bool (n ^ " now records a shape")
+        ((must_find n).constructors <> []))
+    [ "SignerDatumV1"; "FluidSwapDatumV1" ]
+
+(* ------------------------------------------------------------------ *)
 
 let suite =
   "family_datums (lane D-S mined library)"
@@ -302,6 +358,8 @@ let suite =
          "field access helpers" >:: test_field_access_helpers;
          "shape-unrecorded modules stay name-resolvable" >::
          test_shape_unrecorded_modules_stay_name_resolvable;
+         "WP2 appended AdaBasic DIM constructors" >::
+         test_wp2_authored_constructors;
          "every schema carries a citation" >:: test_every_schema_carries_a_citation;
          "cited-alternate counts (report §1/§6 pinned)" >::
          test_alternates_counts;

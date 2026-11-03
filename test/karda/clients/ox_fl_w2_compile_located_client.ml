@@ -208,11 +208,12 @@ let () =
     ~code:"KARD-E2617" ~line:2 ~col_start:3 ~col_end:10
     "plutus: v3\n  purpose: spending\nctx: ScriptContext\n\
      s: Spending $ ctx`script\nrequire[\"x\"] \"ben\" in ctx`tx`signatories\n";
-  (* MODE conflict: native MODE token span; compile_auto keeps historical 1:1. *)
+  (* MODE conflict: native MODE token span; compile_auto keeps historical 1:1.
+     G2 (class 5, DEBT-DEFECTS-4): the bridge legacy string names the file. *)
   let legacy_mode_conflict =
-    "KARD-E2470 line 1, column 1-line 1, column 1: the source declares MODE \
-     residual (line 1) but the caller requested mode fixture-residual; remove \
-     one of them"
+    "mode-conflict.karda:KARD-E2470 line 1, column 1-line 1, column 1: the \
+     source declares MODE residual (line 1) but the caller requested mode \
+     fixture-residual; remove one of them"
   in
   let mode_src = "  MODE RESIDUAL\nASSERT \"ben\" IN SIGNERS\n" in
   (try

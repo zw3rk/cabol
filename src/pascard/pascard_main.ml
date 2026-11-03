@@ -26,6 +26,120 @@ let read_file path = try Ok (In_channel.with_open_text path In_channel.input_all
 let print_diagnostics (diags : Diagnostic.t list) =
   List.iter (fun d -> prerr_endline (Diagnostic.to_string d)) diags
 
+(** Lane 49 P4: fold BE-UPLC-STRUCT-W warnings into one line per kind with
+    a count; the full list prints only under --verbose. Diagnostics of any
+    other code — and every Error, including BE-UPLC-STRUCT errors — always
+    print in full; machine (--family-diagnostic) output is untouched. *)
+let struct_warning_kind (message : string) : (string * string) option =
+  let prefix = "warning: [BE-UPLC-STRUCT-W] " in
+  if
+    String.length message < String.length prefix
+    || not (String.starts_with ~prefix message)
+  then None
+  else
+    let rest =
+      String.sub message (String.length prefix)
+        (String.length message - String.length prefix)
+    in
+    let phase, issue =
+      if String.length rest > 0 && rest.[0] = '[' then
+        match String.index_opt rest ']' with
+        | None -> ("", rest)
+        | Some i when i + 2 <= String.length rest ->
+            ( String.sub rest 1 (i - 1),
+              String.sub rest (i + 2) (String.length rest - i - 2) )
+        | Some _ -> ("", rest)
+      else ("", rest)
+    in
+    let kind =
+      if String.starts_with ~prefix:"Unused binding:" issue then
+        "UnusedBinding"
+      else if String.starts_with ~prefix:"Deep nesting" issue then
+        "DeepNesting"
+      else if String.starts_with ~prefix:"Excessive builtin" issue then
+        "ExcessiveBuiltinApplications"
+      else if String.starts_with ~prefix:"Redundant force-delay" issue then
+        "RedundantForceDelay"
+      else if String.starts_with ~prefix:"Missing error handler" issue then
+        "MissingErrorHandler"
+      else if String.starts_with ~prefix:"Large constant" issue then
+        "LargeConstant"
+      else if String.starts_with ~prefix:"Missing delay in recursion" issue then
+        "MissingDelayInRecursion"
+      else if String.starts_with ~prefix:"Unreachable code" issue then
+        "UnreachableCode"
+      else if String.starts_with ~prefix:"Free variable" issue then
+        "FreeVariable"
+      else if String.starts_with ~prefix:"Binder unique" issue then
+        "DuplicateBinderUnique"
+      else "other"
+    in
+    Some (phase, kind)
+
+let print_compile_diagnostics ~verbose (diags : Diagnostic.t list) =
+  if verbose then print_diagnostics diags
+  else
+    let is_struct_w (d : Diagnostic.t) =
+      String.equal d.Diagnostic.code "BE-UPLC-STRUCT-W"
+      && d.Diagnostic.severity = Diagnostic.Warning
+    in
+    let struct_ws, rest = List.partition is_struct_w diags in
+    print_diagnostics rest;
+    let counts =
+      List.fold_left
+        (fun acc d ->
+          let rendered = Diagnostic.to_string d in
+          match struct_warning_kind rendered with
+          | None -> acc
+          | Some (phase, kind) ->
+              let total, phases =
+                match List.assoc_opt kind acc with
+                | None -> (0, [])
+                | Some v -> v
+              in
+              let phase_count =
+                match List.assoc_opt phase phases with
+                | None -> 0
+                | Some n -> n
+              in
+              let phases =
+                (phase, phase_count + 1)
+                :: List.filter (fun (p, _) -> not (String.equal p phase)) phases
+              in
+              (kind, (total + 1, phases))
+              :: List.filter (fun (k, _) -> not (String.equal k kind)) acc)
+        [] struct_ws
+    in
+    (* Unparseable renderings still count: they are warnings the summary
+       must not hide. *)
+    let unparsed =
+      List.length struct_ws
+      - List.fold_left (fun acc (_, (n, _)) -> acc + n) 0 counts
+    in
+    let counts =
+      if unparsed = 0 then counts
+      else ("other", (unparsed, [ ("", unparsed) ])) :: counts
+    in
+    List.iter
+      (fun (kind, (total, phases)) ->
+        let phase_text =
+          phases
+          |> List.filter (fun (p, _) -> not (String.equal p ""))
+          |> List.sort (fun (a, _) (b, _) -> String.compare a b)
+          |> List.map (fun (p, n) -> Printf.sprintf "%s x%d" p n)
+          |> String.concat ", "
+        in
+        let detail =
+          if String.equal phase_text "" then ""
+          else Printf.sprintf " (%s)" phase_text
+        in
+        prerr_endline
+          (Printf.sprintf
+             "warning: [BE-UPLC-STRUCT-W] summary: %s x%d%s; rerun with \
+              --verbose for the full list"
+             kind total detail))
+      (List.sort (fun (a, _) (b, _) -> String.compare a b) counts)
+
 let emit_machine_diagnostic diags =
   if Family_diagnostic_emit.emit_failure ~empty_stdout:true diags then ()
   else print_diagnostics diags
@@ -39,7 +153,7 @@ let usage () =
     "Usage:\n\
     \  pascard compile FILE.pascard [-o OUT.uplc] [--params SIDECAR.json] \
      [--source-map] \
-     [--cost-report] [--blueprint] [-O LEVEL | --no-optimize]\n\
+     [--cost-report] [--blueprint] [--verbose] [-O LEVEL | --no-optimize]\n\
     \  pascard compile --family-diagnostic --source FILE.pascard \
      --out PRETTY --compact-out COMPACT --map MAP \
      --fingerprint FINGERPRINT --blueprint BLUEPRINT [-O LEVEL]\n\
@@ -50,6 +164,8 @@ let usage () =
     \  pascard version\n\
     \  pascard help\n\
     \  -O LEVEL is 0, 1, 2 or 3 (default 3). --no-optimize is -O0.\n\
+    \  --verbose prints every warning (by default BE-UPLC-STRUCT-W warnings\n\
+    \   fold into one summary line per kind with a count).\n\
     \  --unchecked=CLASS[,CLASS...] and --checked=CLASS|all select run-time\n\
     \  check classes (ledger-context, fault-guards, purpose); --checked wins"
 
@@ -184,7 +300,7 @@ let cmd_parse path =
     usage error (exit 2) before the source is read. *)
 let cmd_compile ?requested_optimization
     ?(check_cli = Cabol_common.Check_policy.empty_cli) path out_opt ~source_map
-    ~cost_report ~blueprint ~family_diagnostic ~params_sidecar =
+    ~cost_report ~blueprint ~family_diagnostic ~params_sidecar ~verbose =
   let fail_check_diag diag =
     if family_diagnostic then (
       emit_machine_diagnostic [ diag ];
@@ -266,7 +382,7 @@ let cmd_compile ?requested_optimization
       emit_machine_diagnostic out.diagnostics;
       1)
     else (
-      print_diagnostics out.diagnostics;
+      print_compile_diagnostics ~verbose out.diagnostics;
       1))
   else
     match out.artifacts with
@@ -274,7 +390,7 @@ let cmd_compile ?requested_optimization
         prerr_endline
           "pascard: compile produced no artifacts without Error \
            diagnostics (internal)";
-        print_diagnostics out.diagnostics;
+        print_compile_diagnostics ~verbose out.diagnostics;
         1
     | Some arts ->
         Backend_config.warn_if_not_applied ~tool:"pascard compile"
@@ -321,7 +437,7 @@ let cmd_compile ?requested_optimization
                   (Cabol_backend.Backend_artifacts.cli_stamp_of_option
                      arts.residual_mode);
                 emit_stubs ();
-                print_diagnostics out.diagnostics;
+                print_compile_diagnostics ~verbose out.diagnostics;
                 0)
         | Ok (Some (uplc, map_json)) -> (
             match
@@ -336,7 +452,7 @@ let cmd_compile ?requested_optimization
                   (Cabol_backend.Backend_artifacts.cli_stamp_of_option
                      arts.residual_mode);
                 emit_stubs ();
-                print_diagnostics out.diagnostics;
+                print_compile_diagnostics ~verbose out.diagnostics;
                 0))
 
 type public_compile_profile = {
@@ -603,7 +719,20 @@ let cmd_compile_public_profile ?requested_optimization
                   prerr_endline message;
                   2)))
 
-(** Parse + type-check only (no backend compile / no UPLC emit). *)
+(** Parse + type-check only (no backend compile / no UPLC emit).
+
+    R2 lane (review N1, 2026-11-03): the old text advertised
+    [--unchecked]/[--checked], which [pascard check] does not parse
+    (only [pascard compile] consumes run-time check classes) — the text
+    is now true. *)
+let check_usage () =
+  prerr_endline
+    "Usage:\n\
+    \  pascard check FILE.pascard\n\
+    \  parses and type-checks FILE.pascard without emitting UPLC;\n\
+    \  exit 0 prints `ok: FILE`, a refusal prints `fail: FILE` plus the\n\
+    \  located diagnostics."
+
 let cmd_check path ~family_diagnostic =
   let diags = Pascard.check_file path in
   if Diagnostic.has_error diags then (
@@ -673,11 +802,11 @@ let occurs_at_flag_position (flag : string) (args : string list) =
 (** Parse [compile FILE [-o OUT] [--params SIDECAR.json] [--source-map]
     [--cost-report] [--blueprint]]. *)
 let parse_compile_args (args : string list) :
-    (string * string option * string option * bool * bool * bool * bool,
+    (string * string option * string option * bool * bool * bool * bool * bool,
       string)
     result =
   let rec loop path out params source_map cost_report blueprint
-      family_diagnostic = function
+      family_diagnostic verbose = function
     | [] -> (
         match path with
         | None -> Error "pascard compile: missing FILE.pascard"
@@ -689,33 +818,42 @@ let parse_compile_args (args : string list) :
                 source_map,
                 cost_report,
                 blueprint,
-                family_diagnostic ))
+                family_diagnostic,
+                verbose ))
     | "-o" :: out_path :: rest ->
         if out <> None then Error "pascard compile: duplicate -o"
         else loop path (Some out_path) params source_map cost_report blueprint
-          family_diagnostic rest
+          family_diagnostic verbose rest
     | "-o" :: [] -> Error "pascard compile: -o requires an argument"
     | "--params" :: sidecar :: rest ->
         if params <> None then Error "pascard compile: duplicate --params"
         else
           loop path out (Some sidecar) source_map cost_report blueprint
-            family_diagnostic rest
+            family_diagnostic verbose rest
     | "--params" :: [] ->
         Error "pascard compile: --params requires an argument"
     | "--source-map" :: rest ->
         if source_map then Error "pascard compile: duplicate --source-map"
-        else loop path out params true cost_report blueprint family_diagnostic rest
+        else loop path out params true cost_report blueprint family_diagnostic
+            verbose rest
     | "--cost-report" :: rest ->
         if cost_report then Error "pascard compile: duplicate --cost-report"
-        else loop path out params source_map true blueprint family_diagnostic rest
+        else loop path out params source_map true blueprint family_diagnostic
+            verbose rest
     | "--blueprint" :: rest ->
         if blueprint then Error "pascard compile: duplicate --blueprint"
-        else loop path out params source_map cost_report true family_diagnostic rest
+        else loop path out params source_map cost_report true family_diagnostic
+            verbose rest
     | "--family-diagnostic" :: rest ->
         if family_diagnostic then
           Error "pascard compile: duplicate --family-diagnostic"
         else
-          loop path out params source_map cost_report blueprint true rest
+          loop path out params source_map cost_report blueprint true verbose rest
+    | "--verbose" :: rest ->
+        if verbose then Error "pascard compile: duplicate --verbose"
+        else
+          loop path out params source_map cost_report blueprint
+            family_diagnostic true rest
     | "--language-version" :: _ ->
         Error
           "pascard compile: --language-version is retired; v2 Pascal is the \
@@ -727,9 +865,9 @@ let parse_compile_args (args : string list) :
           Error "pascard compile: unexpected extra argument"
         else
           loop (Some file) out params source_map cost_report blueprint
-            family_diagnostic rest
+            family_diagnostic verbose rest
   in
-  loop None None None false false false false args
+  loop None None None false false false false false args
 
 let parse_public_compile_args (args : string list) :
     (public_compile_profile, string) result =
@@ -826,6 +964,9 @@ let main () =
       1
   | _ :: "check" :: "--family-diagnostic" :: path :: [] ->
       cmd_check path ~family_diagnostic:true
+  | _ :: "check" :: ("--help" | "-h" | "help") :: _ ->
+      check_usage ();
+      0
   | _ :: "check" :: path :: [] -> cmd_check path ~family_diagnostic:false
   | _ :: "check" :: _ ->
       prerr_endline "Usage: pascard check FILE.pascard";
@@ -870,10 +1011,11 @@ let main () =
               source_map,
               cost_report,
               blueprint,
-              family_diagnostic ) ->
+              family_diagnostic,
+              verbose ) ->
             cmd_compile ?requested_optimization ~check_cli path out_opt
               ~source_map ~cost_report ~blueprint ~family_diagnostic
-              ~params_sidecar))
+              ~params_sidecar ~verbose))
   | _ :: other :: _ ->
       prerr_endline
         (Printf.sprintf "pascard: unknown command %S" other);

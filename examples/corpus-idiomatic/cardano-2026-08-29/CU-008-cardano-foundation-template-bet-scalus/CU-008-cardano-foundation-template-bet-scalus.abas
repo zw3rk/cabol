@@ -42,9 +42,17 @@
 ' re-exported to v3 TxInfo by the v1 wildcard import at v3
 ' Contexts.scala:15) — so under the surface's Ctx.ValidityStart
 ' (closed t' -> t', open t' -> t' + 1 ms, LD-A3) every finite
-' arm reduces to Ctx.ValidityStart > t, hence > and not >=.
+' arm reduces to Ctx.ValidityStart > t, hence > and not >=. On
+' the accepting arms (AnnounceWinner, Timeout) this matches the
+' source on every closed lower bound; on a finite open bound the
+' effective view accepts the single extra tick the source's raw
+' comparison rejects. In short: for a finite open lower bound,
+' which the ledger does not produce, this translation reads t+1
+' per LD-A3 where the source reads t; for every ledger-built
+' (closed) lower bound the fences agree.
 ' isEntirelyBefore (:264-270) constrains the validity upper
-' bound, which has no spelling on this surface.
+' bound; its fence has a sanctioned spelling now (ABA-46) but is
+' dropped only from legs already unverifiable (Join, mint).
 '
 ' Schema note: USES ConfigV1 is a campaign datum-module stand-in
 ' (fixture VestingDatumV1 pattern; no schema products resolve at
@@ -92,7 +100,9 @@ VALIDATOR Bet
             REQUIRE BetConfig.Oracle IN Ctx.Signers
             REQUIRE Ctx.ValidityStart > BetConfig.Expiration
             ' Not enforceable here: the redeemer's winner field
-            ' (no payload access beyond bare SELECT CASE), so the
+            ' (payload binds are sanctioned since, ABA-12
+            ' amendment, but the check is not rendered while the
+            ' arm's payout/burn co-legs stay unverifiable), so the
             ' winner-must-be-a-player disjunction (:168-171) is
             ' dropped, the joined-bet precondition (:172-175,
             ' empty-bytes sentinel), the indexed payout output —
