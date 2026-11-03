@@ -1394,9 +1394,12 @@ let test_teaching_source_map_filename_and_uplc _ =
                       lvl_decoded.Smr.named_mappings
                   in
                   (* Lane 48r2 (null-proven tag gate + S3 canonical
-                     payload gate): purpose-site mappings 23 -> 27. *)
+                     payload gate): purpose-site mappings 23 -> 27.
+                     Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3
+                     always-payload on the teaching route): purpose-site
+                     mappings 27 -> 43. *)
                   assert_equal ~msg:"purpose site still maps at O3"
-                    ~printer:string_of_int 27
+                    ~printer:string_of_int 43
                     (List.length at_purpose))
             [ OL.O0; OL.O1; OL.O2; OL.O3 ])
 
