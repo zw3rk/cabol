@@ -318,6 +318,81 @@ let test_cu146_with_module _ =
     (with_redeemer (constr 9) ctx)
 
 (* ------------------------------------------------------------------ *)
+(* CU-136 Collect restoration (lane 50 r5 N1)                           *)
+
+let cu136_path =
+  Filename.concat project_root
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.abas"
+
+let campaign_datum ~contributor ~deadline ~collection_deadline ~owner =
+  U.Constr
+    ( Z.zero,
+      [
+        U.B (Bytes.of_string contributor);
+        U.I (Z.of_int deadline);
+        U.I (Z.of_int collection_deadline);
+        U.B (Bytes.of_string owner);
+      ] )
+
+let test_cu136_collect_restored _ =
+  let source = read_file cu136_path in
+  let arts = Ctx.compile_ok "CU-136 restored" ~filename:cu136_path source in
+  let _, _, ctx, with_signatories, with_valid_range, with_maybe_datum,
+      interval, bound, finite, huge =
+    base_ctx ()
+  in
+  let contributor = String.make 28 'c' in
+  let owner = String.make 28 'o' in
+  let datum =
+    just
+      (campaign_datum ~contributor ~deadline:500 ~collection_deadline:1000
+         ~owner)
+  in
+  let with_redeemer redeemer = function
+    | U.Constr (tag, [ txinfo; _; script_info ]) ->
+        U.Constr (tag, [ txinfo; redeemer; script_info ])
+    | _ -> assert_failure "expected ScriptContext Constr"
+  in
+  let constr tag = U.Constr (Z.of_int tag, []) in
+  let collect range signers =
+    ctx
+    |> with_signatories signers |> with_valid_range range
+    |> with_maybe_datum datum
+    |> with_redeemer (constr 0)
+  in
+  (* Lane 50 (r5 N1) vectors: the restored Collect arm accepts the
+     closed [500,999] and half-open [500,1000) windows under the
+     owner signature and rejects the early lower bound, the closed
+     upper bound at the collection deadline, and the missing
+     signature. *)
+  Ctx.accept arts "CU-136 Collect accepts closed [500,999]"
+    (collect
+       (interval (bound (finite 500) true) (bound (finite 999) true))
+       [ owner ]);
+  Ctx.accept arts "CU-136 Collect accepts half-open [500,1000)"
+    (collect
+       (interval (bound (finite 500) true) (bound (finite 1000) false))
+       [ owner ]);
+  Ctx.reject arts "CU-136 Collect rejects early lower 499"
+    (collect
+       (interval (bound (finite 499) true) (bound (finite 999) true))
+       [ owner ]);
+  Ctx.reject arts "CU-136 Collect rejects closed upper 1000"
+    (collect
+       (interval (bound (finite 500) true) (bound (finite 1000) true))
+       [ owner ]);
+  Ctx.reject arts "CU-136 Collect rejects missing signature"
+    (collect
+       (interval (bound (finite 500) true) (bound (finite 999) true))
+       []);
+  (* Control: the Refund arm keeps its established behavior. *)
+  Ctx.accept arts "CU-136 Refund still accepts contributor past deadline"
+    (ctx
+    |> with_signatories [ contributor ]
+    |> with_valid_range (interval (bound (finite 1000) true) huge)
+    |> with_maybe_datum datum |> with_redeemer (constr 1))
+
+(* ------------------------------------------------------------------ *)
 (* Resolution order and located errors                                  *)
 
 let shadow_vesting =
@@ -408,6 +483,7 @@ let suite =
          "vesting field types" >:: test_vesting_field_types;
          "tempdir datum module" >:: test_tempdir_datum_module;
          "CU-146 with module" >:: test_cu146_with_module;
+         "CU-136 Collect restored" >:: test_cu136_collect_restored;
          "sibling beats embedded" >:: test_sibling_beats_embedded;
          "USES nowhere is located" >:: test_uses_nowhere_located;
          "MODULE rejects VALIDATOR" >:: test_module_rejects_validator;
