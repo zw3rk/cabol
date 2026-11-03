@@ -190,14 +190,14 @@
                                                                     (con integer 3)
                                                                     I_v_7760]
                                                                     [Z_7794
-                                                                    (lam self_23_7762
+                                                                    (lam self_21_7762
                                                                     (lam J_7763
                                                                     (lam WS_TOTAL_7764
                                                                     (case
                                                                     [(builtin lessThanInteger)
                                                                     (con integer 3)
                                                                     J_7763]
-                                                                    [self_23_7762
+                                                                    [self_21_7762
                                                                     [(builtin addInteger)
                                                                     J_7763
                                                                     (con integer 1)]
