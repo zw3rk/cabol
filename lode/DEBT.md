@@ -1001,6 +1001,22 @@ usage (re-homing the boolean/membership lowering coverage onto a live
 route), or keep them as a documented teaching library. Until then they
 are fenced here: product-dead, test-kept, public-API-exported.
 
+**CLOSED 2026-11-03 (lane 50 round 2, R4).** The user decision the entry
+waited for is spent: `330d13639f` ("refactor(adabasic): retire dead
+teaching wedges", 2026-08-31) deleted `basic_signer_residual.ml/.mli`,
+`basic_vesting_residual.ml/.mli`, `basic_signer_envelope.ml/.mli`
+(~2,080 lines) plus the dedicated `test_a4c/a4d/a4e/a4f` suites
+(21 files, +167/−4254), re-homed the boolean/membership lowering
+coverage onto live routes, and dropped the public re-exports; independent
+review `ADABASIC-DEAD-WEDGES-CLEARED-REVIEW-2026-08-31`
+(`lode/critical-review/four-language-post-l4-audit-2026-08-28/`,
+APPROVE, no findings) traced every removed suite to live replacement
+coverage. The modules this entry fences no longer exist, so there is
+nothing left to delete or keep. Remaining references are intentional
+history: the negative importability pins in
+`test_adabasic_installed_api.ml` (the boundary that proves they stay
+gone) and historical review docs. No code change.
+
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 
 Surfaced by the R9 twin convergence work (`fb1c010dd`); controller decisions
