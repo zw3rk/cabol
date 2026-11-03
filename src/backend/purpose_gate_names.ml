@@ -37,7 +37,9 @@ let fresh_names ?(prefix = "z") taken count =
   in
   pick 0 [] count
 
-(** Tag-gate binder pool: [gate_term] consumes exactly 32 names (14
-    fixed binders, 16 null-proven step binders, and the shared final
-    emptiness pair). *)
-let for_body ~body = fresh_names (term_names body) 32
+(** Tag-gate binder pool: [gate_term] consumes exactly 38 names (14
+    fixed binders, 16 null-proven step binders, the shared final
+    emptiness pair, and 6 lane-48r3 kind/head guards: the context kind
+    test, the null-proven ScriptInfo head, and the ScriptInfo kind
+    test). *)
+let for_body ~body = fresh_names (term_names body) 38

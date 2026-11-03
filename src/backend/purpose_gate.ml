@@ -57,7 +57,7 @@ let gate_term ~sp ~context_var ~reject ~purpose ~(body : C.term) =
       si_k; si; si_uc_k; si_pair; si_tag_k; si_tag; tag_eq_k; tag_eq;
       si_snd_k; si_fields;
       si_n1_k; si_n1; si_t1_k; si_t1; si_n2_k; si_n2; si_t2_k; si_t2;
-      two_k; two ] ->
+      two_k; two; c_kind_k; c_kind; si_hn_k; si_hn; si_kind_k; si_kind ] ->
       let expected_tag, expected_fields = guard_shape purpose in
       (* Null-proven step: [current] must be non-empty, else the error
          term (a short list errors here instead of faulting the tail
@@ -105,27 +105,65 @@ let gate_term ~sp ~context_var ~reject ~purpose ~(body : C.term) =
         Cps_builder.letcont sp si_tag_k [ si_tag ] tag_check
           (Cps_builder.prim sp C.PFstPair [ v sp si_pair ] si_tag_k)
       in
-      let si_uncons =
+      (* Lane 48r3 N1: the ScriptInfo head is null-proven and kind-tested
+         before [unConstrData] runs, so [ScriptInfo = I 0] (or a short
+         context) ends in the error term instead of faulting a builtin. *)
+      let si_uncons_body =
         Cps_builder.letcont sp si_uc_k [ si_pair ] si_tag_body
           (Cps_builder.prim sp C.PUnConstrData [ v sp si ] si_uc_k)
       in
+      let si_kind_check =
+        Cps_builder.letcont sp si_kind_k [ si_kind ]
+          (Cps_builder.if_ sp (v sp si_kind) si_uncons_body reject_term)
+          (Cps_builder.prim sp C.PChooseData
+             [ v sp si;
+               Cps_builder.bool sp true;
+               Cps_builder.bool sp false;
+               Cps_builder.bool sp false;
+               Cps_builder.bool sp false;
+               Cps_builder.bool sp false;
+               Cps_builder.bool sp false ]
+             si_kind_k)
+      in
       let si_head =
-        Cps_builder.letcont sp si_k [ si ] si_uncons
+        Cps_builder.letcont sp si_k [ si ] si_kind_check
           (Cps_builder.prim sp C.PHeadList [ v sp c_t2 ] si_k)
       in
+      let si_head_null =
+        Cps_builder.letcont sp si_hn_k [ si_hn ]
+          (Cps_builder.if_ sp (v sp si_hn) reject_term si_head)
+          (Cps_builder.prim sp C.PNullList [ v sp c_t2 ] si_hn_k)
+      in
       (* The context walk takes two tails and heads the rest (extra
-         context fields stay ignored, as before); only the steps are
-         null-proven, so a short context errors instead of faulting. *)
+         context fields stay ignored, as before); the steps and the
+         ScriptInfo head are null-proven, so a short context errors
+         instead of faulting. *)
       let c_tails =
         step c_n1_k c_n1 c_t1_k c_t1 c_fields
-          (step c_n2_k c_n2 c_t2_k c_t2 c_t1 si_head)
+          (step c_n2_k c_n2 c_t2_k c_t2 c_t1 si_head_null)
       in
       let c_snd =
         Cps_builder.letcont sp c_snd_k [ c_fields ] c_tails
           (Cps_builder.prim sp C.PSndPair [ v sp c_pair ] c_snd_k)
       in
-      Cps_builder.letcont sp c_uc_k [ c_pair ] c_snd
-        (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] c_uc_k)
+      let c_uncons =
+        Cps_builder.letcont sp c_uc_k [ c_pair ] c_snd
+          (Cps_builder.prim sp C.PUnConstrData [ v sp context_var ] c_uc_k)
+      in
+      (* Lane 48r3 N1: the context must be Constr data before
+         [unConstrData] runs; anything else is the error term, never a
+         builtin fault. *)
+      Cps_builder.letcont sp c_kind_k [ c_kind ]
+        (Cps_builder.if_ sp (v sp c_kind) c_uncons reject_term)
+        (Cps_builder.prim sp C.PChooseData
+           [ v sp context_var;
+             Cps_builder.bool sp true;
+             Cps_builder.bool sp false;
+             Cps_builder.bool sp false;
+             Cps_builder.bool sp false;
+             Cps_builder.bool sp false;
+             Cps_builder.bool sp false ]
+           c_kind_k)
   (* Unreachable in practice — gate_names returns exactly [count] fresh
      names — but the fallback must fail closed, not run the body ungated:
      an internal bookkeeping bug must not turn into a purpose bypass. *)
@@ -144,9 +182,11 @@ module PP = Cabol_common.Purpose_payload
 (** Binder pool for the payload gate below: a distinct [pz] prefix keeps
     payload binders clear of both the body and the tag gate's [z]-names,
     so the two wrappers compose without collision. Defined here (rather
-    than in the injected names module) because only this file uses it. *)
+    than in the injected names module) because only this file uses it.
+    Lane 48r3 B2: the TxInfo envelope walk costs one binder sextet per
+    field plus the entry guards, so the pool grows 128 -> 256. *)
 let for_payload_body ~body =
-  Purpose_gate_names.(fresh_names ~prefix:"pz" (term_names body) 128)
+  Purpose_gate_names.(fresh_names ~prefix:"pz" (term_names body) 256)
 
 (** Lane 48r2 S3: the ScriptInfo payload gate for teaching routes.
 
@@ -379,43 +419,79 @@ let gate_payload_term ~sp ~context_var ~reject ~purpose ~(body : C.term) =
         | Some nested -> check_nested nested cell (fun () -> next ()))
   in
   let table = PP.spec (pp_purpose purpose) in
+  (* Lane 48r3 B2: the TxInfo envelope (tag 0, exactly 16 Conway fields,
+     as CardaLog checks) is validated here; TxInfo field contents stay
+     readers' business, as in the CardaLog gate. *)
+  let check_tx_info tx_info next =
+    expect_kind tx_info 0 (fun () ->
+        with_pair tx_info (fun tx_pair ->
+            let tag_k = fresh () and tagv = fresh () in
+            let fields_k = fresh () and fields = fresh () in
+            Cps_builder.letcont sp tag_k [ tagv ]
+              (Cps_builder.letcont sp fields_k [ fields ]
+                 (expect_tag_on tagv PP.txinfo_tag
+                    (take_fields fields PP.txinfo_arity (fun _ -> next ())))
+                 (Cps_builder.prim sp C.PSndPair [ v tx_pair ] fields_k))
+              (Cps_builder.prim sp C.PFstPair [ v tx_pair ] tag_k)))
+  in
   (* ScriptContext field 2 is the ScriptInfo; the envelope (tag 0, three
-     fields) is re-proven here so the wrapper is self-contained. *)
-  with_pair context_var (fun ctx_pair ->
-      let ctx_tag_k = fresh () and ctx_tag = fresh () in
-      let ctx_fields_k = fresh () and ctx_fields = fresh () in
-      Cps_builder.letcont sp ctx_tag_k [ ctx_tag ]
-        (Cps_builder.letcont sp ctx_fields_k [ ctx_fields ]
-           (expect_tag_on ctx_tag PP.script_context_tag
-              (take_fields ctx_fields PP.script_context_arity
-                 (function
-                   | [ _tx_info; _redeemer; si ] ->
-                       with_pair si (fun si_pair ->
-                           let si_tag_k = fresh () and si_tag = fresh () in
-                           let si_fields_k = fresh ()
-                           and si_fields = fresh () in
-                           Cps_builder.letcont sp si_tag_k [ si_tag ]
-                             (Cps_builder.letcont sp si_fields_k [ si_fields ]
-                                (expect_tag_on si_tag table.PP.tag
-                                   (take_fields si_fields
-                                      (List.length table.PP.fields)
-                                      (fun si_values ->
-                                        let rec check_all fields values =
-                                          match (fields, values) with
-                                          | ([], []) -> body
-                                          | (f :: fs, v :: vs) ->
-                                              check_field f v (fun () ->
-                                                  check_all fs vs)
-                                          | (_, _) -> reject_term
-                                        in
-                                        check_all table.PP.fields si_values)))
-                                (Cps_builder.prim sp C.PSndPair [ v si_pair ]
-                                   si_fields_k))
-                             (Cps_builder.prim sp C.PFstPair [ v si_pair ]
-                                si_tag_k))
-                   | _ -> reject_term)))
-           (Cps_builder.prim sp C.PSndPair [ v ctx_pair ] ctx_fields_k))
-        (Cps_builder.prim sp C.PFstPair [ v ctx_pair ] ctx_tag_k))
+     fields) is re-proven here so the wrapper is self-contained. Lane
+     48r3 N1: the context and ScriptInfo entries are kind-tested before
+     their unwraps, so a non-constructor there ends in the error term
+     instead of faulting [unConstrData]. *)
+  expect_kind context_var 0 (fun () ->
+      with_pair context_var (fun ctx_pair ->
+          let ctx_tag_k = fresh () and ctx_tag = fresh () in
+          let ctx_fields_k = fresh () and ctx_fields = fresh () in
+          Cps_builder.letcont sp ctx_tag_k [ ctx_tag ]
+            (Cps_builder.letcont sp ctx_fields_k [ ctx_fields ]
+               (expect_tag_on ctx_tag PP.script_context_tag
+                  (take_fields ctx_fields PP.script_context_arity
+                     (function
+                       | [ tx_info; _redeemer; si ] ->
+                           check_tx_info tx_info (fun () ->
+                               expect_kind si 0 (fun () ->
+                                   with_pair si (fun si_pair ->
+                                       let si_tag_k = fresh ()
+                                       and si_tag = fresh () in
+                                       let si_fields_k = fresh ()
+                                       and si_fields = fresh () in
+                                       Cps_builder.letcont sp si_tag_k
+                                         [ si_tag ]
+                                         (Cps_builder.letcont sp
+                                            si_fields_k [ si_fields ]
+                                            (expect_tag_on si_tag
+                                               table.PP.tag
+                                               (take_fields si_fields
+                                                  (List.length
+                                                     table.PP.fields)
+                                                  (fun si_values ->
+                                                    let rec check_all fields
+                                                        values =
+                                                      match (fields, values)
+                                                      with
+                                                      | ([], []) -> body
+                                                      | (f :: fs, v :: vs) ->
+                                                          check_field f v
+                                                            (fun () ->
+                                                              check_all fs
+                                                                vs)
+                                                      | (_, _) ->
+                                                          reject_term
+                                                    in
+                                                    check_all
+                                                      table.PP.fields
+                                                      si_values)))
+                                            (Cps_builder.prim sp
+                                               C.PSndPair
+                                               [ v si_pair ]
+                                               si_fields_k))
+                                         (Cps_builder.prim sp C.PFstPair
+                                            [ v si_pair ]
+                                            si_tag_k))))
+                       | _ -> reject_term)))
+               (Cps_builder.prim sp C.PSndPair [ v ctx_pair ] ctx_fields_k))
+            (Cps_builder.prim sp C.PFstPair [ v ctx_pair ] ctx_tag_k)))
 
 (** Binder pool for payload-gate source-map evidence: the same names
     [gate_payload_term] bound for [body]. *)

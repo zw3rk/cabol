@@ -43,7 +43,10 @@ val gate_term :
   body:Cabol_cps.Cps_ast.term ->
   Cabol_cps.Cps_ast.term
 (** Wrap [body] in the purpose gate. Wrapper names are chosen against a census
-    of [body], so they cannot collide with anything already bound there. *)
+    of [body], so they cannot collide with anything already bound there.
+    Lane 48r3 N1: the context and the ScriptInfo head are null-proven and
+    kind-tested before their unwraps, so a non-constructor there ends in
+    the error term instead of faulting a builtin. *)
 
 val gate_program :
   reject:string ->
