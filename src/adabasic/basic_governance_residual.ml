@@ -255,8 +255,12 @@ let constr_unwrapped supply span ~label ~from_data ~tag_var ~fields_var
 
 (* ScriptContext → ScriptInfo data and the raw redeemer data (the governance
    payload position). ScriptContext = Constr 0 [TxInfo; Redeemer;
-   ScriptInfo]; the TxInfo projection keeps the exact-arity shape check but
-   no governance leg walks into it. *)
+   ScriptInfo]. Lane 48r3 B2: the TxInfo envelope (tag 0, exactly 16
+   Conway fields) is validated here, as the shared gate does; TxInfo
+   field contents stay readers' business, and no governance leg walks
+   into them. Lane 48r3 N1: the context is kind-tested before its
+   unwrap, so a non-constructor ends in the error term instead of
+   faulting [unConstrData]. *)
 let decode_script_context supply span ~context_var ~redeemer_var
     ~script_info_var body =
   let sp = sp_of span in
@@ -268,32 +272,50 @@ let decode_script_context supply span ~context_var ~redeemer_var
   let sc_equal = fresh supply "context_tag_equal" span in
   let sc_fields_k = fresh supply "context_fields_k" span in
   let sc_fields = fresh supply "context_fields" span in
-  Builder.letcont sp sc_pair_k [ sc_pair ]
-    (Builder.letcont sp sc_tag_k [ sc_tag ]
-       (Builder.letcont sp sc_equal_k [ sc_equal ]
-          (Builder.if_ sp (v sp sc_equal)
-             (Builder.letcont sp sc_fields_k [ sc_fields ]
-                (exact_list supply span ~label:"ScriptContext"
-                   ~from_var:sc_fields
-                   (* The ScriptContext arity is still checked exactly; the
-                      TxInfo projection itself is omitted — no governance
-                      leg walks into TxInfo. *)
-                   ~expected:(Layout.ScriptContext.script_info_idx + 1)
-                   (list_field supply span ~label:"redeemer"
-                         ~from_var:sc_fields
-                         ~index:Layout.ScriptContext.redeemer_idx
-                         ~field_var:redeemer_var
-                         (list_field supply span ~label:"script-info"
+  let txinfo_var = fresh supply "txinfo" span in
+  let tx_fields_var = fresh supply "txinfo_fields" span in
+  when_data_kind supply span ~label:"ScriptContext" ~cell:context_var
+    ~want:0 ~reject:"ScriptContext is malformed"
+    (Builder.letcont sp sc_pair_k [ sc_pair ]
+       (Builder.letcont sp sc_tag_k [ sc_tag ]
+          (Builder.letcont sp sc_equal_k [ sc_equal ]
+             (Builder.if_ sp (v sp sc_equal)
+                (Builder.letcont sp sc_fields_k [ sc_fields ]
+                   (exact_list supply span ~label:"ScriptContext"
+                      ~from_var:sc_fields
+                      ~expected:(Layout.ScriptContext.script_info_idx + 1)
+                      (list_field supply span ~label:"txinfo"
                             ~from_var:sc_fields
-                            ~index:Layout.ScriptContext.script_info_idx
-                            ~field_var:script_info_var body)))
-                (Builder.prim sp C.PSndPair [ v sp sc_pair ] sc_fields_k))
-             (Builder.error sp "ScriptContext constructor tag mismatch"))
-          (Builder.prim sp C.PEq
-             [ v sp sc_tag; i sp Layout.ScriptContext.constr_tag ]
-             sc_equal_k))
-       (Builder.prim sp C.PFstPair [ v sp sc_pair ] sc_tag_k))
-    (Builder.prim sp C.PUnConstrData [ v sp context_var ] sc_pair_k)
+                            ~index:Layout.ScriptContext.txinfo_idx
+                            ~field_var:txinfo_var
+                            (constr_tagged supply span ~label:"TxInfo"
+                               ~from_data:txinfo_var
+                               ~tag:Layout.TxInfo.constr_tag
+                               ~reject_message:"TxInfo is malformed"
+                               ~fields_var:tx_fields_var
+                               (exact_list supply span ~label:"TxInfo"
+                                  ~from_var:tx_fields_var
+                                  ~expected:
+                                    (Layout.TxInfo.treasury_donation + 1)
+                                  (list_field supply span
+                                     ~label:"redeemer"
+                                     ~from_var:sc_fields
+                                     ~index:Layout.ScriptContext.redeemer_idx
+                                     ~field_var:redeemer_var
+                                     (list_field supply span
+                                        ~label:"script-info"
+                                        ~from_var:sc_fields
+                                        ~index:
+                                          Layout.ScriptContext
+                                            .script_info_idx
+                                        ~field_var:script_info_var body))))))
+                   (Builder.prim sp C.PSndPair [ v sp sc_pair ] sc_fields_k))
+                (Builder.error sp "ScriptContext constructor tag mismatch"))
+             (Builder.prim sp C.PEq
+                [ v sp sc_tag; i sp Layout.ScriptContext.constr_tag ]
+                sc_equal_k))
+          (Builder.prim sp C.PFstPair [ v sp sc_pair ] sc_tag_k))
+       (Builder.prim sp C.PUnConstrData [ v sp context_var ] sc_pair_k))
 
 (* [lhs_term <= rhs_var] succeeds, else error [reject]. *)
 let threshold supply span ~lhs_term ~rhs_var ~reject ~success =
