@@ -84,6 +84,12 @@ CONTRACT FamilyPlutusAppsCrowdfunding
 TARGET PlutusV3
 USES CampaignV1
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (CampaignAction, declaration order: Collect = Constr 0,
+' Refund = Constr 1). Arm bodies unchanged.
+TYPE Collect AS CONSTR 0 ()
+TYPE Refund AS CONSTR 1 ()
+
 VALIDATOR Crowdfunding
     SPENDING CONTEXT Ctx
     ' Decode the contribution record once; a missing or malformed

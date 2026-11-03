@@ -96,6 +96,13 @@
 CONTRACT FamilyPlutusAppsPingPong
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU (Input,
+' unstableMakeIsData order: Ping = Constr 0, Pong = Constr 1,
+' Stop = Constr 2). Arm bodies unchanged.
+TYPE Ping AS CONSTR 0 ()
+TYPE Pong AS CONSTR 1 ()
+TYPE Stop AS CONSTR 2 ()
+
 VALIDATOR PingPong
     SPENDING CONTEXT Ctx
 
