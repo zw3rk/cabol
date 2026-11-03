@@ -1894,7 +1894,17 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
            an unbound name ([BE-CPS-WF] free binder), so only a
            declared data item is threaded. Without a resolution
            context (function-body paragraph analysis) keep the r3
-           threading. *)
+           threading.
+           Lane 44 r7 (N4/P5, KNOWN LIMIT): this threading reaches
+           the outer fix only when the inner loop carries
+           accumulator state — a write-free, exit-free inline inner
+           loop lowers to a unit-valued let, so the inner counter
+           never flows out and the enclosing body's writes are
+           dropped with it (reg_CBL44 n4_writefree pins HEAD == MAIN
+           == 4 where COBOL gives 44). Pre-existing lane-41-class
+           gap, not a regression: threading the counter out of
+           unit-valued loops (or splicing the rest as the VARYING
+           outer does) is future work. *)
         let inner_acc =
           match ctx with
           | None -> [ varying ]
