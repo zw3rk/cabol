@@ -611,11 +611,91 @@ let test_m2_redeemer_any_data _test_ctxt =
       ("map redeemer", U.Map [ (Ctx.int 1, Ctx.int 2) ]);
     ]
 
+(* Lane 48r2 S3 follow-up: the locked gate checks the table scalar
+   kind of opaque declared fields. The certifying/proposing index is
+   declared Data in the PlutusV3 unit, so a bytes index accepted
+   (the r2 family matrix hole); the table fixes it to Integer. *)
+let cert_gate_src =
+  {|program CertIndexGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Si: PlutusV3.CertifyingScript;
+begin
+  Si :=
+    ctx.ScriptInfo as PlutusV3.CertifyingScript;
+  accept
+end.
+|}
+
+let prop_gate_src =
+  {|program PropIndexGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+var
+  Si: PlutusV3.ProposingScript;
+begin
+  Si :=
+    ctx.ScriptInfo as PlutusV3.ProposingScript;
+  accept
+end.
+|}
+
+let full_proposal_procedure =
+  U.Constr
+    (Z.zero,
+      [ Ctx.int 0;
+        Ctx.pubkey_credential "proposal-cred";
+        U.Constr (Z.of_int 6, []) ])
+
+let proposing_script_info_full () =
+  let tag, _arity = Ctx.script_info_shape Purpose.Proposing in
+  U.Constr (Z.of_int tag, [ Ctx.int 0; full_proposal_procedure ])
+
+let require_error_term artifact label data =
+  match Ctx.eval_outcome artifact data with
+  | `Reject "error term" -> ()
+  | `Reject message ->
+      assert_failure
+        (label ^ " must end in the error term, got fault: " ^ message)
+  | `Accept -> assert_failure (label ^ " unexpectedly accepted")
+  | `Non_unit -> assert_failure (label ^ " returned non-unit success")
+  | `Unsupported message ->
+      assert_failure (label ^ " unsupported: " ^ message)
+
+let test_m2_governance_index_kind _test_ctxt =
+  let cert_artifact =
+    compile_artifact_or_fail ~label:"certifying index gate" cert_gate_src
+  in
+  let prop_artifact =
+    compile_artifact_or_fail ~label:"proposing index gate" prop_gate_src
+  in
+  let cert_tag, _ = Ctx.script_info_shape Purpose.Certifying in
+  let prop_tag, _ = Ctx.script_info_shape Purpose.Proposing in
+  let bytes28 = Ctx.bstr (String.make 28 'x') in
+  accept cert_artifact "well-formed certifying accepts"
+    (Ctx.with_script_info (Ctx.script_info_of_purpose Purpose.Certifying));
+  accept prop_artifact "well-formed proposing accepts"
+    (Ctx.with_script_info (proposing_script_info_full ()));
+  require_error_term cert_artifact "bytes certifying index is the error term"
+    (Ctx.with_script_info
+       (U.Constr (Z.of_int cert_tag, [ bytes28; Ctx.dummy_tx_cert ])));
+  require_error_term prop_artifact "bytes proposing index is the error term"
+    (Ctx.with_script_info
+       (U.Constr (Z.of_int prop_tag, [ bytes28; full_proposal_procedure ])));
+  require_error_term cert_artifact "zero-field certifying is the error term"
+    (Ctx.with_script_info (U.Constr (Z.of_int cert_tag, [])));
+  require_error_term prop_artifact "zero-field proposing is the error term"
+    (Ctx.with_script_info (U.Constr (Z.of_int prop_tag, [])))
+
 let () =
   run_test_tt_main
     ("ep-locked-m2"
     >::: [
            "forms check+compile 0" >:: test_m2_forms_check_compile_0;
+           "governance index kind" >:: test_m2_governance_index_kind;
            "named minting only" >:: test_m2_named_minting_only;
            "R1 accepts all" >:: test_m2_r1_accepts_all;
            "R2 datum needs cast" >:: test_m2_r2_datum_needs_cast;
