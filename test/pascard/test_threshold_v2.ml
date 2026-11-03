@@ -174,19 +174,28 @@ type v2_envelope_limits = {
   memory : int;
 }
 
+(* FAM-2 (user decision 2026-11-03): a1/a2/a3 are declared as the
+   family's frozen FC03 authorizer credentials (the FC03 port's quoted
+   set members). The inline source keeps bounded 8. *)
 let fc03_source =
   {|program CanonicalThresholdV2;
 params Context
 type AuthorizerSet = set of PaymentKeyHash max 3;
+const a1: PaymentKeyHash = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3";
+const a2: PaymentKeyHash = "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15";
+const a3: PaymentKeyHash = "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb";
 const Authorizers: AuthorizerSet = set(a1, a2, a3);
 begin
   require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2;
   accept
 end.|}
 
+(* FAM-2 (user decision 2026-11-03): ben is declared as the family's
+   frozen ben credential. *)
 let fc01_source =
   {|program CanonicalClaimV2;
 params Context
+const ben: PaymentKeyHash = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
 begin
   require Context.Tx.SignedBy(ben);
   require Context.Validity.StartsAtOrAfter(1000);
@@ -221,6 +230,20 @@ let with_txinfo_field index replacement context =
          U.Constr (txinfo_tag, replace_nth index replacement fields) :: rest)
   | _ -> assert_failure "fixture did not have ScriptContext/TxInfo shape"
 
+(** FAM-2 (user decision 2026-11-03): the family's frozen FC03
+    authorizer / ben credentials (the keys the re-spelled sources and
+    the Envelope canonical sources declare). Vectors carry the decoded
+    28-byte keys; the eval CLI default stays the UTF-8 ben signatory. *)
+let decode_frozen_hex hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad frozen hex " ^ hex)
+
+let a1_key = decode_frozen_hex "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+let a2_key = decode_frozen_hex "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
+let a3_key = decode_frozen_hex "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
+let ben_key = decode_frozen_hex "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+
 let malformed_signatory_element signatories =
   with_txinfo_field 8
     (U.DataList (U.I Z.zero
@@ -235,7 +258,7 @@ let malformed_signatory_tail signatories =
     (data signatories)
 
 let malformed_fc01_field index replacement =
-  with_txinfo_field index replacement (data ~outputs:[("ben", 40)] ["ben"])
+  with_txinfo_field index replacement (data ~outputs:[(ben_key, 40)] [ben_key])
 
 let assert_eval label expected artifact fixture_data =
   let outcome = Eval.evaluate_validator_with_data artifact fixture_data in
@@ -363,10 +386,15 @@ let test_roundtrip_and_typed_shape _ =
   | _ -> assert_failure "unexpected FC03 typed shape"
 
 let test_roundtrip_fc03_mixed_keyword_case _ =
+  (* FAM-2: the scalar consts are declared (normal case — the test pins
+     the Pascal set syntax needles, which are unchanged). *)
   let mixed =
     {|PrOgRaM CanonicalThresholdV2;
 PaRaMs Context
 TyPe AuthorizerSet = SeT oF PaymentKeyHash MaX 3;
+CoNsT a1: PaymentKeyHash = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3";
+CoNsT a2: PaymentKeyHash = "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15";
+CoNsT a3: PaymentKeyHash = "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb";
 CoNsT Authorizers: AuthorizerSet = SeT(a1, a2, a3);
 BeGiN
   ReQuIrE CoUnTUnIqUe(CoNtExT.Tx.SiGnAtOrIeS BoUnDeD 8 In Authorizers) >= 2;
@@ -399,17 +427,19 @@ let test_configured_and_runtime_duplicates _ =
   let value = parsed duplicate in
   (match value.typed.P.constants with
    | [ set ] ->
-       assert_equal [ "a1"; "a2" ]
+       (* FAM-2: the set carries the declared frozen keys (duplicates
+          normalized away, as before). *)
+       assert_equal [ a1_key; a2_key ]
          (List.map (fun (m : P.set_member) -> m.P.value) set.P.elements)
    | _ -> assert_failure "missing normalized configured set");
   let arts = artifact "duplicate-config FC03"
       (V2.compile_source ~filename:"duplicate-v2.pascard" duplicate) in
   assert_bool "runtime duplicate does not inflate count"
     (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data arts (data [ "a1"; "a1"; "a2" ])));
+       (Eval.evaluate_validator_with_data arts (data [ a1_key; a1_key; a2_key ])));
   assert_bool "one configured member rejects"
     (Eval.is_failure
-       (Eval.evaluate_validator_with_data arts (data [ "a1"; "a1" ])))
+       (Eval.evaluate_validator_with_data arts (data [ a1_key; a1_key ])))
 
 let test_fc03_bound_and_unauthorized _ =
   let value = parsed ~filename:"fc03-v2.pascard" fc03_source in
@@ -432,26 +462,26 @@ let test_fc03_bound_and_unauthorized _ =
   let arts = public in
   assert_bool "two unique authorized accept"
     (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data arts (data [ "a1"; "a1"; "a3" ])));
+       (Eval.evaluate_validator_with_data arts (data [ a1_key; a1_key; a3_key ])));
   assert_bool "unauthorized members do not count"
     (Eval.is_failure
-       (Eval.evaluate_validator_with_data arts (data [ "a1"; "other" ])));
+       (Eval.evaluate_validator_with_data arts (data [ a1_key; "other" ])));
   assert_bool "ninth signer rejects"
     (Eval.is_failure
        (Eval.evaluate_validator_with_data arts
-          (data [ "a1"; "a2"; "a3"; "x4"; "x5"; "x6"; "x7"; "x8"; "x9" ])))
+          (data [ a1_key; a2_key; a3_key; "x4"; "x5"; "x6"; "x7"; "x8"; "x9" ])))
 
 let test_fc03_runtime_differentials _ =
   let arts = artifact "FC03 differential" (V2.compile_source
       ~filename:"fc03-differential-v2.pascard" fc03_source) in
   let cases =
     [ ("empty signers", [], "reject");
-      ("one authorized signer", ["a1"], "reject");
-      ("two distinct authorized signers", ["a1"; "a2"], "accept");
-      ("runtime duplicate", ["a1"; "a1"; "a2"], "accept");
-      ("unauthorized signer", ["a1"; "other"], "reject");
-      ("eight signers at bound", ["a1"; "a2"; "x1"; "x2"; "x3"; "x4"; "x5"; "x6"], "accept");
-      ("ninth signer over bound", ["a1"; "a2"; "x1"; "x2"; "x3"; "x4"; "x5"; "x6"; "x7"], "reject") ]
+      ("one authorized signer", [a1_key], "reject");
+      ("two distinct authorized signers", [a1_key; a2_key], "accept");
+      ("runtime duplicate", [a1_key; a1_key; a2_key], "accept");
+      ("unauthorized signer", [a1_key; "other"], "reject");
+      ("eight signers at bound", [a1_key; a2_key; "x1"; "x2"; "x3"; "x4"; "x5"; "x6"], "accept");
+      ("ninth signer over bound", [a1_key; a2_key; "x1"; "x2"; "x3"; "x4"; "x5"; "x6"; "x7"], "reject") ]
   in
   List.iter
     (fun (label, signers, expected) -> assert_eval label expected arts (data signers))
@@ -466,9 +496,9 @@ let test_fc03_runtime_differentials _ =
   let duplicate_arts = artifact "FC03 normalized duplicate differential"
       (V2.compile_source ~filename:"fc03-duplicate-v2.pascard" duplicate_config) in
   assert_eval "configured duplicates do not inflate cardinality" "reject" duplicate_arts
-    (data ["a1"]);
+    (data [a1_key]);
   assert_eval "configured duplicates retain two members" "accept" duplicate_arts
-    (data ["a1"; "a2"])
+    (data [a1_key; a2_key])
 
 let test_fc03_author_bound_twelve _ =
   (* Limit removal, 2026-10-14: bounded N is the author's cap. N = 12
@@ -478,10 +508,10 @@ let test_fc03_author_bound_twelve _ =
   in
   let arts = artifact "FC03 bounded 12"
       (V2.compile_source ~filename:"fc03-bound-12.pascard" source) in
-  let signers n = "a1" :: "a2" :: List.init (n - 2) (fun i -> "x" ^ string_of_int i) in
+  let signers n = a1_key :: a2_key :: List.init (n - 2) (fun i -> "x" ^ string_of_int i) in
   assert_eval "bounded 12 accepts 9 signers" "accept" arts (data (signers 9));
   assert_eval "bounded 12 rejects 13 signers" "reject" arts (data (signers 13));
-  assert_eval "bounded 12 one authorized rejects" "reject" arts (data ["a1"])
+  assert_eval "bounded 12 one authorized rejects" "reject" arts (data [a1_key])
 
 let test_fc03_author_bound_above_host_int _ =
   (* 2^62 does not fit a host int. It is still an author cap: the source
@@ -493,8 +523,8 @@ let test_fc03_author_bound_above_host_int _ =
   let arts = artifact "FC03 bounded above host int"
       (V2.compile_source ~filename:"fc03-bound-huge.pascard" source) in
   assert_eval "huge cap accepts two authorized signers" "accept" arts
-    (data ["a1"; "a2"]);
-  assert_eval "huge cap one authorized rejects" "reject" arts (data ["a1"])
+    (data [a1_key; a2_key]);
+  assert_eval "huge cap one authorized rejects" "reject" arts (data [a1_key])
 
 let test_fc03_source_map _ =
   (* Ruling 25: exact-site fidelity pins the O1 lowering. *)
@@ -559,40 +589,40 @@ let test_fc01_and_public_direct_parity _ =
   assert_equal public.residual_mode direct.residual_mode;
   assert_bool "FC01 positive differential"
     (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data public (data ~outputs:[("ben", 40)] ["ben"])));
+       (Eval.evaluate_validator_with_data public (data ~outputs:[(ben_key, 40)] [ben_key])));
   assert_bool "FC01 low paid differential"
     (Eval.is_failure
-       (Eval.evaluate_validator_with_data public (data ~outputs:[("ben", 39)] ["ben"])));
+       (Eval.evaluate_validator_with_data public (data ~outputs:[(ben_key, 39)] [ben_key])));
   assert_bool "FC01 wrong signer differential"
     (Eval.is_failure
-       (Eval.evaluate_validator_with_data public (data ~outputs:[("ben", 40)] ["other"])))
+       (Eval.evaluate_validator_with_data public (data ~outputs:[(ben_key, 40)] ["other"])))
 
 let test_fc01_runtime_differentials _ =
   let arts = artifact "FC01 differential" (V2.compile_source
       ~filename:"fc01-differential-v2.pascard" fc01_source) in
   assert_eval "FC01 success" "accept" arts
-    (data ~outputs:[("ben", 40)] ["ben"]);
+    (data ~outputs:[(ben_key, 40)] [ben_key]);
   assert_eval "FC01 wrong signer" "reject" arts
-    (data ~outputs:[("ben", 40)] ["other"]);
+    (data ~outputs:[(ben_key, 40)] ["other"]);
   assert_eval "FC01 validity too early" "reject" arts
-    (Fixture.to_script_context_data ~signatories:["ben"] ~validity_lower:999
-       ~output_addrs:[("ben", 40)] (Fixture.c01_accept_fixture ()));
+    (Fixture.to_script_context_data ~signatories:[ben_key] ~validity_lower:999
+       ~output_addrs:[(ben_key, 40)] (Fixture.c01_accept_fixture ()));
   assert_eval "FC01 payment below threshold" "reject" arts
-    (data ~outputs:[("ben", 39)] ["ben"]);
+    (data ~outputs:[(ben_key, 39)] [ben_key]);
   assert_eval "FC01 malformed context projection" "reject" arts (U.I Z.zero);
   (* S1: byte-identical outputs dedup (Set semantics) — distinct rows so
      the eight in-bounds outputs sum past the threshold. *)
-  let eight_outputs = List.init 8 (fun i -> ("ben", i + 5)) in
+  let eight_outputs = List.init 8 (fun i -> (ben_key, i + 5)) in
   assert_eval "FC01 eight outputs at traversal boundary" "accept" arts
-    (data ~outputs:eight_outputs ["ben"]);
+    (data ~outputs:eight_outputs [ben_key]);
   (* Limit removal, 2026-10-14: the paid walk reads the whole output list. *)
   assert_eval "canonical FC01 ninth output accepts" "accept" arts
-    (data ~outputs:(eight_outputs @ [("ben", 5)]) ["ben"]);
-  let early_payment = ("ben", 40) :: List.init 7 (fun i -> ("other", i + 1)) in
+    (data ~outputs:(eight_outputs @ [(ben_key, 5)]) [ben_key]);
+  let early_payment = (ben_key, 40) :: List.init 7 (fun i -> ("other", i + 1)) in
   assert_eval "canonical FC01 early payment with eight outputs" "accept" arts
-    (data ~outputs:early_payment ["ben"]);
+    (data ~outputs:early_payment [ben_key]);
   assert_eval "canonical FC01 early payment with an unrelated ninth output"
-    "accept" arts (data ~outputs:(early_payment @ [("other", 8)]) ["ben"]);
+    "accept" arts (data ~outputs:(early_payment @ [("other", 8)]) [ben_key]);
   let malformed_signatories = malformed_fc01_field 8 (U.DataList [U.I Z.zero]) in
   assert_eval "FC01 malformed signatory projection" "reject" arts malformed_signatories;
   let malformed_validity = malformed_fc01_field 7 (U.B (Bytes.of_string "bad-range")) in
@@ -800,9 +830,11 @@ let test_huge_integer_diagnostics _ =
     "v1 huge negative integer"
 
 let test_roundtrip_fc01_and_keyword_fidelity _ =
+  (* FAM-2: ben is declared (mixed-case keyword, normal-case name). *)
   let mixed =
     {|PrOgRaM CanonicalClaimV2;
 PaRaMs Context;
+CoNsT ben: PaymentKeyHash = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
 BeGiN
   ReQuIrE Context.Tx.SignedBy(ben);
   ReQuIrE Context.Validity.StartsAtOrAfter(1000);
@@ -847,7 +879,7 @@ let test_v2_default_and_v1_internal_purpose _ =
          ~filename:"purpose-v2.pascard" fc03_source) in
   assert_bool "v2 explicit Spending artifact is usable"
     (Eval.is_unit_success (Eval.evaluate_validator_with_data spending
-       (data [ "a1"; "a2" ])));
+       (data [ a1_key; a2_key ])));
   let outcome = V2.compile_source
       ~purpose:(Some Cabol_kernel.Script_context.Minting)
       ~filename:"purpose-v2.pascard" fc03_source
@@ -955,8 +987,8 @@ let test_v2_size_and_cost_envelopes _ =
   check Envelope.Fc03 fc03_source "FC03-v2"
     { pretty = 60_400; compact = 39_000; map = 21_000; flat = 667;
       double_cbor = 673; cpu = 29_000_000; memory = 122_000 }
-    ~accept_data:(data [ "a1"; "a2" ])
-    ~reject_data:(data [ "a1" ]);
+    ~accept_data:(data [ a1_key; a2_key ])
+    ~reject_data:(data [ a1_key ]);
   (* Same S-02 gate, same route shape. Measured before -> after:
      pretty 50,093 -> 56,091, flat 584 -> 658, double-CBOR 590 -> 664,
      pluc CPU 17,652,642 -> 20,288,363, memory 70,552 -> 80,107. The gate
@@ -985,9 +1017,9 @@ let test_v2_size_and_cost_envelopes _ =
   check Envelope.Fc01 fc01_source "FC01-v2"
     { pretty = 226_982; compact = 103_324; map = 39_373; flat = 1_783;
       double_cbor = 1_789; cpu = 34_000_000; memory = 135_000 }
-    ~accept_data:(data ~outputs:[("ben", 40)] ["ben"])
-    ~reject_data:(Fixture.to_script_context_data ~signatories:["ben"]
-      ~validity_lower:999 ~output_addrs:[("ben", 40)]
+    ~accept_data:(data ~outputs:[(ben_key, 40)] [ben_key])
+    ~reject_data:(Fixture.to_script_context_data ~signatories:[ben_key]
+      ~validity_lower:999 ~output_addrs:[(ben_key, 40)]
       (Fixture.c01_accept_fixture ()))
 
 let read_text path = In_channel.with_open_bin path In_channel.input_all
@@ -1088,27 +1120,33 @@ let test_v2_cli_matrix _ =
       assert_equal "pascard compile: duplicate --source-map\n"
         (result_stderr duplicate))
 
-(* DEF-H-08 (eval signers): the ["ben"] default applies only when no
+(* DEF-H-08 (eval signers): the UTF-8 ben default applies only when no
    --tx-signer is given; the first --tx-signer replaces it. The old append
    left [ben] as a permanent signatory, making SignedBy(ben) wrongly accept
-   an alice-only transaction. *)
+   an alice-only transaction.
+   FAM-2 re-anchor (user decision 2026-11-03): the program declares ben
+   as the frozen 28-byte credential, so the UTF-8 default no longer
+   satisfies it (default eval rejects); the explicit 28-byte key accepts;
+   an alice-only transaction still rejects (no hidden default accept). *)
 let test_defect_r1_eval_signer_default_replaced _ =
   let source_path = Filename.temp_file "pascard_eval_signer_" ".pascard" in
   write_text source_path
-    "program EvalSigner;\nparams Context\npurpose spending\nbegin\n  require \
+    "program EvalSigner;\nparams Context\npurpose spending\nconst ben: \
+     PaymentKeyHash = \
+     \"82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b\";\nbegin\n  require \
      Context.Tx.SignedBy(ben);\n  accept\nend.\n";
   Fun.protect ~finally:(fun () -> try Sys.remove source_path with _ -> ())
     (fun () ->
-      (* Default untouched: ben is the signatory, SignedBy(ben) accepts. *)
-      assert_equal ~msg:"eval default signer accepts SignedBy(ben)" 0
+      (* Default untouched: UTF-8 ben is not the declared 28-byte key. *)
+      assert_equal ~msg:"eval default signer rejects declared-key SignedBy(ben)" 1
         (result_exit_code (cli_result [ "eval"; source_path ]));
       (* First --tx-signer replaces the default: alice-only tx rejects. *)
       let alice_only = cli_result [ "eval"; source_path; "--tx-signer"; "alice" ] in
       assert_equal ~msg:"eval --tx-signer alice must not carry default ben" 1
         (result_exit_code alice_only);
-      (* ben still works when named explicitly. *)
-      assert_equal ~msg:"eval --tx-signer ben accepts" 0
-        (result_exit_code (cli_result [ "eval"; source_path; "--tx-signer"; "ben" ])))
+      (* The declared key still works when named explicitly. *)
+      assert_equal ~msg:"eval --tx-signer <ben key> accepts" 0
+        (result_exit_code (cli_result [ "eval"; source_path; "--tx-signer"; ben_key ])))
 
 (* DEF-H-08 (compile routing): ["--source"] dispatches the public profile only
    at a flag position — a "--source" token consumed as another flag's value
@@ -1151,13 +1189,16 @@ let test_example_sources_read_nine_signers _ =
   (* Ruling 23, 2026-10-14: the two product examples omit bounded.
      Nine signers accept when the two authorized keys are last.
      One authorized key still rejects. The inline fc03_source keeps
-     bounded 8 and still rejects a ninth signer. *)
+     bounded 8 and still rejects a ninth signer.
+     FAM-2 (user decision 2026-11-03): a1/a2 are the declared frozen
+     FC03 authorizer credentials, so the vectors carry the decoded
+     28-byte keys. *)
   let root = v2_project_root () in
   let nine_two =
-    List.init 7 (fun index -> "x" ^ string_of_int index) @ [ "a1"; "a2" ]
+    List.init 7 (fun index -> "x" ^ string_of_int index) @ [ a1_key; a2_key ]
   in
   let nine_one =
-    List.init 8 (fun index -> "x" ^ string_of_int index) @ [ "a1" ]
+    List.init 8 (fun index -> "x" ^ string_of_int index) @ [ a1_key ]
   in
   List.iter
     (fun relative ->

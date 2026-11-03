@@ -228,8 +228,25 @@ let test_purpose_gate _ =
   reject compiled "Rewarding ScriptInfo refused on cancel"
     (rewarding_purpose (cancel [ ("other", 0) ] [ "cust" ] 0))
 
-(* Stems remain teaching/literal ABI; vault is Constr+Just-datum. Both keep
-   their own acceptance, without requiring a shared ScriptContext shape. *)
+(* Stems declare their credentials (FAM-2); vault is Constr+Just-datum.
+   Both keep their own acceptance, without requiring a shared
+   ScriptContext shape. *)
+(** FAM-2 (user decision 2026-11-03): the FC05 stems declare [ben]/[cust]
+    as the family's frozen credentials (the re-spelled claim/cancel
+    ports). Stem vectors carry the decoded 28-byte keys; the vault path
+    above keeps its UTF-8 datum strings (datum values are not
+    identifiers). *)
+let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+let cust_hex = "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
+
+let decode_frozen_hex hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad frozen hex " ^ hex)
+
+let ben_key = decode_frozen_hex ben_hex
+let cust_key = decode_frozen_hex cust_hex
+
 let test_stems_agree_with_dispatch _ =
   let compiled = vault_artifact () in
   let compile_stem name =
@@ -249,11 +266,11 @@ let test_stems_agree_with_dispatch _ =
   let claim_stem = compile_stem "claim.pascard" in
   let cancel_stem = compile_stem "cancel.pascard" in
   let stem_claim =
-    spending_data ~redeemer:0 ~signatories:[ "ben" ] ~validity_lower:1000
-      ~outputs:[ ("ben", 40) ]
+    spending_data ~redeemer:0 ~signatories:[ ben_key ] ~validity_lower:1000
+      ~outputs:[ (ben_key, 40) ]
   in
   let stem_cancel =
-    spending_data ~redeemer:1 ~signatories:[ "cust" ] ~validity_lower:0
+    spending_data ~redeemer:1 ~signatories:[ cust_key ] ~validity_lower:0
       ~outputs:[ ("other", 0) ]
   in
   accept claim_stem "claim stem accepts literal claim evidence" stem_claim;
@@ -502,6 +519,7 @@ let decode_hex hex =
 let a1 = decode_hex a1_hex
 let a2 = decode_hex a2_hex
 let a3 = decode_hex a3_hex
+
 let authority_txid = decode_hex authority_txid_hex
 let current_policy = decode_hex current_policy_hex
 
