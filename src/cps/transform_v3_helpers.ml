@@ -228,14 +228,22 @@ let kind_of_pp : PP.kind -> data_kind = function
   | PP.Data_int -> KInt
   | PP.Data_bytes -> KBytes
 
-(** Exact-constructor check owned by ledger-context: skipped (raw
-    projection, fault allowed) unless ledger checks are on, otherwise
-    [expect_constr_exact] (kind drops with fault-guards off, tag and
-    arity still reject). *)
+(** Exact-constructor check owned by ledger-context: tag/arity/kind
+    skipped (raw field projection, fault allowed) unless ledger checks
+    are on, otherwise [expect_constr_exact] (kind drops with
+    fault-guards off, tag and arity still reject). The raw projection
+    still unwraps the constructor first: [project_fields_unchecked]
+    walks the fields list, so projecting the [Data] value itself would
+    fault even on well-formed input. *)
 let expect_ledger_constr ?(policy = Policy.all_on) ~tag ~arity ~fields ~reject
     data_var body =
   if not (policy_ledger_on policy) then
-    project_fields_unchecked ~from_var:data_var ~expected:arity ~fields body
+    let pair = fresh_var "v3_lo_pair" in
+    let fields_v = fresh_var "v3_lo_fields" in
+    bind_primop PUnConstrData [ TVar data_var ] pair
+      (bind_primop PSndPair [ TVar pair ] fields_v
+         (project_fields_unchecked ~from_var:fields_v ~expected:arity
+            ~fields body))
   else expect_constr_exact ~policy ~tag ~arity ~fields ~reject data_var body
 
 (** Kind check owned by ledger-context (never a fault guard: no unwrap
@@ -251,7 +259,12 @@ let require_ledger_kind ?(policy = Policy.all_on) ~kind ~reject data_var body =
 let expect_ledger_constr_tags ?(policy = Policy.all_on) ~tags ~arity ~fields
     ~reject data_var body =
   if not (policy_ledger_on policy) then
-    project_fields_unchecked ~from_var:data_var ~expected:arity ~fields body
+    let pair = fresh_var "v3_lo_pair" in
+    let fields_v = fresh_var "v3_lo_fields" in
+    bind_primop PUnConstrData [ TVar data_var ] pair
+      (bind_primop PSndPair [ TVar pair ] fields_v
+         (project_fields_unchecked ~from_var:fields_v ~expected:arity
+            ~fields body))
   else
     let pair = fresh_var "v3_x_pair" in
     let tag_v = fresh_var "v3_x_tag" in

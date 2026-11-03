@@ -224,7 +224,16 @@ let test_plutus_v3_script_info_tags _ =
   assert_equal 4 P.ScriptInfo.voting_tag;
   assert_equal 5 P.ScriptInfo.proposing_tag
 
-let compile c =
+let ledger_context_off_cli =
+  match
+    Cabol_common.Check_policy.add_unchecked
+      Cabol_common.Check_policy.empty_cli "ledger-context"
+  with
+  | Ok cli -> cli
+  | Error message ->
+      failwith ("ledger-context is a known check class: " ^ message)
+
+let compile ?(check_cli = Cabol_common.Check_policy.empty_cli) c =
   let source = source_for c in
   let filename = "s02a_" ^ c.label ^ ".cabol" in
   match Cabol_parser.Parse.parse_string ~filename source with
@@ -237,7 +246,8 @@ let compile c =
         | [] -> program.procedure.loc
       in
       let cps, synthetic_loc_map =
-        Cabol_cps.Transform.transform_program_with_locations program
+        Cabol_cps.Transform.transform_program_with_locations ~check_cli
+          program
       in
       let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
       let decl_locs, use_locs =
@@ -341,6 +351,34 @@ let test_v3_payload_law _ =
             (with_script_info c c.script_tag fields))
         (payload_ill_fields c);
       assert_reject_check c artifact "zero ScriptInfo fields"
+        (with_script_info c c.script_tag []))
+    cases
+
+(** Lane 48r2 S2 follow-up: with ledger-context off the payload gate
+    must still accept ledger-buildable ScriptInfo (the raw projection
+    unwraps the constructor first; projecting the [Data] value itself
+    faulted on spending/rewarding/proposing). Only the purpose tag
+    stays: a wrong tag still rejects, and zero fields still fail
+    closed in the short projection. Nested ill-typed content is
+    unchecked under ledger-off (it may accept), so it has no cell
+    here. *)
+let other_script_info c =
+  let other =
+    List.find (fun d -> d.purpose <> c.purpose) cases
+  in
+  match script_info other with
+  | U.Constr (_, fields) -> (other.script_tag, fields)
+  | _ -> assert_failure "script_info must be a Constr"
+
+let test_v3_payload_law_ledger_off _ =
+  List.iter
+    (fun c ->
+      let artifact, _, _ = compile ~check_cli:ledger_context_off_cli c in
+      assert_accept c artifact (valid_context c);
+      let other_tag, other_fields = other_script_info c in
+      assert_reject c artifact "other purpose tag still rejects"
+        (with_script_info c other_tag other_fields);
+      assert_reject c artifact "zero fields never accept"
         (with_script_info c c.script_tag []))
     cases
 
@@ -660,6 +698,8 @@ let suite =
       test_cached_linkage_field_position_uses_field_index;
     "runtime exact purpose and outer shapes" >:: test_v3_preamble_runtime;
     "payload law ends malformed ScriptInfo in the error term" >::
-      test_v3_payload_law ]
+      test_v3_payload_law;
+    "ledger-off still accepts well-formed ScriptInfo" >::
+      test_v3_payload_law_ledger_off ]
 
 let () = run_test_tt_main suite
