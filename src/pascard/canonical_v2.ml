@@ -1617,7 +1617,8 @@ let first_unsupported_span ~purpose (arm : P.v2_case_arm) =
           | P.V2_validity_starts_after
               { deadline = P.Int_redeemer_field _; _ }
           | P.V2_validity_starts_after
-              { deadline = P.Int_redeemer_tag _; _ }
+              { deadline = P.Int_redeemer_tag _; _ } ->
+              None
           | P.V2_authority_spent _
           | P.V2_mints_exactly_one _ ->
               if purpose = F.Guard_minting then None else Some span
@@ -1705,11 +1706,19 @@ let arm_max_redeemer_index (arm : P.v2_case_arm) : int option =
 (** F2 (user decision 2026-11-03): the sanctioned minting-arm shape.
     Every arm ends in accept; each require is either the FC04 one-shot
     authority reference, exactly-one mint (alone or above the authority
-    leg), or nothing (bare accept). Signer, validity, paid, and digest
-    legs under a minting purpose stay refused. *)
+    leg), or nothing (bare accept). N1 (user decision 2026-11-03; PAS-11
+    amended keeps minting [SignedBy] sanctioned): signer legs — any
+    sanctioned operand — are admitted alongside the mint legs, so
+    manager-signed minting arms compile on the shared composition path.
+    Validity, paid, and digest legs under a minting purpose stay refused. *)
 let is_mint_leg pred =
   match pred with
   | P.V2_authority_spent _ | P.V2_mints_exactly_one _ -> true
+  | _ -> false
+
+let is_mint_signer_leg pred =
+  match pred with
+  | P.V2_signed_by _ -> true
   | _ -> false
 
 let arm_is_minting_shape (arm : P.v2_case_arm) =
@@ -1717,7 +1726,8 @@ let arm_is_minting_shape (arm : P.v2_case_arm) =
   | P.V2_accept _ :: prefix_rev ->
       List.for_all
         (function
-          | P.V2_require (pred, _) -> is_mint_leg pred
+          | P.V2_require (pred, _) ->
+              is_mint_leg pred || is_mint_signer_leg pred
           | _ -> false)
         prefix_rev
   | _ -> false
@@ -1762,18 +1772,49 @@ let has_datum_fields (program : P.v2_program) =
 
 (** F2 (user decision 2026-11-03): flat single and double [SignedBy]
     bodies over datum fields or declared consts (both resolve to
-    [Bytes_lit]/[Bytes_datum]). Anything else in a flat body — validity,
-    paid, digest, mint, case — stays on the teaching route. *)
+    [Bytes_lit]/[Bytes_datum]). N1 (user decision 2026-11-03): flat
+    signer-plus-validity compositions — one or two [SignedBy] legs plus
+    up to two validity legs ([StartsAfter]/[StartsAtOrAfter] over
+    literals or datum fields, i.e. declared consts and [Datum] reads) —
+    and a [SignedBy] over a typed redeemer field ([PAS-33] operand).
+    Anything else in a flat body — paid, digest, mint, redeemer-read
+    validity, case — stays on the teaching route. Every flat body keeps
+    at least one signer leg: validity-only bodies are not a sanctioned
+    flat shape. *)
 let is_flat_signer_body (program : P.v2_program) =
   let legs_ok = function
     | P.V2_require (P.V2_signed_by { signer = P.Bytes_lit _; _ }, _) -> true
     | P.V2_require (P.V2_signed_by { signer = P.Bytes_datum _; _ }, _) -> true
+    | P.V2_require
+        (P.V2_signed_by { signer = P.Bytes_redeemer_field _; _ }, _) ->
+        true
+    | P.V2_require
+        (P.V2_validity_starts_at_or_after { deadline = P.Int_lit _; _ }, _) ->
+        true
+    | P.V2_require
+        (P.V2_validity_starts_at_or_after { deadline = P.Int_datum _; _ }, _) ->
+        true
+    | P.V2_require
+        (P.V2_validity_starts_after { deadline = P.Int_lit _; _ }, _) ->
+        true
+    | P.V2_require
+        (P.V2_validity_starts_after { deadline = P.Int_datum _; _ }, _) ->
+        true
+    | _ -> false
+  in
+  let is_signer = function
+    | P.V2_require (P.V2_signed_by _, _) -> true
     | _ -> false
   in
   match program.P.body with
-  | [ P.V2_require _ as r1; P.V2_accept _ ] -> legs_ok r1
+  | [ P.V2_require _ as r1; P.V2_accept _ ] ->
+      legs_ok r1 && is_signer r1
   | [ P.V2_require _ as r1; P.V2_require _ as r2; P.V2_accept _ ] ->
-      legs_ok r1 && legs_ok r2
+      legs_ok r1 && legs_ok r2 && (is_signer r1 || is_signer r2)
+  | [ P.V2_require _ as r1; P.V2_require _ as r2; P.V2_require _ as r3;
+      P.V2_accept _ ] ->
+      legs_ok r1 && legs_ok r2 && legs_ok r3
+      && (is_signer r1 || is_signer r2 || is_signer r3)
   | _ -> false
 
 (** Lower a flat 1-2 signer body: the declared record boundary (B1),
@@ -1812,6 +1853,60 @@ let build_flat_signer_fragment ~scope ~context_var ~records
                  ~overflow_reject:"pascard: too many signatories" ~scope
                  ~context_var ~pkh_var ~site:(flat_site "signer")
                  ~reject:"pascard: required signer missing" ~success))
+    | P.V2_signed_by { signer = P.Bytes_redeemer_field { index; _ }; _ } ->
+        of_frag
+          (F.with_redeemer_field ~purpose:F.Guard_spending ~scope ~context_var
+             ~index ~element:F.Datum_bytes
+             ~site:(flat_site "signer.redeemer")
+             ~reject:"pascard: redeemer signer unreadable"
+             ~body:(fun pkh_var ->
+               E.signer_present_bound ~bounds:E.bounds
+                 ~overflow_site:(flat_site "signer.overflow")
+                 ~overflow_reject:"pascard: too many signatories" ~scope
+                 ~context_var ~pkh_var
+                 ~site:(flat_site "signer")
+                 ~reject:"pascard: required signer missing" ~success))
+    | P.V2_validity_starts_at_or_after { deadline = P.Int_lit deadline; _ } ->
+        let* deadline =
+          of_frag
+            (finite_int ~code:"PASC-P5-E009" ~label:"deadline" span deadline)
+        in
+        of_frag
+          (F.validity_starts_at_or_after ~scope ~context_var ~deadline
+             ~site:(flat_site "validity")
+             ~reject:"pascard: validity lower bound not met" ~success)
+    | P.V2_validity_starts_after { deadline = P.Int_lit deadline; _ } ->
+        let* deadline =
+          of_frag
+            (finite_int ~code:"PASC-P5-E009" ~label:"deadline" span deadline)
+        in
+        of_frag
+          (F.validity_starts_after ~scope ~context_var ~deadline
+             ~site:(flat_site "validity")
+             ~reject:"pascard: validity lower bound not met" ~success)
+    | P.V2_validity_starts_at_or_after
+        { deadline = P.Int_datum field; span = use_span; _ } ->
+        let* index = record_datum_index ~span:use_span records field in
+        of_frag
+          (F.with_datum_field ~scope ~context_var ~index ~element:F.Datum_int
+             ~site:(flat_site "validity.datum")
+             ~reject:"pascard: datum deadline unreadable"
+             ~body:(fun deadline_var ->
+               F.validity_starts_at_or_after_bound ~scope ~context_var
+                 ~deadline_var
+                 ~site:(flat_site "validity")
+                 ~reject:"pascard: validity lower bound not met" ~success))
+    | P.V2_validity_starts_after
+        { deadline = P.Int_datum field; span = use_span; _ } ->
+        let* index = record_datum_index ~span:use_span records field in
+        of_frag
+          (F.with_datum_field ~scope ~context_var ~index ~element:F.Datum_int
+             ~site:(flat_site "validity.datum")
+             ~reject:"pascard: datum deadline unreadable"
+             ~body:(fun deadline_var ->
+               F.validity_starts_after_bound ~scope ~context_var ~deadline_var
+                 ~site:(flat_site "validity")
+                 ~reject:"pascard: validity lower bound not met" ~success))
     | _ -> Error (`Shape general_unsupported_error)
   in
   match List.rev body with
