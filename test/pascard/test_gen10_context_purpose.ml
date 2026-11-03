@@ -371,10 +371,52 @@ let test_gen6_sha256_only_still_compiles _ =
   reject compiled "other bytes reject" (spending_ctx ~redeemer_bytes:"other" ());
   reject compiled "empty redeemer rejects" (spending_ctx ~redeemer_bytes:"" ())
 
-(* − default spending + mint primitive still fail-closes. *)
+(* − default spending + mint primitive still fail-closes, now with the
+   located purpose refusal [PASC-E2330] naming Spending (lane 49 P2). *)
 let test_spending_mints_exactly_one_fail_closes _ =
   assert_fail_closed ~label:"default spending + MintsExactlyOne"
-    ~must_codes:[ "PASC-P5-E022" ] spending_mints_exactly_one_source
+    ~must_codes:[ "PASC-E2330" ] spending_mints_exactly_one_source
+
+(* Lane 49 P2 cell: the census bad02 shape (mint leg under an explicit
+   [purpose spending]) refuses with the specific located [PASC-E2330]
+   purpose refusal that names the purpose — not the generic E022. *)
+let purpose_spending_mint_source =
+  {|program BadPurpose;
+params Context
+purpose spending;
+begin
+  require Context.Tx.MintsExactlyOne();
+  accept
+end.
+|}
+
+let test_mint_under_spending_names_purpose _ =
+  let out = compile purpose_spending_mint_source in
+  assert_equal ~msg:"mint under spending: no artifacts" None
+    out.Cabol_backend.Compile.artifacts;
+  let matching =
+    List.filter
+      (fun (d : Diag.t) ->
+        d.Diag.severity = Diag.Error
+        && String.equal d.Diag.code "PASC-E2330")
+      out.Cabol_backend.Compile.diagnostics
+  in
+  (match matching with
+  | [ d ] ->
+      let line =
+        match d.Diag.primary with
+        | None -> assert_failure "mint refusal: missing primary span"
+        | Some loc -> loc.Diag.line_start
+      in
+      assert_equal ~msg:"mint refusal line" 5 line;
+      assert_bool
+        ("mint refusal names Spending: "
+        ^ diagnostics_text out.Cabol_backend.Compile.diagnostics)
+        (contains_ci d.Diag.message "Spending")
+  | _ ->
+      assert_failure
+        ("mint under spending: exactly one PASC-E2330 expected: "
+        ^ diagnostics_text out.Cabol_backend.Compile.diagnostics))
 
 (* − extra ghost (unsupported require on remaining-purpose accept) fail-closes. *)
 let test_extra_ghost_fail_closes _ =
@@ -427,6 +469,8 @@ let suite =
          >:: test_gen6_sha256_only_still_compiles;
          "default spending + MintsExactlyOne still fail-closes"
          >:: test_spending_mints_exactly_one_fail_closes;
+         "mint under purpose spending refuses E2330 naming Spending"
+         >:: test_mint_under_spending_names_purpose;
          "extra ghost StartsAfter on certifying accept fail-closes"
          >:: test_extra_ghost_fail_closes;
          "minting + hashlock still compose as one Minting residual"
