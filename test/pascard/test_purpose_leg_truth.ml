@@ -557,8 +557,12 @@ let test_datum_duplicate_validity_e022 _ =
   assert_exact_unsupported ~label:"duplicate Datum.deadline validity"
     ~line:11 ~col_start:3 ~col_end:60 datum_duplicate_validity_source
 
-(* Unknown Validity_datum field must not compile as the deadline shortcut. *)
-let datum_unknown_validity_source =
+(* N1 (user decision 2026-11-03): field spelling is not a new leg — this
+   flat datum-signer-plus-validity body over the declared unlock_time
+   field compiles on the shared composition path (CU-041 is the same
+   shape). The admission test lives beside the other datum-composition
+   tests below (test_datum_unlock_time_validity_admits). *)
+let datum_unlock_time_validity_source =
   {|program DatumUnknownValidity;
 params Context
 purpose spending
@@ -571,12 +575,6 @@ begin
   require Context.Validity.StartsAtOrAfter(Datum.unlock_time);
   accept
 end.|}
-
-(* Line 10: "  require Context.Validity.StartsAtOrAfter(Datum.unlock_time);"
-   len=62 → columns 3..62 inclusive, exclusive end 63. *)
-let test_datum_unknown_validity_field_e022 _ =
-  assert_exact_unsupported ~label:"unknown Datum validity field"
-    ~line:10 ~col_start:3 ~col_end:63 datum_unknown_validity_source
 
 (* —— 9. Deliberate unsupported: literal StartsAfter (FC06-only) —— *)
 
@@ -1138,10 +1136,13 @@ let test_fixed_signer_deadline_source_order_emitted _ =
 
 (* —— Fixed Signer + bad Validity_datum: E022 must cite the invalid datum REQUIRE ——
    datum_refusal_span currently assumes a Signer_datum beneficiary prefix, so
-   fixed Signer + unknown/duplicate Validity_datum can point at the valid signer. *)
+   fixed Signer + duplicate Validity_datum can point at the valid signer.
+   N1 (user decision 2026-11-03): the unlock_time spellings below are
+   admitted flat compositions (field spelling is not a new leg); their
+   admission tests sit with the datum-composition tests. *)
 
 (* FAM-2: the fixed signer is a declared const spelling the frozen ben key. *)
-let fixed_signer_unknown_validity_source =
+let fixed_signer_unlock_time_validity_source =
   {|program FixedSignerUnknownValidity;
 params Context
 purpose spending
@@ -1155,10 +1156,12 @@ begin
   accept
 end.|}
 
-(* L10 unlock_time require: len=62 → columns 3..62 inclusive, exclusive end 63. *)
-let test_fixed_signer_unknown_validity_e022_at_datum _ =
-  assert_exact_unsupported ~label:"fixed Signer + unknown Datum.unlock_time"
-    ~line:10 ~col_start:3 ~col_end:63 fixed_signer_unknown_validity_source
+(* N1 (user decision 2026-11-03): field spelling is not a new leg — this
+   flat signer-plus-validity body over the declared unlock_time field
+   compiles on the shared composition path (CU-041 is the same shape
+   with lockUntil spelled for its source). The admission test lives
+   beside the other datum-composition tests below
+   (test_fixed_signer_unlock_time_validity_admits). *)
 
 (* FAM-2: the fixed signer is a declared const spelling the frozen ben key. *)
 let fixed_signer_duplicate_validity_source =
@@ -1845,6 +1848,47 @@ let test_datum_extra_field_reads_real_deadline _ =
     (datum_ctx_with_fields (fields 1000 500 pkh_alice) ~signatories:[ pkh_ben ]
        ~validity_lower:1000)
 
+(* N1 (user decision 2026-11-03): field spelling is not a new leg. These
+   two flat signer-plus-validity bodies over the declared unlock_time
+   field compile on the shared composition path (CU-041/CU-050 are the
+   same shapes with lockUntil/for_how_long spelled for their sources);
+   the pre-N1 suite pinned them as E022 refusals. *)
+let test_fixed_signer_unlock_time_validity_admits _ =
+  let arts =
+    arts_of ~label:"fixed signer + datum unlock_time"
+      fixed_signer_unlock_time_validity_source
+  in
+  assert_unit ~label:"signer + bound met accepts" arts
+    (datum_ctx_with_fields
+       [ U.I (Z.of_int 1000) ]
+       ~signatories:[ key_ben ] ~validity_lower:1000);
+  assert_fail ~label:"below bound rejects" arts
+    (datum_ctx_with_fields
+       [ U.I (Z.of_int 1000) ]
+       ~signatories:[ key_ben ] ~validity_lower:999);
+  assert_fail ~label:"wrong key rejects" arts
+    (datum_ctx_with_fields
+       [ U.I (Z.of_int 1000) ]
+       ~signatories:[ key_alice ] ~validity_lower:1000)
+
+let test_datum_unlock_time_validity_admits _ =
+  let arts =
+    arts_of ~label:"datum signer + datum unlock_time"
+      datum_unlock_time_validity_source
+  in
+  assert_unit ~label:"signer + bound met accepts" arts
+    (datum_ctx_with_fields
+       [ U.B (Bytes.of_string key_ben); U.I (Z.of_int 1000) ]
+       ~signatories:[ key_ben ] ~validity_lower:1000);
+  assert_fail ~label:"below bound rejects" arts
+    (datum_ctx_with_fields
+       [ U.B (Bytes.of_string key_ben); U.I (Z.of_int 1000) ]
+       ~signatories:[ key_ben ] ~validity_lower:999);
+  assert_fail ~label:"wrong key rejects" arts
+    (datum_ctx_with_fields
+       [ U.B (Bytes.of_string key_ben); U.I (Z.of_int 1000) ]
+       ~signatories:[ key_alice ] ~validity_lower:1000)
+
 let test_datum_shortcut_check_agrees_with_compile _ =
   (* pascard check and pascard compile must agree on the exact shortcut:
      both admit when the declared record resolves both fields. *)
@@ -1906,8 +1950,8 @@ let suite =
          >:: test_fixed_signer_plus_validity_datum;
          "fixed Signer/deadline source order survives lowering"
          >:: test_fixed_signer_deadline_source_order_emitted;
-         "fixed Signer + unknown Validity_datum E022 at datum REQUIRE"
-         >:: test_fixed_signer_unknown_validity_e022_at_datum;
+         "fixed Signer + datum unlock_time validity admits"
+         >:: test_fixed_signer_unlock_time_validity_admits;
          "fixed Signer + duplicate Validity_datum E022 at extra REQUIRE"
          >:: test_fixed_signer_duplicate_validity_e022_at_extra;
          "fixed Signer+deadline then Paid E022 at Paid REQUIRE"
@@ -1922,8 +1966,8 @@ let suite =
          >:: test_datum_unknown_signer_field_e022;
          "duplicate Datum.deadline validity is exact E022"
          >:: test_datum_duplicate_validity_e022;
-         "unknown Datum.unlock_time validity is exact E022"
-         >:: test_datum_unknown_validity_field_e022;
+         "datum unlock_time validity admits"
+         >:: test_datum_unlock_time_validity_admits;
          "DEF-H-01 swapped-order record reads declared indices"
          >:: test_datum_swapped_record_reads_declared_indices;
          "DEF-H-01 extra field never substitutes for deadline"

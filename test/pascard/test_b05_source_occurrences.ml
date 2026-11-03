@@ -55,11 +55,15 @@ let rec erase = function
   | U.Case (c, bs) -> U.Case (erase c, List.map erase bs)
   | (U.Var _ | U.Constant _ | U.Error | U.Builtin _) as term -> term
 
+(* N1 (user decision 2026-11-03): this flat signer-plus-validity program
+   lowers on the canonical route, which keeps the declared [Context]
+   spelling; the teaching route renamed it to [ctx]. Match both so the
+   derived-map assertions keep checking the legs' own positions. *)
 let mapped_context_positions ?(use_locs = []) term =
   let _, mappings = Cabol_uplc.Span_final_complete.generate_complete
     ~loc_map:[] ~use_locs ~synthetic_names:(Hashtbl.create 1) term in
   List.filter_map (function
-    | Cabol_uplc.Span_flatten_stack.SourceMapping { name = Some "ctx"; loc; _ } when loc.A.filename = filename ->
+    | Cabol_uplc.Span_flatten_stack.SourceMapping { name = Some ("ctx" | "Context"); loc; _ } when loc.A.filename = filename ->
         Some (loc.A.line_start,loc.col_start)
     | _ -> None) mappings
 
@@ -86,16 +90,22 @@ let test_derived_map_and_bytes _ =
     assert_equal ~msg:"erased nodes cannot manufacture derived occurrences"
       [] (mapped_context_positions raw.term);
     let explicit = A.{ filename; line_start = 99; line_end = 99; col_start = 2; col_end = 9 } in
-    let explicit_positions = mapped_context_positions ~use_locs:["ctx",explicit] a.uplc_program.term in
+    let explicit_positions = mapped_context_positions ~use_locs:["Context",explicit; "ctx",explicit] a.uplc_program.term in
     (* lane 33 beta2 (2026-10-26): O3 inlines the single-use redex, after which
-       the use-evidence override covers all four ctx nodes instead of leaving
-       the (3,1) declaration origin; the off shape keeps the origin (verified
-       with CABOL_DEBUG_UPLC_DISABLE=beta2; no position is lost — the
-       non-override map still carries both (3,1) entries at O3). *)
+       the use-evidence override covers every ctx node instead of leaving
+       the structural parameter origin. N1 (user decision 2026-11-03):
+       this program lowers on the canonical route, whose context binder
+       keeps the terminal accept span (8:3) rather than the teaching
+       route's params-declaration site (3,1); the canonical flat fragment
+       additionally reads the context once more than the teaching shape
+       (purpose-gated decode, signer presence, signatory-count bound,
+       validity fence), so four uses override instead of three — no
+       position is lost; the non-override map still carries the legs'
+       own (7,13)/(6,11) entries at every level. *)
     let explicit_expected =
       match level with
-      | L.O0 | L.O1 | L.O2 -> [3,1;99,2;99,2;99,2]
-      | L.O3 -> [99,2;99,2;99,2;99,2]
+      | L.O0 | L.O1 | L.O2 -> [8,3;99,2;99,2;99,2;99,2]
+      | L.O3 -> [99,2;99,2;99,2;99,2;99,2]
     in
     assert_equal ~msg:"explicit use evidence overrides uses while leaving the structural parameter origin"
       ~printer:(fun ps -> String.concat "," (List.map (fun (line,col) -> Printf.sprintf "%d:%d" line col) ps))
