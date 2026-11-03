@@ -1776,11 +1776,15 @@ let is_flat_signer_body (program : P.v2_program) =
       legs_ok r1 && legs_ok r2
   | _ -> false
 
-(** Lower a flat 1-2 signer body: one purpose-gated context decode, then
-    the signer legs in source order, then unit. Lit operands lower by
-    constant key; datum operands resolve through the program's single
-    record ([`Refused] carries the located E023). Only
-    [is_flat_signer_body] shapes reach here. *)
+(** Lower a flat 1-2 signer body: the declared record boundary (B1),
+    then one purpose-gated context decode, then the signer legs in source
+    order, then unit. The boundary is the same check the case path applies
+    ([guard_spending_datum_constr] with tag 0 and the declared arity):
+    [with_datum_field] knows only one field index, so without the guard a
+    wrong-tag, short, or long datum carrying a readable signer field would
+    accept. Lit operands lower by constant key; datum operands resolve
+    through the program's single record ([`Refused] carries the located
+    E023). Only [is_flat_signer_body] shapes reach here. *)
 let build_flat_signer_fragment ~scope ~context_var ~records
     (body : P.v2_statement list) : (F.fragment, family_shape_error) result =
   let wrap_leg leg_index pred span success =
@@ -1832,15 +1836,34 @@ let build_flat_signer_fragment ~scope ~context_var ~records
               (List.mapi (fun i req -> (i, req)) reqs)
               (Ok terminal)
           with
-          | Ok legs ->
-              of_frag
-                (F.with_decoded_context ~purpose:F.Guard_spending ~scope
-                   ~context_var
-                   ~decoder_use_site:
-                     (site "pascard.v2.flat.projection" accept_span)
-                   ~stable_projection_site:None
-                   ~reject:"pascard: context purpose mismatch" ~body:(fun _ ->
-                     Ok legs))
+          | Ok legs -> (
+              match
+                F.with_decoded_context ~purpose:F.Guard_spending ~scope
+                  ~context_var
+                  ~decoder_use_site:
+                    (site "pascard.v2.flat.projection" accept_span)
+                  ~stable_projection_site:None
+                  ~reject:"pascard: context purpose mismatch" ~body:(fun _ ->
+                    Ok legs)
+              with
+              | Error err -> of_frag (Error err)
+              | Ok decoded -> (
+                  match records with
+                  | [ record ] when record.P.fields <> [] ->
+                      (* B1: the declared record boundary — the same
+                         constructor/arity check the case path applies, so
+                         malformed datums reject before any field read. *)
+                      of_frag
+                        (F.guard_spending_datum_constr ~scope ~context_var
+                           ~constr_tag:0
+                           ~constr_arity:(List.length record.P.fields)
+                           ~site:
+                             (site "pascard.v2.flat.datum.constr"
+                                accept_span)
+                           ~reject:
+                             "pascard: datum constructor shape mismatch"
+                           ~success:decoded)
+                  | _ -> Ok decoded))
           | Error _ as err -> err))
   | _ -> Error (`Shape general_unsupported_error)
 
