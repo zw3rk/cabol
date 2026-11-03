@@ -1061,26 +1061,7 @@ let test_k4_guard_sees_through_located_loop_tail _ =
   | Some msg ->
       assert_failure
         ("K4 guard refused a located-wrapped loop tail call: " ^ msg));
-  (* (b) Fully wrapped fix spine: fix/lambda/binder all located. *)
-  let wrapped_spine =
-    TLocated
-      ( outer_loc,
-        TApp
-          ( TLocated (inner_loc, TValue (VBuiltin "fix")),
-            [
-              TLocated
-                ( use_loc,
-                  TApp
-                    ( TLocated (origin_loc, TValue (VBuiltin "lambda")),
-                      [ TLocated (inner_loc, TVar "self"); kernel ] ) );
-            ] ) )
-  in
-  (match run_guard (TLet ("lv", wrapped_spine, wrapped_tail)) with
-  | None -> ()
-  | Some msg ->
-      assert_failure
-        ("K4 guard refused a fully wrapped loop binding: " ^ msg));
-  (* (c) Wrapped head applying a DIFFERENT variable is not the bound
+  (* (b) Wrapped head applying a DIFFERENT variable is not the bound
      loop: still refused. *)
   let wrong_tail = TLocated (outer_loc, TApp (TVar "other", [])) in
   (match run_guard (TLet ("lv", fix_spine, wrong_tail)) with
@@ -1091,7 +1072,7 @@ let test_k4_guard_sees_through_located_loop_tail _ =
       assert_bool
         ("H1 refusal must name the paragraph, got: " ^ msg)
         (k4_contains msg "cannot lower PERFORM of PA"));
-  (* (d) Wrapped non-fix halting binding is still refused. *)
+  (* (c) Wrapped non-fix halting binding is still refused. *)
   let wrapped_halt_tail = TLocated (outer_loc, TApp (TVar "x", [])) in
   (match
      run_guard

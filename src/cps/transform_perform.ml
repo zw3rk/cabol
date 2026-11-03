@@ -266,25 +266,18 @@ let rec contains_self_app name t =
 
 (** If [e] is a loop fixpoint application [(fix (lambda self. ...))],
     return the self binder name. Loops are the only producers of
-    [fix] applications. Head and binder positions are matched through
-    [TLocated] (lane 42 r10, F1): source locations are transparent,
-    and front ends that build CPS with a located constructor on every
-    node (CardaLog FC03 via [Cps_builder], which wraps the applied
-    variable too) still build this exact shape. *)
+    [fix] applications. Deliberately NOT matched through [TLocated]
+    at head/binder positions (lane 42 r10, F1): no front end wraps
+    [fix]/[lambda] values or self binders (CardaLog FC03 builds them
+    with a raw local helper; only application nodes made by
+    [Cps_builder] carry wrappers), and widening here could newly
+    refuse other front ends' wrapped fix spines. See
+    [tail_applies_var] for the occurring shape. *)
 let loop_self_of e =
   match strip_located_term e with
-  | TApp (f, [ selflam ]) -> (
-      match strip_located_term f with
-      | TValue (VBuiltin "fix") -> (
-          match strip_located_term selflam with
-          | TApp (g, [ self; _ ]) -> (
-              match strip_located_term g with
-              | TValue (VBuiltin "lambda") -> (
-                  match strip_located_term self with
-                  | TVar s -> Some s
-                  | _ -> None)
-              | _ -> None)
-          | _ -> None)
+  | TApp (TValue (VBuiltin "fix"), [ selflam ]) -> (
+      match strip_located_term selflam with
+      | TApp (TValue (VBuiltin "lambda"), [ TVar self; _ ]) -> Some self
       | _ -> None)
   | _ -> None
 
