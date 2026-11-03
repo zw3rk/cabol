@@ -135,11 +135,11 @@ _FAMILY_CASES: tuple[Case, ...] = (
     _case("examples/family/contracts/FC00-always-accept/cardalog/port.clog", case_id="fc00-cardalog-port", accepting=("spending_empty",), rejecting=("purpose_minting",)),
     _case("examples/family/contracts/FC00-always-accept/karda/port.karda", case_id="fc00-karda-port", accepting=("spending_empty",), rejecting=("purpose_minting",)),
     _case("examples/family/contracts/FC00-always-accept/pascard/port.pascard", case_id="fc00-pascard-port", accepting=("spending_empty",), rejecting=("purpose_minting",)),
-    # FC01 claim and port. CABOL's reference is strict AFTER the deadline.
+    # FC01 claim and port. All references are AT OR AFTER the deadline.
     _case("examples/family/contracts/FC01-vesting/adabasic/claim.abas", case_id="fc01-adabasic-claim", accepting=("vesting_claim", "vesting_at_deadline"), rejecting=("vesting_unsigned", "vesting_early")),
     _case("examples/family/contracts/FC01-vesting/adabasic/port.abas", case_id="fc01-adabasic-port", accepting=("vesting_claim", "vesting_at_deadline"), rejecting=("vesting_unsigned", "vesting_early")),
     _case("examples/family/contracts/FC01-vesting/adabasic/refund.abas", case_id="fc01-adabasic-refund", accepting=("refund_custodian",), rejecting=("refund_other",)),
-    _case("examples/family/contracts/FC01-vesting/cabol/ref.cabol", case_id="fc01-cabol-ref", accepting=("vesting_claim",), rejecting=("vesting_at_deadline", "vesting_unsigned", "vesting_early")),
+    _case("examples/family/contracts/FC01-vesting/cabol/ref.cabol", case_id="fc01-cabol-ref", accepting=("vesting_claim", "vesting_at_deadline"), rejecting=("vesting_unsigned", "vesting_early")),
     _case("examples/family/contracts/FC01-vesting/cardalog/claim.clog", case_id="fc01-cardalog-claim", accepting=("vesting_claim", "vesting_at_deadline"), rejecting=("vesting_unsigned", "vesting_early"), profile="cardalog-source"),
     _case("examples/family/contracts/FC01-vesting/cardalog/port.clog", case_id="fc01-cardalog-port", accepting=("vesting_claim", "vesting_at_deadline"), rejecting=("vesting_unsigned", "vesting_early"), profile="cardalog-source"),
     _case("examples/family/contracts/FC01-vesting/cardalog/refund.clog", case_id="fc01-cardalog-refund", accepting=("refund_custodian",), rejecting=("refund_other",)),
