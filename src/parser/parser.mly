@@ -2678,13 +2678,18 @@ with_test_opt:
 (* Lane 44 r7 (G1): the TIMES count is a literal or a WS numeric
    item only (single-token lookahead: no complex operand, so the
    PERFORM IDENTIFIER prefix stays LALR-decisive against the
-   paragraph-PERFORM rule). *)
+   paragraph-PERFORM rule). Lane 44 r9 (review R5 B2): a signed
+   literal counts too — after a paragraph name the lexer splits
+   `-2` into MINUS plus INTEGER_LITERAL (value context), while the
+   inline form sees one folded negative literal; both spell the
+   same OpInteger. *)
 times_count:
   | id = IDENTIFIER
     { let op = OpIdentifier id in
       cbl62_note_operand_span op $startpos $endpos;
       mk_node op $startpos $endpos }
   | n = INTEGER_LITERAL { mk_node (OpInteger n) $startpos $endpos }
+  | MINUS n = INTEGER_LITERAL { mk_node (OpInteger (- n)) $startpos $endpos }
 
 perform_statement:
   | PERFORM from_para = IDENTIFIER THRU to_para = IDENTIFIER
