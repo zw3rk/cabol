@@ -852,11 +852,8 @@ let single_nonfrozen_claim filename source =
       | _ -> false)
 
 let vesting_redirect_message ~filename =
-  let stem =
-    if Filename.check_suffix filename ".abas" then
-      Filename.chop_suffix filename ".abas"
-    else filename
-  in
+  (* Lane 50 (r2 R2): the hinted -o names [Vesting.uplc] in the working
+     directory, never a repo-relative artifact path. *)
   Printf.sprintf
     "[ABAS-CLI-CONTRACT-VALIDATOR] source validator 'Claim' is a \
      single-validator file, not the FC05 factory envelope (Claim then \
@@ -864,7 +861,7 @@ let vesting_redirect_message ~filename =
      %s -o %s --beneficiary-hex <56-hex> --deadline <n> \
      (TxSigners binds from the script context)"
     (Filename.quote filename)
-    (Filename.quote (stem ^ ".Vesting.uplc"))
+    (Filename.quote "Vesting.uplc")
 
 let resolve_pending_catalog request (validator_name, missing_flag) source =
   match Canonical.check_source ~filename:request.contract_source source with

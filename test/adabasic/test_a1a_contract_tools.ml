@@ -331,10 +331,6 @@ let test_explain_errors_no_writes_and_determinism _ =
    FC01 file redirects to the Vesting overlay (never the FC05-envelope
    misfire). TxSigners binds from the script context — no signer flag. *)
 
-let contract_stem path =
-  if Filename.check_suffix path ".abas" then Filename.chop_suffix path ".abas"
-  else path
-
 let vesting_redirect_expected path =
   Printf.sprintf
     "[ABAS-CLI-CONTRACT-VALIDATOR] source validator 'Claim' is a \
@@ -343,7 +339,7 @@ let vesting_redirect_expected path =
      %s -o %s --beneficiary-hex <56-hex> --deadline <n> \
      (TxSigners binds from the script context)\n"
     (Filename.quote path)
-    (Filename.quote (contract_stem path ^ ".Vesting.uplc"))
+    (Filename.quote "Vesting.uplc")
 
 let test_plain_compile_names_contract_route _ =
   with_temp_dir "adabasic-a1a-plain-route-" (fun directory ->
@@ -356,7 +352,6 @@ let test_plain_compile_names_contract_route _ =
         assert_bool (label ^ ": refusal writes no artifact")
           (not (Sys.file_exists output))
       in
-      let stem name = contract_stem name in
       check ~label:"vesting" vesting_source
         (Printf.sprintf
            "%s:4:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` binds no \
@@ -367,7 +362,7 @@ let test_plain_compile_names_contract_route _ =
             note: TxSigners binds from the script context at eval; no signer \
             flag is needed at compile time\n"
            vesting_source (Filename.quote vesting_source)
-           (Filename.quote (stem vesting_source ^ ".Vesting.uplc")));
+           (Filename.quote "Vesting.uplc"));
       check ~label:"recovery" recovery_source
         (Printf.sprintf
            "%s:3:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` compiles \
@@ -378,9 +373,9 @@ let test_plain_compile_names_contract_route _ =
             note: adabasic contract compile --validator Cancel %s -o %s \
             --custodian-hex <56-hex>\n"
            recovery_source (Filename.quote recovery_source)
-           (Filename.quote (stem recovery_source ^ ".Claim.uplc"))
+           (Filename.quote "Claim.uplc")
            (Filename.quote recovery_source)
-           (Filename.quote (stem recovery_source ^ ".Cancel.uplc")));
+           (Filename.quote "Cancel.uplc"));
       check ~label:"multisig" authorize_source
         (Printf.sprintf
            "%s:3:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` binds no \
@@ -390,7 +385,120 @@ let test_plain_compile_names_contract_route _ =
             --signer-a-hex <56-hex> --signer-b-hex <56-hex> --signer-c-hex \
             <56-hex>\n"
            authorize_source (Filename.quote authorize_source)
-           (Filename.quote (stem authorize_source ^ ".Authorize.uplc"))))
+           (Filename.quote "Authorize.uplc")))
+
+(* Lane 50 (r2 R2): the contract-route hint fires only when the named
+   overlay's envelope check would admit the file. A lone `Cancel` never
+   satisfies the FC05 Claim-then-Cancel envelope and a lone validator named
+   `Vesting` never satisfies the FC01 exactly-Claim envelope, so both keep
+   the old E2401 body refusal (no `note:` command); the contract route then
+   refuses each with its own located envelope error. *)
+let test_factory_hint_only_when_envelope_admits _ =
+  with_temp_dir "adabasic-a1a-envelope-gate-" (fun directory ->
+      let output = Filename.concat directory "gate.uplc" in
+      let cancel_other = Filename.concat directory "cancel_other.abas" in
+      write cancel_other
+        ("CONTRACT LoneCancel\nTARGET Cardano.PlutusV3\n"
+        ^ "VALIDATOR Cancel SPENDING\nPARAMETER Limit AS Integer\n"
+        ^ "REQUIRE Limit > 0\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n");
+      let vesting_named = Filename.concat directory "vesting_named.abas" in
+      write vesting_named
+        ("CONTRACT Fc01Vesting\nTARGET Cardano.PlutusV3\n"
+        ^ "TYPE Signers AS LIST OF PaymentKeyHash MAX 8\n"
+        ^ "VALIDATOR Vesting SPENDING\n"
+        ^ "PARAMETER TxSigners AS Signers\n"
+        ^ "PARAMETER Beneficiary AS PaymentKeyHash\n"
+        ^ "PARAMETER TxValidityLower AS PosixTime\n"
+        ^ "PARAMETER Deadline AS PosixTime\n"
+        ^ "REQUIRE SIGNER_PRESENT(TxSigners, Beneficiary)\n"
+        ^ "REQUIRE VALIDITY_STARTS_AT_OR_AFTER(TxValidityLower, Deadline)\n"
+        ^ "ACCEPT\nEND VALIDATOR\nEND CONTRACT\n");
+      let check_plain ~label path span =
+        let status, stdout, stderr = run ["compile"; path; "-o"; output] in
+        assert_equal ~msg:(label ^ ": status") 1 status;
+        assert_equal ~msg:(label ^ ": stdout") "" stdout;
+        assert_equal ~msg:(label ^ ": exact old refusal")
+          (Printf.sprintf
+             "%s:%s: error: [ABAS-LOWER] [ABAS-E2401] checked validator body \
+              has no supported AdaBasic lowering\n"
+             path span)
+          stderr;
+        assert_bool (label ^ ": refusal writes no artifact")
+          (not (Sys.file_exists output))
+      in
+      check_plain ~label:"lone Cancel" cancel_other "5:1";
+      check_plain ~label:"Vesting-named" vesting_named "9:1";
+      let check_envelope ~label args code =
+        let status, stdout, stderr = run args in
+        assert_equal ~msg:(label ^ ": status") 1 status;
+        assert_equal ~msg:(label ^ ": stdout") "" stdout;
+        assert_bool (label ^ ": envelope refusal: " ^ stderr)
+          (contains stderr ("[" ^ code ^ "]"))
+      in
+      check_envelope ~label:"Cancel route envelope"
+        ["contract"; "compile"; "--validator"; "Cancel"; cancel_other; "-o";
+         output; "--custodian-hex"; ff]
+        "ABAS-A4G-FC05-ENVELOPE";
+      check_envelope ~label:"Vesting route envelope"
+        ["contract"; "compile"; "--validator"; "Vesting"; vesting_named; "-o";
+         output; "--beneficiary-hex"; one; "--deadline"; "100"]
+        "ABAS-A4H-FC01-ENVELOPE")
+
+(* Lane 50 (r2 R2): a multi-validator file with non-catalog names has no
+   contract route — the refusal says so instead of pointing at one, on the
+   plain route and on `contract compile --validator <name>` (both reach the
+   same shape check). A mixed file names the routed validator's command and
+   the unrouted names honestly. *)
+let test_multi_validator_without_catalog_names_has_no_contract_route _ =
+  with_temp_dir "adabasic-a1a-no-route-" (fun directory ->
+      let output = Filename.concat directory "gate.uplc" in
+      let multi_other = Filename.concat directory "multi_other.abas" in
+      write multi_other
+        ("CONTRACT TwoWays\nTARGET Cardano.PlutusV3\n"
+        ^ "VALIDATOR Open SPENDING\nACCEPT\nEND VALIDATOR\n"
+        ^ "VALIDATOR Shut SPENDING\nREJECT \"no\"\nEND VALIDATOR\nEND CONTRACT\n");
+      let expected =
+        Printf.sprintf
+          "%s:3:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` compiles \
+           one validator; contract `TwoWays` declares 2 validators (Open, \
+           Shut): there is no contract route for these validators\n"
+          multi_other
+      in
+      let status, stdout, stderr = run ["compile"; multi_other; "-o"; output] in
+      assert_equal ~msg:"plain: status" 1 status;
+      assert_equal ~msg:"plain: stdout" "" stdout;
+      assert_equal ~msg:"plain: exact refusal" expected stderr;
+      assert_bool "plain: refusal writes no artifact"
+        (not (Sys.file_exists output));
+      let status, stdout, stderr =
+        run
+          ["contract"; "compile"; "--validator"; "Open"; multi_other; "-o";
+           output]
+      in
+      assert_equal ~msg:"contract route: status" 1 status;
+      assert_equal ~msg:"contract route: stdout" "" stdout;
+      assert_equal ~msg:"contract route: exact refusal" expected stderr;
+      assert_bool "contract route: refusal writes no artifact"
+        (not (Sys.file_exists output));
+      let mixed = Filename.concat directory "mixed.abas" in
+      write mixed
+        ("CONTRACT MixedWays\nTARGET Cardano.PlutusV3\n"
+        ^ "VALIDATOR Claim SPENDING\nPARAMETER Owner AS PaymentKeyHash\n"
+        ^ "REQUIRE TRANSACTION_SIGNED_BY(Owner)\nACCEPT\nEND VALIDATOR\n"
+        ^ "VALIDATOR Open SPENDING\nACCEPT\nEND VALIDATOR\nEND CONTRACT\n");
+      let status, stdout, stderr = run ["compile"; mixed; "-o"; output] in
+      assert_equal ~msg:"mixed: status" 1 status;
+      assert_equal ~msg:"mixed: stdout" "" stdout;
+      assert_equal ~msg:"mixed: exact refusal"
+        (Printf.sprintf
+           "%s:3:1: error: [ABAS-LOWER] [ABAS-E2401] plain `compile` compiles \
+            one validator; contract `MixedWays` declares 2 validators \
+            (Claim, Open): compile Claim with the contract route; there is \
+            no contract route for Open\n\
+            note: adabasic contract compile --validator Claim %s -o %s \
+            --beneficiary-hex <56-hex> --deadline <n> --minimum <n>\n"
+           mixed (Filename.quote mixed) (Filename.quote "Claim.uplc"))
+        stderr)
 
 let test_vesting_claim_selects_vesting_overlay _ =
   with_temp_dir "adabasic-a1a-vesting-redirect-" (fun directory ->
@@ -463,6 +571,10 @@ let suite =
     "explain-errors-no-writes-and-determinism"
       >:: test_explain_errors_no_writes_and_determinism;
     "plain-compile-names-contract-route" >:: test_plain_compile_names_contract_route;
+    "factory-hint-only-when-envelope-admits"
+      >:: test_factory_hint_only_when_envelope_admits;
+    "multi-validator-without-catalog-names-has-no-contract-route"
+      >:: test_multi_validator_without_catalog_names_has_no_contract_route;
     "vesting-claim-selects-vesting-overlay"
       >:: test_vesting_claim_selects_vesting_overlay;
     "identity-contract-routes-compile" >:: test_identity_contract_routes_compile;

@@ -444,17 +444,22 @@ let e2403_outcome ~span =
   lowering_error_outcome ~span ~inner:"ABAS-E2403"
     ~message:"integer literal outside the finite backend range"
 
-(** Lane 50 (A1): the plain [compile] route compiles one validator and binds
-    no policy. A multi-validator contract, or a single validator that carries
-    PARAMETER bindings without a CONTEXT line (the factory-route shape), is
-    refused with the exact [contract compile --validator ...] command to run.
-    Catalog names map to the factory overlays (Claim/Cancel/Authorize carry
-    their flag sets; a single non-frozen Claim validator is the FC01 vesting
-    shape and selects [--validator Vesting], whose TxSigners binds from the
-    script context). Non-catalog names keep the lowering refusal: from a
-    multi-validator file there is no standalone source route (the contract
-    route re-enters this shape check), and a single non-catalog validator
-    with parameters is a check/eval-only shape. *)
+(** Lane 50 (A1; r2 R2): the plain [compile] route compiles one validator
+    and binds no policy. A multi-validator contract, or a single validator
+    that carries PARAMETER bindings without a CONTEXT line (the
+    factory-route shape), is refused with the exact [contract compile
+    --validator ...] command to run — but only when the named overlay's
+    envelope check would admit the file (see [overlay_envelope_admits]):
+    a hinted command that fails its own envelope check is worse than the
+    body refusal it replaces. Catalog names map to the factory overlays
+    (Claim/Cancel/Authorize carry their flag sets; a single non-frozen
+    Claim validator is the FC01 vesting shape and selects [--validator
+    Vesting], whose TxSigners binds from the script context). Non-catalog
+    names keep the lowering refusal: from a multi-validator file there is
+    no standalone source route (the contract route re-enters this shape
+    check), and a single non-catalog validator with parameters is a
+    check/eval-only shape. The hinted [-o] names [<Validator>.uplc] in the
+    working directory, never a repo-relative artifact path. *)
 let catalog_policy_flags = function
   | "claim" -> " --beneficiary-hex <56-hex> --deadline <n> --minimum <n>"
   | "cancel" -> " --custodian-hex <56-hex>"
@@ -468,12 +473,36 @@ let is_catalog_validator name =
   | "claim" | "cancel" | "authorize" | "vesting" -> true
   | _ -> false
 
-let output_stem filename =
-  if Filename.check_suffix filename ".abas" then
-    Filename.chop_suffix filename ".abas"
-  else filename
+(** Lane 50 (r2 R2): the named overlay's envelope check, run against the
+    checked contract before any hint is emitted. A lone [Cancel] never
+    satisfies the FC05 Claim-then-Cancel envelope, and a lone validator
+    named [Vesting] never satisfies the FC01 exactly-Claim envelope — so
+    those shapes keep the old body refusal instead of a command that fails
+    fast on its own envelope. Reuses the A4G (FC05), A4H (FC01) and FC03
+    envelope predicates; parameters and bodies are the contract route's own
+    located errors, not the hint's business. *)
+let overlay_envelope_admits ~contract_name validator_name
+    (contract : Core.contract) =
+  let frozen_factory =
+    String.equal (String.lowercase_ascii contract_name) "familyvaultclaim"
+  in
+  match String.lowercase_ascii validator_name with
+  | "claim" when frozen_factory ->
+      Result.is_ok (Basic_fc05_residual.check_canonical_envelope contract)
+  | "claim" ->
+      Result.is_ok (Basic_fc01_residual.exact_envelope contract)
+  | "cancel" ->
+      Result.is_ok (Basic_fc05_residual.check_canonical_envelope contract)
+  | "authorize" ->
+      Result.is_ok (Basic_fc03_residual.exact_validator contract)
+  | "vesting" ->
+      (* The [--validator Vesting] overlay is the FC01 envelope, which admits
+         exactly one validator named Claim: a lone validator literally named
+         Vesting can never satisfy it. *)
+      Result.is_ok (Basic_fc01_residual.exact_envelope contract)
+  | _ -> false
 
-let contract_command ~filename ~stem ~contract_name ~single validator_name =
+let contract_command ~filename ~contract_name ~single validator_name =
   let key = String.lowercase_ascii validator_name in
   let single_claim_vesting =
     single && String.equal key "claim"
@@ -490,7 +519,7 @@ let contract_command ~filename ~stem ~contract_name ~single validator_name =
     Some
       (Printf.sprintf "adabasic contract compile --validator %s %s -o %s%s"
          selector (Filename.quote filename)
-         (Filename.quote (stem ^ "." ^ selector ^ ".uplc"))
+         (Filename.quote (selector ^ ".uplc"))
          flags)
 
 let contract_route_outcome ~span ~message ~notes =
@@ -507,28 +536,48 @@ let contract_route_outcome ~span ~message ~notes =
   }
 
 let multi_validator_outcome ~filename ~span ~contract_name names =
-  let stem = output_stem filename in
-  let notes =
-    List.filter_map
+  let commands =
+    List.map
       (fun name ->
-        match
-          contract_command ~filename ~stem ~contract_name ~single:false name
-        with
-        | None -> None
-        | Some command -> Some command)
+        (name, contract_command ~filename ~contract_name ~single:false name))
       names
   in
+  let notes = List.filter_map snd commands in
+  let routed, unrouted =
+    List.partition (fun (_, command) -> command <> None) commands
+  in
+  let routed = List.map fst routed in
+  let unrouted = List.map fst unrouted in
   let message =
-    Printf.sprintf
-      "plain `compile` compiles one validator; contract `%s` declares %d \
-       validators (%s): compile one with the contract route"
-      contract_name (List.length names) (String.concat ", " names)
+    match routed, unrouted with
+    | _, [] ->
+        Printf.sprintf
+          "plain `compile` compiles one validator; contract `%s` declares \
+           %d validators (%s): compile one with the contract route"
+          contract_name (List.length names) (String.concat ", " names)
+    | [], _ ->
+        (* Lane 50 (r2 R2): the contract route re-enters this shape check,
+           so naming it for non-catalog validators points at a route that
+           does not exist for this file. Say so honestly. This outcome is
+           reached from both the plain route and [contract compile
+           --validator <name>], so both stay honest. *)
+        Printf.sprintf
+          "plain `compile` compiles one validator; contract `%s` declares \
+           %d validators (%s): there is no contract route for these \
+           validators"
+          contract_name (List.length names) (String.concat ", " names)
+    | _, _ ->
+        Printf.sprintf
+          "plain `compile` compiles one validator; contract `%s` declares \
+           %d validators (%s): compile %s with the contract route; there \
+           is no contract route for %s"
+          contract_name (List.length names) (String.concat ", " names)
+          (String.concat ", " routed) (String.concat ", " unrouted)
   in
   contract_route_outcome ~span ~message ~notes
 
 let parameterized_factory_outcome ~filename ~span ~contract_name name =
-  let stem = output_stem filename in
-  match contract_command ~filename ~stem ~contract_name ~single:true name with
+  match contract_command ~filename ~contract_name ~single:true name with
   | None -> e2401_outcome ~span
   | Some command ->
       let message =
@@ -2051,17 +2100,22 @@ let compile_checked_contract ?requested_optimization ?check_policy ~output_file
               nothing declared, nothing applied. *)
            | Ok _ -> chain ())
   in
-  (* Lane 50 (A1): a lone factory-shape validator (PARAMETERs, no CONTEXT
-     line, contract-route name) that the chain above leaves with exactly the
-     old E2401 body refusal never lowered on the plain route — name the
-     exact contract command instead of the body lowering confusion. Shapes
-     the chain lowers (the frozen single-action envelopes, any future
-     route) compile untouched: the replacement only fires on the exact old
-     refusal. *)
+  (* Lane 50 (A1; r2 R2): a lone factory-shape validator (PARAMETERs, no
+     CONTEXT line, contract-route name) that the chain above leaves with
+     exactly the old E2401 body refusal never lowered on the plain route —
+     name the exact contract command instead of the body lowering
+     confusion, but only when the named overlay's envelope check admits
+     this file ([overlay_envelope_admits]): a lone Cancel or a lone
+     Vesting-named validator keeps the old refusal, since the hinted
+     command would fail its own envelope check. Shapes the chain lowers
+     (the frozen single-action envelopes, any future route) compile
+     untouched: the replacement only fires on the exact old refusal. *)
   match contract.validators with
   | [ validator ]
     when validator.Core.parameters <> [] && validator.Core.context = None
-         && is_catalog_validator validator.Core.name -> (
+         && is_catalog_validator validator.Core.name
+         && overlay_envelope_admits ~contract_name:contract.name
+              validator.Core.name contract -> (
       match outcome with
       | {
        Compile.artifacts = None;
