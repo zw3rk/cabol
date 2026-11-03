@@ -343,7 +343,13 @@ let forced_sweep_refusal language_id : compile_outcome =
     encoder ([Cabol_uplc.Flat_encode], validated byte-for-byte
     against pluc on the 212-case battery). [None] when the program is
     unencodable (fail-closed), or on any internal anomaly (never on
-    compiler-produced terms). *)
+    compiler-produced terms). The encoder models the flat codec
+    bit-for-bit but NOT pluc's nesting-depth rejection: three survey
+    programs encode in the gate (plain 4562/12549 bytes) while pluc
+    rejects the plain variant ("Term nesting too deep in flat
+    encode"); the gate then keeps the swept variant (2267/4335),
+    which pluc accepts and which values-identical (see the R8
+    report). *)
 let exact_flat_bytes (prog : Cabol_uplc.Uplc_ast.program) : int option =
   match
     (try
@@ -361,11 +367,15 @@ let exact_flat_bytes (prog : Cabol_uplc.Uplc_ast.program) : int option =
     physically unchanged with zero shares, codegen emit-once is gated
     on the sweep-only [shared_k_] prefix, and the guard re-check
     never fires on guard-passing input). Hence the flat size never
-    exceeds main's, provided the encoder is exact for both programs
-    (it is validated byte-for-byte against pluc on 212 cases;
-    unencodable cases fall back to plain). The gate does not bound
-    CPU or memory; fee can rise when a size win is smaller than the
-    added execution cost.
+    exceeds main's wherever main's size is measurable (both variants
+    pluc-encodable): the encoder is byte-exact against pluc there
+    (212-case battery; every survey firing cross-checked, 0
+    kept-larger). Where main's artifact exceeds pluc's nesting limit
+    (unmeasurable, undeployable via the CLI flat path), the encoder
+    still yields bytes and the gate keeps the swept variant, which
+    pluc accepts and which is values-identical (3 survey programs).
+    The gate does not bound CPU or memory; fee can rise when a size
+    win is smaller than the added execution cost.
 
     The swept pipeline runs first (unchanged behavior, including its
     diagnostics and stderr). When it shares at least one group
