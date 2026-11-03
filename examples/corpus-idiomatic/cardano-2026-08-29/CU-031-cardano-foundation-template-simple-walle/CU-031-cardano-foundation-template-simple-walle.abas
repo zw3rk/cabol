@@ -70,6 +70,11 @@ CONTRACT FamilyFundsVault
 TARGET PlutusV3
 USES FundsDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU (Action =
+' Constr 0 ExecuteTx | Constr 1 Withdraw). Arm bodies unchanged.
+TYPE ExecuteTx AS CONSTR 0 ()
+TYPE Withdraw AS CONSTR 1 ()
+
 VALIDATOR Funds
     SPENDING CONTEXT Ctx
     DIM WalletConfig AS FundsDatum = Ctx.Datum

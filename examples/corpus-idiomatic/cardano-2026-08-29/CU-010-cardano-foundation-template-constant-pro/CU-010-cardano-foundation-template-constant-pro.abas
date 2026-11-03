@@ -65,6 +65,13 @@ CONTRACT FamilyConstantProductAmm
 TARGET PlutusV3
 USES AmmDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (AmmRedeemer = Constr 0 Deposit | Constr 1 Redeem | Constr 2 Swap).
+' Arm bodies unchanged.
+TYPE Deposit AS CONSTR 0 ()
+TYPE Redeem AS CONSTR 1 ()
+TYPE Swap AS CONSTR 2 ()
+
 VALIDATOR AmmPool
     SPENDING CONTEXT Ctx
     ' Decode the spent pool datum once; a missing or malformed datum

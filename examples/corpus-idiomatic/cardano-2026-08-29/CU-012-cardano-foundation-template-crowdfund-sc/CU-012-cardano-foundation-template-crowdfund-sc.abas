@@ -84,6 +84,14 @@ CONTRACT FamilyCrowdfunding
 TARGET PlutusV3
 USES CampaignDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU (Action =
+' Constr 0 CREATE | 1 DONATE | 2 WITHDRAW | 3 RECLAIM, Scalus enum
+' order). Arm bodies unchanged.
+TYPE Create AS CONSTR 0 ()
+TYPE Donate AS CONSTR 1 ()
+TYPE Withdraw AS CONSTR 2 ()
+TYPE Reclaim AS CONSTR 3 ()
+
 VALIDATOR Crowdfunding
     SPENDING CONTEXT Ctx
     ' Decode the spent campaign datum once; a missing or malformed

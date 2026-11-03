@@ -14,6 +14,13 @@ CONTRACT FamilyAuction
 TARGET PlutusV3
 USES AuctionDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU (Action:
+' BID = Constr 0, WITHDRAW = Constr 1, END = Constr 2); END is spelled
+' Settle here — see the arm note. Arm bodies unchanged.
+TYPE Bid AS CONSTR 0 ()
+TYPE Withdraw AS CONSTR 1 ()
+TYPE Settle AS CONSTR 2 ()
+
 VALIDATOR Auction
     SPENDING CONTEXT Ctx
     DIM AuctionState AS AuctionDatum = Ctx.Datum

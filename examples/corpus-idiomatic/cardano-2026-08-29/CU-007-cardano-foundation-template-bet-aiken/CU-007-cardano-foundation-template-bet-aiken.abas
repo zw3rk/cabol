@@ -32,6 +32,12 @@ CONTRACT FamilyBet
 TARGET PlutusV3
 USES BetDatumV1
 
+' Redeemer tags mined from the CABOL translation of this CU (Action:
+' JOIN = Constr 0 fieldless, ANNOUNCE_WINNER = Constr 1); the winner
+' field stays unread — see the arm note. Arm bodies unchanged.
+TYPE Join AS CONSTR 0 ()
+TYPE AnnounceWinner AS CONSTR 1 ()
+
 VALIDATOR Bet
     SPENDING CONTEXT Ctx
     ' The source spend arm requires its typed input datum in
