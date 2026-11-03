@@ -170,9 +170,99 @@ let suggestions_for_line current_line =
     renderer ([Error_report.format_error_with_context]) lays it out under
     its own location header and caret (CORRECTNESS-1/SOLID-1/DRY-1: this
     module no longer formats headers or carets). *)
-let syntax_error_details source_line =
+
+(* Lane 44 r3 (B5): unsupported jumps stay unsupported, but the
+   parser reports an error naming the structured alternative
+   instead of a generic syntax error. Grammar rules for these
+   would add `statement` alternatives and move the Menhir
+   conflict count, so recognition happens here on the failing
+   line. String literals are blanked first (a message text must
+   not trigger the hint) and `*>` comments cut, then whole words
+   match case-insensitively. *)
+let is_b5_word_char = function
+  | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-' | '_' -> true
+  | _ -> false
+
+let blank_b5_strings line =
+  let n = String.length line in
+  let buf = Bytes.of_string line in
+  let rec skip quote i =
+    if i >= n then i
+    else if line.[i] = quote then i + 1
+    else skip quote (i + 1)
+  in
+  let rec go i =
+    if i >= n then ()
+    else if line.[i] = '"' || line.[i] = '\'' then (
+      let j = skip line.[i] (i + 1) in
+      for k = i to min (n - 1) (max i (j - 1)) do
+        Bytes.set buf k ' '
+      done;
+      go j)
+    else go (i + 1)
+  in
+  go 0;
+  Bytes.to_string buf
+
+let contains_b5_phrase line phrase =
+  let upper = String.uppercase_ascii line in
+  let plen = String.length phrase in
+  let n = String.length upper in
+  let rec search i =
+    if i + plen > n then false
+    else if String.sub upper i plen <> phrase then search (i + 1)
+    else
+      let before_ok = i = 0 || not (is_b5_word_char upper.[i - 1]) in
+      let after_ok =
+        i + plen >= n || not (is_b5_word_char upper.[i + plen])
+      in
+      if before_ok && after_ok then true else search (i + 1)
+  in
+  search 0
+
+let cut_b5_comment line =
+  match String.index_opt line '*' with
+  | None -> line
+  | Some i ->
+      if i + 1 < String.length line && line.[i + 1] = '>' then
+        String.sub line 0 i
+      else line
+
+let is_b5_comment_line line =
+  let n = String.length line in
+  let rec skip i =
+    if i >= n then false
+    else
+      match line.[i] with
+      | ' ' | '\t' -> skip (i + 1)
+      | '*' -> true
+      | _ -> false
+  in
+  skip 0
+
+let b5_jump_hint source_line =
+  if is_b5_comment_line source_line then None
+  else
+    let code = cut_b5_comment (blank_b5_strings source_line) in
+    if contains_b5_phrase code "GO TO" then
+      Some
+        "GO TO is not supported: use PERFORM / EVALUATE instead of \
+         jumps"
+    else if contains_b5_phrase code "STOP RUN" then
+      Some "STOP RUN is not supported: use GOBACK to return from the contract"
+    else if contains_b5_phrase code "EXIT PARAGRAPH" then
+      Some
+        "EXIT PARAGRAPH is not supported: restructure with IF or EXIT \
+         PERFORM in the inline loop"
+    else if contains_b5_phrase code "EXIT SECTION" then
+      Some
+        "EXIT SECTION is not supported: restructure with IF or EXIT \
+         PERFORM in the inline loop"
+    else None
+
+let syntax_error_details_generic source_line =
   let buffer = Buffer.create 256 in
-  
+
   (* Error details *)
   Buffer.add_string buffer "\nError: ";
   
@@ -211,5 +301,12 @@ let syntax_error_details source_line =
     Buffer.add_string buffer "  - Missing END-IF, END-EVALUATE, or END-PERFORM\n";
     Buffer.add_string buffer "  - Missing END CONTRACT statement\n"
   end;
-  
+
   Buffer.contents buffer
+
+(** Dispatch: unsupported jumps report the structured alternative
+    (B5 above); everything else keeps the generic analysis. *)
+let syntax_error_details source_line =
+  match b5_jump_hint source_line with
+  | Some hint -> "\nError: " ^ hint ^ "\n"
+  | None -> syntax_error_details_generic source_line
