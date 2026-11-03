@@ -46,8 +46,14 @@
       *
       * Capability gaps on the locked surface (per CBL-26). The
       * translated subset keeps: spending datum required, redeemer
-      * dispatch, WITHDRAW fails, BID before expiration, END after
-      * expiration.
+      * dispatch, WITHDRAW fails. BID and END fail closed (CBL-28
+      * rung b, lane 53): their output/value legs have no attested
+      * locked construct, so both arms reject.
+      *
+      * Net acceptance relation (CBL-28, lane 53): strictly stronger
+      * than the source — every spending arm rejects, so source-valid
+      * bids and settlements reject; minting invocations reject at
+      * the boundary decode.
       *   - One LINKAGE boundary declares exactly one ScriptInfo
       *     constructor (LD-C3: TAG 1 is the one purpose
       *     declaration), so the source's mint (START) purpose
@@ -118,30 +124,32 @@
            IF AUCTION-DATUM IS NOT OMITTED
                EVALUATE MATCHING REDEEMER
                   WHEN CONSTR 0 ()
-      *    BID. Source also requires: a strictly higher new bid read
-      *    from the continuing output's inline datum, the new
-      *    bidder's signature, seller/asset/expiration unchanged,
-      *    the asset present on both sides, the outbid bidder
-      *    refunded exactly highest_bid, and no ada drained — all
-      *    needing output or value access (gap). Expressed: the
-      *    bidding phase closes before expiration.
-                     VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                         IS BEFORE EXPIRATION OF AUCTION-DATUM
+      *    BID (lane 53 fail-closed, CBL-28 rung b). Source also
+      *    requires: a strictly higher new bid read from the
+      *    continuing output's inline datum, the new bidder's
+      *    signature, seller/asset/expiration unchanged, the asset
+      *    present on both sides, the outbid bidder refunded exactly
+      *    highest_bid, and no ada drained — all needing output or
+      *    value access with no attested locked construct (CBL-25).
+      *    Accepting on the expiration fence alone would authorize
+      *    unverified state transitions, so the arm rejects.
+                     REJECT BECAUSE
+                         "BID CHECKS CANNOT BE VERIFIED"
                   WHEN CONSTR 1 ()
       *    WITHDRAW. The source fails unconditionally; refunds are
       *    paid inline in BID.
                      REJECT BECAUSE "WITHDRAW IS NOT SUPPORTED"
                   WHEN CONSTR 2 ()
-      *    END. Source also requires: exactly one asset-bearing
-      *    output, no continuing auction output, the lot to the
-      *    winner (or back to the seller when unsold), the high bid
-      *    to the seller, and the seller's signature when unsold —
-      *    all needing output or value access, and the unsold gate
-      *    needs the empty-bytes sentinel test (gaps). Expressed:
-      *    settlement only after expiration (valid_after applies in
-      *    both source sub-branches).
-                     VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
-                         IS AFTER EXPIRATION OF AUCTION-DATUM
+      *    END / Settle (lane 53 fail-closed, CBL-28 rung b).
+      *    Source auction.ak:198, :222-228 requires an asset-bearing
+      *    output, delivery to the highest bidder and seller payment
+      *    >= highest bid — all needing output or value access with
+      *    no attested locked construct (CBL-25); the unsold gate
+      *    needs the empty-bytes sentinel test (gap). Accepting on
+      *    the expiration fence alone would authorize unverified
+      *    settlement, so the arm rejects.
+                     REJECT BECAUSE
+                         "SETTLEMENT CHECKS CANNOT BE VERIFIED"
                   WHEN OTHER
                      REJECT BECAUSE "UNRECOGNISED AUCTION ACTION"
                END-EVALUATE
