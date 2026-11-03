@@ -2833,23 +2833,26 @@ and transform_stmt_body ctx stmt =
          _until / _times when the body contains EXIT PERFORM
          CYCLE). The application carries the kernel-state parameters
          read from the current bindings, so the loop continues with
-         the next iteration (VARYING step, then the UNTIL test) and
+         the next iteration (the UNTIL test on the current counter,
+         then the VARYING step — lane 44 r9, review R5 B1) and
          no later statement of the iteration runs. Nested loops
          install their own entry (innermost wins), so this cycles
          only the closest enclosing inline loop. Outside any inline
          loop — including a MAP loop, inside a performed paragraph,
-         or at top level — it is a located refusal. *)
+         or at top level — it is a located refusal (lane 44 r9,
+         review R5 B4: the statement location rides in the error so
+         the diagnostic names file:line:col). *)
       (match ctx.current_loop_cycles with
        | (cycle_cont, cycle_params) :: _ ->
            TContApp (cycle_cont, List.map mk_var cycle_params)
        | [] ->
-           Error.raise (UnsupportedPattern
+           Error.raise_located !Utils.current_stmt_loc
              "EXIT PERFORM CYCLE is only supported directly inside \
               an inline PERFORM ... END-PERFORM loop body (PERFORM \
               VARYING / UNTIL / TIMES): an out-of-line PERFORM \
               paragraph body or a PERFORM VARYING ... IN ... (MAP) \
               loop body cannot cycle its caller's loop — restructure \
-              with IF"))
+              with IF")
   | ContinueStmt ->
       (* COBOL no-op: produces no UPLC, returns VUnit so the
          sequence combinator threads correctly. *)
