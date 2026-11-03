@@ -8132,9 +8132,30 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
   and pluc values coincide with COBOL on every probed shape (static "N"
   parent takes OTHER; unconditional `MOVE "Y"` takes the IS-YES arm; a
   datum-conditional MOVE takes the correct arm for INPUT-N=0 and 1).
-  Related boundary: `WHEN <data-var>` (a non-88 identifier) refuses at CPS
-  (`UndefinedCondition`, `src/cps/transform_error.ml:77`). Commands: same
+  Related boundary (RESOLVED in lane 44, 94572300e, per the 2026-11-03
+  user decision): `WHEN <data-var>` (a non-88 identifier) no longer
+  refuses — `EVALUATE <subject> WHEN <data-item>` now compares
+  `subject = value` (literals and data items, numeric and
+  alphanumeric, kind-checked by CBL-67; kind mismatch refuses located
+  with `[CBL-67]`). Value cells in `test/reg_CBL44_perform_control.ml`
+  (literal taken 1, item taken 1, miss falls to OTHER 4) compile on
+  HEAD where pre-lane-44 MAIN refused (`UndefinedCondition`); the COBOL
+  values coincide. Conversely, `WHEN <condition-name>` (88-level)
+  under a non-`TRUE` subject is now a located refusal suggesting
+  `EVALUATE TRUE` (pre-lane-44 MAIN tested the condition and ignored
+  the subject: the recorded cell took OTHER, 2, where HEAD refuses).
+  `EVALUATE TRUE` condition arms are unchanged. Commands: same
   compile/evaluate route as (a).
+
+- **Lane-44 round 5 (planned): B1–B3 with minimal Midnight arms.**
+  `PERFORM n TIMES`, `PERFORM ... WITH TEST AFTER`, and
+  `EXIT PERFORM CYCLE` were implemented as a conflict-clean patch in
+  round 3 but not committed: the three new AST nodes make 14 matches
+  in `src/midnight/midnight_ir.ml` non-exhaustive, and that file is
+  off-limits to lane 44. Round 5 adds the minimal Midnight arms
+  (recurse for structural walkers; refuse with a located error on the
+  Midnight target where there is no lowering), then lands B1–B3 with
+  value cells, Menhir conflict counts, survey, checks, and judge.
 
 - **(c) OPEN: `TError` drops its message at codegen, so REJECT reasons are
   unobservable in pluc.** `src/uplc/codegen_textual.ml:495`
