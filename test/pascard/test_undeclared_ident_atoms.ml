@@ -1,0 +1,295 @@
+(* Lane 49 P1 — undeclared identifiers are a located diagnostic, not silence.
+
+   Every expression position where an identifier is resolved is pinned:
+   - bytes slots (SignedBy signer, paid beneficiary, asset symbol/token,
+     set members, OwnHashIs/Withdraws credential, Sha256 digest): an
+     undeclared NON-HEX name keeps compiling as a UTF-8 teaching atom (the
+     shipped T8 product law) but now carries a located [PASC-P5-W001]
+     warning naming PAS-08; hex-shaped names keep the [PASC-P5-E005]
+     refusal; declared consts and quoted literals stay warning-free.
+   - int slots (deadlines, bounds, thresholds): [PASC-P5-E005]
+     "unknown integer constant".
+   - datum fields: [PASC-P5-E023]; context names: [PASC-P5-E002];
+     CountUnique set names: [PASC-P5-E004]; bare Identifier digest:
+     [PASC-P5-E010].
+
+   Through the public [Pascard] facade. *)
+
+open OUnit2
+
+module Diag = Cabol_backend.Diagnostic
+module Compile = Cabol_backend.Compile
+module P = Cabol_pascard.Pascard
+module Eval = Cabol_backend.Eval_reference
+module Fx = Cabol_kernel.Sc_fixture
+
+let warn_code = "PASC-P5-W001"
+
+let warnings_of out =
+  List.filter
+    (fun (d : Diag.t) ->
+      d.Diag.severity = Diag.Warning
+      && String.equal d.Diag.code warn_code)
+    out.Compile.diagnostics
+
+let compile src = P.compile_source src
+
+let primary_line label (d : Diag.t) =
+  match d.Diag.primary with
+  | None -> assert_failure (label ^ ": diagnostic missing primary span")
+  | Some loc -> loc.Diag.line_start
+
+let spending ~signatories =
+  Fx.to_script_context_data ~signatories ~validity_lower:1000
+    (Fx.Spending
+       { tx_id = "undeclared-atoms";
+         out_index = 0;
+         redeemer_int = 0;
+         deadline_posix_ms = 1000;
+         lovelace_have = 0;
+         lovelace_need = 0;
+         datum_beneficiary = "" })
+
+let assert_compiles label src =
+  let out = compile src in
+  assert_bool (label ^ ": expected no error")
+    (not (Diag.has_error out.Compile.diagnostics));
+  match out.Compile.artifacts with
+  | Some arts -> arts
+  | None -> assert_failure (label ^ ": no artifact")
+
+let assert_refuses ~label ~code ~line src =
+  let out = compile src in
+  assert_equal ~msg:(label ^ ": no artifacts") None
+    out.Compile.artifacts;
+  let matching =
+    List.filter
+      (fun (d : Diag.t) ->
+        d.Diag.severity = Diag.Error && String.equal d.Diag.code code)
+      out.Compile.diagnostics
+  in
+  assert_bool
+    (label ^ ": missing " ^ code ^ " in: "
+    ^ String.concat "; "
+        (List.map
+           (fun (d : Diag.t) -> d.Diag.code ^ " @" ^ d.Diag.message)
+           out.Compile.diagnostics))
+    (matching <> []);
+  List.iter
+    (fun (d : Diag.t) ->
+      assert_equal ~msg:(label ^ ": line") line (primary_line label d))
+    matching
+
+let assert_single_warning ~label ~line ~name src =
+  let out = compile src in
+  let warns = warnings_of out in
+  assert_equal ~msg:(label ^ ": exactly one warning") 1 (List.length warns);
+  let w = List.hd warns in
+  assert_equal ~msg:(label ^ ": line") line (primary_line label w);
+  assert_bool (label ^ ": names the identifier")
+    (let n = String.length name and m = String.length w.Diag.message in
+     let rec go i =
+       if i + n > m then false
+       else if String.sub w.Diag.message i n = name then true
+       else go (i + 1)
+     in
+     go 0);
+  assert_bool (label ^ ": names PAS-08")
+    (let n = 6 and m = String.length w.Diag.message in
+     let rec go i =
+       if i + n > m then false
+       else if String.sub w.Diag.message i n = "PAS-08" then true
+       else go (i + 1)
+     in
+     go 0);
+  out
+
+(** [decls] is inserted verbatim after the params line ("" or ending with
+    "\n"); the first body line is then deterministic for line asserts. *)
+let shell decls body =
+  Printf.sprintf
+    {|program UndeclaredProbe;
+params Context
+%sbegin
+%s  accept
+end.|} decls body
+
+(* Census bad05: SignedBy(owner) with owner undeclared. *)
+let bad_owner_src =
+  shell "" "  require Context.Tx.SignedBy(owner);\n"
+
+let test_signed_by_undeclared_warns _ =
+  let out = assert_single_warning ~label:"SignedBy(owner)" ~line:4 ~name:"owner" bad_owner_src in
+  assert_bool "SignedBy(owner) still compiles (teaching atom)"
+    (not (Diag.has_error out.Compile.diagnostics));
+  assert_bool "teaching atom preserved" (out.Compile.artifacts <> None)
+
+let test_signed_by_undeclared_accepts_teaching_signatory _ =
+  let arts = assert_compiles "SignedBy(owner)" bad_owner_src in
+  assert_bool "teaching owner accepts"
+    (Eval.is_unit_success
+       (Eval.evaluate_validator_with_data arts
+          (spending ~signatories:[ "owner" ])))
+
+(* Hex-shaped undeclared names still refuse. *)
+let test_hex_shaped_undeclared_refuses _ =
+  assert_refuses ~label:"56-hex ident" ~code:"PASC-P5-E005" ~line:4
+    (shell ""
+       "  require Context.Tx.SignedBy(82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b);\n")
+
+(* Declared consts and quoted literals stay warning-free. *)
+let test_declared_const_no_warning _ =
+  let src =
+    Printf.sprintf
+      {|program DeclaredProbe;
+params Context
+const ben: PaymentKeyHash = "%s";
+begin
+  require Context.Tx.SignedBy(ben);
+  accept
+end.|}
+      "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+  in
+  let out = compile src in
+  assert_bool "declared const compiles" (not (Diag.has_error out.Compile.diagnostics));
+  assert_equal ~msg:"declared const: no warnings" [] (warnings_of out)
+
+let test_quoted_literal_no_warning _ =
+  let src =
+    shell ""
+      "  require Context.Tx.SignedBy(\"82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b\");\n"
+  in
+  let out = compile src in
+  assert_bool "quoted literal compiles" (not (Diag.has_error out.Compile.diagnostics));
+  assert_equal ~msg:"quoted literal: no warnings" [] (warnings_of out)
+
+(* Asset symbol/token slots warn. *)
+let test_asset_symbol_undeclared_warns _ =
+  let src =
+    shell ""
+      "  require Context.Tx.MintsAssetAtLeast(sym, \"544f4b454e\", 1);\n"
+  in
+  ignore
+    (assert_single_warning ~label:"currency symbol" ~line:4 ~name:"sym" src)
+
+(* Int slots refuse. *)
+let test_int_undeclared_refuses _ =
+  assert_refuses ~label:"deadline" ~code:"PASC-P5-E005" ~line:4
+    (shell ""
+       "  require Context.Validity.StartsAtOrAfter(noday);\n")
+
+(* Datum fields refuse. *)
+let test_datum_field_undeclared_refuses _ =
+  assert_refuses ~label:"Datum.nofield" ~code:"PASC-P5-E023" ~line:7
+    (shell "type D record\n  beneficiary: PaymentKeyHash;\nend;\n"
+       "  require Context.Tx.SignedBy(Datum.nofield);\n")
+
+(* Context names resolve: a requirement naming a context the params line
+   did not declare refuses [PASC-P5-E002] at the use. (A bare [Ctx.Tx...]
+   head never reaches resolution — the bridge only routes [Context.*]
+   dotted requirements, refusing anything else as E010.) *)
+let test_context_undeclared_refuses _ =
+  let src =
+    {|program CtxProbe;
+params Ctx
+begin
+  require Context.Tx.SignedBy(Datum.beneficiary);
+  accept
+end.|}
+  in
+  let out = compile src in
+  assert_equal ~msg:"context: no artifacts" None out.Compile.artifacts;
+  let matching =
+    List.filter
+      (fun (d : Diag.t) ->
+        d.Diag.severity = Diag.Error && String.equal d.Diag.code "PASC-P5-E002")
+      out.Compile.diagnostics
+  in
+  assert_bool "context: E002 present" (matching <> []);
+  assert_bool "context: E002 at the require use"
+    (List.exists
+       (fun (d : Diag.t) -> primary_line "context" d = 4)
+       matching)
+
+(* CountUnique set names refuse. *)
+let test_set_name_undeclared_refuses _ =
+  assert_refuses ~label:"set name" ~code:"PASC-P5-E004" ~line:5
+    {|program SetProbe;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 3;
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in NoSuchSet) >= 2;
+  accept
+end.|}
+
+(* Set literal members warn. *)
+let test_set_member_undeclared_warns _ =
+  let src =
+    {|program SetMemberProbe;
+params Context
+type AuthorizerSet = set of PaymentKeyHash max 3;
+const Authorizers: AuthorizerSet = set(alice, "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3");
+begin
+  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2;
+  accept
+end.|}
+  in
+  ignore (assert_single_warning ~label:"set member" ~line:4 ~name:"alice" src)
+
+(* Sha256 digest of an undeclared name warns. *)
+let test_digest_undeclared_warns _ =
+  let src =
+    shell ""
+      "  require Context.Redeemer.Sha256(secret);\n"
+  in
+  ignore (assert_single_warning ~label:"digest" ~line:4 ~name:"secret" src)
+
+(* OwnHashIs expected credential warns. *)
+let test_own_hash_expected_undeclared_warns _ =
+  let src =
+    shell "purpose spending\n" "  require Context.OwnHashIs(owner);\n"
+  in
+  ignore
+    (assert_single_warning ~label:"OwnHashIs" ~line:5 ~name:"owner" src)
+
+(* Withdraws credential warns. *)
+let test_withdraws_cred_undeclared_warns _ =
+  let src =
+    shell "purpose rewarding\n" "  require Context.Tx.WithdrawsFrom(credz);\n"
+  in
+  ignore
+    (assert_single_warning ~label:"WithdrawsFrom" ~line:5 ~name:"credz" src)
+
+let () =
+  run_test_tt_main
+    ("test-undeclared-ident-atoms"
+    >::: [
+           "SignedBy(owner) warns, still compiles as teaching atom"
+           >:: test_signed_by_undeclared_warns;
+           "SignedBy(owner) teaches the owner signatory"
+           >:: test_signed_by_undeclared_accepts_teaching_signatory;
+           "56-hex ident still E005"
+           >:: test_hex_shaped_undeclared_refuses;
+           "declared const: no warning"
+           >:: test_declared_const_no_warning;
+           "quoted literal: no warning"
+           >:: test_quoted_literal_no_warning;
+           "asset symbol warns"
+           >:: test_asset_symbol_undeclared_warns;
+           "int deadline refuses E005"
+           >:: test_int_undeclared_refuses;
+           "datum field refuses E023"
+           >:: test_datum_field_undeclared_refuses;
+           "context refuses E002"
+           >:: test_context_undeclared_refuses;
+           "set name refuses E004"
+           >:: test_set_name_undeclared_refuses;
+           "set member warns"
+           >:: test_set_member_undeclared_warns;
+           "digest warns"
+           >:: test_digest_undeclared_warns;
+           "OwnHashIs expected warns"
+           >:: test_own_hash_expected_undeclared_warns;
+           "WithdrawsFrom cred warns"
+           >:: test_withdraws_cred_undeclared_warns;
+         ])

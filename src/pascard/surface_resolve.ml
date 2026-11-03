@@ -630,9 +630,24 @@ let is_hex_alphabet value =
          | _ -> false)
        value
 
+(** Located-warning code for unbound non-hex identifiers that bake as UTF-8
+    teaching atoms (P1 diagnostics lane, 2026-11-03). The fallback itself
+    is the shipped T8 product law (teaching labels remain UTF-8 atoms); the
+    warning names PAS-08 so a typo such as [owner] is visible instead of
+    compiling silently into a short-byte credential check. *)
+let teaching_atom_warning_code = "PASC-P5-W001"
+
+let teaching_atom_warning_message ~label name =
+  Printf.sprintf
+    "undeclared identifier %S bakes as a UTF-8 teaching atom in this %s \
+     slot; corpus artifacts must name every signer/credential via a \
+     Datum.<field> or a declared constant (PAS-08)"
+    name label
+
 (** Near-digest PKH widths including exact 56. Unbound hex-shaped idents
     must not bake as UTF-8 teaching atoms. Short teaching labels such as
-    ["bne"] / ["deadbeef"] stay teaching. *)
+    ["bne"] / ["deadbeef"] stay teaching (with a [teaching_atom_warning_code]
+    warning). *)
 let pkh_hex_shaped value =
   let len = String.length value in
   is_hex_alphabet value && len >= 54 && len <= 58
@@ -680,8 +695,12 @@ let decode_quoted_hex_literal ~subject ~hex_len ~byte_len ~code ~normalize ~repo
 let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
   let exception Resolve_refused in
   let diagnostics = ref [] in
+  let warnings = ref [] in
   let add ?related code primary message =
     diagnostics := v2_diagnostic ?related code primary message :: !diagnostics
+  in
+  let warn code primary message =
+    warnings := v2_diagnostic code primary message :: !warnings
   in
   try
   let report code span message = add code span message in
@@ -1088,7 +1107,10 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
       if pkh_hex_shaped value then (
         add "PASC-P5-E005" span (hex_shaped_pkh_refusal_message value);
         None)
-      else Some { P.value; span }
+      else (
+        warn teaching_atom_warning_code span
+          (teaching_atom_warning_message ~label:"bounded-set member" value);
+        Some { P.value; span })
     in
     let resolve_set_member = function
       | S.Payment_key_hash_literal { value; span } -> (
@@ -1285,7 +1307,10 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
   in
   let teaching_or_hex_shaped_pkh span value =
     if pkh_hex_shaped value then refuse_hex_shaped_pkh span value
-    else P.Bytes_lit (value, span)
+    else (
+      warn teaching_atom_warning_code span
+        (teaching_atom_warning_message ~label:"PaymentKeyHash" value);
+      P.Bytes_lit (value, span))
   in
   (* R-P (2026-10-03): typed Constr redeemer reads. The accessor names its
      context binding like any other dotted path, and carries its own field
@@ -1570,7 +1595,20 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
   let expect_digest_operand expr =
     let use_span = S.span_of_expr expr in
     match expr with
-    | S.Payment_key_hash_literal { value; span } -> P.Bytes_lit (value, span)
+    | S.Payment_key_hash_literal { value; span } -> (
+        (* P1: bare names reach the digest slot as unvalidated literals (the
+           bridge has no quoted/unquoted distinction here). A declared
+           constant resolves to its bytes; an undeclared non-hex name warns
+           (teaching atom, fail-closed downstream); hex keeps the current
+           decode-or-refuse lowering (the digest may be intended hex). *)
+        match find_pkh_constant value with
+        | Some constant -> P.Bytes_lit (constant.P.value, span)
+        | None ->
+            if is_hex_alphabet value then P.Bytes_lit (value, span)
+            else (
+              warn teaching_atom_warning_code span
+                (teaching_atom_warning_message ~label:"Sha256 digest" value);
+              P.Bytes_lit (value, span)))
     | S.String_literal { value; span } -> P.Bytes_lit (value, span)
     | S.Datum_field_ref { field; _ } ->
         ignore (find_record_field field);
@@ -1677,7 +1715,9 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
                      (Printf.sprintf
                         "expected a %s quoted hex literal, Datum.<field>, or \
                          declared constant" label)
-               | None, None -> ());
+               | None, None ->
+                   warn teaching_atom_warning_code span
+                     (teaching_atom_warning_message ~label value));
             P.Bytes_lit (value, span))
     | S.Identifier ident -> (
         match find_pkh_constant ident.S.spelling with
@@ -1696,7 +1736,9 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
                      (Printf.sprintf
                         "expected a %s quoted hex literal, Datum.<field>, or \
                          declared constant" label)
-               | None, None -> ());
+               | None, None ->
+                   warn teaching_atom_warning_code ident.S.span
+                     (teaching_atom_warning_message ~label ident.S.spelling));
             P.Bytes_lit (ident.S.spelling, ident.S.span))
     | S.Datum_field_ref { field; _ } -> (
         match find_record_field field with
@@ -2271,10 +2313,12 @@ let resolve_v2_with_set_expr_spans ~set_expr_spans (program : S.v2_program) =
   let diagnostics = List.rev !diagnostics in
   if diagnostics <> [] then Error diagnostics
   else
-    Ok { P.name = program.S.name.S.spelling; name_span = program.S.name.S.span;
-         parameters; purpose = program.S.purpose; sets = List.map snd set_types;
-         constants; pkh_constants; actions; records = typed_records; body;
-         span = program.S.span }
+    Ok
+      ( { P.name = program.S.name.S.spelling; name_span = program.S.name.S.span;
+          parameters; purpose = program.S.purpose; sets = List.map snd set_types;
+          constants; pkh_constants; actions; records = typed_records; body;
+          span = program.S.span },
+        List.rev !warnings )
   with Resolve_refused -> Error (List.rev !diagnostics)
 
 let resolve_v2 (program : S.v2_program) =
