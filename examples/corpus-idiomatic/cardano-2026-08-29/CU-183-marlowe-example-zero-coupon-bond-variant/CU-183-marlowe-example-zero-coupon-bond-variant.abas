@@ -128,6 +128,14 @@
 CONTRACT FamilyMarloweZeroCouponBondVariant
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU (the
+' model's Marlowe inputs: Constr 0 lender IDeposit, Constr 1
+' borrower IDeposit, Constr 2 timeout close); the CASE labels name
+' the two deposit classes (see header), and ELSE covers the
+' timeout-close class. Arm bodies unchanged.
+TYPE Lend AS CONSTR 0 ()
+TYPE Repay AS CONSTR 1 ()
+
 VALIDATOR ZeroCouponBondVariant
     SPENDING CONTEXT Ctx
 

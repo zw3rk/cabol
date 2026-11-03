@@ -45,6 +45,11 @@ CONTRACT FamilyHeliosFaucet
 TARGET PlutusV3
 USES FaucetDatumV1
 
+' Redeemer tag mined from the CABOL translation of this CU
+' (Withdraw = Constr 0 [sender_pkh, access_token_name]); the
+' payload fields stay unread. Arm bodies unchanged.
+TYPE Withdraw AS CONSTR 0 ()
+
 VALIDATOR Faucet
     SPENDING CONTEXT Ctx
     ' Requiring and decoding the faucet datum mirrors the

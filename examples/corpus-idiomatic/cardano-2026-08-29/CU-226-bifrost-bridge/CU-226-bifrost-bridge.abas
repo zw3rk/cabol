@@ -147,6 +147,18 @@
 CONTRACT FamilyBifrostPegIn
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU: the
+' withdraw redeemer carries ActionType Close = Constr 0 and
+' CompletePegIn = Constr 1. The Mint arm belongs to the sibling
+' PegInMintRedeemer (Constr 0 there) — a different purpose's
+' redeemer that collides with Close at tag 0 — so Mint takes the
+' shell-assigned tag 2 to keep the three shell arms distinct. All
+' three arms reject; the tag values cannot change the accept
+' relation. Arm bodies unchanged.
+TYPE Mint AS CONSTR 2 ()
+TYPE Close AS CONSTR 0 ()
+TYPE CompletePegIn AS CONSTR 1 ()
+
 VALIDATOR PegIn
     SPENDING CONTEXT Ctx
 
