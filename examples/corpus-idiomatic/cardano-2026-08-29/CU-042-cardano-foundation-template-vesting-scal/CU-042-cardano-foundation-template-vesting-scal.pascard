@@ -15,35 +15,45 @@
     positive withdrawal is available at or before start and the source's
     requested <= available cap rejects there; the strict spelling keeps
     the inclusive lower bounds wallets emit from passing one tick early.
-    Recorded capability gaps (the expressible subset is translated, never
-    invented): the redeemer's amount payload is unread (no payload binding
-    on this surface), so require(amount > 0) and the cap requested <=
-    available are not spelled; the linear schedule itself
-    (initialAmount*(t-start)/duration, released = initialAmount -
+    Inexpressible security-feeding legs (round 6: no subset of such a
+    leg is accepted, so the body fails closed — see below): the
+    redeemer's amount payload has a PAS-33 IntField read but no
+    sanctioned predicate can state require(amount > 0) (no > form,
+    only >=) or the cap requested <= available (no = form; value
+    predicates cannot consume redeemer operands); the linear schedule
+    itself (initialAmount*(t-start)/duration, released = initialAmount -
     contractAmount, available = linearVesting - released) needs
-    if/then/else and * - arithmetic (gaps PAS-15(5)/(11)); the
-    double-satisfaction guard exactly one own-credential input has no
-    surface check; the beneficiary ADA accounting adaOut == requested +
-    adaIn - fee is an exact computed balance with no arithmetic and no
-    exact-balance predicate (ValuePaidToAtLeast is AtLeast with a datum
-    constant, so it is not used); and the partial-withdrawal legs (exactly
-    one continuing output; continuing address == own address incl. the
+    if/then/else and * - arithmetic (gaps PAS-15(5)/(11), PAS-34 has
+    no - or +); the double-satisfaction guard exactly one
+    own-credential input has no surface check; the beneficiary ADA
+    accounting adaOut == requested + adaIn - fee is an exact computed
+    balance with no arithmetic and no exact-balance predicate
+    (ValuePaidToAtLeast is AtLeast with a datum constant, so it is
+    not used); and the partial-withdrawal legs (exactly one
+    continuing output; continuing address == own address incl. the
     staking credential; continuing value == own value minus the request
     with native tokens kept; continuing datum == the original datum) need
     output scanning, value operations, and the full-vs-partial branch
-    (PAS-15(5)/(6)/(12)), so both withdrawal cases collapse into the
-    accept after the two guards. PosixTime/Lovelace stay Integer fields in
+    (PAS-15(5)/(6)/(12)). Because these dropped conjuncts feed
+    security (amount, recipient balance, state output) and well-formed
+    attack values (a zero or over-cap amount) are not malformed unread
+    data, the decoding-strictness decision does not cover them (r6
+    ruling). The body therefore fails closed (PAS-19 rung b) with the
+    PasCard fail-closed idiom: require Context.Tx.SignedBy(nobody),
+    where nobody is the all-zero 28-byte key hash const — satisfying
+    it needs a key whose blake2b-224 hash is all zeros, which is
+    computationally infeasible, so every spend rejects, including
+    source-valid releases (disclosed). The two expressed guards stay
+    as necessary conditions. PosixTime/Lovelace stay Integer fields in
     source declaration order (no PosixTime type, no unit conversion);
     source error-message strings are dropped (a failed require aborts; no
     reject-with-message form). Net acceptance relation vs the source:
-    neither weaker nor stronger — weaker on the vested-amount class (after
-    start any beneficiary-signed withdrawal passes where the source caps
-    it by the linear schedule plus the beneficiary-balance and
-    continuing-output legs) and stronger on the anomalous surplus corner
-    (the source can accept t <= start when the contract holds more than
-    initialAmount; this artifact rejects all t <= start). Every accepting
-    path still requires the beneficiary's signature and a present,
-    well-shaped datum, so unauthenticated parties cannot move funds.
+    strictly stronger (fail-closed) — no real-key transaction is
+    accepted here, so nothing the artifact accepts does the source
+    reject, and every source-accepted release (including the
+    fully-valid ones) is rejected here; review sets the posture
+    (PAS-19). The former surplus-corner note is subsumed: all
+    t <= start still reject, and now so does every later spend.
 
     unit-id: CU-042-cardano-foundation-template-vesting-scal
     corpus-row: CC-0042
@@ -61,6 +71,7 @@
 program CardanoFoundationTemplateVestingScalus;
 params Context
 purpose spending
+const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
 type VestingConfig record
   beneficiary: PaymentKeyHash;
   startTimestamp: Integer;
@@ -70,5 +81,6 @@ end;
 begin
   require Context.Tx.SignedBy(Datum.beneficiary);
   require Context.Validity.StartsAfter(Datum.startTimestamp);
+  require Context.Tx.SignedBy(nobody);
   accept
 end.

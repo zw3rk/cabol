@@ -65,13 +65,6 @@ type measurement_evidence = {
 
 let error_of_bridge = Surface_bridge.error_to_string
 
-let valid_identifier value =
-  let is_first c =
-    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c = '_'
-  in
-  let is_rest c = is_first c || (c >= '0' && c <= '9') || c = '-' in
-  String.length value > 0 && is_first value.[0] && String.for_all is_rest value
-
 let hex_alphabet value =
   String.for_all
     (function '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true | _ -> false)
@@ -86,15 +79,20 @@ let pkh_hex_shaped value =
 (** DEF-H-09: a real PubKeyHash spelling is hexadecimal. The v2 surface
     resolves quoted hex keyhash literals ([decode_quoted_pkh]) and
     deliberately refuses unquoted hex-shaped identifiers — including
-    letter-led ones that [valid_identifier] would accept — so the
-    hex-shape check must come first and quote every hex-shaped spelling;
-    only non-hex teaching labels stay raw. *)
+    letter-led ones an identifier check would accept — so the
+    hex-shape check must come first and quote every hex-shaped spelling.
+    FAM-2 (user decision 2026-11-03): no UTF-8 teaching atom remains in
+    key-hash slots, so a non-hex specialization has no v2 spelling — the
+    adapter refuses it and the caller passes the 56-hex keyhash string
+    (the DEF-H-09 convention), which the surface decodes to 28 bytes. *)
 let pkh_source_spelling (what : string) (value : string) :
     (string, string) result =
   if pkh_hex_shaped value then Ok ("\"" ^ value ^ "\"")
-  else if valid_identifier value then Ok value
   else
-    Error (Printf.sprintf "%s is not a valid PasCard identifier spelling" what)
+    Error
+      (Printf.sprintf
+         "%s is not a 56-hex PaymentKeyHash spelling; the v2 adapter cannot spell it"
+         what)
 
 (** The v2 surface resolves a quoted 56-hex literal to its decoded 28 bytes
     ([Residual_line_dsl.normalize_source_keyhash]); mirror that so the FC05

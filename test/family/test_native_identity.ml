@@ -35,6 +35,20 @@ let frozen_cust =
   pin_credential "cust"
     "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
 
+(* FC03 authorizers per flagship_envelope.ml (FAM-2, user decision
+   2026-11-03): the teaching atoms "a1"/"a2" no longer sign. *)
+let frozen_a1 =
+  pin_credential "a1"
+    "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+
+let frozen_a2 =
+  pin_credential "a2"
+    "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
+
+let frozen_other =
+  pin_credential "other"
+    "865a8e2ab14d2dc3b6f68e244b03af75c9bdaa6e0d62b8ae57ca0458"
+
 let spending_just_datum_beneficiary = function
   | U.Constr
       ( _,
@@ -90,12 +104,12 @@ let test_pascard _ =
          ("PasCard FC03 v2 parse: "
          ^ Cabol_pascard.Surface_bridge.error_to_string error));
   let fc03_accept_data =
-    pascard_context ~redeemer:0 ~signatories:[ "a1"; "a2" ]
+    pascard_context ~redeemer:0 ~signatories:[ frozen_a1; frozen_a2 ]
       ~validity_lower:0 ~outputs:[]
   in
   let fc03_reject_data =
-    pascard_context ~redeemer:0 ~signatories:[ "a1" ] ~validity_lower:0
-      ~outputs:[]
+    pascard_context ~redeemer:0 ~signatories:[ frozen_a1 ]
+      ~validity_lower:0 ~outputs:[]
   in
   let fc03_output = P.compile_source fc03_source in
   let fc03_artifact =
@@ -155,9 +169,14 @@ let test_pascard _ =
    | _ -> assert_failure "PasCard FC03 reports were not native");
 
   let module V = Cabol_pascard.Recovery_vault in
+  (* FAM-2 (user decision 2026-11-03): the v2 adapter spells only 56-hex
+     specs, so the vault specializes to the frozen family keys; vectors
+     below carry the decoded bytes. *)
   let spec =
-    { V.beneficiary = Cabol_kernel.Types.Pub_key_hash.of_string "beneficiary";
-      custodian = Cabol_kernel.Types.Pub_key_hash.of_string "custodian";
+    { V.beneficiary = Cabol_kernel.Types.Pub_key_hash.of_string
+        "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
+      custodian = Cabol_kernel.Types.Pub_key_hash.of_string
+        "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4";
       deadline = Cabol_kernel.Types.Posix_time.of_z (Z.of_int 1000);
       minimum_payout = Cabol_kernel.Types.Lovelace.of_z (Z.of_int 40) }
   in
@@ -177,17 +196,17 @@ let test_pascard _ =
       (V.evaluate_artifact compiled.V.artifact data)
   in
   evaluate "Claim accept" true
-    (pascard_context ~redeemer:0 ~signatories:[ "beneficiary" ]
-       ~validity_lower:1000 ~outputs:[ ("beneficiary", 40) ]);
+    (pascard_context ~redeemer:0 ~signatories:[ frozen_ben ]
+       ~validity_lower:1000 ~outputs:[ (frozen_ben, 40) ]);
   evaluate "Claim reject" false
-    (pascard_context ~redeemer:0 ~signatories:[ "beneficiary" ]
-       ~validity_lower:1000 ~outputs:[ ("beneficiary", 39) ]);
+    (pascard_context ~redeemer:0 ~signatories:[ frozen_ben ]
+       ~validity_lower:1000 ~outputs:[ (frozen_ben, 39) ]);
   evaluate "Cancel accept" true
-    (pascard_context ~redeemer:1 ~signatories:[ "custodian" ] ~validity_lower:0
-       ~outputs:[ ("other", 0) ]);
+    (pascard_context ~redeemer:1 ~signatories:[ frozen_cust ]
+       ~validity_lower:0 ~outputs:[ (frozen_other, 0) ]);
   evaluate "Cancel reject" false
     (pascard_context ~redeemer:1 ~signatories:[] ~validity_lower:0
-       ~outputs:[ ("other", 0) ])
+       ~outputs:[ (frozen_other, 0) ])
 
 let adabasic_fc03_source = {|CONTRACT MultisigThreshold
 TARGET Cardano.PlutusV3

@@ -14,20 +14,26 @@
     list.has membership test over transaction.extra_signatories) is
     inlined (no function declarations on this surface, PAS-15(7))
     into require Context.Tx.SignedBy(Datum.owner). Second, the
-    redeemer's provided_owner_hash must equal the datum owner — this
-    leg is inexpressible here: SpendRedeemer is a record payload and
-    the only sanctioned redeemer predicates are Sha256 (a preimage
-    check; the source performs no hashing) and Message (a literal
-    payload check), with no equality-against-datum predicate
-    (PAS-13), so the leg is dropped as a recorded capability gap.
-    The artifact therefore accepts strictly more than the source:
-    any owner-signed spend, whatever redeemer payload it carries —
-    a weaker acceptance relation, recorded as weaker, not
-    equivalent. Mitigating context, not a claim of equivalence: the
-    redeemer is fully spender-supplied data, so in the source the
-    equality leg is trivially satisfied by any signer (set
-    provided_owner_hash := owner); the owner signature is the
-    binding constraint in both. owner is the Aiken
+    redeemer's provided_owner_hash must equal the datum owner
+    (bridge.ak:20) — this leg is inexpressible here: comparisons
+    between two reads are not sanctioned (PAS-33 DON'T), the only
+    sanctioned redeemer predicates are Sha256 (a preimage check; the
+    source performs no hashing) and Message (a literal payload check),
+    with no equality-against-datum predicate (PAS-13), and = itself
+    is a gap (PAS-15(11)). The round-5 closest-leg rendering
+    (require Context.Tx.SignedBy(Context.Redeemer.BytesField(0)),
+    co-sign) is removed in round 6: requiring both keys to sign is
+    not owner equality — an owner-plus-attacker co-signed spend with
+    a mismatching payload accepts where the source rejects
+    (security-058-cosigned-mismatch) — and no subset of a
+    security-feeding leg is accepted (r6 ruling). The arm therefore
+    fails closed (PAS-19 rung b) with the PasCard fail-closed idiom:
+    require Context.Tx.SignedBy(nobody), where nobody is the
+    all-zero 28-byte key hash const — satisfying it needs a key
+    whose blake2b-224 hash is all zeros, which is computationally
+    infeasible, so every spend rejects, including source-valid ones
+    (disclosed). The redeemer is now unread and unconstrained: the
+    arm rejects regardless of redeemer shape. owner is the Aiken
     VerificationKeyHash spelled PaymentKeyHash, the only evidenced
     key-hash type on this surface (CU-112). The Aiken else(_) { fail },
     which rejects every non-spend purpose, is the purpose spending
@@ -50,10 +56,12 @@
 program AdasoulsCardanoEvmBridge;
 params Context
 purpose spending
+const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
 type BridgeDatum record
   owner: PaymentKeyHash;
 end;
 begin
   require Context.Tx.SignedBy(Datum.owner);
+  require Context.Tx.SignedBy(nobody);
   accept
 end.

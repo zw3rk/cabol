@@ -111,6 +111,48 @@ let assert_diagnostic ~msg ~code ~line src =
       | None ->
           assert_failure (Printf.sprintf "%s: diagnostic has no primary" msg))
 
+(* FAM-2 (user decision 2026-11-03): the symbol/token/party placeholders
+   are declared consts spelling frozen 28-byte keys (clearly synthetic);
+   shell bodies move to line 12. Fixture vectors that must match carry
+   the decoded keys. The operator-word probe name [div] is likewise a
+   declared const, so the cell still proves [div] lexes as an identifier. *)
+let mp_policyA_hex = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+let mp_tokenA_hex = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+let mp_out_addr0_hex = "e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0"
+
+let decode_mp_hex hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad frozen hex " ^ hex)
+
+let mp_out_addr0 = decode_mp_hex mp_out_addr0_hex
+
+(** FAM-2: rewrite every TxOut address in [ctx] to the frozen party key
+    (TxInfo.outputs only; values and datum untouched). *)
+let with_output_party pkh ctx =
+  let swap_txout = function
+    | U.Constr (tag, _ :: value :: rest) ->
+        U.Constr (tag, Fix.data_ledger_address ~pkh :: value :: rest)
+    | _ -> assert_failure "mp: TxOut not Constr[addr; Value; …]"
+  in
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) ->
+          let fields =
+            List.mapi
+              (fun i field ->
+                if i = 2 then
+                  match field with
+                  | U.DataList outs -> U.DataList (List.map swap_txout outs)
+                  | _ -> assert_failure "mp: outputs not DataList"
+                else field)
+              fields
+          in
+          U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+      | _ -> assert_failure "mp: TxInfo not Constr")
+  | _ -> assert_failure "mp: ScriptContext not Constr"
+
 (** Rebuild SC→TxInfo outputs, replacing each TxOut Value (field 1). *)
 let map_output_values (f : unit -> U.data) (ctx : U.data) : U.data =
   let swap_txout (o : U.data) : U.data =
@@ -179,28 +221,41 @@ let set_datum_int_at (index : int) (v : int) (ctx : U.data) : U.data =
       | _ -> assert_failure "mp: ScriptInfo not Spending")
   | _ -> assert_failure "mp: ScriptContext not 3-field Constr"
 
-let base_ctx () = Fix.to_script_context_data (Fix.c01_accept_fixture ())
+(** FAM-2: the c01 default output pays the stale placeholder label;
+    rewrite it to the frozen party key so output-reading programs match. *)
+let base_ctx () =
+  with_output_party mp_out_addr0
+    (Fix.to_script_context_data (Fix.c01_accept_fixture ()))
 
 (* ------------------------------------------------------------------ *)
 (* Sources (PAS-17 shell 1, clauseless route register). The datum is   *)
 (* [Constr 0 [B beneficiary; I x; I y]] — indices 0/1/2.               *)
 (* ------------------------------------------------------------------ *)
 
+let mp_div_hex = "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+
+let shell_consts =
+  Printf.sprintf
+    "const policyA: PaymentKeyHash = \"%s\";\nconst tokenA: PaymentKeyHash = \
+     \"%s\";\nconst out_addr0: PaymentKeyHash = \"%s\"; const div: \
+     PaymentKeyHash = \"%s\";\n"
+    mp_policyA_hex mp_tokenA_hex mp_out_addr0_hex mp_div_hex
+
 let shell_mp program_body =
   Printf.sprintf
     "program MpProbe;\nparams Context\ntype D record\n  beneficiary: \
-     PaymentKeyHash;\n  x: Integer;\n  y: Integer;\nend;\nbegin\n%s  \
+     PaymentKeyHash;\n  x: Integer;\n  y: Integer;\nend;\n%sbegin\n%s  \
      accept\nend.\n"
-    program_body
+    shell_consts program_body
 
 (* The legacy shell: a legacy predicate leg and no value predicates, so
    the program stays on the canonical/teaching routes. *)
 let shell_legacy program_body =
   Printf.sprintf
     "program MpLegacy;\nparams Context\ntype D record\n  beneficiary: \
-     PaymentKeyHash;\n  x: Integer;\n  y: Integer;\nend;\nbegin\n%s  \
+     PaymentKeyHash;\n  x: Integer;\n  y: Integer;\nend;\n%sbegin\n%s  \
      accept\nend.\n"
-    program_body
+    shell_consts program_body
 
 (* ------------------------------------------------------------------ *)
 (* 1. Parse positivity — all three operators, all Integer slots, the    *)
@@ -333,7 +388,7 @@ let test_div_truncation_signs _ =
      located refusal proves; the runtime twin is the mod -7 mod 2 case
      in the check-time test below. *)
   assert_diagnostic ~msg:"7 div -2 folds to -3; negative literal bound refuses"
-    ~code:"PASC-P5-E009" ~line:9
+    ~code:"PASC-P5-E009" ~line:12
     (div_src "7 div -2")
 
 (* ------------------------------------------------------------------ *)
@@ -364,12 +419,12 @@ let test_mod_truncation_signs _ =
      literal bound at CHECK time (PASC-P5-E009, located) — the refusal
      itself PINS the sign law. *)
   assert_diagnostic ~msg:"-7 mod 2 folds to -1; negative literal bound refuses"
-    ~code:"PASC-P5-E009" ~line:9
+    ~code:"PASC-P5-E009" ~line:12
     (mod_src "-7 mod 2");
   (* Negative dividend, negative divisor: -7 mod -2 = -1 → the same
      check-time refusal. *)
   assert_diagnostic ~msg:"-7 mod -2 folds to -1; negative literal bound refuses"
-    ~code:"PASC-P5-E009" ~line:9
+    ~code:"PASC-P5-E009" ~line:12
     (mod_src "-7 mod -2")
   (* The division identity (a div b)*b + (a mod b) = a is pinned by the
      pair of tests above: 7 = 3*2+1, -7 = 3*-2+(-1), -7 = (-3)*2+(-1). *)
@@ -426,14 +481,14 @@ let test_runtime_modulo_by_zero _ =
 let test_check_time_literal_zero _ =
   (* Dynamic dividend, literal zero divisor: refused before lowering. *)
   assert_diagnostic ~msg:"Datum.x div 0 must refuse at check time"
-    ~code:"PASC-P5-E026" ~line:9
+    ~code:"PASC-P5-E026" ~line:12
     (shell_mp "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, Datum.x div 0);\n");
   (* Literal-only tree: the folded path refuses too. *)
   assert_diagnostic ~msg:"5 div 0 must refuse at check time"
-    ~code:"PASC-P5-E026" ~line:9
+    ~code:"PASC-P5-E026" ~line:12
     (shell_mp "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, 5 div 0);\n");
   assert_diagnostic ~msg:"5 mod 0 must refuse at check time"
-    ~code:"PASC-P5-E026" ~line:9
+    ~code:"PASC-P5-E026" ~line:12
     (shell_mp "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, 5 mod 0);\n");
   (* Control: 0 as the DIVIDEND is fine — it folds to bound 0, which is
      trivially met (the family's absent/zero-bound semantics). *)
@@ -451,10 +506,10 @@ let test_check_time_literal_zero _ =
 
 let test_legacy_route_refusal _ =
   assert_diagnostic ~msg:"dynamic validity-deadline arithmetic must refuse"
-    ~code:"PASC-P5-E027" ~line:9
+    ~code:"PASC-P5-E027" ~line:12
     (shell_legacy "  require Context.Validity.StartsAtOrAfter(Datum.x * 2);\n");
   assert_diagnostic ~msg:"dynamic paid-amount arithmetic must refuse"
-    ~code:"PASC-P5-E027" ~line:9
+    ~code:"PASC-P5-E027" ~line:12
     (shell_legacy
        "  require Context.Tx.ValuePaidToAtLeast(Datum.beneficiary, Datum.x div 2);\n")
 
@@ -468,7 +523,7 @@ let test_legacy_literal_fold _ =
     shell_legacy "  require Context.Tx.ValuePaidToAtLeast(out_addr0, 2 * 3);\n"
   in
   let arts6 = compile_ok ~msg:"legacy folded minimum 6" src6 in
-  (* The c01 output pays out_addr0 lovelace 10. *)
+  (* FAM-2: the keyed c01 output pays the frozen party key 10 lovelace. *)
   assert_unit ~msg:"folded 2*3=6 <= 10" (eval arts6 (base_ctx ()));
   let src12 =
     shell_legacy "  require Context.Tx.ValuePaidToAtLeast(out_addr0, 2 * 6);\n"
@@ -484,18 +539,18 @@ let test_legacy_literal_fold _ =
 let test_malformed_uses _ =
   (* Arithmetic in a bytes slot (SignedBy) — the multiplicative level only
      parses at Integer slots; the STAR position is located. *)
-  parse_fails_at ~msg:"arith in a bytes slot must refuse" ~line:9 ~col:49
+  parse_fails_at ~msg:"arith in a bytes slot must refuse" ~line:12 ~col:49
     (shell_mp "  require Context.Tx.SignedBy(Datum.beneficiary * Datum.x);\n");
   (* Dangling operator. *)
-  parse_fails_at ~msg:"dangling operator must refuse" ~line:9 ~col:63
+  parse_fails_at ~msg:"dangling operator must refuse" ~line:12 ~col:63
     (shell_mp "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, 2 * );\n");
   (* Unknown const leaf — a located resolve diagnostic. *)
   assert_diagnostic ~msg:"unknown integer const leaf must refuse"
-    ~code:"PASC-P5-E005" ~line:9
+    ~code:"PASC-P5-E005" ~line:12
     (shell_mp "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, price * 2);\n");
   (* A wrong-typed datum leaf is located. *)
   assert_diagnostic ~msg:"bytes datum leaf in an int tree must refuse"
-    ~code:"PASC-P5-E005" ~line:9
+    ~code:"PASC-P5-E005" ~line:12
     (shell_mp "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, Datum.beneficiary * 2);\n")
 
 (* ------------------------------------------------------------------ *)

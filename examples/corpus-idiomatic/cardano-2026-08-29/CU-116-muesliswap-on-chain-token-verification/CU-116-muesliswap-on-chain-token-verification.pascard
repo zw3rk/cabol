@@ -59,15 +59,20 @@
     source takes NoRedeemer (:15): no redeemer is declared and
     acceptance is redeemer-independent.
 
-    Posture (PAS-19): the signer guard is fail closed; net acceptance
-    relation vs the source spending leg is weaker — every
-    artifact-accepted spend satisfies the source's signer gate, but
-    source-rejected spends pass here, e.g. trusted tokens delivered
-    outside the contract address, or outputs to the contract whose
-    datums name a signer that neither signed nor mints, since the whole
-    output loop is unexpressible. No signers, hashes, or amounts beyond
-    the datum's own signer field are fabricated; no deadline exists in
-    the source and none is added.
+    Posture (PAS-19): the arm carries the expressed signer guard plus an
+    unsatisfiable SignedBy(nobody) require (56-zero instantiation
+    placeholder const, PAS-21(3); CU-063 precedent) and fails closed
+    (PAS-19(b)) — the expressed signer subset alone would admit
+    source-rejected spends, e.g. trusted tokens delivered outside the
+    contract address, or outputs to the contract whose datums name a
+    signer that neither signed nor mints, since the whole output loop
+    (per-output scan, value/dict lookups, output-datum resolution,
+    successor gate) is unexpressible. Net acceptance relation vs the
+    source spending leg is strictly stronger: every source-accepted
+    spend is rejected here for want of the output legs, and nothing the
+    artifact accepts does the source reject. No signers, hashes, or
+    amounts beyond the datum's own signer field are fabricated; no
+    deadline exists in the source and none is added.
 
     unit-id: CU-116-muesliswap-on-chain-token-verification
     corpus-row: CC-0116
@@ -85,10 +90,12 @@
 program MuesliswapOnChainTokenVerification;
 params Context
 purpose spending
+const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
 type Registration record
   signer: PaymentKeyHash;
 end;
 begin
   require Context.Tx.SignedBy(Datum.signer);
+  require Context.Tx.SignedBy(nobody);
   accept
 end.
