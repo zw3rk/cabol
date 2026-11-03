@@ -49,6 +49,13 @@
 CONTRACT FamilyPlutusNftMint
 TARGET PlutusV3
 
+' Redeemer tags mined from the CABOL translation of this CU
+' (MintPolarity, plutus_nft.ak 13-16, declaration order: RMint =
+' Constr 0, RBurn = Constr 1, both nullary). The source is minting;
+' this shell is spending (see header). Arm bodies unchanged.
+TYPE RMint AS CONSTR 0 ()
+TYPE RBurn AS CONSTR 1 ()
+
 VALIDATOR PlutusNft
     SPENDING CONTEXT Ctx
 

@@ -136,6 +136,16 @@
 CONTRACT FamilyPaymentSubscription
 TARGET PlutusV3
 
+' Redeemer tags for the spend arm mined from the PasCard sibling
+' translation of this CU (SpendPayment, types.ak:65-90: Extend =
+' Constr 0, MerchantWithdraw = Constr 1, Unsubscribe = Constr 2,
+' SubscriberWithdraw = Constr 3); the CABOL translation covers the
+' mint half (Init/Terminate). Arm bodies unchanged.
+TYPE Extend AS CONSTR 0 ()
+TYPE MerchantWithdraw AS CONSTR 1 ()
+TYPE Unsubscribe AS CONSTR 2 ()
+TYPE SubscriberWithdraw AS CONSTR 3 ()
+
 VALIDATOR Payment
     SPENDING CONTEXT Ctx
 

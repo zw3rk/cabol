@@ -119,6 +119,12 @@
 CONTRACT FamilyTeddySwapUAda
 TARGET PlutusV3
 
+' Redeemer tag mined from the CABOL translation of this CU
+' (ContractInteractionRedeemer = CONSTR 2). The source is
+' rewarding; this shell is spending (see header). Arm bodies
+' unchanged.
+TYPE WithdrawUAdaStakingPosition AS CONSTR 2 ()
+
 VALIDATOR UAda
     SPENDING CONTEXT Ctx
 
