@@ -101,9 +101,16 @@ let client_source =
    signatures (Lower/Pascard/Surface_bridge .mli) and the installed
    pascard unit inventory are unchanged; consumers rebuild against
    the new imported Cabol_uplc CRC. Lower and Surface_bridge do not
-   move. *)
+   move.
+
+   Lane 49 re-pin (Pascard only, 2026-11-03): the P1 diagnostics lane
+   adds the additive [warnings] field to [Canonical_v2.parsed]
+   (teaching-atom warnings travel with [Ok]) and the matching payload
+   to [resolve_v2_with_set_expr_spans]/[resolve_v2]; every old value
+   keeps its exact type and the installed unit inventory is unchanged.
+   Lower and Surface_bridge do not move. *)
 let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
-let pascard_cmi_digest = "967b12c9bfd6c2b2029497a0421466ad"
+let pascard_cmi_digest = "e436293ecdd957e73cdfe70bc7f48939"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"

@@ -467,6 +467,25 @@ let test_reference_accept_reject_each_live_residual _ =
              ~signers:[ signer custodian ] ~validity_lower:10)))
 
 let assert_fail_closed label source route =
+  (* G2 (class 5, DEBT-DEFECTS-4): legacy refusal strings name the source
+     file ([path ^ ":" ^ ...]); strip this test's own path before checking
+     the exact diagnostic code. *)
+  let path =
+    match route with
+    | `Fc01 -> "test/karda/k1b-fc01.karda"
+    | `Fc03 -> "test/karda/k1b-fc03.karda"
+    | `Fc05 -> "test/karda/k1b-fc05.karda"
+  in
+  let strip_prefix message =
+    let prefix = path ^ ":" in
+    if
+      String.length message >= String.length prefix
+      && String.sub message 0 (String.length prefix) = prefix
+    then
+      String.sub message (String.length prefix)
+        (String.length message - String.length prefix)
+    else message
+  in
   match compile_result source route with
   | Ok outcome ->
       (match outcome.artifacts with
@@ -474,7 +493,7 @@ let assert_fail_closed label source route =
        | None -> assert_bool (label ^ ": diagnostics missing") (outcome.diagnostics <> []))
   | Error message ->
       assert_bool (label ^ ": missing semantic diagnostic: " ^ message)
-        (String.starts_with ~prefix:"KARD-E" message)
+        (String.starts_with ~prefix:"KARD-E" (strip_prefix message))
 
 let test_semantic_negatives_fail_closed _ =
   let fc01_wrong_projection =

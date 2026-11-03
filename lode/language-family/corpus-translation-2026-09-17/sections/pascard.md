@@ -1655,3 +1655,7 @@ In-source form, a Free Pascal long switch where a `{...}` comment would start: `
 **DO** — `pascard compile --unchecked=ledger-context`: the accepting context accepts, and a validity closure `Constr 2 []` accepts (with the class on: rejects by check).
 
 **DON'T** — with only `ledger-context` off, a bytes deadline in the datum still rejects by check, and a ScriptInfo retagged to another purpose still rejects.
+
+### PAS-04 vs PAS-05-amended spelling note (lane 49 round 2, 2026-11-03)
+
+PAS-04's evidenced `PaymentKeyHash` spelling names the source-ecosystem field type; in-file datum-record declarations follow the PAS-05-amended builtin lattice (`PubKeyHash`/`Integer`) — the amended row governs declarations (CU-032/148/231/235/236 re-spelled `PaymentKeyHash` → `PubKeyHash`, each now compiles; any other `PaymentKeyHash` declaration still refuses `PASC-E2504`). Older rows stand unchanged.

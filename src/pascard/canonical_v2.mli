@@ -5,6 +5,7 @@ type flagship = Fc01 | Fc03
 type parsed = {
   surface : Surface_ast.v2_program;
   typed : Pascore.v2_program;
+  warnings : Surface_ast.diagnostic list;
 }
 
 val parse :
