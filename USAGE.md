@@ -423,8 +423,11 @@ is a located compile error wherever the language needs character
 data from it (CBL-79). Such an item is an integer — a numeric
 `VALUE` binds the COBOL integer, and an integer write keeps that
 classification — so a `STRING` source, `LENGTH OF`, or an `INSPECT`
-byte operand (target, search, replacement, `TALLYING` search item)
-refuses with CBL-79 naming the item, its usage and its role:
+byte operand (a character target, a character search operand, a
+`REPLACING` replacement) refuses with CBL-79 naming the item, its
+usage and its role. A `TALLYING` search item over a whole-table list
+target (an `OCCURS` table or LINKAGE list) stays legal: list counting
+compares Data values, so a numeric needle compiles:
 
 ```
 prog.cabol:13:11: error: [CBL-79] STRING source N is a USAGE BINARY integer (PIC 9(3)); it holds an integer, not character data; use a DISPLAY item.
