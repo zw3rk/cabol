@@ -32,7 +32,7 @@ val append_after_loop_exits :
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
 val contains_exit_app : Cps_ast.cont list -> Cps_ast.term -> bool
 val as_bare_exit_transfer : Cps_ast.cont list -> Cps_ast.term -> bool
-val refuse_exit_unthreadable : unit -> 'a
+val refuse_exit_unthreadable : ?site:string -> Cps_ast.term -> 'a
 val branch_halts : Cps_ast.term -> bool
 val reaches_thalt : Cps_ast.term -> bool
 val may_halt : Cps_ast.term -> bool

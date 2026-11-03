@@ -6907,7 +6907,8 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                     | None
                       when Transform_perform.contains_exit_app
                              exit_conts s_term ->
-                        Transform_perform.refuse_exit_unthreadable ()
+                        Transform_perform.refuse_exit_unthreadable
+                          ~site:"stmt-seq" s_term
                     | None
                       when Transform_perform.halt_needs_drop s_term ->
                         (* Y1 (lane 41 r5), narrowed lane 41 r8: [s]
@@ -6994,7 +6995,8 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                           position — refuse loudly rather than sequence
                           past the exit. Unreachable for
                           statement-lowered terms. *)
-                       Transform_perform.refuse_exit_unthreadable ()
+                       Transform_perform.refuse_exit_unthreadable
+                         ~site:"tail-seq" s_term
                    | None
                      when Transform_perform.halt_needs_drop s_term ->
                        (* Y1 (lane 41 r5), narrowed lane 41 r8: [s]

@@ -805,12 +805,23 @@ let as_bare_exit_transfer exit_conts t =
     splice cannot place it). Never silently sequence past it:
     wrapping would run the sequenced code after the loop's exit
     code. Unreachable for statement-lowered terms; fires loudly if
-    an unhandled shape ever carries a transfer. *)
-let refuse_exit_unthreadable () =
-  Error.raise
-    (UnsupportedPattern
-       "cannot lower EXIT PERFORM here: the transfer reaches a \
-        position the loop threading cannot enter; please restructure")
+    an unhandled shape ever carries a transfer.
+    Lane 44 r5 (F3/N6): the refusal carries the offending term's own
+    source location (outermost [TLocated]), falling back to the
+    statement currently being transformed — the same fallback the
+    halt-erase refusal uses. *)
+let refuse_exit_unthreadable ?(site = "?") term =
+  (match Sys.getenv_opt "CABOL_DEBUG_REFUSAL_SITE" with
+   | Some "1" -> Printf.eprintf "REFUSAL-SITE %s\n%!" site
+   | _ -> ());
+  let loc =
+    match term with
+    | TLocated (loc, _) -> Some loc
+    | _ -> !Utils.current_stmt_loc
+  in
+  Error.raise_located loc
+    "cannot lower EXIT PERFORM here: the transfer reaches a \
+     position the loop threading cannot enter; please restructure"
 
 (** Splice [after] into the loop's own exit rests inside [fixapp]
     (known to bind [self]): rebuild the [(fix (lambda self. NEXT))]
@@ -988,7 +999,7 @@ and append_after_loop_exits ?(force_gate = false) ?(exit_conts = []) term after 
              loudly instead of miscompiling. Unreachable for
              statement-lowered terms (transfers only occur in
              completion positions, which absorb above). *)
-          refuse_exit_unthreadable ()
+          refuse_exit_unthreadable ~site:"append-branch" branch
         else TLet (fresh_var "ignore", branch, after)
       in
       match
@@ -1175,7 +1186,7 @@ let extend_body_with_recurse ?(exit_conts = []) body_term recursive_call =
          transfer and not spliceable) — refuse loudly rather than
          sequence past the exit. Unreachable for statement-lowered
          bodies. *)
-      refuse_exit_unthreadable ()
+      refuse_exit_unthreadable ~site:"extend-recurse" body_term
   | None when halt_needs_drop body_term ->
       trace_drop "extend-haltneed";
       body_term
