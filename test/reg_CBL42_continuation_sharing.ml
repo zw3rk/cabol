@@ -23,7 +23,13 @@
     default (120s), and two R7 artifact-gate pins ([c42_b14],
     [c42_b15]): the sweep fires at default, the value is pinned
     (234 / 4), HEAD matches L41 at both levels, and the default flat
-    size does not exceed MAINX's bytes. *)
+    size does not exceed MAINX's bytes; plus R8 exact-size pins
+    ([c42_b14_exact], [c42_b15_exact]: flat byte-equal to MAINX),
+    two swept-path fallback cells ([c42_gate_fallback_refuse] with
+    CABOL_DEBUG_SWEEP_FAIL=1 and [c42_gate_fallback_raise] with
+    =raise: plain result kept with the per-path fallback decision),
+    and a both-pipelines-fail cell ([c42_gate_both_fail]: forced
+    swept failure changes nothing when the program is refused). *)
 
 open OUnit2
 
@@ -870,6 +876,158 @@ let check_gate_cell name ~source ~cases _ =
                 (show hline) (show_b b))))
     cases
 
+(** Exact-size cell (lane 42 R8): the kept default artifact must be
+    byte-identical in flat size to the pinned MAINX size (not merely
+    bounded by it): the gate keeps the swept variant only when its
+    exact encoding is strictly smaller, else the plain variant, which
+    is MAINX's bytes. Value and L41 equality as in [check_gate_cell].
+    [cases] lists (level-name, datum, pinned-head, exact flat bytes,
+    assert-firing). *)
+let check_exact_cell name ~source ~cases _ =
+  require_pluc ();
+  let head_exe = require_head () in
+  List.iter
+    (fun (lname, datum, head, exact_flat, fires) ->
+      let tag = name ^ "-" ^ lname in
+      let path = Filename.temp_file ("cbl42_" ^ name) ".cabol" in
+      Fun.protect
+        ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+        (fun () ->
+          let oc = open_out_bin path in
+          Fun.protect
+            ~finally:(fun () -> close_out_noerr oc)
+            (fun () -> output_string oc source);
+          let level = `Default in
+          let rc, out, uplc =
+            compile_path ~env_prefix:"CABOL_DEBUG_CONT_STATS=1 " head_exe
+              path level
+          in
+          assert_equal ~msg:(tag ^ ": HEAD must compile") 0 rc;
+          if fires then
+            assert_bool
+              (tag ^ ": sweep must fire (>= 1 share); log: " ^ first_line out)
+              (contains_sub out ~sub:"cont-stats sweep occ=");
+          let u =
+            match uplc with
+            | Some u -> u
+            | None ->
+                assert_failure
+                  (tag ^ ": HEAD refused ("
+                  ^ replace_all (first_line out) ~sub:path ~rep:"SRC"
+                  ^ "), want value " ^ head)
+          in
+          let flat = flat_size_of_uplc u in
+          assert_equal
+            ~msg:(Printf.sprintf "%s: HEAD flat %d <> exact pin %d" tag flat
+                    exact_flat)
+            exact_flat flat;
+          (match contains_sub out ~sub:"cont-stats gate decision=" with
+          | true -> ()
+          | false ->
+              assert_failure
+                (tag ^ ": no gate decision logged; log: " ^ first_line out));
+          let _, eout = eval_uplc u datum in
+          let line = first_line eout in
+          assert_bool
+            (Printf.sprintf "%s: HEAD value %S lacks prefix %S" tag line head)
+            (starts_with line ~prefix:head);
+          (match l41_exe with
+          | None -> skip_if true (tag ^ ": L41 not provided")
+          | Some exe ->
+              let b = run_exe exe ~label:(name ^ "-bL") source level datum in
+              let show_b = function
+                | `Eval line -> "eval:" ^ line
+                | `Refuse line -> "refuse:" ^ line
+              in
+              assert_equal
+                ~msg:(Printf.sprintf "%s: HEAD eval <> L41 %S" tag (show_b b))
+                (show_b b) ("eval:" ^ line))))
+    cases
+
+(** Fallback cell (lane 42 R8 S3): with the swept pipeline forced to
+    fail ([CABOL_DEBUG_SWEEP_FAIL=1] refuses, [=raise] raises), the
+    result must still be the plain pipeline's: rc 0, the pinned value,
+    the exact plain flat size, and the per-path gate decision
+    ([plain(swept-failed)] for a refusal, [plain(swept-raised)] for an
+    exception). [mode] is the hook setting. *)
+let check_fallback_cell name ~source ~mode ~head ~exact_flat _ =
+  require_pluc ();
+  let head_exe = require_head () in
+  let path = Filename.temp_file ("cbl42_" ^ name) ".cabol" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc source);
+      let env =
+        Printf.sprintf "CABOL_DEBUG_SWEEP_FAIL=%s CABOL_DEBUG_CONT_STATS=1 "
+          mode
+      in
+      let rc, out, uplc =
+        compile_path ~env_prefix:env head_exe path `Default
+      in
+      assert_equal
+        ~msg:(name ^ ": forced swept failure must still compile; log: " ^ out)
+        0 rc;
+      let want_decision =
+        if mode = "raise" then "decision=plain(swept-raised)"
+        else "decision=plain(swept-failed)"
+      in
+      assert_bool
+        (name ^ ": gate must log " ^ want_decision ^ "; log: "
+       ^ first_line out)
+        (contains_sub out ~sub:want_decision);
+      let u =
+        match uplc with
+        | Some u -> u
+        | None ->
+            assert_failure
+              (name ^ ": fallback refused (" ^ first_line out ^ ")")
+      in
+      let flat = flat_size_of_uplc u in
+      assert_equal
+        ~msg:(Printf.sprintf "%s: fallback flat %d <> plain pin %d" name flat
+                exact_flat)
+        exact_flat flat;
+      let _, eout = eval_uplc u d0 in
+      let line = first_line eout in
+      assert_bool
+        (Printf.sprintf "%s: fallback value %S lacks prefix %S" name line head)
+        (starts_with line ~prefix:head))
+
+(** Both-fail cell (lane 42 R8 S3): on a program both pipelines refuse
+    (garbage source: parse error before the backend), forcing the
+    swept path to fail must not change the outcome: the SWEEP_FAIL run
+    and the plain (NO_SWEEP) run must agree on rc (nonzero) and the
+    normalised first line. *)
+let check_both_fail_cell name ~source _ =
+  let head_exe = require_head () in
+  let path = Filename.temp_file ("cbl42_" ^ name) ".cabol" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc source);
+      let rc_f, out_f, _ =
+        compile_path ~env_prefix:"CABOL_DEBUG_SWEEP_FAIL=1 " head_exe path
+          `Default
+      in
+      let rc_p, out_p, _ =
+        compile_path ~env_prefix:"CABOL_DEBUG_NO_SWEEP=1 " head_exe path
+          `Default
+      in
+      assert_bool (name ^ ": invalid program must fail") (rc_f <> 0);
+      assert_equal
+        ~msg:(name ^ ": forced-fail rc <> plain rc") rc_p rc_f;
+      assert_equal
+        ~msg:(name ^ ": forced-fail output <> plain output")
+        (replace_all (first_line out_p) ~sub:path ~rep:"SRC")
+        (replace_all (first_line out_f) ~sub:path ~rep:"SRC"))
+
 (** Firing value cell (lane 42 R3, review N1): the sweep must fire
     (>= 1 [cont-stats sweep occ=] line via the default-off stats
     hook in the child compile) AND HEAD/L41 outcomes must be
@@ -1068,6 +1226,21 @@ let suite =
                   (`Default, "dflt", d0, int4, Some 1103, true);
                   (`O1, "o1", d0, int4, None, false);
                 ];
+         "c42_b14_exact"
+         >:: check_exact_cell "c42_b14_exact" ~source:c42_b14
+              ~cases:[ ("dflt", d0, int234, 1141, true) ];
+         "c42_b15_exact"
+         >:: check_exact_cell "c42_b15_exact" ~source:c42_b15
+              ~cases:[ ("dflt", d0, int4, 1103, true) ];
+         "c42_gate_fallback_refuse"
+         >:: check_fallback_cell "c42_gate_fallback_refuse" ~source:c42_b14
+              ~mode:"1" ~head:int234 ~exact_flat:1141;
+         "c42_gate_fallback_raise"
+         >:: check_fallback_cell "c42_gate_fallback_raise" ~source:c42_b14
+              ~mode:"raise" ~head:int234 ~exact_flat:1141;
+         "c42_gate_both_fail"
+         >:: check_both_fail_cell "c42_gate_both_fail"
+              ~source:"THIS IS NOT CABOL\n";
        ]
 
 let () = run_test_tt_main suite

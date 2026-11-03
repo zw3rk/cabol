@@ -793,8 +793,11 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
   let first, fell_back =
     try (run_swept (), false) with _ -> (run_plain (), true)
   in
-  if fell_back then first
-  else
+  if fell_back then begin
+    (if cont_stats_enabled () then
+       Printf.eprintf "cont-stats gate decision=plain(swept-raised)\n%!");
+    first
+  end else
     match first.artifacts with
     | None ->
         (* The swept pipeline failed or refused (or the forced-failure
