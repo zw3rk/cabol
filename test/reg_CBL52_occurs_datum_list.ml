@@ -705,6 +705,117 @@ let test_imp_reject_short _ =
   check_reject ~label:"imp-short" ~uplc
     ~arg:(spending_arg "" (imp_datum [ "I 7" ]))
 
+(* ---------- Out-of-path tables keep the legacy PIC rule (B3) ---------- *)
+
+(* A WORKING-STORAGE table whose PIC and USAGE disagree reads by PIC:
+   the datum boundary never checks WS tables, so the legacy PIC
+   X/A-unwraps-bytes rule applies (USAGE-first faulted on the VALUE
+   bytes). *)
+let ws_conflict_src ~id =
+  prog ~id
+    ~ws:"\n       01 TBL PIC X(3) USAGE INTEGER OCCURS 2 TIMES VALUE \"abc\".\n"
+    ~linkage:(linkage_of_datum grp_datum_group)
+    {|       MAIN-LOGIC.
+           IF FUNCTION EQUALS-BYTES(TBL(2), "abc")
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+
+let ws_conflict_datum =
+  Printf.sprintf "Constr 0 [List [%s, %s]]" (grp_constr k1 5)
+    (grp_constr k2 7)
+
+let test_ws_conflict_accept _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-wsconf-acc"
+      ~source:(ws_conflict_src ~id:"REG-C52-WSCONF") Opt.O1
+  in
+  check_accept ~label:"ws-conflict-accept" ~uplc
+    ~arg:(spending_arg "" ws_conflict_datum)
+
+(* The MOVE source path takes the same legacy rule: the moved element
+   is bytes, so the alphanumeric destination compares equal. *)
+let ws_conflict_move_src ~id =
+  prog ~id
+    ~ws:"\n       01 TBL PIC X(3) USAGE INTEGER OCCURS 2 TIMES VALUE \"abc\".\n       01 RES PIC X(3).\n"
+    ~linkage:(linkage_of_datum grp_datum_group)
+    {|       MAIN-LOGIC.
+           MOVE TBL(2) TO RES.
+           IF RES = "abc"
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+
+let test_ws_conflict_move_accept _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-wsconf-mv"
+      ~source:(ws_conflict_move_src ~id:"REG-C52-WSCONF-MV") Opt.O1
+  in
+  check_accept ~label:"ws-conflict-move-accept" ~uplc
+    ~arg:(spending_arg "" ws_conflict_datum)
+
+(* An untagged LINKAGE table whose PIC and USAGE disagree reads by
+   PIC: untagged records keep the legacy bind, which checks nothing.
+   The datum shape below is the legacy untagged spend (D holds the
+   table value). *)
+let untagged_tables_linkage tbl_decl =
+  Printf.sprintf
+    {|       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 FILLER PIC X(1).
+       05 FILLER PIC X(1).
+       05 SCRIPT-INFO.
+       10 D.
+%s|}
+    tbl_decl
+
+let untagged_tables_arg datum_d =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I 0], Constr 0 [Constr 0 [%s]]]]))"
+    (txinfo "") datum_d
+
+let test_untagged_conflict_bytes_accept _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-C52-LKCONF-B"
+      ~ws:"\n       01 WS-PAD PIC 9.\n"
+      ~linkage:
+        (untagged_tables_linkage
+           "          15 TBL PIC X(3) USAGE INTEGER OCCURS 2 TIMES.\n")
+      {|       MAIN-LOGIC.
+           IF FUNCTION EQUALS-BYTES(TBL(2), "abc")
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"c52-lkconf-b" ~source:src Opt.O1 in
+  check_accept ~label:"lk-conflict-bytes-accept" ~uplc
+    ~arg:(untagged_tables_arg "List [B #616263, B #616263]")
+
+let test_untagged_conflict_int_accept _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-C52-LKCONF-I"
+      ~ws:"\n       01 WS-PAD PIC 9.\n"
+      ~linkage:
+        (untagged_tables_linkage
+           "          15 TBL PIC 9 USAGE BYTE-STRING OCCURS 2 TIMES.\n")
+      {|       MAIN-LOGIC.
+           IF FUNCTION EQ-INTEGER(TBL(2), 7)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+  in
+  let uplc = compile_source ~label:"c52-lkconf-i" ~source:src Opt.O1 in
+  check_accept ~label:"lk-conflict-int-accept" ~uplc
+    ~arg:(untagged_tables_arg "List [I 7, I 7]")
+
 (* ---------- GROUP-element tables (N2) ---------- *)
 
 (* A non-Constr element, a wrong-kind subordinate field, a short
@@ -743,6 +854,116 @@ let test_grp_reject_bad_unused _ =
     Printf.sprintf "Constr 0 [List [I 7, %s]]" (grp_constr k2 7)
   in
   check_reject ~label:"grp-bad-unused" ~uplc ~arg:(spending_arg "" datum)
+
+(* ---------- PIC-only group subordinate fields (N2) ---------- *)
+
+(* GA carries only PIC X(28): the group check proves it bytes, so an
+   integer GA rejects in the error term — in the consumed slot and in
+   the never-consumed slot alike (pre-fix: an unBData fault, or a
+   silent accept). *)
+let grp_ga_src ~id =
+  prog ~id ~ws:"\n       01 WS-PAD PIC X(1).\n"
+    ~linkage:(linkage_of_datum grp_datum_group)
+    {|       MAIN-LOGIC.
+           IF FUNCTION EQUALS-BYTES(GA(2), "b")
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+
+let test_grp_ga_accept _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-grp-ga-acc"
+      ~source:(grp_ga_src ~id:"REG-C52-GRP-GA") Opt.O1
+  in
+  let datum =
+    Printf.sprintf "Constr 0 [List [%s, %s]]" (grp_constr k1 5)
+      (grp_constr k2 7)
+  in
+  check_accept ~label:"grp-ga-accept" ~uplc ~arg:(spending_arg "" datum)
+
+let test_grp_ga_reject_bad_used _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-grp-ga-bu"
+      ~source:(grp_ga_src ~id:"REG-C52-GRP-GA") Opt.O1
+  in
+  let datum =
+    Printf.sprintf "Constr 0 [List [%s, Constr 0 [I 7, I 7]]]"
+      (grp_constr k1 5)
+  in
+  check_reject ~label:"grp-ga-bad-used" ~uplc ~arg:(spending_arg "" datum)
+
+let test_grp_ga_reject_bad_unused _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-grp-ga-bn"
+      ~source:(grp_ga_src ~id:"REG-C52-GRP-GA") Opt.O1
+  in
+  let datum =
+    Printf.sprintf "Constr 0 [List [%s, %s]]"
+      (Printf.sprintf "Constr 0 [I 7, I 5]")
+      (grp_constr k2 7)
+  in
+  check_reject ~label:"grp-ga-bad-unused" ~uplc ~arg:(spending_arg "" datum)
+
+(* The PIC 9 twin: GB carries only PIC 9, so a bytes GB rejects in the
+   error term — in the consumed slot and in the never-consumed slot
+   alike. *)
+let grp_pic_datum_group =
+  {|             03 G-DATUM USAGE DATA TAG 0 OPTIONAL.
+                04 G OCCURS 2 TIMES.
+                   20 GA PIC X(28).
+                   20 GB PIC 9.
+|}
+
+let grp_pic_src ~id =
+  prog ~id ~ws:"\n       01 WS-PAD PIC X(1).\n"
+    ~linkage:(linkage_of_datum grp_pic_datum_group)
+    {|       MAIN-LOGIC.
+           IF FUNCTION EQ-INTEGER(GB(2), 7)
+               ACCEPT
+           ELSE REJECT
+           END-IF.
+|}
+
+let test_grp_pic_accept _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-grp-pic-acc"
+      ~source:(grp_pic_src ~id:"REG-C52-GRP-PIC") Opt.O1
+  in
+  let datum =
+    Printf.sprintf "Constr 0 [List [%s, %s]]" (grp_constr k1 5)
+      (grp_constr k2 7)
+  in
+  check_accept ~label:"grp-pic-accept" ~uplc ~arg:(spending_arg "" datum)
+
+let test_grp_pic_reject_bad_used _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-grp-pic-bu"
+      ~source:(grp_pic_src ~id:"REG-C52-GRP-PIC") Opt.O1
+  in
+  let datum =
+    Printf.sprintf "Constr 0 [List [%s, %s]]" (grp_constr k1 5)
+      (Printf.sprintf "Constr 0 [%s, B #61]" k2)
+  in
+  check_reject ~label:"grp-pic-bad-used" ~uplc ~arg:(spending_arg "" datum)
+
+let test_grp_pic_reject_bad_unused _ =
+  require_pluc ();
+  let uplc =
+    compile_source ~label:"c52-grp-pic-bn"
+      ~source:(grp_pic_src ~id:"REG-C52-GRP-PIC") Opt.O1
+  in
+  let datum =
+    Printf.sprintf "Constr 0 [List [%s, %s]]"
+      (Printf.sprintf "Constr 0 [%s, B #61]" k1)
+      (grp_constr k2 7)
+  in
+  check_reject ~label:"grp-pic-bad-unused" ~uplc ~arg:(spending_arg "" datum)
 
 (* ---------- NESTED tables (N3) ---------- *)
 
@@ -895,6 +1116,23 @@ let suite =
          "GROUP bad subordinate field rejects" >:: test_grp_reject_bad_field;
          "GROUP short element rejects" >:: test_grp_reject_missing_child;
          "GROUP bad unused element rejects" >:: test_grp_reject_bad_unused;
+         "WS conflicting table reads by PIC" >:: test_ws_conflict_accept;
+         "WS conflicting MOVE source reads by PIC"
+         >:: test_ws_conflict_move_accept;
+         "untagged conflicting table reads bytes by PIC"
+         >:: test_untagged_conflict_bytes_accept;
+         "untagged conflicting table reads integers by PIC"
+         >:: test_untagged_conflict_int_accept;
+         "GROUP PIC-only field reads" >:: test_grp_ga_accept;
+         "GROUP PIC-only bad used field rejects"
+         >:: test_grp_ga_reject_bad_used;
+         "GROUP PIC-only bad unused field rejects"
+         >:: test_grp_ga_reject_bad_unused;
+         "GROUP PIC 9 field reads" >:: test_grp_pic_accept;
+         "GROUP PIC 9 bad used field rejects"
+         >:: test_grp_pic_reject_bad_used;
+         "GROUP PIC 9 bad unused field rejects"
+         >:: test_grp_pic_reject_bad_unused;
          "nested table accepts" >:: test_nested_accept;
          "nested long table rejects" >:: test_nested_reject_long;
          "nested short table rejects" >:: test_nested_reject_short;
