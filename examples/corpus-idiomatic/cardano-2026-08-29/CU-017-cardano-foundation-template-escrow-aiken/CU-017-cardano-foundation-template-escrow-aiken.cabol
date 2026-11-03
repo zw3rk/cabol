@@ -141,10 +141,18 @@
              03 SPENDING-REF   USAGE DATA TAG 0.
                 04 TX-ID       PIC X(32) USAGE BYTE-STRING.
                 04 TX-INDEX    USAGE INTEGER.
-      * Maybe EscrowDatum = Nothing | Just (EscrowDatum); the payload
-      * is itself a sum type (INITIATION | ACTIVE-ESCROW), so no TAG
-      * is stated here and EVALUATE MATCHING dispatches the arm.
-             03 ESCROW-DATUM   USAGE DATA OPTIONAL.
+      * Maybe EscrowDatum = Nothing | Just Initiation (lane 53 r3):
+      * the restored Initiation/Cancel subcase reads an Initiation
+      * payload, so the boundary states its shape — Constr 0 with
+      * exactly the two Initiation fields (initiator, assets;
+      * escrow.ak 97 expect input_datum: EscrowDatum). An
+      * ActiveEscrow spending datum fails the boundary decode;
+      * its subcase stays fail-closed in the procedure rung, and
+      * the procedure still gates the spent input's own inline
+      * datum, initiator credential and signature.
+             03 ESCROW-DATUM   USAGE DATA TAG 0 OPTIONAL.
+                04 INITIATOR    USAGE DATA. *> Address credential + staking
+                04 INIT-ASSETS  USAGE DATA. *> MValue nested map
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-ESCROW.
