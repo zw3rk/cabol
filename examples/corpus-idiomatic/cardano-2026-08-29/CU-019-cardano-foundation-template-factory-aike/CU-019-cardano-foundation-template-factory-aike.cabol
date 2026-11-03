@@ -42,20 +42,24 @@
       * STRONGER than the source — the artifact accepts no spends,
       * so every source-valid product authorization rejects:
       *   - owner (VerificationKeyHash) and factory_marker_policy
-      *     (PolicyId) are validator parameters; the surface has no
-      *     parameter declaration form, so key_signed(
-      *     extra_signatories, owner) (factory.ak 62) is not
-      *     restated.
-      *   - Value/output/mint introspection has no attested
-      *     construct: has_nft_strict on the spent output's value
-      *     (factory.ak 37-42), outputs_at + outputs_with selecting
-      *     the single continuing output carrying the marker
-      *     (factory.ak 46-49), and only_minted_token exactness
-      *     (quantity 1, factory.ak 51-52) are not restated.
-      *   - The continuing output's inline FactoryDatum and the
-      *     list.has(products, product_policy_id) update check
-      *     (factory.ak 54-60) are unreachable without output datum
-      *     access (gap).
+      *     (PolicyId) are validator parameters barred by FAM-2
+      *     (CBL-41 parameters carry Data config only, never
+      *     policy/key/script identity, which arrives only from
+      *     the script context) and appear nowhere in the
+      *     context, so key_signed(extra_signatories, owner)
+      *     (factory.ak 62) is not restated.
+      *   - has_nft_strict (factory.ak 37-42) and
+      *     only_minted_token (factory.ak 51-52) have attested
+      *     single-point constructs (value-of-nth-input-asset,
+      *     value-of-mint-asset + count-mint-assets) but the arm
+      *     is blocked elsewhere; outputs_at + outputs_with
+      *     selecting the single continuing output carrying the
+      *     marker (factory.ak 46-49) needs the barred marker
+      *     policy and is not restated.
+      *   - The continuing output's inline FactoryDatum reads have
+      *     attested constructs, but the list.has(products,
+      *     product_policy_id) update check (factory.ak 54-60)
+      *     needs datum-list iteration, which has no construct.
       *   - find_input(inputs, oref) (factory.ak 32) is structural
       *     here: the spending entry point is bound to the referenced
       *     output by construction.
