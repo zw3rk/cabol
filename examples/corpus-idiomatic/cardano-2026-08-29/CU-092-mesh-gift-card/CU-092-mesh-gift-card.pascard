@@ -30,7 +30,7 @@
    arms (oneshot.ak:20-22,47-49) are the purpose pinning of this
    artifact (CU-019 wording).
 
-   Expressed subset - the Mint branch is faithful over its two
+   Expressed legs - the Mint branch keeps its two expressible
    conjuncts: the one-shot input test
    list.find(inputs, fn(input) { input.output_reference == utxo_ref })
    (oneshot.ak:39-40) maps to Context.Tx.AuthoritySpent, which accepts
@@ -43,19 +43,31 @@
    supplied; a second own-policy entry rejects,
    residual_sc_fragment.mli:140-152), which is the deployed reading of
    the source's policy_id parameter (an instantiated parameterized
-   policy's id is its own hash; CU-201 precedent).
+   policy's id is its own hash; CU-201 precedent). But the third
+   conjunct, the source's asset_name == token_name pin
+   (oneshot.ak:17,41,43), is inexpressible in a case arm: value
+   predicates are flat-body guards (PAS-22 DON'T) and value
+   predicates in case arms stay refused (PAS-36 DON'T), so no
+   asset/mint predicate carrying a token operand can be spelled
+   here - and token_name itself is a validator parameter with no
+   pinned source value (PAS-21(3); no ByteArray/AssetName type and no
+   mint-name accessor exist - PAS-11 forbids invented
+   MintsToken-style helpers). A wrong-name +1 mint is a well-formed
+   wrong token value, not malformed unread data, so the
+   decoding-strictness decision does not cover it (r6 ruling). The
+   Mint branch therefore fails closed (PAS-19 rung b) with the
+   PasCard fail-closed idiom: require Context.Tx.SignedBy(nobody),
+   where nobody is the all-zero 28-byte key hash const - satisfying
+   it needs a key whose blake2b-224 hash is all zeros, which is
+   computationally infeasible, so every Mint rejects, including
+   correctly-named source-valid mints (disclosed).
 
    Validator parameters: token_name and utxo_ref have no
    script-parameter form on this surface (PAS-21(3)). utxo_ref is
    instantiated as the all-zero 64-hex tx id with index 0 inside
    AuthoritySpent - an instantiation placeholder, never a source value
    (the CU-019 zero-const precedent); a deployment substitutes the
-   actual reference, and until then the guard fails closed. token_name
-   gets no operand at all: no ByteArray/AssetName type and no
-   mint-name accessor exists (PAS-11 forbids invented
-   MintsToken-style helpers), so the source's asset_name == token_name
-   pin (oneshot.ak:17,41,43) is a recorded capability gap, not a
-   silence.
+   actual reference, and until then the guard fails closed.
 
    Redeemer ABI: type GiftCardAction = (Mint, Burn) preserves the
    source declaration order (oneshot.ak:25-28) - Mint binds Constr 0,
@@ -72,10 +84,10 @@
    not on-chain policy; it is not translated.
 
    Net acceptance relation vs the source, on the artifact's redeemer
-   ABI: on Mint - after substituting a real authority reference - the
-   artifact matches the source minus the token-name pin (strictly
-   weaker by that one conjunct; the single-entry and amount == 1
-   conjuncts are carried by MintsExactlyOne). On Burn it is strictly
+   ABI: on Mint it is strictly stronger (fail-closed via the nobody
+   signature where the source accepts correctly-named +1 mints; the
+   authority and single-entry amount == 1 conjuncts are carried by
+   AuthoritySpent and MintsExactlyOne). On Burn it is strictly
    stronger (fail-closed where the source demands the exact -1 named
    burn). The redeem spend validator is unmapped entirely, so the
    source's coupling of redemption to the burn is not represented
@@ -94,6 +106,7 @@ begin
   Mint: begin
     require Context.Tx.AuthoritySpent("0000000000000000000000000000000000000000000000000000000000000000", 0);
     require Context.Tx.MintsExactlyOne();
+    require Context.Tx.SignedBy(nobody);
     accept
   end;
   Burn: begin
