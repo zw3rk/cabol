@@ -278,18 +278,23 @@ let gate_payload_term ~sp ~context_var ~reject ~purpose ~(body : C.term) =
   in
   (* Disjunction over [tags]: the first matching tag runs [next];
      anything else falls through to the next tag, and an empty list (or
-     no match) rejects. *)
+     no match) rejects. [next] is bound once under a nullary join
+     continuation and cont-applied from every matching tag, so a
+     multi-tag disjunction does not splice the whole program body once
+     per tag. *)
   let expect_tag_in_on tagv tags next =
+    let join_k = fresh () in
+    let join_app = Cps_builder.cont_app sp join_k [] in
     let rec check = function
       | [] -> reject_term
       | tag :: rest ->
           let eq_k = fresh () and eq = fresh () in
           Cps_builder.letcont sp eq_k [ eq ]
-            (Cps_builder.if_ sp (v eq) next (check rest))
+            (Cps_builder.if_ sp (v eq) join_app (check rest))
             (Cps_builder.prim sp C.PEq
                [ v tagv; Cps_builder.int sp tag ] eq_k)
     in
-    check tags
+    Cps_builder.letcont sp join_k [] next (check tags)
   in
   let expect_tag_lt_on tagv bound next =
     let lt_k = fresh () and ok = fresh () in

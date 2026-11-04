@@ -269,25 +269,36 @@ let expect_ledger_constr_tags ?(policy = Policy.all_on) ~tags ~arity ~fields
     let pair = fresh_var "v3_x_pair" in
     let tag_v = fresh_var "v3_x_tag" in
     let fields_v = fresh_var "v3_x_fields" in
+    (* The matching-tag continuation runs [body] once: binding it here
+       and cont-applying it from every matching tag keeps a multi-tag
+       disjunction from splicing the whole body once per tag (the
+       I-C delta convention pins one RETURNING binding per CALL, and a
+       duplicated body doubles on-chain cost). *)
+    let join_k = fresh_cont "v3_x_tag_join" in
+    let join_app = Cps_ast.TContApp (join_k, []) in
     let pass =
-      bind_primop PSndPair [ TVar pair ] fields_v
-        (validate_exact_list_with_fields_explicit ~policy ~from_var:fields_v
-           ~expected:arity ~fields ~reject body)
-    in
-    let rec check_tag = function
-      | [] -> TError reject
-      | [ tag ] ->
-          let ok = fresh_var "v3_x_tag_ok" in
-          bind_primop PEq [ TVar tag_v; int_term tag ] ok
-            (TIf (TVar ok, pass, TError reject))
-      | tag :: rest ->
-          let ok = fresh_var "v3_x_tag_ok" in
-          bind_primop PEq [ TVar tag_v; int_term tag ] ok
-            (TIf (TVar ok, pass, check_tag rest))
+      Cps_ast.TLetCont
+        ( join_k,
+          [],
+          bind_primop PSndPair [ TVar pair ] fields_v
+            (validate_exact_list_with_fields_explicit ~policy
+               ~from_var:fields_v ~expected:arity ~fields ~reject body),
+          let rec check_tag = function
+            | [] -> TError reject
+            | [ tag ] ->
+                let ok = fresh_var "v3_x_tag_ok" in
+                bind_primop PEq [ TVar tag_v; int_term tag ] ok
+                  (TIf (TVar ok, join_app, TError reject))
+            | tag :: rest ->
+                let ok = fresh_var "v3_x_tag_ok" in
+                bind_primop PEq [ TVar tag_v; int_term tag ] ok
+                  (TIf (TVar ok, join_app, check_tag rest))
+          in
+          check_tag tags )
     in
     let after_kind =
       bind_primop PUnConstrData [ TVar data_var ] pair
-        (bind_primop PFstPair [ TVar pair ] tag_v (check_tag tags))
+        (bind_primop PFstPair [ TVar pair ] tag_v pass)
     in
     if Policy.class_on policy Policy.Fault_guards then
       require_kind ~policy ~unwraps:true ~kind:KConstr ~reject data_var
