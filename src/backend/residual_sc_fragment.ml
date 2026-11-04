@@ -6576,6 +6576,10 @@ let validity_starts_at_or_after ~scope ~context_var ~deadline ~site ~reject
   validity_starts_gen ~strict:false ~scope ~context_var
     ~deadline_term:(fun sp -> i sp deadline) ~site ~reject ~success
 
+let validity_starts_after ~scope ~context_var ~deadline ~site ~reject ~success =
+  validity_starts_gen ~strict:true ~scope ~context_var
+    ~deadline_term:(fun sp -> i sp deadline) ~site ~reject ~success
+
 (** [validity_starts_at_or_after] with the deadline read from a bound
     variable. The variable must hold a decoded integer, which is what
     {!with_datum_field} produces for [Datum_int]. *)

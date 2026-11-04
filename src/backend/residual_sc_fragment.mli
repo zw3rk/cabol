@@ -1020,6 +1020,22 @@ val validity_starts_at_or_after :
   success:fragment ->
   (fragment, error) result
 
+(** Strict counterpart of {!validity_starts_at_or_after} for a literal
+    deadline: accept iff the effective validity lower endpoint is strictly
+    greater than [deadline]. Equality rejects. Shares the same proven walk
+    ([validity_starts_gen]); only the strictness flag and the literal
+    deadline term differ. Added for PasCard WP2 F2 (user decision
+    2026-11-03): strict StartsAfter lowers everywhere its inclusive twin
+    is sanctioned. *)
+val validity_starts_after :
+  scope:scope ->
+  context_var:string ->
+  deadline:int ->
+  site:site ->
+  reject:string ->
+  success:fragment ->
+  (fragment, error) result
+
 (** Fold [TxInfo.outputs] until the list is null, summing lovelace paid to
     [beneficiary_credential], then require the sum to be at least [minimum].
 

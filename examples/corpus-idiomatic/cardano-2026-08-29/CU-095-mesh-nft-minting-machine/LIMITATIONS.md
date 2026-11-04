@@ -20,14 +20,14 @@ Lane uncertainties for the reviewer: 1) Nullary WHEN CONSTR n () binds: attested
 ## pascard
 
 - Validator parameters collection_name: ByteArray and oracle_nft: PolicyId (plutus_nft.ak:18) have no script-parameter form, no ByteArray/PolicyId types, and no datum channel under minting purpose (PAS-21(3)) - both dropped, no placeholder instantiated since neither feeds an expressible guard (unlike CU-092's utxo_ref).
-- RMint oracle gate inputs_with_policy(inputs, oracle_nft) + expect [auth_input] (plutus_nft.ak:23) - exactly-one-spent-input-carrying-the-oracle-policy is inexpressible (no input-value/policy-scan accessor; AuthoritySpent needs a pinned tx id the source lacks and a fabricated literal is forbidden) - gap, fail-open.
-- RMint inline-datum leg InlineDatum(input_datum) (plutus_nft.ak:24) - no input-datum read accessor on this surface - gap, fail-open.
-- RMint oracle-datum leg OracleDatum { count } (plutus_nft.ak:25) - no datum decode exists for a minting-purpose program - gap, fail-open.
+- RMint oracle gate inputs_with_policy(inputs, oracle_nft) + expect [auth_input] (plutus_nft.ak:23) - exactly-one-spent-input-carrying-the-oracle-policy is inexpressible (no input-value/policy-scan accessor; AuthoritySpent needs a pinned tx id the source lacks and a fabricated literal is forbidden) - gap; the arm carrying it fails closed via the unsatisfiable nobody signature (PAS-19(b)).
+- RMint inline-datum leg InlineDatum(input_datum) (plutus_nft.ak:24) - no input-datum read accessor on this surface - gap; covered by the same fail-closed arm.
+- RMint oracle-datum leg OracleDatum { count } (plutus_nft.ak:25) - no datum decode exists for a minting-purpose program - gap; covered by the same fail-closed arm.
 - Asset-name derivation collection_name ++ " (" ++ convert_int_to_bytes(count) ++ ")" (plutus_nft.ak:26-30) - no byte concatenation or int-to-bytes form (PAS-15(11)/(12) family) - the minted token's name identity is unconstrained.
 - only_minted_token(mint, policy_id, asset_name, 1) approximated by Context.Tx.MintsExactlyOne(): carries the single-token quantity-1 shape and the own-policy projection (policy from ScriptInfo, CU-201/CU-092 reading), loses the asset-name pin - strictly weaker.
-- RBurn check_policy_only_burn(tx.mint, policy_id) (plutus_nft.ak:34, no positive quantity under the own policy) wholly inexpressible - dead branch with bare accept (CU-005/CU-052/CU-092 pattern), a recorded fail-open; branch posture set by senior review.
+- RBurn check_policy_only_burn(tx.mint, policy_id) (plutus_nft.ak:34, no positive quantity under the own policy) wholly inexpressible - the arm carries an unsatisfiable SignedBy(nobody) require (56-zero placeholder const, PAS-21(3); CU-063 precedent) and fails closed (PAS-19(b)); a bare accept would let a +1 own-policy mint pass.
 - Source else(_) { fail } purpose pinning (plutus_nft.ak:38-40) has no analogue in a single-purpose program; non-minting purposes never reach this artifact.
-- Net acceptance relation: strictly weaker than the source on both branches - accepts a strict superset, rejects nothing the source accepts; no signer/deadline/payment/validity constraints added (the source has none).
+- Net acceptance relation: strictly stronger than the source on both branches - both arms fail closed (the only added legs are the unsatisfiable nobody signatures); the source has no signer/deadline/payment/validity constraint and none is expressed.
 - Seven mocktail test blocks (plutus_nft.ak:43-160) are off-chain scaffolding and are not translated (canonical-example convention).
 - Parse gate (`dune exec pascard -- parse <file>`) not run - forbidden by the work order; artifact uses route-register shell 2 (PAS-17) and is expected to parse; controller verifies.
 

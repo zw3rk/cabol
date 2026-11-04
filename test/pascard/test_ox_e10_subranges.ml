@@ -1754,11 +1754,16 @@ let test_b5_parse_rd_public_exports _ =
 
 (** B1 — leading line comment must not change CanonicalThresholdV2 check/compile. *)
 let test_b1_comment_neutrals_threshold_v2_route _ =
+  (* FAM-2 (user decision 2026-11-03): a1/a2/a3 are declared as the
+     family's frozen FC03 authorizer credentials. *)
   let base =
     String.concat "\n"
       [ "program CanonicalThresholdV2;";
         "params Context";
         "type AuthorizerSet = set of PaymentKeyHash max 3;";
+        "const a1: PaymentKeyHash = \"070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3\";";
+        "const a2: PaymentKeyHash = \"36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15\";";
+        "const a3: PaymentKeyHash = \"92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb\";";
         "const Authorizers: AuthorizerSet = set(a1, a2, a3);";
         "begin";
         "  require CountUnique(Context.Tx.Signatories bounded 8 in Authorizers) >= 2;";

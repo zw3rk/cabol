@@ -21,6 +21,14 @@ let sanitize_name name =
 
 let plutus_v3_uplc_version = (1, 1, 0)
 
+(** Default-off continuation statistics (lane 42 W1): with
+    [CABOL_DEBUG_CONT_STATS=1], every [TLetCont] continuation used
+    more than once reports its use count, one-copy sizes, and source
+    line to stderr. Normal builds (flag unset) only pay one
+    environment lookup per continuation binding. *)
+let cont_stats_enabled () =
+  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+
 (** Helper to extract field path from nested TSelect *)
 let rec extract_field_path term =
   match term with
@@ -299,8 +307,67 @@ let rec generate_term_with_origin origin env = function
           param_bindings
           (generate_term_with_origin origin cont_env cont_body)
       in
-      let env' = Env.bind_cont k cont_lambda env in
-      generate_term_with_origin origin env' body
+      (* Lane 42 W4: a continuation used more than once is emitted
+         once as a UPLC lambda bound at the [TLetCont] site and applied
+         at each use, instead of a freshened copy per use. Sound: the
+         lambda is a value (strict evaluation is effect-free), its free
+         variables are bound outside the site and stay in scope at every
+         use (lexical scoping with fresh binders), and each use applies
+         the same arguments the inline copy received. The gate is the
+         binder name (lane 42 R2 option B): [sweep_shared_continuations]
+         is the only producer of the ["shared"] fresh prefix
+         ([shared_k_<n>]), and sweep-created names survive the optimizer
+         to codegen (verified on CU-044: [shared_k_140]/[shared_k_148]/
+         [shared_k_168] emit once). The UPLC-node profit test alone does
+         not predict flat bytes — measured: two tiny natural multi-use
+         continuations (7 and 18 CPS nodes) net +2114 flat bytes on FC02
+         hello-owner AdaBasic via de Bruijn index shifts — so natural
+         multi-use continuations keep the historical
+         freshened-copy-per-use shape (lane-41-identical bytes). Sharing
+         applies only when strictly profitable in UPLC nodes:
+         [(uses-1)*|cont| - uses*nargs - 2 > 0]. Single-use bindings
+         keep the historical substituted shape byte-identically (a
+         variable reference would only add overhead there). *)
+      let is_sweep_shared =
+        String.length k >= 9 && String.sub k 0 9 = "shared_k_"
+      in
+      let uses =
+        Cabol_cps.Optimize.count_contapp_uses k body
+        + Cabol_cps.Optimize.count_primapp_uses k body
+      in
+      let share_profitable =
+        is_sweep_shared && uses > 1
+        && (uses - 1) * node_count cont_lambda
+             - uses * List.length param_bindings - 2
+             > 0
+      in
+      let env' =
+        if share_profitable then
+          let kvar = fresh_cps_name ("k_" ^ k) in
+          Env.bind_cont k (Var kvar) env
+        else Env.bind_cont k cont_lambda env
+      in
+      let body' = generate_term_with_origin origin env' body in
+      let body'' =
+        if share_profitable then
+          match Env.lookup_cont k env' with
+          | Var kvar -> Apply (Lambda (kvar, body'), cont_lambda)
+          | _ -> body'
+        else body'
+      in
+      (if cont_stats_enabled () then
+         if uses > 1 then
+           let line = Cabol_cps.Transform_perform.cont_stats_line cont_body in
+           Printf.eprintf
+             "cont-stats letcont k=%s uses=%d cps_nodes=%d uplc_nodes=%d \
+              line=%d shared=%d\n\
+              %!"
+             k uses
+             (Cabol_cps.Transform_perform.cps_node_count cont_body)
+             (node_count cont_lambda)
+             line
+             (if share_profitable then 1 else 0));
+      body''
   | TApp (f, args) -> (
       (* Special case for builtin lambda application *)
       match (Cabol_cps.Cps_ast.strip_locations f, args) with

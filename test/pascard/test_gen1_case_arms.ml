@@ -10,14 +10,31 @@ module Fx = Cabol_kernel.Sc_fixture
 module U = Cabol_uplc.Uplc_ast
 module Diag = Cabol_backend.Diagnostic
 
-let pkh_ben = "ben"
-let pkh_cust = "cust"
+(* FAM-2 (user decision 2026-11-03): ben/cust are the family's frozen
+   credentials; vectors carry the decoded 28-byte keys. *)
+let decode_frozen_hex hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad frozen hex " ^ hex)
+
+(* The dispatch pair uses synthetic keys (gen-scaffolding, not family
+   credentials). *)
+let pkh_ben = decode_frozen_hex "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+let pkh_cust = decode_frozen_hex "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+
+let consts_block =
+  "const ben: PaymentKeyHash = \
+   \"b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1\";\n\
+   const cust: PaymentKeyHash = \
+   \"c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1\";\n"
 
 let go_stop_source =
   {|program GoStop;
 params Context
 type Action = (Go, Stop);
-begin
+|}
+  ^ consts_block
+  ^ {|begin
   case Context.Redeemer of
   Go: begin
     require Context.Tx.SignedBy(ben);
@@ -34,7 +51,9 @@ let unsupported_arm_source =
   {|program GoStopUnsupported;
 params Context
 type Action = (Go, Stop);
-begin
+|}
+  ^ consts_block
+  ^ {|begin
   case Context.Redeemer of
   Go: begin
     require Context.Tx.SignedBy(ben);

@@ -1,6 +1,10 @@
 # shared_paid_to.pascard — cross-language shared example.
+# ben is the family's frozen ben credential
+# (test/family/test_portfolio.ml frozen_ben), declared per FAM-2
+# (user decision 2026-11-03) and PAS-08.
 program SharedPaidTo;
 params Context
+const ben: PaymentKeyHash = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
 begin
   require Context.Tx.ValuePaidToAtLeast(ben, 40);
   accept

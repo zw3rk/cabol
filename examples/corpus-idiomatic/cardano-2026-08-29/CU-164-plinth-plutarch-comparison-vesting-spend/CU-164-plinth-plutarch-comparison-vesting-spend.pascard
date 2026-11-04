@@ -33,18 +33,31 @@
    reads the raw bound, so at an open boundary exactly n =
    startTimestamp the guard accepts one tick the source arithmetic
    rejects: a one-tick fail-open subclass, recorded. Everything else
-   is below the expressive subset and is a recorded capability gap,
-   not a silence: the Release(declaredAmount) redeemer payload has no
-   carrier (no constructor-payload binding, no integer redeemer
-   predicate), so the redeemer is accepted unconstrained - a single
-   constructor, so no later constructor wire position to protect; the
-   linear schedule, the released subtraction and the declaredAmount
-   equality need arithmetic (none on this surface, gap register 11);
-   the beneficiary lovelace scans over inputs and outputs, the fee
-   term and the exact net-balance equation need collection scans and
-   Value access (gap register 6/12); the own-input lookup, the
-   single-continuing-output check and its datum equality need
-   own-address references and output-datum reads. The datum record
+   is inexpressible and security-feeding (round 6: no subset of such
+   a leg is accepted, so the body fails closed — see below): the
+   Release(declaredAmount) redeemer payload has a PAS-33 IntField
+   read but no sanctioned predicate can state the declaredAmount ==
+   releasable equality (no = form; value predicates cannot consume
+   redeemer operands) - a single constructor, so no later
+   constructor wire position to protect; the linear schedule, the
+   released subtraction and the declaredAmount equality need
+   arithmetic (none on this surface beyond PAS-34's * div mod, gap
+   register 11); the beneficiary lovelace scans over inputs and
+   outputs, the fee term and the exact net-balance equation need
+   collection scans and Value access (gap register 6/12); the
+   own-input lookup, the single-continuing-output check and its
+   datum equality need own-address references and output-datum
+   reads. Because these dropped conjuncts feed security (amount,
+   recipient balance, state output) and a well-formed wrong amount
+   (e.g. 999 while releasable is 0) is not malformed unread data,
+   the decoding-strictness decision does not cover them (r6 ruling).
+   The body therefore fails closed (PAS-19 rung b) with the PasCard
+   fail-closed idiom: require Context.Tx.SignedBy(nobody), where
+   nobody is the all-zero 28-byte key hash const — satisfying it
+   needs a key whose blake2b-224 hash is all zeros, which is
+   computationally infeasible, so every spend rejects, including
+   source-valid releases (disclosed). The two expressed guards stay
+   as necessary conditions. The datum record
    preserves the source field names and Constr order [beneficiary,
    startTimestamp, duration, amount]; timestamps stay POSIX Integer
    fields (no PosixTime on this surface). The PDJust datum envelope
@@ -52,12 +65,12 @@
    Datum binding and the purpose spending clause; the PDNothing and
    non-Spending legs fail at that binding. The punsafeCoerce data
    casting and the comparison harness around the validator are host
-   machinery, not translated. Net acceptance relation: neither weaker
-   nor stronger - fail-open on every amount, balance and continuation
-   leg (any beneficiary-signed tx with a finite lower bound above
-   startTimestamp passes with any redeemer), fail-closed on the
-   non-positive-release and infinite-bound subclasses above, fail-open
-   on the one-tick subclass.
+   machinery, not translated. Net acceptance relation: strictly
+   stronger (fail-closed) — no real-key transaction is accepted
+   here, so nothing the artifact accepts does the source reject,
+   and every source-accepted release is rejected here; review sets
+   the posture (PAS-19). The former one-tick fail-open subclass is
+   subsumed: that tick now rejects with every other spend.
 
    unit-id: CU-164-plinth-plutarch-comparison-vesting-spend
    corpus-row: CC-0164
@@ -75,6 +88,7 @@
 program PlinthPlutarchComparisonVestingSpend;
 params Context
 purpose spending
+const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
 type VestingDatum record
   beneficiary: PaymentKeyHash;
   startTimestamp: Integer;
@@ -84,5 +98,6 @@ end;
 begin
   require Context.Tx.SignedBy(Datum.beneficiary);
   require Context.Validity.StartsAfter(Datum.startTimestamp);
+  require Context.Tx.SignedBy(nobody);
   accept
 end.
