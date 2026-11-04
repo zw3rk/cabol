@@ -282,6 +282,114 @@ let src_move_int_perform =
        DO-WORK.\n           MOVE REDEEMER TO WS-INT.\n           IF WS-INT IS EQUAL TO 7\n              \
        ACCEPT\n           ELSE\n              REJECT BECAUSE \"NOT-SEVEN\"\n           END-IF.\n"
 
+(* Lane 59 r5 (review r2 findings 1-4): write forms the r3 collector
+   missed must keep MAIN's mark, so HEAD matches MAIN exactly. Each
+   cell mirrors a reviewer probe: COMPUTE into a VALUE DATA leaf
+   (primary and additional targets), SET from a bare LINKAGE leaf,
+   polymorphic CALL results, and the PERFORM VARYING initial write. *)
+let src_r5_compute_function =
+  prog ~id:"WSR5-COMPUTE-FN"
+    ~ws:"       01 WS-X PIC S9(18) USAGE DATA VALUE 7.\n"
+    ~stmts:
+      ("           COMPUTE WS-X = FUNCTION I-DATA(7).\n"
+      ^ "           IF FUNCTION EQUALS-DATA(WS-X, 7)\n"
+      ^ "               ACCEPT\n"
+      ^ "           ELSE\n"
+      ^ "              REJECT BECAUSE \"WRONG-VALUE\"\n"
+      ^ "           END-IF.")
+
+let src_r5_compute_multi =
+  prog ~id:"WSR5-COMPUTE-MULTI"
+    ~ws:
+      "       01 WS-X PIC S9(18) USAGE DATA VALUE 7.\n       01 WS-Y USAGE DATA.\n"
+    ~stmts:
+      ("           COMPUTE WS-Y WS-X = FUNCTION I-DATA(7).\n"
+      ^ "           IF FUNCTION EQUALS-DATA(WS-X, 7)\n"
+      ^ "               ACCEPT\n"
+      ^ "           ELSE\n"
+      ^ "              REJECT BECAUSE \"WRONG-VALUE\"\n"
+      ^ "           END-IF.")
+
+let src_r5_set_linkage =
+  prog ~id:"WSR5-SET-LINKAGE"
+    ~ws:"       01 WS-X PIC S9(18) USAGE DATA VALUE 7.\n"
+    ~stmts:
+      ("           SET WS-X TO REDEEMER.\n"
+      ^ "           IF FUNCTION EQUALS-DATA(WS-X, REDEEMER)\n"
+      ^ "               ACCEPT\n"
+      ^ "           ELSE\n"
+      ^ "              REJECT BECAUSE \"WRONG-VALUE\"\n"
+      ^ "           END-IF.")
+
+let src_r5_set_linkage_raw =
+  prog ~id:"WSR5-SET-LINKAGE-RAW"
+    ~ws:"       01 WS-X PIC S9(18) USAGE DATA.\n"
+    ~stmts:
+      ("           SET WS-X TO POLICY-SYMBOL.\n"
+      ^ "           IF FUNCTION EQUALS-DATA(WS-X, CURRENT-POLICY-ID)\n"
+      ^ "               ACCEPT\n"
+      ^ "           ELSE\n"
+      ^ "              REJECT BECAUSE \"WRONG-VALUE\"\n"
+      ^ "           END-IF.")
+
+let src_r5_call_choose_unit =
+  prog ~id:"WSR5-CALL-CHOOSE-UNIT"
+    ~ws:"       01 WS-X PIC 9 USAGE DATA.\n"
+    ~stmts:
+      ("           CALL \"choose-unit\" USING FUNCTION I-DATA(7) RETURNING WS-X.\n"
+      ^ "           IF FUNCTION EQUALS-DATA(WS-X, 7)\n"
+      ^ "               ACCEPT\n"
+      ^ "           ELSE\n"
+      ^ "              REJECT BECAUSE \"WRONG-VALUE\"\n"
+      ^ "           END-IF.")
+
+let src_r5_call_choose_data =
+  prog ~id:"WSR5-CALL-CHOOSE-DATA"
+    ~ws:"       01 WS-X PIC 9 USAGE DATA.\n"
+    ~stmts:
+      ("           CALL \"choose-data\" USING MINTING-INFO FUNCTION I-DATA(7) FUNCTION I-DATA(7) "
+      ^ "FUNCTION I-DATA(7) FUNCTION I-DATA(7) FUNCTION I-DATA(7) FUNCTION I-DATA(7) RETURNING WS-X.\n"
+      ^ "           IF FUNCTION EQUALS-DATA(WS-X, 7)\n"
+      ^ "               ACCEPT\n"
+      ^ "           ELSE\n"
+      ^ "              REJECT BECAUSE \"WRONG-VALUE\"\n"
+      ^ "           END-IF.")
+
+let src_r5_varying_from_data =
+  prog ~id:"WSR5-VARYING-FROM-DATA"
+    ~ws:"       01 WS-X PIC 9 USAGE DATA.\n"
+    ~stmts:
+      ("           PERFORM VARYING WS-X FROM FUNCTION I-DATA(7)\n"
+      ^ "             BY 1 UNTIL 1 IS EQUAL TO 1\n"
+      ^ "               CONTINUE\n"
+      ^ "           END-PERFORM.\n"
+      ^ "           IF FUNCTION EQUALS-DATA(WS-X, 7)\n"
+      ^ "               ACCEPT\n"
+      ^ "           ELSE\n"
+      ^ "              REJECT BECAUSE \"WRONG-VALUE\"\n"
+      ^ "           END-IF.")
+
+(* Lane 59 r5 (review r2 finding 5): implicit assignment targets enter
+   the walk, so no declaration-count cap can reject a program the
+   reference compiler accepts. 500 chained implicit bindings, defined
+   in reverse order, return Data 7 on both exes. *)
+let src_r5_chain_implicit =
+  let n = 500 in
+  let body = Buffer.create 32768 in
+  for i = 0 to n do
+    Buffer.add_string body (Printf.sprintf "           PERFORM SET-X%d.\n" i)
+  done;
+  Buffer.add_string body "           GOBACK RETURNING WS-X500.\n";
+  for i = n downto 0 do
+    Buffer.add_string body (Printf.sprintf "       SET-X%d.\n" i);
+    if i = 0 then
+      Buffer.add_string body "           MOVE FUNCTION I-DATA(7) TO WS-X0.\n"
+    else
+      Buffer.add_string body
+        (Printf.sprintf "           MOVE WS-X%d TO WS-X%d.\n" (i - 1) i)
+  done;
+  prog ~id:"WSR5-CHAIN-IMPLICIT" ~ws:"" ~stmts:(Buffer.contents body)
+
 let replace_all s ~sub ~rep =
   let ls = String.length s and lsub = String.length sub in
   if lsub = 0 then s
@@ -446,6 +554,7 @@ let accept_unit = Value "(program 1.1.0 (con unit"
 let datum_nested = ctx (mint_val policy myield 5) "Constr 0 [Constr 0 [I 9]]"
 let data_9 = Value "(program 1.1.0 (con data (I 9)"
 let data_999 = Value "(program 1.1.0 (con data (I 999)"
+let data_7 = Value "(program 1.1.0 (con data (I 7)"
 let data_fault = Fault "Type mismatch: Expected data constant"
 let int_fault = Fault "Type mismatch: Expected integer constant"
 
@@ -480,12 +589,17 @@ let suite =
          "move-policy-miss" >:: check_cell "move-policy-miss"
            ~source:src_move_policy ~datum:datum_miss_name ~head:EvalReject
            ~main:data_fault;
-         (* Chained MOVE of a VALUE-initialised leaf: hit accepts on
-            HEAD, faults on MAIN; miss rejects on HEAD, faults on MAIN. *)
+         (* Chained MOVE of a VALUE-initialised leaf into a valueless
+            leaf: the destination has a statement-target occurrence, so
+            lane 59 r5 keeps MAIN's mark (controller ruling F1; the
+            destination is outside the CU-129 class, which requires an
+            initial VALUE). HEAD and MAIN fault identically on both rows
+            (byte-identical UPLC; verified by direct execution against
+            main-859baa83d). *)
          "move-chain-hit" >:: check_cell "move-chain-hit" ~source:src_move_chain
-           ~datum:datum_hit ~head:accept_unit ~main:data_fault;
+           ~datum:datum_hit ~head:data_fault ~main:data_fault;
          "move-chain-miss" >:: check_cell "move-chain-miss"
-           ~source:src_move_chain ~datum:datum_miss_name ~head:EvalReject
+           ~source:src_move_chain ~datum:datum_miss_name ~head:data_fault
            ~main:data_fault;
          (* MOVE CURRENT-POLICY-ID into the POLICY position: hit accepts
             on HEAD (the moved Data passes through); MAIN faults on the
@@ -547,6 +661,34 @@ let suite =
          "chain-data-miss" >:: check_cell "chain-data-miss"
            ~source:src_chained_data ~datum:datum_miss_name ~head:EvalReject
            ~main:data_fault;
+         (* Lane 59 r5: the r2-finding write forms keep MAIN's mark, so
+            HEAD and MAIN accept identically. *)
+         "r5-compute-function" >:: check_cell "r5-compute-function"
+           ~source:src_r5_compute_function ~datum:datum_hit ~head:accept_unit
+           ~main:accept_unit;
+         "r5-compute-multi" >:: check_cell "r5-compute-multi"
+           ~source:src_r5_compute_multi ~datum:datum_hit ~head:accept_unit
+           ~main:accept_unit;
+         "r5-set-linkage" >:: check_cell "r5-set-linkage"
+           ~source:src_r5_set_linkage ~datum:datum_hit ~head:accept_unit
+           ~main:accept_unit;
+         "r5-set-linkage-raw" >:: check_cell "r5-set-linkage-raw"
+           ~source:src_r5_set_linkage_raw ~datum:datum_hit ~head:accept_unit
+           ~main:accept_unit;
+         "r5-call-choose-unit" >:: check_cell "r5-call-choose-unit"
+           ~source:src_r5_call_choose_unit ~datum:datum_hit ~head:accept_unit
+           ~main:accept_unit;
+         "r5-call-choose-data" >:: check_cell "r5-call-choose-data"
+           ~source:src_r5_call_choose_data ~datum:datum_hit ~head:accept_unit
+           ~main:accept_unit;
+         "r5-varying-from-data" >:: check_cell "r5-varying-from-data"
+           ~source:src_r5_varying_from_data ~datum:datum_hit ~head:accept_unit
+           ~main:accept_unit;
+         (* Lane 59 r5: the implicit-target chain compiles and returns
+            Data 7 on both exes (no declaration-count cap). *)
+         "r5-chain-implicit" >:: check_cell "r5-chain-implicit"
+           ~source:src_r5_chain_implicit ~datum:datum_hit ~head:data_7
+           ~main:data_7;
        ]
 
 let () = run_test_tt_main suite
