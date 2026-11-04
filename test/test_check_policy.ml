@@ -202,9 +202,35 @@ let test_refusal _ =
        "route canonical refuses unchecked check classes: ledger-context (a.karda:2:2)")
     (P.refusal ~route:"canonical" policy)
 
+let test_d2_for_level _ =
+  let module O = Cabol_common.Optimization_level in
+  (* D2 (user decision 2026-11-05): the bit defaults off and keys
+     off the effective level only. *)
+  assert_bool "all_on d2 off" (not (P.d2_on P.all_on));
+  assert_bool "merge d2 off"
+    (not (P.d2_on (P.merge ~cli:P.empty_cli ~source:[])));
+  assert_bool "O3 sets d2"
+    (P.d2_on (P.with_d2_for_level O.O3 P.all_on));
+  assert_bool "O2 keeps checks"
+    (not (P.d2_on (P.with_d2_for_level O.O2 P.all_on)));
+  assert_bool "O1 keeps checks"
+    (not (P.d2_on (P.with_d2_for_level O.O1 P.all_on)));
+  assert_bool "O0 keeps checks"
+    (not (P.d2_on (P.with_d2_for_level O.O0 P.all_on)));
+  (* The bit is not a class: merge/refusal/report never see it. *)
+  let policy = P.with_d2_for_level O.O3 P.all_on in
+  assert_bool "fault stays on" (P.class_on policy P.Fault_guards);
+  assert_equal [] (P.unchecked_names policy);
+  assert_equal [] (P.warning_lines policy);
+  assert_equal None (P.refusal ~route:"canonical" policy);
+  (* Level-authoritative: re-keying at O1 clears a stale O3 bit. *)
+  assert_bool "rekey clears"
+    (not (P.d2_on (P.with_d2_for_level O.O1 policy)))
+
 let suite =
   "check_policy" >::: [
     "parse forms" >:: test_parse_forms;
+    "d2 for level" >:: test_d2_for_level;
     "checked beats unchecked" >:: test_checked_beats_unchecked_either_order;
     "checked beats source" >:: test_checked_beats_source;
     "checked all" >:: test_checked_all_beats_both;

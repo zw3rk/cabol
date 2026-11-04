@@ -94,6 +94,7 @@ type t = {
   txinfo_arity : bool;
   txoutref_walk : bool;
   field_kinds : bool;
+  d2 : bool;
   suppressed : (klass * origin) list;
 }
 
@@ -108,8 +109,17 @@ let all_on =
     txinfo_arity = true;
     txoutref_walk = true;
     field_kinds = true;
+    d2 = false;
     suppressed = [];
   }
+
+let d2_on policy = policy.d2
+
+let with_d2_for_level level policy =
+  match level with
+  | Optimization_level.O3 -> { policy with d2 = true }
+  | Optimization_level.O0 | Optimization_level.O1 | Optimization_level.O2 ->
+      { policy with d2 = false }
 
 let class_on policy = function
   | Ledger_context -> policy.ledger_context
@@ -153,6 +163,7 @@ let merge ~cli ~source =
     txinfo_arity = not (off Txinfo_arity);
     txoutref_walk = not (off Txoutref_walk);
     field_kinds = not (off Field_kinds);
+    d2 = false;
     suppressed;
   }
 

@@ -3,7 +3,8 @@
     Default is every class on. A class is off when a source directive or
     [--unchecked] says so. [--checked] turns classes back on and beats both
     the source and [--unchecked], so an audit build is always possible.
-    [-O] does not change this policy. *)
+    [-O] does not change these classes. The separate [d2] bit below keys
+    the D2 reject-kind rule off the optimisation level instead. *)
 
 (** Lane 48 (purpose-shape parity): [Payload_shape] owns the CABOL V3
     preamble payload-shape checks (TxOutRef, Credential,
@@ -85,12 +86,32 @@ type t = {
   txoutref_walk : bool;
   (** [true] means the nested TxOutRef walks run. *)
   field_kinds : bool; (** [true] means the Data-kind probes run. *)
+  d2 : bool;
+(** [true] means the D2 reject-kind rule applies (user decision
+    2026-11-05): at default/O3 level, a kind probe whose guarded builtin
+    rejects the same input is dropped, so a default-level reject may
+    arrive as an evaluator fault instead of the named check. [-O0]/[-O1]
+    keep every named check. [d2] is not a class: [--unchecked],
+    [--checked], source directives, [suppressed], [report] and
+    [annotate_json] never see it; only the effective optimisation level
+    sets it, via [with_d2_for_level]. *)
   suppressed : (klass * origin) list;
 }
 
 val all_on : t
 val class_on : t -> klass -> bool
 val any_off : t -> bool
+
+(** [d2_on policy] is [policy.d2]. *)
+val d2_on : t -> bool
+
+(** [with_d2_for_level level policy] sets the D2 bit exactly when
+    [level] is [O3] (the default): default/O3 builds drop D2-eligible
+    kind probes, -O0/-O1/-O2 keep every named check. Pass the
+    compilation's effective level (requested level, else backend
+    default): a policy resolved for one level must never gate a
+    compile running at another. *)
+val with_d2_for_level : Optimization_level.t -> t -> t
 
 (** [--checked] and [--checked=all] beat source and [--unchecked].
     The first source directive for a class supplies the warning location.

@@ -49,6 +49,17 @@ cabol compile --no-optimize contract.cabol
 neither `-O` nor `--no-optimize` is given. `-O LEVEL` (0, 1, 2, 3) and
 `--no-optimize` (same as `-O0`) are unchanged. The four languages take those
 two options on `compile`, as `cabol` does.
+
+### Reject kind (D2)
+At default/O3 level, a kind probe is dropped where the guarded builtin
+rejects the same input (for example `unConstrData` on a non-`Constr`,
+`unIData` on a non-`I`, `unBData` on a non-`B`, `unListData`/`unMapData`
+on the wrong kind, `headList`/`tailList` on an empty list): the
+transaction is still rejected, by an evaluator fault instead of the
+named check. `-O0`/`-O1` keep every named check. A probe whose value
+flows somewhere a wrong kind would not fault (compared with
+`equalsData`, passed to a function, stored) is never dropped. Fee and
+size tables report the default level with this rule and `-O1` strict.
 ```bash
 pascard   compile FILE.pascard [-o OUT.uplc] [-O LEVEL | --no-optimize]
 adabasic  compile FILE.abas    [-o OUT.uplc] [-O LEVEL | --no-optimize]
@@ -162,7 +173,8 @@ unevaluated. O0/O1/O2 output is unchanged.
 ## Run-time check classes
 
 Every check is on unless the source or the command line turns a class off.
-`-O` leaves the checks as they are. `cabol`, `pascard`, `adabasic`, `karda`,
+`-O0`/`-O1`/`-O2` leave the checks as they are; default/`O3` applies the
+D2 reject-kind rule above. `cabol`, `pascard`, `adabasic`, `karda`,
 and `cardalog` take the same flags on `compile`:
 
 ```bash
