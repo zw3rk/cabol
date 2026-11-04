@@ -1,17 +1,17 @@
 (** Flat-encoder pluc battery (lane 43 N2).
 
-    Ports the round-2 reviewer's adversarial encoder battery (212
+    Ports the round-2 reviewer's adversarial encoder battery (216
     cases: large/negative/multi-group integers, bytestrings at size
     boundaries, multi-byte strings, bool/unit, nested list/pair
     constants, Data I/B/List/Map/Constr including tags 10^9-1, 10^9,
-    2^32 and 2^64, deep nesting, all builtins, case/constr-less
-    terms, deep lambdas, long apply chains, misaligned blobs, a free
-    variable). Each case encodes the term with
-    {!Cabol_uplc.Flat_encode.encode_program} and compares the hex
-    against the real [pluc] flat output on PATH. A case pluc rejects
-    (Constr tag 2^64, free variable) must fail closed ([None]).
-    Without pluc on PATH the battery SKIPS with a message, never
-    passes. *)
+    2^32, 2^62-1, 2^62, 2^63-1, 2^63 and 2^64, deep nesting, all
+    builtins, case/constr-less terms, deep lambdas, long apply
+    chains, misaligned blobs, a free variable). Each case encodes
+    the term with {!Cabol_uplc.Flat_encode.encode_program} and
+    compares the hex against the real [pluc] flat output on PATH.
+    A case pluc rejects (Constr tag 2^63, 2^64, free variable) must
+    fail closed ([None]). Without pluc on PATH the battery SKIPS
+    with a message, never passes. *)
 
 open OUnit2
 open Cabol_uplc.Uplc_ast
@@ -160,6 +160,10 @@ let enc_cases () =
              ("dconstr4294967296", Constant (Data (Constr (zi "4294967296", [ I (zi "3") ]))));
              ("dconstr999999999", Constant (Data (Constr (zi "999999999", []))));
              ("dconstr1000000000", Constant (Data (Constr (zi "1000000000", []))));
+             ("dconstr_2p62m1", Constant (Data (Constr (zi "4611686018427387903", [ I (zi "1") ]))));
+             ("dconstr_2p62", Constant (Data (Constr (zi "4611686018427387904", [ I (zi "1") ]))));
+             ("dconstr_2p63m1", Constant (Data (Constr (zi "9223372036854775807", [ I (zi "1") ]))));
+             ("dconstr_2p63", Constant (Data (Constr (zi "9223372036854775808", [ I (zi "1") ]))));
              ("dconstr_2p64", Constant (Data (Constr (zi "18446744073709551616", []))));
              ("dnest40", Constant (Data (dnest (I (zi "0")) 40)));
              ("dmixed", Constant (Data (Constr (zi "1", [ Map [ (I (zi "7"), Map [ (I (zi "16"), I (zi "100")) ]) ]; DataList [ B (bs 70); I (zi "-99999999999999999999") ] ])))) ] in
@@ -241,7 +245,7 @@ let suite =
           ]
         else
           let cases = enc_cases () in
-          assert_equal ~msg:"battery must hold 212 cases" 212
+          assert_equal ~msg:"battery must hold 216 cases" 216
             (List.length cases);
           List.map (fun ((name, _) as c) -> name >:: (fun _ -> check_case c)) cases)
 

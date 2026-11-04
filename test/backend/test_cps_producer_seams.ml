@@ -98,15 +98,27 @@ let loop_controls source =
       | A.MoveStmt ({node=A.OpInteger 0; _}, A.OpIdentifier name) -> Some (name, s.loc)
       | _ -> None) (loop_statements (statements ast)) in
     assert_equal 2 (List.length moves);
-    (* The actual generated parameter order binds call argument identity. *)
-    let params = Str.regexp "(lam self_[0-9]+[ \n]+(lam \\([A-Z_]+\\)_[0-9]+[ \n]+(lam \\([A-Z_]+\\)_[0-9]+" in
+    (* The actual generated parameter order binds call argument identity.
+       Binder spellings carry the UPLC unique after the CPS name
+       (DEF-B-09 freshened the fix-combinator [self], so the loop spine
+       prints [self_2_9047]/[COUNTER_9048]/[loop_1_9060]-shaped): match
+       the trailing unique and strip exactly one [_digits] group to
+       recover the source spelling. *)
+    let params = Str.regexp "(lam self_[0-9_]+[ \n]+(lam \\([A-Za-z_0-9]+_[0-9_]+\\)[ \n]+(lam \\([A-Za-z_0-9]+_[0-9_]+\\)" in
     ignore (Str.search_forward params text 0);
+    let strip_unique name =
+      match String.rindex_opt name '_' with
+      | Some i when i + 1 < String.length name
+          && String.for_all (fun c -> c >= '0' && c <= '9')
+               (String.sub name (i + 1) (String.length name - i - 1)) ->
+          String.sub name 0 i
+      | _ -> name in
     let names = [Str.matched_group 1 text; Str.matched_group 2 text] in
     let call = Str.regexp "\\[loop_[0-9_]+[ \n]+\\((con integer 0)\\)[ \n]+\\((con integer 0)\\)\\]" in
     ignore (Str.search_forward call text 0);
     let offsets = [Str.group_beginning 1; Str.group_beginning 2] in
     List.iter2 (fun name offset ->
-      let name = String.map (function '_' -> '-' | c -> c) name in
+      let name = String.map (function '_' -> '-' | c -> c) (strip_unique name) in
       let expected = List.assoc name moves in
       let actual = at_offset text mappings offset in
       assert_owner ("loop initial " ^ name) expected actual "0";
