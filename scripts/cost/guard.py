@@ -34,6 +34,14 @@ compared. With fault-guards off, ``compare`` still requires every
 compared verdict to match, and allows only a rejection kind change from
 ``check`` to ``evaluator``. ``equal`` still requires the compared rows,
 kinds included, to match across the named cases.
+
+``--profile d2`` is the D2 reject-kind rule (user decision 2026-11-05):
+every compared verdict must still match — accept to reject is a flip —
+but a default-level row whose verdict stays reject may move its
+rejection kind from ``check`` to ``evaluator``; that move is reported,
+not flipped. Any other kind change is a flip. Rows compiled below O3
+stay strict: the allowance needs default/O3 emission on both sides
+(read off each case's recorded compile command).
 """
 
 from __future__ import annotations
@@ -596,6 +604,83 @@ def compare_matrices(
     return flips
 
 
+def _argv_opts_below_o3(argv: object) -> bool:
+    """True when a compile argv selects below-O3 output.
+
+    D2 (user decision 2026-11-05) drops kind probes only at default/O3:
+    ``-O0``/``-O1``/``-O2`` (and ``--no-optimize``) keep every named
+    check, so a kind change on such a row is never the D2 rule. An
+    unreadable argv stays strict.
+    """
+    if not isinstance(argv, list) or not all(
+        isinstance(item, str) for item in argv
+    ):
+        return True
+    for index, token in enumerate(argv):
+        if token == "--no-optimize":
+            return True
+        if token == "-O":
+            if index + 1 < len(argv) and argv[index + 1].strip() in (
+                "0",
+                "1",
+                "2",
+            ):
+                return True
+        elif (
+            token.startswith("-O")
+            and len(token) > 2
+            and token[2:].strip() in ("0", "1", "2")
+        ):
+            return True
+    return False
+
+
+def d2_compare(
+    baseline: dict,
+    changed: dict,
+    *,
+    pairs: list[tuple[str, str]] | None = None,
+) -> tuple[list[dict], list[dict]]:
+    """Compare under the D2 reject-kind rule (user decision 2026-11-05).
+
+    Returns ``(flips, reported)``. Every compared verdict must match:
+    accept to reject (or the reverse) is a flip. A default-level row
+    whose verdict stays reject and whose rejection kind moves from
+    ``check`` to ``evaluator`` is the same verdict under D2 and is
+    reported, not flipped. Any other kind change is a flip. Rows
+    compiled below O3 stay strict: the allowance needs default/O3
+    emission on both sides, read off each case's ``compile_argv``
+    (a missing or unreadable argv stays strict).
+    """
+    left = _validate_document(baseline, "baseline")
+    right = _validate_document(changed, "changed")
+    flips: list[dict] = []
+    reported: list[dict] = []
+    for before, after in _pair_cases(left, right, pairs):
+        _same_coverage(before, after)
+        if before.get("status") == "excluded":
+            continue
+        brow = {row["name"]: row for row in before["rows"]}
+        arow = {row["name"]: row for row in after["rows"]}
+        for name in [row["name"] for row in before["rows"]]:
+            bver = brow[name]["verdict"]
+            aver = arow[name]["verdict"]
+            bkind = brow[name].get("reject_kind")
+            akind = arow[name].get("reject_kind")
+            if bver == aver and bkind == akind:
+                continue
+            item = _difference(before, after, name, bver, aver, bkind, akind)
+            if (
+                _fault_kind_only(bver, bkind, aver, akind)
+                and not _argv_opts_below_o3(before.get("compile_argv"))
+                and not _argv_opts_below_o3(after.get("compile_argv"))
+            ):
+                reported.append(item)
+                continue
+            flips.append(item)
+    return flips, reported
+
+
 def _difference(
     before: dict,
     after: dict,
@@ -830,6 +915,8 @@ def cmd_compare(args: argparse.Namespace) -> int:
     reported: list[dict] = []
     if args.profile == "unchecked":
         flips, reported = unchecked_compare(baseline, changed, pairs=pairs)
+    elif args.profile == "d2":
+        flips, reported = d2_compare(baseline, changed, pairs=pairs)
     elif args.profile is not None:
         print(f"compare: unknown profile {args.profile}", file=sys.stderr)
         return 2
@@ -1245,10 +1332,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     compare.add_argument(
         "--profile",
-        choices=("unchecked",),
+        choices=("unchecked", "d2"),
         default=None,
         help="unchecked: report ledger and purpose rows when those classes "
-        "are off, and allow check to become evaluator when fault-guards is off.",
+        "are off, and allow check to become evaluator when fault-guards is off. "
+        "d2: same verdict required, but a default-level reject row may move "
+        "from check to evaluator (the D2 reject-kind rule); rows compiled "
+        "below O3 stay strict.",
     )
     compare.set_defaults(func=cmd_compare)
 
