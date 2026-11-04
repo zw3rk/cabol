@@ -9,7 +9,9 @@
    compile time (the E013 purpose gate) and at evaluation time (a Spending
    fixture fed to a rewarding residual must reject through the runtime
    S-02 gate). Also pins: the withdrawals-map duplicate law, the
-   pointer-credential no-match rule, the FAM-2 identity form
+   whole-credential key match (tag + bytes against the rewarded variant — a
+   same-bytes other-variant key is a different credential and never matches;
+   malformed key tags reject fail-closed), the FAM-2 identity form
    (WithdrawsFrom(Context.RewardCred)), located diagnostics for malformed
    purpose shapes and operand misplacement, and additivity (the
    GEN-7 empty [purpose rewarding] accept keeps its teaching-route
@@ -93,9 +95,9 @@ let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
 let pubkey_cred bytes = U.Constr (Z.zero, [ U.B bytes ])
 let script_cred bytes = U.Constr (Z.one, [ U.B bytes ])
 
-(* StakingCredential = Constr 0 [Credential] (base) | Constr 1 [pointer]. *)
-let staking_base cred = U.Constr (Z.zero, [ cred ])
-let staking_ptr = U.Constr (Z.one, [ U.I Z.zero ])
+(* V3 wdrl keys ARE Credentials (no StakingCredential wrapper — the ledger
+   cannot build a wrapped key): the entry key is the credential itself. *)
+let malformed_tag_key bytes = U.Constr (Z.of_int 2, [ U.B bytes ])
 
 (** Replace TxInfo field 6 (wdrl) wholesale. *)
 let set_wdrl (wdrl : U.data) (txinfo : U.data) : U.data =
@@ -139,7 +141,8 @@ let spending_ctx () =
          datum_beneficiary = "ben";
        })
 
-let wdrl_entry cred lovelace = (staking_base cred, U.I (Z.of_int lovelace))
+(* A V3 withdrawals entry: the key is the whole credential (tag + bytes). *)
+let wdrl_entry cred lovelace = (cred, U.I (Z.of_int lovelace))
 
 (* ------------------------------------------------------------------ *)
 (* Sources                                                             *)
@@ -202,6 +205,13 @@ end.
 |}
     target_hex
 
+(* Withdrawals-only composite: no PubKey demand, so a script reward can
+   accept on its own script withdrawal. *)
+let composite_script =
+  shell
+    ("  require Context.Tx.WithdrawsFrom(Context.RewardCred);\n"
+     ^ "  require Context.Tx.WithdrawsAtLeast(Context.RewardCred, 1000);\n")
+
 (* ------------------------------------------------------------------ *)
 (* 1-4. RewardCredIs — value-level accept/reject.                      *)
 (* ------------------------------------------------------------------ *)
@@ -258,12 +268,30 @@ let test_withdraws_from_literal _ =
        ()));
   assert_failure_outcome ~msg:"empty withdrawals map"
     (eval arts (rewarding_ctx ~cred:(pubkey_cred target_bytes) ()));
-  (* A pointer staking credential can never equal a hash operand: the entry
-     is skipped, the map exhausts, not-found rejects. *)
-  assert_failure_outcome ~msg:"pointer credential never matches"
+  (* A literal operand resolves the credential variant from the rewarded
+     credential: a script withdrawal by the rewarded script accepts. *)
+  assert_unit ~msg:"script withdrawal by the rewarded script accepts"
+    (eval arts
+       (rewarding_ctx ~cred:(script_cred target_bytes)
+          ~wdrl:[ wdrl_entry (script_cred target_bytes) 1000 ]
+       ()));
+  (* A same-bytes other-variant key is a different credential: the entry is
+     skipped, the map exhausts, not-found rejects. *)
+  assert_failure_outcome ~msg:"other-variant key never matches"
     (eval arts
        (rewarding_ctx ~cred:(pubkey_cred target_bytes)
-          ~wdrl:[ (staking_ptr, U.I (Z.of_int 1000)) ]
+          ~wdrl:[ wdrl_entry (script_cred target_bytes) 1000 ]
+       ()));
+  assert_failure_outcome ~msg:"other-variant key never matches (script reward)"
+    (eval arts
+       (rewarding_ctx ~cred:(script_cred target_bytes)
+          ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+       ()));
+  (* A malformed key tag rejects fail-closed. *)
+  assert_failure_outcome ~msg:"malformed key tag rejects"
+    (eval arts
+       (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+          ~wdrl:[ (malformed_tag_key target_bytes, U.I (Z.of_int 1000)) ]
        ()));
   (* The duplicate law: a second entry for the same key is a malformed map,
      rejected rather than merged. *)
@@ -287,10 +315,22 @@ let test_withdraws_from_reward_cred _ =
        (rewarding_ctx ~cred:(pubkey_cred target_bytes)
           ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 500 ]
        ()));
+  (* The script variant is a whole-credential match too: a script reward
+     accepts its own script withdrawal. *)
+  assert_unit ~msg:"script withdrawal matches the rewarded script credential"
+    (eval arts
+       (rewarding_ctx ~cred:(script_cred target_bytes)
+          ~wdrl:[ wdrl_entry (script_cred target_bytes) 500 ]
+       ()));
   assert_failure_outcome ~msg:"withdrawal keyed by another credential"
     (eval arts
        (rewarding_ctx ~cred:(pubkey_cred target_bytes)
           ~wdrl:[ wdrl_entry (pubkey_cred other_bytes) 500 ]
+       ()));
+  assert_failure_outcome ~msg:"same bytes, other variant, is another credential"
+    (eval arts
+       (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+          ~wdrl:[ wdrl_entry (script_cred target_bytes) 500 ]
        ()))
 
 let test_withdraws_at_least _ =
@@ -313,6 +353,28 @@ let test_withdraws_at_least _ =
        (rewarding_ctx ~cred:(pubkey_cred target_bytes)
           ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 999 ]
        ()));
+  (* The script variant carries the same bound: at/above accept, below
+     rejects — the whole-credential match is variant-sensitive. *)
+  assert_unit ~msg:"script withdrawal exactly at the minimum"
+    (eval arts
+       (rewarding_ctx ~cred:(script_cred target_bytes)
+          ~wdrl:[ wdrl_entry (script_cred target_bytes) 1000 ]
+       ()));
+  assert_unit ~msg:"script withdrawal above the minimum"
+    (eval arts
+       (rewarding_ctx ~cred:(script_cred target_bytes)
+          ~wdrl:[ wdrl_entry (script_cred target_bytes) 2000 ]
+       ()));
+  assert_failure_outcome ~msg:"script withdrawal below the minimum"
+    (eval arts
+       (rewarding_ctx ~cred:(script_cred target_bytes)
+          ~wdrl:[ wdrl_entry (script_cred target_bytes) 999 ]
+       ()));
+  assert_failure_outcome ~msg:"same-bytes other-variant entry fails the bound"
+    (eval arts
+       (rewarding_ctx ~cred:(pubkey_cred target_bytes)
+          ~wdrl:[ wdrl_entry (script_cred target_bytes) 5000 ]
+       ()));
   assert_failure_outcome ~msg:"missing entry is quantity 0, fails the bound"
     (eval arts
        (rewarding_ctx ~cred:(pubkey_cred target_bytes)
@@ -327,6 +389,26 @@ let test_composite _ =
           ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
        ()));
   assert_failure_outcome ~msg:"composite rejects a stake-script credential"
+    (eval arts
+       (rewarding_ctx ~cred:(script_cred target_bytes)
+          ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
+       ()))
+
+let test_composite_script _ =
+  (* Withdrawals-only composite on a script reward: the whole-credential
+     match carries both guards. *)
+  let arts = compile_ok ~msg:"script composite" composite_script in
+  assert_unit ~msg:"script composite accepts its own script withdrawal"
+    (eval arts
+       (rewarding_ctx ~cred:(script_cred target_bytes)
+          ~wdrl:[ wdrl_entry (script_cred target_bytes) 1000 ]
+       ()));
+  assert_failure_outcome ~msg:"script composite rejects below the minimum"
+    (eval arts
+       (rewarding_ctx ~cred:(script_cred target_bytes)
+          ~wdrl:[ wdrl_entry (script_cred target_bytes) 999 ]
+       ()));
+  assert_failure_outcome ~msg:"script composite rejects the other variant"
     (eval arts
        (rewarding_ctx ~cred:(script_cred target_bytes)
           ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
@@ -603,7 +685,7 @@ let suite =
          >:: test_reward_cred_is_self;
          "RewardCredIsPubKey() stake-key predicate"
          >:: test_reward_cred_is_pub_key;
-         "WithdrawsFrom(literal) presence probes incl. pointer + duplicate law"
+         "WithdrawsFrom(literal) presence probes incl. variant + duplicate law"
          >:: test_withdraws_from_literal;
          "WithdrawsFrom(Context.RewardCred) FAM-2 form"
          >:: test_withdraws_from_reward_cred;
@@ -611,6 +693,8 @@ let suite =
          >:: test_withdraws_at_least;
          "composite guard program"
          >:: test_composite;
+         "withdrawals-only composite on a script reward"
+         >:: test_composite_script;
          "wrong purpose refuses at compile (declared and default)"
          >:: test_wrong_purpose_compile_refusal;
          "wrong purpose rejects at evaluation (S-02 runtime gate)"
