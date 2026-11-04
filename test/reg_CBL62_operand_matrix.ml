@@ -600,6 +600,15 @@ let cli_compile_o1 ?(totprec = false) ?(extra_args = []) exe source =
           if status = 0 then (status, read_file uplc_path)
           else (status, out)))
 
+(* Byte-identity against the BASE compiler: HEAD with totprec and the
+   narrow payload-shape kill-switch, restoring the pre-lane-48 bytes.
+   Used only where a test asserts byte identity with base; the gate-on
+   artifact is exercised elsewhere (check_accept on unswitched -O1
+   output, or separate eval-parity cells). *)
+let cli_compile_o1_sw exe source =
+  cli_compile_o1 ~totprec:true ~extra_args:[ "--unchecked=payload-shape" ]
+    exe source
+
 (* Default optimization level (no -O flag): the invariant test pins
    base outcomes at both -O1 and default, so HEAD must match at both. *)
 let cli_compile_default ?(totprec = false) ?(extra_args = []) exe source =
@@ -4277,7 +4286,7 @@ let test_whole w _ =
           assert_equal ~msg:(label ^ " twin eval parity") twin_base_eval
             twin_eval)
   | None ->
-      let new_rc, new_out = cli_compile_o1 new_exe source in
+      let new_rc, new_out = cli_compile_o1_sw new_exe source in
       assert_equal ~msg:(label ^ " new compiles") 0 new_rc;
       let base_rc, base_out = cli_compile_o1 base_exe source in
       assert_equal ~msg:(label ^ " base compiles") 0 base_rc;
@@ -4476,7 +4485,7 @@ let test_r5_select_shadow _ =
   assert_equal ~msg:"r5 selshadow base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r5 selshadow base ACCEPTs" 0 base_eval;
-  let new_rc, new_out = cli_compile_o1 new_exe source in
+  let new_rc, new_out = cli_compile_o1_sw new_exe source in
   assert_equal ~msg:"r5 selshadow new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 selshadow new ACCEPTs" 0 new_eval;
@@ -4515,7 +4524,7 @@ let test_r5_select_whole _ =
   assert_equal ~msg:"r5 selwhole base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r5 selwhole base ACCEPTs" 0 base_eval;
-  let new_rc, new_out = cli_compile_o1 new_exe source in
+  let new_rc, new_out = cli_compile_o1_sw new_exe source in
   assert_equal ~msg:"r5 selwhole new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 selwhole new ACCEPTs" 0 new_eval;
@@ -5409,7 +5418,7 @@ let test_r5_fw_whole _ =
   assert_equal ~msg:"r5 fwdisplay base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r5 fwdisplay base ACCEPTs" 0 base_eval;
-  let new_rc, new_out = cli_compile_o1 new_exe disp in
+  let new_rc, new_out = cli_compile_o1_sw new_exe disp in
   assert_equal ~msg:"r5 fwdisplay new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 fwdisplay new ACCEPTs" 0 new_eval;
@@ -5453,7 +5462,7 @@ let test_r5_table_sub _ =
   assert_equal ~msg:"r5 tablesub base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r5 tablesub base ACCEPTs" 0 base_eval;
-  let new_rc, new_out = cli_compile_o1 new_exe source in
+  let new_rc, new_out = cli_compile_o1_sw new_exe source in
   assert_equal ~msg:"r5 tablesub new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 tablesub new ACCEPTs" 0 new_eval;
@@ -6131,7 +6140,7 @@ let test_r4_root_whole _ =
     build ~id:"MX-R4-ROOTWHOLE" ~ws:[ "01 N PIC 9." ]
       ~linkage:linkage_exploded_root ~body
   in
-  let new_rc, new_out = cli_compile_o1 new_exe source in
+  let new_rc, new_out = cli_compile_o1_sw new_exe source in
   assert_equal ~msg:"r4 rootwhole new compiles" 0 new_rc;
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 rootwhole base compiles" 0 base_rc;
@@ -6174,7 +6183,7 @@ let test_r4_dynamic_data_whole _ =
     build ~id:"MX-R4-DYNWHOLE" ~ws:[ "01 N PIC 9." ]
       ~linkage:linkage_dynamic ~body
   in
-  let new_rc, new_out = cli_compile_o1 new_exe source in
+  let new_rc, new_out = cli_compile_o1_sw new_exe source in
   assert_equal ~msg:"r4 dynwhole new compiles" 0 new_rc;
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 dynwhole base compiles" 0 base_rc;
