@@ -16,10 +16,13 @@
      the reward is paid to, i.e. the withdrawals view's recipient;
    - Credential = Constr 0 [PubKeyHash] | Constr 1 [ScriptHash] — the
      payload bytes are the reward credential ([Context.RewardCred]);
-   - TxInfo field 6 (wdrl) is the withdrawals map
-     [Map StakingCredential Lovelace]; StakingCredential = Constr 0
-     [Credential] (base) | Constr 1 [pointer] (a pointer can never equal a
-     hash operand — no match, keep walking; malformed tags reject).
+   - TxInfo field 6 (wdrl) is the withdrawals map [Map Credential
+     Lovelace] (Plutus V3: the key IS the stake credential — no
+     StakingCredential wrapper; StakingCredential survives in V3 only
+     inside TxOut addresses, never as a withdrawals key); Credential =
+     Constr 0 [B] (PubKey) | Constr 1 [B] (Script). A key whose tag is
+     outside {0, 1} is malformed and rejects; a non-bytes payload faults
+     the builtin (fail closed either way).
 
    Laws (all fail closed, all located):
 
@@ -38,9 +41,14 @@
      refuse too (the routes' composition posture — S-C lane scope).
    - Withdrawals probes follow the value-lane map laws: a duplicate
      matching entry rejects (the backend duplicate law — a second entry
-     for the queried key is malformed, rejected rather than merged); a
-     pointer-credential key cannot match; non-map / wrong-tag shapes error
-     the UPLC builtin or reject (fail closed).
+     for the queried key is malformed, rejected rather than merged); a key
+     matches as a whole Credential — its tag must equal the Rewarding
+     ScriptInfo credential's variant and its payload bytes must equal the
+     operand bytes (a literal/const operand resolves the variant from the
+     rewarded credential; a [Ctx.RewardCred] operand is full credential
+     equality). A same-bytes other-variant key cannot match (it is a
+     different credential — skipped, keep walking); non-map / wrong-tag
+     shapes error the UPLC builtin or reject (fail closed).
    - Flat-body only: the guards lower as ONE pascard-side residual, so a
      program carries rewarding guards only; mixing with legacy fragment
      legs, value predicates or case dispatch refuses located (PASC-P5-E025).
@@ -384,75 +392,83 @@ let reward_cred_constr b ~context_var ~reject
                   Vp.proj_field b ~fields:cred_fields ~index:0 (fun cd ->
                     Vp.un_bytes b ~d:cd (fun cb -> k cred_tag cb)))))))
 
-(** The withdrawals-map entry-key match. [key_d] is a StakingCredential
-    Data: Constr 0 [Credential] (base — the credential's payload bytes
-    compare against [cred_val]) or Constr 1 [pointer] (never equals a hash
-    operand — unmatched, keep walking); any other tag rejects. [matched]
-    runs when the payload bytes equal [cred_val]; [unmatched] continues. *)
-let staking_key_match b ~key_d ~cred_val ~reject ~matched ~unmatched : C.term
-    =
-  let cred_payload_eq cred_tag cred_fields =
-    let pay_k = Vp.fresh b "wsp" in
-    let payload = Vp.fresh b "wspv" in
-    let eq_k = Vp.fresh b "wse" in
-    let eq = Vp.fresh b "wsev" in
-    let tag1_k = Vp.fresh b "wsc1" in
-    let tag1 = Vp.fresh b "wsc1v" in
-    let tag0_k = Vp.fresh b "wsc0" in
-    let tag0 = Vp.fresh b "wsc0v" in
-    let payload_branch () =
-      Vp.proj_field b ~fields:cred_fields ~index:0 (fun cd ->
-        Vp.un_bytes b ~d:cd (fun cb -> C.TContApp (pay_k, [ Vp.v b cb ])))
-    in
-    let eq_cmp =
-      C.TPrimApp (C.PEqualsByteString, [ Vp.v b payload; cred_val ], eq_k)
-    in
-    let eq_body =
-      C.TLetCont (eq_k, [ eq ], C.TIf (Vp.v b eq, matched (), unmatched ()), eq_cmp)
-    in
-    let eq0 = C.TPrimApp (C.PEq, [ Vp.v b cred_tag; Vp.i b 0 ], tag0_k) in
-    let eq1 = C.TPrimApp (C.PEq, [ Vp.v b cred_tag; Vp.i b 1 ], tag1_k) in
-    let tag0_dispatch =
-      C.TLetCont (tag0_k, [ tag0 ], C.TIf (Vp.v b tag0, payload_branch (), reject), eq0)
-    in
-    let tag1_dispatch =
+(** [k tag payload_bytes] — the Rewarding ScriptInfo credential with its
+    variant tag validated: only the ledger Credential variants (tag 0 or
+    1) reach [k]; any other tag rejects (fail closed). The withdrawals
+    probes need the tag (whole-credential match), not just the payload. *)
+let reward_cred_tag_payload b ~context_var ~reject
+    (k : string -> string -> C.term) : C.term =
+  reward_cred_constr b ~context_var ~reject (fun cred_tag payload ->
+      let tag0_k = Vp.fresh b "rct0" in
+      let tag0 = Vp.fresh b "rct0v" in
+      let tag1_k = Vp.fresh b "rct1" in
+      let tag1 = Vp.fresh b "rct1v" in
+      let eq0 = C.TPrimApp (C.PEq, [ Vp.v b cred_tag; Vp.i b 0 ], tag0_k) in
+      let eq1 = C.TPrimApp (C.PEq, [ Vp.v b cred_tag; Vp.i b 1 ], tag1_k) in
+      Vp.lc b tag1_k [ tag1 ]
+        (C.TIf
+           ( Vp.v b tag1,
+             k cred_tag payload,
+             Vp.lc b tag0_k [ tag0 ]
+               (C.TIf (Vp.v b tag0, k cred_tag payload, reject))
+               eq0 ))
+        eq1)
+
+(** The withdrawals-map entry-key match. [key_d] is a V3 Credential Data:
+    Constr 0 [B] (PubKey) | Constr 1 [B] (Script) — the tag and the payload
+    bytes compare as a whole against the rewarded credential: [cred_tag]
+    is the Rewarding ScriptInfo credential's variant (the tag check) and
+    [cred_val] is the operand bytes (a
+    literal/const, or the rewarded payload for [Ctx.RewardCred] — which
+    collapses to full credential equality). [matched] runs when both
+    compare equal; [unmatched] continues the walk. A key tag outside
+    {0, 1} rejects; a non-bytes payload faults the builtin (fail closed
+    either way). *)
+let credential_key_match b ~key_d ~cred_tag ~cred_val ~reject ~matched
+    ~unmatched : C.term =
+  let check_payload key_tag key_fields =
+    Vp.proj_field b ~fields:key_fields ~index:0 (fun cd ->
+        Vp.un_bytes b ~d:cd (fun cb ->
+            let tag_k = Vp.fresh b "wct" in
+            let tag_eq = Vp.fresh b "wctv" in
+            let pay_k = Vp.fresh b "wcp" in
+            let pay_eq = Vp.fresh b "wcpv" in
+            Vp.lc b tag_k [ tag_eq ]
+              (C.TIf
+                 ( Vp.v b tag_eq,
+                   Vp.lc b pay_k [ pay_eq ]
+                     (C.TIf (Vp.v b pay_eq, matched (), unmatched ()))
+                     (C.TPrimApp
+                        (C.PEqualsByteString, [ Vp.v b cb; cred_val ], pay_k)),
+                   unmatched () ))
+              (C.TPrimApp (C.PEq, [ Vp.v b key_tag; Vp.v b cred_tag ], tag_k))))
+  in
+  Vp.un_constr b ~scrut:key_d (fun key_tag key_fields ->
+      let tag0_k = Vp.fresh b "wck0" in
+      let tag0 = Vp.fresh b "wck0v" in
+      let tag1_k = Vp.fresh b "wck1" in
+      let tag1 = Vp.fresh b "wck1v" in
+      let eq0 = C.TPrimApp (C.PEq, [ Vp.v b key_tag; Vp.i b 0 ], tag0_k) in
+      let eq1 = C.TPrimApp (C.PEq, [ Vp.v b key_tag; Vp.i b 1 ], tag1_k) in
+      let tag0_dispatch =
+        C.TLetCont
+          ( tag0_k,
+            [ tag0 ],
+            C.TIf (Vp.v b tag0, check_payload key_tag key_fields, reject),
+            eq0 )
+      in
       C.TLetCont
         ( tag1_k,
           [ tag1 ],
-          C.TIf (Vp.v b tag1, payload_branch (), tag0_dispatch),
-          eq1 )
-    in
-    (* pay_k binds around the tag dispatch so both credential variants can
-       jump to it (the own-hash decode's shape). *)
-    C.TLetCont (pay_k, [ payload ], eq_body, tag1_dispatch)
-  in
-  let base_dispatch key_fields =
-    Vp.proj_field b ~fields:key_fields ~index:0 (fun cred_d ->
-      Vp.un_constr b ~scrut:cred_d cred_payload_eq)
-  in
-  let ptr_dispatch key_tag =
-    let ptr_k = Vp.fresh b "wsk1" in
-    let ptr = Vp.fresh b "wsk1v" in
-    let ptr_eq = C.TPrimApp (C.PEq, [ Vp.v b key_tag; Vp.i b 1 ], ptr_k) in
-    C.TLetCont (ptr_k, [ ptr ], C.TIf (Vp.v b ptr, unmatched (), reject), ptr_eq)
-  in
-  Vp.un_constr b ~scrut:key_d (fun key_tag key_fields ->
-    let base_k = Vp.fresh b "wsk0" in
-    let base = Vp.fresh b "wsk0v" in
-    let base_eq = C.TPrimApp (C.PEq, [ Vp.v b key_tag; Vp.i b 0 ], base_k) in
-    let dispatch =
-      C.TLetCont
-        ( base_k,
-          [ base ],
-          C.TIf (Vp.v b base, base_dispatch key_fields, ptr_dispatch key_tag),
-          base_eq )
-    in
-    dispatch)
+          C.TIf (Vp.v b tag1, check_payload key_tag key_fields, tag0_dispatch),
+          eq1 ))
 
-(** Presence walk over TxInfo.wdrl (field 6, a flat [Map StakingCredential
-    Lovelace]): accept iff some entry's credential payload equals [cred_val];
+(** Presence walk over TxInfo.wdrl (field 6, a flat [Map Credential
+    Lovelace]): accept iff some entry's whole credential matches ([cred_tag]
+    is the rewarded variant's bound variable, [cred_val] the operand bytes);
     a duplicate matching entry rejects (the value-lane duplicate law). *)
-let withdraws_from_core b ~context_var ~cred_val ~reject ~success : C.term =
+let withdraws_from_core b ~context_var ~cred_tag ~cred_val ~reject ~success :
+    C.term =
   Vp.txinfo_fields b ~context_var ~reject (fun ti_fields ->
     Vp.proj_field b ~fields:ti_fields ~index:P3.TxInfo.wdrl (fun wdrl_d ->
       let umap_k = Vp.fresh b "wum" in
@@ -476,7 +492,8 @@ let withdraws_from_core b ~context_var ~cred_val ~reject ~success : C.term =
           Vp.lc b head_k [ entry ]
             (Vp.lc b tail_k [ rest ]
                (Vp.lc b fst_k [ key_d ]
-                  (staking_key_match b ~key_d ~cred_val ~reject
+                  (credential_key_match b ~key_d ~cred_tag ~cred_val
+                     ~reject
                      ~matched:(fun () ->
                        C.TIf (Vp.v b found, reject, self_call rest (Vp.bool b true)))
                      ~unmatched:(fun () -> self_call rest (Vp.v b found)))
@@ -503,8 +520,8 @@ let withdraws_from_core b ~context_var ~cred_val ~reject ~success : C.term =
     least [bound]. A duplicate matching entry rejects; a missing entry is
     quantity 0, so the at-least check fails for any non-negative bound
     (the check pass has already refused negative literals). *)
-let withdraws_at_least_core b ~context_var ~cred_val ~(bound : Vp.int_term)
-    ~reject ~success : C.term =
+let withdraws_at_least_core b ~context_var ~cred_tag ~cred_val
+    ~(bound : Vp.int_term) ~reject ~success : C.term =
   Vp.txinfo_fields b ~context_var ~reject (fun ti_fields ->
     Vp.proj_field b ~fields:ti_fields ~index:P3.TxInfo.wdrl (fun wdrl_d ->
       let umap_k = Vp.fresh b "wum" in
@@ -532,7 +549,8 @@ let withdraws_at_least_core b ~context_var ~cred_val ~(bound : Vp.int_term)
             (Vp.lc b tail_k [ rest ]
                (Vp.lc b fst_k [ key_d ]
                   (Vp.lc b snd_k [ val_d ]
-                     (staking_key_match b ~key_d ~cred_val ~reject
+                     (credential_key_match b ~key_d ~cred_tag ~cred_val
+                        ~reject
                         ~matched:(fun () ->
                           C.TIf (Vp.v b found, reject,
                             Vp.un_int b ~d:val_d (fun q ->
@@ -575,6 +593,10 @@ type operands = {
   (* XR: the prologue-decoded RewardCred payload binder, when the program
      uses the [Ctx.RewardCred] operand anywhere. *)
   cred : string option;
+  (* XR wdrl fix: the prologue-decoded RewardCred variant-tag binder, when
+     the program carries a withdrawals guard (the whole-credential match
+     needs the rewarded variant, whatever the operand kind). *)
+  cred_tag : string option;
 }
 
 let unsupported_reward_cred : string =
@@ -659,14 +681,23 @@ let guard_leg b ~context_var ~(operands : operands) ~span
       match reward_bytes_operand ~operands cred with
       | Error message ->
           Error (Vp.located_diagnostic ~code:placement_code ~span ~message)
-      | Ok cred_term ->
-          let cred_val =
-            match cred_term with
-            | Vp.B_lit value -> Vp.byts b value
-            | Vp.B_var var -> Vp.v b var
-          in
-          located
-            (withdraws_from_core b ~context_var ~cred_val ~reject ~success))
+      | Ok cred_term -> (
+          match operands.cred_tag with
+          | None ->
+              Error
+                (Vp.located_diagnostic ~code:placement_code ~span
+                   ~message:
+                     "the withdrawals guard has no decoded reward variant \
+                      (internal: the scan and the leg builder disagree)")
+          | Some cred_tag ->
+              let cred_val =
+                match cred_term with
+                | Vp.B_lit value -> Vp.byts b value
+                | Vp.B_var var -> Vp.v b var
+              in
+              located
+                (withdraws_from_core b ~context_var ~cred_tag ~cred_val
+                   ~reject ~success)))
   | P.V2_withdraws_at_least { cred; minimum; _ } -> (
       let reject =
         Vp.reject_t b
@@ -677,22 +708,30 @@ let guard_leg b ~context_var ~(operands : operands) ~span
       match reward_bytes_operand ~operands cred with
       | Error message ->
           Error (Vp.located_diagnostic ~code:placement_code ~span ~message)
-      | Ok cred_term ->
-          let cred_val =
-            match cred_term with
-            | Vp.B_lit value -> Vp.byts b value
-            | Vp.B_var var -> Vp.v b var
-          in
-          (* M-P posture: materialize the bound in CPS before the walk (a
-             literal binds immediately). *)
-          located
-            (Vp.int_operand_value b ~span
-               ~operands:{ Vp.bytes_vars = operands.bytes_vars;
-                           int_vars = operands.int_vars;
-                           own = operands.own }
-               minimum (fun bound_term ->
-                 withdraws_at_least_core b ~context_var ~cred_val
-                   ~bound:bound_term ~reject ~success)))
+      | Ok cred_term -> (
+          match operands.cred_tag with
+          | None ->
+              Error
+                (Vp.located_diagnostic ~code:placement_code ~span
+                   ~message:
+                     "the withdrawals guard has no decoded reward variant \
+                      (internal: the scan and the leg builder disagree)")
+          | Some cred_tag ->
+              let cred_val =
+                match cred_term with
+                | Vp.B_lit value -> Vp.byts b value
+                | Vp.B_var var -> Vp.v b var
+              in
+              (* M-P posture: materialize the bound in CPS before the walk (a
+                 literal binds immediately). *)
+              located
+                (Vp.int_operand_value b ~span
+                   ~operands:{ Vp.bytes_vars = operands.bytes_vars;
+                               int_vars = operands.int_vars;
+                               own = operands.own }
+                   minimum (fun bound_term ->
+                     withdraws_at_least_core b ~context_var ~cred_tag ~cred_val
+                       ~bound:bound_term ~reject ~success))))
   | other ->
       Error
         (Vp.located_diagnostic ~code:placement_code ~span
@@ -730,6 +769,14 @@ let build_body (b : Vp.builder) ~(program : P.v2_program) :
       let cred_needed =
         List.exists (fun (pred, _) -> uses_reward_cred pred) guards
       in
+      let wdrl_needed =
+        List.exists
+          (fun (pred, _) ->
+            match pred with
+            | P.V2_withdraws_from _ | P.V2_withdraws_at_least _ -> true
+            | _ -> false)
+          guards
+      in
       let rec chain operands = function
         | [] -> Cps_builder.halt b.sp (Vp.unit_t b)
         | (pred, span) :: rest -> (
@@ -740,18 +787,29 @@ let build_body (b : Vp.builder) ~(program : P.v2_program) :
             | Ok term -> term
             | Error diagnostic -> raise (Leg_error diagnostic))
       in
-      let finish ~cred =
-        chain { bytes_vars = []; int_vars = []; own = None; cred } guards
+      let finish ~cred ~cred_tag =
+        chain
+          { bytes_vars = []; int_vars = []; own = None; cred; cred_tag }
+          guards
       in
       let term =
-        if cred_needed then
+        if wdrl_needed then
+          (* The whole-credential withdrawals match needs the rewarded
+             variant as well as the payload — whatever the operand kind. *)
+          reward_cred_tag_payload b ~context_var
+            ~reject:
+              (Vp.reject_t b
+                 "pascard-rewarding: the rewarding context did not resolve \
+                  to a stake credential payload")
+            (fun tag payload -> finish ~cred:(Some payload) ~cred_tag:(Some tag))
+        else if cred_needed then
           reward_cred_payload b ~context_var
             ~reject:
               (Vp.reject_t b
                  "pascard-rewarding: the rewarding context did not resolve \
                   to a stake credential payload")
-            (fun cred -> finish ~cred:(Some cred))
-        else finish ~cred:None
+            (fun cred -> finish ~cred:(Some cred) ~cred_tag:None)
+        else finish ~cred:None ~cred_tag:None
       in
       (try Ok term with Leg_error d -> Error [ d ])
 
