@@ -475,31 +475,45 @@ let test_adjacent_action_type _ =
   in
   assert_library_accept ~msg:"V2 action type (not object/class)" source
 
-(* Exact words as ordinary binders / callees — not prefix-only. *)
+(* Exact words as ordinary binders / callees — not prefix-only.
+   FAM-2 (user decision 2026-11-03): the words are declared consts spelling
+   the file's sample key, so the cells still prove the words lex as usable
+   identifiers rather than keywords. *)
+let const_of word =
+  Printf.sprintf "const %s: PaymentKeyHash = \"%s\";" word sample_pkh
+
 let test_exact_object_as_callee_arg _ =
   let source =
-    wrap "begin\nrequire Context.Tx.SignedBy(object);\naccept\n"
+    wrap
+      (const_of "object"
+      ^ "\nbegin\nrequire Context.Tx.SignedBy(object);\naccept\n")
   in
   assert_library_accept ~msg:"SignedBy(object) exact binder" source;
   assert_not_codes ~msg:"SignedBy(object)" ~codes:[ "PASC-E2403" ] source
 
 let test_exact_class_as_callee_arg _ =
   let source =
-    wrap "begin\nrequire Context.Tx.SignedBy(class);\naccept\n"
+    wrap
+      (const_of "class"
+      ^ "\nbegin\nrequire Context.Tx.SignedBy(class);\naccept\n")
   in
   assert_library_accept ~msg:"SignedBy(class) exact binder" source;
   assert_not_codes ~msg:"SignedBy(class)" ~codes:[ "PASC-E2403" ] source
 
 let test_exact_raise_as_callee_arg _ =
   let source =
-    wrap "begin\nrequire Context.Tx.SignedBy(raise);\naccept\n"
+    wrap
+      (const_of "raise"
+      ^ "\nbegin\nrequire Context.Tx.SignedBy(raise);\naccept\n")
   in
   assert_library_accept ~msg:"SignedBy(raise) exact binder" source;
   assert_not_codes ~msg:"SignedBy(raise)" ~codes:[ "PASC-E2404" ] source
 
 let test_exact_exception_as_callee_arg _ =
   let source =
-    wrap "begin\nrequire Context.Tx.SignedBy(exception);\naccept\n"
+    wrap
+      (const_of "exception"
+      ^ "\nbegin\nrequire Context.Tx.SignedBy(exception);\naccept\n")
   in
   assert_library_accept ~msg:"SignedBy(exception) exact binder" source;
   assert_not_codes ~msg:"SignedBy(exception)" ~codes:[ "PASC-E2404" ] source
@@ -565,6 +579,10 @@ let test_exact_words_as_set_elements _ =
     wrap
       (String.concat "\n"
          [ "type S = set of PaymentKeyHash max 4;";
+           const_of "object";
+           const_of "class";
+           const_of "raise";
+           const_of "exception";
            "const C: S = set(object, class, raise, exception);";
            "begin";
            "accept";
@@ -581,6 +599,10 @@ let test_prefix_alone_not_sufficient_boundary _ =
     wrap
       (String.concat "\n"
          [ "type S = set of PaymentKeyHash max 4;";
+           const_of "objectid";
+           const_of "classname";
+           const_of "raised";
+           const_of "exceptional";
            "const C: S = set(objectid, classname, raised, exceptional);";
            "begin";
            "accept";

@@ -201,6 +201,9 @@ val with_iter_list :
   Transform_context.context ->
   Cabol_common.Ast.identifier ->
   (Cps_ast.var -> Cps_ast.term) -> Cps_ast.term
+val selected_declaration_has_occurs :
+  ('a * 'b * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
+  string list -> Field_resolver.resolution_result -> bool
 val bind_pair_lookup :
   Cps_ast.var ->
   Cps_ast.term ->

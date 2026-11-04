@@ -2401,8 +2401,8 @@
   [
    "source-078",
    "examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard",
-   95,
-   "a132c4d6d7ec4cc437038360e4c9443bae5f94a8d9ab213a962edcb6a2459d0c",
+   434,
+   "6be7b3b8493b75fffbd0aeb86a647b2f4f65e5b76394bd1abcac5d1952203c9a",
    "frontend",
    "FC05",
    [
@@ -2419,8 +2419,8 @@
   [
    "source-079",
    "examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard",
-   198,
-   "68122c6bfa846ef8f8c0b8e139ecca24dc6f598fae24d3c495266cf19a8b1449",
+   532,
+   "fdfc936ee74672dc094da41489bf190fd99c915725279c7dce9dcfc6f635b372",
    "frontend",
    "FC05",
    [
@@ -2870,8 +2870,8 @@
   [
    "source-105",
    "examples/pascard/canonical_claim_v2.pascard",
-   197,
-   "fbd1fec90b252020c11217ee372156491b2af1ba57c219495a1fff9e3c1835d3",
+   455,
+   "149c192bdc56deedb6a1528c1f163ce23b4d4279ee0464908eeb45a042730be1",
    "showcase",
    null,
    [],
@@ -2886,8 +2886,8 @@
   [
    "source-106",
    "examples/pascard/canonical_recovery_vault.pascard",
-   400,
-   "1879063439eb282ad6a5c9fe1614ed24184fb297f7d56c1142453eab9c969012",
+   805,
+   "c6130a494af4b7dd13be66c7d59578a134a869f41ec6a557ee31d3cf6587000d",
    "showcase",
    null,
    [],
@@ -2902,8 +2902,8 @@
   [
    "source-107",
    "examples/pascard/canonical_threshold_v2.pascard",
-   234,
-   "95fcfa678370798595e46fdb683d88e78bad169fe2218e81517bf951b0d626e2",
+   729,
+   "336e7be258c433397e8e7bf17f8516b158bb39ba8cc3ae45627f065535b0af36",
    "showcase",
    null,
    [],
@@ -3574,8 +3574,8 @@
   [
    "source-149",
    "examples/pascard/shared_paid_to.pascard",
-   167,
-   "da4c456f2306a16cfb49de4fee03134f7e7784c49bf2dece1bd99de48794122e",
+   405,
+   "308890b174b30651642157e316cd853d673b13b028151278d3ebe6237e7e47f4",
    "frontend",
    null,
    [],
@@ -3606,8 +3606,8 @@
   [
    "source-151",
    "examples/pascard/shared_signer_count.pascard",
-   296,
-   "76dc232269e047264eaa59694723b4e27b26f1e1810257b970f176c623b3bf32",
+   765,
+   "6c002428e9a82c447b398b0f4c94b19477c489abfec5709273d3b54df2a7a316",
    "frontend",
    null,
    [],

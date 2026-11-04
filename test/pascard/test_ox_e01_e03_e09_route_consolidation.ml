@@ -1073,9 +1073,12 @@ let test_enrolled_purpose_accepts_selected_and_rejects_others _ =
         known_purposes)
     enrolled_routes
 
+(* FAM-2 (user decision 2026-11-03): the fixed signer is a declared const
+   spelling the family frozen ben key. *)
 let fc01_canonical_v2 =
   {|program CanonicalClaimV2;
 params Context
+const ben: PaymentKeyHash = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
 begin
   require Context.Tx.SignedBy(ben);
   accept
@@ -1096,11 +1099,34 @@ let test_public_cmis_cannot_compile_legacy _ =
       assert_failure "Recovery_vault.compile_checked_source compiled v1"
   | Error _ -> ()
 
+(* FAM-2 (user decision 2026-11-03): the adapter spells key hashes from
+   56-hex strings (the DEF-H-09 convention) — short teaching names have
+   no v2 spelling. The spec reuses the family frozen ben/cust keys. *)
 let test_recovery_vault_is_current_v2_adapter _ =
   let module Vault = Cabol_pascard.Recovery_vault in
+  let hex_bytes hex =
+    match Cabol_backend.Residual_line_dsl.decode_hex hex with
+    | Some bytes -> Bytes.to_string bytes
+    | None -> assert_failure ("bad adapter hex: " ^ hex)
+  in
+  let beneficiary_hex =
+    "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+  in
+  let custodian_hex =
+    "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
+  in
   let specialization : Vault.specialization =
-    { beneficiary = Cabol_kernel.Types.Pub_key_hash.of_string "beneficiary";
-      custodian = Cabol_kernel.Types.Pub_key_hash.of_string "custodian";
+    { beneficiary = Cabol_kernel.Types.Pub_key_hash.of_string beneficiary_hex;
+      custodian = Cabol_kernel.Types.Pub_key_hash.of_string custodian_hex;
+      deadline = Cabol_kernel.Types.Posix_time.of_z (Z.of_int 1000);
+      minimum_payout = Cabol_kernel.Types.Lovelace.of_z (Z.of_int 40) }
+  in
+  (* The checked plan retains the canonical decoded keyhash values. *)
+  let canonical : Vault.specialization =
+    { beneficiary =
+        Cabol_kernel.Types.Pub_key_hash.of_string (hex_bytes beneficiary_hex);
+      custodian =
+        Cabol_kernel.Types.Pub_key_hash.of_string (hex_bytes custodian_hex);
       deadline = Cabol_kernel.Types.Posix_time.of_z (Z.of_int 1000);
       minimum_payout = Cabol_kernel.Types.Lovelace.of_z (Z.of_int 40) }
   in
@@ -1108,7 +1134,7 @@ let test_recovery_vault_is_current_v2_adapter _ =
   | Error message ->
       assert_failure ("public Recovery_vault v2 adapter failed: " ^ message)
   | Ok compiled ->
-      assert_equal ~msg:"adapter retains specialization" specialization
+      assert_equal ~msg:"adapter retains specialization" canonical
         compiled.Vault.plan.specialization;
       let direct = P.compile_source compiled.Vault.plan.source in
       (match direct.Compile.artifacts with

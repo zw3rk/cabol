@@ -259,8 +259,8 @@
      "id": "pascard-human-source",
      "source": "examples/pascard/canonical_claim_v2.pascard",
      "source_facts": {
-      "length": 197,
-      "sha256": "fbd1fec90b252020c11217ee372156491b2af1ba57c219495a1fff9e3c1835d3"
+      "length": 455,
+      "sha256": "149c192bdc56deedb6a1528c1f163ce23b4d4279ee0464908eeb45a042730be1"
      },
      "compile_command": {
       "argv": [
@@ -281,7 +281,7 @@
       },
       "stderr": {
        "mode": "exact",
-       "value": "examples/pascard/canonical_claim_v2.pascard:4:31: warning: [PASC-P5-W001] undeclared identifier \"ben\" bakes as a UTF-8 teaching atom in this PaymentKeyHash slot; corpus artifacts must name every signer/credential via a Datum.<field> or a declared constant (PAS-08)\nexamples/pascard/canonical_claim_v2.pascard:6:41: warning: [PASC-P5-W001] undeclared identifier \"ben\" bakes as a UTF-8 teaching atom in this PaymentKeyHash slot; corpus artifacts must name every signer/credential via a Datum.<field> or a declared constant (PAS-08)\nwarning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x27 (post-opt x8, pre-opt x19); rerun with --verbose for the full list\n"
+       "value": "warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x27 (post-opt x8, pre-opt x19); rerun with --verbose for the full list\n"
       },
       "expected_files": [
        "{artifact}"
@@ -289,8 +289,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 31988,
-      "sha256": "7f9fe3ef9ffb07e0b6f8c8e820364ddff4cd49a8a8cfce1395539f69bf520007"
+       "length": 32088,
+       "sha256": "e3ff1562137c4bec4e9aff092490dab9bc21dbc314c6ad0308f6fea420ea75a1"
      },
      "version_command": {
       "argv": [
@@ -319,8 +319,8 @@
      "id": "pascard-human-source-o1",
      "source": "examples/pascard/canonical_claim_v2.pascard",
      "source_facts": {
-      "length": 197,
-      "sha256": "fbd1fec90b252020c11217ee372156491b2af1ba57c219495a1fff9e3c1835d3"
+      "length": 455,
+      "sha256": "149c192bdc56deedb6a1528c1f163ce23b4d4279ee0464908eeb45a042730be1"
      },
      "compile_command": {
       "argv": [
@@ -343,7 +343,7 @@
       },
       "stderr": {
        "mode": "exact",
-       "value": "CPS optimizations: 1 substitutions\nexamples/pascard/canonical_claim_v2.pascard:4:31: warning: [PASC-P5-W001] undeclared identifier \"ben\" bakes as a UTF-8 teaching atom in this PaymentKeyHash slot; corpus artifacts must name every signer/credential via a Datum.<field> or a declared constant (PAS-08)\nexamples/pascard/canonical_claim_v2.pascard:6:41: warning: [PASC-P5-W001] undeclared identifier \"ben\" bakes as a UTF-8 teaching atom in this PaymentKeyHash slot; corpus artifacts must name every signer/credential via a Datum.<field> or a declared constant (PAS-08)\nwarning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x38 (post-opt x19, pre-opt x19); rerun with --verbose for the full list\n"
+       "value": "CPS optimizations: 1 substitutions\nwarning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list\nwarning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x38 (post-opt x19, pre-opt x19); rerun with --verbose for the full list\n"
       },
       "expected_files": [
        "{artifact}"
@@ -351,8 +351,8 @@
      },
      "artifact": {
       "path": "{artifact}",
-      "length": 144199,
-      "sha256": "f1dd18bbe2173a5a2b57bae59f529fb6f95824aca38fe704840a936b7d7bdc6c"
+       "length": 144299,
+       "sha256": "0f040da204905e864301355038f190ba20673553785706fac610b1e88695aeed"
      },
      "version_command": {
       "argv": [
@@ -954,8 +954,8 @@
        "status": "present",
        "value": {
         "path": "examples/pascard/canonical_claim_v2.pascard",
-        "bytes": 197,
-        "sha256": "fbd1fec90b252020c11217ee372156491b2af1ba57c219495a1fff9e3c1835d3"
+        "bytes": 455,
+        "sha256": "149c192bdc56deedb6a1528c1f163ce23b4d4279ee0464908eeb45a042730be1"
        }
       },
       "pretty_uplc": {
@@ -1101,8 +1101,8 @@
        "status": "present",
        "value": {
         "path": "examples/pascard/canonical_threshold_v2.pascard",
-        "bytes": 234,
-        "sha256": "95fcfa678370798595e46fdb683d88e78bad169fe2218e81517bf951b0d626e2"
+        "bytes": 729,
+        "sha256": "336e7be258c433397e8e7bf17f8516b158bb39ba8cc3ae45627f065535b0af36"
        }
       },
       "pretty_uplc": {
@@ -1248,8 +1248,8 @@
        "status": "present",
        "value": {
         "path": "examples/pascard/canonical_recovery_vault.pascard",
-        "bytes": 400,
-        "sha256": "1879063439eb282ad6a5c9fe1614ed24184fb297f7d56c1142453eab9c969012"
+        "bytes": 805,
+        "sha256": "c6130a494af4b7dd13be66c7d59578a134a869f41ec6a557ee31d3cf6587000d"
        }
       },
       "pretty_uplc": {
@@ -1394,8 +1394,8 @@
        "status": "present",
        "value": {
         "path": "examples/pascard/canonical_claim_v2.pascard",
-        "bytes": 197,
-        "sha256": "fbd1fec90b252020c11217ee372156491b2af1ba57c219495a1fff9e3c1835d3"
+        "bytes": 455,
+        "sha256": "149c192bdc56deedb6a1528c1f163ce23b4d4279ee0464908eeb45a042730be1"
        }
       },
       "pretty_uplc": {

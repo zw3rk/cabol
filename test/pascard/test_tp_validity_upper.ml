@@ -165,10 +165,14 @@ let ctx_with upper = set_valid_range (interval ~upper) (base_ctx ())
 (* Sources (PAS-17 shells 1 and 2, the route-register shells)          *)
 (* ------------------------------------------------------------------ *)
 
+(* FAM-2 (user decision 2026-11-03): the party placeholder is a declared
+   const spelling a frozen 28-byte key; shell bodies move to line 9. *)
 let shell1 program_body =
   Printf.sprintf
     "program TpProbe;\nparams Context\ntype D record\n  beneficiary: \
-     PaymentKeyHash;\n  expiry: Integer;\nend;\nbegin\n%s  accept\nend.\n"
+     PaymentKeyHash;\n  expiry: Integer;\nend;\nconst out_addr0: PaymentKeyHash = \
+     \"e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0\";\nbegin\n%s  \
+     accept\nend.\n"
     program_body
 
 let shell2 program_body =
@@ -458,27 +462,27 @@ let minting_purpose_src =
 let test_diagnostics _ =
   (* Negative literal bound: the family's PASC-P5-E009 law, at the bound. *)
   assert_diagnostic ~msg:"negative literal bound must refuse"
-    ~code:"PASC-P5-E009" ~line:8 negative_bound_src;
+    ~code:"PASC-P5-E009" ~line:9 negative_bound_src;
   (* Mixed with a legacy fragment leg: the fence route's E025 refusal,
      located at the offending leg. *)
   assert_diagnostic ~msg:"mixed SignedBy + fence must refuse"
-    ~code:"PASC-P5-E025" ~line:8 mixed_legacy_src;
+    ~code:"PASC-P5-E025" ~line:9 mixed_legacy_src;
   (* Mixed with a value predicate: refuses, naming the value predicate. *)
   assert_diagnostic ~msg:"mixed value predicate + fence must refuse"
-    ~code:"PASC-P5-E025" ~line:8 mixed_value_src;
+    ~code:"PASC-P5-E025" ~line:9 mixed_value_src;
   (* Fence under case dispatch: flat-body placement law, at the fence. *)
   assert_diagnostic ~msg:"fence under case must refuse" ~code:"PASC-P5-E025"
     ~line:11 case_placement_src;
   (* Undeclared datum field: refused at resolve time, located at the
      field (PASC-P5-E023). *)
   assert_diagnostic ~msg:"undeclared datum field must refuse"
-    ~code:"PASC-P5-E023" ~line:8 undeclared_datum_field_src;
+    ~code:"PASC-P5-E023" ~line:9 undeclared_datum_field_src;
   (* A PaymentKeyHash field is not an integer bound (resolve-time). *)
   assert_diagnostic ~msg:"wrong-typed datum field must refuse"
-    ~code:"PASC-P5-E005" ~line:8 wrong_typed_field_src;
+    ~code:"PASC-P5-E005" ~line:9 wrong_typed_field_src;
   (* Redeemer operand reads refuse located (the V-P posture). *)
   assert_diagnostic ~msg:"redeemer operand must refuse" ~code:"PASC-P5-E025"
-    ~line:8 redeemer_operand_src;
+    ~line:9 redeemer_operand_src;
   (* A declared non-Spending purpose refuses located at the program. *)
   assert_diagnostic ~msg:"declared minting purpose refuses located"
     ~code:"PASC-P5-E013" ~line:1 minting_purpose_src;

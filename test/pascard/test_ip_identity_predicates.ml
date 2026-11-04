@@ -31,6 +31,20 @@ let own_ascii = "ownscripthash" ^ String.make 15 '0'
 let own_hex = "6f776e73637269707468617368" ^ String.concat "" (List.init 15 (fun _ -> "30"))
 let other_ascii = "otherscript00" ^ String.make 15 '0'
 
+(* FAM-2 (user decision 2026-11-03): the symbol/token placeholders are
+   declared consts spelling these frozen 28-byte keys (clearly
+   synthetic). Fixture vectors that must match carry the decoded keys;
+   foreign-policy fixtures keep literals. *)
+let ip_policyA_hex = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+let ip_tokenA_hex = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+
+let decode_ip_hex hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad frozen hex " ^ hex)
+
+let ip_tokenA = decode_ip_hex ip_tokenA_hex
+
 let assert_unit ~msg ev =
   assert_bool
     (Printf.sprintf "%s: expected unit success; got %s" msg
@@ -158,18 +172,25 @@ let own_inputs =
 (* Sources (PAS-17 shells 1/2, clauseless route register)              *)
 (* ------------------------------------------------------------------ *)
 
+(* FAM-2: shell bodies move to line 10 (two const lines). *)
+let shell_consts =
+  Printf.sprintf
+    "const policyA: PaymentKeyHash = \"%s\";\nconst tokenA: PaymentKeyHash = \
+     \"%s\";\n"
+    ip_policyA_hex ip_tokenA_hex
+
 let shell1 program_body =
   Printf.sprintf
     "program IpIdentity;\nparams Context\ntype D record\n  beneficiary: \
-     PaymentKeyHash;\n  minimum: Integer;\nend;\nbegin\n%s  accept\nend.\n"
-    program_body
+     PaymentKeyHash;\n  minimum: Integer;\nend;\n%sbegin\n%s  accept\nend.\n"
+    shell_consts program_body
 
 let shell2 program_body =
   Printf.sprintf
     "program IpIdentity;\nparams Context\npurpose spending\ntype D record\n  \
-     beneficiary: PaymentKeyHash;\n  minimum: Integer;\nend;\nbegin\n%s  \
+     beneficiary: PaymentKeyHash;\n  minimum: Integer;\nend;\n%sbegin\n%s  \
      accept\nend.\n"
-    program_body
+    shell_consts program_body
 
 let shell1_const program_body =
   Printf.sprintf
@@ -367,7 +388,7 @@ let test_own_keyed_probes _ =
                                    ( o_tag,
                                      addr
                                      :: Fix.data_mint_value
-                                          [ (own_ascii, [ ("tokenA", 10) ]) ]
+                                          [ (own_ascii, [ (ip_tokenA, 10) ]) ]
                                        :: rest ) ]
                          | _ -> assert_failure "ip: TxOut shape")
                     | _ -> assert_failure "ip: outputs not single list"
@@ -394,10 +415,10 @@ let test_own_keyed_probes _ =
   in
   assert_unit ~msg:"own-policy mint >= 1"
     (eval arts_mint
-       (ctx_with_mint (Fix.data_mint_value [ (own_ascii, [ ("tokenA", 4) ]) ])));
+       (ctx_with_mint (Fix.data_mint_value [ (own_ascii, [ (ip_tokenA, 4) ]) ])));
   assert_failure_outcome ~msg:"foreign-policy mint rejects"
     (eval arts_mint
-       (ctx_with_mint (Fix.data_mint_value [ ("policyA", [ ("tokenA", 4) ]) ])))
+       (ctx_with_mint (Fix.data_mint_value [ ("policyA", [ (ip_tokenA, 4) ]) ])))
 
 (* ------------------------------------------------------------------ *)
 (* 4. Fail-closed runtime shapes                                       *)
@@ -527,27 +548,27 @@ let mixed_src =
 let test_diagnostics _ =
   (* Unknown context spelling: located at the read's context token. *)
   assert_diagnostic ~msg:"unknown context must refuse" ~code:"PASC-P5-E002"
-    ~line:8 unknown_context_src;
+    ~line:10 unknown_context_src;
   (* Missing operand: the bridge names the exact expected-token position. *)
   assert_diagnostic ~msg:"zero-arg OwnHashIs must refuse" ~code:"PASC-P5-E010"
-    ~line:8 arity_src;
+    ~line:10 arity_src;
   (* The bare read is a typed operand, not a policy by itself. *)
   assert_diagnostic ~msg:"bare Context.OwnHash require must refuse"
-    ~code:"PASC-P5-E010" ~line:8 bare_read_src;
+    ~code:"PASC-P5-E010" ~line:10 bare_read_src;
   (* Undeclared datum operand field: refused at resolve time, located at
      the field. *)
   assert_diagnostic ~msg:"undeclared datum field must refuse"
-    ~code:"PASC-P5-E023" ~line:8 undeclared_field_src;
+    ~code:"PASC-P5-E023" ~line:10 undeclared_field_src;
   (* The own credential is not a Sha256 digest. *)
   assert_diagnostic ~msg:"OwnHash as digest must refuse" ~code:"PASC-P5-E005"
-    ~line:8 digest_src;
+    ~line:10 digest_src;
   (* Case placement refusal (fail-closed, located). *)
   assert_diagnostic ~msg:"OwnHashIs under case must refuse"
     ~code:"PASC-P5-E025" ~line:11 case_placement_src;
   (* Mixed legacy + own-identity legs refuse with the lane's placement
      code, located at the legacy leg. *)
   assert_diagnostic ~msg:"mixed SignedBy + OwnHashIs must refuse"
-    ~code:"PASC-P5-E025" ~line:8 mixed_src
+    ~code:"PASC-P5-E025" ~line:10 mixed_src
 
 (* ------------------------------------------------------------------ *)
 (* 7. Additivity: the existing route-register surface is unchanged     *)

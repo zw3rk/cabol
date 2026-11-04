@@ -1071,6 +1071,38 @@ To reproduce the old row after the deletion: build the compiler at
 `287036620` and compile the source `locked_declared_record` from
 `test/pascard/test_qr_locked_route.ml` at that commit.
 
+Update 2026-11-03 (lane 49, PasCard WP2 round 3 measurement, WP1 head
+`6cef0f4c3`, default = O3, fixed pluc, contexts from
+`scripts/cost/contexts.py`; pluc CPU/memory units are deterministic).
+Locked fixture now vs the retired state machine, every check kept (54/54
+sampled rejects reject by explicit check; the retired route accepted 7 of
+13 malformed datum/reference shapes):
+
+| Route | UPLC text | CPU | Memory |
+|---|---|---|---|
+| new compiler, locked fixture | 21,337 bytes | 14,580,998 | 68,241 |
+| retired state machine | 34,757 bytes | 22,923,076 | 63,153 |
+| delta | -38.6% | -36.4% | +8.0% |
+
+Per-class split (fee table, same fixture): PasCard ties for best (FC01,
+FC05-claim) or trails by <=1% (locked, FC05 dispatcher) except FC03
+(-7.5%: pascard 374B/14077849/54623 vs karda 345B/13034580/51171, fee
++1550.40; cardalog identical cost to pascard). FC03 cause: different
+source algorithms (`CountUnique(Context.Tx.Signatories in Authorizers) >=
+2` vs Karda's membership-map-then-sum), not a duplicated emission
+(tailList 20 vs 15, headList 16 vs 13 from the walk shape; +29 flat bytes
+of extra applications; `reuse.py` walk structure identical). Ranked
+hypotheses found no PasCard-local, measurement-supported cause for any
+remaining gap: the ledger-context envelope (~45%) and fault guards (~36%)
+are shared backend lowering whose checks must stay; the memory residual
+(+8.0%, 68241 vs 63153) scales the same way in all five languages with no
+PasCard-local part identified.
+
+Target status: text and CPU now beat the retired route with strictly more
+checks, so those halves are met. This entry stays open narrowed to the
+memory residual only, pending a controller-side cause (shared scaling,
+outside PasCard code).
+
 Plan for the whole language family (2026-10-13):
 `lode/language-family/cost-autoresearch-2026-10-13/PLAN.md`.
 

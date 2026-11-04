@@ -213,6 +213,25 @@ val check_cbl76_numeric_values :
   Cabol_common.Ast.data_division Cabol_common.Ast.node ->
   unit
 
+(** Lane 45 G3: CBL-78 — refuse a BYTE-STRING item (any level,
+    WORKING-STORAGE only) with a numeric or boolean VALUE, located at
+    the VALUE literal. No-op when CBL-57 is inactive (non-Cardano
+    target). *)
+val check_cbl78_bytestring_values :
+  cbl57_active:bool ->
+  Cabol_common.Ast.data_division Cabol_common.Ast.node ->
+  unit
+
+(** Lane 45 R5: CBL-80 — refuse a numeric item (any usage, any level,
+    WORKING-STORAGE only) whose integer VALUE does not fit its PIC
+    (more digits than the picture holds, or a negative VALUE on an
+    unsigned picture), located at the VALUE literal. No-op when
+    CBL-57 is inactive (non-Cardano target). *)
+val check_cbl80_numeric_value_fits :
+  cbl57_active:bool ->
+  Cabol_common.Ast.data_division Cabol_common.Ast.node ->
+  unit
+
 (** CBL-77 (user decision 2026-10-30, "Refuse ambiguous names"):
     refuse a bare data-name reference with more than one DATA
     DIVISION declaration it could denote, or a qualified reference
@@ -388,6 +407,30 @@ val lane37_storage_holds_int :
     [Int]), or [None]. *)
 val lane37_linkage_int_width :
   Transform_context.context -> string -> int option
+
+(** Lane 45 R1/R2/R4: true iff a description declares a scalar WS
+    USAGE BINARY/DATA numeric item — the shape a CBL-79
+    character-role refusal reasons about. *)
+val ws_desc_is_binary_data_int :
+  Cabol_common.Ast.data_description -> bool
+
+(** Lane 45 R1/R2/R4: [Some (name, usage, pic)] iff [op] reads a
+    scalar WS USAGE BINARY/DATA numeric item that holds an integer
+    (proven [Int] kind). [name] is the authored spelling, [usage]
+    ["BINARY"] or ["DATA"], [pic] the declared picture; [None] keeps
+    today's path. *)
+val binary_data_int_operand :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  (string * string * string) option
+
+(** Lane 45 R4: [Some (name, usage, pic)] iff [op] reads a scalar WS
+    USAGE BINARY/DATA numeric item whose INITIAL binding is an
+    integer. Used only for INSPECT targets (TALLYING and REPLACING). *)
+val binary_data_int_decl_operand :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  (string * string * string) option
 
 (** Round 12 (controller decision F3): the LINKAGE declaration chain
     of the datum [name] — the shared hierarchical resolution's own

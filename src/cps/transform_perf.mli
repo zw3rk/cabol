@@ -22,3 +22,9 @@ val qualified_field_name : string -> string -> string
 
 (** Efficient field position assignment *)
 val assign_field_positions : data_entry node list -> (string * int) list
+
+(** Lane 45: true iff [pic] is a numeric-storage picture — no
+    alphanumeric position (checked first), with a 9 digit. Shared by
+    [scalar_default] and its mirrors so the integer-vs-bytes decision
+    cannot drift. *)
+val pic_is_numeric_storage : string -> bool

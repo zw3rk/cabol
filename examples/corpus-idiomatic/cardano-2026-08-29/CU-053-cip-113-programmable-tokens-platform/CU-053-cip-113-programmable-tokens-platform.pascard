@@ -21,16 +21,17 @@
    BlacklistInsert{key}, BlacklistRemove{key}; this artifact preserves
    the constructor order BlacklistInit/BlacklistInsert/BlacklistRemove
    as the wire ABI (source types.ak order 0/1/2). Each branch keeps its
-   expressible guards. Init: the one-shot spent output reference
-   (source expect list.any(self.inputs, .. == utxo_ref) spelled as the
-   canonical Context.Tx.AuthoritySpent) and the exactly-one origin-token
-   mint (source assets.has_nft(mint, policy, "") on the empty token
-   name, mapped per the CU-201 precedent to Context.Tx.MintsExactlyOne).
+   expressible guards but fails closed (round 6, PAS-19 rung b — see
+   below). Init: the one-shot spent output reference (source expect
+   list.any(self.inputs, .. == utxo_ref) spelled as the canonical
+   Context.Tx.AuthoritySpent) and the exactly-one origin-token mint
+   (source assets.has_nft(mint, policy, "") on the empty token name,
+   mapped per the CU-201 precedent to Context.Tx.MintsExactlyOne).
    Insert: the manager signature (source extra_signatories contains
    manager_pkh) and the exactly-one node-token mint (has_nft on the
    redeemer key). Remove: the manager signature. The redeemer payload
    key has no operand channel on this locked surface (PAS-13/PAS-15(3)),
-   so every key-pinned leg is dropped and recorded, not silenced: the
+   and the state-output legs are inexpressible in case arms: the
    28-byte key length check, the bytearray_lt covering-node order
    (covering.key < key < covering.next), the exactly-two validated node
    outputs with updated/inserted datum identities, the remove-side
@@ -40,37 +41,55 @@
    value structure (validate_blacklist_init / validate_blacklist_node_
    output: empty key, 30-byte 0xff next, ordered node, token name/qty)
    and the collect_node_ios node input/output collection scan with its
-   address-uniformity expect. utxo_ref and manager_pkh are validator
-   parameters with no literal anywhere in the source; the two literals
+   address-uniformity expect. Output-datum reads refuse under case
+   dispatch (PAS-30 DON'T), feed only signer/deadline slots (never
+   datum-content or value equality), pin an output index the source
+   never fixes (FindOutput-style search stays closed, PAS-15(8)), and
+   output value structure needs Value access (PAS-15(12)) — so none of
+   these legs can be spelled here. Because the dropped conjuncts feed
+   security (state output: the origin/node outputs the source
+   validates) and a well-formed mint without those outputs is not
+   malformed unread data, the decoding-strictness decision does not
+   cover them (r6 ruling). Every branch therefore carries require
+   Context.Tx.SignedBy(nobody), where nobody is the all-zero 28-byte
+   key hash const — satisfying it needs a key whose blake2b-224 hash
+   is all zeros, which is computationally infeasible — with the
+   PasCard fail-closed idiom, so every mint rejects, including
+   source-valid ones (disclosed). utxo_ref and manager_pkh are validator
+   parameters with no literal anywhere in the source; the literals
    below are therefore all-zero instantiation placeholders (56-zero
-   manager const, 64-zero AuthoritySpent tx id with index 0), not
-   source values. Net acceptance relation: strictly weaker than the
-   source on all three branches, since every dropped leg was mandatory
-   in the source; the single added strictness (transaction-global
-   MintsExactlyOne versus the source per-token-name quantity checks) is
-   not comparable to any dropped leg. A recorded deviation, never a
-   silence.
+   manager and nobody consts, 64-zero AuthoritySpent tx id with index
+   0), not source values. Net acceptance relation: strictly stronger
+   than the source on all three branches (fail-closed where the source
+   accepts valid init/insert/remove mints); the single added strictness
+   (transaction-global MintsExactlyOne versus the source per-token-name
+   quantity checks) is not comparable to any dropped leg. A recorded
+   deviation, never a silence.
 *)
 
 program Cip113BlacklistMint;
 params Context
 purpose minting
 const manager: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
+const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
 type BlacklistAction = (BlacklistInit, BlacklistInsert, BlacklistRemove);
 begin
   case Context.Redeemer of
   BlacklistInit: begin
     require Context.Tx.AuthoritySpent("0000000000000000000000000000000000000000000000000000000000000000", 0);
     require Context.Tx.MintsExactlyOne();
+    require Context.Tx.SignedBy(nobody);
     accept
   end;
   BlacklistInsert: begin
     require Context.Tx.SignedBy(manager);
     require Context.Tx.MintsExactlyOne();
+    require Context.Tx.SignedBy(nobody);
     accept
   end;
   BlacklistRemove: begin
     require Context.Tx.SignedBy(manager);
+    require Context.Tx.SignedBy(nobody);
     accept
   end
   end

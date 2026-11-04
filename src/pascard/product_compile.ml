@@ -1697,11 +1697,23 @@ let pluc_costs (uplc_text : string) : (int * int) option =
   | Some _ as ok -> ok
   | None ->
       (* ScriptContext validators reject [unit]; apply a C01-shaped
-         ScriptContext Data constant so pluc still emits exunits. *)
+         ScriptContext Data constant so pluc still emits exunits.
+         FAM-2 (user decision 2026-11-03): v2 key-hash slots carry
+         28-byte keys, so the probe carries the family frozen ben
+         credential, not the retired "ben" teaching atom, to match
+         current v2 programs. *)
+      let probe_keyhash =
+        match
+          Residual_line_dsl.decode_hex
+            "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+        with
+        | Some bytes -> Bytes.to_string bytes
+        | None -> "ben"
+      in
       let data =
         Cabol_kernel.Sc_fixture.to_script_context_data
-          ~signatories:[ "ben" ] ~validity_lower:1000
-          ~output_addrs:[ ("ben", 40) ]
+          ~signatories:[ probe_keyhash ] ~validity_lower:1000
+          ~output_addrs:[ (probe_keyhash, 40) ]
           (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
       in
       let printed =

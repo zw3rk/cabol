@@ -54,23 +54,27 @@
    < goal, ledger-sum == balance, lovelace_in < lovelace_out); and
    Reclaim's signer-must-be-a-donor ledger filter. Donate's every source
    leg lives in the continuing output and its balances, none expressible,
-   so that branch is a documented fail-open bare accept (CU-005
-   Bid/Withdraw precedent). The source's None -> True (datum-less spents
-   accept unconditionally, crowdfund.ak:121) survives only as a side
-   effect: this artifact reads no datum, so it accepts datum-less and
-   datumed spends alike and cannot recover the source's two-policy split.
+   so that branch carries an unsatisfiable SignedBy(nobody) require and
+   fails closed (PAS-19(b); the CU-063 precedent) — anyone could otherwise
+   spend the pot with the Donate redeemer. The same unsatisfiable require
+   closes Withdraw (the goal gate assets.lovelace_of(spent) >= goal,
+   crowdfund.ak:48, is inexpressible — no spent-output lovelace view in
+   case arms — so the expressed signer-plus-deadline subset would admit
+   below-goal drains once instantiated) and Reclaim (donor-filtered
+   ledger arithmetic, drain/partial split, anti-replay rebuild all
+   inexpressible). The source's None -> True (datum-less spents accept
+   unconditionally, crowdfund.ak:121) is subsumed: every arm rejects, so
+   datum-less and datumed spends alike reject (fail-closed direction).
+   nobody is the 56-zero instantiation placeholder const (PAS-21(3);
+   CU-063 precedent), not a source value; no real key satisfies it, so
+   the arms fail closed as written AND as instantiated with real
+   campaign values.
 
-   Net acceptance relation against the source: neither weaker nor
-   stronger as written. Donate and Reclaim are fail-open — Reclaim
-   accepts any RECLAIM-labeled tx after the zero placeholder deadline
-   with no donor or conservation evidence, where the source requires
-   signer-filtered ledger arithmetic and goal failure. Withdraw is
-   fail-closed as written — it requires the 56-zero placeholder key to
-   have signed, which no real key does — and once beneficiary/deadline
-   are instantiated with real campaign values it is strictly weaker than
-   the source (the goal gate is absent). The source's else(_) { fail } is
-   implicit here: the purpose clause pins spending and the exhaustive
-   case covers all three declared constructors.
+   Net acceptance relation against the source: strictly stronger on
+   every arm — each arm rejects transactions the source accepts, and
+   nothing the artifact accepts does the source reject. The source's
+   else(_) { fail } is implicit here: the purpose clause pins spending
+   and the exhaustive case covers all three declared constructors.
 *)
 
 program CardanoFoundationTemplateCrowdfund;
@@ -78,19 +82,23 @@ params Context
 purpose spending
 const beneficiary: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
 const deadline: Integer = 0;
+const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
 type CrowdfundAction = (Donate, Withdraw, Reclaim);
 begin
   case Context.Redeemer of
   Donate: begin
+    require Context.Tx.SignedBy(nobody);
     accept
   end;
   Withdraw: begin
     require Context.Validity.StartsAfter(deadline);
     require Context.Tx.SignedBy(beneficiary);
+    require Context.Tx.SignedBy(nobody);
     accept
   end;
   Reclaim: begin
     require Context.Validity.StartsAfter(deadline);
+    require Context.Tx.SignedBy(nobody);
     accept
   end
   end

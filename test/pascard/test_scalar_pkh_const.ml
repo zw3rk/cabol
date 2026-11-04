@@ -4,8 +4,10 @@
    require Context.Tx.SignedBy(ben);
 
    Value (decoded bytes), not the constant name, drives the artifact and
-   signer behavior. Undeclared short labels remain teaching UTF-8 atoms.
-   Unbound hex-shaped idents (56 or near-width 54–58) are a located error. *)
+   signer behavior. FAM-2 (user decision 2026-11-03): undeclared short
+   labels refuse with located [PASC-P5-E028] — no UTF-8 teaching atom
+   remains in key-hash slots. Unbound hex-shaped idents (56 or
+   near-width 54–58) are a located error. *)
 
 open OUnit2
 
@@ -412,44 +414,30 @@ let test_unused_scalar_const_route_invariant _ =
     (Eval.is_unit_success (Eval.evaluate_validator_with_data bare malformed))
     (Eval.is_unit_success (Eval.evaluate_validator_with_data unused malformed))
 
-(** + Undeclared short labels remain teaching UTF-8 atoms. *)
-let test_residual_undeclared_bare_name_still_teaching _ =
+(** + Undeclared short labels refuse (FAM-2, user decision 2026-11-03):
+    [SignedBy(bne)] with [bne] undeclared is located [PASC-P5-E028],
+    not a teaching atom. This is a user-requested behaviour change. *)
+let test_residual_undeclared_bare_name_refuses _ =
   let src = program ~const_lines:"" ~signer:"bne" in
-  let arts = assert_compile_ok "teaching bne" src in
-  (match V2.parse ~filename:"teaching-bne.pascard" src with
-   | Error error ->
-       assert_failure
-         ("parse: " ^ Cabol_pascard.Surface_bridge.error_to_string error)
-   | Ok parsed -> (
-       match parsed.V2.typed.P.body with
-       | P.V2_require (P.V2_signed_by { signer; _ }, _) :: _ -> (
-           match signer with
-           | P.Bytes_lit (value, _) ->
-               assert_equal ~msg:"teaching atom is UTF-8 bne" "bne" value
-           | P.Bytes_datum _ | P.Bytes_redeemer_field _ ->
-               (* R-P (2026-10-03) added Bytes_redeemer_field; this
-                  teaching-atom program must still resolve to Bytes_lit. *)
-               assert_failure "expected Bytes_lit teaching atom, not Datum"
-           | P.Bytes_output_datum_field _ ->
-               (* D-P (2026-10-03) added Bytes_output_datum_field; this
-                  teaching-atom program must still resolve to Bytes_lit. *)
-               assert_failure "expected Bytes_lit teaching atom, not Datum"
-           | P.Bytes_own_hash _ ->
-               (* I-P (2026-10-03) added Bytes_own_hash; this teaching-atom
-                  program must still resolve to Bytes_lit. *)
-               assert_failure "expected Bytes_lit teaching atom, not OwnHash"
-           | P.Bytes_reward_cred _ ->
-               (* XR (2026-10-03) added Bytes_reward_cred; this teaching-atom
-                  program must still resolve to Bytes_lit. *)
-               assert_failure "expected Bytes_lit teaching atom, not RewardCred")
-       | _ -> assert_failure "expected SignedBy require"));
-  assert_bool "teaching bne accepts UTF-8 signatory"
-    (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data arts (spending ~signatories:[ "bne" ])));
-  assert_bool "teaching bne rejects other signatory"
-    (Eval.is_failure
-       (Eval.evaluate_validator_with_data arts
-          (spending ~signatories:[ "other" ])))
+  assert_located_refusal ~label:"undeclared bne" ~code:"PASC-P5-E028" ~line:5
+    src;
+  let out = Cabol_pascard.Pascard.compile_source src in
+  let matching =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
+        && String.equal d.Cabol_backend.Diagnostic.code "PASC-P5-E028")
+      out.Cabol_backend.Compile.diagnostics
+  in
+  match matching with
+  | [] -> assert_failure "undeclared bne: missing PASC-P5-E028"
+  | diag :: _ ->
+      assert_bool "undeclared bne: names the identifier"
+        (contains diag.Cabol_backend.Diagnostic.message "\"bne\"");
+      assert_bool "undeclared bne: carries the declare-const spelling"
+        (contains diag.Cabol_backend.Diagnostic.message "declare const bne");
+      assert_bool "undeclared bne: names PAS-08"
+        (contains diag.Cabol_backend.Diagnostic.message "PAS-08")
 
 (** − Unbound hex-shaped PKH idents (exact 56 or near-width 54–58) refuse.
     The lexer emits IDENT for hexdigit+ runs that are not pure digits, so
@@ -539,22 +527,15 @@ let test_hex_shaped_set_member_refused _ =
       ("57-hex set member", hex57_ident);
     ]
 
-(** + Teaching short labels in set(...) remain UTF-8 atoms. *)
-let test_set_teaching_short_labels _ =
+(** + Short labels in set(...) refuse (FAM-2, user decision 2026-11-03):
+    [set(bne)] with [bne] undeclared is located [PASC-P5-E028], not a
+    teaching atom. This is a user-requested behaviour change. *)
+let test_set_short_labels_refuse _ =
   List.iter
     (fun label ->
       let src = set_member_program label in
-      let value = typed_first_set_member ~label:("set-" ^ label) src in
-      assert_equal ~msg:("set(" ^ label ^ ") is UTF-8 teaching") label value;
-      let arts = assert_compile_ok ("set(" ^ label ^ ") teaching") src in
-      assert_bool ("set(" ^ label ^ ") accepts UTF-8 signatory")
-        (Eval.is_unit_success
-           (Eval.evaluate_validator_with_data arts
-              (spending ~signatories:[ label ])));
-      assert_bool ("set(" ^ label ^ ") rejects other signatory")
-        (Eval.is_failure
-           (Eval.evaluate_validator_with_data arts
-              (spending ~signatories:[ "other" ]))))
+      assert_located_refusal ~label:("set(" ^ label ^ ")") ~code:"PASC-P5-E028"
+        ~line:4 src)
     [ "bne"; "ben" ]
 
 (** + Quoted 56-hex set members still decode to 28 bytes. *)
@@ -1370,13 +1351,13 @@ let suite =
          >:: test_rename_preserves_artifact_and_behavior;
          "unused scalar const route invariant"
          >:: test_unused_scalar_const_route_invariant;
-         "RESIDUAL undeclared bare name still teaching"
-         >:: test_residual_undeclared_bare_name_still_teaching;
+         "RESIDUAL undeclared bare name refuses E028 (FAM-2)"
+         >:: test_residual_undeclared_bare_name_refuses;
          "hex-shaped bare name refused" >:: test_hex_shaped_bare_name_refused;
          "hex-shaped set member refused"
          >:: test_hex_shaped_set_member_refused;
-         "set(bne)/set(ben) still teaching"
-         >:: test_set_teaching_short_labels;
+         "set(bne)/set(ben) refuse E028 (FAM-2)"
+         >:: test_set_short_labels_refuse;
          "quoted 56-hex set member decodes 28 bytes"
          >:: test_quoted_56_hex_set_member_decodes;
          "declared bne const accepts decoded 28 bytes"
