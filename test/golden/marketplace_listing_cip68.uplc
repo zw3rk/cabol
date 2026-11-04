@@ -324,12 +324,59 @@
                                                                     [(lam WS_MKT_BPS_CACHE_uw_60_54350
                                                                     [(lam WS_ROYALTY_AMT_54354
                                                                     [(lam WS_MARKET_AMT_54358
+                                                                    [(lam postshare_54703
                                                                     (case
                                                                     [(builtin lessThanInteger)
                                                                     [(lam vpp_pkh_b_109_54364
+                                                                    [postshare_54703
+                                                                    Z_54612
+                                                                    vpp_pkh_b_109_54364
+                                                                    pv11_list_t_54685
+                                                                    link_fields_cached_listing_datum_26_54334])
+                                                                    [f_headList_54694
+                                                                    link_fields_cached_listing_datum_26_54334]]
+                                                                    [(builtin subtractInteger)
+                                                                    [(builtin subtractInteger)
+                                                                    WS_PRICE_CACHE_uw_35_54337
+                                                                    WS_ROYALTY_AMT_54354]
+                                                                    WS_MARKET_AMT_54358]]
+                                                                    (case
+                                                                    [(builtin lessThanInteger)
+                                                                    [(lam vpp_pkh_b_228_54442
+                                                                    [postshare_54703
+                                                                    Z_54612
+                                                                    vpp_pkh_b_228_54442
+                                                                    pv11_list_t_54685
+                                                                    link_fields_cached_listing_datum_26_54334])
+                                                                    [f_headList_54694
+                                                                    [f_tailList_54695
+                                                                    link_fields_cached_metadata_37_54340]]]
+                                                                    WS_ROYALTY_AMT_54354]
+                                                                    (case
+                                                                    [(builtin lessThanInteger)
+                                                                    [(lam vpp_pkh_b_355_54524
+                                                                    [postshare_54703
+                                                                    Z_54612
+                                                                    vpp_pkh_b_355_54524
+                                                                    pv11_list_t_54685
+                                                                    link_fields_cached_listing_datum_26_54334])
+                                                                    [f_headList_54694
+                                                                    [f_tailList_54695
+                                                                    [f_dropList_54697
+                                                                    (con integer 4)
+                                                                    link_fields_cached_listing_datum_26_54334]]]]
+                                                                    WS_MARKET_AMT_54358]
+                                                                    (con unit ())
+                                                                    (error))
+                                                                    (error))
+                                                                    (error)))
+                                                                    (lam Z_54704
+                                                                    (lam vpp_pkh_b_109_54705
+                                                                    (lam pv11_list_t_54706
+                                                                    (lam link_fields_cached_listing_datum_26_54707
                                                                     [(lam vpp_policy_b_110_54368
                                                                     [(lam vpp_name_b_111_54373
-                                                                    [Z_54612
+                                                                    [Z_54704
                                                                     (lam vpp_self_105_54378
                                                                     (lam vpp_lst_106_54379
                                                                     (lam vpp_acc_107_54380
@@ -358,7 +405,7 @@
                                                                     [(builtin equalsData)
                                                                     [f_headList_54694
                                                                     pv11_pair_b_54619]
-                                                                    vpp_pkh_b_109_54364]
+                                                                    vpp_pkh_b_109_54705]
                                                                     [vpp_self_105_54378
                                                                     [f_tailList_54695
                                                                     vpp_lst_106_54379]
@@ -368,7 +415,7 @@
                                                                     vpp_lst_106_54379]
                                                                     [(builtin addInteger)
                                                                     vpp_acc_107_54380
-                                                                    [Z_54612
+                                                                    [Z_54704
                                                                     (lam lookup_self_157_54400
                                                                     (lam lookup_lst_158_54401
                                                                     (case
@@ -383,7 +430,7 @@
                                                                     [lookup_self_157_54400
                                                                     [f_tailList_54695
                                                                     lookup_lst_158_54401]]
-                                                                    [Z_54612
+                                                                    [Z_54704
                                                                     (lam lookup_self_142_54409
                                                                     (lam lookup_lst_143_54410
                                                                     (case
@@ -422,256 +469,17 @@
                                                                     [(builtin unListData)
                                                                     [f_headList_54694
                                                                     [f_tailList_54695
-                                                                    pv11_list_t_54685]]]
+                                                                    pv11_list_t_54706]]]
                                                                     (con integer 0)])
                                                                     [f_headList_54694
                                                                     [f_tailList_54695
                                                                     [f_dropList_54697
                                                                     (con integer 2)
-                                                                    link_fields_cached_listing_datum_26_54334]]]])
+                                                                    link_fields_cached_listing_datum_26_54707]]]])
                                                                     [f_headList_54694
                                                                     [f_tailList_54695
                                                                     [f_tailList_54695
-                                                                    link_fields_cached_listing_datum_26_54334]]]])
-                                                                    [f_headList_54694
-                                                                    link_fields_cached_listing_datum_26_54334]]
-                                                                    [(builtin subtractInteger)
-                                                                    [(builtin subtractInteger)
-                                                                    WS_PRICE_CACHE_uw_35_54337
-                                                                    WS_ROYALTY_AMT_54354]
-                                                                    WS_MARKET_AMT_54358]]
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(lam vpp_pkh_b_228_54442
-                                                                    [(lam vpp_policy_b_229_54446
-                                                                    [(lam vpp_name_b_230_54451
-                                                                    [Z_54612
-                                                                    (lam vpp_self_224_54456
-                                                                    (lam vpp_lst_225_54457
-                                                                    (lam vpp_acc_226_54458
-                                                                    (case
-                                                                    [f_nullList_54696
-                                                                    vpp_lst_225_54457]
-                                                                    [(lam vpp_oflds_232_54462
-                                                                    (case
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_54694
-                                                                    [f_sndPair_54700
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_54694
-                                                                    vpp_oflds_232_54462]]]]]
-                                                                    (lam pv11_pair_a_54620
-                                                                    (lam pv11_pair_b_54621
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    pv11_pair_a_54620
-                                                                    (con integer 0)]
-                                                                    [vpp_self_224_54456
-                                                                    [f_tailList_54695
-                                                                    vpp_lst_225_54457]
-                                                                    vpp_acc_226_54458]
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_54694
-                                                                    pv11_pair_b_54621]
-                                                                    vpp_pkh_b_228_54442]
-                                                                    [vpp_self_224_54456
-                                                                    [f_tailList_54695
-                                                                    vpp_lst_225_54457]
-                                                                    vpp_acc_226_54458]
-                                                                    [vpp_self_224_54456
-                                                                    [f_tailList_54695
-                                                                    vpp_lst_225_54457]
-                                                                    [(builtin addInteger)
-                                                                    vpp_acc_226_54458
-                                                                    [Z_54612
-                                                                    (lam lookup_self_276_54478
-                                                                    (lam lookup_lst_277_54479
-                                                                    (case
-                                                                    [f_nullList_54696
-                                                                    lookup_lst_277_54479]
-                                                                    [(lam lookup_head_p_279_54481
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_54699
-                                                                    lookup_head_p_279_54481]
-                                                                    vpp_policy_b_229_54446]
-                                                                    [lookup_self_276_54478
-                                                                    [f_tailList_54695
-                                                                    lookup_lst_277_54479]]
-                                                                    [Z_54612
-                                                                    (lam lookup_self_261_54487
-                                                                    (lam lookup_lst_262_54488
-                                                                    (case
-                                                                    [f_nullList_54696
-                                                                    lookup_lst_262_54488]
-                                                                    [(lam lookup_head_p_264_54490
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_54699
-                                                                    lookup_head_p_264_54490]
-                                                                    vpp_name_b_230_54451]
-                                                                    [lookup_self_261_54487
-                                                                    [f_tailList_54695
-                                                                    lookup_lst_262_54488]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_54700
-                                                                    lookup_head_p_264_54490]]))
-                                                                    [f_headList_54694
-                                                                    lookup_lst_262_54488]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_54700
-                                                                    lookup_head_p_279_54481]]]))
-                                                                    [f_headList_54694
-                                                                    lookup_lst_277_54479]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_54694
-                                                                    [f_tailList_54695
-                                                                    vpp_oflds_232_54462]]]]]]))))))
-                                                                    [f_sndPair_54700
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_54694
-                                                                    vpp_lst_225_54457]]]]
-                                                                    vpp_acc_226_54458))))
-                                                                    [(builtin unListData)
-                                                                    [f_headList_54694
-                                                                    [f_tailList_54695
-                                                                    pv11_list_t_54685]]]
-                                                                    (con integer 0)])
-                                                                    [f_headList_54694
-                                                                    [f_tailList_54695
-                                                                    [f_dropList_54697
-                                                                    (con integer 2)
-                                                                    link_fields_cached_listing_datum_26_54334]]]])
-                                                                    [f_headList_54694
-                                                                    [f_tailList_54695
-                                                                    [f_tailList_54695
-                                                                    link_fields_cached_listing_datum_26_54334]]]])
-                                                                    [f_headList_54694
-                                                                    [f_tailList_54695
-                                                                    link_fields_cached_metadata_37_54340]]]
-                                                                    WS_ROYALTY_AMT_54354]
-                                                                    (case
-                                                                    [(builtin lessThanInteger)
-                                                                    [(lam vpp_pkh_b_355_54524
-                                                                    [(lam vpp_policy_b_356_54528
-                                                                    [(lam vpp_name_b_357_54533
-                                                                    [Z_54612
-                                                                    (lam vpp_self_351_54538
-                                                                    (lam vpp_lst_352_54539
-                                                                    (lam vpp_acc_353_54540
-                                                                    (case
-                                                                    [f_nullList_54696
-                                                                    vpp_lst_352_54539]
-                                                                    [(lam vpp_oflds_359_54544
-                                                                    (case
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_54694
-                                                                    [f_sndPair_54700
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_54694
-                                                                    vpp_oflds_359_54544]]]]]
-                                                                    (lam pv11_pair_a_54622
-                                                                    (lam pv11_pair_b_54623
-                                                                    (case
-                                                                    [(builtin equalsInteger)
-                                                                    pv11_pair_a_54622
-                                                                    (con integer 0)]
-                                                                    [vpp_self_351_54538
-                                                                    [f_tailList_54695
-                                                                    vpp_lst_352_54539]
-                                                                    vpp_acc_353_54540]
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_headList_54694
-                                                                    pv11_pair_b_54623]
-                                                                    vpp_pkh_b_355_54524]
-                                                                    [vpp_self_351_54538
-                                                                    [f_tailList_54695
-                                                                    vpp_lst_352_54539]
-                                                                    vpp_acc_353_54540]
-                                                                    [vpp_self_351_54538
-                                                                    [f_tailList_54695
-                                                                    vpp_lst_352_54539]
-                                                                    [(builtin addInteger)
-                                                                    vpp_acc_353_54540
-                                                                    [Z_54612
-                                                                    (lam lookup_self_403_54560
-                                                                    (lam lookup_lst_404_54561
-                                                                    (case
-                                                                    [f_nullList_54696
-                                                                    lookup_lst_404_54561]
-                                                                    [(lam lookup_head_p_406_54563
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_54699
-                                                                    lookup_head_p_406_54563]
-                                                                    vpp_policy_b_356_54528]
-                                                                    [lookup_self_403_54560
-                                                                    [f_tailList_54695
-                                                                    lookup_lst_404_54561]]
-                                                                    [Z_54612
-                                                                    (lam lookup_self_388_54569
-                                                                    (lam lookup_lst_389_54570
-                                                                    (case
-                                                                    [f_nullList_54696
-                                                                    lookup_lst_389_54570]
-                                                                    [(lam lookup_head_p_391_54572
-                                                                    (case
-                                                                    [(builtin equalsData)
-                                                                    [f_fstPair_54699
-                                                                    lookup_head_p_391_54572]
-                                                                    vpp_name_b_357_54533]
-                                                                    [lookup_self_388_54569
-                                                                    [f_tailList_54695
-                                                                    lookup_lst_389_54570]]
-                                                                    [(builtin unIData)
-                                                                    [f_sndPair_54700
-                                                                    lookup_head_p_391_54572]]))
-                                                                    [f_headList_54694
-                                                                    lookup_lst_389_54570]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_sndPair_54700
-                                                                    lookup_head_p_406_54563]]]))
-                                                                    [f_headList_54694
-                                                                    lookup_lst_404_54561]]
-                                                                    (con integer 0))))
-                                                                    [(builtin unMapData)
-                                                                    [f_headList_54694
-                                                                    [f_tailList_54695
-                                                                    vpp_oflds_359_54544]]]]]]))))))
-                                                                    [f_sndPair_54700
-                                                                    [(builtin unConstrData)
-                                                                    [f_headList_54694
-                                                                    vpp_lst_352_54539]]]]
-                                                                    vpp_acc_353_54540))))
-                                                                    [(builtin unListData)
-                                                                    [f_headList_54694
-                                                                    [f_tailList_54695
-                                                                    pv11_list_t_54685]]]
-                                                                    (con integer 0)])
-                                                                    [f_headList_54694
-                                                                    [f_tailList_54695
-                                                                    [f_dropList_54697
-                                                                    (con integer 2)
-                                                                    link_fields_cached_listing_datum_26_54334]]]])
-                                                                    [f_headList_54694
-                                                                    [f_tailList_54695
-                                                                    [f_tailList_54695
-                                                                    link_fields_cached_listing_datum_26_54334]]]])
-                                                                    [f_headList_54694
-                                                                    [f_tailList_54695
-                                                                    [f_dropList_54697
-                                                                    (con integer 4)
-                                                                    link_fields_cached_listing_datum_26_54334]]]]
-                                                                    WS_MARKET_AMT_54358]
-                                                                    (con unit ())
-                                                                    (error))
-                                                                    (error))
-                                                                    (error)))
+                                                                    link_fields_cached_listing_datum_26_54707]]]]))))])
                                                                     [(builtin quotientInteger)
                                                                     [(builtin multiplyInteger)
                                                                     WS_PRICE_CACHE_uw_35_54337
