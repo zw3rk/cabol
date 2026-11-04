@@ -76,6 +76,14 @@ let ledger_on () = class_on Cabol_common.Check_policy.Ledger_context
 let fault_on () = class_on Cabol_common.Check_policy.Fault_guards
 let purpose_on () = class_on Cabol_common.Check_policy.Purpose
 
+(** Lane 57 (gate-cost attribution): the fine check families. Every
+    gate below keeps its coarse condition and additionally consults
+    its fine family, so all-on output is unchanged. *)
+let purpose_tag_on () = class_on Cabol_common.Check_policy.Purpose_tag
+let si_payload_on () = class_on Cabol_common.Check_policy.Scriptinfo_payload
+let txinfo_arity_on () = class_on Cabol_common.Check_policy.Txinfo_arity
+let kinds_on () = class_on Cabol_common.Check_policy.Field_kinds
+
 (** A ledger-decoder cast to a purpose-script target: the only cast whose
     tag check may drop under purpose off. [cledger] already restricts the
     target to resolved PlutusV3 ledger spellings over ledger-built values;
@@ -163,7 +171,9 @@ let tx_fields_needed (stmts : checked_stmt list) (final : lexpr option) :
     the script error, never a builtin fault. *)
 let expect_data_kind ~(cell : C.var) ~(want : int) ~(reject : string)
     (body : C.term) : C.term =
-  if fault_on () then
+  (* Lane 57: with field-kinds off every kind probe is omitted; the
+     unwrap still faults on the wrong kind. *)
+  if fault_on () && kinds_on () then
     let got = H.fresh_var "lk_dk" in
     let ok = H.fresh_var "lk_dk_ok" in
     H.bind_primop
@@ -517,7 +527,9 @@ let validity_unchecked ~(upper : bool) ~(txinfo : C.var)
 
 let validity_endpoint ~(upper : bool) ~(txinfo : C.var)
     ~(finite : C.var -> C.term) ~(infinite : unit -> C.term) : C.term =
-  if ledger_on () then
+  (* Lane 57: txinfo-arity off takes the unchecked variant the same
+     way ledger-context off does. *)
+  if ledger_on () && txinfo_arity_on () then
     validity_checked ~upper ~txinfo ~finite ~infinite
   else validity_unchecked ~upper ~txinfo ~finite ~infinite
 
@@ -905,10 +917,14 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
   in
   let finish ~(tag_var : C.var) ~(fields : C.var) (slots : (int * C.var) list)
       : C.term =
-    (* A purpose decoder whose tag test was skipped did not prove the tag. *)
+    (* A purpose decoder whose tag test was skipped did not prove the tag.
+       Lane 57: purpose-tag off skips the test the same way purpose off
+       does. *)
     let remembered =
-      if purpose_on () || not (purpose_decoder cledger cspelling) then
-        Some ctag
+      if
+        (purpose_on () && purpose_tag_on ())
+        || not (purpose_decoder cledger cspelling)
+      then Some ctag
       else None
     in
     store_opening d
@@ -920,17 +936,26 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
         o_shaped = true };
     k d
   in
+  (* Lane 57: scriptinfo-payload off drops the arity null-tests on
+     purpose-script casts (other casts keep them). Heads fault on
+     short lists, so malformed inputs still fail; long lists are
+     tolerated while the class is off. *)
+  let si_shapes =
+    (not (purpose_decoder cledger cspelling)) || si_payload_on ()
+  in
   let rec walk ~(tag_var : C.var) ~(fields : C.var) (current : C.var)
       (shapes : shape_kind option list) (index : int)
       (slots : (int * C.var) list) : C.term =
     let is_null = H.fresh_var "lk_shape_null" in
     match shapes with
     | [] ->
-        H.bind_primop C.PNullList [ C.TVar current ] is_null
-          (C.TIf
-             ( C.TVar is_null,
-               finish ~tag_var ~fields slots,
-               C.TError arity_message ))
+        if si_shapes then
+          H.bind_primop C.PNullList [ C.TVar current ] is_null
+            (C.TIf
+               ( C.TVar is_null,
+                 finish ~tag_var ~fields slots,
+                 C.TError arity_message ))
+        else finish ~tag_var ~fields slots
     | kind :: rest ->
         let continue head slots_here =
           let tail = H.fresh_var "lk_shape_tail" in
@@ -974,7 +999,10 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
                  only the kind test; the length stays in [proven]. *)
               let proven =
                 match sk with
-                | Shape_int when not (fault_on ()) && not cledger ->
+                | Shape_int
+                  when
+                    (not (fault_on ()) || not (kinds_on ()))
+                    && not cledger ->
                     let unwrapped = H.fresh_var "lk_shape_int" in
                     H.bind_primop C.PUnIData [ C.TVar head ] unwrapped proven
                 | _ -> proven
@@ -986,7 +1014,8 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
                 | Shape_bytes28 -> false
               in
               expect_tag ~cell:head ~want:(kind_tag sk) ~reject
-                ~keep:(fault_on () || force) proven
+                ~keep:(force || (fault_on () && kinds_on ()))
+                proven
         in
         let step =
           match List.assoc_opt index slots with
@@ -996,8 +1025,10 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
               H.bind_primop C.PHeadList [ C.TVar current ] head
                 (continue head (merge_slots slots [ (index, head) ]))
         in
-        H.bind_primop C.PNullList [ C.TVar current ] is_null
-          (C.TIf (C.TVar is_null, C.TError arity_message, step))
+        if si_shapes then
+          H.bind_primop C.PNullList [ C.TVar current ] is_null
+            (C.TIf (C.TVar is_null, C.TError arity_message, step))
+        else step
   in
   let prove ~(tag_var : C.var) ~(tag_const : int option) ~(fields : C.var)
       ~(slots : (int * C.var) list) : C.term =
@@ -1006,7 +1037,10 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
     | Some known when known = ctag -> body
     | Some _ -> C.TError tag_message
     | None ->
-        if purpose_on () || not (purpose_decoder cledger cspelling) then
+        if
+          (purpose_on () && purpose_tag_on ())
+          || not (purpose_decoder cledger cspelling)
+        then
           prim_k C.PEq [ C.TVar tag_var; C.TValue (C.VInt ctag) ]
             ~k:(fun ok -> C.TIf (C.TVar ok, body, C.TError tag_message))
         else body
@@ -1016,7 +1050,8 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
       prove ~tag_var:o.o_tag ~tag_const:o.o_tag_const ~fields:o.o_fields
         ~slots:o.o_slots
   | None ->
-      expect_tag ~cell:d ~want:0 ~reject:not_constr ~keep:(fault_on ())
+      expect_tag ~cell:d ~want:0 ~reject:not_constr
+        ~keep:(fault_on () && kinds_on ())
         (let pair = H.fresh_var "lk_cast_pair" in
          let tag = H.fresh_var "lk_cast_tag" in
          let flds = H.fresh_var "lk_cast_flds" in
@@ -1542,7 +1577,10 @@ let rec derive_own_policy ~(txinfo : C.var) ~(scriptinfo : C.var)
     (complete, no cap — KRD-10's law) for the TxInInfo whose TxOutRef is
     the script info's own reference (Data equality), then read the resolved
     output's Address payment credential; it must be the Script credential
-    and its payload continues. *)
+    and its payload continues. Lane 57: this walk is deliberately not
+    gated by txoutref-walk — it provides the [found] policy id (the
+    boundary never fabricates identity), so there is no hook to drop
+    it; txoutref-walk off is a no-op on this route. *)
 and find_own_input ~(txinfo : C.var) ~(own_ref : C.var)
     ~(with_payload : C.var -> C.term) : C.term =
   let lst = H.fresh_var "lk_op_in_lst" in
@@ -1650,7 +1688,9 @@ let check_txinfo_cell ~(txinfo : C.var) ~(tag : int) ~(arity : int)
       "karda locked surface: the TxInfo is not Constr %d with exactly %d fields"
       tag arity
   in
-  if ledger_on () then
+  (* Lane 57: txinfo-arity off drops the TxInfo cell check the same
+     way ledger-context off does; later views re-extract their fields. *)
+  if ledger_on () && txinfo_arity_on () then
     expect_constr ~cell:txinfo ~tag ~arity ~reject ~needed (fun _ ->
         continue ())
   else continue ()
@@ -1675,7 +1715,7 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
          statement is not emitted. Every user require stays, whatever its
          message. *)
       if
-        (not (purpose_on ()))
+        (not (purpose_on () && purpose_tag_on ()))
         && origin = Adapter_require
         && purpose_require message
       then
