@@ -58,7 +58,7 @@ MintingScript:PlutusV3.constrType[
 CertifyingScript:PlutusV3.constrType[
   3;
   `index`certificate!(
-    PlutusV3.Data;
+    PlutusV3.Integer;
     PlutusV3.Data
    )
  ];
@@ -71,7 +71,7 @@ VotingScript:PlutusV3.constrType[
 ProposingScript:PlutusV3.constrType[
   5;
   `index`procedure!(
-    PlutusV3.Data;
+    PlutusV3.Integer;
     PlutusV3.Data
    )
  ];

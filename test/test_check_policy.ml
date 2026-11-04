@@ -90,14 +90,14 @@ let test_unknown_class_lists_known _ =
   in
   assert_equal 1 code;
   assert_equal
-    "unknown check class \"all\" (known: ledger-context, fault-guards, purpose)"
+    "unknown check class \"all\" (known: ledger-context, fault-guards, purpose, payload-shape)"
     message;
   let code2, message2 =
     extract_err ~value_options:[] [ "--checked"; "nope" ]
   in
   assert_equal 1 code2;
   assert_equal
-    "unknown check class \"nope\" (known: ledger-context, fault-guards, purpose)"
+    "unknown check class \"nope\" (known: ledger-context, fault-guards, purpose, payload-shape)"
     message2
 
 let test_missing_and_empty _ =

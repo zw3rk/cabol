@@ -138,11 +138,14 @@ let test_locked_fixture _ =
     artifact (with_maybe (map_just drop_field) base)
 
 (** A second program, not the fixture: a spending script whose reference
-    group declares three items (one FILLER) and whose datum is a plain
-    FILLER. The rule comes from the declaration, not from the fixture. *)
+    group declares two items and whose datum group declares three (one
+    FILLER each). The reference slot is gate-checked to the ledger
+    TxOutRef shape (tag 0, exactly [txid; index]), so the arity rule
+    "from the declaration, not from the fixture" is proven on the
+    datum, whose contents the gate leaves to the program. *)
 let three_field_src =
   {|       IDENTIFICATION DIVISION.
-       CONTRACT-ID. THREE-FIELD-REF.
+       CONTRACT-ID. THREE-FIELD-DATUM.
        SCRIPT-PURPOSE. SPENDING.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
@@ -172,26 +175,29 @@ let three_field_src =
              03 THE-REF        USAGE DATA TAG 0.
                 04 FILLER      USAGE DATA.
                 04 FILLER      USAGE DATA.
+             03 THE-DATUM      USAGE DATA TAG 0 OPTIONAL.
                 04 FILLER      USAGE DATA.
-             03 FILLER         USAGE DATA.
+                04 FILLER      USAGE DATA.
+                04 FILLER      USAGE DATA.
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        GO.
            ACCEPT.
-       END CONTRACT THREE-FIELD-REF.
+       END CONTRACT THREE-FIELD-DATUM.
 |}
 
 let test_second_program _ =
-  let artifact = compile_cli ~label:"three-field" three_field_src in
+  let artifact = compile_cli ~label:"three-field-datum" three_field_src in
   let base = base_ctx () in
   let three = constr 0 [ i 1; i 2; i 3 ] in
-  assert_accept ~label:"three-field reference" artifact
-    (with_ref (fun _ -> three) base);
-  assert_arity_reject ~label:"two fields" ~group:"THE-REF" artifact
-    (with_ref (fun _ -> drop_field three) base);
-  assert_arity_reject ~label:"four fields" ~group:"THE-REF" artifact
-    (with_ref (fun _ -> add_field three) base);
-  (* The fixture's two-field reference is now short for this program. *)
-  assert_arity_reject ~label:"fixture reference" ~group:"THE-REF" artifact base
+  (* The fixture's two-field vesting datum is short for this program:
+     the rule comes from the declaration, not from the fixture. *)
+  assert_accept ~label:"three-field datum" artifact
+    (with_maybe (map_just (fun _ -> three)) base);
+  assert_arity_reject ~label:"two fields" ~group:"THE-DATUM" artifact
+    (with_maybe (map_just (fun _ -> drop_field three)) base);
+  assert_arity_reject ~label:"four fields" ~group:"THE-DATUM" artifact
+    (with_maybe (map_just (fun _ -> add_field three)) base);
+  assert_arity_reject ~label:"fixture datum" ~group:"THE-DATUM" artifact base
 
 let suite =
   "declared TAG group arity"

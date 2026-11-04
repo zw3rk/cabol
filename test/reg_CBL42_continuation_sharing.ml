@@ -1324,38 +1324,44 @@ let suite =
                 ];
          "c42_e4_latency" >:: check_e4_latency;
          "c42_e4_latency_default" >:: check_e4_latency_default;
+         (* Lane 48 (purpose-shape parity): the Spending TxOutRef
+            payload check adds gate terms (+60 flat bytes on b14,
+            +60 on b15, measured). Plain and swept grow together;
+            the gate decisions (kept plain; fallback plain on
+            swept failure; gated text byte-equal to plain) are
+            unchanged — only the sizes moved. *)
          "c42_b14_gate"
          >:: check_gate_cell "c42_b14_gate" ~source:c42_b14
               ~cases:
                 [
-                  (`Default, "dflt", d0, int234, Some 1141, true);
+                  (`Default, "dflt", d0, int234, Some 1201, true);
                   (`O1, "o1", d0, int234, None, false);
                 ];
          "c42_b15_gate"
          >:: check_gate_cell "c42_b15_gate" ~source:c42_b15
               ~cases:
                 [
-                  (`Default, "dflt", d0, int4, Some 1103, true);
+                  (`Default, "dflt", d0, int4, Some 1163, true);
                   (`O1, "o1", d0, int4, None, false);
                 ];
          "c42_b14_exact"
          >:: check_exact_cell "c42_b14_exact" ~source:c42_b14
-              ~cases:[ ("dflt", d0, int234, 1141, true) ];
+              ~cases:[ ("dflt", d0, int234, 1201, true) ];
          "c42_b15_exact"
          >:: check_exact_cell "c42_b15_exact" ~source:c42_b15
-              ~cases:[ ("dflt", d0, int4, 1103, true) ];
+              ~cases:[ ("dflt", d0, int4, 1163, true) ];
          "c42_gate_fallback_refuse"
          >:: check_fallback_cell "c42_gate_fallback_refuse" ~source:c42_b14
-              ~mode:"1" ~head:int234 ~exact_flat:1141;
+              ~mode:"1" ~head:int234 ~exact_flat:1201;
          "c42_gate_fallback_raise"
          >:: check_fallback_cell "c42_gate_fallback_raise" ~source:c42_b14
-              ~mode:"raise" ~head:int234 ~exact_flat:1141;
+              ~mode:"raise" ~head:int234 ~exact_flat:1201;
          "c42_gate_both_fail"
          >:: check_both_fail_cell "c42_gate_both_fail"
               ~source:"THIS IS NOT CABOL\n";
          "c42_b14_direct_text"
          >:: check_direct_text_cell "c42_b14_direct_text" ~source:c42_b14
-              ~exact_flat:1141;
+              ~exact_flat:1201;
        ]
 
 let () = run_test_tt_main suite

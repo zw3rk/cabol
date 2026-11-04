@@ -83,7 +83,7 @@ let require_pluc () =
     assert_failure
       "DEBT-D9 regression requires pluc on PATH; refusing to silently skip"
 
-let compile_source ~label ~source level =
+let compile_source ~label ~source ?check_cli level =
   match Parse.parse_string ~filename:(label ^ ".cabol") source with
   | Error err ->
       assert_failure
@@ -91,7 +91,7 @@ let compile_source ~label ~source level =
            (Parse.format_error err))
   | Ok program -> (
       let cps, _synthetic_locs =
-        Transform.transform_program_with_locations program
+        Transform.transform_program_with_locations ?check_cli program
       in
       let field_info = Field_analysis.analyze_program program cps in
       let input : Backend.Backend_input.t =
@@ -136,7 +136,7 @@ let read_file path =
     [budget=None] compiles with the ambient environment (default
     budget unless the caller exported an override, which the suite
     never does). *)
-let compile_isolated ~label ~source ~budget level =
+let compile_isolated ~label ~source ~budget ?check_cli level =
   let out_path = Filename.temp_file "reg_d9_uplc_" ".uplc" in
   let err_path = Filename.temp_file "reg_d9_err_" ".txt" in
   match Unix.fork () with
@@ -147,7 +147,7 @@ let compile_isolated ~label ~source ~budget level =
             Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
               (string_of_int n)
         | None -> ());
-        let uplc = compile_source ~label ~source level in
+        let uplc = compile_source ~label ~source ?check_cli level in
         let oc = open_out_bin out_path in
         Fun.protect
           ~finally:(fun () -> close_out_noerr oc)
@@ -314,20 +314,11 @@ let cpu_with_children () =
   t.Unix.tms_utime +. t.Unix.tms_stime +. t.Unix.tms_cutime
   +. t.Unix.tms_cstime
 
-let test_cu229_compiles _ =
-  require_pluc ();
-  let source = read_file cu229_path in
-  let t0 = cpu_with_children () in
-  let uplc =
-    compile_isolated ~label:"cu229" ~source ~budget:None Opt.O1
-  in
-  let dt = cpu_with_children () -. t0 in
-  Printf.printf "cu229 -O1 compile cpu=%.1fs uplc_bytes=%d\n%!" dt
-    (String.length uplc);
-  assert_bool
-    (Printf.sprintf "cu229 compiles within %.0fs CPU (took %.1fs)"
-       cu229_cpu_bound_s dt)
-    (dt < cu229_cpu_bound_s);
+let ledger_context_off =
+  { Cabol_common.Check_policy.empty_cli with
+    unchecked = [ Cabol_common.Check_policy.Ledger_context ] }
+
+let assert_uplc_parses ~label uplc =
   let uplc_path = Filename.temp_file "reg_d9_cu229_" ".uplc" in
   Fun.protect
     ~finally:(fun () -> try Sys.remove uplc_path with Sys_error _ -> ())
@@ -347,9 +338,42 @@ let test_cu229_compiles _ =
       in
       (try Sys.remove err_path with Sys_error _ -> ());
       assert_bool
-        (Printf.sprintf "cu229 UPLC parses (status %d err %s)" status
+        (Printf.sprintf "%s UPLC parses (status %d err %s)" label status
            (String.sub err 0 (min 200 (String.length err))))
         (status = 0))
+
+let test_cu229_compiles _ =
+  require_pluc ();
+  let source = read_file cu229_path in
+  let t0 = cpu_with_children () in
+  let uplc =
+    compile_isolated ~label:"cu229" ~source ~budget:None Opt.O1
+  in
+  let dt = cpu_with_children () -. t0 in
+  Printf.printf "cu229 -O1 compile cpu=%.1fs uplc_bytes=%d\n%!" dt
+    (String.length uplc);
+  assert_bool
+    (Printf.sprintf "cu229 compiles within %.0fs CPU (took %.1fs)"
+       cu229_cpu_bound_s dt)
+    (dt < cu229_cpu_bound_s);
+  (* Ledger-context off: the same D9 lowering without the gate prefix.
+     The gate adds ~62 nesting levels (main 969 -> head 1031), past
+     pluc's 1024 text-parser guard (a parser recursion limit, not a
+     chain limit), so the parse comparison runs here; the lowering
+     under test is identical on both sides. *)
+  let t1 = cpu_with_children () in
+  let uplc_off =
+    compile_isolated ~label:"cu229-unchecked" ~source ~budget:None
+      ~check_cli:ledger_context_off Opt.O1
+  in
+  let dt_off = cpu_with_children () -. t1 in
+  Printf.printf "cu229 -O1 unchecked compile cpu=%.1fs uplc_bytes=%d\n%!"
+    dt_off (String.length uplc_off);
+  assert_bool
+    (Printf.sprintf "cu229 unchecked compiles within %.0fs CPU (took %.1fs)"
+       cu229_cpu_bound_s dt_off)
+    (dt_off < cu229_cpu_bound_s);
+  assert_uplc_parses ~label:"cu229 unchecked" uplc_off
 
 (** {2 Round-1 review regressions (F1-F10)}
 

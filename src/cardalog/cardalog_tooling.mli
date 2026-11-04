@@ -23,7 +23,16 @@ type compile_artifact = {
   source_map : string;
   build_fingerprint : string;
   residual_mode : Cabol_backend.Backend_artifacts.residual_mode option;
+  fail_closed_stub : string option;
+      (** Lane 48 (G3): set when the locked compile produced the
+          fail-closed always-reject stub (entryless module); the message
+          names the entry rule. [None] on every other route. *)
 }
+
+val annotate_fail_closed_stub : string -> string -> string
+(** Lane 48 (G3): record the fail-closed stub message in a map/blueprint
+    JSON document under ["fail_closed"], following the ruling-20
+    [Check_policy.annotate_json] pattern. *)
 
 (** Structured public-route failure retained through the CLI boundary.
     Ownership decisions use [phase], never string-code parsing. *)

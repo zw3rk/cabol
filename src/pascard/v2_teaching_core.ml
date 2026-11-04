@@ -406,8 +406,21 @@ let admit_teaching_locs ~filename ~output_file ~(program_span : S.span)
       let _ = with_program_loc ~filename ~program_span source_map_locs in
       []
 
+(** Lane 48r2 S3: the payload gate for pure gate programs (no legs).
+    Lane 48r3 B3: the gate applies independently of the legs on every
+    teaching program. The teaching route refuses [--unchecked] outright,
+    so the check runs under default checks alone. *)
+let payload_gate_name = function
+  | Cabol_kernel.Script_context.Spending -> "Spending"
+  | Cabol_kernel.Script_context.Minting -> "Minting"
+  | Cabol_kernel.Script_context.Rewarding -> "Rewarding"
+  | Cabol_kernel.Script_context.Certifying -> "Certifying"
+  | Cabol_kernel.Script_context.Voting -> "Voting"
+  | Cabol_kernel.Script_context.Proposing -> "Proposing"
+
 let finish_teaching_fragment_with ?requested_optimization ?config ~filename ~output_file ~source ~purpose
-    ~(program_span : S.span) (fragment : F.fragment) : Compile.compile_outcome =
+    ~(program_span : S.span) ?(payload_span : S.span option = None)
+    (fragment : F.fragment) : Compile.compile_outcome =
   match F.to_source_map_locs ~output_file fragment with
   | Error err ->
       {
@@ -422,9 +435,50 @@ let finish_teaching_fragment_with ?requested_optimization ?config ~filename ~out
       let source_map_locs =
         with_program_loc ~filename ~program_span source_map_locs
       in
+      let term0 = F.term fragment in
+      let term1, source_map_locs =
+        match payload_span with
+        | None -> (term0, source_map_locs)
+        | Some payload_span ->
+            let sp = Cps_builder.synthetic_span ~filename:"payload-gate" () in
+            let reject =
+              Printf.sprintf "pascard teaching: malformed %s payload"
+                (payload_gate_name purpose)
+            in
+            let term1 =
+              Cabol_backend.Purpose_gate.gate_payload_term ~sp
+                ~context_var:"ctx" ~reject
+                ~purpose:
+                  (Cabol_backend.Purpose_gate.of_kernel_purpose purpose)
+                ~body:term0
+            in
+            (* The wrapper's binders are deterministic in [term0], so the
+               evidence recomputes the same names the wrapper bound. *)
+            let names =
+              Cabol_backend.Purpose_gate.payload_binder_names ~body:term0
+            in
+            let loc =
+              let l = ast_loc_of_span payload_span in
+              { l with filename }
+            in
+            let locs =
+              {
+                source_map_locs with
+                Backend_input.loc_map =
+                  List.map (fun name -> (name, loc)) names
+                  @ source_map_locs.Backend_input.loc_map;
+                Backend_input.use_locs =
+                  List.map (fun name -> (name, loc)) names
+                  @ source_map_locs.Backend_input.use_locs;
+                Backend_input.use_site_names =
+                  names @ source_map_locs.Backend_input.use_site_names;
+              }
+            in
+            (term1, locs)
+      in
       let program =
         Cps_builder.program ~name:"pascard-teaching" ~params:[ "ctx" ]
-          ~body:(Datum_bound_core.with_context_origins ~context_var:"ctx" ~filename ~source (F.term fragment)) ()
+          ~body:(Datum_bound_core.with_context_origins ~context_var:"ctx" ~filename ~source term1) ()
       in
       let base = Option.value config ~default:(Backend_config.default ()) in
       let config =
@@ -544,8 +598,15 @@ let compile_fragment_legs ?bounds ?requested_optimization ?config ~filename ~out
   match build_fragment_legs ?bounds ~purpose ~accept_span ~purpose_span legs with
   | Error diagnostics -> { artifacts = None; diagnostics }
   | Ok fragment ->
+      (* Lane 48r2 S3: pure gate programs (no legs) prove the payload
+         shapes; programs with legs decode what they read. Lane 48r3 B3:
+         a satisfied policy leg must not remove the ScriptInfo field
+         checks, so the payload gate applies independently of the legs:
+         legs decode what they read, and the gate proves the TxInfo
+         envelope and the payload shapes on every route. *)
+      let payload_span = Some purpose_span in
       finish_teaching_fragment_with ?requested_optimization ?config ~filename ~output_file ~source ~purpose
-        ~program_span fragment
+        ~program_span ~payload_span fragment
 
 let check_fragment_legs ?bounds ~filename ~output_file
     ~(purpose : Cabol_kernel.Script_context.purpose) ~(accept_span : S.span)

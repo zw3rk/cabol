@@ -8817,6 +8817,20 @@ let wrap_txinfo_field_caches ?(already_bound = []) ctx ~txinfo_fields_var body =
 let generate_v3_preamble ctx (purpose : program_purpose)
                           ?(ref_input_bindings = []) body =
   let module P = Cabol_common.Plutus_v3 in
+  let module PP = Cabol_common.Purpose_payload in
+  (* Lane 48r2 S2: one shared-table payload field checked against its
+     bound Data value. *)
+  let policy = ctx.check_policy in
+  let check_ledger_field ~reject (field : PP.field) data_var body =
+    (* Lane 48 payload-shape checks own this gate: with
+       [--unchecked=payload-shape] the preamble keeps the legacy
+       walks and drops only these, restoring pre-lane-48 bytes for
+       cross-version comparisons. *)
+    if Cabol_common.Check_policy.class_on policy
+         Cabol_common.Check_policy.Payload_shape then
+      H.check_nested_field ~policy ~reject field data_var body
+    else body
+  in
   (* A context without a paragraph is rejected by validation
      (PURP001); direct transform callers get the legacy spending
      preamble. R1 (No_context with no context record) skips the
@@ -8827,7 +8841,6 @@ let generate_v3_preamble ctx (purpose : program_purpose)
     | No_context | Any_purpose -> Spending
   in
   let pieces = ctx.linkage_pieces in
-  let policy = ctx.check_policy in
   let ledger_on =
     Cabol_common.Check_policy.class_on policy
       Cabol_common.Check_policy.Ledger_context
@@ -8969,6 +8982,12 @@ let generate_v3_preamble ctx (purpose : program_purpose)
           ~from_var:"v3_si_fields" ~expected:2
           ~fields:[(0, "CURRENT-SPENDING-UTXO"); (1, "v3_maybeDatum")]
           ~reject:"S-02A: invalid Spending ScriptInfo arity"
+          (* Lane 48r2 S2: the TxOutRef payload shape (table field 0);
+             the Maybe datum keeps its Just check below. *)
+          (check_ledger_field
+             ~reject:"S-02A: invalid Spending TxOutRef payload"
+             (List.nth (PP.spec PP.Spending).PP.fields 0)
+             "CURRENT-SPENDING-UTXO"
           (if si_is_tagged then
              walk_si_children ~purpose_name:"Spending"
                ~fields_var:"v3_si_fields" body
@@ -8980,7 +8999,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                ~body:(bind_fields ~ledger:false
                  ~from_var:"v3_md_fields" ~expected:1
                  ~fields:[(0, datum_var)]
-                 ~reject:"S-02A: invalid Spending Just arity" body)))
+                 ~reject:"S-02A: invalid Spending Just arity" body))))
     | Minting ->
       (* MintingScript = Constr 0 [CurrencySymbol].  Keep the public role as
          Data, but check and re-wrap its required bytestring payload before
@@ -9049,6 +9068,12 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                    (TIf (TVar "v3_cert_idx_valid",
                       (TLet ("CURRENT-CERT-INDEX",
                          TVar "v3_cert_idx",
+                         (* Lane 48r2 S2: the TxCert payload shape
+                            (table field 1). *)
+                         (check_ledger_field
+                            ~reject:"S-02A: invalid Certifying certificate payload"
+                            (List.nth (PP.spec PP.Certifying).PP.fields 1)
+                            "CURRENT-CERTIFICATE"
                          (if si_is_tagged then
                             walk_si_children ~purpose_name:"Certifying"
                               ~fields_var:"v3_cert_fields" body
@@ -9058,7 +9083,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                               bind_primop PTailList [TVar "v3_cert_fields"]
                                 "v3_cert_datum_tail"
                                 (bind_primop PHeadList
-                                   [TVar "v3_cert_datum_tail"] datum_var body))))),
+                                   [TVar "v3_cert_datum_tail"] datum_var body)))))),
                       TError "S-02A: invalid Certifying certificate index payload")))))))
     | Rewarding ->
       (* RewardingScript = Constr 2 [Credential]
@@ -9073,12 +9098,17 @@ let generate_v3_preamble ctx (purpose : program_purpose)
           ~from_var:"v3_rew_fields" ~expected:1
           ~fields:[(0, "CURRENT-STAKE-CRED")]
           ~reject:"S-02A: invalid Rewarding ScriptInfo arity"
+          (* Lane 48r2 S2: the Credential payload shape (table field 0). *)
+          (check_ledger_field
+             ~reject:"S-02A: invalid Rewarding credential payload"
+             (List.nth (PP.spec PP.Rewarding).PP.fields 0)
+             "CURRENT-STAKE-CRED"
           (if si_is_tagged then
              walk_si_children ~purpose_name:"Rewarding"
                ~fields_var:"v3_rew_fields" body
            else
              bind_payload_if_read body (fun body ->
-               bind_primop PHeadList [TVar "v3_rew_fields"] datum_var body)))
+               bind_primop PHeadList [TVar "v3_rew_fields"] datum_var body))))
     | Voting ->
       (* VotingScript = Constr 4 [Voter]
          Bind CURRENT-VOTER (Data, holding the Voter Constr — one of
@@ -9092,12 +9122,17 @@ let generate_v3_preamble ctx (purpose : program_purpose)
           ~from_var:"v3_vote_fields" ~expected:1
           ~fields:[(0, "CURRENT-VOTER")]
           ~reject:"S-02A: invalid Voting ScriptInfo arity"
+          (* Lane 48r2 S2: the Voter payload shape (table field 0). *)
+          (check_ledger_field
+             ~reject:"S-02A: invalid Voting voter payload"
+             (List.nth (PP.spec PP.Voting).PP.fields 0)
+             "CURRENT-VOTER"
           (if si_is_tagged then
              walk_si_children ~purpose_name:"Voting"
                ~fields_var:"v3_vote_fields" body
            else
              bind_payload_if_read body (fun body ->
-               bind_primop PHeadList [TVar "v3_vote_fields"] datum_var body)))
+               bind_primop PHeadList [TVar "v3_vote_fields"] datum_var body))))
     | Proposing ->
       (* ProposingScript = Constr 5 [Integer, ProposalProcedure]
          Validate the index's integer Data roundtrip, then bind
@@ -9128,6 +9163,12 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                    (TIf (TVar "v3_prop_idx_valid",
                       (TLet ("CURRENT-PROPOSAL-INDEX",
                          TVar "v3_prop_idx",
+                         (* Lane 48r2 S2: the ProposalProcedure payload shape
+                            (table field 1). *)
+                         (check_ledger_field
+                            ~reject:"S-02A: invalid Proposing proposal payload"
+                            (List.nth (PP.spec PP.Proposing).PP.fields 1)
+                            "CURRENT-PROPOSAL"
                          (if si_is_tagged then
                             walk_si_children ~purpose_name:"Proposing"
                               ~fields_var:"v3_prop_fields" body
@@ -9137,7 +9178,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                               bind_primop PTailList [TVar "v3_prop_fields"]
                                 "v3_prop_datum_tail"
                                 (bind_primop PHeadList
-                                   [TVar "v3_prop_datum_tail"] datum_var body))))),
+                                   [TVar "v3_prop_datum_tail"] datum_var body)))))),
                       TError "S-02A: invalid Proposing proposal index payload")))))))
   in
 

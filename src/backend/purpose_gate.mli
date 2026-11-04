@@ -43,7 +43,10 @@ val gate_term :
   body:Cabol_cps.Cps_ast.term ->
   Cabol_cps.Cps_ast.term
 (** Wrap [body] in the purpose gate. Wrapper names are chosen against a census
-    of [body], so they cannot collide with anything already bound there. *)
+    of [body], so they cannot collide with anything already bound there.
+    Lane 48r3 N1: the context and the ScriptInfo head are null-proven and
+    kind-tested before their unwraps, so a non-constructor there ends in
+    the error term instead of faulting a builtin. *)
 
 val gate_program :
   reject:string ->
@@ -53,3 +56,24 @@ val gate_program :
 (** Gate a whole program on its first parameter, the ScriptContext. A program
     with no parameters is returned unchanged: it binds no context, so there is
     nothing to gate. *)
+
+val gate_payload_term :
+  sp:Cps_builder.span ->
+  context_var:string ->
+  reject:string ->
+  purpose:purpose ->
+  body:Cabol_cps.Cps_ast.term ->
+  Cabol_cps.Cps_ast.term
+
+(** The binder pool [gate_payload_term] uses for [body]: the same names a
+    source map must attribute to the payload wrapper. *)
+val payload_binder_names : body:Cabol_cps.Cps_ast.term -> string list
+(** Lane 48r2 S3: wrap [body] in the payload gate. On top of [gate_term]'s
+    tag and arity, every payload field is checked against the shared
+    purpose-payload table (first-level Data kinds, TxOutRef/Credential/
+    Maybe shapes, TxCert/Voter/GovernanceAction tag bounds, full
+    ProposalProcedure); every failure is the error term. The wrapper is
+    unconditional — its only caller refuses [--unchecked] outright, so it
+    runs under default checks alone. Wrapper names are chosen against a
+    census of [body], so they cannot collide with anything already bound
+    there (including a [gate_term] wrapper). *)

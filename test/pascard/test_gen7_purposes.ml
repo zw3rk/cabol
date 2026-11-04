@@ -93,8 +93,17 @@ let dummy_tx_cert = U.Constr (Z.zero, [ pubkey_credential "cert-cred" ])
 
 let dummy_voter = U.Constr (Z.zero, [ pubkey_credential "voter-pkh" ])
 
+(* Conway ProposalProcedure is 3 fields (deposit, return address,
+   governance action); tag 6 with no fields is the Info action. A
+   2-field procedure is malformed and the payload gate rejects it, so
+   the accept-path fixture must carry the action (same fix as the
+   ox/gen10 proposing fixtures). *)
 let dummy_proposal_procedure =
-  U.Constr (Z.zero, [ U.I Z.zero; pubkey_credential "proposal-cred" ])
+  U.Constr
+    (Z.zero,
+      [ U.I Z.zero;
+        pubkey_credential "proposal-cred";
+        U.Constr (Z.of_int 6, []) ])
 
 let script_info_of_purpose purpose =
   let tag, _arity = script_info_shape purpose in

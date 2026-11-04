@@ -24,11 +24,11 @@ let term_names (t : C.term) : (string, unit) Hashtbl.t =
   seen
 
 (** [count] distinct short names that appear nowhere in [taken]. *)
-let fresh_names taken count =
+let fresh_names ?(prefix = "z") taken count =
   let rec pick index acc remaining =
     if remaining = 0 then List.rev acc
     else
-      let candidate = Printf.sprintf "z%d" index in
+      let candidate = Printf.sprintf "%s%d" prefix index in
       if Hashtbl.mem taken candidate then pick (index + 1) acc remaining
       else begin
         Hashtbl.add taken candidate ();
@@ -37,4 +37,9 @@ let fresh_names taken count =
   in
   pick 0 [] count
 
-let for_body ~body = fresh_names (term_names body) 24
+(** Tag-gate binder pool: [gate_term] consumes exactly 38 names (14
+    fixed binders, 16 null-proven step binders, the shared final
+    emptiness pair, and 6 lane-48r3 kind/head guards: the context kind
+    test, the null-proven ScriptInfo head, and the ScriptInfo kind
+    test). *)
+let for_body ~body = fresh_names (term_names body) 38

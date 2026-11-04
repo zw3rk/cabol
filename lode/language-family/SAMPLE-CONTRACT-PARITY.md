@@ -64,8 +64,8 @@ These probes are source-census checks, not cell-completeness claims. Each uses t
 |---|---|---|---|
 | PasCard | `pascard-human-source` | `examples/pascard/canonical_claim_v2.pascard` | `stamp=[RESIDUAL-SC] ok` |
 | PasCard | `pascard-human-source-o1` | `examples/pascard/canonical_claim_v2.pascard` | `stamp=[RESIDUAL-SC] ok` |
-| AdaBasic | `adabasic-human-source` | `examples/adabasic/shared_signer.abas` | `uplc_text length: 8168 mode=residual stamp=[RESIDUAL-SC] ok` |
-| AdaBasic | `adabasic-human-source-o1` | `examples/adabasic/shared_signer.abas` | `uplc_text length: 30873 mode=residual stamp=[RESIDUAL-SC] ok` |
+| AdaBasic | `adabasic-human-source` | `examples/adabasic/shared_signer.abas` | `uplc_text length: 9594 mode=residual stamp=[RESIDUAL-SC] ok` |
+| AdaBasic | `adabasic-human-source-o1` | `examples/adabasic/shared_signer.abas` | `uplc_text length: 36487 mode=residual stamp=[RESIDUAL-SC] ok` |
 | CardaLog | `cardalog-human-source` | `examples/cardalog/bounded_auth.clog` | `stamp=[RESIDUAL-SC] ok` |
 | Karda | `karda-human-source` | `examples/karda/shared_signer.karda` | `stamp=[RESIDUAL-SC] ok` |
 | Karda | `karda-human-source-o1` | `examples/karda/shared_signer.karda` | `stamp=[RESIDUAL-SC] ok` |

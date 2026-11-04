@@ -166,8 +166,14 @@ let test_claim_parameter_truth _ =
        (List.filter (fun (line, _) -> line <> 3)
           (coordinates_of "adabasic_parameter_0" decoded)));
   (* The synthetic context binder stays at the VALIDATOR declaration
-     (physical line 3) and must not be disturbed by the repair. *)
-  assert_coordinates "claim" "ctx" [ (2, 1); (2, 1); (2, 1) ] decoded;
+     (physical line 3) and must not be disturbed by the repair.
+     Lane 48r3 (N1 kind guards + B2 TxInfo envelope in the shared spending
+     purpose gate): the gate binds ctx once more, so O1 claim emits four
+     (2, 1) mappings instead of three. All uses stay at the validator
+     span; only the multiplicity grows. *)
+  assert_coordinates "claim" "ctx"
+    [ (2, 1); (2, 1); (2, 1); (2, 1) ]
+    decoded;
   assert_exact_filename "adabasic_parameter_0" filename decoded;
   assert_exact_filename "adabasic_parameter_1" filename decoded;
   assert_exact_filename "adabasic_parameter_2" filename decoded;
@@ -233,8 +239,18 @@ let test_claim_uplc_identity _ =
      f2945368783691af52e036e3c45ad9d8 (beta2 inlines the
      post-pv11 redexes; parameter coordinates unchanged;
      CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old hashes). *)
-  assert_uplc_identity "claim" artifacts "128916465e83fa2114229659bc49de17"
-    "f2945368783691af52e036e3c45ad9d8"
+  (* Lane 48r2 (null-proven purpose gate): pretty
+     128916465e83fa2114229659bc49de17 -> 52ec585a7199d8c9343d6a31e46555eb,
+     compact f2945368783691af52e036e3c45ad9d8 ->
+     da37f4709a05ac324690dcab521277a2. Coordinates unchanged.
+     Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload in
+     the shared spending purpose gate): pretty
+     52ec585a7199d8c9343d6a31e46555eb -> 7cc762335bd80d95262e87157d2f8f96,
+     compact da37f4709a05ac324690dcab521277a2 ->
+     70422bde084fb43a121a94dd61202e9d. Verdicts unchanged (matrix still
+     accepts own-ok). *)
+  assert_uplc_identity "claim" artifacts "7cc762335bd80d95262e87157d2f8f96"
+    "70422bde084fb43a121a94dd61202e9d"
 
 (* Control: the same supported Claim semantics with moved coordinates. Two
    leading REM lines shift every physical line down by two, and one extra
@@ -301,7 +317,15 @@ let test_cancel_parameter_truth _ =
   let decoded = decode_of artifacts in
   assert_coordinates "cancel" "adabasic_parameter_0" [ (3, 1); (4, 31) ]
     decoded;
-  assert_coordinates "cancel" "ctx" [ (2, 1); (2, 1); (2, 1) ] decoded;
+  (* Lane 48r3: cancel is a SPENDING ACCEPT validator through the general
+     (non-enrolled) spending purpose gate — the source-map histogram names
+     the parameterized-cancel_purpose_{context_fields,txinfo,signatories,
+     shape_*} gate bindings. The gate binds ctx once per check (N1 kind
+     guards + B2 TxInfo envelope + B3 payload), so O3 emits six (2, 1)
+     mappings instead of three. All uses stay at the validator span. *)
+  assert_coordinates "cancel" "ctx"
+    [ (2, 1); (2, 1); (2, 1); (2, 1); (2, 1); (2, 1) ]
+    decoded;
   assert_exact_filename "adabasic_parameter_0" filename decoded;
   (* Limit removal, 2026-10-14: pretty identity
      64a7fd32f979e1042948ba6ddad40826 -> 66d58f1ae00d06d3d7cdbb84aa9b9422.
@@ -329,8 +353,18 @@ let test_cancel_parameter_truth _ =
      3a6b8085ed82fae7f56253bd5c7e5a8c ->
      15cec3c71bb125db283599017b3e8ee9 (same beta2 cause;
      coordinates unchanged). *)
-  assert_uplc_identity "cancel" artifacts "eed7e76b4f8b4fd24ded8bb5fd22350c"
-    "15cec3c71bb125db283599017b3e8ee9"
+  (* Lane 48r2 (null-proven purpose gate): pretty
+     eed7e76b4f8b4fd24ded8bb5fd22350c -> 963626cf4c2d0eaf13e66487a7a7bc69,
+     compact 15cec3c71bb125db283599017b3e8ee9 ->
+     5a176a7b60dffee62843f360540abdb9. Coordinates unchanged.
+     Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload in
+     the shared spending purpose gate): pretty
+     963626cf4c2d0eaf13e66487a7a7bc69 -> 9b641de67e18f0bc1261264ffb018949,
+     compact 5a176a7b60dffee62843f360540abdb9 ->
+     05b4d477e56bb80d65e0b47454ebb7fc. Verdicts unchanged per matrix
+     (own-ok accepts, malformed ScriptInfo/TxInfo reject). *)
+  assert_uplc_identity "cancel" artifacts "9b641de67e18f0bc1261264ffb018949"
+    "05b4d477e56bb80d65e0b47454ebb7fc"
 
 (* Refund (refund.abas): Seller declared physical line 4 and used by the
    signer REQUIRE on physical line 7 (column 31); Deadline declared physical
@@ -349,7 +383,12 @@ let test_refund_parameter_truth _ =
   assert_coordinates "refund" "adabasic_parameter_1"
     [ (4, 1); (5, 49) ]
     decoded;
-  assert_coordinates "refund" "ctx" [ (2, 1); (2, 1); (2, 1) ] decoded;
+  (* Lane 48r3: same general spending purpose gate as cancel (SPENDING
+     ACCEPT validator); O3 emits six (2, 1) ctx mappings instead of three,
+     all at the validator span. *)
+  assert_coordinates "refund" "ctx"
+    [ (2, 1); (2, 1); (2, 1); (2, 1); (2, 1); (2, 1) ]
+    decoded;
   assert_exact_filename "adabasic_parameter_1" filename decoded;
   (* Limit removal, 2026-10-14: pretty identity
      7f3f2a8b3ab5738b776a6c723f127376 -> ca8ffdddb7ecbac8d74b62582cfa5821.
@@ -395,8 +434,16 @@ let test_refund_parameter_truth _ =
      a0d2f4fe540b2fcc30318e24d3f45387 ->
      da4b2d44ee087c5f1b3d195577e82d13 (same beta2 cause;
      coordinates unchanged). *)
-  assert_uplc_identity "refund" artifacts "43b68730cc5196730c0a2f64c37bcfec"
-    "da4b2d44ee087c5f1b3d195577e82d13"
+  (* Lane 48r2 (null-proven purpose gate): pretty
+     43b68730cc5196730c0a2f64c37bcfec -> d367580202f8757846d502a9838687fd,
+     compact da4b2d44ee087c5f1b3d195577e82d13 ->
+     dee9f6ae8e21b829a107f6ea015842af. Coordinates unchanged.
+     Lane 48r3 (same shared spending purpose gate as cancel): pretty
+     d367580202f8757846d502a9838687fd -> 8e3a47f18ed5d133437ec2048e8f122f,
+     compact dee9f6ae8e21b829a107f6ea015842af ->
+     a901d92f916037f63eec67ab408a6d6f. Verdicts unchanged per matrix. *)
+  assert_uplc_identity "refund" artifacts "8e3a47f18ed5d133437ec2048e8f122f"
+    "a901d92f916037f63eec67ab408a6d6f"
 
 let suite =
   "b05-source-coordinates"

@@ -171,12 +171,20 @@ compiler compile FILE --checked=CLASS
 compiler compile FILE --checked=all
 ```
 
-The classes are `ledger-context`, `fault-guards`, and `purpose`. A class is
+The classes are `ledger-context`, `fault-guards`, `purpose`, and
+`payload-shape`. A class is
 off when the source or `--unchecked` names it. `--checked` turns classes back
 on and beats the source and `--unchecked`. An unknown class is an error that
-lists `ledger-context, fault-guards, purpose`. `all` belongs only to
+lists `ledger-context, fault-guards, purpose, payload-shape`. `all` belongs only to
 `--checked`. `IS ON` and `ON` of a known class parse and leave the class on;
 an unknown name is an error for `ON` as well as `OFF`.
+
+`payload-shape` (lane 48, purpose-shape parity) owns the CABOL V3
+preamble payload-shape checks: the TxOutRef, Credential, and
+ProposalProcedure envelopes and their field kinds. It is on by
+default. `--unchecked=payload-shape` drops only those checks and
+restores the pre-lane-48 bytes, which is what cross-version
+byte comparisons use; the legacy `ledger-context` walks stay on.
 
 ```
 CHECKING LEDGER-CONTEXT IS OFF.
@@ -187,25 +195,40 @@ unchecked:`ledgerContext;
 ```
 
 CABOL writes `CHECKING` in the CONFIGURATION SECTION, after
-`COMPILER-TARGET.`, for `LEDGER-CONTEXT`, `FAULT-GUARDS`, and `PURPOSE`.
+`COMPILER-TARGET.`, for `LEDGER-CONTEXT`, `FAULT-GUARDS`, and `PURPOSE`
+(`PAYLOAD-SHAPE` is command-line only: the grammar cannot be
+regenerated under the build sandbox, so `CHECKING PAYLOAD-SHAPE`
+stays a PARSE-043 until the grammar rebuild is available).
 PasCard writes `{$FAULTGUARDS OFF}` and `{$PURPOSECHECKS OFF}` where a
 comment would start. AdaBasic writes `PRAGMA SUPPRESS FAULT_GUARD_CHECK` and
 `PRAGMA SUPPRESS PURPOSE_CHECK` on header lines after `TARGET`. Karda writes
 a header ``unchecked:`ledgerContext`faultGuards`purpose;`` (spaces and line
 breaks inside the header act like the unspaced form). CardaLog writes
-`:- unchecked(fault_guards).` and `:- unchecked(purpose).` in the directive
-list; on a locked program the `:- module` line stays first.
+`:- unchecked(ledger_context).`, `:- unchecked(fault_guards).` and
+`:- unchecked(purpose).` in the directive list (on the typed
+purpose-gated path the source form means what `--unchecked` means;
+`:- unchecked(purpose).` stays refused there, as on the command
+line); on a locked program the `:- module` line stays first.
 
 One warning names each class that is off, with the directive location or
 `command line`. The uplc.map and the blueprint record the same list. The
 UPLC term has no marker. On the CardaLog locked route, `compile
 --blueprint FILE` writes the blueprint with the effective policy recorded;
-the other CardaLog lowerers keep refusing `--blueprint`.
+the other CardaLog lowerers keep refusing `--blueprint`. A locked module
+with no entry clauses compiles to the fail-closed always-reject stub with
+one warning naming the entry rule; the uplc.map and the blueprint record
+it under `fail_closed`.
 
-The locked vesting route applies the classes. Any other route rejects a
-source or a command line that leaves a class off, as a located
-`file:line:col` diagnostic that names that route and the classes left off.
-`--checked=all` leaves every class on, so those routes compile.
+The locked vesting route applies the classes. The CardaLog typed
+purpose-gated path (`purpose(spending|minting|rewarding|certifying|voting|proposing).`
+plus a nullary user head) applies `ledger-context`
+(the purpose tag itself is always checked); `fault-guards` has no
+check to drop there — no builtin follows a kind test — so turning it
+off changes nothing; `--unchecked=purpose`
+stays refused there. Any other route rejects a source or a command
+line that leaves a class off, as a located `file:line:col` diagnostic
+that names that route and the classes left off. `--checked=all`
+leaves every class on, so those routes compile.
 `compare --profile unchecked` is under Cost measurement and guard.
 
 ## LINKAGE items are read-only (CBL-57)

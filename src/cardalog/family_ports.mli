@@ -6,6 +6,12 @@ module Dsl = Cabol_backend.Residual_line_dsl
 val typed_shape : string -> bool
 val bounded_outcome : BAC.compiled -> Cabol_backend.Compile.compile_outcome
 
+(** Lane 48: the check policy the product compile resolved (CLI merged
+    with in-source directives). The typed purpose-gated path honours
+    [ledger-context] and [fault-guards]; [purpose] off stays refused.
+    Unset means everything on (the historical strict behaviour). *)
+val with_policy : Cabol_common.Check_policy.t -> (unit -> 'a) -> 'a
+
 val try_bounded :
   filename:string -> string -> Cabol_backend.Compile.compile_outcome option
 

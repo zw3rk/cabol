@@ -114,6 +114,28 @@ let validate_exact_list_with_fields_explicit ?(policy = Policy.all_on)
   in
   walk from_var 0
 
+(** Project [fields] and step [expected] places, with no null test.
+    A short list faults at head or tail. Used when a ledger shape check
+    is off. *)
+let project_fields_unchecked ~from_var ~expected ~fields body =
+  let field_at index =
+    List.find_opt (fun (field_index, _) -> field_index = index) fields
+  in
+  let rec walk current index =
+    if index = expected then body
+    else
+      let tail = fresh_var "v3_shape_tail" in
+      let rest = walk tail (index + 1) in
+      let rest =
+        match field_at index with
+        | None -> rest
+        | Some (_, field_var) ->
+            bind_primop PHeadList [ TVar current ] field_var rest
+      in
+      bind_primop PTailList [ TVar current ] tail rest
+  in
+  walk from_var 0
+
 (** {2 Total decode: the Data kind is tested before every unwrap}
 
     A malformed context value ends in the script's own [error] term, never
@@ -184,6 +206,185 @@ let expect_constr_exact ?(policy = Policy.all_on) ?fields_var ~tag ~arity ~field
                         ~from_var:fields_v ~expected:arity ~fields ~reject
                         body),
                    TError reject)))))
+
+(** Lane 48r2 S1/S2: ledger-owned nested ScriptInfo payload checks.
+
+    Facts (tag, arity, kinds, nested tags) come from
+    [Cabol_common.Purpose_payload]; the policy treatment matches the
+    gate convention used above: with ledger-context off the whole check
+    is skipped (raw field projection, fault allowed); with fault-guards
+    off only the kind tests drop (a kind test guards its unwrap builtin,
+    which faults anyway), tag and arity still reject with the error
+    term. *)
+
+module PP = Cabol_common.Purpose_payload
+
+let policy_ledger_on policy = Policy.class_on policy Policy.Ledger_context
+
+let kind_of_pp : PP.kind -> data_kind = function
+  | PP.Data_constr -> KConstr
+  | PP.Data_map -> KMap
+  | PP.Data_list -> KList
+  | PP.Data_int -> KInt
+  | PP.Data_bytes -> KBytes
+
+(** Exact-constructor check owned by ledger-context: tag/arity/kind
+    skipped (raw field projection, fault allowed) unless ledger checks
+    are on, otherwise [expect_constr_exact] (kind drops with
+    fault-guards off, tag and arity still reject). The raw projection
+    still unwraps the constructor first: [project_fields_unchecked]
+    walks the fields list, so projecting the [Data] value itself would
+    fault even on well-formed input. *)
+let expect_ledger_constr ?(policy = Policy.all_on) ~tag ~arity ~fields ~reject
+    data_var body =
+  if not (policy_ledger_on policy) then
+    let pair = fresh_var "v3_lo_pair" in
+    let fields_v = fresh_var "v3_lo_fields" in
+    bind_primop PUnConstrData [ TVar data_var ] pair
+      (bind_primop PSndPair [ TVar pair ] fields_v
+         (project_fields_unchecked ~from_var:fields_v ~expected:arity
+            ~fields body))
+  else expect_constr_exact ~policy ~tag ~arity ~fields ~reject data_var body
+
+(** Kind check owned by ledger-context (never a fault guard: no unwrap
+    follows it here): it stays under fault-guards off and is skipped
+    only with ledger-context off. *)
+let require_ledger_kind ?(policy = Policy.all_on) ~kind ~reject data_var body =
+  require_kind ~policy ~unwraps:false
+    ~skip:(not (policy_ledger_on policy))
+    ~kind:(kind_of_pp kind) ~reject data_var body
+
+(** Exact-constructor check against one of [tags], owned by
+    ledger-context (see [expect_ledger_constr]). *)
+let expect_ledger_constr_tags ?(policy = Policy.all_on) ~tags ~arity ~fields
+    ~reject data_var body =
+  if not (policy_ledger_on policy) then
+    let pair = fresh_var "v3_lo_pair" in
+    let fields_v = fresh_var "v3_lo_fields" in
+    bind_primop PUnConstrData [ TVar data_var ] pair
+      (bind_primop PSndPair [ TVar pair ] fields_v
+         (project_fields_unchecked ~from_var:fields_v ~expected:arity
+            ~fields body))
+  else
+    let pair = fresh_var "v3_x_pair" in
+    let tag_v = fresh_var "v3_x_tag" in
+    let fields_v = fresh_var "v3_x_fields" in
+    (* The matching-tag continuation runs [body] once: binding it here
+       and cont-applying it from every matching tag keeps a multi-tag
+       disjunction from splicing the whole body once per tag (the
+       I-C delta convention pins one RETURNING binding per CALL, and a
+       duplicated body doubles on-chain cost). *)
+    let join_k = fresh_cont "v3_x_tag_join" in
+    let join_app = Cps_ast.TContApp (join_k, []) in
+    let pass =
+      Cps_ast.TLetCont
+        ( join_k,
+          [],
+          bind_primop PSndPair [ TVar pair ] fields_v
+            (validate_exact_list_with_fields_explicit ~policy
+               ~from_var:fields_v ~expected:arity ~fields ~reject body),
+          let rec check_tag = function
+            | [] -> TError reject
+            | [ tag ] ->
+                let ok = fresh_var "v3_x_tag_ok" in
+                bind_primop PEq [ TVar tag_v; int_term tag ] ok
+                  (TIf (TVar ok, join_app, TError reject))
+            | tag :: rest ->
+                let ok = fresh_var "v3_x_tag_ok" in
+                bind_primop PEq [ TVar tag_v; int_term tag ] ok
+                  (TIf (TVar ok, join_app, check_tag rest))
+          in
+          check_tag tags )
+    in
+    let after_kind =
+      bind_primop PUnConstrData [ TVar data_var ] pair
+        (bind_primop PFstPair [ TVar pair ] tag_v pass)
+    in
+    if Policy.class_on policy Policy.Fault_guards then
+      require_kind ~policy ~unwraps:true ~kind:KConstr ~reject data_var
+        after_kind
+    else after_kind
+
+(** Constructor envelope [Constr tag] with [tag < tag_bound], owned by
+    ledger-context. The constructor kind is proven by the caller (or by
+    a preceding [require_ledger_kind]); per-variant arities inside are
+    the readers' business, the gate checks the envelope. *)
+let expect_ledger_constr_bound ?(policy = Policy.all_on) ~tag_bound ~reject
+    data_var body =
+  if not (policy_ledger_on policy) then body
+  else
+    let pair = fresh_var "v3_x_pair" in
+    let tag_v = fresh_var "v3_x_tag" in
+    let ok = fresh_var "v3_x_tag_ok" in
+    bind_primop PUnConstrData [ TVar data_var ] pair
+      (bind_primop PFstPair [ TVar pair ] tag_v
+         (bind_primop PLt [ TVar tag_v; int_term tag_bound ] ok
+            (TIf (TVar ok, body, TError reject))))
+
+(** One payload field value against its shared-table descriptor. *)
+let rec check_nested_field ?(policy = Policy.all_on) ~reject
+    (field : PP.field) data_var body =
+  let kind_check next =
+    require_ledger_kind ~policy ~kind:field.PP.kind ~reject data_var next
+  in
+  match field.PP.nested with
+  | None -> kind_check body
+  | Some PP.Txoutref ->
+      let txid = fresh_var "v3_pay_txid" in
+      let idx = fresh_var "v3_pay_idx" in
+      let sub_kinds =
+        match PP.txoutref_field_kinds with
+        | [ k0; k1 ] -> [ (txid, k0); (idx, k1) ]
+        | _ -> [ (txid, PP.Data_bytes); (idx, PP.Data_int) ]
+      in
+      kind_check
+        (expect_ledger_constr ~policy ~tag:PP.txoutref_tag
+           ~arity:PP.txoutref_arity
+           ~fields:[ (0, txid); (1, idx) ]
+           ~reject data_var
+           (List.fold_right
+              (fun (var, kind) acc ->
+                require_ledger_kind ~policy ~kind ~reject var acc)
+              sub_kinds body))
+  | Some PP.Credential ->
+      let hash = fresh_var "v3_pay_cred_hash" in
+      kind_check
+        (expect_ledger_constr_tags ~policy ~tags:PP.credential_tags
+           ~arity:PP.credential_arity
+           ~fields:[ (0, hash) ]
+           ~reject data_var
+           (require_ledger_kind ~policy ~kind:PP.credential_field_kind
+              ~reject hash body))
+  | Some PP.Maybe_datum -> kind_check body
+  | Some PP.Txcert ->
+      kind_check
+        (expect_ledger_constr_bound ~policy ~tag_bound:PP.txcert_tag_bound
+           ~reject data_var body)
+  | Some PP.Voter ->
+      kind_check
+        (expect_ledger_constr_bound ~policy ~tag_bound:PP.voter_tag_bound
+           ~reject data_var body)
+  | Some PP.Proposal_procedure ->
+      let deposit = fresh_var "v3_pay_pp_deposit" in
+      let return_addr = fresh_var "v3_pay_pp_return" in
+      let action = fresh_var "v3_pay_pp_action" in
+      kind_check
+        (expect_ledger_constr ~policy ~tag:PP.proposal_procedure_tag
+           ~arity:PP.proposal_procedure_arity
+           ~fields:[ (0, deposit); (1, return_addr); (2, action) ]
+           ~reject data_var
+           (require_ledger_kind ~policy ~kind:PP.proposal_deposit_kind
+              ~reject deposit
+              (check_nested_field ~policy ~reject
+                 { PP.kind = PP.Data_constr; nested = Some PP.Credential }
+                 return_addr
+                 (check_nested_field ~policy ~reject
+                    { PP.kind = PP.Data_constr; nested = Some PP.Gov_action }
+                    action body))))
+  | Some PP.Gov_action ->
+      kind_check
+        (expect_ledger_constr_bound ~policy ~tag_bound:PP.gov_action_tag_bound
+           ~reject data_var body)
 
 (** A bytes value of exactly 28 bytes (a key hash). *)
 let expect_bytes28 ?(policy = Policy.all_on) ~reject data_var body =

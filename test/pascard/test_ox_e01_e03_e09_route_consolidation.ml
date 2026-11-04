@@ -205,8 +205,15 @@ let dummy_tx_cert = U.Constr (Z.zero, [ pubkey_credential "cert-cred" ])
 
 let dummy_voter = U.Constr (Z.zero, [ pubkey_credential "voter-pkh" ])
 
+(* Conway ProposalProcedure is (deposit, return address, governance
+   action): the 3-field shape the canonical payload gate enforces (lane
+   48r2 S3), as in the CardaLog fixtures. *)
 let dummy_proposal_procedure =
-  U.Constr (Z.zero, [ U.I Z.zero; pubkey_credential "proposal-cred" ])
+  U.Constr
+    (Z.zero,
+      [ U.I Z.zero;
+        pubkey_credential "proposal-cred";
+        U.Constr (Z.of_int 6, []) ])
 
 let script_info_of_purpose purpose =
   let tag, _arity = script_info_shape purpose in
@@ -896,6 +903,156 @@ let test_six_purpose_scriptinfo_accepts_selected_and_rejects_others _ =
     (arts_of_source ~label:"proposing-accept" proposing_accept_source)
     Purpose.Proposing
 
+(* Lane 48r2 S3: the canonical payload gate (legs=[] programs) ends every
+   malformed ScriptInfo in the error term — never an accept, never a
+   machine fault. The error term evaluates to the bare
+   [Failure("error term")]; only builtin faults carry other text. *)
+let assert_error_term ~label artifacts data =
+  assert_equal
+    ~msg:(label ^ ": expected the error term, got "
+         ^ Eval.string_of_outcome
+             (Eval.evaluate_validator_with_data artifacts data))
+    "Failure(\"error term\")"
+    (Eval.string_of_outcome (Eval.evaluate_validator_with_data artifacts data))
+
+let test_canonical_payload_gate_error_term _ =
+  let check ~label source script_info =
+    assert_error_term ~label
+      (arts_of_source ~label source)
+      (with_script_info script_info)
+  in
+  (* spending: ill-typed TxOutRef fields and zero fields *)
+  check ~label:"spend-int-txid" spending_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.spending_tag,
+      [ U.Constr (Z.zero, [ U.I Z.zero; U.I Z.zero ]);
+        U.Constr (Z.zero, [ U.Constr (Z.zero, [ U.B (Bytes.of_string "d") ]) ]) ]));
+  check ~label:"spend-zero-fields" spending_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.spending_tag, []));
+  (* minting: non-bytes currency symbol and zero fields *)
+  check ~label:"mint-int-policy" minting_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.minting_tag, [ U.I Z.zero ]));
+  check ~label:"mint-zero-fields" minting_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.minting_tag, []));
+  (* rewarding: non-constr credential and zero fields *)
+  check ~label:"reward-int-cred" rewarding_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.rewarding_tag, [ U.I Z.zero ]));
+  check ~label:"reward-zero-fields" rewarding_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.rewarding_tag, []));
+  (* certifying: non-integer index and zero fields *)
+  check ~label:"cert-bytes-index" certifying_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.certifying_tag,
+      [ U.B (Bytes.of_string "not-an-index"); dummy_tx_cert ]));
+  check ~label:"cert-zero-fields" certifying_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.certifying_tag, []));
+  (* voting: non-constr voter and zero fields *)
+  check ~label:"vote-int-voter" voting_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.voting_tag, [ U.I Z.zero ]));
+  check ~label:"vote-zero-fields" voting_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.voting_tag, []));
+  (* proposing: short procedure (Conway ProposalProcedure is 3 fields) *)
+  check ~label:"prop-short-procedure" proposing_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.proposing_tag,
+      [ U.I Z.zero;
+        U.Constr (Z.zero, [ U.I Z.zero; pubkey_credential "proposal-cred" ]) ]));
+  (* proposing: non-integer deposit and zero fields *)
+  check ~label:"prop-bytes-deposit" proposing_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.proposing_tag,
+      [ U.B (Bytes.of_string "not-a-deposit"); dummy_proposal_procedure ]));
+  check ~label:"prop-zero-fields" proposing_accept_source
+    (U.Constr (Z.of_int Pv3.ScriptInfo.proposing_tag, []))
+
+(* Lane 48r2 S3 follow-up: the menhir payload gate. A [plutus v3]
+   header routes the same accept-only program through the Menhir owner
+   instead of the canonical v2 route; the written-purpose gate there
+   was tag-only, so every top-level ill-typed ScriptInfo accepted
+   (the r2 family matrix hole). Behind the tag gate the shared
+   payload gate now ends every malformed ScriptInfo in the error
+   term, exactly like the canonical gate above. *)
+let menhir_accept_source ~purpose_name program_name =
+  Printf.sprintf
+    {|program %s;
+plutus v3
+params Context
+purpose %s
+begin
+  accept
+end.
+|}
+    program_name purpose_name
+
+let test_menhir_payload_gate_error_term _ =
+  let accept_source purpose_name program_name =
+    menhir_accept_source ~purpose_name program_name
+  in
+  let check ~label source script_info =
+    assert_error_term ~label
+      (arts_of_source ~label source)
+      (with_script_info script_info)
+  in
+  let accept_ok ~label source script_info =
+    match
+      Eval.evaluate_validator_with_data
+        (arts_of_source ~label source)
+        (with_script_info script_info)
+    with
+    | Eval.Success (Eval.VConst U.Unit) -> ()
+    | outcome ->
+        assert_failure
+          (label ^ ": well-formed ScriptInfo must accept, got "
+          ^ Eval.string_of_outcome outcome)
+  in
+  (* well-formed ScriptInfo still accepts on every purpose *)
+  List.iter
+    (fun (purpose_name, program_name, si) ->
+      accept_ok
+        ~label:("menhir-own-ok-" ^ purpose_name)
+        (accept_source purpose_name program_name)
+        si)
+    [ ("spending", "GateSpending", script_info_of_purpose Purpose.Spending);
+      ("minting", "GateMinting", script_info_of_purpose Purpose.Minting);
+      ("rewarding", "GateRewarding", script_info_of_purpose Purpose.Rewarding);
+      ("certifying", "GateCertifying", script_info_of_purpose Purpose.Certifying);
+      ("voting", "GateVoting", script_info_of_purpose Purpose.Voting);
+      ("proposing", "GateProposing", script_info_of_purpose Purpose.Proposing);
+    ];
+  (* top-level ill-typed payloads (the matrix hole shapes) *)
+  check ~label:"menhir-spend-int-txoutref"
+    (accept_source "spending" "GateSpending")
+    (U.Constr (Z.of_int Pv3.ScriptInfo.spending_tag, [ U.I Z.zero ]));
+  check ~label:"menhir-mint-int-policy"
+    (accept_source "minting" "GateMinting")
+    (U.Constr (Z.of_int Pv3.ScriptInfo.minting_tag, [ U.I Z.zero ]));
+  check ~label:"menhir-reward-int-cred"
+    (accept_source "rewarding" "GateRewarding")
+    (U.Constr (Z.of_int Pv3.ScriptInfo.rewarding_tag, [ U.I Z.zero ]));
+  check ~label:"menhir-cert-bytes-index"
+    (accept_source "certifying" "GateCertifying")
+    (U.Constr
+       (Z.of_int Pv3.ScriptInfo.certifying_tag,
+         [ U.B (Bytes.of_string "not-an-index"); dummy_tx_cert ]));
+  check ~label:"menhir-vote-int-voter"
+    (accept_source "voting" "GateVoting")
+    (U.Constr (Z.of_int Pv3.ScriptInfo.voting_tag, [ U.I Z.zero ]));
+  check ~label:"menhir-prop-bytes-deposit"
+    (accept_source "proposing" "GateProposing")
+    (U.Constr
+       (Z.of_int Pv3.ScriptInfo.proposing_tag,
+         [ U.B (Bytes.of_string "not-a-deposit"); dummy_proposal_procedure ]));
+  (* zero fields on every purpose *)
+  List.iter
+    (fun (purpose_name, program_name, tag) ->
+      check
+        ~label:("menhir-zero-fields-" ^ purpose_name)
+        (accept_source purpose_name program_name)
+        (U.Constr (Z.of_int tag, [])))
+    [ ("spending", "GateSpending", Pv3.ScriptInfo.spending_tag);
+      ("minting", "GateMinting", Pv3.ScriptInfo.minting_tag);
+      ("rewarding", "GateRewarding", Pv3.ScriptInfo.rewarding_tag);
+      ("certifying", "GateCertifying", Pv3.ScriptInfo.certifying_tag);
+      ("voting", "GateVoting", Pv3.ScriptInfo.voting_tag);
+      ("proposing", "GateProposing", Pv3.ScriptInfo.proposing_tag);
+    ]
+
 let test_enrolled_purpose_accepts_selected_and_rejects_others _ =
   List.iter
     (fun route ->
@@ -1219,6 +1376,10 @@ let suite =
          "enrolled_routes_exist" >:: test_enrolled_routes_exist;
          "six_purpose_scriptinfo_accepts_selected_and_rejects_others"
          >:: test_six_purpose_scriptinfo_accepts_selected_and_rejects_others;
+         "canonical_payload_gate_error_term"
+         >:: test_canonical_payload_gate_error_term;
+         "menhir_payload_gate_error_term"
+         >:: test_menhir_payload_gate_error_term;
          "enrolled_purpose_accepts_selected_and_rejects_others"
          >:: test_enrolled_purpose_accepts_selected_and_rejects_others;
          "public_cmis_cannot_compile_legacy"
