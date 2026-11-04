@@ -529,6 +529,19 @@ let test_eval_declared_shape_failclosed _ =
   in
   assert_reject ~label:(label ^ "-si-not-constr") arts malformed_ctx
 
+let test_eval_index_kind_law _ =
+  (* the index field is an Integer: bytes in the index position fail
+     closed with the error term (lane 48r2 S5) *)
+  let label = "eval-prop-index-kind" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") atoms_source)
+  in
+  assert_error_term ~label:(label ^ "-bytes-index") arts
+    (ctx_of_script_info
+       (constr P.ScriptInfo.proposing_tag
+          [ b "not-an-index";
+            synthetic_record ~deposit:1_000 ~return_addr:prop_key ]))
+
 (* ------------------------------------------------------------------ *)
 
 let () =
@@ -555,4 +568,5 @@ let () =
              "boolean-boundary" >:: test_eval_boolean_boundary;
              "wrong-purpose-both-directions" >:: test_eval_wrong_purpose;
              "declared-shape-fail-closed" >::
-             test_eval_declared_shape_failclosed ] ])
+             test_eval_declared_shape_failclosed;
+             "index-kind-law" >:: test_eval_index_kind_law ] ])

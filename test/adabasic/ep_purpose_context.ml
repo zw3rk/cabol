@@ -88,8 +88,14 @@ let dummy_tx_cert = U.Constr (Z.zero, [ pubkey_credential "cert-cred" ])
 
 let dummy_voter = U.Constr (Z.zero, [ pubkey_credential "voter-pkh" ])
 
+(* Lane 48r3 B2/B3: the shared payload gate proves ledger ProposalProcedure
+   shapes (Constr 0 [deposit:int, Credential, GovernanceAction]). The old
+   2-field dummy is not ledger-buildable and must reject. *)
+let dummy_gov_action = U.Constr (Z.of_int 6, [])
+
 let dummy_proposal_procedure =
-  U.Constr (Z.zero, [ U.I Z.zero; pubkey_credential "proposal-cred" ])
+  U.Constr
+    (Z.zero, [ U.I Z.zero; pubkey_credential "proposal-cred"; dummy_gov_action ])
 
 let script_info_of_purpose purpose =
   let tag, _arity = script_info_shape purpose in

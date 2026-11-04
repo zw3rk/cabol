@@ -1490,8 +1490,11 @@ let test_paid_shape_and_order _ =
      Address/credential decode adds PUnConstrData/PFstPair/PSndPair layers;
      the Map Value decode adds PUnMapData/PEqualsByteString/PAdd; the
      byte-identical-output dedup adds PEqualsData/PMkCons/PMkNilData and a
-     fourth accumulator argument (the seen-list) on the recursive call. *)
-  assert_equal 7 (count_prim C.PNullList term);
+     fourth accumulator argument (the seen-list) on the recursive call.
+     Lane 48r2 S2 (nested kind checks via the shared table) adds null-checks
+     on the nested payload lists: PNullList 7 -> 12. Business-logic counts
+     and all structural assertions below are unchanged. *)
+  assert_equal 12 (count_prim C.PNullList term);
   assert_equal 7 (count_prim C.PUnConstrData term);
   assert_equal 1 (count_prim C.PSub term);
   assert_equal 3 (count_prim C.PUnBData term);
@@ -1720,14 +1723,17 @@ let test_dispatch_shape_and_determinism _ =
   (* S-02: the finalized dispatcher carries the Spending ScriptInfo gate. Its
      exact contribution is PUnConstrData +2, PFstPair +1, PSndPair +2,
      PTailList +4, PHeadList +1, PNullList +1, PEq +1, and one extra pair of
-     branches. Business-logic counts below are unchanged. *)
+     branches. Business-logic counts below are unchanged. Lane 48r2 S2
+     (nested kind checks via the shared table) adds nested payload null-checks
+     and gate branches: PNullList 3 -> 8, count_ifs 8 -> 15. The a/b
+     determinism check above still holds, so both copies moved together. *)
   assert_equal 0 (count_prim C.PListLength (F.term a));
   assert_equal 4 (count_prim C.PUnConstrData (F.term a));
   assert_equal 3 (count_prim C.PFstPair (F.term a));
   assert_equal 4 (count_prim C.PSndPair (F.term a));
   assert_equal 24 (count_prim C.PTailList (F.term a));
   assert_equal 3 (count_prim C.PHeadList (F.term a));
-  assert_equal 3 (count_prim C.PNullList (F.term a));
+  assert_equal 8 (count_prim C.PNullList (F.term a));
   assert_equal 3
     (count_prim_containing C.PTailList
        (encoded_name "shape_script_context_tail_k") (F.term a));
@@ -1748,7 +1754,7 @@ let test_dispatch_shape_and_determinism _ =
        (F.term a));
   assert_equal 1 (count_prim C.PUnIData (F.term a));
   assert_equal 5 (count_prim C.PEq (F.term a));
-  assert_equal 8 (count_ifs (F.term a));
+  assert_equal 15 (count_ifs (F.term a));
   assert_no_tselect (F.term a);
   let arts_a, locs_a = assert_artifacts a "dispatch-shape.uplc" in
   let arts_b, locs_b = assert_artifacts b "dispatch-shape.uplc" in
@@ -2047,10 +2053,12 @@ let test_signer_count_shape_size_and_determinism _ =
      gate on this finalized route; the business-logic counts are unchanged.
      karda-fc03-live-fused-walk-once (run 3, 2026-10-19): the signatories
      field is read during the single TxInfo validation descent instead of a
-     second walk of eight fields: PTailList 34 -> 26. *)
+     second walk of eight fields: PTailList 34 -> 26. Lane 48r2 S2 (nested
+     kind checks via the shared table) adds nested payload null-checks:
+     PNullList 6 -> 11; the business-logic counts are unchanged. *)
   assert_equal ~printer:string_of_int 0 (count_prim C.PListLength term);
   assert_equal ~printer:string_of_int 26 (count_prim C.PTailList term);
-  assert_equal ~printer:string_of_int 6 (count_prim C.PNullList term);
+  assert_equal ~printer:string_of_int 11 (count_prim C.PNullList term);
   assert_equal ~printer:string_of_int 19
     (count_prim_containing C.PTailList
        (encoded_name "shape_script_context_tail_k") term

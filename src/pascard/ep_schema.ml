@@ -172,24 +172,101 @@ type gate = {
   gate_tag : int;
   gate_arity : int;
   gate_payload : (int * scalar_kind) list;
+  gate_nested : (int * Cabol_common.Purpose_payload.nested) list;
 }
 
+let pp_purpose_of_tag tag =
+  let open Cabol_common.Purpose_payload in
+  List.find_opt
+    (fun purpose -> (spec purpose).tag = tag)
+    [ Minting; Spending; Rewarding; Certifying; Voting; Proposing ]
+
+(* Table kinds as scalar checks: only the kinds the scalar checker
+   proves (bytes, integer, 28-byte hash). Constructors, maps and lists
+   descend through [gate_nested], so they contribute nothing here. *)
+let table_scalar_kind : Cabol_common.Purpose_payload.kind -> scalar_kind option
+    = function
+  | Cabol_common.Purpose_payload.Data_bytes -> Some K_bytes
+  | Cabol_common.Purpose_payload.Data_int -> Some K_int
+  | Cabol_common.Purpose_payload.Data_constr
+  | Cabol_common.Purpose_payload.Data_map
+  | Cabol_common.Purpose_payload.Data_list ->
+      None
+
 (* The named gate validates the scalar payload fields (Data needs no
-   check); record and variant fields are the locked stage's business
-   and stay unchecked here, as in M1. *)
+   check). Lane 48r2 S1/S3: fields whose shape the shared
+   [Purpose_payload] table fixes (records, variants, bounded tags) are
+   checked from the table; the table is followed only when the declared
+   case has exactly the table's arity, otherwise today's scalar
+   behavior stays (a custom unit keeps its own lowering). Lane 48r2 S3
+   follow-up: a field the declared case leaves opaque (Data, or a
+   non-scalar) but the table fixes to a scalar kind (the
+   certifying/proposing index, declared Data in the PlutusV3 unit)
+   takes the table kind — otherwise a bytes index accepts. Nested
+   fields keep only the nested descent; a concretely declared scalar
+   keeps only its declared check. *)
 let gate_payload (case : case_shape) : (int * scalar_kind) list =
-  List.filter_map
-    (fun (index, (_, ftype)) ->
-      match scalar_kind_of_field ftype with
-      | None | Some K_data -> None
-      | Some kind -> Some (index, kind))
-    (List.mapi (fun index field -> (index, field)) case.case_fields)
+  let open Cabol_common.Purpose_payload in
+  let table_fallback =
+    match pp_purpose_of_tag case.case_tag with
+    | None -> []
+    | Some purpose ->
+        let table_fields = (spec purpose).fields in
+        if List.length case.case_fields <> List.length table_fields then []
+        else
+          List.filter_map
+            (fun (index, (field : field)) ->
+              match field.nested with
+              | Some _ -> None
+              | None -> (
+                  match table_scalar_kind field.kind with
+                  | None -> None
+                  | Some kind -> Some (index, kind)))
+            (List.mapi (fun index field -> (index, field)) table_fields)
+  in
+  let declared_opaque index =
+    match List.nth_opt case.case_fields index with
+    | None -> true
+    | Some (_, ftype) -> (
+        match scalar_kind_of_field ftype with
+        | None | Some K_data -> true
+        | Some _ -> false)
+  in
+  let fallback =
+    List.filter (fun (index, _) -> declared_opaque index) table_fallback
+  in
+  let declared =
+    List.filter_map
+      (fun (index, (_, ftype)) ->
+        match scalar_kind_of_field ftype with
+        | None | Some K_data -> None
+        | Some kind -> Some (index, kind))
+      (List.mapi (fun index field -> (index, field)) case.case_fields)
+  in
+  declared @ fallback
+
+let gate_nested (case : case_shape)
+    : (int * Cabol_common.Purpose_payload.nested) list =
+  let open Cabol_common.Purpose_payload in
+  match pp_purpose_of_tag case.case_tag with
+  | None -> []
+  | Some purpose ->
+      let fields = (spec purpose).fields in
+      if List.length case.case_fields <> List.length fields then []
+      else
+        List.filter_map
+          (fun (index, (field : field)) ->
+            match field.nested with
+            | None -> None
+            | Some nested -> Some (index, nested))
+          (List.mapi (fun index field -> (index, field)) fields)
 
 let gate_of_case (case : case_shape) : gate =
   {
     gate_tag = case.case_tag;
     gate_arity = List.length case.case_fields;
     gate_payload = gate_payload case;
+    gate_nested = gate_nested case;
   }
 
 let rec resolve ~(params_at : Ep_syntax.span) ~(context : string)

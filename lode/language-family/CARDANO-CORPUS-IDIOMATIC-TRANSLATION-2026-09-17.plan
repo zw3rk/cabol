@@ -111,6 +111,13 @@ changes, not the artifacts.
       with campaign commits.
 - [ ] **I-5** Never execute corpus code. The corpus is evidence, not trusted
       software. Only read corpus text and hash it.
+      (Historical note, 2026-11-03, lane 48: this interlock is kept as
+      written for the translation campaign. Later compiler lanes
+      supersede it in their own scope: they compile tracked `.clog`
+      corpus sources with the production compiler as a matter of course
+      (the corpus survey compiles every tracked program at -O 1 and
+      default), and value tests execute the compiled UPLC under the
+      pinned evaluator. Nothing above is rewritten.)
 - [ ] **I-6** One worker owns exactly one output artifact at a time; no two
       lanes ever write the same file; review is always a different agent
       instance than the author ("one worker cannot accept its own work").

@@ -49,7 +49,9 @@ let script_info c =
   | A.Rewarding -> constr c.script_tag [ constr 0 [ b "stake" ] ]
   | A.Certifying -> constr c.script_tag [ i 0; constr 0 [] ]
   | A.Voting -> constr c.script_tag [ constr 0 [] ]
-  | A.Proposing -> constr c.script_tag [ i 0; constr 0 [] ]
+  | A.Proposing ->
+      constr c.script_tag
+        [ i 0; constr 0 [ i 0; constr 0 [ b "stake" ]; constr 6 [] ] ]
 
 let context ?(context_tag = 0) ?(context_fields = None) ?(tx = None)
     ?(redeemer_data_opt = None) ?(info = None) () =
@@ -65,6 +67,9 @@ let context ?(context_tag = 0) ?(context_fields = None) ?(tx = None)
 
 let valid_context c =
   context ~tx:(Some (txinfo ())) ~info:(Some (script_info c)) ()
+
+let with_script_info _c tag fields =
+  context ~tx:(Some (txinfo ())) ~info:(Some (constr tag fields)) ()
 
 let source_for c =
   Printf.sprintf
@@ -219,7 +224,16 @@ let test_plutus_v3_script_info_tags _ =
   assert_equal 4 P.ScriptInfo.voting_tag;
   assert_equal 5 P.ScriptInfo.proposing_tag
 
-let compile c =
+let ledger_context_off_cli =
+  match
+    Cabol_common.Check_policy.add_unchecked
+      Cabol_common.Check_policy.empty_cli "ledger-context"
+  with
+  | Ok cli -> cli
+  | Error message ->
+      failwith ("ledger-context is a known check class: " ^ message)
+
+let compile ?(check_cli = Cabol_common.Check_policy.empty_cli) c =
   let source = source_for c in
   let filename = "s02a_" ^ c.label ^ ".cabol" in
   match Cabol_parser.Parse.parse_string ~filename source with
@@ -232,7 +246,8 @@ let compile c =
         | [] -> program.procedure.loc
       in
       let cps, synthetic_loc_map =
-        Cabol_cps.Transform.transform_program_with_locations program
+        Cabol_cps.Transform.transform_program_with_locations ~check_cli
+          program
       in
       let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
       let decl_locs, use_locs =
@@ -288,6 +303,84 @@ let assert_reject c artifact label data =
       assert_failure
         (Printf.sprintf "%s: %s must reject, got %s" c.label label
            (Backend.Eval_reference.string_of_outcome outcome))
+
+(** Lane 48r2 S2: under the default profile every malformed ScriptInfo
+    ends in the script error term — never an evaluator fault, never an
+    accept. *)
+let assert_reject_check c artifact label data =
+  match eval artifact data with
+  | Backend.Eval_reference.Failure "error term" -> ()
+  | Backend.Eval_reference.Failure message ->
+      assert_failure
+        (Printf.sprintf "%s: %s must end in the error term, got fault: %s"
+           c.label label message)
+  | outcome ->
+      assert_failure
+        (Printf.sprintf "%s: %s must reject, got %s" c.label label
+           (Backend.Eval_reference.string_of_outcome outcome))
+
+(** Lane 48r2 S2: ill-typed first-level payloads per purpose (the
+    review's worked holes), plus nested tag-bound violations. *)
+let payload_ill_fields c =
+  match c.purpose with
+  | A.Minting -> [ [ i 0 ] ]
+  | A.Spending ->
+      [ [ i 5; constr 0 [ datum ] ];
+        [ constr 0 [ b "txid"; b "not-an-int" ]; constr 0 [ datum ] ];
+        [ constr 0 [ i 5 ]; constr 0 [ datum ] ] ]
+  | A.Rewarding -> [ [ i 5 ] ]
+  | A.Certifying ->
+      [ [ b "not-an-index"; constr 0 [] ];
+        [ i 0; i 0 ];
+        [ i 0; constr 11 [] ] ]
+  | A.Voting -> [ [ i 5 ]; [ constr 3 [] ] ]
+  | A.Proposing ->
+      [ [ b "not-an-index"; constr 0 [] ];
+        [ i 0; i 0 ];
+        [ i 0; constr 0 [ i 0; constr 0 [ b "return" ]; constr 7 [] ] ] ]
+
+let test_v3_payload_law _ =
+  List.iter
+    (fun c ->
+      let artifact, _, _ = compile c in
+      assert_accept c artifact (valid_context c);
+      List.iteri
+        (fun index fields ->
+          assert_reject_check c artifact
+            (Printf.sprintf "ill-typed payload %d" index)
+            (with_script_info c c.script_tag fields))
+        (payload_ill_fields c);
+      assert_reject_check c artifact "zero ScriptInfo fields"
+        (with_script_info c c.script_tag []))
+    cases
+
+(** Lane 48r2 S2 follow-up: with ledger-context off the payload gate
+    must still accept ledger-buildable ScriptInfo (the raw projection
+    unwraps the constructor first; projecting the [Data] value itself
+    faulted on spending/rewarding/proposing). Only the purpose tag
+    stays: a wrong tag still rejects, and zero fields still fail
+    closed in the short projection. Nested ill-typed content is
+    unchecked under ledger-off (it may accept), so it has no cell
+    here. *)
+let other_script_info c =
+  let other =
+    List.find (fun d -> d.purpose <> c.purpose) cases
+  in
+  match script_info other with
+  | U.Constr (_, fields) -> (other.script_tag, fields)
+  | _ -> assert_failure "script_info must be a Constr"
+
+let test_v3_payload_law_ledger_off _ =
+  List.iter
+    (fun c ->
+      let artifact, _, _ = compile ~check_cli:ledger_context_off_cli c in
+      assert_accept c artifact (valid_context c);
+      let other_tag, other_fields = other_script_info c in
+      assert_reject c artifact "other purpose tag still rejects"
+        (with_script_info c other_tag other_fields);
+      assert_reject c artifact "zero fields never accept"
+        (with_script_info c c.script_tag []))
+    cases
 
 let test_exact_list_helper_shape _ =
   let term =
@@ -449,9 +542,6 @@ END CONTRACT FIELD-INDEX-CACHE-POSITION.
              (Cabol_cps.Field_resolver.position_chain_for_result
                 records params result))
 
-let with_script_info _c tag fields =
-  context ~tx:(Some (txinfo ())) ~info:(Some (constr tag fields)) ()
-
 let wrong_tag c =
   if c.script_arity = 1 then
     if c.script_tag = 0 then 2 else 0
@@ -606,6 +696,10 @@ let suite =
       test_txinfo_decode_once_with_consuming_wrappers;
     "cached LINKAGE projection honors FIELD-INDEX" >::
       test_cached_linkage_field_position_uses_field_index;
-    "runtime exact purpose and outer shapes" >:: test_v3_preamble_runtime ]
+    "runtime exact purpose and outer shapes" >:: test_v3_preamble_runtime;
+    "payload law ends malformed ScriptInfo in the error term" >::
+      test_v3_payload_law;
+    "ledger-off still accepts well-formed ScriptInfo" >::
+      test_v3_payload_law_ledger_off ]
 
 let () = run_test_tt_main suite

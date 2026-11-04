@@ -68,8 +68,9 @@ let backend_config () =
     emit_source_map = true;
     residual_mode = Some Artifacts.Residual }
 
-let compile_fragment_with ?requested_optimization ~output_file ~filename ~source
-    (contract : Core.contract) (validator : Core.validator) fragment =
+let compile_fragment_with ?requested_optimization ?(payload_gate = false)
+    ~output_file ~filename ~source (contract : Core.contract)
+    (validator : Core.validator) fragment =
   let* explicit =
     fragment_result validator.span
       (Fragment.to_source_map_locs ~output_file fragment)
@@ -81,6 +82,49 @@ let compile_fragment_with ?requested_optimization ~output_file ~filename ~source
     if validator.purpose = Some Core.Spending && validator.context <> None
     then Basic_spent_ref.guard ~context_var:"ctx" body
     else body
+  in
+  (* Lane 48r3 B2/B3: GEN-7 empty ACCEPT proves the TxInfo envelope and
+     the ScriptInfo payload shapes on top of the discharged tag gate,
+     exactly as the other canonical accept-only routes do. The wrapper
+     runs outermost so a malformed context ends in the error term before
+     any body runs; its binders are deterministic in the unwrapped body,
+     so the evidence recomputes the same names the wrapper bound. *)
+  let body, explicit =
+    if not payload_gate then (body, explicit)
+    else
+      let term0 = body in
+      let sp =
+        Builder.synthetic_span ~filename:"adabasic-payload-gate" ()
+      in
+      let body =
+        Cabol_backend.Purpose_gate.gate_payload_term ~sp ~context_var:"ctx"
+          ~reject:
+            (Printf.sprintf "AdaBasic malformed %s ScriptInfo payload"
+               (Cabol_kernel.Script_context.purpose_to_string
+                  (kernel_purpose validator.purpose)))
+          ~purpose:
+            (Cabol_backend.Purpose_gate.of_kernel_purpose
+               (kernel_purpose validator.purpose))
+          ~body:term0
+      in
+      let gate_names =
+        Cabol_backend.Purpose_gate.payload_binder_names ~body:term0
+      in
+      let gate_loc = Runtime.backend_loc validator.span in
+      let explicit =
+        {
+          explicit with
+          Input.loc_map =
+            List.map (fun name -> (name, gate_loc)) gate_names
+            @ explicit.Input.loc_map;
+          Input.use_locs =
+            List.map (fun name -> (name, gate_loc)) gate_names
+            @ explicit.Input.use_locs;
+          Input.use_site_names =
+            gate_names @ explicit.Input.use_site_names;
+        }
+      in
+      (body, explicit)
   in
   let program =
     Builder.program ~name:contract.name ~params:[ "ctx" ] ~body ()
@@ -478,7 +522,14 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
          ~scope ~context_var:"ctx" ~site:(site "purpose" validator.span)
          ~reject:"AdaBasic validator purpose mismatch" ~success:bounded)
   in
-  compile_fragment_with ?requested_optimization ~output_file ~filename ~source contract validator fragment
+  (* Lane 48r3 B2/B3: GEN-7 empty ACCEPT (no legs) proves the TxInfo
+     envelope and the payload shapes through the shared payload gate.
+     Bodies with legs keep their established decode. *)
+  let payload_gate =
+    requirements = [] && purpose_gated_always_accept validator.purpose
+  in
+  compile_fragment_with ?requested_optimization ~payload_gate ~output_file
+    ~filename ~source contract validator fragment
 
 let lower_requirement_body ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5 =
   lower_requirement_body_with ~output_file ~filename ~source __p1 __p2 __p3 __p4 __p5

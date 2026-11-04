@@ -788,12 +788,21 @@ let test_measurement_same_artifact _ =
            inlines post-pv11 redexes; verdicts unchanged;
            CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old
            costs). *)
+        (* Lane 48r2 (null-proven purpose gate): the larger gate prefix
+           re-optimizes downstream, measured CPU 15,752,611 ->
+           15,409,959 and memory 62,257 -> 62,029. Accept/reject
+           verdicts unchanged (same-test live matrix still passes).
+           Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3
+           always-payload): the gate prefix both legs evaluate grows,
+           measured CPU 15,409,959 -> 16,219,559 (+809,600) and memory
+           62,029 -> 66,461 (+4,432). Verdicts unchanged (same-test
+           live matrix still passes). *)
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC CPU baseline drift: expected 17868758"
-          15_752_611 cpu;
+          ~msg:"FC03 PluC CPU baseline drift: expected 16219559"
+          16_219_559 cpu;
         assert_equal ~printer:string_of_int
-          ~msg:"FC03 PluC memory baseline drift: expected 67660"
-          62_257 memory;
+          ~msg:"FC03 PluC memory baseline drift: expected 66461"
+          66_461 memory;
         assert_bool "FC03 measured CPU is positive" (cpu > 0);
         assert_bool "FC03 measured memory is positive" (memory > 0);
         assert_bool "FC03 CPU hard ceiling" (cpu <= 40000000);

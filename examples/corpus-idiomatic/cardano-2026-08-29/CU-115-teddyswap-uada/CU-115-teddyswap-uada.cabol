@@ -88,20 +88,21 @@
       * alongside. The else assert (214-215) is the same boundary
       * story.
       *
-      * Identity unwrap (util.py 28-31): the rewarding payload is
-      * the staking credential wrapper; the artifact extracts
-      * field 0 twice (wrapper field 0 = inner credential, inner
-      * field 0 = the hash bytes) and pins neither wire tag: the
-      * StakingHash-vs-StakingPtr assert (30) has no in-repo tag
-      * pin (plutus_v3.ml pins the ScriptInfo tags only — the
-      * CU-083 no-fabrication rule), so writing either tag would
-      * fabricate a wire constant. A pointer-carrying payload
-      * fails the second unwrap by evaluation error where the
-      * source fails the assert — the same reject verdict. The
-      * inner credential's arm (payment-key Constr 0 / script
-      * Constr 1, the CU-117 banner reading) is deliberately not
-      * pinned: the source accepts either (31) and the field-0
-      * byte extraction is arm-agnostic.
+      * Identity unwrap (util.py 28-31): the V3 rewarding payload
+      * IS the credential (Constr 0|1 [28-byte hash]) — V2->V3
+      * translation: the StakingCredential wrapper was removed by
+      * the ledger. The V3 translation of "StakingHash(c) ->
+      * c.credential_hash" is one unwrap: the artifact extracts
+      * field 0 (the hash bytes) of the boundary payload and pins
+      * neither wire tag (plutus_v3.ml pins the ScriptInfo tags
+      * only — the CU-083 no-fabrication rule), so writing either
+      * tag would fabricate a wire constant. The source's
+      * StakingHash-vs-StakingPtr assert (30) has no V3 counterpart
+      * (the V3 Credential has no pointer arm). The credential's
+      * arm (payment-key Constr 0 / script Constr 1, the CU-117
+      * banner reading) is deliberately not pinned: the source
+      * accepts either (31) and the field-0 byte extraction is
+      * arm-agnostic.
       *
       * Translated subset (CBL-28(a)), in source order:
       *   - redeemer shape: ContractInteractionRedeemer = CONSTR 2
@@ -194,9 +195,10 @@
       *     rejects negative indices instead (fail-closed
       *     deviation; the CU-083 negative-index treatment does
       *     not carry over because that source used list.at).
-      *   - StakingHash assert (util.py 30): not spelled — see
-      *     the identity unwrap note; same reject verdict via
-      *     evaluation error.
+      *   - StakingHash/StakingPtr assert (util.py 30): no V3
+      *     counterpart — V2->V3 translation: the StakingCredential
+      *     wrapper was removed by the ledger (the V3 Credential
+      *     has no pointer arm); see the identity unwrap note.
       *   - the spending arm's unique-NFT leg (159-162) and the
       *     minting arm's withdrawals-map membership leg
       *     (70-80) live in the dropped purpose subjects: total
@@ -334,9 +336,6 @@
           05 WS-DATUM-EQ        PIC S9(18) USAGE COMP-5 VALUE 0.
           05 WS-TREASURY-COUNT  PIC S9(18) USAGE COMP-5 VALUE 0.
       *
-      *    Identity unwrap carrier.
-       01 WS-STAKE-UNWRAP.
-          05 WS-STAKE-CRED-INNER USAGE DATA.
       *
        LINKAGE SECTION.
       *
@@ -368,23 +367,22 @@
       * RewardingScript = Constr 2 [Credential]; the tag on this
       * group is the one purpose declaration (LD-C3) and the
       * declared subject of this artifact (banner). The payload
-      * stays untagged Data: the source pins neither the staking
-      * wrapper's nor the inner credential's arm (banner).
+      * stays untagged Data: the source pins neither credential
+      * arm (banner).
           02 REWARDING-INFO    USAGE DATA TAG REWARDING.
              03 STAKING-CRED   USAGE DATA.
       *
        PROCEDURE DIVISION USING SCRIPT-CONTEXT.
        VALIDATE-UADA-WITHDRAWAL.
       *
-      *    1. Identity (util.py 28-31): unwrap the boundary
-      *       payload's field 0 (the inner credential), then its
-      *       field 0 (the hash bytes). Neither arm is pinned;
-      *       see the banner identity note.
+      *    1. Identity (util.py 28-31): the V3 rewarding
+      *       payload IS the credential (Constr 0|1 [28-byte
+      *       hash]), so the own hash is the boundary payload's
+      *       field 0 — one unwrap. Neither arm is pinned; see
+      *       the banner identity note.
       *
-           CALL "data-constr-field-data"
-              USING STAKING-CRED 0 RETURNING WS-STAKE-CRED-INNER
            CALL "data-constr-field-bytes"
-              USING WS-STAKE-CRED-INNER 0 RETURNING WS-OWN-HASH
+              USING STAKING-CRED 0 RETURNING WS-OWN-HASH
       *
       *    2. The redeemer guard (163-165): the rewarding branch
       *       runs only with ContractInteractionRedeemer (CONSTR

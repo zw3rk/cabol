@@ -495,7 +495,9 @@ let run_with_check_policy ~where ~input_file ~family_diagnostic check_cli k =
               emit_structured_failure ~command:"compile" failure ~family_diagnostic;
               status
           | None ->
-              Cabol_cardalog.Locked_lower.with_policy policy (fun () -> k policy))
+              Cabol_cardalog.Family_ports.with_policy policy (fun () ->
+                  Cabol_cardalog.Locked_lower.with_policy policy (fun () ->
+                      k policy)))
 
 let cmd_compile_public_profile ?requested_optimization
     ?(check_cli = Cabol_common.Check_policy.empty_cli)
@@ -564,13 +566,24 @@ let cmd_compile_public_profile ?requested_optimization
                    ^ message);
                   2))))
 
+(** Lane 48 (G3): append the fail-closed stub record after the
+    ruling-20 policy annotation, when the locked compile produced the
+    always-reject stub. *)
+let annotate_fail_closed source_map artifact =
+  match artifact.Cardalog_tooling.fail_closed_stub with
+  | None -> source_map
+  | Some message ->
+      Cardalog_tooling.annotate_fail_closed_stub source_map message
+
 let emit_compile_artifact ~uplc_path_opt ~source_map ~input_file
     ?(check_policy = Cabol_common.Check_policy.all_on) artifact =
   let artifact =
     { artifact with
       Cardalog_tooling.source_map =
-        Cabol_common.Check_policy.annotate_json artifact.Cardalog_tooling.source_map
-          check_policy }
+        annotate_fail_closed
+          (Cabol_common.Check_policy.annotate_json
+             artifact.Cardalog_tooling.source_map check_policy)
+          artifact }
   in
   (* L53/LD-D2: compile and plan share the one canonical plan builder. *)
   let stamp_source =
@@ -616,11 +629,13 @@ let emit_blueprint_file ~blueprint_path ~input_file ~check_policy artifact =
       1
   | Ok flat ->
       let blueprint =
-        Cabol_common.Check_policy.annotate_json
-          (public_blueprint ~title:(Filename.basename input_file)
-             ~source_map:artifact.Cardalog_tooling.source_map ~artifact
-             (Cabol_common.Cip57.double_cbor_wrap_hex flat))
-          check_policy
+        annotate_fail_closed
+          (Cabol_common.Check_policy.annotate_json
+             (public_blueprint ~title:(Filename.basename input_file)
+                ~source_map:artifact.Cardalog_tooling.source_map ~artifact
+                (Cabol_common.Cip57.double_cbor_wrap_hex flat))
+             check_policy)
+          artifact
       in
       (try
          write_bytes blueprint_path (Bytes.of_string blueprint);

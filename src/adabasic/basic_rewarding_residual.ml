@@ -117,22 +117,48 @@ let fix body = C.TApp (C.TValue (C.VBuiltin "fix"), [ body ])
 
 (* ------------------------------------------------------------------ *)
 (* CPS shape helpers (the shared-decoder shapes, as in the sibling      *)
-(* residual routes)                                                     *)
+(* residual routes; lane 48r2 S4 makes them total: every projection is  *)
+(* null-proven and every unwrap kind-tested, so a malformed list ends   *)
+(* in the error term instead of a fault)                                *)
+
+(* Data constructor discriminator (ChooseData, branch order constr, map,
+   list, integer, bytes): true only for the wanted kind. *)
+let when_data_kind supply span ~label ~cell ~want ~reject body =
+  let sp = sp_of span in
+  let kind_k = fresh supply (label ^ "_kind_k") span in
+  let kind_ok = fresh supply (label ^ "_kind_ok") span in
+  let branch i = Builder.bool sp (i = want) in
+  Builder.letcont sp kind_k [ kind_ok ]
+    (Builder.if_ sp (v sp kind_ok) body (Builder.error sp reject))
+    (Builder.prim sp C.PChooseData
+       [ v sp cell; branch 0; branch 1; branch 2; branch 3; branch 4; branch 5 ]
+       kind_k)
+
+let when_not_null supply span ~label ~xs ~reject body =
+  let sp = sp_of span in
+  let null_k = fresh supply (label ^ "_null_k") span in
+  let is_null = fresh supply (label ^ "_is_null") span in
+  Builder.letcont sp null_k [ is_null ]
+    (Builder.if_ sp (v sp is_null) (Builder.error sp reject) body)
+    (Builder.prim sp C.PNullList [ v sp xs ] null_k)
 
 (* List projection: exactly [index] tails then a head, binding [field_var].
-   A shorter list fails the list builtins (fail closed). *)
+   A shorter list errors (fail closed, error term). *)
 let list_field supply span ~label ~from_var ~index ~field_var body =
   let sp = sp_of span in
+  let reject = label ^ " is malformed" in
   let rec tails remaining current =
     if remaining = 0 then
-      let head_k = fresh supply (label ^ "_head_k") span in
-      Builder.letcont sp head_k [ field_var ] body
-        (Builder.prim sp C.PHeadList [ v sp current ] head_k)
+      when_not_null supply span ~label ~xs:current ~reject
+        (let head_k = fresh supply (label ^ "_head_k") span in
+         Builder.letcont sp head_k [ field_var ] body
+           (Builder.prim sp C.PHeadList [ v sp current ] head_k))
     else
-      let tail_k = fresh supply (label ^ "_tail_k") span in
-      let tail = fresh supply (label ^ "_tail") span in
-      Builder.letcont sp tail_k [ tail ] (tails (remaining - 1) tail)
-        (Builder.prim sp C.PTailList [ v sp current ] tail_k)
+      when_not_null supply span ~label ~xs:current ~reject
+        (let tail_k = fresh supply (label ^ "_tail_k") span in
+         let tail = fresh supply (label ^ "_tail") span in
+         Builder.letcont sp tail_k [ tail ] (tails (remaining - 1) tail)
+           (Builder.prim sp C.PTailList [ v sp current ] tail_k))
   in
   tails index from_var
 
@@ -140,6 +166,7 @@ let list_field supply span ~label ~from_var ~index ~field_var body =
    shape mismatch and errors (fail closed). *)
 let exact_list supply span ~label ~from_var ~expected body =
   let sp = sp_of span in
+  let reject = label ^ " is malformed" in
   let rec tails index current =
     if index = expected then
       let null_k = fresh supply (label ^ "_shape_null_k") span in
@@ -149,15 +176,16 @@ let exact_list supply span ~label ~from_var ~expected body =
            (Builder.error sp (label ^ " has the wrong field count")))
         (Builder.prim sp C.PNullList [ v sp current ] null_k)
     else
-      let tail_k = fresh supply (label ^ "_shape_tail_k") span in
-      let tail = fresh supply (label ^ "_shape_tail") span in
-      Builder.letcont sp tail_k [ tail ] (tails (index + 1) tail)
-        (Builder.prim sp C.PTailList [ v sp current ] tail_k)
+      when_not_null supply span ~label ~xs:current ~reject
+        (let tail_k = fresh supply (label ^ "_shape_tail_k") span in
+         let tail = fresh supply (label ^ "_shape_tail") span in
+         Builder.letcont sp tail_k [ tail ] (tails (index + 1) tail)
+           (Builder.prim sp C.PTailList [ v sp current ] tail_k))
   in
   tails 0 from_var
 
-(* Constr decode: unwrap, check the tag, deliver the field list. A wrong tag
-   errors [reject_message] (fail closed). *)
+(* Constr decode: kind-test, unwrap, check the tag, deliver the field list.
+   A non-constructor or wrong tag errors [reject_message] (fail closed). *)
 let constr_tagged supply span ~label ~from_data ~tag ~reject_message
     ~fields_var body =
   let sp = sp_of span in
@@ -168,16 +196,18 @@ let constr_tagged supply span ~label ~from_data ~tag ~reject_message
   let tag_ok_k = fresh supply (label ^ "_tag_ok_k") span in
   let tag_ok = fresh supply (label ^ "_tag_ok") span in
   let fields_k = fresh supply (label ^ "_fields_k") span in
-  Builder.letcont sp pair_k [ pair ]
-    (Builder.letcont sp tag_k [ tag_var ]
-       (Builder.letcont sp tag_ok_k [ tag_ok ]
-          (Builder.if_ sp (v sp tag_ok)
-             (Builder.letcont sp fields_k [ fields_var ] body
-                (Builder.prim sp C.PSndPair [ v sp pair ] fields_k))
-             (Builder.error sp reject_message))
-          (Builder.prim sp C.PEq [ v sp tag_var; i sp tag ] tag_ok_k))
-       (Builder.prim sp C.PFstPair [ v sp pair ] tag_k))
-    (Builder.prim sp C.PUnConstrData [ v sp from_data ] pair_k)
+  when_data_kind supply span ~label ~cell:from_data ~want:0
+    ~reject:reject_message
+    (Builder.letcont sp pair_k [ pair ]
+       (Builder.letcont sp tag_k [ tag_var ]
+          (Builder.letcont sp tag_ok_k [ tag_ok ]
+             (Builder.if_ sp (v sp tag_ok)
+                (Builder.letcont sp fields_k [ fields_var ] body
+                   (Builder.prim sp C.PSndPair [ v sp pair ] fields_k))
+                (Builder.error sp reject_message))
+             (Builder.prim sp C.PEq [ v sp tag_var; i sp tag ] tag_ok_k))
+          (Builder.prim sp C.PFstPair [ v sp pair ] tag_k))
+       (Builder.prim sp C.PUnConstrData [ v sp from_data ] pair_k))
 
 (* ScriptContext → TxInfo data and ScriptInfo. ScriptContext = Constr 0
    [TxInfo; Redeemer; ScriptInfo]. Also delivers the raw redeemer data (the
@@ -221,11 +251,15 @@ let decode_script_context supply span ~context_var ~txinfo_var ~redeemer_var
     (Builder.prim sp C.PUnConstrData [ v sp context_var ] sc_pair_k)
 
 (* TxInfo → its field list, checking the Conway constructor tag. *)
+(* Lane 48r3 B2: the TxInfo envelope is tag 0 with exactly 16 Conway
+   fields (the readers' business stays the fields themselves). *)
 let decode_txinfo supply span ~txinfo_var ~txinfo_fields_var body =
   constr_tagged supply span ~label:"TxInfo" ~from_data:txinfo_var
     ~tag:Layout.TxInfo.constr_tag
     ~reject_message:"TxInfo constructor tag mismatch"
-    ~fields_var:txinfo_fields_var body
+    ~fields_var:txinfo_fields_var
+    (exact_list supply span ~label:"TxInfo" ~from_var:txinfo_fields_var
+       ~expected:(Layout.TxInfo.treasury_donation + 1) body)
 
 (* [lhs_term <= rhs_var] succeeds, else error [reject]. *)
 let threshold supply span ~lhs_term ~rhs_var ~reject ~success =
@@ -252,7 +286,7 @@ let nonnegative_guard supply span ~var ~reject body =
 (* Decode a Credential Data (Constr 0 [PubKey hash] or Constr 1 [Script
    hash]) and compare its payload bytes against [expected_term]: equal →
    [success]; different → error [reject]; a wrong tag or a non-bytestring
-   payload fails closed (UnBData faults the machine). *)
+   payload fails closed (a kind test errors — lane 48r2 S4). *)
 let credential_payload_eq supply span ~label ~cred_data ~expected_term
     ~reject ~success =
   let sp = sp_of span in
@@ -275,12 +309,14 @@ let credential_payload_eq supply span ~label ~cred_data ~expected_term
     let eq = fresh supply (label ^ "_eq") span in
     Builder.letcont sp fields_k [ fields ]
       (Builder.letcont sp payload_data_k [ payload_data ]
-         (Builder.letcont sp payload_k [ payload ]
-            (Builder.letcont sp eq_k [ eq ]
-               (Builder.if_ sp (v sp eq) success (Builder.error sp reject))
-               (Builder.prim sp C.PEqualsByteString
-                  [ v sp payload; expected_term ] eq_k))
-            (Builder.prim sp C.PUnBData [ v sp payload_data ] payload_k))
+         (when_data_kind supply span ~label ~cell:payload_data ~want:4
+            ~reject
+            (Builder.letcont sp payload_k [ payload ]
+               (Builder.letcont sp eq_k [ eq ]
+                  (Builder.if_ sp (v sp eq) success (Builder.error sp reject))
+                  (Builder.prim sp C.PEqualsByteString
+                     [ v sp payload; expected_term ] eq_k))
+               (Builder.prim sp C.PUnBData [ v sp payload_data ] payload_k)))
          (Builder.prim sp C.PHeadList [ v sp fields ] payload_data_k))
       (Builder.prim sp C.PSndPair [ v sp pair ] fields_k)
   in
@@ -305,9 +341,9 @@ let credential_payload_eq supply span ~label ~cred_data ~expected_term
    negative tag errors here (review F4: a bare <= 1 bound admits malformed
    negative tags; ledger-produced ScriptInfo tags are non-negative, and the
    route no longer relies on that assumption). Binds the tag and the payload
-   bytes for the legs; a wrong tag errors here, a non-bytestring payload
-   faults the machine (fail closed, the shared decoders' contract) — both
-   before any policy leg runs. *)
+   bytes for the legs; a wrong tag errors here, a non-constr credential or
+   non-bytestring payload errors (fail closed, error term — lane 48r2 S4) —
+   both before any policy leg runs. *)
 let decode_reward_credential supply span ~reward_cred_var ~tag_var
     ~payload_var body =
   let sp = sp_of span in
@@ -326,17 +362,21 @@ let decode_reward_credential supply span ~reward_cred_var ~tag_var
   let payload_data = fresh supply "rew-cred_payload_data" span in
   let payload_k = fresh supply "rew-cred_payload_k" span in
   let tag_k = fresh supply "rew-cred_tag_k" span in
-  Builder.letcont sp pair_k [ pair ]
-    (Builder.letcont sp raw_tag_k [ raw_tag ]
-       (Builder.letcont sp tag_ok_k [ tag_ok ]
+  when_data_kind supply span ~label:"rew-cred" ~cell:reward_cred_var ~want:0
+    ~reject
+    (Builder.letcont sp pair_k [ pair ]
+       (Builder.letcont sp raw_tag_k [ raw_tag ]
+          (Builder.letcont sp tag_ok_k [ tag_ok ]
           (Builder.if_ sp (v sp tag_ok)
              (Builder.letcont sp fields_k [ fields ]
                 (Builder.letcont sp payload_data_k [ payload_data ]
                    (Builder.letcont sp payload_k [ payload_var ]
                       (Builder.letcont sp tag_k [ tag_var ] body
                          (Builder.cont_app sp tag_k [ v sp raw_tag ]))
-                      (Builder.prim sp C.PUnBData
-                         [ v sp payload_data ] payload_k))
+                      (when_data_kind supply span ~label:"rew-cred"
+                         ~cell:payload_data ~want:4 ~reject
+                         (Builder.prim sp C.PUnBData
+                            [ v sp payload_data ] payload_k)))
                    (Builder.prim sp C.PHeadList
                       [ v sp fields ] payload_data_k))
                 (Builder.prim sp C.PSndPair [ v sp pair ] fields_k))
@@ -347,7 +387,7 @@ let decode_reward_credential supply span ~reward_cred_var ~tag_var
                 (Builder.prim sp C.PLte [ v sp raw_tag; i sp 1 ] tag_ok_k))
              (Builder.prim sp C.PLt [ v sp raw_tag; i sp 0 ] negative_k)))
        (Builder.prim sp C.PFstPair [ v sp pair ] raw_tag_k))
-    (Builder.prim sp C.PUnConstrData [ v sp reward_cred_var ] pair_k)
+    (Builder.prim sp C.PUnConstrData [ v sp reward_cred_var ] pair_k))
 
 (* ------------------------------------------------------------------ *)
 (* The rewarding legs                                                   *)
@@ -446,8 +486,10 @@ let withdrawals_walk supply span ~txinfo_fields_var ~reward_payload_var
                 (Builder.letcont sp value_data_k [ value_data ]
                    (Builder.letcont sp qty_k [ qty ]
                       (on_match ~qty ~acc ~advance)
-                      (Builder.prim sp C.PUnIData
-                         [ v sp value_data ] qty_k))
+                      (when_data_kind supply span ~label:"rew-wdrl"
+                         ~cell:value_data ~want:3 ~reject:withdrawals_reject
+                         (Builder.prim sp C.PUnIData
+                            [ v sp value_data ] qty_k)))
                    (Builder.prim sp C.PSndPair
                       [ v sp head ] value_data_k)))
            (Builder.prim sp C.PHeadList [ v sp key_fields ] cred_data_k))
@@ -592,12 +634,18 @@ let rec bind_payload_fields supply ~payload_fields_var ~index ~binders fields
         fresh supply ("payload_" ^ field.Core.field_name ^ "_decode_k")
           field.Core.span
       in
+      let data_label = "payload-" ^ field.Core.field_name in
+      let data_reject = data_label ^ " is malformed" in
       let producer =
         match payload_element field.Core.typ with
         | Some Elem_bytes ->
-            Builder.prim sp C.PUnBData [ v sp fdata ] decode_k
+            when_data_kind supply field.Core.span ~label:data_label
+              ~cell:fdata ~want:4 ~reject:data_reject
+              (Builder.prim sp C.PUnBData [ v sp fdata ] decode_k)
         | Some Elem_int | None ->
-            Builder.prim sp C.PUnIData [ v sp fdata ] decode_k
+            when_data_kind supply field.Core.span ~label:data_label
+              ~cell:fdata ~want:3 ~reject:data_reject
+              (Builder.prim sp C.PUnIData [ v sp fdata ] decode_k)
         (* A Credential field (Elem_data) is delivered raw — no primitive
            unwrap; its Constr shape is decoded by the equality leg — but the
            decode continuation must still be JUMPED, or everything after the

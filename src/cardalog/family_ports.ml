@@ -5,6 +5,23 @@
     desugar hacks. *)
 
 module Enrolled = Cabol_backend.Enrolled_sc_fragment
+module CP = Cabol_common.Check_policy
+
+(* Lane 48: the check policy the product compile resolved (CLI merged
+   with in-source directives; set by [Cardalog_tooling] before
+   dispatch). The typed purpose-gated path honours [ledger-context]
+   and [fault-guards]; [purpose] off stays refused (see
+   [try_compile_checked]). Library and public callers leave it unset,
+   which means "everything on" — the historical strict behaviour. *)
+let offered_policy : CP.t option ref = ref None
+
+let with_policy policy f =
+  let previous = !offered_policy in
+  offered_policy := Some policy;
+  Fun.protect ~finally:(fun () -> offered_policy := previous) f
+
+let active_policy () =
+  match !offered_policy with Some policy -> policy | None -> CP.all_on
 
 module BA = Bounded_auth_plan
 module BAC = Bounded_auth_cps
@@ -481,20 +498,6 @@ let is_enrolled_primitive name =
   || is_always_accept_name name
   || is_purpose_predicate name
 
-let guard_of_kernel_purpose = function
-  | Cabol_kernel.Script_context.Spending ->
-      Cabol_backend.Residual_sc_fragment.Guard_spending
-  | Cabol_kernel.Script_context.Minting ->
-      Cabol_backend.Residual_sc_fragment.Guard_minting
-  | Cabol_kernel.Script_context.Rewarding ->
-      Cabol_backend.Residual_sc_fragment.Guard_rewarding
-  | Cabol_kernel.Script_context.Certifying ->
-      Cabol_backend.Residual_sc_fragment.Guard_certifying
-  | Cabol_kernel.Script_context.Voting ->
-      Cabol_backend.Residual_sc_fragment.Guard_voting
-  | Cabol_kernel.Script_context.Proposing ->
-      Cabol_backend.Residual_sc_fragment.Guard_proposing
-
 let is_var_term t =
   match term_id t with Some (Tid_var _) -> true | _ -> false
 
@@ -939,50 +942,77 @@ let compile_mints_exactly_one_fragment_exact ?requested_optimization ?output_fil
 
 (** GEN-7/GEN-10: empty enrolled conjunction under a user head. Default
     purpose is Spending (same S-02 gate as line-oriented [always_accept.]).
-    A Cardano purpose atom selects another ScriptInfo constructor. *)
+    A Cardano purpose atom selects another ScriptInfo constructor.
+
+    Lane 48: the gate is CardaLog-side and policy-aware
+    ([Purpose_shape_gate]): with [ledger-context] on it validates the
+    full ScriptInfo payload shape for the declared purpose; with
+    [ledger-context] off only the purpose tag is checked, matching the
+    family. The purpose class itself is never optional on this route
+    ([--unchecked=purpose] is refused in [try_compile_checked]). *)
+let compile_purpose_gate_exact ?requested_optimization ?output_file
+    ?(optimization = Cabol_common.Optimization_level.default)
+    ?(purpose = Cabol_kernel.Script_context.Spending) ~filename ~source ~seed
+    ~program_name ~params ~body ~error_span ~gate_names () =
+  let output_file = Option.value output_file ~default:(filename ^ ".uplc") in
+  let loc = loc_at ~input_file:filename error_span in
+  let evidence_names = params @ gate_names in
+  let locs : Cabol_backend.Backend_input.source_map_locs =
+    {
+      loc_map = List.map (fun name -> (name, loc)) evidence_names;
+      use_locs = [];
+      use_site_names = evidence_names;
+      output_file;
+    }
+  in
+  let program = Cps_builder.program ~name:program_name ~params ~body () in
+  let input : Cabol_backend.Backend_input.t =
+    {
+      program;
+      source_files = [ { path = filename; content = Some source } ];
+      field_strategy = Cabol_backend.Backend_input.No_fields;
+      language_id = "cardalog";
+      language_version = "0.0.0";
+      purpose = Some purpose;
+      source_map_locs = Some (Cardalog_public_private.node_source_map_locs locs);
+    }
+  in
+  Cabol_backend.Compile.compile_from_cps ?requested_optimization
+    (family_fragment_config_exact ~seed ~optimization)
+    input
+
 let compile_user_head_always_accept_fragment_exact ?requested_optimization ?output_file ?optimization
     ?(purpose = Cabol_kernel.Script_context.Spending) ~filename ~source ~head
     ~head_span ~error_span () =
-  let site = fragment_site ~input_file:filename in
-  let guard = guard_of_kernel_purpose purpose in
-  let seed =
-    match purpose with
-    | Cabol_kernel.Script_context.Spending ->
-        "cardalog-family-always-accept-v1"
-    | other ->
-        "cardalog-family-always-accept-v1-"
-        ^ Cabol_kernel.Script_context.purpose_to_string other
-  in
-  match Fragment.make_scope "cardalog-family-always-accept" with
-  | Error e ->
-      Some
-        (refused ~code:"CLOG-SURFACE" ~span:error_span
-           (Printf.sprintf "always-accept scope: %s: %s" (Fragment.error_code e)
-              (Fragment.error_message e)))
-  | Ok scope -> (
-      match
-        (match Fragment.unit_success ~scope ~site:(site head head_span) with
-         | Error e -> Error e
-         | Ok finish ->
-             Fragment.with_decoded_context ~purpose:guard ~scope
-               ~context_var:head
-               ~decoder_use_site:(site (head ^ "_context") head_span)
-               ~stable_projection_site:None
-               ~reject:(head ^ ": malformed ScriptContext")
-               ~body:(fun _context -> Ok finish))
-      with
-      | Error e ->
-          Some
-            (refused ~code:"CLOG-SURFACE" ~span:error_span
-               (Printf.sprintf "always-accept fragment: %s: %s"
-                  (Fragment.error_code e) (Fragment.error_message e)))
-      | Ok fragment ->
-          Some
-            (compile_family_fragment_exact ?requested_optimization ?output_file ?optimization ~filename
-               ~source ~seed
-               ~program_name:("CardaLog-family-" ^ head)
-               ~params:[ head ]
-               ~body:(Fragment.term fragment) ~error_span ~purpose fragment))
+  let policy = active_policy () in
+  if not (CP.class_on policy CP.Purpose) then
+    Some
+      (refused ~code:"CLOG-E2840" ~span:error_span
+         (Printf.sprintf
+            "route typed refuses unchecked check classes: %s"
+            (String.concat ", " (CP.unchecked_names policy))))
+  else
+    let seed =
+      match purpose with
+      | Cabol_kernel.Script_context.Spending ->
+          "cardalog-family-always-accept-v1"
+      | other ->
+          "cardalog-family-always-accept-v1-"
+          ^ Cabol_kernel.Script_context.purpose_to_string other
+    in
+    let sp = cps_span ~input_file:filename head_span in
+    let body =
+      Purpose_shape_gate.gate_term ~policy ~purpose ~context_var:head
+        ~reject:(head ^ ": malformed ScriptContext or ScriptInfo")
+        ~body:(Cps_builder.halt sp (Cps_builder.unit sp))
+        ~sp ()
+    in
+    let gate_names = Purpose_shape_gate.binder_names body in
+    Some
+      (compile_purpose_gate_exact ?requested_optimization ?output_file
+         ?optimization ~purpose ~filename ~source ~seed
+         ~program_name:("CardaLog-family-" ^ head)
+         ~params:[ head ] ~body ~error_span ~gate_names ())
 
 let compile_validity_only_fragment_exact ?requested_optimization ?output_file ?optimization ~filename ~source
     (rule : Checked.rule) ~(lower_goal : Checked.goal) ~deadline
@@ -3829,8 +3859,45 @@ let try_refuse_uncomposed_sha256_extra (checked : Checked.program) =
     Leftover paid/validity extras on that sha256-like program compose in
     source order; mint and unexplained extras, and negated enrolled
     atoms, fail-close with a shape code (not an FC06 name). *)
+(* Lane 48: located refusal for check classes the typed route does not
+   apply. The purpose-gated path honours [ledger-context] and
+   [fault-guards] ([Purpose_shape_gate]); [--unchecked=purpose] stays
+   refused everywhere on this route, and any other suppression is
+   refused when no sub-route claims the program, so a dropped class is
+   never silently ignored. The span names the in-source directive when
+   one turned the class off, else the file start — the same rule as
+   [Cardalog_tooling.span_of_policy]. *)
+let typed_refusal_span ~filename (policy : CP.t) =
+  let point file line column =
+    (* The stored column is 0-based; Syntax positions are 1-based. *)
+    let pos = { Syntax.filename = file; line; column = column + 1 } in
+    { Syntax.start_pos = pos; end_pos = pos }
+  in
+  match
+    List.find_map
+      (fun (_, origin) ->
+        match origin with
+        | CP.Source { file; line; column } -> Some (point file line column)
+        | CP.Command_line -> None)
+      policy.CP.suppressed
+  with
+  | Some span -> span
+  | None ->
+      {
+        Syntax.start_pos = { filename; line = 1; column = 1 };
+        end_pos = { filename; line = 1; column = 1 };
+      }
+
+let typed_refusal ~filename ~source:_ policy =
+  refused ~code:"CLOG-E2840" ~span:(typed_refusal_span ~filename policy)
+    (Printf.sprintf "route typed refuses unchecked check classes: %s"
+       (String.concat ", " (CP.unchecked_names policy)))
+
 let try_compile_checked ?requested_optimization ?output_file ?optimization ~filename ~source checked =
-  let run checked =
+  let policy = active_policy () in
+  if not (CP.class_on policy CP.Purpose) then Some (typed_refusal ~filename ~source policy)
+  else
+    let run checked =
     first_some
       [
         (* R-L (gap-closure 2026-10-03): the constr_redeemer payload-clause
@@ -3880,12 +3947,23 @@ let try_compile_checked ?requested_optimization ?output_file ?optimization ~file
         try_refuse_uncomposed_sha256_extra checked;
       ]
   in
+  (* Lane 48: a suppression the typed route does not apply must not
+     fall through to the generic boundary error — refuse with the
+     classes, as the route guard did before [ledger-context] and
+     [fault-guards] became meaningful on the purpose-gated path. *)
+  let miss () =
+    if
+      (not (CP.class_on policy CP.Ledger_context))
+      || not (CP.class_on policy CP.Fault_guards)
+    then Some (typed_refusal ~filename ~source policy)
+    else None
+  in
   match run checked with
   | Some _ as ok -> ok
   | None -> (
       match unfold_helper_dag checked with
-      | None -> None
-      | Some unfolded -> run unfolded)
+      | None -> miss ()
+      | Some unfolded -> (match run unfolded with Some _ as ok -> ok | None -> miss ()))
 
 let syntax_purpose_non_primitive (syntax : Syntax.program) =
   let term_is_non_primitive (term : Syntax.term Syntax.located) =
@@ -3907,6 +3985,73 @@ let syntax_purpose_non_primitive (syntax : Syntax.program) =
           None)
     syntax
 
+(** Lane 48 (N2): a [:- unchecked(<class>).] source directive on the
+    typed route. [Syntax.parse] reads it as a single-goal [Query]; it is
+    not Horn content, so it is recognised here (same class names as the
+    locked route) and stripped before [Checked], exactly as
+    [Locked_surface.unchecked_directives] removes it on the locked
+    route. Ruling 20: the source form then means what [--unchecked]
+    means. Anything else naming [unchecked] (unknown class, extra
+    arguments, negation, use inside a rule body) is left in place and
+    fails as before. *)
+let unchecked_class_of_name = function
+  | "ledger_context" -> Some CP.Ledger_context
+  | "fault_guards" -> Some CP.Fault_guards
+  | "purpose" -> Some CP.Purpose
+  | _ -> None
+
+let unchecked_directive_of_statement (statement : Syntax.statement Syntax.located) =
+  match statement.node with
+  | Syntax.Query [ goal ] ->
+      let goal = goal.Syntax.node in
+      if goal.Syntax.negated || goal.Syntax.aggregate <> None || goal.Syntax.comparison <> None
+         || goal.Syntax.arithmetic <> None
+      then None
+      else
+        let atom = goal.Syntax.atom.Syntax.node in
+        if not (String.equal atom.Syntax.predicate.Syntax.node "unchecked") then None
+        else
+          (match atom.Syntax.arguments with
+          | [ klass ] -> (
+              match klass.Syntax.node with
+              | Syntax.Atom name -> (
+                  match unchecked_class_of_name name with
+                  | None -> None
+                  | Some klass ->
+                      let span = goal.Syntax.atom.Syntax.span in
+                      Some
+                        {
+                          CP.klass;
+                          file = span.Syntax.start_pos.Syntax.filename;
+                          line = span.Syntax.start_pos.Syntax.line;
+                          (* D4: the stored column is 0-based; Syntax
+                             positions are 1-based. *)
+                          column = span.Syntax.start_pos.Syntax.column - 1;
+                        })
+              | _ -> None)
+          | _ -> None)
+  | _ -> None
+
+(** Strip the [:- unchecked(<class>).] directives recorded by
+    [Locked_surface.scan_unchecked] out of a parsed typed program. The
+    strip is anchored to the scan's directive lines (same recognizer as
+    the product policy merge, so a directive the scan skips is never
+    silently dropped here) and re-verified by shape, so a coincidental
+    statement on the same line is kept. *)
+let strip_recorded_directives (directives : CP.source_directive list) (syntax : Syntax.program) =
+  let lines =
+    List.fold_left
+      (fun acc (directive : CP.source_directive) -> directive.line :: acc)
+      [] directives
+  in
+  List.filter
+    (fun (statement : Syntax.statement Syntax.located) ->
+      match unchecked_directive_of_statement statement with
+      | Some _ ->
+          not (List.mem statement.Syntax.span.Syntax.start_pos.Syntax.line lines)
+      | None -> true)
+    syntax
+
 let try_typed_residual_with ?requested_optimization ~filename src =
   match Cardalog_public_private.current () with
   | Some context ->
@@ -3915,24 +4060,45 @@ let try_typed_residual_with ?requested_optimization ~filename src =
   | None -> (
       match Syntax.parse ~filename src with
       | Error _ -> None
-      | Ok syntax ->
-      match Checked.check_declarative_program syntax with
-      | Error error when String.equal error.code "CLOG-E2013" ->
-          Some (payment_key_hash_literal_error_outcome error)
-      | Error _ -> (
-          match syntax_purpose_non_primitive syntax with
-          | Some span ->
-              Some
-                (purpose_unstated ~span
-                   "catalog names such as purpose(\"fc00\") / purpose(fc00) \
-                    are forbidden")
-          | None -> None)
-      | Ok checked ->
-          first_some
-            [
-              try_bounded_with ?requested_optimization ~filename src;
-              try_compile_checked ?requested_optimization ~filename ~source:src checked;
-            ])
+      | Ok syntax -> (
+          (* Lane 48 (N2): the product compile merges [:- unchecked]
+             directives into the offered policy before dispatch; a
+             direct call sees none offered, so merge the scan here
+             exactly as [Locked_lower.policy_of_program] does on the
+             locked route. A broken directive fails the scan: the route
+             does not claim (loud, as before). *)
+          match Locked_surface.scan_unchecked ~filename src with
+          | Error _ -> None
+          | Ok source_directives -> (
+              let syntax = strip_recorded_directives source_directives syntax in
+              let run () =
+                match Checked.check_declarative_program syntax with
+                | Error error when String.equal error.code "CLOG-E2013" ->
+                    Some (payment_key_hash_literal_error_outcome error)
+                | Error _ -> (
+                    match syntax_purpose_non_primitive syntax with
+                    | Some span ->
+                        Some
+                          (purpose_unstated ~span
+                             "catalog names such as purpose(\"fc00\") / purpose(fc00) \
+                              are forbidden")
+                    | None -> None)
+                | Ok checked ->
+                    first_some
+                      [
+                        try_bounded_with ?requested_optimization ~filename src;
+                        try_compile_checked ?requested_optimization ~filename ~source:src checked;
+                      ]
+              in
+              match source_directives with
+              | [] -> run ()
+              | _ :: _ -> (
+                  match !offered_policy with
+                  | Some _ -> run ()
+                  | None ->
+                      let policy = CP.merge ~cli:CP.empty_cli ~source:source_directives in
+                      CP.report policy;
+                      with_policy policy run))))
 
 let try_typed_residual ~filename __p1 =
   try_typed_residual_with ~filename __p1

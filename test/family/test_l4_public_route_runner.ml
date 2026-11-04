@@ -122,7 +122,7 @@ let replace_assoc key value fields =
 
 let parse_coverage () = Yojson.Safe.from_string (read coverage_path)
 
-(** Every census [source_rows] entry, including AdaBasic source-040 and
+(** Every census [source_rows] entry, including AdaBasic source-041 and
     CardaLog source-032, must match the checked-in file bytes and SHA-256.
     [Runner.load_file] only re-reads enrolled compile bindings, so this is
     the no-refresh-bypass pin for the full inventory. *)
@@ -132,8 +132,13 @@ let test_census_source_rows_match_tree_without_refresh _ =
     Runner.routes loaded
     |> List.map (fun route -> Runner.Route.compile_source route |> Runner.Source.id)
   in
-  assert_bool "AdaBasic source-040 is an enrolled compile source"
-    (List.mem "source-040" enrolled);
+  (* Lane 48r3: the Oct-15 CR-0002 renumber removed source-001 and
+     shifted every later id down by one; the AdaBasic FC01 claim compile
+     source is source-041 (adabasic/claim.abas, bound by the FC01/AdaBasic
+     route), not source-040 (the FC01 CABOL.md reference row, which no
+     route binds). The old id could never enroll. *)
+  assert_bool "AdaBasic source-041 is an enrolled compile source"
+    (List.mem "source-041" enrolled);
   let json_int location = function
     | `Int value -> value
     | `Intlit text -> int_of_string text
@@ -168,7 +173,7 @@ let test_census_source_rows_match_tree_without_refresh _ =
   List.iter
     (fun id ->
       assert_bool (id ^ " is present in source_rows") (Hashtbl.mem seen id))
-    [ "source-032"; "source-040" ]
+    [ "source-032"; "source-041" ]
 
 let mutate_root key mutate =
   match parse_coverage () with

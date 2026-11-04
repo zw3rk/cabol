@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "file": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-sourcemap-golden.APfiQ3/nft-mint.uplc",
+  "file": "/var/folders/pr/d_p9k5mj2ng95cw0z3b0ksy80000gn/T//cabol-sourcemap-golden.tuwtR9/nft-mint.uplc",
   "sourceRoot": "",
   "sources": ["test/golden/sourcemaps/nft-mint/nft-mint.cabol"],
   "names": ["PROGRAM", "f_headList", "f_sndPair", "factor", "Z", "ctx", "unConstrData", "pv11_pair_a", "pv11_pair_b", "equalsInteger", "0", "NFT_TRANSACTION", "pv11_list_t", "pv11_list_h", "MINT_REDEEMER", "nullList", "chooseData", "?", "v3_mint_currency_bytes", "equalsData", "bData", "self_25", "lst_7", "acc_8", "ii_ref_21", "tail_17", "constrData", "mkCons", "iData", "mkNilData", "+", "1", "tailList", "unListData", "self", "entries_41", "acc_42", "entry_45", "rest_49", "fstPair", "inner_self", "ilist_58", "iacc_59", "unMapData", "unIData", "unBData", "f", "x", "v", "dropList", "3", "sndPair", "headList"],
