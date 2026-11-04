@@ -1110,6 +1110,129 @@ let check_r3_prelude_shadow _ =
     before_u
     (esc_print (r3_share core))
 
+(** R4 focused cells (review r4, lane-43 round 9): B1 — a two-lambda
+    nil branch is unknown saturation, not dispatch saturation. Branch
+    1 of a list case is returned unapplied (the fixed pluc applies
+    branch 0 to (head, tail) for cons and returns branch 1 unapplied
+    for nil), so lambdas in the nil branch escape to an unknown
+    consumer however the arities sort. [r4_nil_swapped] drives a
+    variable scrutinee beta-bound to a list constant with reversed
+    arities [0;2]; [r4_nil_direct] the same shape on a direct
+    list-constant scrutinee. B2 — field 1 of a pair CONSTANT is the
+    constant's actual second component, not a list: [r4_pair_bool_field]
+    dispatches [(4, False)] then cases on the [False] field with the
+    correct list order [2;0] (which survives a B1-only fix, since
+    [False] takes branch 0 unapplied). All three drive
+    Share_post_factor directly with the production [is_z_combinator]:
+    the take must be refused (output unchanged), value pinned
+    688688, fee not raised. *)
+
+(** R4 kind-probe scaffolding: the review's Z-combinator loop of 32
+    over [(g 7)] and [E(y)] body. *)
+let r4_small_body y =
+  let module A = Cabol_uplc.Uplc_ast in
+  let rec small n v =
+    if n = 0 then v else r3_app2 A.AddInteger (r3_i 1) (small (n - 1) v)
+  in
+  r3_app2 A.AddInteger
+    (r3_app2 A.MultiplyInteger (small 6 y) (r3_i 1000))
+    (small 6 y)
+
+let r4_consume case_term =
+  let module A = Cabol_uplc.Uplc_ast in
+  let zf = r3_fresh "zf" in
+  let mk_zhalf () =
+    let zx = r3_fresh "zx" and zv = r3_fresh "zv" in
+    A.Lambda
+      ( zx,
+        A.Apply
+          ( A.Var zf,
+            A.Lambda
+              ( zv,
+                A.Apply (A.Apply (A.Var zx, A.Var zx), A.Var zv) ) ) )
+  in
+  let z = A.Lambda (zf, A.Apply (mk_zhalf (), mk_zhalf ())) in
+  let self = r3_fresh "self" and iv = r3_fresh "i" and g = r3_fresh "g" in
+  let ite c t e =
+    A.Force
+      (A.Apply
+         ( A.Apply
+             (A.Apply (A.Force (A.Builtin A.IfThenElse), c), A.Delay t),
+           A.Delay e ))
+  in
+  let loop_apply gh =
+    let step =
+      A.Lambda
+        ( self,
+          A.Lambda
+            ( iv,
+              ite
+                (r3_app2 A.LessThanInteger (A.Var iv) (r3_i 32))
+                (r3_app2 A.AddInteger
+                   (A.Apply (gh, A.Var iv))
+                   (A.Apply
+                      (A.Var self, r3_app2 A.AddInteger (A.Var iv) (r3_i 1))))
+                (r3_i 0) ) )
+    in
+    A.Apply (A.Apply (z, step), r3_i 0)
+  in
+  A.Apply (A.Lambda (g, loop_apply (A.Apply (A.Var g, r3_i 7))), case_term)
+
+let r4_escape () =
+  let module A = Cabol_uplc.Uplc_ast in
+  let p = r3_fresh "p" and y = r3_fresh "y" in
+  A.Lambda (p, A.Lambda (y, r4_small_body (A.Var y)))
+
+(** B1 variable path: [case sc 0 ESC] with [sc] beta-bound to [[]]. *)
+let r4_nil_swapped () =
+  let module A = Cabol_uplc.Uplc_ast in
+  let sc = r3_fresh "sc" in
+  A.Apply
+    ( A.Lambda
+        (sc, r4_consume (A.Case (A.Var sc, [ r3_i 0; r4_escape () ]))),
+      A.Constant (A.List (A.TyInteger, [])) )
+
+(** B1 established path: [case [] 0 ESC] directly. *)
+let r4_nil_direct () =
+  let module A = Cabol_uplc.Uplc_ast in
+  r4_consume
+    (A.Case (A.Constant (A.List (A.TyInteger, [])), [ r3_i 0; r4_escape () ]))
+
+(** B2 path: [case (4, False) (lam tag (lam sc (case sc ESC 0)))]. *)
+let r4_pair_bool_field () =
+  let module A = Cabol_uplc.Uplc_ast in
+  let tag = r3_fresh "tag" and sc = r3_fresh "sc" in
+  let inner = A.Case (A.Var sc, [ r4_escape (); r3_i 0 ]) in
+  let branch = A.Lambda (tag, A.Lambda (sc, inner)) in
+  r4_consume
+    (A.Case
+       ( A.Constant
+           (A.Pair
+              ( A.TyInteger,
+                A.TyBool,
+                A.Integer (Z.of_int 4),
+                A.Bool false )),
+         [ branch ] ))
+
+let check_r4_kind name core =
+  let _ = require_pluc () in
+  assert_equal ~msg:(name ^ ": no duplicate binders") []
+    (Cabol_uplc.Structural_validator.find_duplicate_binder_uniques core);
+  let before_u = esc_print core in
+  let bv, bf = r3_fee_of before_u in
+  assert_equal ~msg:(name ^ ": before value")
+    "(program 1.1.0 (con integer 688688))" bv;
+  let after_u = esc_print (r3_share core) in
+  assert_equal
+    ~msg:
+      (name ^ ": escaping nil-branch / non-list-field lambda must be refused")
+    before_u after_u;
+  let av, af = r3_fee_of after_u in
+  assert_equal ~msg:(name ^ ": value before <> after") bv av;
+  assert_bool
+    (Printf.sprintf "%s: fee after %.2f > before %.2f" name af bf)
+    (af <= bf)
+
 (** T2 fee cell: at 64 outputs fee(HEAD) <= fee(L42R5). States whether
     the take was refused (HEAD bytes identical to L42R5) or taken. *)
 let check_permv2_fee _ =
@@ -1222,6 +1345,15 @@ let suite =
          "c43_r3_unknown_small" >:: check_r3_unknown_small;
          "c43_r3_moved_error" >:: check_r3_moved_error;
          "c43_r3_prelude_shadow" >:: check_r3_prelude_shadow;
+         "c43_r4_nil_swapped"
+         >:: (fun _ ->
+               check_r4_kind "c43_r4_nil_swapped" (r4_nil_swapped ()));
+         "c43_r4_nil_direct"
+         >:: (fun _ ->
+               check_r4_kind "c43_r4_nil_direct" (r4_nil_direct ()));
+         "c43_r4_pair_bool_field"
+         >:: (fun _ ->
+               check_r4_kind "c43_r4_pair_bool_field" (r4_pair_bool_field ()));
        ]
 
 let () = run_test_tt_main suite
