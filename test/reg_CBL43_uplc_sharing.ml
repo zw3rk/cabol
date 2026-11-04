@@ -438,13 +438,15 @@ let starts_with s ~prefix =
   String.length s >= String.length prefix
   && String.sub s 0 (String.length prefix) = prefix
 
-(** R7 (review r3 B2): the value probe's repeated asset-sum copies sit
-    under a case on an [unConstrData]-field variable whose runtime kind
-    no sound analysis establishes, so the unknown-saturation take that
-    used to fire here (729 vs 949 bytes) is now refused: the old charge
-    was not an upper bound. The cell pins the refusal (no take in the
-    stats) and byte-equality with L42R5 (postshare changes nothing on
-    this probe); value equality rides on the accept/reject cells. *)
+(** R8 (S2 provable-kind recovery): the value probe's repeated
+    asset-sum copies sit under a case on an [unConstrData]-field
+    variable, which R8 S2 provably resolves to a fields list (same
+    kind-shape match as an unListData-headed case), so the
+    unknown-saturation take fires again soundly here (729 vs 949
+    bytes). The cell pins the take in the stats and the recovered
+    shrink; value equality rides on the accept/reject cells, and the
+    unsound shapes stay refused via c43_r3_unknown_small and the
+    reviewer's probes. *)
 let check_fires _ =
   let _ = require_pluc () in
   let head_exe = require_head () in
@@ -461,12 +463,12 @@ let check_fires _ =
           head_exe path `Default
       in
       assert_equal ~msg:"value probe must compile" 0 rc;
-      assert_bool "B2 refusal: unknown-saturation take must not fire"
+      assert_bool "R8 recovery: provable-list take must fire"
         (let ls = String.length out
          and lsub = String.length "postshare take" in
          let rec go i =
-           if i + lsub > ls then true
-           else if String.sub out i lsub = "postshare take" then false
+           if i + lsub > ls then false
+           else if String.sub out i lsub = "postshare take" then true
            else go (i + 1)
          in
          go 0);
@@ -484,8 +486,8 @@ let check_fires _ =
               | Some u2 ->
                   let lb = flat_bytes u2 in
                   assert_equal ~msg:"L42R5 flat bytes pinned" 949 lb;
-                  assert_equal ~msg:"HEAD must equal L42R5 (B2 refuses the take)"
-                    lb hb)
+                  assert_equal ~msg:"HEAD must recover the r6 shrink (S2 provable take)"
+                    729 hb)
 
 (** Value cell: first-line equality HEAD vs L42R5 plus the pinned HEAD
     line, at -O 1 and default, over accept/reject/shadow cases. *)
