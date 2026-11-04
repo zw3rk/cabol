@@ -636,6 +636,59 @@ Under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` the rule does not
 apply. Register entry: CBL-67 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## EVALUATE subject WHEN value compares by value
+
+On the Cardano target, `EVALUATE <subject> WHEN <value>` compares the
+subject with the value for equality (`subject = value`). The value may
+be a literal or a data item, numeric or alphanumeric; a
+numeric/alphanumeric kind mismatch is refused with the located
+`[CBL-67]` diagnostic at the value (comparing two numerics or two
+alphanumerics still compiles). `WHEN <low> THRU <high>` compares the
+subject against the inclusive range, and `WHEN OTHER` is unchanged.
+`EVALUATE TRUE WHEN <condition>` is unchanged: condition arms
+(including condition names) are tested as conditions, not compared
+with a subject.
+
+A `WHEN` arm naming an 88-level condition-name under a non-`TRUE`
+subject is a located compile error: condition-names are tested only
+under `EVALUATE TRUE` — use `EVALUATE TRUE`, or compare the subject
+against a literal or data item:
+
+```cobol
+       01 N PIC 9.
+       01 FLAG-X PIC X(1) VALUE "N". 88 IS-YES VALUE "Y".
+           EVALUATE N WHEN IS-YES ADD 1 TO N WHEN OTHER ADD 2 TO N END-EVALUATE.
+```
+
+fails with, for example
+
+```
+prog.cabol:15:15: error: EVALUATE N WHEN IS-YES: IS-YES is a condition-name (88-level); condition-names are tested only under EVALUATE TRUE — use EVALUATE TRUE, or compare the subject against a literal or data item
+```
+
+instead. The diagnostic is located at the `WHEN` arm. Previously the
+condition was tested and the subject ignored; a bare data-item `WHEN`
+previously refused (`Undefined condition name`) and now compares.
+
+## Unsupported jumps name the structured alternative
+
+`EXIT PARAGRAPH`, `EXIT SECTION`, `GO TO`, and `STOP RUN` remain
+unsupported, but the parser reports a located error naming the
+structured alternative instead of a generic syntax error:
+
+```cobol
+           GO TO DONE-PARA.
+```
+
+fails with, for example
+
+```
+prog.cabol:15:15: error: GO TO is not supported: use PERFORM / EVALUATE instead of jumps
+```
+
+`STOP RUN` suggests `GOBACK`; `EXIT PARAGRAPH` and `EXIT SECTION`
+suggest restructuring with `IF` or `EXIT PERFORM` in the inline loop.
+
 ## MOVE literals must match the PIC width (CBL-68)
 
 On the Cardano target, a `MOVE` of a literal whose byte length

@@ -5705,10 +5705,21 @@ let rec statement_has_persistent_hash_call (statement : Ast.statement) =
            ~default:false
   | Ast.PerformStmt (Ast.PerformVarying { body; _ })
   | Ast.PerformStmt (Ast.PerformUntil { body; _ })
-  | Ast.PerformStmt (Ast.PerformVaryingMap { body; _ }) ->
+  | Ast.PerformStmt (Ast.PerformVaryingMap { body; _ })
+  | Ast.PerformStmt (Ast.PerformTimes { body; _ }) ->
       List.exists
         (fun stmt -> statement_has_persistent_hash_call stmt.Ast.node)
         body
+  | Ast.PerformStmt (Ast.PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent. *)
+      match inner with
+      | Ast.PerformVarying { body; _ } | Ast.PerformUntil { body; _ }
+      | Ast.PerformVaryingMap { body; _ } | Ast.PerformTimes { body; _ } ->
+          List.exists
+            (fun stmt -> statement_has_persistent_hash_call stmt.Ast.node)
+            body
+      | Ast.PerformTestAfter _ | Ast.PerformParagraph _ | Ast.PerformThru _ ->
+          false)
   | Ast.PerformStmt (Ast.PerformParagraph _ | Ast.PerformThru _)
   | Ast.MoveStmt _ | Ast.MoveDisclosureStmt _ | Ast.MoveCorresponding _
   | Ast.AddStmt _ | Ast.SubtractStmt _ | Ast.ComputeStmt _
@@ -5716,7 +5727,7 @@ let rec statement_has_persistent_hash_call (statement : Ast.statement) =
   | Ast.AssertStmt _ | Ast.RejectStmt _ | Ast.RejectTransactionStmt _
   | Ast.GobackStmt _ | Ast.AcceptStmt | Ast.DisplayStmt _ | Ast.StringStmt _
   | Ast.UnstringStmt _ | Ast.SetStmt _ | Ast.SearchStmt _ | Ast.ExitCircuitStmt
-  | Ast.ExitPerformStmt | Ast.ContinueStmt ->
+  | Ast.ExitPerformStmt | Ast.ExitPerformCycleStmt | Ast.ContinueStmt ->
       false
 
 let assert_midnight_disclosure_statement_intent label model_program

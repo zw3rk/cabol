@@ -8097,3 +8097,73 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
   Re-pinning MAIN to lane-34 main is a lanes 36/37 decision. Evidence:
   `scratchpad/takeover/loops/r8/evidence-*.cabol`,
   `scratchpad/takeover/loops/r8/pluc_baseflip.py`.
+
+## 2026-11-03 Lane-44 round-2 pre-existing findings (OPEN; not fixed in lane 44)
+
+- **(a) OPEN: `PIC X(n) VALUE SPACES` folds to an empty bytestring.**
+  COBOL fills the item with n spaces; CABOL binds the initial value to
+  `(con bytestring #)`. Worked example: `01 WS-S PIC X(3) VALUE SPACES.`
+  with a datum-driven `IF INPUT-N IS EQUAL TO 0 MOVE "   " TO WS-S END-IF`
+  guard and `IF WS-S IS EQUAL TO "   " ACCEPT ELSE REJECT ... END-IF`.
+  At `--no-optimize` the initial binder `(lam WS_S_1 ...)` is applied to
+  `(con bytestring #)` while the MOVE arm binds `(con bytestring #202020)`.
+  Values with the fixed pluc at default `-O3`: INPUT-N=1 (MOVE skipped)
+  fails with `Evaluation error: Encountered error term` (REJECT) where
+  COBOL accepts (WS-S is three spaces); INPUT-N=0 gives
+  `(program 1.1.0 (con unit ()))` on both. Commands:
+  `_build/default/src/cabol.exe compile --no-optimize -I copybooks -o OUT IN.cabol`
+  then `grep -n "con bytestring" OUT`; evaluate with
+  `/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc --timeout 60 OUT --arg '(con data ...)'`.
+
+- **(b) OPEN (mechanism risk; no value divergence on probed shapes):
+  `EVALUATE <identifier> WHEN <condition-name>` never references the
+  subject.** `src/cps/transform_evaluate.ml` passes the condition through
+  (`| Condition cond -> cond`), and the arm test folds against the
+  statically-propagated value of the condition's own parent. Worked
+  example: `01 WS-SUBJECT PIC X(1) VALUE "A".` plus
+  `01 WS-FLAG PIC X(1) VALUE "N". 88 IS-YES VALUE "Y".` with
+  `EVALUATE WS-SUBJECT WHEN IS-YES ... WHEN OTHER ... END-EVALUATE`.
+  At `--no-optimize` (after `MOVE "Y" TO WS-FLAG`) the arm test is
+  `[(builtin equalsByteString) WS_FLAG_4178 (con bytestring #59)]` with
+  `WS_FLAG_4178` bound to `(con bytestring #59)` — WS-SUBJECT is absent
+  from the test; at default `-O3` this inlines to a literal-literal test.
+  Subject-independence per se matches COBOL Format-1 (a condition-name
+  WHEN operand is evaluated as a condition, not compared to the subject),
+  and pluc values coincide with COBOL on every probed shape (static "N"
+  parent takes OTHER; unconditional `MOVE "Y"` takes the IS-YES arm; a
+  datum-conditional MOVE takes the correct arm for INPUT-N=0 and 1).
+  Related boundary (RESOLVED in lane 44, 94572300e, per the 2026-11-03
+  user decision): `WHEN <data-var>` (a non-88 identifier) no longer
+  refuses — `EVALUATE <subject> WHEN <data-item>` now compares
+  `subject = value` (literals and data items, numeric and
+  alphanumeric, kind-checked by CBL-67; kind mismatch refuses located
+  with `[CBL-67]`). Value cells in `test/reg_CBL44_perform_control.ml`
+  (literal taken 1, item taken 1, miss falls to OTHER 4) compile on
+  HEAD where pre-lane-44 MAIN refused (`UndefinedCondition`); the COBOL
+  values coincide. Conversely, `WHEN <condition-name>` (88-level)
+  under a non-`TRUE` subject is now a located refusal suggesting
+  `EVALUATE TRUE` (pre-lane-44 MAIN tested the condition and ignored
+  the subject: the recorded cell took OTHER, 2, where HEAD refuses).
+  `EVALUATE TRUE` condition arms are unchanged. Commands: same
+  compile/evaluate route as (a).
+
+- **Lane-44 round 5 (planned): B1–B3 with minimal Midnight arms.**
+  `PERFORM n TIMES`, `PERFORM ... WITH TEST AFTER`, and
+  `EXIT PERFORM CYCLE` were implemented as a conflict-clean patch in
+  round 3 but not committed: the three new AST nodes make 14 matches
+  in `src/midnight/midnight_ir.ml` non-exhaustive, and that file is
+  off-limits to lane 44. Round 5 adds the minimal Midnight arms
+  (recurse for structural walkers; refuse with a located error on the
+  Midnight target where there is no lowering), then lands B1–B3 with
+  value cells, Menhir conflict counts, survey, checks, and judge.
+
+- **(c) OPEN: `TError` drops its message at codegen, so REJECT reasons are
+  unobservable in pluc.** `src/uplc/codegen_textual.ml:495`
+  (`| TError _msg -> Error`) discards the message. Worked example: a
+  program with `REJECT BECAUSE "OTHER taken"` fails under pluc with only
+  `<file>.uplc:175:69: Evaluation error: Encountered error term`, and
+  `grep -c "OTHER taken"` on the compiled UPLC is 0 (same for every
+  `REJECT BECAUSE` string probed). Commands:
+  `grep -n "TError _msg" src/uplc/codegen_textual.ml`;
+  `grep -c "OTHER taken" OUT.uplc`;
+  `pluc --timeout 60 OUT.uplc --arg '(con data ...)'`.

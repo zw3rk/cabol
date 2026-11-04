@@ -443,6 +443,13 @@ rule raw_token = parse
       | "EXIT" -> EXIT
       | "EXIT-CIRCUIT" -> EXIT_CIRCUIT
       | "CONTINUE" -> CONTINUE
+      (* Lane 44 r7 (G1): CYCLE (EXIT PERFORM CYCLE), TEST (WITH
+         TEST). No tracked .cabol uses these words as bare
+         identifiers outside comments, strings, the REPLACE
+         directive (pre-lex textual), and hyphenated names —
+         verified by whole-word survey, 2026-11. *)
+      | "CYCLE" -> CYCLE
+      | "TEST" -> TEST
       | "MOVE" -> MOVE
       | "CORRESPONDING" | "CORR" -> CORRESPONDING
       | "ADD" -> ADD
@@ -843,6 +850,8 @@ let string_of_token = function
   | Parser.EXIT -> "EXIT"
   | Parser.EXIT_CIRCUIT -> "EXIT-CIRCUIT"
   | Parser.CONTINUE -> "CONTINUE"
+  | Parser.CYCLE -> "CYCLE"
+  | Parser.TEST -> "TEST"
   | Parser.MOVE -> "MOVE"
   | Parser.CORRESPONDING -> "CORRESPONDING"
   | Parser.ADD -> "ADD"

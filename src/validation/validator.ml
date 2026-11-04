@@ -221,6 +221,16 @@ let rec validate_statement collector stmt =
       Option.iter (List.iter (validate_statement collector)) when_other
   | PerformStmt (PerformVaryingMap { body; _ }) ->
       List.iter (validate_statement collector) body
+  | PerformStmt (PerformTimes { body; _ }) ->
+      (* Lane 44 r7 (G1): validate the body like any other loop. *)
+      List.iter (validate_statement collector) body
+  | PerformStmt (PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { body; _ } | PerformUntil { body; _ }
+      | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+          List.iter (validate_statement collector) body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ())
   | SearchStmt search -> (
       match search with
       | SearchBasic { when_clauses = wcs; at_end; _ } ->
@@ -257,8 +267,16 @@ let rec iter_statement f stmt =
       Option.iter (List.iter (iter_statement f)) when_other
   | PerformStmt (PerformVarying { body; _ })
   | PerformStmt (PerformUntil { body; _ })
-  | PerformStmt (PerformVaryingMap { body; _ }) ->
+  | PerformStmt (PerformVaryingMap { body; _ })
+  | PerformStmt (PerformTimes { body; _ }) ->
       List.iter (iter_statement f) body
+  | PerformStmt (PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { body; _ } | PerformUntil { body; _ }
+      | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+          List.iter (iter_statement f) body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ())
   | SearchStmt search -> (
       (* DEF-C-04: SEARCH bodies were skipped, so TARGET013
          (Cardano-only statements under MIDNIGHT-ZKIR-V1) escaped when
@@ -352,8 +370,16 @@ let rec statement_has_midnight_only stmt =
            ~default:false
   | PerformStmt (PerformVarying { body; _ })
   | PerformStmt (PerformUntil { body; _ })
-  | PerformStmt (PerformVaryingMap { body; _ }) ->
+  | PerformStmt (PerformVaryingMap { body; _ })
+  | PerformStmt (PerformTimes { body; _ }) ->
       List.exists statement_has_midnight_only body
+  | PerformStmt (PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { body; _ } | PerformUntil { body; _ }
+      | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+          List.exists statement_has_midnight_only body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> false)
   | SearchStmt search -> (
       (* DEF-C-04: SEARCH WHEN/AT END bodies were skipped, so a
          Midnight-only statement inside a SEARCH escaped TARGET004 under

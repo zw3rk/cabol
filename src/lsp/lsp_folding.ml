@@ -110,12 +110,22 @@ let extract_folding_ranges (ast : program) =
             ()
         | PerformVarying { body; _ }
         | PerformUntil { body; _ }
-        | PerformVaryingMap { body; _ } ->
+        | PerformVaryingMap { body; _ }
+        | PerformTimes { body; _ } ->
             (* Fold PERFORM blocks with body *)
             if stmt.loc.line_start < stmt.loc.line_end then
               add_range_if_multiline stmt.loc;
             (* Process nested statements in body *)
-            List.iter process_statement body)
+            List.iter process_statement body
+        | PerformTestAfter inner -> (
+            (* Lane 44 r7 (G1): fold the wrapped loop's body. *)
+            match inner with
+            | PerformVarying { body; _ } | PerformUntil { body; _ }
+            | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+                if stmt.loc.line_start < stmt.loc.line_end then
+                  add_range_if_multiline stmt.loc;
+                List.iter process_statement body
+            | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ()))
     | _ -> ()
   in
   

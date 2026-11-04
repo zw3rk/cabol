@@ -30,7 +30,17 @@ type transform_stmts_fn = context -> statement node list -> term
       integer field. *)
 let transform_evaluate (transform_stmts : transform_stmts_fn)
     ctx expr when_clauses when_other =
-  if expr = "TRUE" then
+  if String.uppercase_ascii expr = "FALSE" then
+    (* Lane 44 r7 (N3/P7): EVALUATE FALSE would test the negation
+       of each WHEN condition — the lowering only implements the
+       TRUE polarity (a bare condition arm would silently run with
+       TRUE semantics, the pre-fix wrong acceptance). Refuse the
+       whole construct, located at the EVALUATE statement, until
+       negation is lowered. *)
+    Error.raise_located !Utils.current_stmt_loc
+      "EVALUATE FALSE is not supported: test each negated condition \
+       under EVALUATE TRUE instead"
+  else if expr = "TRUE" then
     let default = match when_other with
       | Some stmts -> transform_stmts ctx stmts
       | None -> mk_value VUnit
@@ -88,6 +98,35 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
        clause body runs. A literal/identifier value compares for
        equality; a range desugars to `subject >= low AND
        subject <= high`; an explicit condition passes through. *)
+    (* Lane 44 r3 (B4): the declared 88-level condition-names of
+       the program, for the WHEN-condition-name refusal below. *)
+    let declared_condition_names =
+      List.concat_map
+        (fun (_, conds) -> List.map fst conds)
+        ctx.condition_values
+    in
+    let is_declared_condition name =
+      name <> "OMITTED"
+      && List.exists
+           (fun d ->
+             String.uppercase_ascii d = String.uppercase_ascii name)
+           declared_condition_names
+    in
+    (* First declared condition-name referenced by a WHEN condition
+       (through NOT/AND/OR and qualified spellings), if any. Data
+       references (CondContains/CondIn/comparisons) are not
+       condition-names. *)
+    let rec condition_name_mentioned (cond : condition node) =
+      match cond.node with
+      | CondIdentifier (name, _) | CondQualified (name, _, _) ->
+          if is_declared_condition name then Some name else None
+      | CondNot c -> condition_name_mentioned c
+      | CondAnd (a, b) | CondOr (a, b) -> (
+          match condition_name_mentioned a with
+          | Some _ as found -> found
+          | None -> condition_name_mentioned b)
+      | _ -> None
+    in
     let clause_condition (value_or_cond : value_or_condition node) =
       (* Operands inside a selection object have no separate AST spans.
          Retain the authored WHEN value/range span on its synthetic tests,
@@ -102,7 +141,32 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
       in
       match value_or_cond.node with
       | ValueCond op -> compare loc Equal op
-      | Condition cond -> cond
+      | Condition cond -> (
+          match condition_name_mentioned cond with
+          | Some name ->
+              Error.raise_located (Some loc)
+                (Printf.sprintf
+                   "EVALUATE %s WHEN %s: %s is a condition-name \
+                    (88-level); condition-names are tested only under \
+                    EVALUATE TRUE — use EVALUATE TRUE, or compare the \
+                    subject against a literal or data item" expr name
+                   name)
+          | None -> (
+              match cond.node with
+              | CondIdentifier (name, "")
+                when not (is_declared_condition name) ->
+                  (* Lane 44 r3 (B4): a WHEN bare data item compares
+                     subject = value (literals and qualified items
+                     already take the ValueCond path, with CBL-62/
+                     CBL-67 kind checking). Undeclared names flow
+                     into the comparison, whose own located
+                     undeclared-identifier refusal (lane 44 r5:
+                     [Transform_expr.
+                       refuse_undeclared_compare_operand]) keeps the
+                     historical UndefinedCondition wording instead
+                     of a free CPS binder. *)
+                  compare loc Equal (Cabol_common.Ast.OpIdentifier name)
+              | _ -> cond))
       | RangeCond (low, high) ->
           { node = CondAnd (compare (bound_loc low) NotLessThan low,
                             compare (bound_loc high) NotGreaterThan high);

@@ -341,7 +341,7 @@ let test_no_parser_conflicts _ =
      the fact that we can parse anything means no conflicts *)
   let code = {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -356,7 +356,7 @@ PROCEDURE DIVISION.
         MOVE 1 TO X.
         GO-BACK.
 
-END CONTRACT test.
+END CONTRACT tst.
 |} in
   match Parse.parse_string ~filename:"test.cabol" code with
   | Ok _ -> ()

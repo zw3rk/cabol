@@ -350,6 +350,13 @@ type operand_decl =
 val resolve_operand_decl :
   Transform_context.context -> Cabol_common.Ast.operand -> operand_decl
 
+(** Lane 44 r8 (G1): every OCCURS ... INDEXED BY name declared in
+    the context's DATA DIVISION entries (WORKING-STORAGE and
+    LINKAGE, at any nesting level). Exemption-only input for the
+    undeclared-comparison refusal; the lowering never resolves
+    through it. *)
+val collect_data_index_names : Transform_context.context -> string list
+
 (** The declared picture an [EVALUATE MATCHING] arm bind converts by
     (round 12, F3): the picture of the declaration the shared bare
     resolution binds; [None] when the bind shadows no declared
@@ -786,6 +793,21 @@ val transform_condition :
   ?position:string ->
   Transform_context.context ->
   Cabol_common.Ast.condition Cabol_common.Ast.node -> Cps_ast.term
+
+(** Lane 44 r5 (F2/N1), r8 (G2), r9 (review R5 B3): a bare
+    identifier operand that denotes nothing — no DATA DIVISION item
+    and no flow-local binding — is a located user error (the
+    historical [UndefinedCondition] wording), never a backend free
+    variable. Only bare top-level identifier sides are checked;
+    anything else passes through. Silent without the
+    whole-program binder lists ([program_binders_available]).
+    Reused by the PERFORM TIMES count check, whose synthesized
+    comparison otherwise reads a fresh alias and loses the
+    original name. *)
+val refuse_undeclared_compare_operand :
+  Transform_context.context ->
+  Cabol_common.Ast.loc ->
+  Cabol_common.Ast.arithmetic_expr Cabol_common.Ast.node -> unit
 
 (** CBL-68 (user decision 2026-10-27): declared PIC width in bytes,
     shared by the VALUE rule and the MOVE-literal rule. *)
