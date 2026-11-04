@@ -467,6 +467,23 @@ let check_cbl62 ~label ~field ~occurs ~count ~line ~col source =
       assert_failure
         (label ^ ": wrong error kind: " ^ Transform_error.to_string err)
 
+(* A free-form located refusal with a fully-pinned message (lane 44
+   r8 G3: the user-approved B4 EVALUATE-subject-WHEN-88 refusal).
+   The exit is non-zero by construction: [refuse_source] fails the
+   cell when the program compiles clean instead of refusing. *)
+let check_located ~label ~message ~line ~col source =
+  match refuse_source ~label ~source with
+  | Transform_error.Located (Some loc, msg) ->
+      assert_equal ~msg:(label ^ " message") message msg;
+      assert_equal ~msg:(label ^ " file") (label ^ ".cabol") loc.filename;
+      assert_equal ~msg:(label ^ " line") line loc.line_start;
+      assert_equal ~msg:(label ^ " col") col loc.col_start
+  | Transform_error.Located (None, msg) ->
+      assert_failure (label ^ ": located refusal without location: " ^ msg)
+  | err ->
+      assert_failure
+        (label ^ ": wrong error kind: " ^ Transform_error.to_string err)
+
 (* CBL-57 rides the LinkageWrite constructor with the bare body
    (the "error: [CBL-57]" wrapper is added by to_string). *)
 let cbl57_message field =
@@ -676,6 +693,12 @@ type expectation =
          variable-length message carries no static count *)
   | R57
   | RShape of string * string (* lane-31 rule code + full message *)
+  | RLocated of string
+      (* A [Transform_error.Located] refusal with a fully-pinned
+         message (lane 44 r8 G3: the user-approved B4
+         EVALUATE-subject-WHEN-88 refusal, user decision
+         2026-11-03). The cell keeps the non-zero exit (the
+         [refuse_source] path raises) and the exact new text. *)
   | Compiles
 
 type shape = {
@@ -3228,6 +3251,19 @@ let exp_of t sh =
          the dynamic list, or the bound dynamic scalar — legal in all
          three cases (like an OCCURS item itself). *)
       Compiles
+  | R when t.tid = "eval-when-88" && sh.sname = "cond88" ->
+      (* Lane 44 r8 (G3, user decision 2026-11-03): EVALUATE <subject>
+         WHEN <88-name> takes the user-approved B4 condition-name
+         refusal before CBL-62 — the 88 under the table is named as
+         a condition-name, located at the WHEN name. The pin keeps
+         the non-zero exit and the exact new located text (it does
+         not weaken the cell to base/new parity or to a bare
+         refusal). *)
+      RLocated
+        "EVALUATE EV WHEN READY: READY is a condition-name \
+         (88-level); condition-names are tested only under EVALUATE \
+         TRUE — use EVALUATE TRUE, or compare the subject against a \
+         literal or data item"
   | R -> sh.exp_read
   | W when is_lane34_select_cmp t.tid sh.sname ->
       (* Lane 34 round 9 (N4): the SET target is a write to the SELECT
@@ -3296,6 +3332,9 @@ let test_a t sh _ =
   | R57 ->
       let off, col = find_slot body slot in
       check_cbl57 ~label ~field:slot ~line:(body_start + off) ~col source
+  | RLocated message -> (
+      let off, col = find_slot body slot in
+      check_located ~label ~message ~line:(body_start + off) ~col source)
   | RShape (code, message) -> (
       match dup_decl_span sh.sname with
       | Some (line, col) ->

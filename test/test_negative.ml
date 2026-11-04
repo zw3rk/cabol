@@ -55,13 +55,13 @@ WORKING-STORAGE SECTION.
 PROCEDURE DIVISION.
     MAIN.
         GO-BACK.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_missing_end_contract _ =
   assert_parse_fails {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 PROCEDURE DIVISION.
     MAIN.
@@ -71,7 +71,7 @@ PROCEDURE DIVISION.
 let test_missing_procedure_division _ =
   assert_parse_fails {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -81,7 +81,7 @@ DATA DIVISION.
 WORKING-STORAGE SECTION.
 01 X PIC 9.
 
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_missing_period_after_contract_id _ =
@@ -92,26 +92,26 @@ CONTRACT-ID test
 PROCEDURE DIVISION.
     MAIN.
         GO-BACK.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_unterminated_string _ =
   assert_parse_fails {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 PROCEDURE DIVISION.
     MAIN.
         DISPLAY "hello world.
         GO-BACK.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_invalid_level_number _ =
   (* Level 99 is not valid *)
   assert_parse_fails {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -124,7 +124,7 @@ WORKING-STORAGE SECTION.
 PROCEDURE DIVISION.
     MAIN.
         GO-BACK.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_missing_pic_clause _ =
@@ -132,7 +132,7 @@ let test_missing_pic_clause _ =
      as a group item — this is valid COBOL *)
   assert_parses {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -146,13 +146,13 @@ WORKING-STORAGE SECTION.
 PROCEDURE DIVISION.
     MAIN.
         GO-BACK.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_unmatched_end_if _ =
   assert_parse_fails {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -166,7 +166,7 @@ PROCEDURE DIVISION.
     MAIN.
         END-IF.
         GO-BACK.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_end_add_without_on_size_error _ =
@@ -175,7 +175,7 @@ let test_end_add_without_on_size_error _ =
      ON SIZE ERROR or NOT ON SIZE ERROR before END-ADD. *)
   assert_parse_fails {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -191,7 +191,7 @@ PROCEDURE DIVISION.
         ADD X TO Y
         END-ADD.
         GO-BACK.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_duplicate_contract_id _ =
@@ -215,7 +215,7 @@ let test_undefined_perform_target _ =
      transform creates a variable reference for the paragraph. *)
   assert_parses {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -228,7 +228,7 @@ PROCEDURE DIVISION.
     MAIN.
         PERFORM NONEXISTENT-PARA.
         GO-BACK.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_compute_with_undefined_var _ =
@@ -237,7 +237,7 @@ let test_compute_with_undefined_var _ =
      or produce invalid UPLC depending on how the variable is used. *)
   assert_compile_fails ~msg:"Expected compilation failure for undefined variable" {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -251,7 +251,7 @@ PROCEDURE DIVISION.
     MAIN.
         COMPUTE RESULT = UNDEFINED-X + 1.
         GO-BACK.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_read_input_datum_field_data_requires_literal_index _ =
@@ -415,7 +415,7 @@ END CONTRACT bad-data-equals.
 let test_empty_working_storage _ =
   assert_parses {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -427,7 +427,7 @@ WORKING-STORAGE SECTION.
 PROCEDURE DIVISION.
     MAIN.
         ACCEPT.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_minimal_contract _ =
@@ -448,7 +448,7 @@ END CONTRACT minimal.
 let test_on_size_error_both_clauses _ =
   assert_parses {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -469,13 +469,13 @@ PROCEDURE DIVISION.
             MOVE 0 TO FLAG
         END-ADD.
         GO-BACK.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_on_size_error_only _ =
   assert_parses {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -494,13 +494,13 @@ PROCEDURE DIVISION.
             MOVE 1 TO FLAG
         END-SUBTRACT.
         GO-BACK.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_not_on_size_error_only _ =
   assert_parses {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -518,13 +518,13 @@ PROCEDURE DIVISION.
             DISPLAY RESULT
         END-COMPUTE.
         GO-BACK.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_nested_on_size_error _ =
   assert_parses {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -548,13 +548,13 @@ PROCEDURE DIVISION.
             DISPLAY Y
         END-ADD.
         GO-BACK.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 let test_evaluate_with_thru _ =
   assert_parses {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test.
+CONTRACT-ID. tst.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -576,7 +576,7 @@ PROCEDURE DIVISION.
             MOVE 0 TO CATEGORY
         END-EVALUATE.
         GO-BACK.
-END CONTRACT test.
+END CONTRACT tst.
 |}
 
 (* ---------------------------------------------------------------- *)

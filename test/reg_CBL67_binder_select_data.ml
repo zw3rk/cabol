@@ -1340,7 +1340,10 @@ let t_r10_gap_func_unknown_outcomes _ =
     ~o0:0 ~o3:0 source
 
 (* Undeclared name: Unknown to the classifier, but the lowering has no
-   binding for it — refused (BE-CPS-WF free variable) at every level. *)
+   binding for it — refused at every level. Lane 44 r5 (F2/N1): the
+   refusal is the located undeclared-identifier refusal ("Undefined
+   condition name"), not the former BE-CPS-WF free-variable
+   compiler-bug text. *)
 let t_r10_gap_undeclared_refuses _ =
   let source =
     ws_write_program ~contract:"C67-R10-GAP-UNDECL" ~selects:"" ~ws:""
@@ -1383,9 +1386,16 @@ let t_r10_gap_undeclared_refuses _ =
       in
       assert_bool
         (Printf.sprintf
-           "c67-r10-gap-undecl O%d: expected free-variable refusal, got:\n%s"
+           "c67-r10-gap-undecl O%d: expected located undeclared-name \
+            refusal, got:\n%s"
            level err)
-        (contains err "Free variable in CPS"))
+        (contains err "Undefined condition name 'Q'");
+      assert_bool
+        (Printf.sprintf
+           "c67-r10-gap-undecl O%d: must not report a compiler-bug \
+            free variable, got:\n%s"
+           level err)
+        (not (contains err "Free variable in CPS")))
     [ 0; 1; 2; 3 ]
 
 (* Unproven table element: the owning table proves no List, so the

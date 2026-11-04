@@ -154,7 +154,13 @@ type context = {
   linkage_record_fields_caches : linkage_record_fields_cache list;
   proven_output_script_hashes : proven_output_script_hash list;
   proven_output_script_count_ones : proven_output_script_count_one list;
-  current_loop_exit_flag : Cps_ast.var option;
+  current_loop_exits : (Cps_ast.cont * Cps_ast.var list) list;
+  current_loop_cycles : (Cps_ast.cont * Cps_ast.var list) list;
+      (** Lane 44 r7 (G1): the innermost-first stack of in-scope
+          EXIT PERFORM CYCLE continue joins, mirroring
+          [current_loop_exits]. A loop installs one only when its
+          body can cycle (VARYING / UNTIL with a CYCLE in the
+          body); a MAP loop refuses CYCLE instead. *)
   in_scriptinfo_match : bool;
       (** Set while transforming the arm bodies of an [EVALUATE
           MATCHING <script-info item>] under [Any_purpose], where
@@ -235,6 +241,16 @@ type context = {
       (** Lane 34 round 8: every storage key targeted by at least one
           procedure write, from the same write walk the lane-37
           fixpoint consumes. See the [.ml] comment. *)
+  program_bound_names : string list;
+      (** Lane 44 r5 (F2/N1): every name bound by a procedure write
+          anywhere in the program. See the [.ml] comment. *)
+  data_index_names : string list;
+      (** Lane 44 r8 (G1): every OCCURS ... INDEXED BY name declared
+          in the DATA DIVISION. See the [.ml] comment. *)
+  program_binders_available : bool;
+      (** Lane 44 r8 (G2): the whole-program binder pre-pass ran, so
+          the undeclared-comparison refusal may fire. See the [.ml]
+          comment. *)
 }
 val empty_context : context
 val lookup_var :

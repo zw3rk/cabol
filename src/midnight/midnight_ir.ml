@@ -741,15 +741,18 @@ let collect_synthetic_search_indexes program occurs_bindings =
     | InspectStmt _ | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _
     | RejectStmt _ | RejectTransactionStmt _ | GobackStmt _ | AcceptStmt
     | DisplayStmt _ | StringStmt _ | UnstringStmt _ | SetStmt _ | CallStmt _
-    | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
+    | ExitCircuitStmt | ExitPerformStmt | ExitPerformCycleStmt
+    | ContinueStmt ->
         []
   and collect_stmts stmts = List.concat_map collect_stmt stmts
   and collect_perform = function
     | PerformParagraph _ | PerformThru _ -> []
     | PerformVarying { body; _ }
     | PerformUntil { body; _ }
-    | PerformVaryingMap { body; _ } ->
+    | PerformVaryingMap { body; _ }
+    | PerformTimes { body; _ } ->
         collect_stmts body
+    | PerformTestAfter inner -> collect_perform inner
   and collect_search loc = function
     | SearchBasic { table_name; varying; at_end; when_clauses } ->
         (match index_name_for_search_here table_name varying with
@@ -2286,6 +2289,21 @@ let exit_perform_outside_loop_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-PERFORM-009"
     "EXIT PERFORM under MIDNIGHT-ZKIR-V1 is only valid inside a statically unrolled or bounded dynamic PERFORM loop body."
 
+(* Lane 44 r7 (G2): the new control-flow forms lower on the Cardano
+   target only; the Midnight target refuses each with a located
+   diagnostic. *)
+let perform_times_diagnostic loc =
+  diagnostic Error loc "MIDNIGHT-PERFORM-011"
+    "PERFORM ... TIMES is not supported on the Midnight target: restructure with a statically bounded PERFORM VARYING or PERFORM UNTIL loop."
+
+let perform_test_after_diagnostic loc =
+  diagnostic Error loc "MIDNIGHT-PERFORM-012"
+    "WITH TEST AFTER is not supported on the Midnight target: restructure with WITH TEST BEFORE (the default)."
+
+let exit_perform_cycle_diagnostic loc =
+  diagnostic Error loc "MIDNIGHT-PERFORM-013"
+    "EXIT PERFORM CYCLE is not supported on the Midnight target: restructure with IF."
+
 let circuit_exit_inside_loop_diagnostic loc construct =
   diagnostic Error loc "MIDNIGHT-PERFORM-010"
     (Printf.sprintf
@@ -2765,7 +2783,8 @@ let rec statement_assigned_identifiers conditions stmt =
       @ List.concat_map (statement_assigned_identifiers conditions) stmts
   | MoveCorresponding _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
   | RejectTransactionStmt _ | GobackStmt _ | AcceptStmt | DisplayStmt _
-  | PerformStmt _ | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
+  | PerformStmt _ | ExitCircuitStmt | ExitPerformStmt | ExitPerformCycleStmt
+  | ContinueStmt ->
       []
 
 let statements_assigned_identifiers conditions stmts =
@@ -2931,6 +2950,10 @@ let static_statement_effect conditions declarations bindings stmt =
 let rec statement_has_loop_scoped_exit_perform stmt =
   match stmt.node with
   | ExitPerformStmt -> true
+  | ExitPerformCycleStmt ->
+      (* Lane 44 r7 (G2): a CYCLE is a continue, not an exit; the
+         CYCLE lowering refuses it loudly. *)
+      false
   | IfStmt { then_stmts; else_stmts; _ } ->
       body_has_loop_scoped_exit_perform then_stmts
       ||
@@ -2962,6 +2985,7 @@ and body_has_loop_scoped_exit_perform body =
 let rec statement_has_nested_loop_scoped_exit_perform stmt =
   match stmt.node with
   | ExitPerformStmt -> false
+  | ExitPerformCycleStmt -> false
   | IfStmt { then_stmts; else_stmts; _ } ->
       body_has_loop_scoped_exit_perform then_stmts
       ||
@@ -3028,6 +3052,10 @@ and plan_loop_statement ~statement_effect ~require_static_effects
     bindings stmt ~later_nested_exit =
   match stmt.node with
   | ExitPerformStmt -> LoopExits ([], bindings)
+  | ExitPerformCycleStmt ->
+      (* Lane 44 r7 (G2): CYCLE is not supported on the Midnight
+         target (mirrors the circuit-exit refusals below). *)
+      LoopBodyDiagnostics [ exit_perform_cycle_diagnostic stmt.loc ]
   | AcceptStmt ->
       LoopBodyDiagnostics [ circuit_exit_inside_loop_diagnostic stmt.loc "ACCEPT" ]
   | ExitCircuitStmt ->
@@ -7063,8 +7091,16 @@ and statement_has_empty_successful_exit paragraphs active stmt =
   | PerformStmt
       (PerformVarying { body; _ }
       | PerformUntil { body; _ }
-      | PerformVaryingMap { body; _ }) ->
+      | PerformVaryingMap { body; _ }
+      | PerformTimes { body; _ }) ->
       statements_have_empty_successful_exit paragraphs active body
+  | PerformStmt (PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G2): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { body; _ } | PerformUntil { body; _ }
+      | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+          statements_have_empty_successful_exit paragraphs active body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> false)
   | AddStmt { on_size_error; not_on_size_error; _ }
   | SubtractStmt { on_size_error; not_on_size_error; _ }
   | ComputeStmt { on_size_error; not_on_size_error; _ } ->
@@ -7078,7 +7114,7 @@ and statement_has_empty_successful_exit paragraphs active stmt =
   | MoveStmt _ | MoveDisclosureStmt _ | MoveCorresponding _ | InspectStmt _
   | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
   | DisplayStmt _ | StringStmt _ | UnstringStmt _ | SetStmt _ | CallStmt _
-  | ExitPerformStmt | ContinueStmt ->
+  | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt ->
       false
 
 and paragraph_bodies_have_empty_successful_exit paragraphs active bodies =
@@ -7147,7 +7183,7 @@ and source_statement_guarantees_terminal paragraphs active stmt =
   | MoveDisclosureStmt _ | MoveCorresponding _ | InspectStmt _
   | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
   | DisplayStmt _ | StringStmt _ | UnstringStmt _ | SetStmt _ | CallStmt _
-  | ExitPerformStmt | ContinueStmt ->
+  | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt ->
       false
 
 and source_paragraph_bodies_guarantee_terminal paragraphs active bodies =
@@ -7349,14 +7385,23 @@ and source_statement_has_public_boundary declarations paragraphs active stmt =
            paragraphs active bodies
   | PerformStmt (PerformVarying { body; _ })
   | PerformStmt (PerformUntil { body; _ })
-  | PerformStmt (PerformVaryingMap { body; _ }) ->
+  | PerformStmt (PerformVaryingMap { body; _ })
+  | PerformStmt (PerformTimes { body; _ }) ->
       source_statements_have_reachable_public_boundary declarations paragraphs
         active body
+  | PerformStmt (PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G2): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { body; _ } | PerformUntil { body; _ }
+      | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+          source_statements_have_reachable_public_boundary declarations
+            paragraphs active body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> false)
   | GobackStmt (Some _) | DisplayStmt _ -> true
   | RejectStmt _ | RejectTransactionStmt _ | GobackStmt None | AcceptStmt
   | InspectStmt _ | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _
   | StringStmt _ | UnstringStmt _ | SetStmt _ | CallStmt _ | ExitCircuitStmt
-  | ExitPerformStmt | ContinueStmt ->
+  | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt ->
       false
 
 let rec private_controlled_empty_exit_continuation_locs env declarations
@@ -7723,6 +7768,12 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
   | ContinueStmt -> dynamic_loop_body_result [] [] active
   | ExitPerformStmt ->
       dynamic_loop_body_result ~hard_exit:true [] [] dynamic_loop_inactive
+  | ExitPerformCycleStmt ->
+      (* Lane 44 r7 (G2): CYCLE is not supported on the Midnight
+         target (mirrors the circuit-exit refusals below). *)
+      dynamic_loop_body_result []
+        [ exit_perform_cycle_diagnostic stmt.loc ]
+        active
   | AcceptStmt ->
       dynamic_loop_body_result []
         [ circuit_exit_inside_loop_diagnostic stmt.loc "ACCEPT" ]
@@ -13431,6 +13482,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
       lower_search_statement env declarations conditions paragraphs active stmt.loc
         search_stmt
   | ExitPerformStmt -> ([], [ exit_perform_outside_loop_diagnostic stmt.loc ])
+  | ExitPerformCycleStmt -> ([], [ exit_perform_cycle_diagnostic stmt.loc ])
 
 and lower_perform env declarations conditions paragraphs active loc = function
   | PerformParagraph name -> lower_perform_paragraph env declarations conditions paragraphs active loc name
@@ -13447,6 +13499,14 @@ and lower_perform env declarations conditions paragraphs active loc = function
       lower_perform_until env declarations conditions paragraphs active loc until body
   | PerformVaryingMap { map_name; _ } ->
       ([], map_iteration_diagnostics declarations loc map_name)
+  | PerformTimes { count = _; body = _ } ->
+      (* Lane 44 r7 (G2): fixed-count loops are not supported on the
+         Midnight target (no static unroller consumes them). *)
+      ([], [ perform_times_diagnostic loc ])
+  | PerformTestAfter _ ->
+      (* Lane 44 r7 (G2): deferred-test loops are not supported on
+         the Midnight target (the unrollers test before the body). *)
+      ([], [ perform_test_after_diagnostic loc ])
 
 and lower_perform_varying env declarations conditions paragraphs active loc varying from by until body =
   let initial_bindings = static_int_bindings_now env declarations in
@@ -13902,7 +13962,8 @@ and search_statement_value_diagnostics ctx allow_current_index stmt =
         using_params
   | MoveCorresponding _ | InspectStmt _ | ValidateStmt _ | AssertStmt _
   | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt | GobackStmt None
-  | SetStmt (SetCondition _) | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
+  | SetStmt (SetCondition _) | ExitCircuitStmt | ExitPerformStmt
+  | ExitPerformCycleStmt | ContinueStmt ->
       []
 
 and search_statements_value_diagnostics ctx allow_current_index stmts =
@@ -13922,6 +13983,31 @@ and search_perform_value_diagnostics ctx allow_current_index = function
       @ search_statements_value_diagnostics ctx allow_current_index body
   | PerformVaryingMap { body; _ } ->
       search_statements_value_diagnostics ctx allow_current_index body
+  | PerformTimes { count; body } ->
+      (* Lane 44 r7 (G2): the count is a read like FROM/BY. *)
+      search_operand_value_diagnostics count.loc ctx allow_current_index
+        count.node
+      @ search_statements_value_diagnostics ctx allow_current_index body
+  | PerformTestAfter inner -> (
+      (* Lane 44 r7 (G2): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { from; by; until; body; _ } ->
+          search_operand_value_diagnostics from.loc ctx allow_current_index
+            from.node
+          @ search_operand_value_diagnostics by.loc ctx allow_current_index
+              by.node
+          @ search_condition_value_diagnostics ctx allow_current_index until
+          @ search_statements_value_diagnostics ctx allow_current_index body
+      | PerformUntil { until; body } ->
+          search_condition_value_diagnostics ctx allow_current_index until
+          @ search_statements_value_diagnostics ctx allow_current_index body
+      | PerformVaryingMap { body; _ } ->
+          search_statements_value_diagnostics ctx allow_current_index body
+      | PerformTimes { count; body } ->
+          search_operand_value_diagnostics count.loc ctx allow_current_index
+            count.node
+          @ search_statements_value_diagnostics ctx allow_current_index body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> [])
 
 and search_nested_search_value_diagnostics ctx allow_current_index = function
   | SearchBasic { at_end; when_clauses; _ } ->
@@ -14147,7 +14233,8 @@ and replace_search_statement ctx allow_current_index stmt =
           }
     | MoveCorresponding _ | InspectStmt _ | ValidateStmt _ | AssertStmt _
     | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt | GobackStmt None
-    | SetStmt (SetCondition _) | ExitCircuitStmt | ExitPerformStmt | ContinueStmt
+    | SetStmt (SetCondition _) | ExitCircuitStmt | ExitPerformStmt
+    | ExitPerformCycleStmt | ContinueStmt
       as unchanged ->
         unchanged
   in
@@ -14182,6 +14269,17 @@ and replace_search_perform ctx allow_current_index = function
           map_name;
           body = replace_search_statements ctx allow_current_index body;
         }
+  | PerformTimes { count; body } ->
+      (* Lane 44 r7 (G2): the internal counter binds no source name,
+         so only the count operand and the body rewrite. *)
+      PerformTimes
+        {
+          count = replace_search_operand_node ctx allow_current_index count;
+          body = replace_search_statements ctx allow_current_index body;
+        }
+  | PerformTestAfter inner ->
+      (* Lane 44 r7 (G2): the wrapper is transparent. *)
+      PerformTestAfter (replace_search_perform ctx allow_current_index inner)
 
 and replace_nested_search ctx allow_current_index = function
   | SearchBasic { table_name; varying; at_end; when_clauses } ->
@@ -14772,7 +14870,7 @@ and undeclared_statement_diagnostics ~declarations ~conditions ~occurs ~bound
       | Some id -> data_id_here stmt.loc id)
   | MoveCorresponding _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
   | RejectTransactionStmt _ | AcceptStmt | GobackStmt None | ExitCircuitStmt
-  | ExitPerformStmt | ContinueStmt ->
+  | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt ->
       []
 
 and undeclared_perform_diagnostics ~declarations ~conditions ~occurs ~bound loc
@@ -14795,6 +14893,40 @@ and undeclared_perform_diagnostics ~declarations ~conditions ~occurs ~bound loc
       let bound = key_var :: value_var :: bound in
       undeclared_statements_diagnostics ~declarations ~conditions ~occurs
         ~bound body
+  | PerformTimes { count; body } ->
+      (* Lane 44 r7 (G2): the count is a read like FROM/BY. *)
+      undeclared_operand_diagnostics ~declarations ~conditions ~bound
+        count.loc count.node
+      @ undeclared_statements_diagnostics ~declarations ~conditions ~occurs
+          ~bound body
+  | PerformTestAfter inner -> (
+      (* Lane 44 r7 (G2): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { varying; from; by; until; body } ->
+          undeclared_data_id_diagnostics declarations conditions loc varying
+          @ undeclared_operand_diagnostics ~declarations ~conditions ~bound
+              from.loc from.node
+          @ undeclared_operand_diagnostics ~declarations ~conditions ~bound
+              by.loc by.node
+          @ undeclared_condition_diagnostics ~declarations ~conditions ~bound
+              until
+          @ undeclared_statements_diagnostics ~declarations ~conditions ~occurs
+              ~bound body
+      | PerformUntil { until; body } ->
+          undeclared_condition_diagnostics ~declarations ~conditions ~bound
+            until
+          @ undeclared_statements_diagnostics ~declarations ~conditions ~occurs
+              ~bound body
+      | PerformVaryingMap { key_var; value_var; body; _ } ->
+          let bound = key_var :: value_var :: bound in
+          undeclared_statements_diagnostics ~declarations ~conditions ~occurs
+            ~bound body
+      | PerformTimes { count; body } ->
+          undeclared_operand_diagnostics ~declarations ~conditions ~bound
+            count.loc count.node
+          @ undeclared_statements_diagnostics ~declarations ~conditions
+              ~occurs ~bound body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> [])
 
 and undeclared_search_diagnostics ~declarations ~conditions ~occurs ~bound =
   function

@@ -348,16 +348,27 @@ type context = {
       script hashes. Later sum guards for the same hash may use this to
       replace aggregate-at-script checks with single matching-output checks
       inside the already-guarded branch. *)
-  current_loop_exit_flag : var option;
-  (** When transforming the body of a PERFORM whose static body
-      contains EXIT PERFORM, set to [Some flag_var] — the CPS var
-      threaded through the fix combinator as an additional
-      accumulator. EXIT PERFORM in the body lowers to a TLet that
-      shadows [flag_var] to 1, and the loop's until-cond
-      short-circuits on the next iteration when the flag is set.
-      Nested PERFORMs override this with their own flag (innermost
-      wins), so EXIT PERFORM only escapes the closest enclosing
-      loop — matching COBOL semantics. *)
+  current_loop_exits : (cont * var list) list;
+  (** Loop-exit join continuations in scope, innermost first (lane
+      44). Each entry is [(exit_cont, params)]: [exit_cont] is bound
+      by a [TLetCont] around the loop kernel whose body runs the
+      loop's exit code, and [params] are its parameters in order —
+      the kernel state (counter, then accumulators) the exit jump
+      must carry. EXIT PERFORM in a loop body lowers to
+      [TContApp (exit_cont, params)] reading the current bindings,
+      so the loop completes at once with the current state and no
+      later statement of the iteration runs. Nested PERFORMs push
+      their own entry (innermost wins), so EXIT PERFORM only escapes
+      the closest enclosing inline loop — matching COBOL semantics.
+      Rests lowered after a nested loop inherit the outer entries
+      (no reset), so an EXIT PERFORM there binds the lexically
+      enclosing loop. Paragraph bodies start with [[]], so a bare
+      EXIT PERFORM outside any inline loop keeps its located
+      refusal. *)
+  current_loop_cycles : (cont * var list) list;
+      (** Lane 44 r7 (G1): the innermost-first stack of in-scope
+          EXIT PERFORM CYCLE continue joins, mirroring
+          [current_loop_exits]. *)
   in_scriptinfo_match : bool;
   check_policy : Cabol_common.Check_policy.t;
   (** Run-time check classes. Default [all_on]. The preamble drops a
@@ -502,6 +513,48 @@ type context = {
       ([lane34_data_kinds], same walk's fifth return) answers; an
       unlisted item holds its native empty-bytestring initial value
       (round 9, N2: Bytes, no longer the Data term). *)
+  program_bound_names : string list;
+  (** Lane 44 r5 (F2/N1): every name bound by a procedure write
+      anywhere in the program (MOVE/COMPUTE/ADD/SUBTRACT/SET/STRING/
+      UNSTRING/INSPECT destinations, CALL RETURNING, loop counters),
+      flow-insensitive over every paragraph and entry-point body.
+      An undeclared name on this list is an implicit flow-local
+      (the write's [TLet] binds the raw name), so a comparison read
+      of it is bound exactly as main compiled it; a name off this
+      list (and off every flow binder) is genuinely unbound.
+      Computed once per program in [Transform.transform_program_
+      unlocked]; default []. *)
+  data_index_names : string list;
+  (** Lane 44 r8 (G1): every OCCURS ... INDEXED BY name declared
+      anywhere in the DATA DIVISION (WORKING-STORAGE and LINKAGE, at
+      any nesting level). An INDEXED BY name denotes the table's
+      current position (the SEARCH lowering TLet's the index per
+      position; an explicit VARYING or the generated TABLE_IDX
+      shadows it through [local_overrides]). Declaration-side
+      binder-form re-check against the DATA DIVISION (parser.mly):
+      the grammar introduces no other bare-name binders — no
+      DEPENDING ON, no KEY IS, no FILE SECTION/FD; REDEFINES items
+      are DataDescriptions (found by [Transform_expr.
+      ws_last_match_chain]), SELECT names resolve [R_select], 88s
+      are condition-names (the refusal wording names them), and
+      script-parameter/LINKAGE names resolve on their own arms. So
+      this list is the only declaration-side gap in the shared
+      resolution, and it exempts exactly that gap from the
+      undeclared-comparison refusal — the lowering itself still
+      reads such a name exactly as main does. Computed once per
+      program in [Transform.transform_program_unlocked]; default
+      []. *)
+  program_binders_available : bool;
+  (** Lane 44 r8 (G2): the whole-program binder pre-pass ran, so
+      [program_bound_names] and [data_index_names] above are
+      complete for this program and the undeclared-comparison
+      refusal may fire. A hand-built context (a lowering-API caller
+      with no program, e.g. the CPS producer seam tests) keeps the
+      default [false]: the refusal stays silent and the lowering
+      behaves as on main. An API caller that does supply complete
+      binder lists may set this to [true] to opt into the refusal.
+      Set once per program in [Transform.transform_program_
+      unlocked]; default [false]. *)
 }
 
 (** Empty context for initialization *)
@@ -539,7 +592,8 @@ let empty_context =
     linkage_record_fields_caches = [];
     proven_output_script_hashes = [];
     proven_output_script_count_ones = [];
-    current_loop_exit_flag = None;
+    current_loop_exits = [];
+    current_loop_cycles = [];
     in_scriptinfo_match = false;
     check_policy = Cabol_common.Check_policy.all_on;
     cbl57_active = false;
@@ -559,6 +613,9 @@ let empty_context =
     cbl62_multiply_bound = [];
     lane38_builtin_dropped = [];
     lane37_written_keys = [];
+    program_bound_names = [];
+    data_index_names = [];
+    program_binders_available = false;
   }
 
 (** {2 LINKAGE ScriptContext pieces}

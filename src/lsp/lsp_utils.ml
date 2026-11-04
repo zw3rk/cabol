@@ -192,7 +192,33 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
             check_identifier key_var stmt.loc;
             check_identifier value_var stmt.loc;
             check_identifier map_name stmt.loc;
-            List.iter check_statement body)
+            List.iter check_statement body
+        | PerformTimes { count; body } ->
+            (* Lane 44 r7 (G1): the count is a read (identifier) or a
+               literal; the internal counter binds no source name. *)
+            check_operand count.loc count.node;
+            List.iter check_statement body
+        | PerformTestAfter inner -> (
+            (* Lane 44 r7 (G1): the wrapper is transparent. *)
+            match inner with
+            | PerformVarying { varying; from; by; until; body } ->
+                check_identifier varying stmt.loc;
+                check_operand from.loc from.node;
+                check_operand by.loc by.node;
+                check_condition until;
+                List.iter check_statement body
+            | PerformUntil { until; body } ->
+                check_condition until;
+                List.iter check_statement body
+            | PerformVaryingMap { key_var; value_var; map_name; body } ->
+                check_identifier key_var stmt.loc;
+                check_identifier value_var stmt.loc;
+                check_identifier map_name stmt.loc;
+                List.iter check_statement body
+            | PerformTimes { count; body } ->
+                check_operand count.loc count.node;
+                List.iter check_statement body
+            | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ()))
     (* PerformInline and PerformParagraph removed from AST *)
     | MoveCorresponding (src, dest, _disclosure) ->
         check_identifier src stmt.loc;
@@ -307,7 +333,9 @@ let find_references (prog : program) (symbol_name : string) : Cabol_common.Ast.l
          | CallLiteral _ -> ());
         List.iter (check_operand stmt.loc) c.using_params;
         Option.iter (fun id -> check_identifier id stmt.loc) c.returning
-    | RejectTransactionStmt _ | ExitCircuitStmt | ExitPerformStmt | ContinueStmt -> ()
+    | RejectTransactionStmt _ | ExitCircuitStmt | ExitPerformStmt
+    | ExitPerformCycleStmt | ContinueStmt ->
+        ()
   in
 
   (* Check all paragraphs *)
