@@ -360,17 +360,28 @@ let test_digits_overflow _ =
 |}
     ~arg:unused_datum_arg ~expect:"(con bytestring #4e3d3233342d)"
 
-(* S1: an unsigned PIC 9 drops the sign. *)
+(* Lane 45 R5/CBL-80: a negative VALUE on an unsigned PIC is a
+   located declaration refusal — the old S1 "drop the sign" digit
+   rendering ("005") no longer stands. *)
 let test_digits_negative_unsigned _ =
-  check_value_both ~label:"digits-negsign"
-    ~ws:("       01 WS-N PIC 9(3) VALUE -5.\n" ^ ws_out6)
-    ~linkage:no_linkage
-    ~stmts:
+  let source =
+    prog ~id:"LANE37"
+      ~ws:("       01 WS-N PIC 9(3) VALUE -5.\n" ^ ws_out6)
+      ~linkage:no_linkage
       {|           STRING "N=" DELIMITED BY SIZE WS-N DELIMITED BY SIZE INTO WS-OUT
            END-STRING.
            GOBACK RETURNING WS-OUT.
 |}
-    ~arg:unused_datum_arg ~expect:"(con bytestring #4e3d3030352d)"
+  in
+  (* The length suite parses in-memory, so the VALUE-literal
+     locator falls back to the entry location (which starts at the
+     item name): anchor at the first WS-N occurrence. *)
+  assert_lane37_refused ~needle:"WS-N" ~keyword:"WS-N" ~code:"CBL-80"
+    ~message:
+      "numeric item WS-N (PIC 9(3)) cannot have the VALUE -5: PIC \
+       9(3) is unsigned but the VALUE is negative; add S to the PIC \
+       or use a non-negative VALUE"
+    source
 
 (* S1: an integer literal source contributes its static digits. *)
 let test_digits_literal _ =

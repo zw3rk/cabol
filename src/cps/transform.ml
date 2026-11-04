@@ -49,6 +49,9 @@ type string_operand_shape =
   | SIntWidth of int * string  (** WS unsigned PIC 9 scalar: width, name *)
   | SIntElemWidth of int * string  (** OCCURS unsigned PIC 9 element: width, array *)
   | SSigned of string * string  (** signed source: name, pic (CBL-69) *)
+  | SBinaryInt of string * string * string
+      (** WS USAGE BINARY/DATA numeric source holding an integer:
+          name, usage, pic (CBL-79) *)
 
 let rec operand_mentions id = function
   | OpIdentifier name -> same_ident id name
@@ -2875,13 +2878,12 @@ and check_string_target ctx ~target name role =
 (** [None] when the item is known to hold an integer, [Some why]
     when the compiler binds it to bytes instead: the same decision
     [Transform_perf.scalar_default] makes when it initializes the
-    binding — [USAGE BINARY] always binds a bytestring (even with an
-    integer VALUE), otherwise the VALUE literal kind decides
-    (integer/boolean literals bind integers; alphanumeric and
-    LOW-VALUES bind bytes; no VALUE binds an integer only for a
-    numeric PIC). Lane 31 R2 finding 2: a pointer/tally item that is
-    not known integer gets the located CBL-64/65 refusal instead of
-    compiling to a [PAdd] type fault. *)
+    binding — a present VALUE binds by kind (integer/boolean literals
+    bind integers; alphanumeric and LOW-VALUE(S) bind bytes), with no
+    VALUE [USAGE BINARY]/[DATA] binds empty bytes and only a
+    numeric-storage picture binds integer zero. Lane 31 R2 finding 2:
+    a pointer/tally item that is not known integer gets the located
+    CBL-64/65 refusal instead of compiling to a [PAdd] type fault. *)
 and string_integer_binding_error d =
   match d.value with
   | Some (OpInteger _) | Some (OpBool _) -> None
@@ -2894,7 +2896,7 @@ and string_integer_binding_error d =
   | Some _ -> Some "its VALUE binds bytes, not an integer"
   | None -> (
       match d.picture with
-      | Some pic when String.contains pic '9' -> None
+      | Some pic when Transform_perf.pic_is_numeric_storage pic -> None
       | _ ->
           Some
             "it has no VALUE clause and no numeric PIC, so it holds an \
@@ -2922,20 +2924,41 @@ and string_integer_slot ctx name =
       else if d.map_of <> None then Error "it is a MAP-OF item"
       else if d.optional_item then Error "it is an OPTIONAL item"
       else (
-        match d.usage with
-        | Some Data -> Error "it holds raw Data (USAGE DATA)"
-        | Some Binary ->
-            Error
-              "it is declared USAGE BINARY, which the compiler \
-               initializes to an empty bytestring, not an integer"
+        match d.picture with
+        | Some pic when string_pic_is_alpha pic ->
+            (* An alphanumeric picture is never an integer slot,
+               whatever the VALUE binds (unchanged). *)
+            Error ("it is declared as PIC " ^ pic)
         | _ -> (
-            match d.picture with
-            | Some pic when string_pic_is_alpha pic ->
-                Error ("it is declared as PIC " ^ pic)
-            | pic -> (
-                match string_integer_binding_error d with
-                | None -> Ok pic
-                | Some why -> Error why)))
+            match d.value with
+            | Some _ when Transform_expr.ws_desc_binds_integer d ->
+                (* Lane 45 G1: an integer/boolean VALUE holds an
+                   integer whatever the usage (D2 honors it instead of
+                   dropping it), so the item is an integer slot, sized
+                   by its PIC — the old USAGE-first arms refused (and
+                   misdescribed) exactly these items. *)
+                Ok d.picture
+            | Some (OpLiteral s) ->
+                Error
+                  (Printf.sprintf
+                     "its VALUE %S binds bytes, not an integer" s)
+            | Some (OpIdentifier id) ->
+                Error
+                  (Printf.sprintf
+                     "its VALUE %s binds bytes, not an integer" id)
+            | Some _ -> Error "its VALUE binds bytes, not an integer"
+            | None -> (
+                match d.usage with
+                | Some Data -> Error "it holds raw Data (USAGE DATA)"
+                | Some Binary ->
+                    Error
+                      "it is declared USAGE BINARY, which the compiler \
+                       initializes to an empty bytestring, not an \
+                       integer"
+                | _ -> (
+                    match string_integer_binding_error d with
+                    | None -> Ok d.picture
+                    | Some why -> Error why))))
 
 (** CBL-64: [name] (written at operand position [target]) must be an
     integer item large enough to hold [need] ([size_name] size [n] +
@@ -3055,7 +3078,13 @@ and ws_string_desc_shape ctx name is_alias d op =
       if is_alias then true
       else
         match d.usage with
-        | Some (Binary | Data) -> false
+        | Some (Binary | Data) ->
+            (* Lane 45 G1: a BINARY/DATA item whose VALUE binds an
+               integer holds an integer (D2 honors it), so it takes
+               the numeric-source rules below like any integer item;
+               any other BINARY/DATA binding keeps today's bytes
+               path. *)
+            Transform_expr.ws_desc_binds_integer d
         | _ -> true
     in
     if not usage_ok then SBytes
@@ -3065,7 +3094,10 @@ and ws_string_desc_shape ctx name is_alias d op =
       | Some pic when string_pic_is_signed pic -> SSigned (name, pic)
       | Some pic when String.contains pic '9' ->
           if kind_is_int then
-            SIntWidth (Redefines_utils.pic_length pic, name)
+            match d.usage with
+            | Some Binary when not is_alias -> SBinaryInt (name, "BINARY", pic)
+            | Some Data when not is_alias -> SBinaryInt (name, "DATA", pic)
+            | _ -> SIntWidth (Redefines_utils.pic_length pic, name)
           else SBytes
       | _ -> SBytes)
 
@@ -3217,7 +3249,15 @@ and string_delim_numeric_detail ctx op =
     | _ ->
         if
           d.picture = None
-          && Transform_expr.lane37_storage_holds_int ctx op decl
+          && (Transform_expr.lane37_storage_holds_int ctx op decl
+             (* Lane 45 G1: a BINARY/DATA item whose VALUE binds an
+                integer holds one even though it never joins the
+                integer fixpoint (non-DISPLAY usages are not
+                candidates) — same refusal, from the actual bound
+                kind. REDEFINES windows are unaffected: their
+                synthetic description carries no VALUE, so the
+                bound-kind answer is false there. *)
+             || Transform_expr.ws_desc_binds_integer d)
         then
           Some
             (Printf.sprintf "%s holds an integer value, not bytes" name)
@@ -3319,6 +3359,16 @@ and raise_string_signed_source name pic =
          Printf.sprintf
            "STRING source %s is signed (PIC %s); use an unsigned PIC 9 \
             or alphanumeric item." name pic))
+
+and raise_string_binary_source name usage pic =
+  Error.raise
+    (Error.StringRule
+       ( string_stmt_loc (),
+         "CBL-79",
+         Printf.sprintf
+           "STRING source %s is a USAGE %s integer (PIC %s); it holds \
+            an integer, not character data; use a DISPLAY item."
+           name usage pic))
 
 and raise_string_delimiter what detail =
   Error.raise
@@ -3429,7 +3479,8 @@ and unstring_source_numeric_detail ctx op =
     the shape checks (groups, tables, non-DISPLAY usages) are
     subsumed by storage candidacy — a non-scalar never joins the
     integer fixpoint — so the rule is the missing picture plus the
-    single fixpoint answer; linkage names keep today's path. *)
+    single fixpoint answer, or (lane 45 G1) the item's actual bound
+    integer kind; linkage names keep today's path. *)
 and string_source_no_pic_detail ctx op =
   (* CBL-62 first (round 9, controller decision 3): see
      [classify_string_source]. A table never reaches the rule (its
@@ -3441,7 +3492,11 @@ and string_source_no_pic_detail ctx op =
       match Transform_expr.lowered_desc_of_decl ctx op decl with
       | Some d
         when d.picture = None
-             && Transform_expr.lane37_storage_holds_int ctx op decl ->
+             && (Transform_expr.lane37_storage_holds_int ctx op decl
+                (* Lane 45 G1: as in the CBL-70 tier-2 rule — a
+                   BINARY/DATA item whose VALUE binds an integer holds
+                   one without joining the integer fixpoint. *)
+                || Transform_expr.ws_desc_binds_integer d) ->
           Some (ws_operand_display_name op)
       | _ -> None)
   | _ -> None
@@ -3462,12 +3517,12 @@ and note_string_digits_use ctx =
 (** Bind a STRING source's bytes to [src_var]: numeric shapes go
     through the shared formatter ([SIntLit] is static), OCCURS PIC
     X/A elements are [PUnBData]-unwrapped (the lane-37 fix), and
-    everything else keeps today's term. [SSigned] is unreachable
-    here (the statement checks refuse it first) and falls back to
-    today's term defensively. *)
+    everything else keeps today's term. [SSigned] and [SBinaryInt]
+    are unreachable here (the statement checks refuse them first)
+    and fall back to today's term defensively. *)
 and bind_string_source ctx op src_var shape rest =
   match shape with
-  | SBytes | SSigned _ ->
+  | SBytes | SSigned _ | SBinaryInt _ ->
       TLet (src_var, Transform_expr.transform_operand ctx op, rest)
   | SIntLit digits ->
       TLet
@@ -3763,9 +3818,11 @@ and transform_string_stmt ctx s =
     (fun (op, _, src_shape, delim_info) ->
       (match src_shape with
        | SSigned (name, pic) -> raise_string_signed_source name pic
+       | SBinaryInt (name, usage, pic) ->
+           raise_string_binary_source name usage pic
        | _ -> ());
       (match src_shape with
-       | SSigned _ -> ()
+       | SSigned _ | SBinaryInt _ -> ()
        | _ ->
            if ctx.cbl57_active then
              (match string_source_no_pic_detail ctx op with
@@ -9769,11 +9826,22 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
      PIC/VALUE width check inside it) so a numeric item with a
      non-numeric VALUE reports CBL-76 at the literal rather than
      the width error. CBL-77 first (pre-pass above), then CBL-61,
-     then CBL-76, as documented on each check. CBL-61 and CBL-76
-     read only the DATA DIVISION declarations and the target gate
-     — nothing the lowering computes. *)
+     then CBL-76, CBL-78 and CBL-80, as documented on each check.
+     CBL-61, CBL-76, CBL-78 and CBL-80 read only the DATA DIVISION
+     declarations and the target gate — nothing the lowering
+     computes. *)
   Transform_expr.check_ws_linkage_clashes ~cbl57_active prog.data;
   Transform_expr.check_cbl76_numeric_values ~cbl57_active prog.data;
+  (* Lane 45 G3: a BYTE-STRING item with a numeric/boolean VALUE is a
+     located CBL-78 error at the literal — after CBL-76 (disjoint
+     shapes: CBL-76 is numeric-PIC with non-numeric VALUE), before the
+     PIC/VALUE width check and any statement check. *)
+  Transform_expr.check_cbl78_bytestring_values ~cbl57_active prog.data;
+  (* Lane 45 R5: a numeric item whose integer VALUE does not fit its
+     PIC is a located CBL-80 error at the literal — after CBL-76/78
+     (disjoint shapes: those are non-numeric VALUEs), before the
+     PIC/VALUE width check and any statement check. *)
+  Transform_expr.check_cbl80_numeric_value_fits ~cbl57_active prog.data;
   (* Lane 39: PIC width vs VALUE length sanity check (#151 / #158),
      moved out of [transform_data_division] (which must run before the
      reference pre-pass above to build its context). It still runs
