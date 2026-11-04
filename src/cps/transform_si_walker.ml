@@ -102,16 +102,19 @@ let walk ~validate_constr ~policy ~purpose_name ~fields_var ~omitted_flags
      constructor must carry exactly the declared number of fields
      (FILLER counted), and a short or long field list ends in the
      explicit reject, as for the script-info group itself (PURP006). *)
-  let exact_fields ?(ledger_shape = false) (d : data_description) ~fields_var
-      body =
+  (* Lane 57: [shape_on] is the fine family owning this walk's arity
+     proof (scriptinfo-payload on this route, which only walks
+     script-info children). *)
+  let exact_fields ?(ledger_shape = false) ?(shape_on = true)
+      (d : data_description) ~fields_var body =
     match declared_arity d with
     | None -> body
     | Some expected ->
         (* The count proof and the projections of the typed children
            (INTEGER, POSIX-TIME, BYTE-STRING, PAYMENT-KEY-HASH, ...) are
            one walk; a FILLER child counts and is not checked. *)
-        H.validate_exact_typed ~policy ~ledger_shape ~from_var:fields_var
-          ~expected
+        H.validate_exact_typed ~policy ~ledger_shape ~shape_on
+          ~from_var:fields_var ~expected
           ~positioned:(List.mapi (fun i k -> (i, k)) (declared_children d))
           ~reject:
             (Printf.sprintf "S-02A: invalid %s %s arity" purpose_name
@@ -149,7 +152,12 @@ let walk ~validate_constr ~policy ~purpose_name ~fields_var ~omitted_flags
              ~tag_error:
                (Printf.sprintf "S-02A: invalid %s %s tag" purpose_name
                   d.name)
-             ~body:(exact_fields ~ledger_shape:true d ~fields_var rest))
+             ~body:
+               (exact_fields ~ledger_shape:true
+                  ~shape_on:
+                    (Cabol_common.Check_policy.class_on policy
+                       Cabol_common.Check_policy.Scriptinfo_payload)
+                  d ~fields_var rest))
     | true, tag_opt ->
         let field_var = fresh_var "v3_sifield" in
         H.access_field_at fields_var pos field_var
@@ -267,7 +275,7 @@ let walk ~validate_constr ~policy ~purpose_name ~fields_var ~omitted_flags
     if Cabol_common.Check_policy.class_on policy
          Cabol_common.Check_policy.Fault_guards
     then
-      H.require_kind ~kind:H.KConstr
+      H.require_kind ~policy ~kind:H.KConstr
         ~reject:
           (Printf.sprintf "S-02A: invalid %s %s optional tag" purpose_name
              d.name)

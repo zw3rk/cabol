@@ -77,8 +77,13 @@ val bind_declared_fields :
   from_var:Cps_ast.var -> expected:int ->
   fields:(int * Cps_ast.var) list -> reject:string ->
   Cps_ast.term -> Cps_ast.term
+val project_fields_unchecked :
+  from_var:Cps_ast.var -> expected:int ->
+  fields:(int * Cps_ast.var) list ->
+  Cps_ast.term -> Cps_ast.term
 val validate_exact_typed :
   ?policy:Cabol_common.Check_policy.t -> ?ledger_shape:bool ->
+  ?shape_on:bool ->
   ?var_for:(int -> Cabol_common.Ast.data_description -> Cps_ast.var) ->
   ?list_var_for:(int -> Cps_ast.var option) ->
   ?interval_vars_for:(int -> Cabol_common.Ast.data_description ->

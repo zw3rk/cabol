@@ -157,10 +157,15 @@ let is_filler_name name = String.uppercase_ascii name = "FILLER"
     [unwraps] marks a kind test that sits immediately in front of the
     matching unwrap. With fault-guards off that test is omitted and the
     unwrap faults instead. A kind test that is not an immediate unwrap
-    stays. *)
+    stays. Lane 57: with field-kinds off every kind test is omitted,
+    whatever guards it; the unwrap still faults on the wrong kind, so a
+    malformed value rejects and a well-formed one is unaffected. *)
 let require_kind ?(policy = Policy.all_on) ?(unwraps = false) ?(skip = false)
     ~kind ~reject data_var body =
-  if skip || (unwraps && not (Policy.class_on policy Policy.Fault_guards))
+  if
+    skip
+    || (unwraps && not (Policy.class_on policy Policy.Fault_guards))
+    || not (Policy.class_on policy Policy.Field_kinds)
   then body
   else
     let code = fresh_var "v3_kind" in
@@ -196,7 +201,7 @@ let expect_constr_exact ?(policy = Policy.all_on) ?fields_var ~tag ~arity ~field
   let fields_v =
     match fields_var with Some v -> v | None -> fresh_var "v3_x_fields"
   in
-  require_kind ~kind:KConstr ~reject data_var
+  require_kind ~policy ~kind:KConstr ~reject data_var
     (bind_primop PUnConstrData [ TVar data_var ] pair
        (bind_primop PFstPair [ TVar pair ] tag_v
           (bind_primop PEq [ TVar tag_v; int_term tag ] ok
@@ -248,10 +253,12 @@ let expect_ledger_constr ?(policy = Policy.all_on) ~tag ~arity ~fields ~reject
 
 (** Kind check owned by ledger-context (never a fault guard: no unwrap
     follows it here): it stays under fault-guards off and is skipped
-    only with ledger-context off. *)
+    with ledger-context off or, lane 57, with field-kinds off. *)
 let require_ledger_kind ?(policy = Policy.all_on) ~kind ~reject data_var body =
   require_kind ~policy ~unwraps:false
-    ~skip:(not (policy_ledger_on policy))
+    ~skip:
+      ((not (policy_ledger_on policy))
+      || not (Policy.class_on policy Policy.Field_kinds))
     ~kind:(kind_of_pp kind) ~reject data_var body
 
 (** Exact-constructor check against one of [tags], owned by
@@ -332,20 +339,34 @@ let rec check_nested_field ?(policy = Policy.all_on) ~reject
   | Some PP.Txoutref ->
       let txid = fresh_var "v3_pay_txid" in
       let idx = fresh_var "v3_pay_idx" in
-      let sub_kinds =
-        match PP.txoutref_field_kinds with
-        | [ k0; k1 ] -> [ (txid, k0); (idx, k1) ]
-        | _ -> [ (txid, PP.Data_bytes); (idx, PP.Data_int) ]
-      in
-      kind_check
-        (expect_ledger_constr ~policy ~tag:PP.txoutref_tag
-           ~arity:PP.txoutref_arity
-           ~fields:[ (0, txid); (1, idx) ]
-           ~reject data_var
-           (List.fold_right
-              (fun (var, kind) acc ->
-                require_ledger_kind ~policy ~kind ~reject var acc)
-              sub_kinds body))
+      if not (Policy.class_on policy Policy.Txoutref_walk) then
+        (* Lane 57: the nested TxOutRef walk is off. Bind its fields
+           raw so downstream readers resolve, exactly as the
+           ledger-off projection does; the constructor unwrap still
+           faults on non-constructors. *)
+        let pair = fresh_var "v3_lo_pair" in
+        let fields_v = fresh_var "v3_lo_fields" in
+        bind_primop PUnConstrData [ TVar data_var ] pair
+          (bind_primop PSndPair [ TVar pair ] fields_v
+             (project_fields_unchecked ~from_var:fields_v
+                ~expected:PP.txoutref_arity
+                ~fields:[ (0, txid); (1, idx) ]
+                body))
+      else
+        let sub_kinds =
+          match PP.txoutref_field_kinds with
+          | [ k0; k1 ] -> [ (txid, k0); (idx, k1) ]
+          | _ -> [ (txid, PP.Data_bytes); (idx, PP.Data_int) ]
+        in
+        kind_check
+          (expect_ledger_constr ~policy ~tag:PP.txoutref_tag
+             ~arity:PP.txoutref_arity
+             ~fields:[ (0, txid); (1, idx) ]
+             ~reject data_var
+             (List.fold_right
+                (fun (var, kind) acc ->
+                  require_ledger_kind ~policy ~kind ~reject var acc)
+                sub_kinds body))
   | Some PP.Credential ->
       let hash = fresh_var "v3_pay_cred_hash" in
       kind_check
@@ -400,7 +421,7 @@ let expect_bytes28 ?(policy = Policy.all_on) ~reject data_var body =
   let bs = fresh_var "v3_x_bytes" in
   let len = fresh_var "v3_x_len" in
   let ok = fresh_var "v3_x_len_ok" in
-  require_kind ~kind:KBytes ~reject data_var
+  require_kind ~policy ~kind:KBytes ~reject data_var
     (bind_primop PUnBData [ TVar data_var ] bs
        (bind_primop PLengthOfByteString [ TVar bs ] len
           (bind_primop PEq [ TVar len; int_term 28 ] ok
@@ -439,7 +460,7 @@ let expect_key_hash_list ?(policy = Policy.all_on) ?list_var ~reject data_var bo
                    TIf (TVar chk, body, TError reject))))
   in
   if Policy.class_on policy Policy.Fault_guards then
-    require_kind ~kind:KList ~reject data_var walked
+    require_kind ~policy ~kind:KList ~reject data_var walked
   else
     walked
 
@@ -579,7 +600,7 @@ let expect_interval_lower ?(policy = Policy.all_on) ?(ledger_shape = false)
       (TIf (TVar is_fin,
             validate_exact_list_with_fields_explicit ~policy
               ~from_var:vars.iv_ext_fields ~expected:1 ~fields:[ (0, t) ]
-              ~reject (require_kind ~kind:KInt ~reject t yes),
+              ~reject (require_kind ~policy ~kind:KInt ~reject t yes),
             tag_in [ 0; 2 ] vars.iv_ext_tag
               (validate_exact_list_with_fields_explicit ~policy
                  ~from_var:vars.iv_ext_fields ~expected:0 ~fields:[] ~reject
@@ -834,14 +855,14 @@ let rec check_declared ?(policy = Policy.all_on) ?(ledger_shape = false) ?list_v
         expect_key_hash_list ~policy ?list_var ~reject data_var body
   | Some _, true ->
       if skip_ledger then body
-      else require_kind ~kind:KList ~reject data_var body
+      else require_kind ~policy ~kind:KList ~reject data_var body
   | Some (DtInteger | DtPosixTime), false ->
       if skip_ledger then body
-      else if fault_on then require_kind ~kind:KInt ~reject data_var body
+      else if fault_on then require_kind ~policy ~kind:KInt ~reject data_var body
       else unwrap_instead PUnIData
   | Some DtByteString, false ->
       if skip_ledger then body
-      else if fault_on then require_kind ~kind:KBytes ~reject data_var body
+      else if fault_on then require_kind ~policy ~kind:KBytes ~reject data_var body
       else unwrap_instead PUnBData
   | Some DtPaymentKeyHash, false ->
       if skip_ledger then body
@@ -979,8 +1000,13 @@ let bind_declared_fields ?(policy = Policy.all_on) ?(ledger = false) ~from_var
     child is checked as one List field of its declared count even when
     it carries no typed USAGE (the indexed reader unLists that field,
     so an unchecked child faults at read); [var_for pos child] names the
-    field variable. *)
+    field variable. Lane 57: [shape_on] is the fine family that owns
+    this walk's arity proof (txinfo-arity for the TxInfo envelope,
+    scriptinfo-payload for script-info children). With it off the walk
+    is the raw projection, exactly as with ledger-context off; the
+    typed-children checks still run on the projected variables. *)
 let validate_exact_typed ?(policy = Policy.all_on) ?(ledger_shape = false)
+    ?(shape_on = true)
     ?(var_for = fun _ _ -> fresh_var "v3_dt_field")
     ?(list_var_for = fun _ -> None) ?interval_vars_for ~from_var ~expected
     ~positioned ~reject ~reject_for body =
@@ -1016,8 +1042,10 @@ let validate_exact_typed ?(policy = Policy.all_on) ?(ledger_shape = false)
             ?interval_vars d ~reject:(reject_for d) field_var acc)
       typed body
   in
-  if ledger_shape && not (Policy.class_on policy Policy.Ledger_context) then
-    project_fields_unchecked ~from_var ~expected ~fields:vars checks
+  if
+    ledger_shape
+    && (not (Policy.class_on policy Policy.Ledger_context) || not shape_on)
+  then project_fields_unchecked ~from_var ~expected ~fields:vars checks
   else
     validate_exact_list_with_fields_explicit ~policy
       ~force_explicit:(not ledger_shape) ~from_var ~expected ~fields:vars
