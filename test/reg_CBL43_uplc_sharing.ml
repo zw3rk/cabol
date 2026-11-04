@@ -485,9 +485,17 @@ let check_fires _ =
               | None -> assert_failure "L42R5 emitted no UPLC"
               | Some u2 ->
                   let lb = flat_bytes u2 in
-                  assert_equal ~msg:"L42R5 flat bytes pinned" 949 lb;
+                  (* Lane 43 r10 merge re-pin: with main bc4133c59 (lane
+                     48 purpose-shape gate) as L42R5, the gate preamble
+                     moves the probe from 949 to 1009 flat bytes and the
+                     merged (gate + sharing) output from 729 to 790; the
+                     S2 provable take still fires (postshare stats) and
+                     the recovered shrink is preserved (1009 -> 790,
+                     was 949 -> 729). The pre-gate pins hold against a
+                     lane-42 reference exe. *)
+                  assert_equal ~msg:"L42R5 flat bytes pinned" 1009 lb;
                   assert_equal ~msg:"HEAD must recover the r6 shrink (S2 provable take)"
-                    729 hb)
+                    790 hb)
 
 (** Value cell: first-line equality HEAD vs L42R5 plus the pinned HEAD
     line, at -O 1 and default, over accept/reject/shadow cases. *)
