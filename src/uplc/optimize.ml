@@ -2469,6 +2469,12 @@ let factor_flat_bits term =
     floor the duplicate-byte census uses). *)
 let min_factor_bits = 64
 
+(* Lane 42 R7 used an estimator-plus-margin artifact gate
+   ([artifact_gate_pick] with a 2048-bit margin). R8 decides on exact
+   encoded bytes instead ([Cabol_backend.Compile.gate_pick_winner]),
+   so the margin and pick are removed; the estimator stays for the
+   O3 factoring pass ranking. *)
+
 (** Fee prices from the pinned protocol parameters (see
     scripts/cost/fee.py): one script byte 44 lovelace, one CEK step
     16,000 CPU + 100 memory. *)
@@ -5812,6 +5818,19 @@ let rec node_count = function
       + List.fold_left (fun acc branch -> acc + node_count branch) 0 branches
   | Var _ | Constant _ | Error | Builtin _ -> 1
 
+(** Default-off continuation statistics (lane 42 W1): with
+    [CABOL_DEBUG_CONT_STATS=1], each pipeline stage below reports one
+    [cont-stats uplc-pass ...] line with the UPLC node count.
+    Normal builds (flag unset) only pay one environment lookup per
+    stage. *)
+let cont_stats_enabled () =
+  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+
+let note_uplc_pass name term =
+  if cont_stats_enabled () then
+    Printf.eprintf "cont-stats uplc-pass %s nodes=%d\n%!" name (node_count term);
+  term
+
 (** O3 pipeline body shared by [optimize_at_level] and
     [optimize_o3_without_factor]. The paired control runs every O3 pass
     except the final factoring pass, so other O3 savings cannot mask a
@@ -5829,6 +5848,13 @@ let optimize_o3_term ~factor term =
   let timed ~round name pass term = PT.with_pass ~round name (fun () -> pass term) in
   let rec fixpoint round term =
     if PT.enabled () then PT.note_size ~round "fixpoint-in" (node_count term);
+    let term =
+      if cont_stats_enabled () then
+        (Printf.eprintf "cont-stats uplc-pass o3-fixpoint round=%d nodes=%d\n%!"
+           round (node_count term);
+         term)
+      else term
+    in
     let term' =
       term
       |> timed ~round "identity" optimize_identity_applications
@@ -5845,8 +5871,11 @@ let optimize_o3_term ~factor term =
   in
   let after_fb =
     term
+    |> note_uplc_pass "o3-in"
     |> timed ~round:0 "zshare" (gate "zshare" share_z_combinator) (* Share Z combinator before other passes *)
+    |> note_uplc_pass "o3-zshare"
     |> fixpoint 1               (* Run standard passes to fixpoint *)
+    |> note_uplc_pass "o3-fixpoint-done"
     (* PV11: single-shot case/dropList shaping after the fixpoint and
        before CSE + share_forced_builtins (builtins still inline).
        choosedata runs first: its R1 results are known-Bool
@@ -5871,21 +5900,31 @@ let optimize_o3_term ~factor term =
        dead-binding cleanup right after pv11list (see
        DEBT-UPLC-O3-SINGLE-SHOT-NONIDEMPOTENT). *)
     |> timed ~round:0 "choosedata" (gate "choosedata" choosedata_kind_test)
+    |> note_uplc_pass "o3-choosedata"
     |> timed ~round:0 "pv11case" (gate "pv11case" ifthenelse_to_case)
+    |> note_uplc_pass "o3-pv11case"
     |> timed ~round:0 "lazycase" (gate "lazycase" bool_case_delay_elision)
+    |> note_uplc_pass "o3-lazycase"
     |> timed ~round:0 "pv11drop" (gate "pv11drop" taillist_chain_to_droplist)
+    |> note_uplc_pass "o3-pv11drop"
     |> timed ~round:0 "pv11pair" (gate "pv11pair" pair_destructure_to_case)
+    |> note_uplc_pass "o3-pv11pair"
     |> timed ~round:0 "pv11list" (gate "pv11list" nulltest_to_list_case)
+    |> note_uplc_pass "o3-pv11list"
     |> timed ~round:0 "beta2" (gate "beta2" beta2_reduce)
+    |> note_uplc_pass "o3-beta2"
     |> timed ~round:0 "cse" (gate "cse" Cse.apply_cse) (* CSE on the fully reduced term *)
+    |> note_uplc_pass "o3-cse"
     |> timed ~round:0 "deadbind-cse" eliminate_dead_bindings_fixpoint  (* Clean up after CSE *)
+    |> note_uplc_pass "o3-deadbind-cse"
     |> timed ~round:0 "fbprelude" (gate "fbprelude" share_forced_builtins) (* Hoist forced builtins last — must be *)
                                 (* outermost to avoid scope issues with CSE *)
+    |> note_uplc_pass "o3-fbprelude"
   in
   if factor then
     after_fb
     |> timed ~round:0 "factor" (gate "factor" factor_repeated_subtrees) (* Size-driven code factoring last: *)
-                                (* O0/O1/O2 never reach it *)
+    |> note_uplc_pass "o3-factor" (* O0/O1/O2 never reach it *)
   else after_fb
 
 (** O3 with the factoring pass disabled (paired factoring control). *)
@@ -5899,14 +5938,23 @@ let optimize_at_level level term =
   | Cabol_common.Optimization_level.O1 ->
       (* Basic: identity elimination + dead binding elimination *)
       term
+      |> note_uplc_pass "o1-in"
       |> optimize_identity_applications
+      |> note_uplc_pass "o1-identity"
       |> eliminate_dead_bindings_fixpoint
+      |> note_uplc_pass "o1-deadbind"
   | Cabol_common.Optimization_level.O2 ->
       (* Aggressive: all passes with dead binding elimination *)
       term
+      |> note_uplc_pass "o2-in"
       |> optimize_identity_applications
+      |> note_uplc_pass "o2-identity"
       |> eliminate_dead_bindings_fixpoint
+      |> note_uplc_pass "o2-deadbind"
       |> beta_reduce
+      |> note_uplc_pass "o2-beta"
       |> constant_fold
+      |> note_uplc_pass "o2-constfold"
       |> eliminate_dead_bindings_fixpoint  (* Re-run after beta reduction *)
+      |> note_uplc_pass "o2-deadbind2"
   | Cabol_common.Optimization_level.O3 -> optimize_o3_term ~factor:true term

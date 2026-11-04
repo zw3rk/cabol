@@ -513,6 +513,20 @@
  (action
   (run %{test})))
 
+; Lane 52: an OCCURS table inside a USAGE DATA TAG datum group is one
+; field holding a Data List of exactly n elements. The shared gate now
+; checks that shape (element kind per PIC/USAGE); unsupported element
+; kinds refuse at compile time, located. Evaluated with the real pluc
+; on PATH (fail closed when absent).
+(test
+ (name reg_CBL52_occurs_datum_list)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_CBL52_occurs_datum_list)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; CBL-62: unsubscripted table-field references refuse with the located
 ; [CBL-62] diagnostic at every element position; whole-table positions
 ; (SEARCH, LENGTH OF, CONTAINS, DISPLAY, INSPECT target) and subscripted
@@ -774,6 +788,34 @@
   (setenv OUNIT_RUNNER sequential
    (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
     (run %{test})))))
+
+; Lane 42: continuation-sharing value parity (hash-cons sweep +
+; codegen emit-once). Same value-level route (real exes, real pluc on
+; PATH), at O1 and default. Each cell pins the HEAD value and
+; requires the outcome identical to L41 (CABOL_CBL42_L41, lane-41
+; base). Without the L41 exe the equality assertions SKIP, never
+; pass. Plus one mechanism cell asserting the sweep fires.
+(test
+ (name reg_CBL42_continuation_sharing)
+ (libraries ounit2 unix)
+ (modules reg_CBL42_continuation_sharing)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
+; Lane 43 round 4 (review r2 N2): flat-encoder battery against the
+; real pluc on PATH (fail closed when absent: the battery skips with
+; a message). Compares Cabol_uplc.Flat_encode hex with pluc flat
+; output on all 212 adversarial cases; cases pluc rejects must
+; encode to None.
+(test
+ (name flat_encode_pluc_battery)
+ (libraries ounit2 unix cabol_uplc zarith)
+ (modules flat_encode_pluc_battery)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
 
 ; Lane 41 r5: branch continuations (review N12 — every IF/EVALUATE/
 ; SEARCH/MATCHING arm runs the rest exactly once; halts keep none).

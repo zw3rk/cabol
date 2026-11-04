@@ -139,6 +139,22 @@ let reset_var_counter () =
   current_stmt_node := None;
   lane38_pending := []
 
+(** Lane-42 R9 G2: snapshot/restore the CPS fresh-name counter only
+    (not the side tables). The direct CLI routes ([run], [blueprint])
+    share one CPS transform between the gate's two variants, so the
+    second variant would otherwise start from the first variant's
+    counter value and mint differently-numbered names. Restoring the
+    entry value before each variant makes the kept variant's text
+    equal a standalone compile of that variant. The side tables need
+    no restore here: [fresh_var_locs] is write-only on this path
+    (read at transform time, before the gate, and on the backend
+    source-map path, which these routes do not emit), and
+    [data_bound_names]/[current_stmt_loc]/[lane38_pending] are
+    transform-time state the variants only read. *)
+let var_counter_value () = !var_counter
+
+let restore_var_counter v = var_counter := v
+
 (** Spelling of the fresh temporaries the TxInfo legacy decode allocates
     ([unpack_constr_fields] / [extract_txinfo_field] in
     {!Transform_v3_helpers}). While true (the default) they keep the

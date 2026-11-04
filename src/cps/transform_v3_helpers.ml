@@ -432,6 +432,37 @@ let expect_key_hash_list ?(policy = Policy.all_on) ?list_var ~reject data_var bo
   else
     walked
 
+(** A fixed [OCCURS n TIMES] table in a positional record: one field
+    holding a Data list of exactly [n] elements, each checked by
+    [elem]. The kind is proven before the unwrap; every step is
+    null-tested before it is taken, so a short or long list ends in
+    the script's own [error] term, never in a builtin fault (the
+    "total decode" rule above). [elem] is the per-element check
+    selected by the item's declared kind: [expect_bytes28] for
+    PAYMENT-KEY-HASH, an integer check for INTEGER / POSIX-TIME, a
+    bytes check for BYTE-STRING, and no check for an untyped or group
+    item (a group element is a Constr the reader destructures; an
+    untyped element has no kind to prove). A fixed table is one field:
+    the declared count is the list length, not extra Constr fields
+    (CU-032's banner: [owner pkh (n entries)] is one entry of the
+    datum Constr; the indexed reader unLists that same field). *)
+let expect_fixed_occurs ?(policy = Policy.all_on) ?list_var ~n ~elem ~reject
+    data_var body =
+  let lst =
+    match list_var with Some v -> v | None -> fresh_var "v3_fix_list"
+  in
+  let elem_vars = List.init n (fun _ -> fresh_var "v3_fix_elem") in
+  let fields = List.mapi (fun i v -> (i, v)) elem_vars in
+  let checked = List.fold_right (fun v acc -> elem v acc) elem_vars body in
+  let listed =
+    bind_primop PUnListData [ TVar data_var ] lst
+      (validate_exact_list_with_fields_explicit ~policy ~force_explicit:true
+         ~from_var:lst ~expected:n ~fields ~reject checked)
+  in
+  if Policy.class_on policy Policy.Fault_guards then
+    require_kind ~policy ~kind:KList ~reject data_var listed
+  else listed
+
 (** Variables the interval check binds for the statements that read the
     same interval later (they reuse the decomposition instead of walking
     TxInfo, interval, bound, point and closure again). *)
@@ -570,6 +601,119 @@ let expect_interval_lower ?(policy = Policy.all_on) ?(ledger_shape = false)
                                      TIf (TVar all_ok, body, TError reject)))))),
                        TError reject))))))))
 
+(** Project [fields] and step [expected] places, with no null test.
+    A short list faults at head or tail. Used when a ledger shape check
+    is off. Moved ahead of [check_declared]: the recursive group check
+    below projects nested groups the same way. *)
+let project_fields_unchecked ~from_var ~expected ~fields body =
+  let field_at index =
+    List.find_opt (fun (field_index, _) -> field_index = index) fields
+  in
+  let rec walk current index =
+    if index = expected then body
+    else
+      let tail = fresh_var "v3_shape_tail" in
+      let rest = walk tail (index + 1) in
+      let rest =
+        match field_at index with
+        | None -> rest
+        | Some (_, field_var) ->
+            bind_primop PHeadList [ TVar current ] field_var rest
+      in
+      bind_primop PTailList [ TVar current ] tail rest
+  in
+  walk from_var 0
+
+(** Native kind of one OCCURS element, shared by the datum gate and
+    every reader unwrap site so they cannot disagree on any
+    combination: the declared USAGE decides first (BYTE-STRING /
+    PAYMENT-KEY-HASH are bytes; INTEGER / POSIX-TIME are integers);
+    with no typed USAGE the PIC decides (X/A are bytes, anything else
+    — including a missing PIC, the documented integer fallback — is
+    an integer). A POSIX-TIME-RANGE element keeps the historical
+    integer answer: the datum boundary refuses that combination at
+    compile time, and untagged reads keep their legacy unwrap. *)
+type elem_kind = EBytes | EInt
+
+let elem_kind_of_decl picture declared =
+  match declared with
+  | Some (DtByteString | DtPaymentKeyHash) -> EBytes
+  | Some (DtInteger | DtPosixTime | DtPosixTimeRange) -> EInt
+  | None -> (
+      match picture with
+      | Some pic when String.contains pic 'X' || String.contains pic 'A' ->
+          EBytes
+      | _ -> EInt)
+
+(** Subordinate items of a group that occupy datum fields: every data
+    description except REDEFINES overlays (they name their base's
+    field) and condition names. FILLER occupies a position and
+    carries no check. Mirrors the walker's [declared_children]. *)
+let datum_fields (d : data_description) : data_description list =
+  List.filter_map
+    (fun (e : data_entry node) ->
+      match e.node with
+      | DataDescription k when k.redefines = None -> Some k
+      | DataDescription _ | ConditionName _ -> None)
+    d.subordinates
+
+(** An ordinary nested group the boundary recurses into: no OCCURS
+    (static or DYNAMIC) and no typed USAGE of its own, but at least
+    one non-FILLER subordinate datum field. TAGged or untagged
+    alike — the tag only decides the expected constructor. *)
+let is_plain_group (d : data_description) =
+  d.occurs = None && not d.occurs_dynamic && d.declared_type = None
+  && List.exists
+       (fun (k : data_description) -> not (is_filler_name k.name))
+       (datum_fields d)
+
+(** Expected constructor tag of a nested group value: its declared
+    TAG number, else 0 for an untagged group. *)
+let group_tag_number (d : data_description) =
+  match d.tag with Some (TagNumber n, _) -> n | _ -> 0
+
+(** A PIC-only subordinate field of a group element (lane 52 R3 N2): a
+    scalar carrying a picture but no typed USAGE, no OCCURS (static or
+    DYNAMIC), no TAG, no MAP-OF, no subordinate fields and not
+    optional — exactly the fields the pre-R3 group check skipped while
+    the reader unwraps them by PIC. Groups (children or TAG), dynamic
+    lists (checked as whole lists when typed, never per element) and
+    OPTIONAL items (whose Maybe wrapper is not a scalar) are excluded,
+    so they keep their established treatment. *)
+let is_pic_scalar_field (k : data_description) =
+  k.declared_type = None && k.occurs = None && not k.occurs_dynamic
+  && k.tag = None && k.map_of = None && not k.optional_item
+  && k.picture <> None && datum_fields k = []
+
+(** Contents check of one PIC-only subordinate field (lane 52 R3 N2):
+    the field must be its PIC kind — bytes for PIC X/A, integer
+    otherwise — the same rule the reader uses for such fields at any
+    scope, since no USAGE can disagree with it. A malformed field
+    rejects in the explicit error term; with fault-guards off the kind
+    degrades to the reader's own builtin fault, like every other
+    element check; under a ledger-shape walk with ledger-context off
+    the value projects unchecked, like the surrounding walk. *)
+let check_pic_scalar_field ?(policy = Policy.all_on) ?(ledger_shape = false)
+    (k : data_description) ~reject field_var body =
+  if ledger_shape && not (Policy.class_on policy Policy.Ledger_context) then
+    body
+  else
+    let is_bytes =
+      match k.picture with
+      | Some pic when String.contains pic 'X' || String.contains pic 'A' ->
+          true
+      | _ -> false
+    in
+    if Policy.class_on policy Policy.Fault_guards then
+      require_kind ~policy
+        ~kind:(if is_bytes then KBytes else KInt)
+        ~reject field_var body
+    else
+      let discarded = fresh_var "v3_fault_unwrap" in
+      bind_primop
+        (if is_bytes then PUnBData else PUnIData)
+        [ TVar field_var ] discarded body
+
 (** The boundary check of a declared type: "a declared type is checked
     where the Data enters". [None] when the item declares no typed USAGE.
 
@@ -581,7 +725,7 @@ let expect_interval_lower ?(policy = Policy.all_on) ?(ledger_shape = false)
     - USAGE POSIX-TIME-RANGE: the interval and its lower bound
       ([expect_interval_lower]).
     - Any other OCCURS DYNAMIC: a list (its elements are not checked). *)
-let check_declared ?(policy = Policy.all_on) ?(ledger_shape = false) ?list_var
+let rec check_declared ?(policy = Policy.all_on) ?(ledger_shape = false) ?list_var
     ?interval_vars (d : data_description) ~reject data_var body =
   let ledger_on = Policy.class_on policy Policy.Ledger_context in
   let fault_on = Policy.class_on policy Policy.Fault_guards in
@@ -593,8 +737,83 @@ let check_declared ?(policy = Policy.all_on) ?(ledger_shape = false) ?list_var
     let discarded = fresh_var "v3_fault_unwrap" in
     bind_primop op [ TVar data_var ] discarded body
   in
-  match d.declared_type, d.occurs_dynamic with
-  | Some DtPaymentKeyHash, true ->
+  (* A static OCCURS n TIMES item in a positional record is one field
+     holding a Data list of exactly n elements (same shape the indexed
+     reader unLists); the scalar arms below would demand one scalar
+     element instead, which no datum satisfies together with the
+     reader. FIELD-INDEX aliases keep the legacy treatment: the index
+     names a ledger field whose length the ledger owns (the signatory
+     scan bound), so no shape is asserted there. *)
+  match d.occurs with
+  | Some (n, _) when d.field_index = None ->
+      if skip_ledger then
+        match list_var with
+        | Some v -> bind_primop PUnListData [ TVar data_var ] v body
+        | None -> body
+      else
+        let elem_int hd cont =
+          if fault_on then require_kind ~policy ~kind:KInt ~reject hd cont
+          else
+            let discarded = fresh_var "v3_fault_unwrap" in
+            bind_primop PUnIData [ TVar hd ] discarded cont
+        in
+        let elem_bytes hd cont =
+          if fault_on then require_kind ~policy ~kind:KBytes ~reject hd cont
+          else
+            let discarded = fresh_var "v3_fault_unwrap" in
+            bind_primop PUnBData [ TVar hd ] discarded cont
+        in
+        (match d.declared_type with
+         | Some DtPaymentKeyHash ->
+             expect_fixed_occurs ~policy ?list_var ~n
+               ~elem:(expect_bytes28 ~policy ~reject) ~reject data_var body
+         | Some (DtInteger | DtPosixTime) ->
+             expect_fixed_occurs ~policy ?list_var ~n ~elem:elem_int ~reject
+               data_var body
+         | Some DtByteString ->
+             expect_fixed_occurs ~policy ?list_var ~n ~elem:elem_bytes ~reject
+               data_var body
+         | Some DtPosixTimeRange ->
+             (* Refused at compile time by [refuse_unsupported_occurs]
+                before lowering runs; reaching here means the guard was
+                bypassed, so fail loudly instead of emitting a program. *)
+             Transform_error.raise
+               (Transform_error.UnsupportedPattern
+                  (Printf.sprintf
+                     "OCCURS item %s declares USAGE POSIX-TIME-RANGE, which \
+                      the datum boundary cannot check" d.name))
+         | None -> (
+             match datum_fields d with
+             | [] -> (
+                 (* A scalar table: the element kind is the shared
+                    gate/reader rule ([elem_kind_of_decl]) — PIC X/A
+                    unwraps bytes, anything else (including a missing
+                    PIC, the documented integer fallback) unwraps an
+                    integer — so the gate proves exactly what the
+                    reader consumes. *)
+                 match elem_kind_of_decl d.picture None with
+                 | EBytes ->
+                     expect_fixed_occurs ~policy ?list_var ~n
+                       ~elem:elem_bytes ~reject data_var body
+                 | EInt ->
+                     expect_fixed_occurs ~policy ?list_var ~n ~elem:elem_int
+                       ~reject data_var body)
+             | _ ->
+                 (* A table of groups: every element is a Constr
+                    carrying exactly the declared subordinate fields,
+                    checked recursively. *)
+                 expect_fixed_occurs ~policy ?list_var ~n
+                   ~elem:
+                     (check_group_value ~policy
+                        ~tag:(group_tag_number d)
+                        ~reject
+                        ~reject_for:(fun (k : data_description) ->
+                          Printf.sprintf "%s %s" reject k.name)
+                        d)
+                   ~reject data_var body))
+  | _ -> (
+      match d.declared_type, d.occurs_dynamic with
+      | Some DtPaymentKeyHash, true ->
       if skip_ledger then
         let lst =
           match list_var with Some v -> v | None -> fresh_var "v3_kh_list"
@@ -619,7 +838,80 @@ let check_declared ?(policy = Policy.all_on) ?(ledger_shape = false) ?list_var
   | Some DtPosixTimeRange, false ->
       expect_interval_lower ~policy ~ledger_shape ?vars:interval_vars ~reject
         data_var body
-  | None, _ -> body
+  | None, _ -> body)
+
+(** Contents check of one nested group value: [data_var] must be
+    [Constr tag] with exactly the declared subordinate fields, each
+    typed, static-OCCURS or PIC-only child checked (groups recurse). Short or
+    long field lists end in the explicit reject, never in a head/tail
+    fault; element kinds degrade to builtin faults with fault-guards
+    off, like every other element check. Under a ledger-shape walk
+    with ledger-context off the value is projected unchecked, like
+    the surrounding walk. *)
+and check_group_value ?(policy = Policy.all_on) ?(ledger_shape = false)
+    ~tag ~reject
+    ~reject_for
+    (d : data_description) data_var body =
+  let children = datum_fields d in
+  let positioned = List.mapi (fun i k -> (i, k)) children in
+  let expected = List.length children in
+  let typed =
+    List.filter
+      (fun (_, (k : data_description)) ->
+        (k.declared_type <> None || k.occurs <> None || is_plain_group k
+         || is_pic_scalar_field k)
+        && not (is_filler_name k.name))
+      positioned
+  in
+  let vars =
+    List.fold_left
+      (fun acc (pos, _) ->
+        if List.mem_assoc pos acc then acc
+        else acc @ [ (pos, fresh_var "v3_dt_field") ])
+      [] typed
+  in
+  let checks =
+    List.fold_right
+      (fun (pos, (k : data_description)) acc ->
+        let field_var = List.assoc pos vars in
+        if is_plain_group k then
+          check_group_value ~policy ~ledger_shape ~tag:(group_tag_number k)
+            ~reject:(reject_for k) ~reject_for:reject_for k field_var acc
+        else if is_pic_scalar_field k then
+          check_pic_scalar_field ~policy ~ledger_shape k
+            ~reject:(reject_for k) field_var acc
+        else
+          check_declared ~policy ~ledger_shape k ~reject:(reject_for k)
+            field_var acc)
+      typed body
+  in
+  if ledger_shape && not (Policy.class_on policy Policy.Ledger_context) then
+    let pair = fresh_var "v3_grp_pair" in
+    let fields_v = fresh_var "v3_grp_fields" in
+    bind_primop PUnConstrData [ TVar data_var ] pair
+      (bind_primop PSndPair [ TVar pair ] fields_v
+         (project_fields_unchecked ~from_var:fields_v ~expected ~fields:vars
+            checks))
+  else
+    let pair = fresh_var "v3_grp_pair" in
+    let tag_v = fresh_var "v3_grp_tag" in
+    let tag_ok = fresh_var "v3_grp_tag_ok" in
+    let fields_v = fresh_var "v3_grp_fields" in
+    let counted =
+      validate_exact_list_with_fields_explicit ~policy ~force_explicit:true
+        ~from_var:fields_v ~expected ~fields:vars ~reject checks
+    in
+    let tagged =
+      bind_primop PUnConstrData [ TVar data_var ] pair
+        (bind_primop PFstPair [ TVar pair ] tag_v
+           (bind_primop PEq [ TVar tag_v; int_term tag ] tag_ok
+              (TIf (TVar tag_ok,
+                    bind_primop PSndPair [ TVar pair ] fields_v counted,
+                    TError reject))))
+    in
+    if Policy.class_on policy Policy.Fault_guards then
+      require_kind ~policy ~kind:KConstr ~reject data_var tagged
+    else tagged
 
 (** As [validate_exact_list], while projecting selected fields from the same
     fixed chain.  This keeps outer constructor fields bound once and avoids
@@ -672,7 +964,10 @@ let bind_declared_fields ?(policy = Policy.all_on) ?(ledger = false) ~from_var
     children in ONE walk. [positioned] pairs each child with its field
     position (FILLER occupies a position and counts for [expected], but
     carries no check). A child whose USAGE is typed is checked as its
-    declared type after the count is proven; [var_for pos child] names the
+    declared type after the count is proven, and every static-OCCURS
+    child is checked as one List field of its declared count even when
+    it carries no typed USAGE (the indexed reader unLists that field,
+    so an unchecked child faults at read); [var_for pos child] names the
     field variable. *)
 let validate_exact_typed ?(policy = Policy.all_on) ?(ledger_shape = false)
     ?(var_for = fun _ _ -> fresh_var "v3_dt_field")
@@ -681,7 +976,8 @@ let validate_exact_typed ?(policy = Policy.all_on) ?(ledger_shape = false)
   let typed =
     List.filter
       (fun (_, (d : data_description)) ->
-        d.declared_type <> None && not (is_filler_name d.name))
+        (d.declared_type <> None || d.occurs <> None || is_plain_group d)
+        && not (is_filler_name d.name))
       positioned
   in
   let vars =
@@ -693,11 +989,20 @@ let validate_exact_typed ?(policy = Policy.all_on) ?(ledger_shape = false)
   let checks =
     List.fold_right
       (fun (pos, (d : data_description)) acc ->
-        let interval_vars =
-          match interval_vars_for with Some f -> f pos d | None -> None
-        in
-        check_declared ~policy ~ledger_shape ?list_var:(list_var_for pos)
-          ?interval_vars d ~reject:(reject_for d) (List.assoc pos vars) acc)
+        let field_var = List.assoc pos vars in
+        if is_plain_group d then
+          (* An ordinary nested group: the value must be a Constr with
+             exactly the declared subordinate fields, checked
+             recursively — a static table buried in a group has
+             exactly its declared count wherever it sits. *)
+          check_group_value ~policy ~ledger_shape ~tag:(group_tag_number d)
+            ~reject:(reject_for d) ~reject_for:reject_for d field_var acc
+        else
+          let interval_vars =
+            match interval_vars_for with Some f -> f pos d | None -> None
+          in
+          check_declared ~policy ~ledger_shape ?list_var:(list_var_for pos)
+            ?interval_vars d ~reject:(reject_for d) field_var acc)
       typed body
   in
   if ledger_shape && not (Policy.class_on policy Policy.Ledger_context) then
@@ -781,6 +1086,275 @@ let check_txinfo_positions ctx =
               name its field with FIELD-INDEX."
              d.name idx txinfo_field_count (txinfo_field_count - 1)))
     (txinfo_children ctx)
+
+(** A static OCCURS item whose element kind the boundary cannot check is
+    refused at compile time, at the declaration site, before any
+    projection is generated: emitting a gate the reader cannot satisfy
+    would compile an always-reject program. Today that is USAGE
+    POSIX-TIME-RANGE (an interval element has no boundary check and an
+    indexed read unwraps it as an integer and faults). The scan covers
+    exactly the items the boundary checks, so every [check_declared]
+    path that can raise is guarded and nothing else is refused:
+
+    - the TX-INFO boundary always lowers ([validate_exact_typed] over
+      the typed children), so those items are always in scope;
+    - the script-info datum boundary only exists on tagged records
+      (the M4 walker drives the preamble bindings; untagged records
+      keep the legacy bind, which checks nothing), so an untagged
+      record's interior is never refused;
+    - within the walker, a script-info child itself is checked
+      ([bind_child]'s [check_declared]), and recursion enters only a
+      checked group — a TAGged group ([exact_fields]) — while an
+      untagged direct child stays opaque, exactly like the boundary. *)
+let refuse_unsupported_occurs ctx =
+  let refuse_self (d : data_description) loc =
+    match d.occurs, d.declared_type with
+    | Some _, Some DtPosixTimeRange when d.field_index = None ->
+        Transform_error.raise_located loc
+          (Printf.sprintf
+             "OCCURS item %s declares USAGE POSIX-TIME-RANGE: an \
+              interval table has no datum-boundary check and an \
+              indexed read would fault; remove OCCURS or change \
+              the usage."
+             d.name)
+    | _ -> ()
+  in
+  (* Items inside one checked group: the item itself, then — once
+     inside a checked group — every nested item. [nested] is false
+     for a script-info child (only a TAGged one opens recursion) and
+     true below it (the boundary recurses through ordinary and TAGged
+     groups alike). FILLER carries no check; a REDEFINES overlay is
+     only reached at the walker's top level, never through
+     [exact_fields]. *)
+  let rec refuse_nodes ~nested entries =
+    List.iter
+      (fun (e : data_entry node) ->
+        match e.node with
+        | ConditionName _ -> ()
+        | DataDescription d when is_filler_name d.name -> ()
+        | DataDescription d when d.redefines <> None && nested -> ()
+        | DataDescription d ->
+            refuse_self d (Some e.loc);
+            if nested || d.tag <> None then
+              refuse_nodes ~nested:true d.subordinates)
+      entries
+  in
+  (* The transaction boundary always lowers: every typed child in the
+     sixteen fields is checked by name, so it is refused here too. *)
+  List.iter
+    (fun (idx, _implicit, (d : data_description), loc) ->
+      if idx >= 0 && idx < txinfo_field_count
+         && not (is_filler_name d.name) && d.redefines = None
+      then refuse_self d (Some loc))
+    (txinfo_children ctx);
+  (* The script-info datum boundary exists only on tagged records. *)
+  if Cabol_common.Linkage_role.si_tagged ctx.linkage_records
+       ctx.linkage_pieces
+  then
+    match
+      Cabol_common.Linkage_role.script_info_desc ctx.linkage_records
+        ctx.linkage_pieces
+    with
+    | None -> ()
+    | Some si -> refuse_nodes ~nested:false si.subordinates
+
+(** Whether an element read binding the LINKAGE chain [chain]
+    (outermost first, 01-exclusive, as [linkage_result_chain] returns
+    it) through the record [outer] is served by the datum-boundary
+    gate (lane 52 R3 B3). Inside that scope the gate proves the
+    element kind from the declared USAGE first, so the reader must
+    unwrap with the same USAGE-first rule
+    ([elem_kind_of_decl]); outside it no gate constrains the element,
+    so the reader keeps the legacy PIC rule (X/A unwraps bytes,
+    anything else — including a missing PIC — unwraps an integer),
+    exactly as the pre-lane-52 compiler. The two rules agree whenever
+    the declaration carries no typed USAGE (or the PIC already says
+    what the USAGE says), so consulting this predicate only changes
+    reads whose PIC and USAGE disagree.
+
+    The scope mirrors the boundary exactly: TX-INFO checks only its
+    typed direct children in the sixteen fields; the script-info
+    datum boundary exists only on tagged records, visits every
+    non-FILLER script-info child, recurses from a top-level child
+    into TAGged groups and static OCCURS tables (an untagged
+    non-table child stays opaque), and below that through static
+    OCCURS tables and ordinary nested groups — the same walk
+    [refuse_unsupported_occurs] documents, with FIELD-INDEX tables
+    and REDEFINES overlays never element-checked. A declaration the
+    reader cannot serve consistently there (USAGE POSIX-TIME-RANGE)
+    is refused at compile time by [refuse_unsupported_occurs], so
+    reaching the reader in scope always has a consistent answer. *)
+let linkage_chain_in_checked_scope ctx ~outer
+    (chain : Cabol_common.Ast.data_description list) =
+  let same_scope_name a b =
+    String.uppercase_ascii a = String.uppercase_ascii b
+  in
+  let pieces = ctx.linkage_pieces in
+  let records = ctx.linkage_records in
+  (* A group the boundary recurses through below a visited parent: a
+     static OCCURS table (its elements [check_group_value] visits)
+     or an ordinary nested group ([is_plain_group]). Mirrors the two
+     recursion sites ([validate_exact_typed] and [check_group_value],
+     which test exactly this condition). *)
+  let scope_recurses (d : Cabol_common.Ast.data_description) =
+    (match d.occurs with
+    | Some _ -> d.field_index = None
+    | None -> false)
+    || is_plain_group d
+  in
+  (* A visited parent's subordinate the boundary visits: typed,
+     static-OCCURS, nested-group or PIC-only scalar — never FILLER
+     and never a REDEFINES overlay. Mirrors the
+     [validate_exact_typed]/[check_group_value] filters. *)
+  let scope_child_ok (k : Cabol_common.Ast.data_description) =
+    (not (is_filler_name k.name)) && k.redefines = None
+    && (k.declared_type <> None || k.occurs <> None || is_plain_group k
+        || is_pic_scalar_field k)
+  in
+  (* A visited script-info child the boundary descends into: a TAGged
+     group ([exact_fields]) or a static OCCURS table
+     ([check_declared]'s group arm). An untagged non-table child is
+     opaque. Mirrors [Transform_si_walker.bind_child]. *)
+  let scope_top_recurses (d : Cabol_common.Ast.data_description) =
+    d.tag <> None
+    || (match d.occurs with
+       | Some _ -> d.field_index = None
+       | None -> false)
+  in
+  (* The read item itself is element-checked: overlays name their
+     base's field and FILLER occupies an unchecked position, while a
+     FIELD-INDEX table keeps the legacy treatment (the index names a
+     ledger field whose length the ledger owns). A static OCCURS table
+     is element-checked; an OCCURS DYNAMIC table is element-checked
+     only for USAGE PAYMENT-KEY-HASH, whose elements the gate checks
+     ([check_declared]'s key-hash-list arm) — every other DYNAMIC list
+     the gate checks only as a container, so its elements keep the
+     legacy rule. *)
+  let leaf_ok (d : Cabol_common.Ast.data_description) =
+    (not (is_filler_name d.name)) && d.redefines = None
+    && (match d.occurs with
+       | Some _ -> d.field_index = None
+       | None ->
+           (not d.occurs_dynamic)
+           || (d.field_index = None
+              && d.declared_type = Some DtPaymentKeyHash))
+  in
+  (* Descent from a visited desc [d] along [rest]: every step must be
+     a visited subordinate of a recursed parent. *)
+  let rec descend_top d rest =
+    match rest with
+    | [] -> leaf_ok d
+    | next :: rest' ->
+        if (not (scope_top_recurses d)) || not (scope_child_ok next) then
+          false
+        else descend_nested next rest'
+  and descend_nested d rest =
+    match rest with
+    | [] -> leaf_ok d
+    | next :: rest' ->
+        if (not (scope_recurses d)) || not (scope_child_ok next) then
+          false
+        else descend_nested next rest'
+  in
+  (* Direct TX-INFO child index of the named leaf, when it names a
+     checked datum child. Mirrors [txinfo_children]'s positions. *)
+  let txinfo_child_index name =
+    let rec go = function
+      | [] -> None
+      | (idx, _implicit, (d : Cabol_common.Ast.data_description), _loc) :: rest ->
+          if same_scope_name d.name name then Some (idx, d) else go rest
+    in
+    go (txinfo_children ctx)
+  in
+  (* A one-element TX-INFO read: only a typed direct child in the
+     sixteen fields is gate-checked (see [txinfo_typed_children]); a
+     FIELD-INDEX table keeps the legacy treatment. *)
+  let txinfo_direct (leaf : Cabol_common.Ast.data_description list) =
+    match leaf with
+    | [ single ] -> (
+        match txinfo_child_index single.name with
+        | Some (idx, _)
+          when single.declared_type <> None && single.field_index = None
+               && idx >= 0 && idx < txinfo_field_count ->
+            leaf_ok single
+        | _ -> false)
+    | _ -> false
+  in
+  (* The script-info group is tagged, so the M4 walker drives the
+     preamble bindings; untagged records keep the legacy bind, which
+     checks nothing. *)
+  let si_children =
+    if Cabol_common.Linkage_role.si_tagged records pieces then
+      Cabol_common.Linkage_role.si_child_descs records pieces
+    else []
+  in
+  let si_child_visited name =
+    List.exists
+      (fun (d : Cabol_common.Ast.data_description) ->
+        (not (is_filler_name d.name)) && same_scope_name d.name name)
+      si_children
+  in
+  (* A visited script-info child subtree: the walker visits every
+     non-FILLER script-info child. *)
+  let si_subtree (s0 : Cabol_common.Ast.data_description) rest =
+    if not (si_child_visited s0.name) then false
+    else descend_top s0 rest
+  in
+  match chain with
+  | [] -> false
+  | (c0 : Cabol_common.Ast.data_description) :: rest -> (
+      match pieces.context with
+      | Some ctx_name when same_scope_name outer ctx_name -> (
+          (* Resolved through the context 01: [c0] is the TxInfo
+             group, the script-info group, or another leading field
+             (only the first two are ever gate-checked). *)
+          match pieces.txinfo with
+          | Some tx when same_scope_name c0.name tx -> txinfo_direct rest
+          | _ -> (
+              match pieces.script_info with
+              | Some si when same_scope_name c0.name si -> (
+                  match rest with
+                  | s0 :: rest' -> si_subtree s0 rest'
+                  | [] -> true)
+              | _ -> false))
+      | _ -> (
+          (* Resolved through an exploded root (a TxInfo, script-info
+             or datum group as its own record): the chain continues
+             below that root. Anything else (redeemer, SELECT records)
+             is never gate-checked. *)
+          match pieces.txinfo with
+          | Some tx when same_scope_name outer tx -> txinfo_direct chain
+          | _ -> (
+              match pieces.script_info with
+              | Some si when same_scope_name outer si -> (
+                  match chain with
+                  | s0 :: rest' -> si_subtree s0 rest'
+                  | [] -> false)
+              | _ -> (
+                  match pieces.datum with
+                  | Some datum when same_scope_name outer datum -> (
+                      match si_child_visited outer with
+                      | false -> false
+                      | true -> (
+                          (* The datum is itself a visited script-info
+                             child: its subtree is checked exactly
+                             when the walker descends into it. The
+                             chain continues below it. *)
+                          match
+                            List.find_opt
+                              (fun (d : Cabol_common.Ast.data_description) ->
+                                same_scope_name d.name outer)
+                              si_children
+                          with
+                          | None -> false
+                          | Some d0 ->
+                              if not (scope_top_recurses d0) then false
+                              else
+                                (match chain with
+                                | c :: rest' when scope_child_ok c ->
+                                    descend_nested c rest'
+                                | _ -> false)))
+                  | _ -> false))))
 
 (** Fresh CPS temporaries for the TxInfo legacy decode ([unpack_constr_fields],
     [extract_txinfo_field]). Source identifiers must start with a letter

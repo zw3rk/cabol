@@ -34,6 +34,25 @@ let reset_per_call_state () =
   Cabol_uplc.Uplc_ast.reset_names ();
   Cabol_uplc.Optimize.clear_span_keeper_decls ()
 
+(** Default-off continuation statistics (lane 42 W1): with
+    [CABOL_DEBUG_CONT_STATS=1], each pipeline stage reports one
+    [cont-stats stage ...] line with the term size. Normal builds
+    (flag unset) only pay one environment lookup per call. *)
+let cont_stats_enabled () =
+  Sys.getenv_opt "CABOL_DEBUG_CONT_STATS" = Some "1"
+
+let note_cps_stage name level (prog : Cps_ast.program) =
+  if cont_stats_enabled () then
+    Printf.eprintf "cont-stats stage %s level=%s cps_nodes=%d\n%!" name
+      (Cabol_common.Optimization_level.to_string level)
+      (Transform_perform.cps_node_count prog.body)
+
+let note_uplc_stage name level term =
+  if cont_stats_enabled () then
+    Printf.eprintf "cont-stats stage %s level=%s uplc_nodes=%d\n%!" name
+      (Cabol_common.Optimization_level.to_string level)
+      (Cabol_uplc.Uplc_ast.node_count term)
+
 (* ------------------------------------------------------------------ *)
 (* BE-E010 — TSelect rejection under [No_fields] (ADR-039)             *)
 (* ------------------------------------------------------------------ *)
@@ -287,9 +306,133 @@ let outcome_ok ~(artifacts : Backend_artifacts.t)
 (* Main entry                                                          *)
 (* ------------------------------------------------------------------ *)
 
+(** Default-off artifact-gate kill switch (lane 42 R7): with
+    [CABOL_DEBUG_NO_GATE=1] the continuation-sharing artifact gate is
+    skipped and the swept pipeline's artifacts are returned as-is
+    (bisection against [CABOL_DEBUG_NO_SWEEP=1], which yields the
+    unswept pipeline). Normal builds are unaffected. *)
+let gate_disabled_by_env () =
+  Sys.getenv_opt "CABOL_DEBUG_NO_GATE" = Some "1"
+
+(** Lane-42 R8 forced swept-pipeline failure (S3 test hook): with
+    [CABOL_DEBUG_SWEEP_FAIL=1] the unsuppressed (swept) pipeline
+    refuses with an error diagnostic; with [=raise] it raises instead.
+    Suppressed (plain) runs are unaffected, so cells can force the
+    swept path to fail and check the gate still emits the plain
+    pipeline's result. Default-off; normal builds are unaffected. *)
+let sweep_fail_mode () = Sys.getenv_opt "CABOL_DEBUG_SWEEP_FAIL"
+
+let sweep_suppressed_here () =
+  !Transform_perform.sweep_suppressed_by_flag
+  || Sys.getenv_opt "CABOL_DEBUG_NO_SWEEP" = Some "1"
+
+let forced_sweep_refusal language_id : compile_outcome =
+  outcome_error
+    [
+      Diagnostic.error ~code:"BE-SWEEP-FORCED"
+        ~message:
+          "CABOL_DEBUG_SWEEP_FAIL forced the swept pipeline to refuse \
+           (lane-42 R8 test hook); the artifact gate keeps the plain \
+           pipeline's result"
+        ~origin:Diagnostic.Backend ?language_id ();
+    ]
+
+(** Exact flat size in bytes of a complete final program: the byte
+    length of the same bytes the CLI writes (its flat payload comes
+    from [pluc --output-format flat]), measured with the bit-exact
+    encoder ([Cabol_uplc.Flat_encode], validated byte-for-byte
+    against pluc on the 212-case battery). [None] when the program is
+    unencodable (fail-closed), or on any internal anomaly (never on
+    compiler-produced terms). The encoder models the flat codec
+    bit-for-bit but NOT pluc's nesting-depth rejection: three survey
+    programs encode in the gate (plain 4562/12549 bytes) while pluc
+    rejects the plain variant ("Term nesting too deep in flat
+    encode"); the gate then keeps the swept variant (2267/4335),
+    which pluc accepts and which values-identical (see the R8
+    report). Those three are measured cases, not a general guarantee
+    that a selected program satisfies pluc's depth limit. *)
+let exact_flat_bytes (prog : Cabol_uplc.Uplc_ast.program) : int option =
+  match
+    (try
+       Cabol_uplc.Flat_encode.encode_program prog.version prog.term
+     with _ -> None)
+  with
+  | None -> None
+  | Some bytes -> Some (Bytes.length bytes)
+
+(** Lane-42 R8 artifact gate. Guarantee (with the gate enabled):
+    for every program, the emitted UPLC is either the plain
+    pipeline's output, or the swept output when both encode and the
+    swept encoding is strictly smaller. [CABOL_DEBUG_NO_GATE=1]
+    bypasses the comparison by design and returns the swept
+    pipeline's result unchecked. The plain pipeline is byte-identical
+    to main when the sweep shares nothing (S2: the sweep returns its
+    input tree physically unchanged with zero shares, codegen
+    emit-once is gated on the sweep-only [shared_k_] prefix, and the
+    guard re-check never fires on guard-passing input). Hence the
+    flat size never exceeds main's wherever main's size is measurable
+    (both variants pluc-encodable): the encoder is byte-exact against
+    pluc there (212-case battery; every survey firing cross-checked,
+    0 kept-larger). Where main's artifact exceeds pluc's nesting
+    limit (unmeasurable, undeployable via the CLI flat path), the
+    encoder still yields bytes and the gate keeps the swept variant,
+    which pluc accepts and which is values-identical (3 measured
+    survey programs, not a general guarantee that a selected program
+    satisfies pluc's depth limit). The gate decides on flat bytes
+    only; it does not bound CPU, memory, fee, or latency. Fee can
+    rise when a size win is smaller than the added execution cost.
+
+    The swept pipeline runs first (unchanged behavior, including its
+    diagnostics and stderr). When it shares at least one group
+    ([Transform_perform.sweep_last_shared] > 0), the pipeline reruns
+    with the sweep suppressed ([sweep_suppressed_by_flag], reset
+    afterwards) and the two COMPLETE final programs are compared by
+    exact encoded bytes: the swept variant is kept only when both
+    encode and [swept_bytes < plain_bytes]; every other case (either
+    variant unencodable, encoder [None], an in-process exception, a
+    compile error or refusal in either pipeline) keeps the plain
+    (unswept) variant. An external timeout or kill of the compiler
+    process cannot trigger this in-process fallback. Either kept
+    outcome is numbering-identical to a standalone run of its mode
+    (each run resets per-call state at entry), and source maps stay
+    consistent with the kept variant because whole outcomes are
+    swapped. Only programs where the sweep fires pay the second
+    pipeline. *)
+let gate_pick_winner first second =
+  let log decision =
+    if cont_stats_enabled () then
+      Printf.eprintf "cont-stats gate decision=%s\n%!" decision
+  in
+  match (first.artifacts, second.artifacts) with
+  | Some swept_arts, Some plain_arts -> (
+      let swept_len =
+        exact_flat_bytes
+          swept_arts.Backend_artifacts.uplc_program
+      in
+      let plain_len =
+        exact_flat_bytes plain_arts.Backend_artifacts.uplc_program
+      in
+      match (swept_len, plain_len) with
+      | Some s, Some p when s < p ->
+          log (Printf.sprintf "swept flat=%d plain=%d" s p);
+          first
+      | Some s, Some p ->
+          log (Printf.sprintf "plain flat=%d swept=%d" p s);
+          second
+      | _ ->
+          (* Either variant unencodable: fail closed to plain. *)
+          log "plain(unencodable)";
+          second)
+  | _ ->
+      (* Either pipeline failed or refused: the result is what the
+         unswept pipeline alone gives (the plain outcome, success or
+         error, never the swept one). *)
+      log "plain(pipeline-failed)";
+      second
+
 (** Unlocked body of [compile_from_cps]. Caller holds the shared
     [Transform_utils] compiler-state lock. *)
-let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
+let compile_once ?requested_optimization (config : Backend_config.t)
     (input : Backend_input.t) : compile_outcome =
   (* 0–1. Reset process-global name/span counters for this call. *)
   reset_per_call_state ();
@@ -417,10 +560,12 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
       else []
     in
     add opt_diags;
+    note_cps_stage "cps-in" optimization input.program;
     let final_prog =
       Phase_timings.with_phase Phase_timings.Cps_optimize (fun () ->
         Optimize.optimize_at_level optimization input.program)
     in
+    note_cps_stage "post-cps-opt" optimization final_prog;
 
     (* 5. CPS well-formedness (always on). *)
     let cps_check =
@@ -458,6 +603,7 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
       match uplc_prog_or_err with
       | Error diags -> outcome_error diags
       | Ok uplc_prog ->
+          note_uplc_stage "post-codegen" optimization uplc_prog.term;
           (* 6b. R4-P0 parameter application — substitute the declared
              leading binders with the sidecar's raw Data values as
              constants, PRE-optimize, so constant folding treats the
@@ -524,6 +670,7 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
                       Cabol_uplc.Optimize.optimize_at_level optimization
                         uplc_prog.term))
             in
+            note_uplc_stage "post-uplc-opt" optimization optimized_term;
             let uplc_prog =
               { uplc_prog with Cabol_uplc.Uplc_ast.term = optimized_term }
             in
@@ -623,6 +770,66 @@ let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
                       }
                     in
                     outcome_ok ~artifacts !diags_acc)
+
+(** Gated body of [compile_from_cps]: the swept pipeline runs first;
+    when it shares ([Transform_perform.sweep_last_shared] > 0) and the
+    gate is enabled, the pipeline reruns with the sweep suppressed and
+    the exact-size winner is kept ([gate_pick_winner]). When the swept
+    pipeline fails, refuses, or raises in-process, the plain pipeline
+    still runs and its result is returned (the result is always what
+    the unswept pipeline alone gives). An external timeout or kill of
+    the compiler process cannot trigger this in-process fallback.
+    Runs under the compiler-state lock held by [compile_from_cps], so
+    the suppression flag cannot leak to a concurrent compile. *)
+let compile_from_cps_body ?requested_optimization (config : Backend_config.t)
+    (input : Backend_input.t) : compile_outcome =
+  let run_plain () =
+    let t0 = Unix.gettimeofday () in
+    Transform_perform.sweep_suppressed_by_flag := true;
+    Fun.protect
+      ~finally:(fun () ->
+        Transform_perform.sweep_suppressed_by_flag := false)
+      (fun () ->
+        let second = compile_once ?requested_optimization config input in
+        let dt = Unix.gettimeofday () -. t0 in
+        (if cont_stats_enabled () then
+           Printf.eprintf "cont-stats gate rerun_s=%.3f\n%!" dt);
+        second)
+  in
+  let run_swept () =
+    match sweep_fail_mode () with
+    | Some mode when not (sweep_suppressed_here ()) ->
+        if mode = "raise" then
+          raise
+            (Failure "CABOL_DEBUG_SWEEP_FAIL=raise (lane-42 R8 test hook)")
+        else forced_sweep_refusal (language_id_of input)
+    | _ -> compile_once ?requested_optimization config input
+  in
+  (* An in-process raise in the swept pipeline means the result is
+     whatever the plain pipeline gives (its outcome, or its own
+     exception, exactly as the unswept pipeline alone). An external
+     timeout or kill cannot land here. A plain-pipeline exception
+     propagates. *)
+  let first, fell_back =
+    try (run_swept (), false) with _ -> (run_plain (), true)
+  in
+  if fell_back then begin
+    (if cont_stats_enabled () then
+       Printf.eprintf "cont-stats gate decision=plain(swept-raised)\n%!");
+    first
+  end else
+    match first.artifacts with
+    | None ->
+        (* The swept pipeline failed or refused (or the forced-failure
+           hook fired): run the plain pipeline and return its result,
+           whatever it is. *)
+        (if cont_stats_enabled () then
+           Printf.eprintf "cont-stats gate decision=plain(swept-failed)\n%!");
+        run_plain ()
+    | Some _ ->
+        if gate_disabled_by_env () then first
+        else if !Transform_perform.sweep_last_shared <= 0 then first
+        else gate_pick_winner first (run_plain ())
 
 let compile_from_cps ?requested_optimization (config : Backend_config.t)
     (input : Backend_input.t) : compile_outcome =

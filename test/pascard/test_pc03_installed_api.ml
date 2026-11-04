@@ -121,14 +121,30 @@ let client_source =
    keeps its exact type and the installed unit inventory is unchanged.
    Lower and Surface_bridge do not move.
 
+   Lane 42 r10 re-pin (Pascard only, 2026-11-03): the
+   continuation-sharing lane imports lane 43's bit-exact Flat_encode
+   module into the wrapped cabol_uplc library (new
+   Cabol_uplc__Flat_encode unit) plus additive Uplc_ast values; no
+   existing Optimize/Uplc_ast value changes type. Public signatures
+   (Lower/Pascard/Surface_bridge .mli) and the installed pascard
+   unit inventory are unchanged; consumers rebuild against the new
+   imported Cabol_uplc CRC. Lower and Surface_bridge do not move.
+
    Lane 48r4 merge re-pin (Pascard only): merging main 4d9041ab3 (lane
    49) into the lane-48 branch combines both transitive closures, so
    the digest is neither side's: recomputed from a fresh
    @install build of the merged tree via ocamlobjinfo
    (Interfaces imported row for Cabol_pascard__Pascard). Lower and
+   Surface_bridge are unchanged by the merge.
+
+   Lane 48r5 merge re-pin (Pascard only): merging main d74a24b2d
+   (lanes 42 and 52) into the lane-48 branch combines all three
+   transitive closures, so the digest is neither side's: recomputed
+   from a fresh @install build of the merged tree via ocamlobjinfo
+   (Interfaces imported row for Cabol_pascard__Pascard). Lower and
    Surface_bridge are unchanged by the merge. *)
 let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
-let pascard_cmi_digest = "e8ebbd72d8929d2a06c98641ed8c4425"
+let pascard_cmi_digest = "dc7d886ec3aa6c22701ba245b4d6df32"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
