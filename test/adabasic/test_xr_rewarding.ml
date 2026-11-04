@@ -13,10 +13,13 @@
      drive the accept and reject sides of all four predicates, the
      tag-sensitivity laws (equality bytewise on the payload; a Script
      credential is a "no" for the pubkey probe), the withdrawals
-     fail-closed paths (absent entry, pointer key, malformed amount,
-     negative bound), and the wrong-purpose rejections (a Spending or
-     malformed ScriptInfo rejects — located at runtime by the S-02 gate
-     message).
+     map-lookup law (foreign entries skipped wherever they appear; absent
+     own entry: PRESENT rejects, AT_LEAST counts 0), the withdrawals
+     fail-closed paths (malformed key tag, non-bytes key payload, wrong
+     key arity, non-integer amount on the matched entry, negative bound),
+     and the wrong-purpose rejections
+     (a Spending or malformed ScriptInfo rejects — located at runtime by
+     the S-02 gate message).
    - located diagnostics: exact error code + parser position (1-based
      line/column) for wrong arity, wrong operand types, credential and
      key literals, negative literal bounds, the (pre-wave-2, now
@@ -107,9 +110,11 @@ let payload ~payto ~stake ~min =
 
 let rewarding_script_info cred = d_constr P.ScriptInfo.rewarding_tag [ cred ]
 
-(* Withdrawals entries: key = StakingCredential (Constr 0 [Credential]
-   base, Constr 1 [pointer]). *)
-let staking_key cred = d_constr 0 [ cred ]
+(* Withdrawals entries: keys are V3 Credentials (TxInfo field 6 is
+   Map Credential Lovelace) — [pubkey_credential]/[script_credential]
+   above already build those shapes. [pointer_key] keeps the old V2
+   pointer spelling: under the V3 decode it is a malformed key (a
+   non-bytes payload) and fails closed. *)
 let pointer_key = d_constr 1 [ d_i 0 ]
 
 let base_context =
@@ -405,49 +410,101 @@ let test_reward_withdrawn_present_semantics _ =
       (source_lines
          [ "REWARD_CREDENTIAL_EQ(PayTo)"; "REWARD_WITHDRAWN_PRESENT()" ])
   in
-  let cred = pubkey_credential reward_hash in
-  let pay = payload ~payto:(script_credential reward_hash) ~stake:stake_key ~min:1 in
-  (* The claim is visible: an entry keyed by the reward credential. *)
+  (* Script-credential reward: the claim is visible as a V3 Credential
+     key (tag 1 with the script hash). *)
+  let scred = script_credential reward_hash in
+  let spay =
+    payload ~payto:(script_credential reward_hash) ~stake:stake_key ~min:1
+  in
   assert_accept ~label:"present with entry" arts
-    (rewarding_ctx ~cred ~payload:pay
-       ~wdrl:[ (staking_key cred, d_i 2_000_000) ]
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (scred, d_i 2_000_000) ]
        ());
   (* An entry keyed by the reward credential at amount zero is still
      present (the view lists the credential). *)
   assert_accept ~label:"present at zero" arts
-    (rewarding_ctx ~cred ~payload:pay ~wdrl:[ (staking_key cred, d_i 0) ] ());
+    (rewarding_ctx ~cred:scred ~payload:spay ~wdrl:[ (scred, d_i 0) ] ());
+  (* Key-hash rewards read the same way, in the key shape (tag 0). *)
+  let kcred = pubkey_credential reward_hash in
+  let kpay =
+    payload ~payto:(pubkey_credential reward_hash) ~stake:stake_key ~min:1
+  in
+  assert_accept ~label:"present key-hash entry" arts
+    (rewarding_ctx ~cred:kcred ~payload:kpay
+       ~wdrl:[ (kcred, d_i 2_000_000) ] ());
   (* An empty withdrawals view rejects. *)
-  assert_reject ~label:"present empty view" arts (rewarding_ctx ~cred ~payload:pay ());
-  (* A foreign-credential entry does not count. *)
+  assert_reject ~label:"present empty view" arts
+    (rewarding_ctx ~cred:scred ~payload:spay ());
+  (* A foreign-only view rejects: the foreign entries are skipped, no own
+     entry is found, the exhausted map rejects. *)
   assert_reject ~label:"present foreign entry" arts
-    (rewarding_ctx ~cred ~payload:pay
-       ~wdrl:[ (staking_key (pubkey_credential other_hash), d_i 9_000_000) ]
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (script_credential other_hash, d_i 9_000_000) ]
        ());
-  (* A pointer-keyed entry cannot equal a base reward credential and is
-     skipped (the walk exhausts → reject). *)
-  assert_reject ~label:"present pointer key only" arts
-    (rewarding_ctx ~cred ~payload:pay ~wdrl:[ (pointer_key, d_i 9_000_000) ] ());
+  assert_reject ~label:"present foreign key entry" arts
+    (rewarding_ctx ~cred:kcred ~payload:kpay
+       ~wdrl:[ (pubkey_credential other_hash, d_i 9_000_000) ]
+       ());
+  (* Tag-sensitivity: equal payload bytes in the other Credential shape
+     are a different credential and are skipped — a foreign-only view
+     still rejects. *)
+  assert_reject ~label:"present same-bytes key shape" arts
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (pubkey_credential reward_hash, d_i 9_000_000) ]
+       ());
+  assert_reject ~label:"present same-bytes script shape" arts
+    (rewarding_ctx ~cred:kcred ~payload:kpay
+       ~wdrl:[ (script_credential reward_hash, d_i 9_000_000) ]
+       ());
+  (* Map-lookup semantics (user decision 2026-11-04 "Skip foreign
+     entries"): a well-formed foreign Credential is skipped wherever it
+     appears — own-before-foreign, foreign-before-own (P7), and
+     foreign-own-foreign all accept. *)
+  assert_accept ~label:"present own entry before foreign" arts
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (scred, d_i 2); (script_credential other_hash, d_i 1) ]
+       ());
+  assert_accept ~label:"present foreign entry before own" arts
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (script_credential other_hash, d_i 1); (scred, d_i 2) ]
+       ());
+  assert_accept ~label:"present foreign own foreign" arts
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (script_credential other_hash, d_i 1); (scred, d_i 2);
+               (pubkey_credential other_hash, d_i 3) ]
+       ());
+  (* Same-bytes other tag before the own entry is skipped: accepts. *)
+  assert_accept ~label:"present same-bytes other tag before own" arts
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (pubkey_credential reward_hash, d_i 9_000_000); (scred, d_i 2) ]
+       ());
+  (* Malformed keys fail closed wherever they appear: before the own
+     entry, and after it — the PRESENT walk visits the whole map (the
+     whole map must be well-formed). *)
+  assert_reject ~label:"present malformed key before own" arts
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (d_constr 9 [ d_b reward_hash ], d_i 1); (scred, d_i 2) ]
+       ());
+  assert_reject ~label:"present malformed key after own" arts
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (scred, d_i 2); (d_constr 9 [ d_b reward_hash ], d_i 1) ]
+       ());
   (* Fail closed: a malformed entry amount (not an integer). *)
   assert_reject ~label:"present malformed amount" arts
-    (rewarding_ctx ~cred ~payload:pay ~wdrl:[ (staking_key cred, d_b "nan") ] ());
-  (* Fail closed: a malformed StakingCredential tag. *)
-  assert_reject ~label:"present malformed staking tag" arts
-    (rewarding_ctx ~cred ~payload:pay
-       ~wdrl:[ (d_constr 9 [ cred ], d_i 1) ] ());
-  (* Pointer keys skip, so the walk reaches a later match. A match in
-     the 8th and 9th entries accepts. Nine pointer keys and no match
-     reject. A foreign base credential still fails the credential check
-     (covered above) and is not a length probe. *)
-  let pointer index = (d_constr 1 [ d_i index ], d_i (index + 1)) in
-  let matched_last count =
-    List.init (count - 1) pointer @ [ (staking_key cred, d_i 2_000_000) ]
-  in
-  assert_accept ~label:"present match is the 8th entry" arts
-    (rewarding_ctx ~cred ~payload:pay ~wdrl:(matched_last 8) ());
-  assert_accept ~label:"present match is the 9th entry" arts
-    (rewarding_ctx ~cred ~payload:pay ~wdrl:(matched_last 9) ());
-  assert_reject ~label:"present nine entries and no match" arts
-    (rewarding_ctx ~cred ~payload:pay ~wdrl:(List.init 9 pointer) ())
+    (rewarding_ctx ~cred:scred ~payload:spay ~wdrl:[ (scred, d_b "nan") ] ());
+  (* Fail closed: a malformed key tag (neither 0 nor 1, including the
+     negative shape). *)
+  assert_reject ~label:"present malformed key tag" arts
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (d_constr 9 [ d_b reward_hash ], d_i 1) ] ());
+  assert_reject ~label:"present negative key tag" arts
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (d_constr (-1) [ d_b reward_hash ], d_i 1) ] ());
+  (* Fail closed: a key payload that is not a bytestring faults the
+     decode (the old V2 pointer spelling lands here). *)
+  assert_reject ~label:"present non-bytes key payload" arts
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (pointer_key, d_i 9_000_000) ] ())
 
 let test_reward_withdrawn_at_least_semantics _ =
   let arts =
@@ -461,12 +518,31 @@ let test_reward_withdrawn_at_least_semantics _ =
                   ~stake:stake_key ~min)
       ~wdrl ()
   in
-  (* The withdrawn quantity reaches the bound. *)
+  (* The withdrawn quantity reaches the bound; above the bound also
+     accepts. *)
   assert_accept ~label:"at-least met" arts
-    (ctx ~min:5 ~wdrl:[ (staking_key cred, d_i 5) ] ());
+    (ctx ~min:5 ~wdrl:[ (cred, d_i 5) ] ());
+  assert_accept ~label:"at-least above" arts
+    (ctx ~min:5 ~wdrl:[ (cred, d_i 6) ] ());
+  (* A script-credential reward reads the same way, in the script shape. *)
+  assert_accept ~label:"at-least script entry met" arts
+    (rewarding_ctx ~cred:(script_credential reward_hash)
+       ~payload:(payload ~payto:(script_credential reward_hash)
+                   ~stake:stake_key ~min:5)
+       ~wdrl:[ (script_credential reward_hash, d_i 5) ] ());
+  assert_reject ~label:"at-least script entry below" arts
+    (rewarding_ctx ~cred:(script_credential reward_hash)
+       ~payload:(payload ~payto:(script_credential reward_hash)
+                   ~stake:stake_key ~min:5)
+       ~wdrl:[ (script_credential reward_hash, d_i 4) ] ());
+  (* Tag-sensitivity: equal bytes in the other Credential shape are a
+     different credential and are skipped — foreign-only, the sum stays 0
+     and the bound rejects. *)
+  assert_reject ~label:"at-least same-bytes script shape" arts
+    (ctx ~min:5 ~wdrl:[ (script_credential reward_hash, d_i 5) ] ());
   (* The bound is >=: strictly below rejects. *)
   assert_reject ~label:"at-least below" arts
-    (ctx ~min:5 ~wdrl:[ (staking_key cred, d_i 4) ] ());
+    (ctx ~min:5 ~wdrl:[ (cred, d_i 4) ] ());
   (* An absent entry counts as quantity 0 (the value predicates' law). *)
   assert_reject ~label:"at-least absent" arts (ctx ~min:1 ());
   assert_accept ~label:"at-least absent at bound zero" arts (ctx ~min:0 ());
@@ -485,18 +561,90 @@ let test_reward_withdrawn_at_least_semantics _ =
       (source "REWARD_WITHDRAWN_AT_LEAST(1)")
   in
   assert_reject ~label:"at-least literal 1 absent" one (ctx ~min:1 ());
-  (* Pointer keys skip and do not add. The matched quantity is visited
-     at entry 8 and at entry 9. Nine pointer keys leave the sum at 0. *)
-  let pointer index = (d_constr 1 [ d_i index ], d_i 1) in
-  let matched_last count =
-    List.init (count - 1) pointer @ [ (staking_key cred, d_i 5) ]
+  (* The walk accumulates across entries with no compiler cap: eight
+     repeated own-key entries of 1 meet a bound of 8 but not 9
+     (duplicate keys cannot arise on ledger — Map keys are unique — so
+     this exercises the loop itself through the reference evaluator). *)
+  let repeated count = List.init count (fun _ -> (cred, d_i 1)) in
+  assert_accept ~label:"at-least eight repeated entries meet bound" arts
+    (ctx ~min:8 ~wdrl:(repeated 8) ());
+  assert_reject ~label:"at-least repeated entries below bound" arts
+    (ctx ~min:9 ~wdrl:(repeated 8) ());
+  (* Foreign entries never count: nine foreign entries and no match
+     reject on the threshold (the skipped sum 0 is below the bound), not
+     on a credential check. *)
+  let foreign index =
+    (pubkey_credential (String.make 28 (Char.chr (index + 1))), d_i 1)
   in
-  assert_accept ~label:"at-least match is the 8th entry" arts
-    (ctx ~min:5 ~wdrl:(matched_last 8) ());
-  assert_accept ~label:"at-least match is the 9th entry" arts
-    (ctx ~min:5 ~wdrl:(matched_last 9) ());
-  assert_reject ~label:"at-least nine entries and no match" arts
-    (ctx ~min:5 ~wdrl:(List.init 9 pointer) ())
+  assert_reject ~label:"at-least nine foreign entries and no match" arts
+    (ctx ~min:5 ~wdrl:(List.init 9 foreign) ());
+  (* A foreign entry before the own entry (A9) is skipped: the match still
+     counts. Foreign-own-foreign accepts the same way. *)
+  assert_accept ~label:"at-least foreign entry before own" arts
+    (ctx ~min:5
+       ~wdrl:[ (pubkey_credential other_hash, d_i 100); (cred, d_i 5) ]
+       ());
+  assert_accept ~label:"at-least foreign own foreign" arts
+    (ctx ~min:5
+       ~wdrl:[ (pubkey_credential other_hash, d_i 7); (cred, d_i 5);
+               (script_credential other_hash, d_i 8) ]
+       ());
+  (* Same-bytes other tag before the own entry is skipped: accepts. *)
+  assert_accept ~label:"at-least same-bytes other tag before own" arts
+    (ctx ~min:5
+       ~wdrl:[ (script_credential reward_hash, d_i 9_000_000); (cred, d_i 5) ]
+       ());
+  (* Foreign entries carrying large amounts never count: own 5 plus
+     foreign millions still rejects a bound of 6, and own 5 meets a bound
+     of 5 despite a foreign fortune beside it. *)
+  assert_reject ~label:"at-least foreign large amounts do not count" arts
+    (ctx ~min:6
+       ~wdrl:[ (cred, d_i 5); (pubkey_credential other_hash, d_i 9_000_000) ]
+       ());
+  assert_accept ~label:"at-least own met despite foreign large" arts
+    (ctx ~min:5
+       ~wdrl:[ (pubkey_credential other_hash, d_i 9_000_000); (cred, d_i 5) ]
+       ());
+  (* Malformed keys fail closed wherever they appear: before the own
+     entry, and after it — the AT_LEAST walk visits the whole map (the
+     whole map must be well-formed). *)
+  assert_reject ~label:"at-least malformed key before own" arts
+    (ctx ~min:5
+       ~wdrl:[ (d_constr 9 [ d_b reward_hash ], d_i 5); (cred, d_i 5) ]
+       ());
+  assert_reject ~label:"at-least malformed key after own" arts
+    (ctx ~min:5
+       ~wdrl:[ (cred, d_i 5); (d_constr 9 [ d_b reward_hash ], d_i 5) ]
+       ())
+
+(* A composed policy (equality, key probe, and the withdrawals
+   quantity in one body) reads the withdrawals view through the same
+   V3 key decode: the reward must be a key credential at the payload
+   stake key, and the entry is that same Credential key. *)
+let test_reward_composed_withdrawal_semantics _ =
+  let arts =
+    compile_artifacts ~label:"composed"
+      (source_lines
+         [ "REWARD_CREDENTIAL_EQ(PayTo)";
+           "REWARD_PAYS_TO_KEY(StakeKey)";
+           "REWARD_WITHDRAWN_AT_LEAST(Min)" ])
+  in
+  let cred = pubkey_credential stake_key in
+  let ctx ~min ~wdrl =
+    rewarding_ctx ~cred
+      ~payload:(payload ~payto:cred ~stake:stake_key ~min)
+      ~wdrl ()
+  in
+  assert_accept ~label:"composed met" arts (ctx ~min:5 ~wdrl:[ (cred, d_i 5) ]);
+  assert_reject ~label:"composed below" arts
+    (ctx ~min:5 ~wdrl:[ (cred, d_i 4) ]);
+  (* A script reward rejects at the key probe even with its own
+     withdrawal present. *)
+  let scred = script_credential stake_key in
+  assert_reject ~label:"composed script reward rejects" arts
+    (rewarding_ctx ~cred:scred
+       ~payload:(payload ~payto:scred ~stake:stake_key ~min:5)
+       ~wdrl:[ (scred, d_i 9) ] ())
 
 (* ------------------------------------------------------------------ *)
 (* Fail-closed boundaries (WO-XR-adabasic constraint 3)                *)
@@ -788,6 +936,8 @@ let suite =
          test_reward_withdrawn_present_semantics;
          "REWARD_WITHDRAWN_AT_LEAST semantics" >::
          test_reward_withdrawn_at_least_semantics;
+         "composed withdrawal semantics" >::
+         test_reward_composed_withdrawal_semantics;
          "wrong purpose rejects located" >:: test_wrong_purpose_rejects_located;
          "payload fail closed" >:: test_payload_fail_closed;
          "parse diagnostics" >:: test_parse_diagnostics;
