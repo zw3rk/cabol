@@ -2306,7 +2306,47 @@ and transform_stmt_body ctx stmt =
         match src_raw_data_desc with
         | None ->
             if src_needs_unwrap then unwrap_with src_unwrap_primop id
-            else bind_scalar id src_term
+            else (
+              (* Lane 59 r2: a bare source name that already holds raw
+                 Data binds raw Data here: a marked name (an earlier
+                 Data-binding MOVE, a CALL RETURNING name, a script
+                 parameter, a WS table/group), a preamble-bound
+                 CURRENT-* Data name, or a SELECT-derived script name
+                 (the same already-Data set
+                 [Transform_expr.lift_operand_to_data] passes through).
+                 The declaration pass no longer marks WS leaf scalars,
+                 so mark the destination at this write — otherwise a
+                 later operand lift would wrap the Data value a second
+                 time. Names holding native scalars stay unmarked and
+                 lift by wrapping, as before. *)
+              (match src.node with
+              | OpIdentifier src_id
+                when Utils.is_data_bound src_id
+                     || src_id = "CURRENT-POLICY-ID"
+                     || src_id = "CURRENT-SPENDING-UTXO"
+                     || src_id = "CURRENT-CERTIFICATE"
+                     || src_id = "CURRENT-STAKE-CRED"
+                     || src_id = "CURRENT-VOTER"
+                     || src_id = "CURRENT-PROPOSAL"
+                     || List.mem src_id ctx.select_utxo_names
+                     || List.mem src_id ctx.select_script_names ->
+                  Utils.mark_data_bound id
+              | OpFunctionCall (fname, _)
+                when (match Cabol_validation.Type_checker.function_result_kind
+                            (Cabol_validation.Type_checker
+                             .normalise_function_name
+                               fname)
+                      with
+                      | Cabol_validation.Type_checker.RData -> true
+                      | _ -> false) ->
+                  (* A Data-returning builtin FUNCTION (I-DATA,
+                     B-DATA, LIST-DATA, HEAD-LIST, ...) binds raw Data
+                     here; mark for the same reason. Scalar results
+                     (RBool/RInt/RBytes/...) bind natives and stay
+                     unmarked. *)
+                  Utils.mark_data_bound id
+              | _ -> ());
+              bind_scalar id src_term)
         | Some src_desc -> (
             let dest_desc = Transform_expr.find_data_desc ctx id in
             let dest_keeps_data =
@@ -2314,7 +2354,13 @@ and transform_stmt_body ctx stmt =
               | Some d -> d.usage = Some Data || has_data_children d
               | None -> false
             in
-            if dest_keeps_data then bind_scalar id src_term
+            if dest_keeps_data then (
+              (* Lane 59 r2: raw Data bound into a Data-keeping
+                 destination. Mark at this write for the same reason
+                 as above (the declaration pass leaves WS leaf scalars
+                 unmarked). *)
+              Utils.mark_data_bound id;
+              bind_scalar id src_term)
             else if has_data_children src_desc then
               Error.raise_located !Utils.current_stmt_loc
                 (Printf.sprintf
