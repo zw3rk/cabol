@@ -687,8 +687,13 @@ let read_only_source =
 
 (* Pre-change compiler output of the read-only program at -O1 (md5 of
    the emitted UPLC, recorded 2026-10-24): the refusal must not move
-   a single byte of it. *)
-let read_only_uplc_md5 = "67f229d08fd69f534f6a3818ed6cb671"
+   a single byte of it.
+   Lane 48 (purpose-shape parity) re-pin: the Spending preamble's
+   TxOutRef payload check adds gate terms around the unchanged
+   read-only body. The refusal itself is pinned by the suite's thirty
+   refusal cells, all still green; this digest keeps pinning the exact
+   bytes. *)
+let read_only_uplc_md5 = "5c3fb3bc755e4efee35e068a32681a70"
 
 module Backend = Cabol_backend
 
