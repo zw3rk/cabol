@@ -11,6 +11,8 @@
    S-02 gate). Also pins: the withdrawals-map duplicate law, the
    whole-credential key match (tag + bytes against the rewarded variant — a
    same-bytes other-variant key is a different credential and never matches;
+   well-formed foreign keys are skipped wherever they appear (map-lookup
+   semantics, USER DECISION 2026-11-04 "Skip foreign entries");
    malformed key tags reject fail-closed), the FAM-2 identity form
    (WithdrawsFrom(Context.RewardCred)), located diagnostics for malformed
    purpose shapes and operand misplacement, and additivity (the
@@ -185,6 +187,19 @@ let withdraws_from operand =
 
 let withdraws_from_reward_cred =
   shell "  require Context.Tx.WithdrawsFrom(Context.RewardCred);"
+
+let withdraws_from_const =
+  Printf.sprintf
+    {|program RewardGate;
+params Context
+purpose rewarding;
+const target: PaymentKeyHash = "%s";
+begin
+  require Context.Tx.WithdrawsFrom(target);
+  accept
+end.
+|}
+    target_hex
 
 let withdraws_at_least cred n =
   shell
@@ -413,6 +428,211 @@ let test_composite_script _ =
        (rewarding_ctx ~cred:(script_cred target_bytes)
           ~wdrl:[ wdrl_entry (pubkey_cred target_bytes) 1000 ]
        ()))
+
+(* ------------------------------------------------------------------ *)
+(* 6b. Skip-foreign map-lookup cells (USER DECISION 2026-11-04 "Skip   *)
+(* foreign entries"). Only the queried credential's entry counts; a   *)
+(* well-formed V3 Credential key that is not the queried one is        *)
+(* SKIPPED wherever it appears. Malformed keys fail closed in either   *)
+(* position: before own the walk aborts before reaching own; after own *)
+(* the walk continues past the match (the duplicate-law scan) and      *)
+(* aborts at the malformed key.                                        *)
+(* ------------------------------------------------------------------ *)
+
+let test_withdraws_skip_foreign _ =
+  let own = pubkey_cred target_bytes in
+  let foreign = pubkey_cred other_bytes in
+  let xtag = script_cred target_bytes in
+  let mal = malformed_tag_key target_bytes in
+  let s_own = script_cred target_bytes in
+  let s_foreign = script_cred other_bytes in
+  let s_xtag = pubkey_cred target_bytes in
+  let wf_lit =
+    compile_ok ~msg:"WithdrawsFrom(lit)" (withdraws_from ("\"" ^ target_hex ^ "\""))
+  in
+  let wf_const = compile_ok ~msg:"WithdrawsFrom(const)" withdraws_from_const in
+  let wf_rc =
+    compile_ok ~msg:"WithdrawsFrom(RewardCred)" withdraws_from_reward_cred
+  in
+  let wal_lit =
+    compile_ok ~msg:"WithdrawsAtLeast(lit)"
+      (withdraws_at_least ("\"" ^ target_hex ^ "\"") 1000)
+  in
+  let wal_rc =
+    compile_ok ~msg:"WithdrawsAtLeast(RewardCred)"
+      (withdraws_at_least "Context.RewardCred" 1000)
+  in
+  let comp = compile_ok ~msg:"composite" composite in
+  let comp_sc = compile_ok ~msg:"script composite" composite_script in
+  let pk_probes =
+    [ ("lit", wf_lit); ("const", wf_const); ("RewardCred", wf_rc) ]
+  in
+  (* Presence probes: foreign-first then own accepts on every operand kind. *)
+  List.iter
+    (fun (name, arts) ->
+      assert_unit ~msg:("foreign-first then own accepts (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:own
+              ~wdrl:[ wdrl_entry foreign 1000; wdrl_entry own 1000 ]
+           ())))
+    pk_probes;
+  (* Presence probes: own then foreign accepts. *)
+  List.iter
+    (fun (name, arts) ->
+      assert_unit ~msg:("own then foreign accepts (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:own
+              ~wdrl:[ wdrl_entry own 1000; wdrl_entry foreign 1000 ]
+           ())))
+    pk_probes;
+  (* Presence probes: foreign-only rejects. *)
+  List.iter
+    (fun (name, arts) ->
+      assert_failure_outcome ~msg:("foreign-only rejects (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:own ~wdrl:[ wdrl_entry foreign 1000 ] ())))
+    pk_probes;
+  (* Presence probes: foreign-own-foreign accepts. *)
+  List.iter
+    (fun (name, arts) ->
+      assert_unit ~msg:("foreign-own-foreign accepts (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:own
+              ~wdrl:
+                [
+                  wdrl_entry foreign 1000;
+                  wdrl_entry own 1000;
+                  wdrl_entry foreign 2000;
+                ]
+           ())))
+    pk_probes;
+  (* Presence probes: same-bytes other-tag before own accepts (skipped). *)
+  List.iter
+    (fun (name, arts) ->
+      assert_unit ~msg:("other-tag before own accepts (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:own
+              ~wdrl:[ wdrl_entry xtag 1000; wdrl_entry own 1000 ]
+           ())))
+    pk_probes;
+  (* Presence probes: malformed before AND after own both reject fail-closed. *)
+  List.iter
+    (fun (name, arts) ->
+      assert_failure_outcome
+        ~msg:("malformed before own rejects (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:own
+              ~wdrl:[ (mal, U.I (Z.of_int 1000)); wdrl_entry own 1000 ]
+           ()));
+      assert_failure_outcome
+        ~msg:("malformed after own rejects (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:own
+              ~wdrl:[ wdrl_entry own 1000; (mal, U.I (Z.of_int 1000)) ]
+           ())))
+    pk_probes;
+  (* AtLeast: large foreign amounts never count — own below the bound
+     rejects even beside a huge foreign entry; own at the bound accepts;
+     a huge foreign-only entry rejects (missing entry is quantity 0). *)
+  List.iter
+    (fun (name, arts) ->
+      assert_failure_outcome
+        ~msg:("large foreign never tops up own (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:own
+              ~wdrl:[ wdrl_entry foreign 999999; wdrl_entry own 500 ]
+           ()));
+      assert_unit ~msg:("large foreign beside exact own accepts (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:own
+              ~wdrl:[ wdrl_entry foreign 999999; wdrl_entry own 1000 ]
+           ()));
+      assert_failure_outcome ~msg:("large foreign-only rejects (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:own ~wdrl:[ wdrl_entry foreign 999999 ] ())))
+    [ ("lit", wal_lit); ("RewardCred", wal_rc) ];
+  (* Composite (pubkey reward): the skip-foreign cells carry both guards. *)
+  assert_unit ~msg:"composite foreign-first then own accepts"
+    (eval comp
+       (rewarding_ctx ~cred:own
+          ~wdrl:[ wdrl_entry foreign 1000; wdrl_entry own 1000 ]
+       ()));
+  assert_unit ~msg:"composite own then foreign accepts"
+    (eval comp
+       (rewarding_ctx ~cred:own
+          ~wdrl:[ wdrl_entry own 1000; wdrl_entry foreign 1000 ]
+       ()));
+  assert_unit ~msg:"composite foreign-own-foreign accepts"
+    (eval comp
+       (rewarding_ctx ~cred:own
+          ~wdrl:
+            [ wdrl_entry foreign 1000; wdrl_entry own 1000; wdrl_entry foreign 2000 ]
+       ()));
+  assert_unit ~msg:"composite other-tag before own accepts"
+    (eval comp
+       (rewarding_ctx ~cred:own
+          ~wdrl:[ wdrl_entry xtag 1000; wdrl_entry own 1000 ]
+       ()));
+  assert_failure_outcome ~msg:"composite malformed after own rejects"
+    (eval comp
+       (rewarding_ctx ~cred:own
+          ~wdrl:[ wdrl_entry own 1000; (mal, U.I (Z.of_int 1000)) ]
+       ()));
+  assert_failure_outcome ~msg:"composite large foreign never tops up own"
+    (eval comp
+       (rewarding_ctx ~cred:own
+          ~wdrl:[ wdrl_entry foreign 999999; wdrl_entry own 500 ]
+       ()));
+  (* Script reward: the same map-lookup walk from the other variant. *)
+  List.iter
+    (fun (name, arts) ->
+      assert_unit ~msg:("sc foreign-first then own accepts (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:s_own
+              ~wdrl:[ wdrl_entry s_foreign 1000; wdrl_entry s_own 1000 ]
+           ()));
+      assert_unit ~msg:("sc own then foreign accepts (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:s_own
+              ~wdrl:[ wdrl_entry s_own 1000; wdrl_entry s_foreign 1000 ]
+           ()));
+      assert_unit ~msg:("sc other-tag before own accepts (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:s_own
+              ~wdrl:[ wdrl_entry s_xtag 1000; wdrl_entry s_own 1000 ]
+           ()));
+      assert_failure_outcome ~msg:("sc foreign-only rejects (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:s_own ~wdrl:[ wdrl_entry s_foreign 1000 ] ()));
+      assert_failure_outcome
+        ~msg:("sc malformed after own rejects (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:s_own
+              ~wdrl:[ wdrl_entry s_own 1000; (mal, U.I (Z.of_int 1000)) ]
+           ())))
+    [ ("RewardCred", wf_rc); ("AtLeast", wal_rc); ("composite", comp_sc) ];
+  (* Amount cells differ by probe kind: the presence probe accepts on own
+     presence whatever the amount; the bound probes fail own@500 even
+     beside a huge foreign entry and accept own@1000. *)
+  assert_unit ~msg:"sc presence ignores amounts (RewardCred own@500 accepts)"
+    (eval wf_rc
+       (rewarding_ctx ~cred:s_own
+          ~wdrl:[ wdrl_entry s_foreign 999999; wdrl_entry s_own 500 ]
+       ()));
+  List.iter
+    (fun (name, arts) ->
+      assert_failure_outcome
+        ~msg:("sc large foreign never tops up own (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:s_own
+              ~wdrl:[ wdrl_entry s_foreign 999999; wdrl_entry s_own 500 ]
+           ()));
+      assert_unit ~msg:("sc large foreign beside exact own accepts (" ^ name ^ ")")
+        (eval arts
+           (rewarding_ctx ~cred:s_own
+              ~wdrl:[ wdrl_entry s_foreign 999999; wdrl_entry s_own 1000 ]
+           ())))
+    [ ("AtLeast", wal_rc); ("composite", comp_sc) ]
 
 (* ------------------------------------------------------------------ *)
 (* 7. Wrong purpose — compile-time gate AND runtime gate.              *)
@@ -695,6 +915,8 @@ let suite =
          >:: test_composite;
          "withdrawals-only composite on a script reward"
          >:: test_composite_script;
+         "skip-foreign map-lookup cells (lit/const/RewardCred, AtLeast, composites)"
+         >:: test_withdraws_skip_foreign;
          "wrong purpose refuses at compile (declared and default)"
          >:: test_wrong_purpose_compile_refusal;
          "wrong purpose rejects at evaluation (S-02 runtime gate)"
