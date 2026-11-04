@@ -689,13 +689,16 @@ let bound_trace = ref ("", "")
     tail — escapes to an unknown consumer and refuses, as does any
     lambda branch whose saturation the scrutinee kind cannot
     establish ([case_branch_fields]: unConstrData-headed/pair-constant,
-    unListData-headed/list-constant and bool/nullary templates; an
-    unknown scrutinee kind never establishes saturation from its
+    unListData-headed/list-constant (normal branch order only: the
+    reversed list shape refuses — R4 B1) and bool/nullary templates;
+    an unknown scrutinee kind never establishes saturation from its
     SHAPE, even when the branch arities look like a two-field
     dispatch — R3 B2 — except a variable scrutinee whose kind is
     provable from its binding ([resolve_pkind]: a fields-list or tail
     variable, or an unListData-bound beta argument, runs the same
-    kind-shape match as an established scrutinee — R8 S2). A lambda
+    kind-shape match as an established scrutinee — R8 S2; a pair
+    constant's fields resolve to the constant's actual component
+    kinds, so a non-list second component refuses — R4 B2). A lambda
     in strict argument position
     ([X] into [Lambda]) refuses: the closure value is built once per
     counted evaluation but its body runs per downstream application,
@@ -782,16 +785,26 @@ type kind_binding = KBeta of term | KField of term * int
 
 (** Exact constructor a term provably evaluates to (when it
     evaluates): [PKPair] for an exactly-applied [unConstrData] spine
-    or a pair constant, [PKList] for an exactly-applied [unListData]
-    spine or a list constant; variables resolve through [kenv]
-    (beta-redex arguments keep their argument's kind; field [1] of a
-    provable pair is its fields list; field [1] of a provable list is
-    its tail). Field [0] (tag/head element) and everything else —
+    (field [1] is the fields list); [PKPairConst (c0, c1)] for a pair
+    constant with those components (each field has its component's
+    own kind, never the unConstrData field-1-is-a-list fact — R4 B2);
+    [PKList] for an exactly-applied [unListData] spine or a list
+    constant (field [1], the tail, is a list); variables resolve
+    through [kenv] (beta-redex arguments keep their argument's kind).
+    Field [0] of an unConstrData pair (the tag) and everything else —
     partial or over-applied spines, forced or delayed terms, bool and
     data constants, bare builtins, unbound names — is [None] and
     refuses. Strictly narrower than [case_head]: over-applied spines
     that [case_head] still rates by head refuse here. Fuel-bound. *)
-type pkind = PKPair | PKList
+type pkind = PKPair | PKList | PKPairConst of constant * constant
+
+(** Kind of one component of a pair constant: a list constant is a
+    list, a nested pair constant keeps its own components; anything
+    else (bool, integer, data, ...) refuses (R4 B2). *)
+let const_field_pkind = function
+  | List _ -> Some PKList
+  | Pair (_, _, d0, d1) -> Some (PKPairConst (d0, d1))
+  | _ -> None
 
 let rec resolve_pkind kenv fuel t =
   if fuel <= 0 then None
@@ -799,7 +812,7 @@ let rec resolve_pkind kenv fuel t =
     match view t with
     | Apply (Builtin UnConstrData, _) -> Some PKPair
     | Apply (Builtin UnListData, _) -> Some PKList
-    | Constant (Pair _) -> Some PKPair
+    | Constant (Pair (_, _, c0, c1)) -> Some (PKPairConst (c0, c1))
     | Constant (List _) -> Some PKList
     | Var n -> (
         match List.assoc_opt n kenv with
@@ -807,6 +820,10 @@ let rec resolve_pkind kenv fuel t =
         | Some (KField (sc, i)) -> (
             match resolve_pkind kenv (fuel - 1) sc with
             | Some PKPair -> if i = 1 then Some PKList else None
+            | Some (PKPairConst (c0, c1)) ->
+                if i = 0 then const_field_pkind c0
+                else if i = 1 then const_field_pkind c1
+                else None
             | Some PKList -> if i = 1 then Some PKList else None
             | None -> None)
         | None -> None)
@@ -820,38 +837,56 @@ let rec branch_binders k t =
     | Lambda (n, b) -> n :: branch_binders (k - 1) b
     | _ -> []
 
+(** Dispatch arity of list-case branch [i] (R4 B1): branch 0 is the
+    cons branch (the dispatch applies it to head and tail: 2 fields)
+    and branch 1 is the nil branch (returned unapplied: 0 fields),
+    whatever the branch arities sort to. Only the normal [2;0] shape
+    takes: branch 0 saturates the cons dispatch, branch 1 takes with
+    no binders. The reversed [0;2] shape refuses: the nil branch is
+    returned unapplied, so its lambdas escape to an unknown consumer
+    (unknown saturation). *)
+let list_branch_fields m i ks =
+  if m = 2 && List.sort compare ks = [ 0; 2 ] then
+    match (i, List.nth_opt ks i) with
+    | (0, Some 2) -> Some 2
+    | (1, Some 0) -> Some 0
+    | _ -> None
+  else None
+
 (** Expected dispatch arity of case branch [i] of [m] with lambda
     spine arity [k] (sibling arities [ks]): how many constructor
     fields the dispatch applies the branch to. [None] when the shape
     gives no sound entry. The templates mirror what the compiler
     emits, and only for ESTABLISHED scrutinee kinds: single-branch
     pair cases (unConstrData-headed spines, pair constants),
-    two-branch list cases with arities {0, 2} in either branch order
-    (unListData-headed spines, list constants — the compiler emits
-    both orders), and bool/nullary cases (0 fields: any lambda branch
-    escapes to the case consumer). An UNKNOWN scrutinee kind never
-    yields an entry from its SHAPE, even when the branch arities look
-    like a two-field dispatch: a (1,[2]) case on an unknown scrutinee
-    may instead return the branch without applying any fields (a Bool
-    False scrutinee takes branch 0 unapplied), so the lambdas escape
-    to an unknown consumer and run an unbounded number of times
-    downstream while the charge counted one dispatch (R3 B2). The
-    ill-typed escaping shapes of the esc probes — bool branches of
-    arity 1, pair/list tails of arity 3, (2,[1,1]) and (2,[1,3]) —
-    never match a template and refuse. The sole exception (R8 S2) is
-    a VARIABLE scrutinee whose kind is provable from its binding
-    ([resolve_pkind]): it runs the SAME kind-shape match as an
-    established scrutinee of that kind, so a provable list behaves
-    exactly like an unListData-headed case and a provable pair like
-    an unConstrData-headed one. Non-variable unknown scrutinees
-    (bool-valued applications, loop/prelude applications, case
-    results) still refuse. *)
-let case_branch_fields kenv scrut m _i _k ks =
+    two-branch list cases in the normal shape (branch 0 cons [2],
+    branch 1 nil [0]: unListData-headed spines, list constants — the
+    reversed shape refuses, R4 B1), and bool/nullary cases (0 fields:
+    any lambda branch escapes to the case consumer). An UNKNOWN
+    scrutinee kind never yields an entry from its SHAPE, even when
+    the branch arities look like a two-field dispatch: a (1,[2]) case
+    on an unknown scrutinee may instead return the branch without
+    applying any fields (a Bool False scrutinee takes branch 0
+    unapplied), so the lambdas escape to an unknown consumer and run
+    an unbounded number of times downstream while the charge counted
+    one dispatch (R3 B2). The ill-typed escaping shapes of the esc
+    probes — bool branches of arity 1, pair/list tails of arity 3,
+    (2,[1,1]) and (2,[1,3]) — never match a template and refuse. The
+    sole exception (R8 S2) is a VARIABLE scrutinee whose kind is
+    provable from its binding ([resolve_pkind]): it runs the SAME
+    kind-shape match as an established scrutinee of that kind, so a
+    provable list behaves exactly like an unListData-headed case, a
+    provable unConstrData pair like an unConstrData-headed one, and a
+    provable pair constant like a pair-constant case — except a pair
+    constant's fields resolve to the constant's ACTUAL component kinds
+    (a non-list second component refuses the list match, R4 B2).
+    Non-variable unknown scrutinees (bool-valued applications,
+    loop/prelude applications, case results) still refuse. *)
+let case_branch_fields kenv scrut m i _k ks =
   match case_head scrut with
   | BoolK | NullaryK -> Some 0
   | PairK -> if m = 1 then Some 2 else None
-  | ListK ->
-      if m = 2 && List.sort compare ks = [ 0; 2 ] then Some 2 else None
+  | ListK -> list_branch_fields m i ks
   | UnknownK -> (
       (* Only variable scrutinees resolve through [kenv] (R8 S2);
          every other unknown shape refuses, so the r3 B2 probes
@@ -859,8 +894,9 @@ let case_branch_fields kenv scrut m _i _k ks =
       match view scrut with
       | Var _ -> (
           match resolve_pkind kenv 64 scrut with
-          | Some PKList -> if m = 2 && List.sort compare ks = [ 0; 2 ] then Some 2 else None
+          | Some PKList -> list_branch_fields m i ks
           | Some PKPair -> if m = 1 then Some 2 else None
+          | Some (PKPairConst _) -> if m = 1 then Some 2 else None
           | None -> None)
       | _ -> None)
 
