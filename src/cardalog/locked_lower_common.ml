@@ -403,8 +403,15 @@ let script_info_scalar_record (env : Locked_schema.env) ~boundary ~type_head fie
 let terminal_bool scope mode =
   match mode with Bool -> !(scope.terminal) | Fold _ | Count _ -> false
 
+(* D2 (user decision 2026-11-05): with the D2 bit set (default/O3
+   level) a [~fault:true] kind test drops the same way — the terminal
+   gate stays (a fault at a non-terminal point would preempt clause
+   selection); -O0/-O1 keep every named check. *)
 let expect_data_tag scope ?(fault = false) (span : Builder.span) mode scrutinee want k =
-  if fault && terminal_bool scope mode && not (checks_fault scope) then k ()
+  if
+    fault && terminal_bool scope mode
+    && (not (checks_fault scope) || CP.d2_on scope.policy)
+  then k ()
   else
   let fail = fail_term mode span in
   with_prim scope span C.PChooseData
@@ -708,9 +715,11 @@ let constr_skips scope mode type_head =
   let skip_arity = ledger_off && (not purpose_keeps) && (not closure) && not extended in
   (* The fault-guards kind drop needs a terminal point, as in
      [expect_data_tag]. The ledger-context kind drop is that class's own
-     verdict-allowed change on ledger-built shapes. *)
+     verdict-allowed change on ledger-built shapes. D2 widens only the
+     fault-guards disjunct, at default/O3. *)
   let skip_kind =
-    (!(scope.terminal) && not (checks_fault scope))
+    (!(scope.terminal)
+    && (not (checks_fault scope) || CP.d2_on scope.policy))
     || ((ledger || closure) && not (checks_ledger scope))
   in
   (skip_kind, skip_tag, skip_arity)

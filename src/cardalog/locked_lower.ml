@@ -530,7 +530,12 @@ let branch_zero_ctor scope (span : Builder.span) scrutinee alts ~fatal =
      [unConstrData] follows on every path; the empty-field and
      unknown-tag checks are not fault guards. *)
   if fatal then
-    if !(scope.terminal) && not (checks_fault scope) then after_kind ()
+    (* D2 (user decision 2026-11-05): drop at default/O3 too — the
+       terminal gate stays and [unConstrData] follows on every path. *)
+    if
+      !(scope.terminal)
+      && (not (checks_fault scope) || CP.d2_on scope.policy)
+    then after_kind ()
     else
       with_prim scope span C.PChooseData
         [

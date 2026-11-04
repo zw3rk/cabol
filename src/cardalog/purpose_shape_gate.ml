@@ -222,9 +222,16 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
   (* [unConstrData] guarded by a kind test when kinds are checked. The
      guarded unwrap sits in the [then] branch, which the evaluator
      enters only for a constructor, so a non-constructor never reaches
-     the builtin. *)
+     the builtin.
+     D2 (user decision 2026-11-05): with the D2 bit set (default/O3
+     level) the kind test drops — the unguarded [PUnConstrData] faults
+     on a non-Constr, so the reject kind moves from check to evaluator
+     with the verdict unchanged; -O0/-O1 keep every named check. The
+     [expect_kind] probes below stay regardless: no builtin follows a
+     field-kind test on this route (ruling 18), so dropping one would
+     be fail-open. *)
   let with_pair name k =
-    if not check_kind then
+    if (not check_kind) || CP.d2_on policy then
       bind1 C.PUnConstrData [ var name ] (fun pair -> k pair)
     else
       let constrs = List.init 6 (fun i -> B.bool sp (i = kind_constr)) in
@@ -253,14 +260,20 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
      head/tail chain when the owning family is off (faults allowed).
      Envelope positions (ScriptContext, TxInfo) take
      [~strict:check_envelope_arity]; payload positions take
-     [~strict:check_payload_arity]. *)
+     [~strict:check_payload_arity].
+     D2 (user decision 2026-11-05): with the D2 bit set (default/O3
+     level) the per-step null tests drop — [PHeadList]/[PTailList]
+     fault on an empty list, so a short list is still rejected (by the
+     evaluator instead of the named check); -O0/-O1 keep every named
+     check. The end surplus test stays under D2: no builtin faults on
+     a long list. *)
   let rec take_fields ~strict fields n acc k =
     if n = 0 then
       if not strict then k (List.rev acc)
       else
         bind1 C.PNullList [ var fields ] (fun is_null ->
             B.if_ sp (var is_null) (k (List.rev acc)) (error ()))
-    else if not strict then
+    else if (not strict) || CP.d2_on policy then
       bind1 C.PHeadList [ var fields ] (fun head ->
           bind1 C.PTailList [ var fields ] (fun tail ->
               take_fields ~strict tail (n - 1) (head :: acc) k))
