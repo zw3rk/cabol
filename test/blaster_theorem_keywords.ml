@@ -279,7 +279,14 @@ let ordinary_artifacts () =
    change; these pins make the ordinary-name byte-identity contract
    explicit and enforce it from now on. *)
 let pinned_ordinary_digests =
-  [ ("lean_source", "67663f3d5afcde4221184657b79a450c");
+  [ ("lean_source", "fdd7945f1a9bcefa0ca1ab22c8e930b8");
+    (* lean_source pin updated after Wave-H pass-3 (commit 5da5f524c8):
+       the Theorems header's reviewed perf fix raised set_option
+       maxHeartbeats 40000000 -> 80000000 (D2b Option-totalling made
+       the generated matches heavier; bank-11/12/13 hit the 40M whnf
+       cap). Compiler-only emission check confirmed the old pinned
+       emission and the current one differ in exactly that one line.
+       All other pins unchanged. *)
     ("manifest", "f30c5f08e8deb460c84a240f06194d42");
     ("spec", "c7e16826d6fe8452998eadf3fa4e79d7");
     (* spec pin updated after WO-D2b and again after WO-D-INT: the Spec
@@ -291,7 +298,15 @@ let pinned_ordinary_digests =
        D2b's census-scoped, supervisor-ACCEPTed semantic fix and P2-1's
        CEK-matching tail failure fix. All other pins unchanged. *)
     ("obligations", "03e0a1b979a91575336af0574986c6a1");
-    ("prepared", "ecd8130c8330e772c3751f645fdaf80c");
+    (* prepared pin updated after Wave-H pass-3 (commit 5da5f524c8):
+       the Prepared header's reviewed perf fix raised set_option
+       maxHeartbeats 40000000 -> 80000000 (D2b Option-totalling made
+       the generated matches heavier; bank-11/12/13 hit the 40M whnf
+       cap). Compiler-only emission check confirmed the old pinned
+       emission and the current one differ in exactly that one line
+       (reverting it reproduces the old pin ecd8130c8330e772c3751f645fdaf80c
+       exactly). All other pins unchanged. *)
+    ("prepared", "27b996c2372a289d5df2157f057a9723");
     ("diagnostics", "b42a447338132bfeac5fbab15758bbd5");
     ("readme", "7ceba0592c5e8a4499cab262fec00cdd") ]
 

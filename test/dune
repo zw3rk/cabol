@@ -527,6 +527,18 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Lane 58 K1: a shared PERFORM captures an OCCURS table as a table,
+; PIC or not — never a PIC-directed scalar unwrap of the whole Data
+; list. Evaluated with the real pluc on PATH (fail closed when absent).
+(test
+ (name reg_CBL58_perform_occurs_capture)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_CBL58_perform_occurs_capture)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; CBL-62: unsubscripted table-field references refuse with the located
 ; [CBL-62] diagnostic at every element position; whole-table positions
 ; (SEARCH, LENGTH OF, CONTAINS, DISPLAY, INSPECT target) and subscripted
