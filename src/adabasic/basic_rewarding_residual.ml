@@ -43,18 +43,23 @@
       UnIData, Credential → raw Data decoded by the equality leg). A missing
       or malformed payload fails closed before any leg runs — no partly
       decoded payload reaches the policy.
-    - The withdrawals walk reads the whole wdrl map. The source writes no
-      collection cap, and the compiler does not insert one. Keys are V3
-      Credentials — [Constr 0 [key-hash bytes]] or [Constr 1 [script-hash
-      bytes]] — compared as a whole (tag and payload bytes) with the
-      reward credential in the ScriptInfo Credential shape: a full match
-      counts, a well-formed Credential that is not the reward credential
-      fails the credential check, any other key tag fails closed. The
-      entry's lovelace must decode as an integer or the shape fails
-      closed. An exhausted map with no match rejects. Duplicate keys
-      cannot arise from the ledger (Map keys are unique), so the walk keeps
-      the inherited accumulate-on-match shape without any duplicate-specific
-      rule: unobservable on ledger, fail-closed everywhere else.
+    - The withdrawals walk reads the whole wdrl map with map-lookup
+      semantics (user decision 2026-11-04 "Skip foreign entries"). The
+      source writes no collection cap, and the compiler does not insert
+      one. Keys are V3 Credentials — [Constr 0 [key-hash bytes]] or
+      [Constr 1 [script-hash bytes]] — compared as a whole (tag and
+      payload bytes) with the reward credential in the ScriptInfo
+      Credential shape: a full match counts; a well-formed Credential that
+      is not the reward credential is SKIPPED wherever it appears (before
+      or after the match), leaving the accumulator unchanged. Any other
+      key tag, a non-bytes key payload, or a key with the wrong arity
+      fails closed. The matched entry's lovelace must decode as an integer
+      or the shape fails closed. An exhausted map with no match rejects
+      for PRESENT and counts 0 for AT_LEAST (the value predicates' law).
+      Duplicate keys cannot arise from the ledger (Map keys are unique),
+      so the walk keeps the inherited accumulate-on-match shape without
+      any duplicate-specific rule: unobservable on ledger, fail-closed
+      everywhere else.
 
     It does not inspect source paths, source bytes, contract names, or
     validator names. Every REWARDING CONTEXT validator is claimed (fail
@@ -386,7 +391,9 @@ let reward_pays_to_key_leg supply span ~reward_tag_var ~reward_payload_var
        (Builder.error sp reject))
     (Builder.prim sp C.PEq [ v sp reward_tag_var; i sp 0 ] is_pub_k)
 
-(* The withdrawals walk reads the whole wdrl map. There is no compiler cap.
+(* The withdrawals walk reads the whole wdrl map with map-lookup semantics
+   (user decision 2026-11-04 "Skip foreign entries"). There is no compiler
+   cap.
    loop(self, entries, acc):
      nil → on_nil acc
      head pair → V3 Credential (fst) decode, compared as a whole
@@ -394,10 +401,11 @@ let reward_pays_to_key_leg supply span ~reward_tag_var ~reward_payload_var
        Constr 0/1 [bytes] matching tag and bytes → qty = UnIData (snd) →
          on_match qty acc advance
        well-formed Credential, different tag or bytes →
-         error withdrawals_reject (the credential check)
-       other key tag → error withdrawals_reject (fail closed)
-   The entry's lovelace must decode as an integer or the shape fails
-   closed. *)
+         skip: advance with acc unchanged (the amount is never decoded)
+       other key tag, non-bytes payload, or wrong arity →
+         error withdrawals_reject (fail closed)
+   The matched entry's lovelace must decode as an integer or the shape
+   fails closed. *)
 let withdrawals_walk supply span ~txinfo_fields_var ~reward_tag_var
     ~reward_payload_var ~on_nil ~on_match =
   let sp = sp_of span in
@@ -422,10 +430,11 @@ let withdrawals_walk supply span ~txinfo_fields_var ~reward_tag_var
     Builder.app sp (C.TVar self) [ v sp tail; v sp acc_next ]
   in
   (* The V3 Credential key of this entry: Constr 0 [key-hash bytes] or
-     Constr 1 [script-hash bytes], compared as a whole — tag and payload
-     bytes — with the reward credential. A full match runs the amount
-     path; a well-formed Credential that differs fails the credential
-     check; any other key tag fails closed. *)
+     Constr 1 [script-hash bytes] with exactly one field, compared as a
+     whole — tag and payload bytes — with the reward credential. A full
+     match runs the amount path; a well-formed Credential that differs is
+     skipped (the walk advances with the accumulator unchanged); any other
+     key tag, a non-bytes payload, or the wrong arity fails closed. *)
   let credential_key_body () =
     let key_pair_k = fresh supply "rew-wdrl_key_pair_k" span in
     let key_pair = fresh supply "rew-wdrl_key_pair" span in
@@ -456,17 +465,18 @@ let withdrawals_walk supply span ~txinfo_fields_var ~reward_tag_var
            (Builder.prim sp C.PUnIData [ v sp value_data ] qty_k))
         (Builder.prim sp C.PSndPair [ v sp head ] value_data_k)
     in
+    (* Skip: a well-formed foreign Credential advances past the entry with
+       the accumulator unchanged; its amount is never decoded. *)
+    let skip = Builder.app sp (C.TVar self) [ v sp tail; v sp acc ] in
     let bytes_body =
       Builder.letcont sp bytes_eq_k [ bytes_eq ]
-        (Builder.if_ sp (v sp bytes_eq) amount_body
-           (Builder.error sp withdrawals_reject))
+        (Builder.if_ sp (v sp bytes_eq) amount_body skip)
         (Builder.prim sp C.PEqualsByteString
            [ v sp key_bytes; v sp reward_payload_var ] bytes_eq_k)
     in
     let tag_body =
       Builder.letcont sp tag_eq_k [ tag_eq ]
-        (Builder.if_ sp (v sp tag_eq) bytes_body
-           (Builder.error sp withdrawals_reject))
+        (Builder.if_ sp (v sp tag_eq) bytes_body skip)
         (Builder.prim sp C.PEq [ v sp key_tag; v sp reward_tag_var ] tag_eq_k)
     in
     let payload_body =
@@ -476,8 +486,23 @@ let withdrawals_walk supply span ~txinfo_fields_var ~reward_tag_var
               [ v sp key_bytes_data ] key_bytes_k))
         (Builder.prim sp C.PHeadList [ v sp key_fields ] key_bytes_data_k)
     in
+    (* A V3 Credential key carries exactly one field: a longer field list
+       is the wrong arity and fails closed (fail closed, like every other
+       malformed key shape wherever it appears). *)
+    let arity_body =
+      let arity_tail_k = fresh supply "rew-wdrl_key_arity_tail_k" span in
+      let arity_tail = fresh supply "rew-wdrl_key_arity_tail" span in
+      let arity_null_k = fresh supply "rew-wdrl_key_arity_null_k" span in
+      let arity_null = fresh supply "rew-wdrl_key_arity_null" span in
+      Builder.letcont sp arity_tail_k [ arity_tail ]
+        (Builder.letcont sp arity_null_k [ arity_null ]
+           (Builder.if_ sp (v sp arity_null) payload_body
+              (Builder.error sp withdrawals_reject))
+           (Builder.prim sp C.PNullList [ v sp arity_tail ] arity_null_k))
+        (Builder.prim sp C.PTailList [ v sp key_fields ] arity_tail_k)
+    in
     let fields_body =
-      Builder.letcont sp key_fields_k [ key_fields ] payload_body
+      Builder.letcont sp key_fields_k [ key_fields ] arity_body
         (Builder.prim sp C.PSndPair [ v sp key_pair ] key_fields_k)
     in
     (* Exact {0, 1} tag membership: a negative or out-of-range key tag
@@ -530,23 +555,31 @@ let withdrawals_walk supply span ~txinfo_fields_var ~reward_tag_var
   list_field supply span ~label:"rew-wdrl" ~from_var:txinfo_fields_var
     ~index:Layout.TxInfo.wdrl ~field_var:wdrl_data unmap_walk
 
-(* REWARD_WITHDRAWN_PRESENT: the walk succeeds as soon as an entry keyed by
-   the reward credential is found (its lovelace must still decode — the
-   shape is validated, fail closed); an exhausted map rejects. *)
+(* REWARD_WITHDRAWN_PRESENT: the walk counts the entries keyed by the
+   reward credential (each matched entry's lovelace must still decode —
+   the shape is validated, fail closed) and accepts when the count reaches
+   1. The walk visits the whole map, so a malformed entry anywhere fails
+   closed even after the match (the whole map must be well-formed); an
+   exhausted map with no match rejects. *)
 let reward_withdrawn_present_leg supply span ~txinfo_fields_var
     ~reward_tag_var ~reward_payload_var ~reject ~success =
   let sp = sp_of span in
   withdrawals_walk supply span ~txinfo_fields_var ~reward_tag_var
     ~reward_payload_var
-    ~on_nil:(fun _acc -> Builder.error sp reject)
+    ~on_nil:(fun acc ->
+       threshold supply span ~lhs_term:(i sp 1) ~rhs_var:acc ~reject
+         ~success)
     ~on_match:(fun ~qty ~acc ~advance ->
        ignore qty;
-       ignore acc;
-       ignore advance;
-       success)
+       let acc2 = fresh supply "rew-wdrl_present_acc2" span in
+       let add_k = fresh supply "rew-wdrl_present_add_k" span in
+       Builder.letcont sp add_k [ acc2 ]
+         (advance acc2)
+         (Builder.prim sp C.PAdd [ v sp acc; i sp 1 ] add_k))
 
-(* REWARD_WITHDRAWN_AT_LEAST: the matched entry's lovelace (absent counts
-   as 0) must reach [bound_term]. *)
+(* REWARD_WITHDRAWN_AT_LEAST: the matched entries' lovelace summed over
+   the whole map (absent counts as 0; foreign entries are skipped and never
+   count) must reach [bound_term]. *)
 let reward_withdrawn_at_least_leg supply span ~txinfo_fields_var
     ~reward_tag_var ~reward_payload_var ~bound_term ~reject ~success =
   let sp = sp_of span in
