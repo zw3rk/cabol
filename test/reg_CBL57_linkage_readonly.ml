@@ -692,8 +692,17 @@ let read_only_source =
    TxOutRef payload check adds gate terms around the unchanged
    read-only body. The refusal itself is pinned by the suite's thirty
    refusal cells, all still green; this digest keeps pinning the exact
-   bytes. *)
-let read_only_uplc_md5 = "5c3fb3bc755e4efee35e068a32681a70"
+   bytes.
+   Lane 57 (gate-cost optimisation) re-pin: P4 FIX1 drops two kind
+   probes dominated by an outer require_ledger_kind (same Data_constr
+   var, same reject) in the Spending preamble arms this program walks
+   (CPS dump vs main differs only by the two dead probe/error arms,
+   43 tokens removed, 0 added; the wider O1 UPLC divergence is
+   optimizer knock-on, H3). The refusal cells stay green; the body is
+   untouched. New -O1 md5 4235e12704a864964a8ee15deca0276f, verified
+   by compiling the suite's read-only source with the main-77f5ec2b5
+   compiler (reproduces the old digest) and the lane compiler. *)
+let read_only_uplc_md5 = "4235e12704a864964a8ee15deca0276f"
 
 module Backend = Cabol_backend
 
