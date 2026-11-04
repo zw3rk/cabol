@@ -7914,18 +7914,36 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
   (* USAGE DATA names hold raw Plutus Data values. Register them in
      the same table used by data-constr-field-data and MAP-OF DATA
      iteration so operand lifting/comparison does not wrap or unwrap
-     them as bytestrings or integers. *)
-  let rec mark_data_usage entries =
+     them as bytestrings or integers. LINKAGE entries read Data, and
+     WORKING-STORAGE tables bind List Data, so both keep the marking.
+     A WORKING-STORAGE leaf scalar (no OCCURS, no subordinates, no
+     MAP-OF) binds a raw scalar at init — never Data — so it is left
+     unmarked and operand lifting wraps it (lane 59 C1: a marked
+     USAGE BYTE-STRING scalar reached equalsData raw and faulted
+     `Type mismatch: Expected data constant', e.g. CU-129's
+     value-of-mint-asset token-name key). Names assigned Data by a
+     CALL are still marked at the assignment site. *)
+  let rec mark_data_usage ~is_linkage ~in_table entries =
     List.iter (fun (entry : data_entry node) ->
       match entry.node with
       | DataDescription d ->
-          if d.usage = Some Data then Utils.mark_data_bound d.name;
-          mark_data_usage d.subordinates
+          let table_here = d.occurs <> None || d.occurs_dynamic in
+          let holds_data =
+            is_linkage || table_here || in_table || d.map_of <> None
+            || d.subordinates <> []
+          in
+          if d.usage = Some Data && holds_data then
+            Utils.mark_data_bound d.name;
+          mark_data_usage ~is_linkage ~in_table:(in_table || table_here)
+            d.subordinates
       | ConditionName _ -> ())
       entries
   in
-  mark_data_usage data_div.node.working_storage;
-  List.iter (fun (_name, _loc, entries) -> mark_data_usage entries)
+  mark_data_usage ~is_linkage:false ~in_table:false
+    data_div.node.working_storage;
+  List.iter
+    (fun (_name, _loc, entries) ->
+      mark_data_usage ~is_linkage:true ~in_table:false entries)
     data_div.node.linkage_records;
 
   (* SCRIPT-PARAMETERS binders (CBL-41) are raw-Data names: register
