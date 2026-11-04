@@ -84,6 +84,18 @@ let si_payload_on () = class_on Cabol_common.Check_policy.Scriptinfo_payload
 let txinfo_arity_on () = class_on Cabol_common.Check_policy.Txinfo_arity
 let kinds_on () = class_on Cabol_common.Check_policy.Field_kinds
 
+(** D2 (user decision 2026-11-05): [keep_kind] is the probe-keep signal
+    for the sites below. Every one guards a same-kind unwrap
+    ([expect_data_kind] bodies all start with the matching
+    [unConstrData]/[unIData]/[unBData]/[unListData]; the key-hash and
+    signatories sites keep their length/unlist walks whose builtins
+    fault; the [Shape_int] replacement is a forced faulting unwrap;
+    [Shape_bytes28] keeps the faulting length check), so at default/O3
+    the probe drops and the builtin fault rejects instead; -O0/-O1 (and
+    explicit [--unchecked] semantics) keep every named check. *)
+let keep_kind () =
+  fault_on () && kinds_on () && not (Cabol_common.Check_policy.d2_on !active_policy)
+
 (** A ledger-decoder cast to a purpose-script target: the only cast whose
     tag check may drop under purpose off. [cledger] already restricts the
     target to resolved PlutusV3 ledger spellings over ledger-built values;
@@ -173,7 +185,7 @@ let expect_data_kind ~(cell : C.var) ~(want : int) ~(reject : string)
     (body : C.term) : C.term =
   (* Lane 57: with field-kinds off every kind probe is omitted; the
      unwrap still faults on the wrong kind. *)
-  if fault_on () && kinds_on () then
+  if keep_kind () then
     let got = H.fresh_var "lk_dk" in
     let ok = H.fresh_var "lk_dk_ok" in
     H.bind_primop
@@ -589,7 +601,7 @@ let signatory_match_term ~(elem : byte_elem) ~(needle : C.term)
           (* Both on: the kind test wraps the same unB and length-28 walk.
              Fault-guards off keeps that walk and drops only the kind test.
              Ledger off compares the cells and does not build the walk. *)
-          if ledger_on () && fault_on () then
+          if ledger_on () && keep_kind () then
             expect_data_kind ~cell:head ~want:4 ~reject:hash_msg (compare ())
           else if ledger_on () then compare ()
           else equals
@@ -646,7 +658,7 @@ let signatories_list ~(txinfo : C.var) ~(k : C.var -> C.term) : C.term =
       let unlisted =
         H.bind_primop C.PUnListData [ C.TVar fld_d ] lst (k lst)
       in
-      if ledger_on () && fault_on () then
+      if ledger_on () && keep_kind () then
         expect_data_kind ~cell:fld_d ~want:2
           ~reject:
             "karda locked surface: tx signatories are not a list of key hashes"
@@ -1001,7 +1013,7 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
                 match sk with
                 | Shape_int
                   when
-                    (not (fault_on ()) || not (kinds_on ()))
+                    (not (keep_kind ()))
                     && not cledger ->
                     let unwrapped = H.fresh_var "lk_shape_int" in
                     H.bind_primop C.PUnIData [ C.TVar head ] unwrapped proven
@@ -1014,7 +1026,7 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
                 | Shape_bytes28 -> false
               in
               expect_tag ~cell:head ~want:(kind_tag sk) ~reject
-                ~keep:(force || (fault_on () && kinds_on ()))
+                ~keep:(force || keep_kind ())
                 proven
         in
         let step =
@@ -1051,7 +1063,7 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
         ~slots:o.o_slots
   | None ->
       expect_tag ~cell:d ~want:0 ~reject:not_constr
-        ~keep:(fault_on () && kinds_on ())
+        ~keep:(keep_kind ())
         (let pair = H.fresh_var "lk_cast_pair" in
          let tag = H.fresh_var "lk_cast_tag" in
          let flds = H.fresh_var "lk_cast_flds" in

@@ -12,6 +12,16 @@ let build_policy_with ?requested_optimization ~(path : string) ~(source : string
     ?(check_policy = Cabol_common.Check_policy.all_on)
     (checked : checked_program)
     : Compile.compile_outcome =
+  (* D2 keys off the effective level: requested, else the backend
+     default (O3 per Ruling 6, the same default [compile_from_cps]
+     below compiles at). *)
+  let level =
+    Option.value requested_optimization
+      ~default:Cabol_common.Optimization_level.default
+  in
+  let check_policy =
+    Cabol_common.Check_policy.with_d2_for_level level check_policy
+  in
   with_policy check_policy (fun () ->
   let program_name =
     match checked.cp_kind with
