@@ -70,3 +70,28 @@ fixtures through the reference evaluator).
 ## compile-examples provenance
 
 - 2026-10-15 (lane family/compile-examples): WS-OWNER-PKH usage re-spelled `USAGE BYTE-STRING` (was `USAGE PAYMENT-KEY-HASH`, which expands the picture to X(56) at parse and cannot carry the 28-byte owner-hash literal); literal bytes and consumers unchanged. LIMITATIONS.md cabol bullet added. Artifact now compiles at -O 1.
+
+## Lane 59 C1 value-level cells (2026-11-04, branch family/cabol-corpus-backlog-20261104)
+
+- Classification: (b) — valid ledger-shaped contexts faulted on main 859baa83d (wrong reject). Root cause in the shared backend, not the port: WORKING-STORAGE `USAGE BYTE-STRING` items parse to the shared `Data` usage and were declaration-marked Data-bound, but bind raw bytestrings at init; `value-of-mint-asset`'s token-name key then reached `equalsData` raw and faulted `Type mismatch: Expected data constant` on every policy-matching mint (src/cps/transform.ml `mark_data_usage`; fixed to leave WS leaf scalars unmarked so lifting wraps them). The port spelling is unchanged. No sibling arm uses this probe (pascard signer-only; adabasic reject-all; karda no-entry; cardalog signer clause), so no sibling port change.
+- Route: branch `_build/default/src/cabol.exe` compile at -O 1 and default, applied with the fixed pluc (/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc). Ledger-shaped V3 contexts (Conway 16-field TxInfo: fee/lovelace integers, wdrl `Map []`, txId 32 bytes, treasury/donation `Constr 1 []`; Minting `Constr 0 [CS]`; opaque redeemer): owner `a3f48e41…2274`, MYIELD `4d5949454c44`, deadline 1661612400000.
+- Captures: `.../scratchpad/takeover/corpback/r1/cells129/` (`<case>.arg`, `<case>.<O1|default>.out`, `unit.<O1|def>.uplc`). Accept stdout is `(program 1.1.0 (con unit ()))`; rc 6 is rejection. Pre-fix MAIN faults (`Type mismatch: Expected data constant`, rc 6) on every policy-matching row below are recorded in the lane report, not here.
+- O1 and default agree on all 15 rows (sites below are O1; default sites sit at the same gates):
+
+| case | exit | output |
+| --- | --- | --- |
+| burn/owner/before (qty -5, owner, range ends 1661612399999 closed) | 0 | `(program 1.1.0 (con unit ()))` |
+| burn/owner/late-range (qty -5, owner, range ends at deadline closed) | 0 | `(program 1.1.0 (con unit ()))` |
+| mint/owner/before (qty 7, owner, range ends before deadline) | 0 | `(program 1.1.0 (con unit ()))` |
+| mint/owner/open-at-D (qty 7, owner, open upper = deadline) | 0 | `(program 1.1.0 (con unit ()))` |
+| mint/other/before (non-owner signer) | 6 | `unit.O1.uplc:671:69: Evaluation error: Encountered error term` (signature gate) |
+| mint/unsigned/before (no signatories) | 6 | `unit.O1.uplc:671:69: Evaluation error: Encountered error term` (signature gate) |
+| mint/owner/closed-at-D (closed upper = deadline) | 6 | `unit.O1.uplc:541:69: Evaluation error: Encountered error term` (deadline gate) |
+| mint/owner/posinf (PosInf upper) | 6 | `Evaluation error: headList: empty list` (disclosed non-finite corner: source rejects, artifact rejects via the decode fault — same verdict) |
+| burn/owner/neginf-upper (NegInf upper; burn is time-exempt) | 0 | `(program 1.1.0 (con unit ()))` |
+| mint/owner/neginf-upper (NegInf upper) | 6 | `Evaluation error: headList: empty list` (disclosed fail-closed corner: source accepts with signature, artifact rejects) |
+| burn/owner/wrong-name (token `4f54484552`) | 6 | `unit.O1.uplc:419:69: Evaluation error: Encountered error term` (shape gate) |
+| mint/owner/zero-qty (qty 0) | 6 | `unit.O1.uplc:419:69: Evaluation error: Encountered error term` (disclosed zero-quantity corner) |
+| empty-mint/owner (mint `Map []`) | 6 | `unit.O1.uplc:865:69: Evaluation error: Encountered error term` (census gate) |
+| foreign-singleton/owner (single non-MYIELD name) | 6 | `unit.O1.uplc:419:69: Evaluation error: Encountered error term` (shape gate) |
+| wrong-purpose-spending (Spending ScriptInfo) | 6 | `unit.O1.uplc:1044:69: Evaluation error: Encountered error term` (boundary gate) |
