@@ -176,10 +176,17 @@ let require_kind ?(policy = Policy.all_on) ?(unwraps = false) ?(skip = false)
 
 (** [Constr tag] with exactly [arity] fields; the fields at the listed
     positions are bound to the listed variables. Any other Data kind, tag
-    or field count rejects. *)
-let expect_constr_exact ?(policy = Policy.all_on) ?fields_var ~tag ~arity ~fields
-    ~reject data_var body =
-  if not (Policy.class_on policy Policy.Fault_guards) then
+    or field count rejects.
+
+    [~kind_proven:true] skips the constructor kind probe: the caller has
+    already proven [Data_constr] on the same [data_var] with the same
+    [reject] (a dominating [require_ledger_kind]), so the probe is dead
+    code. Every other check (tag, arity, subfields) is unchanged, and the
+    arity walk keeps its [~policy], so verdict and rejection kind agree
+    with the probed form on every input under every policy. *)
+let expect_constr_exact ?(policy = Policy.all_on) ?fields_var
+    ?(kind_proven = false) ~tag ~arity ~fields ~reject data_var body =
+  if kind_proven || not (Policy.class_on policy Policy.Fault_guards) then
     let pair = fresh_var "v3_x_pair" in
     let tag_v = fresh_var "v3_x_tag" in
     let ok = fresh_var "v3_x_tag_ok" in
@@ -240,8 +247,8 @@ let kind_of_pp : PP.kind -> data_kind = function
     still unwraps the constructor first: [project_fields_unchecked]
     walks the fields list, so projecting the [Data] value itself would
     fault even on well-formed input. *)
-let expect_ledger_constr ?(policy = Policy.all_on) ~tag ~arity ~fields ~reject
-    data_var body =
+let expect_ledger_constr ?(policy = Policy.all_on) ?(kind_proven = false) ~tag
+    ~arity ~fields ~reject data_var body =
   if not (policy_ledger_on policy) then
     let pair = fresh_var "v3_lo_pair" in
     let fields_v = fresh_var "v3_lo_fields" in
@@ -249,7 +256,9 @@ let expect_ledger_constr ?(policy = Policy.all_on) ~tag ~arity ~fields ~reject
       (bind_primop PSndPair [ TVar pair ] fields_v
          (project_fields_unchecked ~from_var:fields_v ~expected:arity
             ~fields body))
-  else expect_constr_exact ~policy ~tag ~arity ~fields ~reject data_var body
+  else
+    expect_constr_exact ~policy ~kind_proven ~tag ~arity ~fields ~reject
+      data_var body
 
 (** Kind check owned by ledger-context (never a fault guard: no unwrap
     follows it here): it stays under fault-guards off and is skipped
@@ -262,9 +271,13 @@ let require_ledger_kind ?(policy = Policy.all_on) ~kind ~reject data_var body =
     ~kind:(kind_of_pp kind) ~reject data_var body
 
 (** Exact-constructor check against one of [tags], owned by
-    ledger-context (see [expect_ledger_constr]). *)
-let expect_ledger_constr_tags ?(policy = Policy.all_on) ~tags ~arity ~fields
-    ~reject data_var body =
+    ledger-context (see [expect_ledger_constr]).
+
+    [~kind_proven:true] skips the constructor kind probe, as in
+    [expect_constr_exact]: the caller dominates with a [require_ledger_kind]
+    on the same [data_var] and [reject]. *)
+let expect_ledger_constr_tags ?(policy = Policy.all_on) ?(kind_proven = false)
+    ~tags ~arity ~fields ~reject data_var body =
   if not (policy_ledger_on policy) then
     let pair = fresh_var "v3_lo_pair" in
     let fields_v = fresh_var "v3_lo_fields" in
@@ -307,7 +320,7 @@ let expect_ledger_constr_tags ?(policy = Policy.all_on) ~tags ~arity ~fields
       bind_primop PUnConstrData [ TVar data_var ] pair
         (bind_primop PFstPair [ TVar pair ] tag_v pass)
     in
-    if Policy.class_on policy Policy.Fault_guards then
+    if (not kind_proven) && Policy.class_on policy Policy.Fault_guards then
       require_kind ~policy ~unwraps:true ~kind:KConstr ~reject data_var
         after_kind
     else after_kind
@@ -359,8 +372,8 @@ let rec check_nested_field ?(policy = Policy.all_on) ~reject
           | _ -> [ (txid, PP.Data_bytes); (idx, PP.Data_int) ]
         in
         kind_check
-          (expect_ledger_constr ~policy ~tag:PP.txoutref_tag
-             ~arity:PP.txoutref_arity
+          (expect_ledger_constr ~policy ~kind_proven:true
+             ~tag:PP.txoutref_tag ~arity:PP.txoutref_arity
              ~fields:[ (0, txid); (1, idx) ]
              ~reject data_var
              (List.fold_right
@@ -370,8 +383,8 @@ let rec check_nested_field ?(policy = Policy.all_on) ~reject
   | Some PP.Credential ->
       let hash = fresh_var "v3_pay_cred_hash" in
       kind_check
-        (expect_ledger_constr_tags ~policy ~tags:PP.credential_tags
-           ~arity:PP.credential_arity
+        (expect_ledger_constr_tags ~policy ~kind_proven:true
+           ~tags:PP.credential_tags ~arity:PP.credential_arity
            ~fields:[ (0, hash) ]
            ~reject data_var
            (require_ledger_kind ~policy ~kind:PP.credential_field_kind
@@ -390,7 +403,8 @@ let rec check_nested_field ?(policy = Policy.all_on) ~reject
       let return_addr = fresh_var "v3_pay_pp_return" in
       let action = fresh_var "v3_pay_pp_action" in
       kind_check
-        (expect_ledger_constr ~policy ~tag:PP.proposal_procedure_tag
+        (expect_ledger_constr ~policy ~kind_proven:true
+           ~tag:PP.proposal_procedure_tag
            ~arity:PP.proposal_procedure_arity
            ~fields:[ (0, deposit); (1, return_addr); (2, action) ]
            ~reject data_var
