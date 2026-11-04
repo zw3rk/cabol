@@ -52,7 +52,9 @@ let usage () =
     \  --family-diagnostic switches the failure output to the machine-readable\n\
     \  cabol.family.diagnostic/v1 JSON; it may appear before or after FILE\n\
     \  --unchecked=CLASS[,CLASS...] and --checked=CLASS|all select run-time\n\
-    \  check classes (ledger-context, fault-guards, purpose); --checked wins"
+    \  check classes (ledger-context, fault-guards, purpose, payload-shape,\n\
+    \  purpose-tag, scriptinfo-payload, txinfo-arity, txoutref-walk,\n\
+    \  field-kinds); --checked wins"
 
 let default_uplc_path (src : string) : string =
   let base =

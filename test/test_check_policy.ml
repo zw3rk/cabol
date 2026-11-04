@@ -90,15 +90,49 @@ let test_unknown_class_lists_known _ =
   in
   assert_equal 1 code;
   assert_equal
-    "unknown check class \"all\" (known: ledger-context, fault-guards, purpose, payload-shape)"
+    "unknown check class \"all\" (known: ledger-context, fault-guards, purpose, payload-shape, purpose-tag, scriptinfo-payload, txinfo-arity, txoutref-walk, field-kinds)"
     message;
   let code2, message2 =
     extract_err ~value_options:[] [ "--checked"; "nope" ]
   in
   assert_equal 1 code2;
   assert_equal
-    "unknown check class \"nope\" (known: ledger-context, fault-guards, purpose, payload-shape)"
+    "unknown check class \"nope\" (known: ledger-context, fault-guards, purpose, payload-shape, purpose-tag, scriptinfo-payload, txinfo-arity, txoutref-walk, field-kinds)"
     message2
+
+let test_fine_classes_parse_and_merge _ =
+  let cli, _ =
+    extract ~value_options:[]
+      [ "--unchecked=purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds" ]
+  in
+  let policy = P.merge ~cli ~source:[] in
+  assert_equal ~printer:(String.concat ",")
+    [ "purpose-tag"; "scriptinfo-payload"; "txinfo-arity"; "txoutref-walk";
+      "field-kinds" ]
+    (names policy);
+  assert_bool "purpose-tag off" (not (P.class_on policy P.Purpose_tag));
+  assert_bool "txinfo-arity off" (not (P.class_on policy P.Txinfo_arity));
+  assert_bool "coarse ledger stays on"
+    (P.class_on policy P.Ledger_context);
+  assert_bool "coarse purpose stays on" (P.class_on policy P.Purpose);
+  assert_bool "payload-shape stays on"
+    (P.class_on policy P.Payload_shape)
+
+let test_fine_checked_beats_unchecked _ =
+  let cli, _ =
+    extract ~value_options:[]
+      [ "--unchecked=field-kinds"; "--checked=field-kinds" ]
+  in
+  assert_equal [] (names (P.merge ~cli ~source:[]))
+
+let test_all_on_enables_fine_classes _ =
+  assert_bool "purpose-tag on" (P.class_on P.all_on P.Purpose_tag);
+  assert_bool "scriptinfo-payload on"
+    (P.class_on P.all_on P.Scriptinfo_payload);
+  assert_bool "txinfo-arity on" (P.class_on P.all_on P.Txinfo_arity);
+  assert_bool "txoutref-walk on" (P.class_on P.all_on P.Txoutref_walk);
+  assert_bool "field-kinds on" (P.class_on P.all_on P.Field_kinds);
+  assert_equal [] (P.warning_lines P.all_on)
 
 let test_missing_and_empty _ =
   let code, message = extract_err ~value_options:[] [ "--unchecked" ] in
@@ -177,6 +211,9 @@ let suite =
     "source location" >:: test_source_location_beats_command_line;
     "command line origin" >:: test_command_line_origin;
     "unknown class" >:: test_unknown_class_lists_known;
+    "fine classes" >:: test_fine_classes_parse_and_merge;
+    "fine checked beats unchecked" >:: test_fine_checked_beats_unchecked;
+    "all on enables fine" >:: test_all_on_enables_fine_classes;
     "missing and empty" >:: test_missing_and_empty;
     "value option and --" >:: test_value_option_and_double_dash;
     "consume compile" >:: test_consume_compile_selects_public_values;

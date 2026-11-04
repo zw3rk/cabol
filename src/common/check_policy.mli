@@ -11,7 +11,33 @@
     default; [--unchecked=payload-shape] restores the pre-lane-48
     bytes for cross-version comparisons without touching the legacy
     ledger-context walks. *)
-type klass = Ledger_context | Fault_guards | Purpose | Payload_shape
+type klass =
+  | Ledger_context
+  | Fault_guards
+  | Purpose
+  | Payload_shape
+  | Purpose_tag
+  | Scriptinfo_payload
+  | Txinfo_arity
+  | Txoutref_walk
+  | Field_kinds
+(** Lane 57 (gate-cost attribution): the five fine classes name the
+    check families the lane-48 gates emit, so [--unchecked=<family>]
+    measures one family's cost. A fine class is independent of the
+    coarse classes in this policy: every emission site keeps its
+    coarse condition and additionally consults its fine family, so a
+    site runs only when both are on. With every class on (the
+    default) the emitted code is unchanged.
+
+    - [Purpose_tag]: the per-purpose ScriptInfo tag equality.
+    - [Scriptinfo_payload]: the per-purpose payload shape (field
+      arities and nested envelopes past the tag).
+    - [Txinfo_arity]: the ScriptContext envelope and the TxInfo
+      tag-plus-arity envelope (exact-arity walks).
+    - [Txoutref_walk]: the nested TxOutRef tag, arity and field-kind
+      walk.
+    - [Field_kinds]: the [chooseData] Data-kind probes ahead of
+      unwraps. *)
 
 val all : klass list
 val name : klass -> string
@@ -51,6 +77,14 @@ type t = {
   fault_guards : bool;
   purpose : bool;
   payload_shape : bool; (** [true] means the lane-48 payload checks run. *)
+  purpose_tag : bool; (** [true] means the purpose-tag checks run. *)
+  scriptinfo_payload : bool;
+  (** [true] means the ScriptInfo payload-shape checks run. *)
+  txinfo_arity : bool;
+  (** [true] means the ScriptContext/TxInfo arity checks run. *)
+  txoutref_walk : bool;
+  (** [true] means the nested TxOutRef walks run. *)
+  field_kinds : bool; (** [true] means the Data-kind probes run. *)
   suppressed : (klass * origin) list;
 }
 

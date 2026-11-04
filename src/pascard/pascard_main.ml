@@ -167,7 +167,9 @@ let usage () =
     \  --verbose prints every warning (by default BE-UPLC-STRUCT-W warnings\n\
     \   fold into one summary line per kind with a count).\n\
     \  --unchecked=CLASS[,CLASS...] and --checked=CLASS|all select run-time\n\
-    \  check classes (ledger-context, fault-guards, purpose); --checked wins"
+    \  check classes (ledger-context, fault-guards, purpose, payload-shape,\n\
+    \  purpose-tag, scriptinfo-payload, txinfo-arity, txoutref-walk,\n\
+    \  field-kinds); --checked wins"
 
 module Atomic = Pascard_cli_support.Cli_atomic_publish
 
