@@ -272,8 +272,12 @@ let walk ~validate_constr ~policy ~purpose_name ~fields_var ~omitted_flags
                 (TLet
                    (d.name, value_if, TLet (flag_var, flag_if, rest)))))))
     in
+    (* D2 (user decision 2026-11-05): at default/O3 level the kind
+       probe drops ([opened] starts with [PUnConstrData], which faults
+       on a non-Constr); -O0/-O1 keep it. *)
     if Cabol_common.Check_policy.class_on policy
          Cabol_common.Check_policy.Fault_guards
+       && not (Cabol_common.Check_policy.d2_on policy)
     then
       H.require_kind ~policy ~kind:H.KConstr
         ~reject:

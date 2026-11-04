@@ -13,6 +13,13 @@ open Transform_context
 module Utils = Transform_utils
 module Policy = Cabol_common.Check_policy
 
+(** D2 (user decision 2026-11-05): a kind probe drops when fault-guards
+    are off OR the D2 bit is set (default/O3 level); -O0/-O1 keep every
+    named check. Every [drop_guards] use below names the builtin fault
+    rule that rejects the dropped probe's inputs. *)
+let drop_guards policy =
+  (not (Policy.class_on policy Policy.Fault_guards)) || Policy.d2_on policy
+
 let fresh_var = Utils.fresh_var
 let fresh_cont = Utils.fresh_cont
 
@@ -48,7 +55,7 @@ let validate_exact_list ~from_var ~expected ~reject body =
     fault-guards off; user Data always passes it. *)
 let validate_exact_list_explicit ?(policy = Policy.all_on)
     ?(force_explicit = false) ~from_var ~expected ~reject body =
-  if (not force_explicit) && not (Policy.class_on policy Policy.Fault_guards)
+  if (not force_explicit) && drop_guards policy
   then validate_exact_list ~from_var ~expected ~reject body
   else
   let rec walk current remaining =
@@ -91,7 +98,7 @@ let validate_exact_list_with_fields_explicit ?(policy = Policy.all_on)
       in
       bind_primop PTailList [TVar current] tail rest
   in
-  if (not force_explicit) && not (Policy.class_on policy Policy.Fault_guards)
+  if (not force_explicit) && drop_guards policy
   then walk_faulting from_var 0
   else
   let rec walk current index =
@@ -164,7 +171,7 @@ let require_kind ?(policy = Policy.all_on) ?(unwraps = false) ?(skip = false)
     ~kind ~reject data_var body =
   if
     skip
-    || (unwraps && not (Policy.class_on policy Policy.Fault_guards))
+    || (unwraps && drop_guards policy)
     || not (Policy.class_on policy Policy.Field_kinds)
   then body
   else
@@ -186,7 +193,7 @@ let require_kind ?(policy = Policy.all_on) ?(unwraps = false) ?(skip = false)
     with the probed form on every input under every policy. *)
 let expect_constr_exact ?(policy = Policy.all_on) ?fields_var
     ?(kind_proven = false) ~tag ~arity ~fields ~reject data_var body =
-  if kind_proven || not (Policy.class_on policy Policy.Fault_guards) then
+  if kind_proven || drop_guards policy then
     let pair = fresh_var "v3_x_pair" in
     let tag_v = fresh_var "v3_x_tag" in
     let ok = fresh_var "v3_x_tag_ok" in
@@ -320,7 +327,7 @@ let expect_ledger_constr_tags ?(policy = Policy.all_on) ?(kind_proven = false)
       bind_primop PUnConstrData [ TVar data_var ] pair
         (bind_primop PFstPair [ TVar pair ] tag_v pass)
     in
-    if (not kind_proven) && Policy.class_on policy Policy.Fault_guards then
+    if (not kind_proven) && not (drop_guards policy) then
       require_kind ~policy ~unwraps:true ~kind:KConstr ~reject data_var
         after_kind
     else after_kind
@@ -423,7 +430,7 @@ let rec check_nested_field ?(policy = Policy.all_on) ~reject
 
 (** A bytes value of exactly 28 bytes (a key hash). *)
 let expect_bytes28 ?(policy = Policy.all_on) ~reject data_var body =
-  if not (Policy.class_on policy Policy.Fault_guards) then
+  if drop_guards policy then
     let bs = fresh_var "v3_x_bytes" in
     let len = fresh_var "v3_x_len" in
     let ok = fresh_var "v3_x_len_ok" in
@@ -473,7 +480,7 @@ let expect_key_hash_list ?(policy = Policy.all_on) ?list_var ~reject data_var bo
              TLet (chk, TApp (TVar loop, [ TVar lst ]),
                    TIf (TVar chk, body, TError reject))))
   in
-  if Policy.class_on policy Policy.Fault_guards then
+  if not (drop_guards policy) then
     require_kind ~policy ~kind:KList ~reject data_var walked
   else
     walked
@@ -505,7 +512,7 @@ let expect_fixed_occurs ?(policy = Policy.all_on) ?list_var ~n ~elem ~reject
       (validate_exact_list_with_fields_explicit ~policy ~force_explicit:true
          ~from_var:lst ~expected:n ~fields ~reject checked)
   in
-  if Policy.class_on policy Policy.Fault_guards then
+  if not (drop_guards policy) then
     require_kind ~policy ~kind:KList ~reject data_var listed
   else listed
 
@@ -750,7 +757,7 @@ let check_pic_scalar_field ?(policy = Policy.all_on) ?(ledger_shape = false)
           true
       | _ -> false
     in
-    if Policy.class_on policy Policy.Fault_guards then
+    if not (drop_guards policy) then
       require_kind ~policy
         ~kind:(if is_bytes then KBytes else KInt)
         ~reject field_var body
@@ -774,7 +781,7 @@ let check_pic_scalar_field ?(policy = Policy.all_on) ?(ledger_shape = false)
 let rec check_declared ?(policy = Policy.all_on) ?(ledger_shape = false) ?list_var
     ?interval_vars (d : data_description) ~reject data_var body =
   let ledger_on = Policy.class_on policy Policy.Ledger_context in
-  let fault_on = Policy.class_on policy Policy.Fault_guards in
+  let fault_on = Policy.class_on policy Policy.Fault_guards && not (Policy.d2_on policy) in
   let skip_ledger = ledger_shape && not ledger_on in
   (* A scalar kind test is replaced by the unwrap it was guarding, even
      when the program reads the value later. The unwrap is not total, so
@@ -955,7 +962,7 @@ and check_group_value ?(policy = Policy.all_on) ?(ledger_shape = false)
                     bind_primop PSndPair [ TVar pair ] fields_v counted,
                     TError reject))))
     in
-    if Policy.class_on policy Policy.Fault_guards then
+    if not (drop_guards policy) then
       require_kind ~policy ~kind:KConstr ~reject data_var tagged
     else tagged
 

@@ -533,11 +533,14 @@ let script_params_of_opts (opts : Cli_args.compile_options)
             diagnostics;
           exit 1
 
-let transform_to_cps ?(check_cli = Cabol_common.Check_policy.empty_cli) program =
+let transform_to_cps
+    ?(optimization : Cabol_common.Optimization_level.t option = None)
+    ?(check_cli = Cabol_common.Check_policy.empty_cli) program =
   try
     Cabol_common.Phase_timings.with_phase
       Cabol_common.Phase_timings.Transform (fun () ->
-        Cabol_cps.Transform.transform_program_with_locations ~check_cli program)
+        Cabol_cps.Transform.transform_program_with_locations ~optimization
+          ~check_cli program)
   with
   | Cabol_cps.Transform_error.Error err -> (
       match err with
@@ -567,7 +570,9 @@ let check_policy_for program cli =
 
 let compile_cardano_via_backend (opts : Cli_args.compile_options) program =
   let cps_prog, synthetic_loc_map =
-    transform_to_cps ~check_cli:opts.check_cli program
+    transform_to_cps
+      ~optimization:(Some opts.optimization_level)
+      ~check_cli:opts.check_cli program
   in
   (* Field analysis needs the CABOL AST. Analyze on the post-transform
      program; [compile_from_cps] applies CPS opt once (avoid pre-opt
@@ -861,7 +866,10 @@ let run_command (opts : Cli_args.run_options) =
 
       (* CPS transform + optimize + codegen *)
       let cps_prog =
-        try Cabol_cps.Transform.transform_program program
+        try
+          Cabol_cps.Transform.transform_program
+            ~optimization:(Some opts.optimization_level)
+            program
         with Cabol_cps.Transform_error.Error err -> (
           match err with
           | Cabol_cps.Transform_error.LinkageWrite _
@@ -936,7 +944,10 @@ let blueprint_command (opts : Cli_args.blueprint_options) =
          when --verbose since the blueprint usually runs from CI. *)
       let check_policy = check_policy_for program opts.check_cli in
       let cps_prog =
-        try Cabol_cps.Transform.transform_program ~check_cli:opts.check_cli program
+        try
+          Cabol_cps.Transform.transform_program
+            ~optimization:(Some opts.optimization_level)
+            ~check_cli:opts.check_cli program
         with Cabol_cps.Transform_error.Error err -> (
           match err with
           | Cabol_cps.Transform_error.LinkageWrite _

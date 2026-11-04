@@ -8902,10 +8902,14 @@ let generate_v3_preamble ctx (purpose : program_purpose)
       | `Purpose -> purpose_on && purpose_tag_on
       | `User -> true
     in
+    (* D2 (user decision 2026-11-05): at default/O3 level the kind
+       probe drops (the [PUnConstrData] below faults on a non-Constr);
+       -O0/-O1 keep it. *)
+    let d2 = Cabol_common.Check_policy.d2_on policy in
     let check_kind =
       match tag_kind with
-      | `User -> fault_on
-      | `Ledger | `Purpose | `Envelope -> ledger_on && fault_on
+      | `User -> fault_on || d2
+      | `Ledger | `Purpose | `Envelope -> ledger_on && (fault_on || d2)
     in
     if check_kind && check_tag then
       H.require_kind ~policy ~kind:H.KConstr ~reject:tag_error data_var (
@@ -10004,12 +10008,26 @@ let refuse_script_param_writes ctx proc_div =
          List.iter (List.iter walk) ep.node.entry_sentences)
       proc_div.node.entry_points
 
-(** Main transformation function *)
-let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli)
+(** Main transformation function.
+
+    [~optimization] is the compilation's effective level and keys the D2
+    reject-kind rule (user decision 2026-11-05): [Some O3] (the default)
+    drops D2-eligible kind probes, anything else keeps every named
+    check. [None] (library/test callers that do not compile at a known
+    level) keeps every check. *)
+let transform_program_unlocked
+    ?(optimization : Cabol_common.Optimization_level.t option = None)
+    ?(check_cli = Cabol_common.Check_policy.empty_cli)
     (prog : Cabol_common.Ast.program) : Cps_ast.program =
-  let check_policy =
+  let merged_policy =
     Cabol_common.Check_policy.merge ~cli:check_cli
       ~source:prog.environment.node.check_directives
+  in
+  let check_policy =
+    match optimization with
+    | None -> merged_policy
+    | Some level ->
+        Cabol_common.Check_policy.with_d2_for_level level merged_policy
   in
   Cabol_common.Check_policy.report check_policy;
   (* Reset fresh name generation. Counters live in Transform_utils;
@@ -10488,7 +10506,9 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
 
 (** Serialize transformation while it uses the shared fresh-name state.
     Return binding locations derived from the owned CPS tree. *)
-let transform_program_with_locations ?(check_cli = Cabol_common.Check_policy.empty_cli)
+let transform_program_with_locations
+    ?(optimization : Cabol_common.Optimization_level.t option = None)
+    ?(check_cli = Cabol_common.Check_policy.empty_cli)
     prog =
   Utils.with_compiler_state_lock
     (fun () ->
@@ -10520,7 +10540,7 @@ let transform_program_with_locations ?(check_cli = Cabol_common.Check_policy.emp
             (* Lane 38 R6 R1: a lowering error propagates exactly as
                BASE reports it; discard the recorded lane-38 refusals
                (the next compilation's reset clears anyway). *)
-            (try transform_program_unlocked ~check_cli prog
+            (try transform_program_unlocked ~optimization ~check_cli prog
              with e ->
                Utils.lane38_clear ();
                raise e))
@@ -10528,5 +10548,6 @@ let transform_program_with_locations ?(check_cli = Cabol_common.Check_policy.emp
       let locations = Add_locations_enhanced.cps_binding_locations program.body in
       (program, locations))
 
-let transform_program ?(check_cli = Cabol_common.Check_policy.empty_cli) prog =
-  fst (transform_program_with_locations ~check_cli prog)
+let transform_program ?(optimization : Cabol_common.Optimization_level.t option = None)
+    ?(check_cli = Cabol_common.Check_policy.empty_cli) prog =
+  fst (transform_program_with_locations ~optimization ~check_cli prog)
