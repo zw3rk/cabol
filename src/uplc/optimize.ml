@@ -11,6 +11,7 @@ let factor_typical_loop_iterations = Factor_model.factor_typical_loop_iterations
 let factor_loop_contacts = Factor_model.factor_loop_contacts
 let factor_steps_per_call = Factor_model.factor_steps_per_call
 let factor_defn_binding_steps = Factor_model.factor_defn_binding_steps
+let factor_flat_bits = Factor_model.factor_flat_bits
 
 (** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
