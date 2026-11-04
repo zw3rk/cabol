@@ -34,8 +34,10 @@
     refusal pins (51 total): the UNSTRING runtime-length
     range check (short source rejects, long source scans from the
     pointer), the PIC-less known-integer rule (integer VALUE
-    pointer/tally work; alphanumeric VALUE, missing VALUE, and USAGE
-    BINARY refuse with the exact located CBL-64/65 message), the
+    pointer/tally work — since lane 45 G1 including USAGE BINARY
+    with an integer VALUE, which holds an integer; alphanumeric
+    VALUE, missing VALUE, and byte-binding USAGE BINARY refuse with
+    the exact located CBL-64/65 message), the
     large-gap completion (pointer and full bytes), and the O3
     scanner-cost pin (static length sites and CPU/mem ceilings).
     Every value/reject/refusal test fails at cb47f3f91 (old lowering
@@ -936,9 +938,11 @@ let test_unstring_picless_int_tally _ =
 |}
     ~arg:unused_datum_arg ~expect:"(con integer 6)"
 
-(* ... while an alphanumeric VALUE, a missing VALUE, or USAGE BINARY
-   binds bytes and is refused with the located CBL-64/65 diagnostic
-   instead of compiling to a PAdd type fault. *)
+(* ... while an alphanumeric VALUE, a missing VALUE, or a
+   byte-binding USAGE BINARY (no integer VALUE) binds bytes and is
+   refused with the located CBL-64/65 diagnostic instead of compiling
+   to a PAdd type fault. A BINARY item with an integer VALUE holds an
+   integer (lane 45 D2/G1) and works as a pointer/tally slot. *)
 let test_cbl64_pointer_picless_str _ =
   let source =
     prog ~id:"LANE31"
@@ -974,23 +978,20 @@ let test_cbl64_pointer_picless_noval _ =
        so it holds an empty bytestring, not an integer."
     source
 
-let test_cbl64_pointer_binary _ =
-  let source =
-    prog ~id:"LANE31"
-      ~ws:("       01 P PIC 9(3) BINARY VALUE 3.\n" ^ ws_out6)
-      ~linkage:no_linkage
-              {|       MAIN-LOGIC.
-           STRING "A" DELIMITED BY SIZE INTO OUT WITH POINTER P
+(* Lane 45 G1: a BINARY item with an integer VALUE holds an integer
+   (D2 honors it instead of dropping it), so it is an integer pointer
+   slot — the old refusal pinned the dropped-VALUE defect (its message
+   claimed an empty-bytes binding). Pointer 3 starts at OUT[3]. *)
+let test_cbl64_pointer_binary_int_value _ =
+  check_value_both ~label:"binary-int-pointer"
+    ~ws:("       01 P PIC 9(3) BINARY VALUE 3.\n" ^ ws_out6)
+    ~linkage:no_linkage
+    ~stmts:
+      {|           STRING "AB" DELIMITED BY SIZE INTO OUT WITH POINTER P
            END-STRING.
-           ACCEPT.
+           GOBACK RETURNING OUT.
 |}
-  in
-  assert_string_refused ~needle:"POINTER" ~name:"P" ~code:"CBL-64"
-    ~message:
-      "STRING pointer P must be an integer item large enough to hold 7 \
-       (target size 6 + 1): it is declared USAGE BINARY, which the \
-       compiler initializes to an empty bytestring, not an integer."
-    source
+    ~arg:unused_datum_arg ~expect:"(con bytestring #2d2d41422d2d)"
 
 let test_cbl65_tally_picless_str _ =
   let source =
@@ -1276,7 +1277,8 @@ let suite =
          "unstring-picless-int-tally" >:: test_unstring_picless_int_tally;
          "cbl64-pointer-picless-str" >:: test_cbl64_pointer_picless_str;
          "cbl64-pointer-picless-noval" >:: test_cbl64_pointer_picless_noval;
-         "cbl64-pointer-binary" >:: test_cbl64_pointer_binary;
+         "cbl64-pointer-binary-int-value"
+         >:: test_cbl64_pointer_binary_int_value;
          "cbl65-tally-picless-str" >:: test_cbl65_tally_picless_str;
          "cbl65-tally-picless-noval" >:: test_cbl65_tally_picless_noval;
          "string-large-gap-pointer" >:: test_string_large_gap_pointer;

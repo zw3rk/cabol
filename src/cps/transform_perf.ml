@@ -62,9 +62,29 @@ let build_data_list_init n init_term =
        in
        cons_n n nil_var))
 
+(** Lane 45: true iff [pic] is a numeric-storage picture in the
+    classifier's sense — no alphanumeric position (checked first, like
+    the classifier), with a 9 digit. A value-less [PIC X(9)] (the 9 is
+    the repetition count, not a numeric position) is alphanumeric. *)
+let pic_is_numeric_storage pic =
+  let has c = String.contains pic c in
+  (not (has 'X' || has 'x' || has 'A' || has 'a')) && has '9'
+
 (** Compute the default initial value for a data description based on
     its USAGE, VALUE, and PIC clauses. Returns a CPS term suitable as
     the RHS of a TLet binding for the variable.
+
+    Lane 45 base (D2/D3; D1 parked for a user decision): a present
+    literal/hex VALUE binds verbatim (width-checked by #151), and a
+    present VALUE on [USAGE BINARY]/[DATA] is honored instead of
+    dropped. Figurative [SPACES]/[SPACE] still binds empty (as before;
+    D1 would pad it to the picture width). The bare [""] keeps the
+    documented defer-initialization empty (CBL-30(3), #151). An
+    integer/boolean VALUE still binds an integer (documented lane-37
+    rule, kept); a value-less numeric picture binds integer zero,
+    anything else empty bytes. (A numeric/boolean VALUE on USAGE
+    BYTE-STRING would bind an integer here, but the CBL-78
+    declaration check refuses it before lowering.)
 
     OCCURS handling: when [desc.occurs] is set, the scalar default is
     lifted into a Plutus [Data] list of N copies via
@@ -83,18 +103,18 @@ let scalar_default (desc : Cabol_common.Ast.data_description) =
         | _ -> false)
     | _ -> false
   in
-  match desc.usage with
-  | Some Cabol_common.Ast.Binary -> empty_bs ()
-  | Some Cabol_common.Ast.Data -> empty_bs ()
-  | _ -> (
-      match desc.value with
-      | Some (Cabol_common.Ast.OpInteger n) -> Transform_utils.mk_value (Cps_ast.VInt n)
-      | Some (Cabol_common.Ast.OpLiteral s) -> bs_of_string s
-      | Some value when is_low_values value -> empty_bs ()
-      | Some _ -> Transform_utils.mk_value (Cps_ast.VInt 0)
-      | None -> (
+  match desc.value with
+  | Some (Cabol_common.Ast.OpInteger n) ->
+      Transform_utils.mk_value (Cps_ast.VInt n)
+  | Some (Cabol_common.Ast.OpLiteral s) -> bs_of_string s
+  | Some value when is_low_values value -> empty_bs ()
+  | Some _ -> Transform_utils.mk_value (Cps_ast.VInt 0)
+  | None -> (
+      match desc.usage with
+      | Some (Cabol_common.Ast.Binary | Cabol_common.Ast.Data) -> empty_bs ()
+      | _ -> (
           match desc.picture with
-          | Some pic when String.contains pic '9' ->
+          | Some pic when pic_is_numeric_storage pic ->
               Transform_utils.mk_value (Cps_ast.VInt 0)
           | _ -> empty_bs ()))
 

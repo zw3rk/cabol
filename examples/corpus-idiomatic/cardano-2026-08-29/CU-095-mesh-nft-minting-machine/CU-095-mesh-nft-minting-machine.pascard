@@ -48,22 +48,27 @@
    minting purpose - so both are dropped with no placeholder: unlike
    CU-092's utxo_ref, neither parameter feeds an expressible guard here.
 
-   The RBurn branch is a dead branch with bare accept (the
-   CU-005/CU-052/CU-092 pattern): the source demands
+   Both branches carry an unsatisfiable SignedBy(nobody) require and fail
+   closed (PAS-19(b); the CU-063 precedent). On RMint the expressed
+   MintsExactlyOne leg is kept, but the oracle gate (input, inline datum
+   and oracle datum legs above) is inexpressible: without it a bare or
+   singleton-guarded arm would accept non-oracle mints the source
+   rejects, so the arm is closed. On RBurn the source demands
    check_policy_only_burn(tx.mint, policy_id) (plutus_nft.ak:34) - no
    positive quantity under the own policy - and no negative-quantity or
    Value-comparison form exists (PAS-15(12)); MintsExactlyOne would
-   twist, not translate, the branch (CU-092 wording). A recorded
-   fail-open; posture for this branch is set by senior review.
+   twist, not translate, the branch (CU-092 wording) - a bare accept
+   would let a +1 own-policy mint pass on the RBurn redeemer, so the arm
+   is closed. nobody is the 56-zero instantiation placeholder const
+   (PAS-21(3)), not a source value. The only added legs are the
+   unsatisfiable nobody signatures that close the arms.
 
    Net acceptance relation vs the source, on the artifact's redeemer ABI:
-   strictly weaker on both branches - on RMint every source-accepted tx
-   (a single quantity-1 named mint gated on the oracle input) satisfies
-   MintsExactlyOne, and the artifact additionally accepts singleton
-   mints without the oracle gate or the name pin; on RBurn it accepts
-   all where the source demands own-policy-only burns. The artifact
-   rejects nothing the source accepts and adds no signer, deadline,
-   payment or validity constraint (the source has none). The seven
+   strictly stronger on both branches - on RMint every source-accepted tx
+   (a single quantity-1 named mint gated on the oracle input) is rejected
+   here for want of the oracle gate; on RBurn every source-accepted
+   own-policy-only burn is rejected here. Nothing the artifact accepts
+   does the source reject. The seven
    mocktail test blocks (plutus_nft.ak:43-160) are off-chain
    scaffolding, not on-chain policy; they are not translated.
 *)
@@ -71,14 +76,17 @@
 program MeshNftMintingMachine;
 params Context
 purpose minting
+const nobody: PaymentKeyHash = "00000000000000000000000000000000000000000000000000000000";
 type MintPolarity = (RMint, RBurn);
 begin
   case Context.Redeemer of
   RMint: begin
     require Context.Tx.MintsExactlyOne();
+    require Context.Tx.SignedBy(nobody);
     accept
   end;
   RBurn: begin
+    require Context.Tx.SignedBy(nobody);
     accept
   end
   end

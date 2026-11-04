@@ -133,6 +133,18 @@ let fixture_data ~signatories ~validity_lower ~outputs =
   Fixture.to_script_context_data ~signatories ~validity_lower ~output_addrs:outputs
     (Fixture.c01_accept_fixture ())
 
+(** FAM-2 (user decision 2026-11-03): the Envelope canonical sources
+    declare ben/a1/a2/a3 as the family's frozen credentials, so vectors
+    carry the decoded 28-byte keys. *)
+let decode_frozen_hex hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad frozen hex " ^ hex)
+
+let ben_key = decode_frozen_hex "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+let a1_key = decode_frozen_hex "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+let a3_key = decode_frozen_hex "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
+
 let test_public_fc01_typed_artifact_identity _ =
   let public = artifact_of_outcome "public FC01" (Smoke.compile_source E.fc01_source) in
   let typed =
@@ -169,25 +181,28 @@ let test_public_fc01_same_artifact_differential _ =
   assert_bool "FC01 positive accepts"
     (Eval.is_unit_success
        (evaluate "positive"
-          (fixture_data ~signatories:[ "ben" ] ~validity_lower:1000
-             ~outputs:[ ("ben", 40) ])));
+          (fixture_data ~signatories:[ ben_key ] ~validity_lower:1000
+             ~outputs:[ (ben_key, 40) ])));
   List.iter
     (fun (label, data) ->
       assert_bool (label ^ " rejects") (Eval.is_failure (evaluate label data)))
     [ ( "bad signer",
         fixture_data ~signatories:[ "other" ] ~validity_lower:1000
-          ~outputs:[ ("ben", 40) ] );
+          ~outputs:[ (ben_key, 40) ] );
       ( "early validity",
-        fixture_data ~signatories:[ "ben" ] ~validity_lower:999
-          ~outputs:[ ("ben", 40) ] );
+        fixture_data ~signatories:[ ben_key ] ~validity_lower:999
+          ~outputs:[ (ben_key, 40) ] );
       ( "underpayment",
-        fixture_data ~signatories:[ "ben" ] ~validity_lower:1000
-          ~outputs:[ ("ben", 39) ] ) ]
+        fixture_data ~signatories:[ ben_key ] ~validity_lower:1000
+          ~outputs:[ (ben_key, 39) ] ) ]
 
 let test_public_fc01_typed_authority_fail_closed _ =
+  (* FAM-2: the reordered twin declares ben as the frozen credential, so
+     its plan still matches the canonical FC01 plan. *)
   let reordered =
     "program CanonicalClaimV2;\n"
     ^ "params Context\n"
+    ^ "const ben: PaymentKeyHash = \"82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b\";\n"
     ^ "begin\n"
     ^ "  require Context.Validity.StartsAtOrAfter(1000);\n"
     ^ "  require Context.Tx.SignedBy(ben);\n"
@@ -216,8 +231,8 @@ let test_public_fc01_typed_authority_fail_closed _ =
     (canonical.uplc_compact_text <> changed.uplc_compact_text);
   assert_bool "changed payment changes the fingerprint"
     (canonical.build_fingerprint <> changed.build_fingerprint);
-  let payment40 = fixture_data ~signatories:["ben"] ~validity_lower:1000
-      ~outputs:[("ben", 40)] in
+  let payment40 = fixture_data ~signatories:[ben_key] ~validity_lower:1000
+      ~outputs:[(ben_key, 40)] in
   List.iter (fun artifact ->
       assert_bool "original and reordered payment40 accept"
         (Eval.is_unit_success (Eval.evaluate_validator_with_data artifact payment40)))
@@ -242,13 +257,13 @@ let test_public_fc03_typed_artifact_identity_and_differential _ =
   assert_bool "FC03 two authorized signers accept"
     (Eval.is_unit_success
        (evaluate "FC03 positive"
-          (fixture_data ~signatories:[ "a1"; "a3" ] ~validity_lower:1000
-             ~outputs:[ ("a1", 40) ])));
+          (fixture_data ~signatories:[ a1_key; a3_key ] ~validity_lower:1000
+             ~outputs:[ (a1_key, 40) ])));
   assert_bool "FC03 one authorized signer rejects"
     (Eval.is_failure
        (evaluate "FC03 negative"
-          (fixture_data ~signatories:[ "a1" ] ~validity_lower:1000
-             ~outputs:[ ("a1", 40) ])))
+          (fixture_data ~signatories:[ a1_key ] ~validity_lower:1000
+             ~outputs:[ (a1_key, 40) ])))
 
 let test_public_fc03_typed_authority_fail_closed _ =
   let near_miss =
@@ -628,10 +643,14 @@ let test_bridge_fc01_fc03_and_formatter _ =
       assert_bool "FC03 context declaration span is useful"
         (param.span.start_pos.column < param.span.end_pos.column)
   | _ -> assert_failure "FC03 context parameter shape changed");
+  (* FAM-2: three scalar consts (a1/a2/a3) precede the Authorizers set. *)
   (match fc03.sets, fc03.constants with
-  | [ set_decl ], [ const_decl ] ->
+  | [ set_decl ], [ a1_decl; a2_decl; a3_decl; const_decl ] ->
       assert_equal "AuthorizerSet" set_decl.name.spelling;
       assert_equal (Z.of_int 3) set_decl.capacity;
+      assert_equal "a1" a1_decl.name.spelling;
+      assert_equal "a2" a2_decl.name.spelling;
+      assert_equal "a3" a3_decl.name.spelling;
       assert_equal "Authorizers" const_decl.name.spelling;
       assert_equal [ "a1"; "a2"; "a3" ]
         (List.map
@@ -644,7 +663,8 @@ let test_bridge_fc01_fc03_and_formatter _ =
   | [ S.V2_require _; S.V2_require _; S.V2_require _; S.V2_accept accept_span ]
     ->
       assert_equal "fixtures/fc01.pascard" accept_span.filename;
-      assert_equal 7 accept_span.start_pos.line
+      (* FAM-2: the ben const moves accept to line 8. *)
+      assert_equal 8 accept_span.start_pos.line
   | _ -> assert_failure "FC01 v2 scalar shape changed");
   (match fc03.body with
   | [ S.V2_require
@@ -655,37 +675,36 @@ let test_bridge_fc01_fc03_and_formatter _ =
       assert_equal "Authorizers" u.set_name.spelling;
       assert_equal "Context" u.context.spelling;
       assert_equal "fixtures/fc03.pascard" u.threshold_span.filename;
-      assert_equal 6 u.threshold_span.start_pos.line;
+      (* FAM-2: three scalar consts move the require to line 9. *)
+      assert_equal 9 u.threshold_span.start_pos.line;
       assert_bool "FC03 threshold span is useful"
         (u.threshold_span.start_pos.column < u.threshold_span.end_pos.column);
       assert_equal "fixtures/fc03.pascard" requirement_span.filename;
-      assert_equal 6 requirement_span.start_pos.line;
+      assert_equal 9 requirement_span.start_pos.line;
       assert_bool "FC03 requirement span is useful"
         (requirement_span.start_pos.column < requirement_span.end_pos.column);
       assert_equal "fixtures/fc03.pascard" accept_span.filename;
-      assert_equal 7 accept_span.start_pos.line
+      assert_equal 10 accept_span.start_pos.line
   | _ -> assert_failure "FC03 typed scalar shape changed");
-  let parsed =
-    match Pascard_legacy_regression.Parse.menhir_of_string E.fc01_source with
-    | Ok p -> p
-    | Error message -> assert_failure message
+  (* FAM-2 (user decision 2026-11-03): the canonical FC01 source declares
+     ben, which the legacy Menhir bridge never admitted (typed consts are
+     v2-surface only — fc03 was never legacy-bridged either). The
+     bridge-and-formatter roundtrip now runs over the v2 surface. *)
+  let module V2 = Cabol_pascard.Canonical_v2 in
+  let parsed_v2 =
+    match V2.parse ~filename:"fixtures/fc01.pascard" E.fc01_source with
+    | Ok value -> value
+    | Error error -> assert_failure ("FC01 v2: " ^ B.error_to_string error)
   in
-  let formatted =
-    match Smoke.Pretty.wirth_program parsed with
-    | Ok source -> source
-    | Error message -> assert_failure message
+  let formatted = V2.pretty parsed_v2.surface in
+  let reparsed_v2 =
+    match V2.parse ~filename:"fixtures/fc01.pascard" formatted with
+    | Ok value -> value
+    | Error error -> assert_failure ("FC01 v2 reparse: " ^ B.error_to_string error)
   in
-  let reparsed =
-    match Pascard_legacy_regression.Parse.menhir_of_string formatted with
-    | Ok p -> p
-    | Error message -> assert_failure message
-  in
-  assert_equal parsed reparsed;
-  let formatted_again =
-    match Smoke.Pretty.wirth_program reparsed with
-    | Ok source -> source
-    | Error message -> assert_failure message
-  in
+  assert_bool "FC01 v2 typed semantic identity"
+    (P.equal_v2_semantic parsed_v2.typed reparsed_v2.typed);
+  let formatted_again = V2.pretty reparsed_v2.surface in
   assert_equal formatted formatted_again;
   let bridged_again = bridge_ok "FC01 again" "fixtures/fc01.pascard" E.fc01_source in
   assert_equal fc01.name.spelling bridged_again.name.spelling

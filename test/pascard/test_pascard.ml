@@ -5643,8 +5643,11 @@ let test_fixture_require_eq_var _ =
       assert_artifacts_ok ~label:"fixture require_eq_var compile"
         (Pascard.compile_program p)
 
+(* FAM-2 (user decision 2026-11-03): the canonical claim fixture is a v2
+   source with declared consts, so the file route under test is the
+   public v2 route, not the retired v1 regression route. *)
 let test_compile_file_accept _ =
-  let out = compile_v1_file (canonical_claim_path) in
+  let out = Pascard.compile_file (canonical_claim_path) in
   assert_artifacts_ok ~label:"compile_file accept" out
 
 let test_cli_check_accept_fixture _ =
@@ -10796,15 +10799,24 @@ let test_adv0821w2c_general_route_first_refusal _ =
     (List.exists
        (fun (d : Diagnostic.t) -> d.Diagnostic.code = "PC-RESIDUAL-SC")
        out.diagnostics);
-  (* The FC05 recovery vault still compiles: a contract-specific route that
-     runs only AFTER the general route has refused. *)
+  (* The FC05 recovery vault still compiles — via the current v2 route.
+     FAM-2 (user decision 2026-11-03): the tracked vault file is a v2
+     source with declared consts, and the retired v1 stack's
+     contract-specific post-refusal route (which re-checks through the
+     V2 surface) now refuses undeclared key-hash names instead of
+     teaching them — so the v1 stack refuses the vault shape on every
+     leg while the v2 route compiles it. *)
+  assert_artifacts_ok ~label:"FC05 vault still compiles (v2 route)"
+    (Pascard.compile_file
+       (Filename.concat examples_dir "canonical_recovery_vault.pascard"));
   let vault_src =
-    In_channel.with_open_text
-      (Filename.concat examples_dir "canonical_recovery_vault.pascard")
-      In_channel.input_all
+    "program CanonicalRecoveryVaultV2;\nparams Context\ntype RecoveryAction = (Claim, Cancel);\nbegin\n  case Context.Redeemer of\n  Claim: begin\n    require Context.Tx.SignedBy(beneficiary);\n    require Context.Validity.StartsAtOrAfter(1000);\n    require Context.Tx.ValuePaidToAtLeast(beneficiary, 40);\n    accept\n  end;\n  Cancel: begin\n    require Context.Tx.SignedBy(custodian);\n    accept\n  end\n  end\nend.\n"
   in
-  assert_artifacts_ok ~label:"FC05 vault still compiles (post-refusal route)"
-    (compile_v1_source vault_src)
+  let v1_vault_out = compile_v1_source vault_src in
+  assert_equal ~msg:"v1 stack refuses teaching-atom vault" None
+    v1_vault_out.artifacts;
+  assert_bool "v1 vault refusal has Error diagnostic"
+    (Diagnostic.has_error v1_vault_out.diagnostics)
 
 (** adv0821 Menhir hygiene: this menhir (20240715) has NO [%expect]
     directive — that is a bison/happy feature, and writing it into the

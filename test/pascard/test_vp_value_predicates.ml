@@ -141,29 +141,95 @@ let set_datum_int (v : int) (ctx : U.data) : U.data =
       | _ -> assert_failure "vp: ScriptInfo not Spending")
   | _ -> assert_failure "vp: ScriptContext not 3-field Constr"
 
-let base_ctx () = Fix.to_script_context_data (Fix.c01_accept_fixture ())
+(* FAM-2 (user decision 2026-11-03): the symbol/token/party placeholders
+   are declared consts in both shells below, spelling these frozen
+   28-byte keys (clearly synthetic, injective across the suite).
+   Fixture vectors on an accept path carry the same decoded bytes;
+   fixtures on a mismatch path keep distinct literals. *)
+let policyA_hex = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+let tokenA_hex = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+let out_addr0_hex = "e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0"
+let out_addr9_hex = "e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9e9"
+
+let decode_frozen_hex hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad frozen hex " ^ hex)
+
+(* [policyB]/[tokenB]/"out_addr1" stay literals: they only ever name a
+   FOREIGN policy/token/party in fixtures (never a declared const), and
+   their UTF-8 bytes already differ from every frozen key above. *)
+let policyA = decode_frozen_hex policyA_hex
+let tokenA = decode_frozen_hex tokenA_hex
+let out_addr0 = decode_frozen_hex out_addr0_hex
+(* [out_addr9] needs no decoded binding: it only names a declared const
+   in sources (a party no fixture pays to). *)
 
 let mint_value cs tns = Fix.data_mint_value [ (cs, tns) ]
 
-let asset_10 = mint_value "policyA" [ ("tokenA", 10) ]
-let asset_3 = mint_value "policyA" [ ("tokenA", 3) ]
+let asset_10 = mint_value policyA [ (tokenA, 10) ]
+let asset_3 = mint_value policyA [ (tokenA, 3) ]
+
+(** FAM-2: rewrite every TxOut address in [ctx] to the frozen party key
+    (TxInfo.outputs only; values and datum untouched). *)
+let with_output_party pkh ctx =
+  let swap_txout = function
+    | U.Constr (tag, _ :: value :: rest) ->
+        U.Constr (tag, Fix.data_ledger_address ~pkh :: value :: rest)
+    | _ -> assert_failure "vp: TxOut not Constr[addr; Value; …]"
+  in
+  match ctx with
+  | U.Constr (sc_tag, txinfo :: sc_rest) -> (
+      match txinfo with
+      | U.Constr (ti_tag, fields) ->
+          let fields =
+            List.mapi
+              (fun i field ->
+                if i = 2 then
+                  match field with
+                  | U.DataList outs -> U.DataList (List.map swap_txout outs)
+                  | _ -> assert_failure "vp: outputs not DataList"
+                else field)
+              fields
+          in
+          U.Constr (sc_tag, U.Constr (ti_tag, fields) :: sc_rest)
+      | _ -> assert_failure "vp: TxInfo not Constr")
+  | _ -> assert_failure "vp: ScriptContext not Constr"
+
+(** FAM-2: the c01 default output pays the stale UTF-8 placeholder label;
+    rewrite it to the frozen party key so output-reading programs match. *)
+let base_ctx () =
+  with_output_party out_addr0
+    (Fix.to_script_context_data (Fix.c01_accept_fixture ()))
+
+(** FAM-2: explicit outputs over the frozen party keys (replaces the
+    stale-placeholder default outputs). *)
+let keyed_outputs addrs =
+  Fix.to_script_context_data ~output_addrs:addrs (Fix.c01_accept_fixture ())
 
 (* ------------------------------------------------------------------ *)
 (* Sources (PAS-17 shell 1, clauseless route register)                 *)
 (* ------------------------------------------------------------------ *)
 
+let shell_consts =
+  Printf.sprintf
+    "const policyA: PaymentKeyHash = \"%s\";\nconst tokenA: PaymentKeyHash = \
+     \"%s\";\nconst out_addr0: PaymentKeyHash = \"%s\";\nconst out_addr9: \
+     PaymentKeyHash = \"%s\";\n"
+    policyA_hex tokenA_hex out_addr0_hex out_addr9_hex
+
 let shell1 program_body =
   Printf.sprintf
     "program VpProbe;\nparams Context\ntype D record\n  beneficiary: \
-     PaymentKeyHash;\n  minimum: Integer;\nend;\nbegin\n%s  accept\nend.\n"
-    program_body
+     PaymentKeyHash;\n  minimum: Integer;\nend;\n%sbegin\n%s  accept\nend.\n"
+    shell_consts program_body
 
 let shell2 program_body =
   Printf.sprintf
     "program VpProbe;\nparams Context\npurpose spending\ntype D record\n  \
-     beneficiary: PaymentKeyHash;\n  minimum: Integer;\nend;\nbegin\n%s  \
+     beneficiary: PaymentKeyHash;\n  minimum: Integer;\nend;\n%sbegin\n%s  \
      accept\nend.\n"
-    program_body
+    shell_consts program_body
 
 (* ------------------------------------------------------------------ *)
 (* 1. Parse positivity — all five forms, both canonical shells, all    *)
@@ -186,10 +252,10 @@ let test_parse_positive _ =
       ("spends-asset", shell1 "  require Context.Tx.SpendsAssetAtLeast(policyA, tokenA, 1);\n");
       ("quoted-hex-operands",
        shell1
-         "  require Context.Tx.MintsAssetAtLeast(\"706f6c69637941\", \"746f6b654e41\", 1);\n");
+         "  require Context.Tx.MintsAssetAtLeast(\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc\", 1);\n");
       ("empty-token-name",
        shell1
-         "  require Context.Tx.MintsAssetAtLeast(\"706f6c69637941\", \"\", 1);\n");
+         "  require Context.Tx.MintsAssetAtLeast(\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"\", 1);\n");
       ("datum-operand",
        shell1
          "  require Context.Tx.AssetPaidToAtLeast(Datum.beneficiary, policyA, tokenA, Datum.minimum);\n");
@@ -221,12 +287,12 @@ let test_output_pays_asset _ =
   (* Policy opposite: the quantity lives under a foreign symbol. *)
   assert_failure_outcome ~msg:"foreign policy"
     (eval arts
-       (map_output_values (fun _ -> mint_value "policyB" [ ("tokenA", 10) ])
+       (map_output_values (fun _ -> mint_value "policyB" [ (tokenA, 10) ])
           (base_ctx ())));
   (* Token opposite. *)
   assert_failure_outcome ~msg:"foreign token"
     (eval arts
-       (map_output_values (fun _ -> mint_value "policyA" [ ("tokenB", 10) ])
+       (map_output_values (fun _ -> mint_value policyA [ ("tokenB", 10) ])
           (base_ctx ())));
   (* Party opposite: an address no output pays to. *)
   let src_other =
@@ -236,11 +302,11 @@ let test_output_pays_asset _ =
   let arts_other = compile_ok ~msg:"output-pays-asset other party" src_other in
   assert_failure_outcome ~msg:"party mismatch"
     (eval arts_other (map_output_values (fun _ -> asset_10) (base_ctx ())));
-  (* Quoted-hex operands decode to the same bytes as the teaching labels:
-     "706f6c69637941" = policyA, "746f6b656e41" = tokenA. *)
+  (* Quoted-hex operands decode to the same bytes as the declared consts
+     (FAM-2 placeholders, not teaching labels). *)
   let src_hex =
     shell1
-      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, \"706f6c69637941\", \"746f6b656e41\", 5);\n"
+      "  require Context.Tx.OutputPaysAssetAtLeast(out_addr0, \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc\", 5);\n"
   in
   let arts_hex = compile_ok ~msg:"output-pays-asset quoted hex" src_hex in
   assert_unit ~msg:"quoted hex matches raw fixture bytes"
@@ -253,7 +319,7 @@ let test_output_pays_asset _ =
       | U.Constr (tag, _ :: value :: rest) ->
           U.Constr
             ( tag,
-              Fix.data_ledger_script_address ~script_hash:"out_addr0"
+              Fix.data_ledger_script_address ~script_hash:out_addr0
                 :: value :: rest )
       | _ -> assert_failure "vp: TxOut not Constr"
     in
@@ -293,7 +359,7 @@ let test_asset_paid_to_at_least _ =
       ( Z.of_int 0,
         [
           Fix.data_ledger_address ~pkh;
-          mint_value "policyA" [ ("tokenA", qty) ];
+          mint_value policyA [ (tokenA, qty) ];
           U.Constr (Z.of_int 0, []);
           U.Constr (Z.of_int 1, []);
         ] )
@@ -303,24 +369,24 @@ let test_asset_paid_to_at_least _ =
      output paying a DIFFERENT address contributes nothing — the sum is
      scoped to the party. *)
   let ctx_two =
-    set_outputs (U.DataList [ txout "out_addr0" 6; txout "out_addr0" 7 ])
+    set_outputs (U.DataList [ txout out_addr0 6; txout out_addr0 7 ])
       (base_ctx ())
   in
   assert_unit ~msg:"6+7 to the party >= 10" (eval arts ctx_two);
   let ctx_other_party =
-    set_outputs (U.DataList [ txout "out_addr0" 6; txout "out_addr1" 6 ])
+    set_outputs (U.DataList [ txout out_addr0 6; txout "out_addr1" 6 ])
       (base_ctx ())
   in
   assert_failure_outcome ~msg:"second output pays another party: 6 < 10"
     (eval arts ctx_other_party);
   let ctx_three =
-    set_outputs (U.DataList [ txout "out_addr0" 3; txout "out_addr0" 4 ])
+    set_outputs (U.DataList [ txout out_addr0 3; txout out_addr0 4 ])
       (base_ctx ())
   in
   assert_failure_outcome ~msg:"3+4 to the party < 10" (eval arts ctx_three);
   (* Dedup: two byte-identical TxOuts count ONCE (Set semantics, the
      backend's documented rule for the same-class lovelace walk). *)
-  let identical = txout "out_addr0" 6 in
+  let identical = txout out_addr0 6 in
   let ctx_dup = set_outputs (U.DataList [ identical; identical ]) (base_ctx ()) in
   assert_failure_outcome ~msg:"identical outputs dedup: 6 not 12"
     (eval arts ctx_dup);
@@ -356,19 +422,21 @@ let test_output_pays_lovelace _ =
     shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, 10);\n"
   in
   let arts = compile_ok ~msg:"output-pays-lovelace" src in
-  (* c01 default output: out_addr0 with lovelace_have = 10. *)
-  assert_unit ~msg:"lovelace 10 >= 10" (eval arts (base_ctx ()));
+  (* FAM-2: the keyed output pays the frozen party key 10 lovelace
+     (the c01 default output still pays the stale placeholder label). *)
+  let keyed10 = keyed_outputs [ (out_addr0, 10) ] in
+  assert_unit ~msg:"lovelace 10 >= 10" (eval arts keyed10);
   let src11 =
     shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, 11);\n"
   in
   let arts11 = compile_ok ~msg:"output-pays-lovelace 11" src11 in
-  assert_failure_outcome ~msg:"lovelace 10 < 11" (eval arts11 (base_ctx ()));
+  assert_failure_outcome ~msg:"lovelace 10 < 11" (eval arts11 keyed10);
   let src_other =
     shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr9, 1);\n"
   in
   let arts_other = compile_ok ~msg:"output-pays-lovelace other" src_other in
   assert_failure_outcome ~msg:"no output to out_addr9"
-    (eval arts_other (base_ctx ()))
+    (eval arts_other keyed10)
 
 (* ------------------------------------------------------------------ *)
 (* 5. MintsAssetAtLeast — the spending-context view of TxInfo.mint     *)
@@ -382,8 +450,8 @@ let test_mints_asset _ =
   let ctx_with_mint mint =
     Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
   in
-  let m4 = mint_value "policyA" [ ("tokenA", 4) ] in
-  let m5 = mint_value "policyA" [ ("tokenA", 5) ] in
+  let m4 = mint_value policyA [ (tokenA, 4) ] in
+  let m5 = mint_value policyA [ (tokenA, 5) ] in
   assert_unit ~msg:"mint 4 >= 4" (eval arts (ctx_with_mint m4));
   let src5 =
     shell1 "  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 5);\n"
@@ -401,10 +469,10 @@ let test_mints_asset _ =
   (* Quoted-hex symbol spelling. *)
   let srchex =
     shell1
-      "  require Context.Tx.MintsAssetAtLeast(\"706f6c69637941\", \"746f6b656e41\", 4);\n"
+      "  require Context.Tx.MintsAssetAtLeast(\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc\", 4);\n"
   in
   let artshex = compile_ok ~msg:"mints-asset hex" srchex in
-  let m4b = mint_value "policyA" [ ("tokenA", 4) ] in
+  let m4b = mint_value policyA [ (tokenA, 4) ] in
   assert_unit ~msg:"hex symbol matches raw key" (eval artshex (ctx_with_mint m4b))
 
 (* ------------------------------------------------------------------ *)
@@ -424,9 +492,9 @@ let test_duplicate_entries _ =
   (* Controls: ledger-legal single-entry mints accept at their quantity —
      no first-match truncation, no merging. *)
   assert_unit ~msg:"single entry 5 >= 5"
-    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenA", 5) ])));
+    (eval arts (ctx_with_mint (mint_value policyA [ (tokenA, 5) ])));
   assert_unit ~msg:"single entry 7 >= 5"
-    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenA", 7) ])));
+    (eval arts (ctx_with_mint (mint_value policyA [ (tokenA, 7) ])));
   (* A second cs-identical symbol entry is a malformed Value: rejected,
      not merged and not first-match-wins (round-1 review F-2; the backend
      mint walk's "a second entry for our own policy is rejected rather
@@ -435,19 +503,19 @@ let test_duplicate_entries _ =
     (eval arts
        (ctx_with_mint
           (Fix.data_mint_value
-             [ ("policyA", [ ("tokenA", 5) ]); ("policyA", [ ("tokenA", 7) ]) ])));
+             [ (policyA, [ (tokenA, 5) ]); (policyA, [ (tokenA, 7) ]) ])));
   (* Duplicate matching token names within ONE token map reject too. *)
   assert_failure_outcome ~msg:"duplicate token entry in one map rejects"
     (eval arts
        (ctx_with_mint
           (Fix.data_mint_value
-             [ ("policyA", [ ("tokenA", 5); ("tokenA", 7) ]) ])));
+             [ (policyA, [ (tokenA, 5); (tokenA, 7) ]) ])));
   (* An unrelated second policy is skipped, not rejected. *)
   assert_unit ~msg:"unrelated second policy skipped"
     (eval arts
        (ctx_with_mint
           (Fix.data_mint_value
-             [ ("policyA", [ ("tokenA", 5) ]); ("policyB", [ ("tokenA", 9) ]) ])));
+             [ (policyA, [ (tokenA, 5) ]); ("policyB", [ (tokenA, 9) ]) ])));
   (* The same walk serves the output route: a duplicate-cs output Value
      rejects there too. *)
   let src_out =
@@ -460,7 +528,7 @@ let test_duplicate_entries _ =
        (map_output_values
           (fun _ ->
             Fix.data_mint_value
-              [ ("policyA", [ ("tokenA", 5) ]); ("policyA", [ ("tokenA", 7) ]) ])
+              [ (policyA, [ (tokenA, 5) ]); (policyA, [ (tokenA, 7) ]) ])
           (base_ctx ())))
 
 (* ------------------------------------------------------------------ *)
@@ -489,11 +557,12 @@ let test_existence_negative_datum_bound _ =
     shell1 "  require Context.Tx.OutputPaysLovelaceAtLeast(out_addr0, Datum.minimum);\n"
   in
   let arts_ll = compile_ok ~msg:"lovelace datum bound" src_ll in
-  (* The c01 default output pays out_addr0 lovelace 10. *)
+  (* FAM-2: keyed output pays the frozen party key 10 lovelace. *)
+  let keyed10 = keyed_outputs [ (out_addr0, 10) ] in
   assert_unit ~msg:"lovelace datum minimum 5 <= 10"
-    (eval arts_ll (set_datum_int 5 (base_ctx ())));
+    (eval arts_ll (set_datum_int 5 keyed10));
   assert_failure_outcome ~msg:"lovelace datum minimum -5 rejects"
-    (eval arts_ll (set_datum_int (-5) (base_ctx ())))
+    (eval arts_ll (set_datum_int (-5) keyed10))
 
 (* ------------------------------------------------------------------ *)
 (* 6. SpendsAssetAtLeast — asset quantity across TxInfo inputs         *)
@@ -513,7 +582,7 @@ let test_spends_asset _ =
             ( Z.of_int 0,
               [
                 Fix.data_ledger_address ~pkh:(Printf.sprintf "in_addr%d" index);
-                mint_value "policyA" [ ("tokenA", qty) ];
+                mint_value policyA [ (tokenA, qty) ];
                 U.Constr (Z.of_int 0, []);
                 U.Constr (Z.of_int 1, []);
               ] );
@@ -529,7 +598,7 @@ let test_spends_asset _ =
               [
                 Fix.data_ledger_address
                   ~pkh:(Printf.sprintf "in_addr%d" index);
-                mint_value "policyA" [ ("tokenA", qty) ];
+                mint_value policyA [ (tokenA, qty) ];
                 U.Constr (Z.of_int 0, []);
                 U.Constr (Z.of_int 1, []);
               ] );
@@ -540,7 +609,7 @@ let test_spends_asset _ =
       ( Z.of_int 0,
         [
           Fix.data_ledger_address ~pkh:"placeholder";
-          mint_value "policyA" [ ("tokenA", 99) ];
+          mint_value policyA [ (tokenA, 99) ];
           U.Constr (Z.of_int 0, []);
           U.Constr (Z.of_int 1, []);
         ] )
@@ -633,34 +702,38 @@ let hex_shaped_ident_src =
 let negative_bound_src =
   shell1 "  require Context.Tx.AssetPaidToAtLeast(out_addr0, policyA, tokenA, -5);\n"
 
+(* FAM-2: the placeholders are declared consts; the require moves to
+   line 13 (two const lines after the action type). *)
 let case_placement_src =
-  "program VpProbe;\nparams Context\ntype D record\n  beneficiary: PaymentKeyHash;\n  minimum: Integer;\nend;\ntype A = (Go, Stop);\nbegin\n  case Context.Redeemer of\n  Go: begin\n    require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 1);\n    accept\n  end;\n  Stop: begin\n    accept\n  end\n  end\nend.\n"
+  "program VpProbe;\nparams Context\ntype D record\n  beneficiary: PaymentKeyHash;\n  minimum: Integer;\nend;\ntype A = (Go, Stop);\nconst policyA: PaymentKeyHash = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\";\nconst tokenA: PaymentKeyHash = \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc\";\nbegin\n  case Context.Redeemer of\n  Go: begin\n    require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 1);\n    accept\n  end;\n  Stop: begin\n    accept\n  end\n  end\nend.\n"
 
 let mixed_src =
   shell1
     "  require Context.Tx.SignedBy(out_addr0);\n  require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 1);\n"
 
 let test_diagnostics _ =
-  (* Wrong arity: the bridge names the exact missing-comma position. *)
+  (* Wrong arity: the bridge names the exact missing-comma position.
+     FAM-2: the shell consts move bodies to line 12. *)
   assert_diagnostic ~msg:"3-arg AssetPaidToAtLeast must refuse" ~code:"PASC-P5-E010"
-    ~line:8 arity_src;
+    ~line:12 arity_src;
   (* Bad hex operand. *)
   assert_diagnostic ~msg:"non-hex symbol must refuse" ~code:"PASC-P5-E005"
-    ~line:8 bad_hex_src;
+    ~line:12 bad_hex_src;
   assert_diagnostic ~msg:"odd-length hex must refuse" ~code:"PASC-P5-E005"
-    ~line:8 odd_hex_src;
-  (* Hex-shaped bare identifier must not become a UTF-8 teaching atom. *)
+    ~line:12 odd_hex_src;
+  (* Hex-shaped bare identifier refuses (quote it) — FAM-2 leaves no
+     teaching-atom fallback. *)
   assert_diagnostic ~msg:"hex-shaped ident must refuse" ~code:"PASC-P5-E005"
-    ~line:8 hex_shaped_ident_src;
+    ~line:12 hex_shaped_ident_src;
   (* Negative literal bound. *)
   assert_diagnostic ~msg:"negative literal bound must refuse" ~code:"PASC-P5-E009"
-    ~line:8 negative_bound_src;
+    ~line:12 negative_bound_src;
   (* Case placement refusal (fail-closed, located). *)
   assert_diagnostic ~msg:"value predicate under case must refuse"
-    ~code:"PASC-P5-E025" ~line:11 case_placement_src;
+    ~code:"PASC-P5-E025" ~line:13 case_placement_src;
   (* Mixed legacy + value legs refuse with the lane's placement code. *)
   assert_diagnostic ~msg:"mixed SignedBy + value predicate must refuse"
-    ~code:"PASC-P5-E025" ~line:8 mixed_src
+    ~code:"PASC-P5-E025" ~line:12 mixed_src
 
 (* ------------------------------------------------------------------ *)
 (* 8b. Round-2 review F-1: the DECLARED purpose rides the value route  *)
@@ -670,10 +743,16 @@ let test_diagnostics _ =
 (* ------------------------------------------------------------------ *)
 
 let test_purpose_declaration _ =
+  (* FAM-2: the placeholders are declared consts (the E013 purpose
+     refusal stays at the line-1 program span). *)
   let minting_src =
     Printf.sprintf
       "program VpProbe;\nparams Context\npurpose minting\ntype D record\n  \
-       beneficiary: PaymentKeyHash;\n  minimum: Integer;\nend;\nbegin\n  \
+       beneficiary: PaymentKeyHash;\n  minimum: Integer;\nend;\nconst policyA: \
+       PaymentKeyHash = \
+       \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\";\nconst \
+       tokenA: PaymentKeyHash = \
+       \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc\";\nbegin\n  \
        require Context.Tx.MintsAssetAtLeast(policyA, tokenA, 1);\n  \
        accept\nend.\n"
   in
@@ -749,16 +828,16 @@ let test_r4mv_mints_asset_exactly _ =
     Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
   in
   assert_unit ~msg:"mint 4 = 4"
-    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenA", 4) ])));
+    (eval arts (ctx_with_mint (mint_value policyA [ (tokenA, 4) ])));
   assert_failure_outcome ~msg:"mint 3 <> 4"
     (eval arts (ctx_with_mint (asset_3)));
   assert_failure_outcome ~msg:"mint 5 <> 4"
-    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenA", 5) ])));
+    (eval arts (ctx_with_mint (mint_value policyA [ (tokenA, 5) ])));
   (* Foreign policy and token opposites. *)
   assert_failure_outcome ~msg:"foreign policy"
-    (eval arts (ctx_with_mint (mint_value "policyB" [ ("tokenA", 4) ])));
+    (eval arts (ctx_with_mint (mint_value "policyB" [ (tokenA, 4) ])));
   assert_failure_outcome ~msg:"foreign token"
-    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenB", 4) ])));
+    (eval arts (ctx_with_mint (mint_value policyA [ ("tokenB", 4) ])));
   (* Absent asset reads 0: EXACTLY 0 over an empty mint accepts. *)
   let src0 =
     shell1 "  require Context.Tx.MintsAssetExactly(policyA, tokenA, 0);\n"
@@ -778,9 +857,9 @@ let test_r4mv_mints_asset_exactly_burn _ =
     Fix.to_script_context_data ~mint (Fix.c01_accept_fixture ())
   in
   assert_unit ~msg:"burn -1 = -1"
-    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenA", -1) ])));
+    (eval arts (ctx_with_mint (mint_value policyA [ (tokenA, -1) ])));
   assert_failure_outcome ~msg:"mint +1 is not the -1 burn"
-    (eval arts (ctx_with_mint (mint_value "policyA" [ ("tokenA", 1) ])));
+    (eval arts (ctx_with_mint (mint_value policyA [ (tokenA, 1) ])));
   assert_failure_outcome ~msg:"empty mint reads 0, not -1"
     (eval arts (Fix.to_script_context_data (Fix.c01_accept_fixture ())))
 

@@ -1,36 +1,32 @@
-(* Lane 49 P1 — undeclared identifiers are a located diagnostic, not silence.
+(* Lane 49 P1 + WP2 F1 (FAM-2, user decision 2026-11-03) — undeclared
+   identifiers in key-hash slots are a located refusal, not silence and
+   no longer a teaching atom.
 
    Every expression position where an identifier is resolved is pinned:
    - bytes slots (SignedBy signer, paid beneficiary, asset symbol/token,
      set members, OwnHashIs/Withdraws credential, Sha256 digest): an
-     undeclared NON-HEX name keeps compiling as a UTF-8 teaching atom (the
-     shipped T8 product law) but now carries a located [PASC-P5-W001]
-     warning naming PAS-08; hex-shaped names keep the [PASC-P5-E005]
-     refusal; declared consts and quoted literals stay warning-free.
+     undeclared NON-HEX name refuses with located [PASC-P5-E028]
+     (undeclared identifier "x"; declare const x: PaymentKeyHash);
+     hex-shaped names keep the [PASC-P5-E005] refusal; declared consts
+     and quoted literals stay warning-free.
    - int slots (deadlines, bounds, thresholds): [PASC-P5-E005]
      "unknown integer constant".
    - datum fields: [PASC-P5-E023]; context names: [PASC-P5-E002];
      CountUnique set names: [PASC-P5-E004]; bare Identifier digest:
      [PASC-P5-E010].
 
-   Through the public [Pascard] facade. *)
+   The P1 [PASC-P5-W001] teaching-atom warning is retired: no producer
+   remains. Through the public [Pascard] facade. *)
 
 open OUnit2
 
 module Diag = Cabol_backend.Diagnostic
 module Compile = Cabol_backend.Compile
 module P = Cabol_pascard.Pascard
-module Eval = Cabol_backend.Eval_reference
-module Fx = Cabol_kernel.Sc_fixture
 
-let warn_code = "PASC-P5-W001"
-
-let warnings_of out =
-  List.filter
-    (fun (d : Diag.t) ->
-      d.Diag.severity = Diag.Warning
-      && String.equal d.Diag.code warn_code)
-    out.Compile.diagnostics
+(* FAM-2 (user decision 2026-11-03): the P1 [PASC-P5-W001] warning is
+   retired — no producer remains, so no warning helpers stay. Refusals
+   carry [PASC-P5-E028] with a declare-const message. *)
 
 let compile src = P.compile_source src
 
@@ -38,25 +34,6 @@ let primary_line label (d : Diag.t) =
   match d.Diag.primary with
   | None -> assert_failure (label ^ ": diagnostic missing primary span")
   | Some loc -> loc.Diag.line_start
-
-let spending ~signatories =
-  Fx.to_script_context_data ~signatories ~validity_lower:1000
-    (Fx.Spending
-       { tx_id = "undeclared-atoms";
-         out_index = 0;
-         redeemer_int = 0;
-         deadline_posix_ms = 1000;
-         lovelace_have = 0;
-         lovelace_need = 0;
-         datum_beneficiary = "" })
-
-let assert_compiles label src =
-  let out = compile src in
-  assert_bool (label ^ ": expected no error")
-    (not (Diag.has_error out.Compile.diagnostics));
-  match out.Compile.artifacts with
-  | Some arts -> arts
-  | None -> assert_failure (label ^ ": no artifact")
 
 let assert_refuses ~label ~code ~line src =
   let out = compile src in
@@ -80,29 +57,67 @@ let assert_refuses ~label ~code ~line src =
       assert_equal ~msg:(label ^ ": line") line (primary_line label d))
     matching
 
-let assert_single_warning ~label ~line ~name src =
+module Opt = Cabol_common.Optimization_level
+
+let contains ~sub text =
+  let n = String.length sub and m = String.length text in
+  let rec go i =
+    if i + n > m then false
+    else if String.sub text i n = sub then true
+    else go (i + 1)
+  in
+  if n = 0 then true else go 0
+
+let refuses_at_both_levels ~label ~code ~line src =
+  List.iter
+    (fun level ->
+      let out =
+        match level with
+        | None -> compile src
+        | Some requested_optimization ->
+            P.compile_source_with ~requested_optimization src
+      in
+      assert_equal
+        ~msg:(label ^ ": no artifacts")
+        None out.Compile.artifacts;
+      let matching =
+        List.filter
+          (fun (d : Diag.t) ->
+            d.Diag.severity = Diag.Error && String.equal d.Diag.code code)
+          out.Compile.diagnostics
+      in
+      assert_bool
+        (label ^ ": missing " ^ code ^ " in: "
+        ^ String.concat "; "
+            (List.map
+               (fun (d : Diag.t) -> d.Diag.code ^ " @" ^ d.Diag.message)
+               out.Compile.diagnostics))
+        (matching <> []);
+      List.iter
+        (fun (d : Diag.t) ->
+          assert_equal ~msg:(label ^ ": line") line (primary_line label d))
+        matching)
+    [ None; Some Opt.O1 ]
+
+(** FAM-2 refusal content: [PASC-P5-E028] names the identifier, carries
+    the declare-const spelling, and names PAS-08. Resolution runs before
+    optimization, so every cell holds at default and at [-O 1]. *)
+let assert_undeclared_refuses ~label ~line ~name src =
+  refuses_at_both_levels ~label ~code:"PASC-P5-E028" ~line src;
   let out = compile src in
-  let warns = warnings_of out in
-  assert_equal ~msg:(label ^ ": exactly one warning") 1 (List.length warns);
-  let w = List.hd warns in
-  assert_equal ~msg:(label ^ ": line") line (primary_line label w);
   assert_bool (label ^ ": names the identifier")
-    (let n = String.length name and m = String.length w.Diag.message in
-     let rec go i =
-       if i + n > m then false
-       else if String.sub w.Diag.message i n = name then true
-       else go (i + 1)
-     in
-     go 0);
+    (List.exists
+       (fun (d : Diag.t) -> contains ~sub:("\"" ^ name ^ "\"") d.Diag.message)
+       out.Compile.diagnostics);
+  assert_bool (label ^ ": carries the declare-const spelling")
+    (List.exists
+       (fun (d : Diag.t) ->
+         contains ~sub:("declare const " ^ name) d.Diag.message)
+       out.Compile.diagnostics);
   assert_bool (label ^ ": names PAS-08")
-    (let n = 6 and m = String.length w.Diag.message in
-     let rec go i =
-       if i + n > m then false
-       else if String.sub w.Diag.message i n = "PAS-08" then true
-       else go (i + 1)
-     in
-     go 0);
-  out
+    (List.exists
+       (fun (d : Diag.t) -> contains ~sub:"PAS-08" d.Diag.message)
+       out.Compile.diagnostics)
 
 (** [decls] is inserted verbatim after the params line ("" or ending with
     "\n"); the first body line is then deterministic for line asserts. *)
@@ -118,18 +133,21 @@ end.|} decls body
 let bad_owner_src =
   shell "" "  require Context.Tx.SignedBy(owner);\n"
 
-let test_signed_by_undeclared_warns _ =
-  let out = assert_single_warning ~label:"SignedBy(owner)" ~line:4 ~name:"owner" bad_owner_src in
-  assert_bool "SignedBy(owner) still compiles (teaching atom)"
-    (not (Diag.has_error out.Compile.diagnostics));
-  assert_bool "teaching atom preserved" (out.Compile.artifacts <> None)
+let test_signed_by_undeclared_refuses _ =
+  assert_undeclared_refuses ~label:"SignedBy(owner)" ~line:4 ~name:"owner"
+    bad_owner_src
 
-let test_signed_by_undeclared_accepts_teaching_signatory _ =
-  let arts = assert_compiles "SignedBy(owner)" bad_owner_src in
-  assert_bool "teaching owner accepts"
-    (Eval.is_unit_success
-       (Eval.evaluate_validator_with_data arts
-          (spending ~signatories:[ "owner" ])))
+(* FAM-2: even the historical teaching signatory no longer compiles. *)
+let test_signed_by_undeclared_rejects_teaching_signatory _ =
+  let out = compile bad_owner_src in
+  assert_equal ~msg:"SignedBy(owner): no artifacts" None
+    out.Compile.artifacts;
+  assert_bool "SignedBy(owner): E028 present"
+    (List.exists
+       (fun (d : Diag.t) ->
+         d.Diag.severity = Diag.Error
+         && String.equal d.Diag.code "PASC-P5-E028")
+       out.Compile.diagnostics)
 
 (* Hex-shaped undeclared names still refuse. *)
 let test_hex_shaped_undeclared_refuses _ =
@@ -152,7 +170,11 @@ end.|}
   in
   let out = compile src in
   assert_bool "declared const compiles" (not (Diag.has_error out.Compile.diagnostics));
-  assert_equal ~msg:"declared const: no warnings" [] (warnings_of out)
+  assert_bool "declared const: no E028 refusal"
+    (not
+       (List.exists
+          (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-P5-E028")
+          out.Compile.diagnostics))
 
 let test_quoted_literal_no_warning _ =
   let src =
@@ -161,16 +183,19 @@ let test_quoted_literal_no_warning _ =
   in
   let out = compile src in
   assert_bool "quoted literal compiles" (not (Diag.has_error out.Compile.diagnostics));
-  assert_equal ~msg:"quoted literal: no warnings" [] (warnings_of out)
+  assert_bool "quoted literal: no E028 refusal"
+    (not
+       (List.exists
+          (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-P5-E028")
+          out.Compile.diagnostics))
 
-(* Asset symbol/token slots warn. *)
-let test_asset_symbol_undeclared_warns _ =
+(* Asset symbol/token slots refuse (FAM-2). *)
+let test_asset_symbol_undeclared_refuses _ =
   let src =
     shell ""
       "  require Context.Tx.MintsAssetAtLeast(sym, \"544f4b454e\", 1);\n"
   in
-  ignore
-    (assert_single_warning ~label:"currency symbol" ~line:4 ~name:"sym" src)
+  assert_undeclared_refuses ~label:"currency symbol" ~line:4 ~name:"sym" src
 
 (* Int slots refuse. *)
 let test_int_undeclared_refuses _ =
@@ -222,8 +247,8 @@ begin
   accept
 end.|}
 
-(* Set literal members warn. *)
-let test_set_member_undeclared_warns _ =
+(* Set literal members refuse (FAM-2). *)
+let test_set_member_undeclared_refuses _ =
   let src =
     {|program SetMemberProbe;
 params Context
@@ -234,31 +259,29 @@ begin
   accept
 end.|}
   in
-  ignore (assert_single_warning ~label:"set member" ~line:4 ~name:"alice" src)
+  assert_undeclared_refuses ~label:"set member" ~line:4 ~name:"alice" src
 
-(* Sha256 digest of an undeclared name warns. *)
-let test_digest_undeclared_warns _ =
+(* Sha256 digest of an undeclared name refuses (FAM-2). *)
+let test_digest_undeclared_refuses _ =
   let src =
     shell ""
       "  require Context.Redeemer.Sha256(secret);\n"
   in
-  ignore (assert_single_warning ~label:"digest" ~line:4 ~name:"secret" src)
+  assert_undeclared_refuses ~label:"digest" ~line:4 ~name:"secret" src
 
-(* OwnHashIs expected credential warns. *)
-let test_own_hash_expected_undeclared_warns _ =
+(* OwnHashIs expected credential refuses (FAM-2). *)
+let test_own_hash_expected_undeclared_refuses _ =
   let src =
     shell "purpose spending\n" "  require Context.OwnHashIs(owner);\n"
   in
-  ignore
-    (assert_single_warning ~label:"OwnHashIs" ~line:5 ~name:"owner" src)
+  assert_undeclared_refuses ~label:"OwnHashIs" ~line:5 ~name:"owner" src
 
-(* Withdraws credential warns. *)
-let test_withdraws_cred_undeclared_warns _ =
+(* Withdraws credential refuses (FAM-2). *)
+let test_withdraws_cred_undeclared_refuses _ =
   let src =
     shell "purpose rewarding\n" "  require Context.Tx.WithdrawsFrom(credz);\n"
   in
-  ignore
-    (assert_single_warning ~label:"WithdrawsFrom" ~line:5 ~name:"credz" src)
+  assert_undeclared_refuses ~label:"WithdrawsFrom" ~line:5 ~name:"credz" src
 
 (* R2 lane (review B1, 2026-11-03) — AuthoritySpent TxId operand law
    (PAS-11 amended: the TxId is a quoted 64-hex literal). A bare name is
@@ -268,8 +291,6 @@ let test_withdraws_cred_undeclared_warns _ =
    the 32-byte TxId); the quoted 64-hex twin compiles warning-free.
    Resolution runs before optimization, so every cell holds at default
    and at -O 1. *)
-
-module Opt = Cabol_common.Optimization_level
 
 let txid_shell txid_src =
   Printf.sprintf
@@ -281,46 +302,6 @@ begin
   require Context.Tx.MintsExactlyOne();
   accept
 end.|} txid_src
-
-let contains ~sub text =
-  let n = String.length sub and m = String.length text in
-  let rec go i =
-    if i + n > m then false
-    else if String.sub text i n = sub then true
-    else go (i + 1)
-  in
-  if n = 0 then true else go 0
-
-let refuses_at_both_levels ~label ~code ~line src =
-  List.iter
-    (fun level ->
-      let out =
-        match level with
-        | None -> compile src
-        | Some requested_optimization ->
-            P.compile_source_with ~requested_optimization src
-      in
-      assert_equal
-        ~msg:(label ^ ": no artifacts")
-        None out.Compile.artifacts;
-      let matching =
-        List.filter
-          (fun (d : Diag.t) ->
-            d.Diag.severity = Diag.Error && String.equal d.Diag.code code)
-          out.Compile.diagnostics
-      in
-      assert_bool
-        (label ^ ": missing " ^ code ^ " in: "
-        ^ String.concat "; "
-            (List.map
-               (fun (d : Diag.t) -> d.Diag.code ^ " @" ^ d.Diag.message)
-               out.Compile.diagnostics))
-        (matching <> []);
-      List.iter
-        (fun (d : Diag.t) ->
-          assert_equal ~msg:(label ^ ": line") line (primary_line label d))
-        matching)
-    [ None; Some Opt.O1 ]
 
 let test_txid_undeclared_name_refuses _ =
   refuses_at_both_levels ~label:"TxId(mytxid)" ~code:"PASC-P5-E010" ~line:5
@@ -369,11 +350,11 @@ end.|}
 
 (* R2 lane (review B2, 2026-11-03) — Sha256 digest of an undeclared
    hex-alphabet name refuses E005 (quote it or declare a constant),
-   like the asset slots; non-hex names keep the W001 teaching warning
-   (cell "digest warns" above). The odd-length case refuses here,
-   naming the identifier, instead of the generic downstream E022.
-   Resolution runs before optimization: every cell holds at default
-   and at -O 1. *)
+   like the asset slots; WP2 F1 (FAM-2, user decision 2026-11-03):
+   non-hex names refuse E028 (cell "digest refuses E028" above).
+   The odd-length case refuses here, naming the identifier, instead
+   of the generic downstream E022. Resolution runs before
+   optimization: every cell holds at default and at -O 1. *)
 
 let digest_shell digest_src =
   Printf.sprintf
@@ -457,7 +438,11 @@ let test_txid_quoted_compiles _ =
       in
       assert_bool "TxId(quoted): no error"
         (not (Diag.has_error out.Compile.diagnostics));
-      assert_equal ~msg:"TxId(quoted): no warnings" [] (warnings_of out);
+      assert_bool "TxId(quoted): no E028 refusal"
+        (not
+           (List.exists
+              (fun (d : Diag.t) -> String.equal d.Diag.code "PASC-P5-E028")
+              out.Compile.diagnostics));
       assert_bool "TxId(quoted): artifact present"
         (out.Compile.artifacts <> None))
     [ None; Some Opt.O1 ]
@@ -466,18 +451,18 @@ let () =
   run_test_tt_main
     ("test-undeclared-ident-atoms"
     >::: [
-           "SignedBy(owner) warns, still compiles as teaching atom"
-           >:: test_signed_by_undeclared_warns;
-           "SignedBy(owner) teaches the owner signatory"
-           >:: test_signed_by_undeclared_accepts_teaching_signatory;
+           "SignedBy(owner) refuses E028 naming it"
+           >:: test_signed_by_undeclared_refuses;
+           "SignedBy(owner) rejects the teaching signatory"
+           >:: test_signed_by_undeclared_rejects_teaching_signatory;
            "56-hex ident still E005"
            >:: test_hex_shaped_undeclared_refuses;
-           "declared const: no warning"
+           "declared const: no diagnostics"
            >:: test_declared_const_no_warning;
-           "quoted literal: no warning"
+           "quoted literal: no diagnostics"
            >:: test_quoted_literal_no_warning;
-           "asset symbol warns"
-           >:: test_asset_symbol_undeclared_warns;
+           "asset symbol refuses E028"
+           >:: test_asset_symbol_undeclared_refuses;
            "int deadline refuses E005"
            >:: test_int_undeclared_refuses;
            "datum field refuses E023"
@@ -486,21 +471,21 @@ let () =
            >:: test_context_undeclared_refuses;
            "set name refuses E004"
            >:: test_set_name_undeclared_refuses;
-           "set member warns"
-           >:: test_set_member_undeclared_warns;
-           "digest warns"
-           >:: test_digest_undeclared_warns;
-           "OwnHashIs expected warns"
-           >:: test_own_hash_expected_undeclared_warns;
-           "WithdrawsFrom cred warns"
-           >:: test_withdraws_cred_undeclared_warns;
+           "set member refuses E028"
+           >:: test_set_member_undeclared_refuses;
+           "digest refuses E028"
+           >:: test_digest_undeclared_refuses;
+           "OwnHashIs expected refuses E028"
+           >:: test_own_hash_expected_undeclared_refuses;
+           "WithdrawsFrom cred refuses E028"
+           >:: test_withdraws_cred_undeclared_refuses;
            "TxId(mytxid) refuses E010 naming it"
            >:: test_txid_undeclared_name_refuses;
            "TxId(unquoted hex64) refuses E005 (quote it)"
            >:: test_txid_unquoted_hex_refuses;
            "TxId(declared const) refuses E010 (not 32 bytes)"
            >:: test_txid_declared_const_refuses;
-           "TxId(quoted hex64) compiles warning-free"
+           "TxId(quoted hex64) compiles clean"
            >:: test_txid_quoted_compiles;
            "digest hex8 refuses E005"
            >:: test_digest_hex8_refuses;

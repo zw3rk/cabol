@@ -84,7 +84,10 @@ Family CU-057 FluidSwaps: FluidTokens cross-chain swap spend validator
     infinite/malformed reject — Phase 8 authority) while the source tests
     the raw Finite(begin) bound, so an open finite lower bound exactly at
     the deadline accepts here and rejects in the source (closed-bound and
-    non-finite arms match exactly). License is recorded as unknown exactly
+    non-finite arms match exactly). A finite OPEN lower validity bound is
+    never built by the ledger (the lower bound is always closed); a
+    difference only there is a documented corner, not a defect
+    (controller ruling 2026-11-03, LD-A3). License is recorded as unknown exactly
     as the corpus row carries it (W7 user-ruling promotion; the corpus
     license record for this row is empty — no license invented, upgraded,
     or omitted). *)

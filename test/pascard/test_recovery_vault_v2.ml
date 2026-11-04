@@ -11,10 +11,29 @@ module Source_map = Cabol_backend.Source_map_v3
 module Measurement = Cabol_pascard.Flagship_envelope
 module Json = Yojson.Safe
 
+(* FAM-2 (user decision 2026-11-03): the fixed beneficiary/custodian are
+   declared consts spelling frozen keys (family frozen_ben for the
+   beneficiary role, frozen_cust for the custodian role). Fixture vectors
+   that must match carry the decoded keys below. *)
+let frozen_beneficiary_hex =
+  "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+let frozen_custodian_hex =
+  "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
+
+let decode_vault_hex hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad frozen hex " ^ hex)
+
+let key_beneficiary = decode_vault_hex frozen_beneficiary_hex
+let key_custodian = decode_vault_hex frozen_custodian_hex
+
 let source =
   {|program CanonicalRecoveryVaultV2;
 params Context
 type RecoveryAction = (Claim, Cancel);
+const beneficiary: PaymentKeyHash = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b";
+const custodian: PaymentKeyHash = "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4";
 begin
   case Context.Redeemer of
   Claim: begin
@@ -115,7 +134,7 @@ let spending_data ~redeemer ~signatories ~validity_lower ~outputs =
     (Fx.Spending
        { tx_id = "fc05-v2"; out_index = 0; redeemer_int = redeemer;
          deadline_posix_ms = 0; lovelace_have = 100; lovelace_need = 0;
-         datum_beneficiary = "beneficiary" })
+         datum_beneficiary = key_beneficiary })
 
 let replace_at index value values =
   let rec loop index = function
@@ -363,11 +382,20 @@ let test_v2_fc05_retained_artifact_evidence _ =
        e1ca20148658c745fabc4ea9ec5c0897 -> bc8378ded8279c1a346c5cdb7a24c56e,
        pretty 36,948 -> 30,558, compact 27,520 -> 25,002,
        map 13,684 -> 12,036 (beta2 inlines post-pv11 redexes;
-       CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old values). *)
-    { fingerprint = "bc8378ded8279c1a346c5cdb7a24c56e";
+       CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old values).
+       FAM-2 (user decision 2026-11-03): the fixed beneficiary/custodian
+       are declared consts spelling frozen keys (no UTF-8 teaching atom
+       remains in key-hash slots). Re-pinned, not relaxed: fingerprint
+       bc8378ded8279c1a346c5cdb7a24c56e -> 0e10f1a6c94af8d8f32f42a076da035e,
+       pretty 30,558 -> 30,664, compact 25,002 -> 25,108, map unchanged;
+       Claim CPU 16,034,389 -> 16,034,689 (+300), Cancel CPU 5,768,520 ->
+       5,768,670 (+150), memories unchanged; flat candidate 672 -> 725,
+       sha re-measured below; pinned O1 site lines shift by the two const
+       lines (columns unchanged). *)
+    { fingerprint = "0e10f1a6c94af8d8f32f42a076da035e";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
-      pretty_chars = 30558;
-      compact_chars = 25002;
+      pretty_chars = 30664;
+      compact_chars = 25108;
       map_chars = 12036 }
   in
   let assert_retained label =
@@ -402,15 +430,15 @@ let test_v2_fc05_retained_artifact_evidence _ =
   in
   assert_retained "retained artifact initial";
   let claim_accept =
-    spending_data ~redeemer:0 ~signatories:[ "beneficiary" ]
-      ~validity_lower:1000 ~outputs:[ ("beneficiary", 40) ]
+    spending_data ~redeemer:0 ~signatories:[ key_beneficiary ]
+      ~validity_lower:1000 ~outputs:[ (key_beneficiary, 40) ]
   in
   let claim_reject =
-    spending_data ~redeemer:0 ~signatories:[ "custodian" ]
-      ~validity_lower:1000 ~outputs:[ ("beneficiary", 40) ]
+    spending_data ~redeemer:0 ~signatories:[ key_custodian ]
+      ~validity_lower:1000 ~outputs:[ (key_beneficiary, 40) ]
   in
   let cancel_accept =
-    spending_data ~redeemer:1 ~signatories:[ "custodian" ] ~validity_lower:0
+    spending_data ~redeemer:1 ~signatories:[ key_custodian ] ~validity_lower:0
       ~outputs:[ ("not-claim", 0) ]
   in
   let cancel_reject =
@@ -479,16 +507,18 @@ let test_v2_fc05_retained_artifact_evidence _ =
        paid.filter must use the beneficiary token inside ValuePaidToAtLeast
        (column 43), while paid.loop/projection/sum/threshold remain the
        whole-predicate clause site. *)
-    [ ("fc05.redeemer.projection", 4, 16);
-      ("fc05.case.dispatch", 4, 3);
-      ("fc05.claim.signer", 6, 33);
-      ("fc05.claim.validity", 7, 5);
-      ("fc05.claim.paid.loop", 8, 5);
-      ("fc05.claim.paid.projection", 8, 5);
-      ("fc05.claim.paid.filter", 8, 43);
-      ("fc05.claim.paid.sum", 8, 5);
-      ("fc05.claim.paid.threshold", 8, 5);
-      ("fc05.cancel.signer", 12, 33) ]
+    (* FAM-2 (user decision 2026-11-03): two const lines precede the body,
+       so every 0-based site line below is the pre-FAM-2 line plus two. *)
+    [ ("fc05.redeemer.projection", 6, 16);
+      ("fc05.case.dispatch", 6, 3);
+      ("fc05.claim.signer", 8, 33);
+      ("fc05.claim.validity", 9, 5);
+      ("fc05.claim.paid.loop", 10, 5);
+      ("fc05.claim.paid.projection", 10, 5);
+      ("fc05.claim.paid.filter", 10, 43);
+      ("fc05.claim.paid.sum", 10, 5);
+      ("fc05.claim.paid.threshold", 10, 5);
+      ("fc05.cancel.signer", 14, 33) ]
   in
   List.iter
     (fun (stable_name, original_line, original_column) ->
@@ -584,11 +614,13 @@ let test_v2_fc05_retained_artifact_evidence _ =
      acddb2c3 (one-compare + choosedata combined; verdict unchanged).
      O3 beta2 single-shot cleanup, 2026-10-26: flat candidate 712 ->
      672 (beta2 inlines post-pv11 redexes; verdict unchanged; hash
-     re-measured below). *)
-  assert_equal ~printer:string_of_int 672
+     re-measured below).
+     FAM-2 (user decision 2026-11-03): flat candidate 672 -> 725,
+     sha re-measured below (verdict unchanged per guard equality). *)
+  assert_equal ~printer:string_of_int 725
     (Bytes.length unvalidated_flat_candidate_bytes);
   assert_equal ~printer:(fun s -> s)
-    "db33bc33b0c1427488487b7f969fcb4b5569501020a11154603989724733321e"
+    "641082fdd765ad87d8c391ba07fff6d8f68fb6c32458e4585f8c53c6d280d896"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -616,8 +648,8 @@ let test_v2_fc05_retained_artifact_evidence _ =
   assert_uncosted "rejecting Claim PluC cost" claim_reject;
   assert_uncosted "rejecting Cancel PluC cost" cancel_reject;
   assert_uncosted "unknown-action PluC cost"
-    (spending_data ~redeemer:2 ~signatories:[ "beneficiary" ]
-       ~validity_lower:1000 ~outputs:[ ("beneficiary", 40) ]);
+    (spending_data ~redeemer:2 ~signatories:[ key_beneficiary ]
+       ~validity_lower:1000 ~outputs:[ (key_beneficiary, 40) ]);
   Printf.printf
     "V2 FC05 retained evidence pretty_chars=%d compact_chars=%d map_chars=%d unvalidated_flat_candidate_bytes=%d validated_flat=%s double_cbor=%s PluC=%s Claim cpu=%d memory=%d Cancel cpu=%d memory=%d\n%!"
     pretty_chars compact_chars map_chars (Bytes.length unvalidated_flat_candidate_bytes)
@@ -705,11 +737,11 @@ let test_v2_fc05_retained_artifact_evidence _ =
      -> 60,860; Cancel CPU 5,960,520 -> 5,768,520, memory TBD; CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old
      costs). *)
   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
-    16034389 claim_cpu;
+    16034689 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
     60860 claim_memory;
   assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
-    5768520 cancel_cpu;
+    5768670 cancel_cpu;
   assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int
     20206 cancel_memory;
   (* Changed finite limits are exactly measured + 1 because these assertions
@@ -885,7 +917,7 @@ let test_backend_live_evaluation_matrix _ =
     spending_data ~redeemer:0 ~signatories:signers ~validity_lower:lower ~outputs
   in
   let cancel =
-    spending_data ~redeemer:1 ~signatories:[ "custodian" ] ~validity_lower:0
+    spending_data ~redeemer:1 ~signatories:[ key_custodian ] ~validity_lower:0
       ~outputs:[ ("not-claim", 0) ]
   in
   let accept label data =
@@ -894,30 +926,30 @@ let test_backend_live_evaluation_matrix _ =
   let reject label data =
     retained (); expect_failure label (Eval.evaluate_validator_with_data artifact data); retained ()
   in
-  accept "claim" (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000);
-  reject "wrong signer" (claim [ ("beneficiary", 40) ] [ "custodian" ] 1000);
-  reject "missing signer" (claim [ ("beneficiary", 40) ] [] 1000);
-  reject "early validity" (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 999);
-  reject "underpayment" (claim [ ("beneficiary", 39) ] [ "beneficiary" ] 1000);
-  reject "wrong address" (claim [ ("custodian", 40) ] [ "beneficiary" ] 1000);
+  accept "claim" (claim [ (key_beneficiary, 40) ] [ key_beneficiary ] 1000);
+  reject "wrong signer" (claim [ (key_beneficiary, 40) ] [ key_custodian ] 1000);
+  reject "missing signer" (claim [ (key_beneficiary, 40) ] [] 1000);
+  reject "early validity" (claim [ (key_beneficiary, 40) ] [ key_beneficiary ] 999);
+  reject "underpayment" (claim [ (key_beneficiary, 39) ] [ key_beneficiary ] 1000);
+  reject "wrong address" (claim [ (key_custodian, 40) ] [ key_beneficiary ] 1000);
   (* S1: byte-identical outputs dedup (Set semantics) — distinct rows. *)
   (* Limit removal, 2026-10-14: the paid walk reads output 9. *)
   accept "ninth output"
-    (claim (List.init 9 (fun i -> ("beneficiary", i + 5))) [ "beneficiary" ] 1000);
+    (claim (List.init 9 (fun i -> (key_beneficiary, i + 5))) [ key_beneficiary ] 1000);
   accept "eight outputs"
-    (claim (List.init 8 (fun i -> ("beneficiary", i + 5))) [ "beneficiary" ] 1000);
+    (claim (List.init 8 (fun i -> (key_beneficiary, i + 5))) [ key_beneficiary ] 1000);
   let eight_signers =
-    "beneficiary" :: List.init 7 (fun i -> "claim-signer-" ^ string_of_int i)
+    key_beneficiary :: List.init 7 (fun i -> "claim-signer-" ^ string_of_int i)
   in
-  accept "claim with eight signers" (claim [ ("beneficiary", 40) ] eight_signers 1000);
+  accept "claim with eight signers" (claim [ (key_beneficiary, 40) ] eight_signers 1000);
   accept "claim with ninth signer after early beneficiary"
-    (claim [ ("beneficiary", 40) ] (eight_signers @ [ "extra" ]) 1000);
+    (claim [ (key_beneficiary, 40) ] (eight_signers @ [ "extra" ]) 1000);
   reject "malformed Claim-only schema"
     (alter_txinfo_field 2 (U.DataList [ U.I Z.zero ])
-       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+       (claim [ (key_beneficiary, 40) ] [ key_beneficiary ] 1000));
   accept "cancel" cancel;
   let eight_cancel_signers =
-    "custodian" :: List.init 7 (fun i -> "cancel-signer-" ^ string_of_int i)
+    key_custodian :: List.init 7 (fun i -> "cancel-signer-" ^ string_of_int i)
   in
   let cancel_with signatories outputs =
     spending_data ~redeemer:1 ~signatories ~validity_lower:0 ~outputs
@@ -927,7 +959,7 @@ let test_backend_live_evaluation_matrix _ =
   accept "cancel with ninth signer after early custodian"
     (cancel_with (eight_cancel_signers @ [ "extra" ]) [ ("other", 0) ]);
   accept "cancel does not inspect nine outputs"
-    (cancel_with [ "custodian" ] (List.init 9 (fun i -> ("other", i))));
+    (cancel_with [ key_custodian ] (List.init 9 (fun i -> ("other", i))));
   accept "cancel lazy over malformed outputs"
     (alter_txinfo_field 2 (U.B (Bytes.of_string "malformed")) cancel);
   accept "cancel lazy over malformed validity"
@@ -936,21 +968,21 @@ let test_backend_live_evaluation_matrix _ =
     (spending_data ~redeemer:1 ~signatories:[] ~validity_lower:0
        ~outputs:[ ("not-claim", 0) ]);
   reject "unknown tag"
-    (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000
+    (claim [ (key_beneficiary, 40) ] [ key_beneficiary ] 1000
      |> alter_redeemer (U.I (Z.of_int 2)));
   reject "non-integer redeemer"
     (alter_redeemer (U.B (Bytes.of_string "not-an-integer"))
-       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+       (claim [ (key_beneficiary, 40) ] [ key_beneficiary ] 1000));
   reject "wrong ScriptContext constructor"
-    (alter_context_tag Z.one (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+    (alter_context_tag Z.one (claim [ (key_beneficiary, 40) ] [ key_beneficiary ] 1000));
   reject "missing ScriptContext field"
     (alter_context_fields (drop_at 2)
-       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+       (claim [ (key_beneficiary, 40) ] [ key_beneficiary ] 1000));
   reject "extra ScriptContext field"
     (alter_context_fields (fun fields -> fields @ [ U.I Z.zero ])
-       (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000));
+       (claim [ (key_beneficiary, 40) ] [ key_beneficiary ] 1000));
   reject "wrong TxInfo constructor"
-    (alter_txinfo_tag Z.one (claim [ ("beneficiary", 40) ] [ "beneficiary" ] 1000))
+    (alter_txinfo_tag Z.one (claim [ (key_beneficiary, 40) ] [ key_beneficiary ] 1000))
 
 let test_constructor_order_is_semantic _ =
   let swapped = Str.global_replace (Str.regexp "(Claim, Cancel)")
@@ -969,12 +1001,12 @@ let test_constructor_order_is_semantic _ =
     (nominal.build_fingerprint <> reversed.build_fingerprint);
   expect_unit "swapped Cancel tag 0"
     (Eval.evaluate_validator_with_data reversed
-       (spending_data ~redeemer:0 ~signatories:[ "custodian" ]
+       (spending_data ~redeemer:0 ~signatories:[ key_custodian ]
           ~validity_lower:0 ~outputs:[ ("not-claim", 0) ]));
   expect_unit "swapped Claim tag 1"
     (Eval.evaluate_validator_with_data reversed
-       (spending_data ~redeemer:1 ~signatories:[ "beneficiary" ]
-          ~validity_lower:1000 ~outputs:[ ("beneficiary", 40) ]))
+       (spending_data ~redeemer:1 ~signatories:[ key_beneficiary ]
+          ~validity_lower:1000 ~outputs:[ (key_beneficiary, 40) ]))
 
 let test_public_typed_boundary_rejects_forged_tag _ =
   let value = parsed source in
@@ -992,10 +1024,26 @@ let test_literal_identity_is_byte_sensitive _ =
     Str.global_replace (Str.regexp "SignedBy(beneficiary)")
       "SignedBy(Beneficiary)" source
   in
+  (* FAM-2 interaction (user decision 2026-11-03): the signer is now a
+     declared const, and const references normalize case at the surface
+     (the nominals feature), so the mixed-case spelling compiles. It must
+     resolve to the very same bytes; byte-sensitivity is enforced at the
+     typed boundary below. *)
   let source_outcome =
     V2.compile_source ~filename:"recovery-v2.pascard" mixed_source
   in
-  assert_equal None source_outcome.Cabol_backend.Compile.artifacts;
+  let nominal_outcome =
+    V2.compile_source ~filename:"recovery-v2.pascard" source
+  in
+  (match
+     ( source_outcome.Cabol_backend.Compile.artifacts,
+       nominal_outcome.Cabol_backend.Compile.artifacts )
+   with
+   | Some mixed_arts, Some nominal_arts ->
+       assert_equal
+         ~msg:"mixed-case const ref resolves to the same bytes"
+         nominal_arts.uplc_text mixed_arts.uplc_text
+   | _ -> assert_failure "mixed-case and nominal sources must both compile");
   let mixed_typed =
     map_claim_body (parsed source).typed (function
       | P.V2_require
@@ -1111,7 +1159,7 @@ let test_typed_action_case _ =
            assert_equal "Context" context.S.spelling;
            assert_equal "Redeemer" projection.S.spelling;
            assert_equal "RecoveryAction" action_type.S.spelling;
-           assert_equal 5 span.S.start_pos.line
+           assert_equal 7 span.S.start_pos.line
        | _ -> assert_failure "surface case scrutinee is not Context.Redeemer");
       (match typed_scrutinee with
        | P.Context_redeemer { context; action_type; _ } ->
@@ -1136,10 +1184,10 @@ let test_typed_action_case _ =
           assert_equal typed_action.P.id arm.P.constructor.P.owner.P.id)
         typed_arms;
       let first_arm = List.hd arms in
-      assert_equal 6 first_arm.S.span.S.start_pos.line;
+      assert_equal 8 first_arm.S.span.S.start_pos.line;
       (match first_arm.S.body with
        | S.V2_require { span; _ } :: _ ->
-           assert_equal 7 span.S.start_pos.line
+           assert_equal 9 span.S.start_pos.line
        | _ -> assert_failure "Claim arm lost its first requirement span")
   | _ -> assert_failure "recovery source did not produce one typed case"
 
@@ -1196,11 +1244,11 @@ let test_diagnostics _ =
     assert_equal ~msg:(label ^ ": column") ~printer:string_of_int column
       diagnostic.S.primary.S.start_pos.column
   in
-  check "unknown constructor" ("Claim:", "Unknown:") "PASC-P5-E017" 6 3;
+  check "unknown constructor" ("Claim:", "Unknown:") "PASC-P5-E017" 8 3;
   check "duplicate constructor" ("Claim, Cancel", "Claim, Claim") "PASC-P5-E015" 3 31;
-  check "wrong projection" ("Context.Redeemer", "Context.Tx") "PASC-P5-E018" 5 16;
+  check "wrong projection" ("Context.Redeemer", "Context.Tx") "PASC-P5-E018" 7 16;
   check "wrong branch shape" ("    accept\n  end;\n  Cancel:", "  end;\n  Cancel:")
-    "PASC-P5-E019" 6 3;
+    "PASC-P5-E019" 8 3;
   let check_code label changed code =
     assert_bool (label ^ ": diagnostic code") (has_code code (diagnostics changed))
   in
@@ -1298,7 +1346,7 @@ let test_action_declaration_identity _ =
   check "missing action declaration"
     (Str.global_replace
        (Str.regexp "type RecoveryAction = (Claim, Cancel);\n") "" source)
-    4 3;
+    6 3;
   check "three constructors rejected"
     (Str.global_replace (Str.regexp "(Claim, Cancel)") "(Claim, Cancel, Other)"
        source)
@@ -1312,14 +1360,14 @@ let test_case_separators _ =
     Str.global_replace (Str.regexp "  end;\n  Cancel:") "  end\n  Cancel:" source
   in
   let missing_diagnostic = diagnostic "PASC-P5-E010" (diagnostics missing) in
-  assert_equal ~printer:string_of_int 12 missing_diagnostic.S.primary.S.start_pos.line;
+  assert_equal ~printer:string_of_int 14 missing_diagnostic.S.primary.S.start_pos.line;
   assert_equal ~printer:string_of_int 3 missing_diagnostic.S.primary.S.start_pos.column;
   let trailing =
     Str.global_replace (Str.regexp "  end\n  end\nend.")
       "  end;\n  end\nend." source
   in
   let trailing_diagnostic = diagnostic "PASC-P5-E010" (diagnostics trailing) in
-  assert_equal ~printer:string_of_int 15 trailing_diagnostic.S.primary.S.start_pos.line;
+  assert_equal ~printer:string_of_int 17 trailing_diagnostic.S.primary.S.start_pos.line;
   assert_equal ~printer:string_of_int 6 trailing_diagnostic.S.primary.S.start_pos.column;
   ignore (parsed source)
 
@@ -1334,7 +1382,7 @@ let test_eof_diagnostic_retains_filename _ =
   in
   let found = diagnostic "PASC-P5-E010" ds in
   assert_equal "caller-recovery.pascard" found.S.primary.S.filename;
-  assert_equal ~printer:string_of_int 17 found.S.primary.S.start_pos.line;
+  assert_equal ~printer:string_of_int 19 found.S.primary.S.start_pos.line;
   assert_equal ~printer:string_of_int 4 found.S.primary.S.start_pos.column
 
 let test_missing_arm_location _ =

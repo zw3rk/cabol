@@ -13,9 +13,19 @@ module Fx = Cabol_kernel.Sc_fixture
 module U = Cabol_uplc.Uplc_ast
 module Diag = Cabol_backend.Diagnostic
 
-let pkh_ben = "ben"
-let pkh_cust = "cust"
-let pkh_wait = "wait"
+(* FAM-2 (user decision 2026-11-03): ben/cust/wait are the frozen
+   ben/cust credentials plus one synthetic frozen key; vectors carry
+   the decoded 28-byte keys. *)
+let decode_gen_hex hex =
+  match Cabol_backend.Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad frozen hex " ^ hex)
+
+(* The dispatch trio uses synthetic keys (distinct from the frozen Owner
+   credential the helper tests pin). *)
+let dispatch_ben_hex = "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+let dispatch_cust_hex = "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+let dispatch_wait_hex = "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
 
 let owner_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
 
@@ -25,6 +35,19 @@ let owner_bytes =
       Char.chr (int_of_string ("0x" ^ String.sub owner_hex (2 * i) 2)))
 
 let owner_pkh = Bytes.to_string owner_bytes
+
+let pkh_ben = decode_gen_hex dispatch_ben_hex
+let pkh_cust = decode_gen_hex dispatch_cust_hex
+let pkh_wait = decode_gen_hex dispatch_wait_hex
+
+let consts_block =
+  "const ben: PaymentKeyHash = \""
+  ^ dispatch_ben_hex
+  ^ "\";\nconst cust: PaymentKeyHash = \""
+  ^ dispatch_cust_hex
+  ^ "\";\nconst wait: PaymentKeyHash = \""
+  ^ dispatch_wait_hex
+  ^ "\";\n"
 
 let signed_by_helper_source =
   Printf.sprintf
@@ -62,7 +85,9 @@ let go_stop_wait_source =
   {|program GoStopWait;
 params Context
 type Action = (Go, Stop, Wait);
-begin
+|}
+  ^ consts_block
+  ^ {|begin
   case Context.Redeemer of
   Go: begin
     require Context.Tx.SignedBy(ben);
