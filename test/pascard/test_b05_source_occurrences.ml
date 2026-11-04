@@ -34,9 +34,30 @@ let test_canonical_optimized_origins _ =
     (* lane 33 beta2 (2026-10-26): O3 inlines the single-use redex, moving the
        strict argument to its use site, so traversal meets 6:11 before 7:13;
        positions unchanged — the existence assertion below still checks every
-       exact position. *)
+       exact position.
+       Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload in
+       the shared canonical purpose gate): the gate binds ctx once more at
+       each require site, so at O0/O1/O2 every occurrence appears twice, in
+       the same order; O3 still meets 6:11 before 7:13, once each. No
+       position is lost or moved — only the multiplicity grows.
+       Lane 48r5 merge of main d74a24b2d (lane 42 continuation sharing):
+       sweep_shared_continuations shares the gate-added duplicate ctx
+       continuation at O1/O2 (O1 program 91099 -> 51145 bytes, one shared
+       k_shared_k body applied per site), so each site appears once; O0
+       (no sweep) and O3 keep their shapes. Positions and order are
+       unchanged — verified with CABOL_DEBUG_NO_SWEEP=1, which restores
+       the doubled shape, and by pluc accept + 3 reject vectors identical
+       on both O1 programs.
+       Merge 5230762c5 (lane 48r6): on the lane-49 canonical route (N1) this
+       flat signer-plus-validity program keeps one ctx use per require site
+       at every level including O0 — the canonical flat fragment threads a
+       single context value through the purpose-gated legs, so the gate-added
+       duplicates of the teaching shape do not appear here; positions and
+       order unchanged, O3 still meets 6:11 before 7:13. *)
     let expected =
-      match level with L.O0 | L.O1 | L.O2 -> [7,13;6,11] | L.O3 -> [6,11;7,13]
+      match level with
+      | L.O0 | L.O1 | L.O2 -> [7,13;6,11]
+      | L.O3 -> [6,11;7,13]
     in
     assert_equal ~msg:"each occurrence retains its own position after UPLC reordering"
       expected positions;
@@ -80,9 +101,18 @@ let test_derived_map_and_bytes _ =
     (* lane 33 beta2 (2026-10-26): O3 inlines the single-use redex, moving the
        strict argument to its use site, so the derived map follows the new
        exact order; positions unchanged — the exact-position assertion in the
-       origins test above still checks every position. *)
+       origins test above still checks every position.
+       Lane 48r3: same gate-added ctx use per require site as above — the
+       derived map doubles at O0/O1/O2 in the same order; O3 unchanged.
+       Lane 48r5 merge of main d74a24b2d (lane 42 continuation sharing):
+       same sharing as above singles O1/O2; O0 and O3 unchanged.
+       Merge 5230762c5 (lane 48r6): on the lane-49 canonical route (N1) the
+       map singles at every level including O0, in the same order; O3 still
+       meets 6:11 before 7:13. *)
     let expected =
-      match level with L.O0 | L.O1 | L.O2 -> [7,13;6,11] | L.O3 -> [6,11;7,13]
+      match level with
+      | L.O0 | L.O1 | L.O2 -> [7,13;6,11]
+      | L.O3 -> [6,11;7,13]
     in
     assert_equal ~msg:"derived mapping follows the term's reordered use sites"
       ~printer:(fun ps -> String.concat "," (List.map (fun (line,col) -> Printf.sprintf "%d:%d" line col) ps))
@@ -93,19 +123,34 @@ let test_derived_map_and_bytes _ =
     let explicit_positions = mapped_context_positions ~use_locs:["Context",explicit; "ctx",explicit] a.uplc_program.term in
     (* lane 33 beta2 (2026-10-26): O3 inlines the single-use redex, after which
        the use-evidence override covers every ctx node instead of leaving
-       the structural parameter origin. N1 (user decision 2026-11-03):
-       this program lowers on the canonical route, whose context binder
-       keeps the terminal accept span (8:3) rather than the teaching
-       route's params-declaration site (3,1); the canonical flat fragment
-       additionally reads the context once more than the teaching shape
-       (purpose-gated decode, signer presence, signatory-count bound,
-       validity fence), so four uses override instead of three — no
-       position is lost; the non-override map still carries the legs'
-       own (7,13)/(6,11) entries at every level. *)
+       the structural parameter origin; the off shape keeps the origin (verified
+       with CABOL_DEBUG_UPLC_DISABLE=beta2; no position is lost — the
+       non-override map still carries the legs' own entries).
+       Lane 48r3: the gate-added ctx uses are likewise covered by the
+       override, so every ctx node maps to the explicit evidence;
+       the non-override map still carries the real use-site positions.
+       Lane 48r5 merge of main d74a24b2d (lane 42 continuation sharing):
+       the shared O1/O2 bodies have fewer ctx nodes; the surviving shared
+       O1 use keeps its structural purpose-declaration origin, which
+       the lane-42 contract preserves on the shared call, so it is listed
+       exactly.
+       N1 (user decision 2026-11-03): this program lowers on the canonical
+       route, whose context binder keeps the terminal accept span (8:3)
+       rather than the teaching route's params-declaration site (3,1); the
+       canonical flat fragment additionally reads the context once more than
+       the teaching shape (purpose-gated decode, signer presence,
+       signatory-count bound, validity fence) — no position is lost; the
+       non-override map still carries the legs' own (7,13)/(6,11) entries
+       at every level.
+       Merge 5230762c5 (lane 48r6): both causes hold — the canonical route
+       with the (8:3) origin (lane 49 N1) plus the lane-48 gate-added ctx
+       uses and lane-42 sharing; counts below re-measured on the merged
+       compiler, equal to neither side: O0/O1 carry the (8:3) origin plus
+       five covered uses, O2/O3 cover all six (origin overridden). *)
     let explicit_expected =
       match level with
-      | L.O0 | L.O1 | L.O2 -> [8,3;99,2;99,2;99,2;99,2]
-      | L.O3 -> [99,2;99,2;99,2;99,2;99,2]
+      | L.O0 | L.O1 -> [8,3;99,2;99,2;99,2;99,2;99,2]
+      | L.O2 | L.O3 -> [99,2;99,2;99,2;99,2;99,2;99,2]
     in
     assert_equal ~msg:"explicit use evidence overrides uses while leaving the structural parameter origin"
       ~printer:(fun ps -> String.concat "," (List.map (fun (line,col) -> Printf.sprintf "%d:%d" line col) ps))

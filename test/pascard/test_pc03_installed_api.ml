@@ -103,6 +103,17 @@ let client_source =
    the new imported Cabol_uplc CRC. Lower and Surface_bridge do not
    move.
 
+   Lane 48r2 re-pin (Pascard only, 2026-11-03): Pascard's
+   transitive interface closure changed since the totality pin while
+   src/pascard/pascard.mli and pascard.ml are byte-identical to the
+   pin commit (no log entries between; no new pascard units, so the
+   installed unit inventory is unchanged): the CABOL lanes 34-41
+   interface churn in cabol_cps/cabol_uplc, plus lane 48r2 S1 (new
+   Cabol_common.Purpose_payload unit), S2 (transform_v3_helpers.mli)
+   and S4 (additive [gate_payload_term] / [payload_binder_names] in
+   Purpose_gate). Every Pascard value keeps its exact type; only the
+   digest moves. Lower and Surface_bridge do not move.
+
    Lane 49 re-pin (Pascard only, 2026-11-03): the P1 diagnostics lane
    adds the additive [warnings] field to [Canonical_v2.parsed]
    (teaching-atom warnings travel with [Ok]) and the matching payload
@@ -117,9 +128,23 @@ let client_source =
    existing Optimize/Uplc_ast value changes type. Public signatures
    (Lower/Pascard/Surface_bridge .mli) and the installed pascard
    unit inventory are unchanged; consumers rebuild against the new
-   imported Cabol_uplc CRC. Lower and Surface_bridge do not move. *)
+   imported Cabol_uplc CRC. Lower and Surface_bridge do not move.
+
+   Lane 48r4 merge re-pin (Pascard only): merging main 4d9041ab3 (lane
+   49) into the lane-48 branch combines both transitive closures, so
+   the digest is neither side's: recomputed from a fresh
+   @install build of the merged tree via ocamlobjinfo
+   (Interfaces imported row for Cabol_pascard__Pascard). Lower and
+   Surface_bridge are unchanged by the merge.
+
+   Lane 48r5 merge re-pin (Pascard only): merging main d74a24b2d
+   (lanes 42 and 52) into the lane-48 branch combines all three
+   transitive closures, so the digest is neither side's: recomputed
+   from a fresh @install build of the merged tree via ocamlobjinfo
+   (Interfaces imported row for Cabol_pascard__Pascard). Lower and
+   Surface_bridge are unchanged by the merge. *)
 let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
-let pascard_cmi_digest = "0733d996a7a39592aa9eaa488601bfe3"
+let pascard_cmi_digest = "dc7d886ec3aa6c22701ba245b4d6df32"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"

@@ -303,7 +303,16 @@ let test_shared_nothing_prefix _ =
       (* The Maybe pair is decoded once: the checked envelope binds the pair
          binder where it survives, and the static decode-site counts pin the
          shared envelope exactly at every level (O3 counts identical with
-         beta2 on and off: unConstrData 14, unListData 3, headList 28). *)
+         beta2 on and off: unConstrData 14, unListData 3, headList 28).
+         Lane 48r2 S5 (2026-11-03): the adapter index Data -> Integer
+         changes the elaborated cast prelude; at O3 two unConstrData
+         sites and one headList site no longer factor away
+         (14/3/28 -> 16/3/29). O0-O2 counts are unchanged (16/3/27);
+         the F2 verdicts below still pin the behavior.
+         Lane 48r3 C1(b) (2026-11-03): dropping the redundant
+         field-level kind test on nested payload fields removes one
+         headList descent at O3 (16/3/29 -> 16/3/28); O0-O2 unchanged.
+         The F2 verdicts below still pin the behavior. *)
       (match level with
       | OL.O0 | OL.O1 | OL.O2 ->
           assert_bool "f1/envelope/checked envelope binds the Maybe pair once"
@@ -316,7 +325,7 @@ let test_shared_nothing_prefix _ =
           assert_equal
             ~msg:"f1/envelope/decode sites pin the shared envelope"
             ~printer:(fun (a, b, c) -> Printf.sprintf "%d/%d/%d" a b c)
-            (14, 3, 28) (decode_counts uplc));
+            (16, 3, 28) (decode_counts uplc));
       assert_bool "f1/envelope/no legacy outer-guard envelope"
         (not (contains uplc (encode_token "datum_shape_maybe_pair"))))
     [ OL.O0; OL.O1; OL.O2; OL.O3 ]

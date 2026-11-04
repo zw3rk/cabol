@@ -596,7 +596,7 @@ let run_cli ?(extra_env = []) exe args =
 
 let totprec_env = [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ]
 
-let cli_compile_o1 ?(totprec = false) exe source =
+let cli_compile_o1 ?(totprec = false) ?(extra_args = []) exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -611,14 +611,24 @@ let cli_compile_o1 ?(totprec = false) exe source =
               ~extra_env:
                 (if totprec then [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ]
                  else [])
-              [ "compile"; path; "-O"; "1"; "-o"; uplc_path ]
+              ([ "compile"; path; "-O"; "1"; "-o"; uplc_path ]
+              @ extra_args)
           in
           if status = 0 then (status, read_file uplc_path)
           else (status, out)))
 
+(* Byte-identity against the BASE compiler: HEAD with totprec and the
+   narrow payload-shape kill-switch, restoring the pre-lane-48 bytes.
+   Used only where a test asserts byte identity with base; the gate-on
+   artifact is exercised elsewhere (check_accept on unswitched -O1
+   output, or separate eval-parity cells). *)
+let cli_compile_o1_sw exe source =
+  cli_compile_o1 ~totprec:true ~extra_args:[ "--unchecked=payload-shape" ]
+    exe source
+
 (* Default optimization level (no -O flag): the invariant test pins
    base outcomes at both -O1 and default, so HEAD must match at both. *)
-let cli_compile_default ?(totprec = false) exe source =
+let cli_compile_default ?(totprec = false) ?(extra_args = []) exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -631,15 +641,15 @@ let cli_compile_default ?(totprec = false) exe source =
           let status, out =
             run_cli exe
               ~extra_env:(if totprec then totprec_env else [])
-              [ "compile"; path; "-o"; uplc_path ]
+              ([ "compile"; path; "-o"; uplc_path ] @ extra_args)
           in
           if status = 0 then (status, read_file uplc_path)
           else (status, out)))
 
 (* Copybook variant: the source and its COPY book live in one fresh
    directory (COPY resolves next to the source file). *)
-let cli_compile_opt_copybook ?(totprec = false) exe ~opt source ~copy_name
-    ~copy_content =
+let cli_compile_opt_copybook ?(totprec = false) ?(extra_args = []) exe ~opt
+    source ~copy_name ~copy_content =
   let dir =
     Filename.concat (Filename.get_temp_dir_name ())
       (Printf.sprintf "cbl62inv_%d_%d" (Unix.getpid ())
@@ -669,7 +679,7 @@ let cli_compile_opt_copybook ?(totprec = false) exe ~opt source ~copy_name
           let status, out =
             run_cli exe
               ~extra_env:(if totprec then totprec_env else [])
-              ([ "compile"; src_path; "-o"; uplc_path ] @ opt)
+              ([ "compile"; src_path; "-o"; uplc_path ] @ opt @ extra_args)
           in
           if status = 0 then (status, read_file uplc_path)
           else (status, out)))
@@ -4315,7 +4325,7 @@ let test_whole w _ =
           assert_equal ~msg:(label ^ " twin eval parity") twin_base_eval
             twin_eval)
   | None ->
-      let new_rc, new_out = cli_compile_o1 new_exe source in
+      let new_rc, new_out = cli_compile_o1_sw new_exe source in
       assert_equal ~msg:(label ^ " new compiles") 0 new_rc;
       let base_rc, base_out = cli_compile_o1 base_exe source in
       assert_equal ~msg:(label ^ " base compiles") 0 base_rc;
@@ -4514,7 +4524,7 @@ let test_r5_select_shadow _ =
   assert_equal ~msg:"r5 selshadow base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r5 selshadow base ACCEPTs" 0 base_eval;
-  let new_rc, new_out = cli_compile_o1 new_exe source in
+  let new_rc, new_out = cli_compile_o1_sw new_exe source in
   assert_equal ~msg:"r5 selshadow new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 selshadow new ACCEPTs" 0 new_eval;
@@ -4553,7 +4563,7 @@ let test_r5_select_whole _ =
   assert_equal ~msg:"r5 selwhole base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r5 selwhole base ACCEPTs" 0 base_eval;
-  let new_rc, new_out = cli_compile_o1 new_exe source in
+  let new_rc, new_out = cli_compile_o1_sw new_exe source in
   assert_equal ~msg:"r5 selwhole new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 selwhole new ACCEPTs" 0 new_eval;
@@ -5447,7 +5457,7 @@ let test_r5_fw_whole _ =
   assert_equal ~msg:"r5 fwdisplay base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r5 fwdisplay base ACCEPTs" 0 base_eval;
-  let new_rc, new_out = cli_compile_o1 new_exe disp in
+  let new_rc, new_out = cli_compile_o1_sw new_exe disp in
   assert_equal ~msg:"r5 fwdisplay new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 fwdisplay new ACCEPTs" 0 new_eval;
@@ -5491,7 +5501,7 @@ let test_r5_table_sub _ =
   assert_equal ~msg:"r5 tablesub base compiles" 0 base_rc;
   let base_eval, _ = eval_uplc base_out unused_datum_arg in
   assert_equal ~msg:"r5 tablesub base ACCEPTs" 0 base_eval;
-  let new_rc, new_out = cli_compile_o1 new_exe source in
+  let new_rc, new_out = cli_compile_o1_sw new_exe source in
   assert_equal ~msg:"r5 tablesub new compiles" 0 new_rc;
   let new_eval, _ = eval_uplc new_out unused_datum_arg in
   assert_equal ~msg:"r5 tablesub new ACCEPTs" 0 new_eval;
@@ -6169,7 +6179,7 @@ let test_r4_root_whole _ =
     build ~id:"MX-R4-ROOTWHOLE" ~ws:[ "01 N PIC 9." ]
       ~linkage:linkage_exploded_root ~body
   in
-  let new_rc, new_out = cli_compile_o1 new_exe source in
+  let new_rc, new_out = cli_compile_o1_sw new_exe source in
   assert_equal ~msg:"r4 rootwhole new compiles" 0 new_rc;
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 rootwhole base compiles" 0 base_rc;
@@ -6212,7 +6222,7 @@ let test_r4_dynamic_data_whole _ =
     build ~id:"MX-R4-DYNWHOLE" ~ws:[ "01 N PIC 9." ]
       ~linkage:linkage_dynamic ~body
   in
-  let new_rc, new_out = cli_compile_o1 new_exe source in
+  let new_rc, new_out = cli_compile_o1_sw new_exe source in
   assert_equal ~msg:"r4 dynwhole new compiles" 0 new_rc;
   let base_rc, base_out = cli_compile_o1 base_exe source in
   assert_equal ~msg:"r4 dynwhole base compiles" 0 base_rc;
@@ -7111,21 +7121,33 @@ let run_inv_cell c _ =
             in
             rules_on "o1" head_o1 base_o1;
             rules_on "dflt" head_dflt base_dflt;
-            (* Byte identity with the switch set: HEAD must reproduce
-               the pre-lane-34 base bytes exactly. *)
+            (* Byte identity with the switches set: HEAD must reproduce
+               the pre-lane-34 base bytes exactly. Lane 48 adds
+               [--unchecked=payload-shape] to the totprec switch: the
+               payload-shape gate is the only post-base codegen delta,
+               so with both switches HEAD matches the base bytes while
+               the rules-on comparison above keeps pinning the
+               gate-on behavior. *)
+            let no_payload = [ "--unchecked=payload-shape" ] in
             let head_sw_o1 =
               match c.icopy with
-              | None -> cli_compile_o1 ~totprec:true new_exe source
+              | None ->
+                  cli_compile_o1 ~totprec:true ~extra_args:no_payload
+                    new_exe source
               | Some (copy_name, copy_content) ->
-                  cli_compile_opt_copybook ~totprec:true new_exe
-                    ~opt:[ "-O"; "1" ] source ~copy_name ~copy_content
+                  cli_compile_opt_copybook ~totprec:true
+                    ~extra_args:no_payload new_exe ~opt:[ "-O"; "1" ]
+                    source ~copy_name ~copy_content
             in
             let head_sw_dflt =
               match c.icopy with
-              | None -> cli_compile_default ~totprec:true new_exe source
+              | None ->
+                  cli_compile_default ~totprec:true ~extra_args:no_payload
+                    new_exe source
               | Some (copy_name, copy_content) ->
-                  cli_compile_opt_copybook ~totprec:true new_exe ~opt:[]
-                    source ~copy_name ~copy_content
+                  cli_compile_opt_copybook ~totprec:true
+                    ~extra_args:no_payload new_exe ~opt:[] source
+                    ~copy_name ~copy_content
             in
             let cmp tag (head_rc, head_uplc) (base_rc, base_uplc) =
               if head_rc = 0 && base_rc = 0 then

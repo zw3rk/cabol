@@ -29,6 +29,10 @@ under `examples/corpus-idiomatic/`, `corpus-idiomatic/`, and
 `Makefile`, `test/family/**`, any `write-acl.json` path, or anything under
 `locked-surface-migration-2026-09-14/` (its `migration-ledger.json` is dirty
 and protected — never stage or commit it). Never execute corpus code.
+(Historical note, 2026-11-03, lane 48: kept as written for the
+translation campaign; later compiler lanes compile tracked corpus
+sources and execute the compiled UPLC under the pinned evaluator in
+their own scope — see the plan I-5 note.)
 
 READ FIRST
 

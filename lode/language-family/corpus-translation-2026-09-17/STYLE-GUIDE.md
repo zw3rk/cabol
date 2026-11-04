@@ -857,7 +857,13 @@ Cite rules as `CLG-nn` in work orders and reviews.
 
 1. **Locked target style — author to this.** The forms of the byte-locked fixture,
    plus authority-sanctioned supplemental forms (LD-D3 directive declarations,
-   LD-D4 `pkh/1` constants, `traversal_bound/2`). Today's
+   LD-D4 `pkh/1` constants, `traversal_bound/2`). (Historical note,
+   2026-11-03, lane 48: the next sentence is kept as written — it records
+   the 2026-09-22 baseline. The locked route has since landed: today's
+   `cardalog check <file>` speaks the locked surface and ACCEPTS the
+   locked fixture (route `locked-surface`, exit 0; verified against the
+   byte-locked `family_vesting_claim.clog`). Nothing below is rewritten.)
+   Today's
    `dune exec cardalog -- check <file>` route still speaks the pre-lock surface and
    rejects the locked fixture (HARNESS.md baseline 2026-09-22: exit 1 with
    `CLOG-LC2-E-PARSE: <path>:1:33-1:33: invalid character '['`). `parse` is not a

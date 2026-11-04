@@ -602,7 +602,8 @@ let test_wrong_purpose_rejects_located _ =
          (d_constr P.ScriptInfo.certifying_tag [ d_i 0 ])
   in
   assert_reject ~label:"certifying script info wrong arity" arts wrong_arity_ctx;
-  (* A non-integer certificate index faults the decode — fail closed. *)
+  (* A non-integer certificate index errors on the explicit kind test
+     (lane 48r2 S4) — fail closed, never a machine fault. *)
   let bad_index_ctx =
     cert_ctx ~index:0 ~cert:(tx_cert_reg_staking (credential cred_bytes))
       ~who:cred_bytes ~at:0 ()
@@ -611,27 +612,43 @@ let test_wrong_purpose_rejects_located _ =
             [ credential cred_bytes;
               tx_cert_reg_staking (credential cred_bytes) ])
   in
-  assert_reject ~label:"malformed certificate index" arts bad_index_ctx
+  assert_reject_policy_error ~label:"malformed certificate index" arts
+    bad_index_ctx;
+  (* A zero-field CertifyingScript errors on the exact-arity shape check. *)
+  let zero_field_ctx =
+    cert_ctx ~index:0 ~cert:(tx_cert_reg_staking (credential cred_bytes))
+      ~who:cred_bytes ~at:0 ()
+    |> with_script_info (d_constr P.ScriptInfo.certifying_tag [])
+  in
+  assert_reject_policy_error ~label:"certifying script info zero fields" arts
+    zero_field_ctx
 
 let test_malformed_voting_script_info _ =
   let arts =
     compile_artifacts ~label:"voting-malformed"
       (vote_source "VOTER_IS_COMMITTEE()")
   in
-  (* A non-constr Voter faults the decode — fail closed. *)
-  assert_reject ~label:"voter not a constr" arts
+  (* A non-constr Voter errors on the explicit kind test (lane 48r2 S4)
+     — fail closed, never a machine fault. *)
+  assert_reject_policy_error ~label:"voter not a constr" arts
     (vote_ctx (d_i 5) ~who:cred_bytes ());
   (* An unknown Voter tag fails closed. *)
   assert_reject ~label:"voter unknown tag" arts
-    (vote_ctx (d_constr 9 [ credential cred_bytes ]) ~who:cred_bytes ())
+    (vote_ctx (d_constr 9 [ credential cred_bytes ]) ~who:cred_bytes ());
+  (* A zero-field VotingScript errors on the exact-arity shape check. *)
+  assert_reject_policy_error ~label:"voting script info zero fields" arts
+    (base_context
+     |> with_redeemer (payload_1 (credential cred_bytes))
+     |> with_script_info (d_constr P.ScriptInfo.voting_tag []))
 
 let test_malformed_proposing_script_info _ =
   let arts =
     compile_artifacts ~label:"proposing-malformed"
       (propose_source "PROPOSAL_DEPOSIT_AT_LEAST(Bound)")
   in
-  (* A non-integer deposit faults the decode — fail closed. *)
-  assert_reject ~label:"deposit not an integer" arts
+  (* A non-integer deposit errors on the explicit kind test
+     (lane 48r2 S4) — fail closed, never a machine fault. *)
+  assert_reject_policy_error ~label:"deposit not an integer" arts
     (base_context
      |> with_redeemer (payload_2 (d_i 0) (credential other_bytes))
      |> with_script_info
@@ -639,6 +656,11 @@ let test_malformed_proposing_script_info _ =
              [ credential cred_bytes;
                proposal_procedure ~deposit:0
                  ~addr:(credential other_bytes) ~action:action_info ]));
+  (* A zero-field ProposingScript errors on the exact-arity shape check. *)
+  assert_reject_policy_error ~label:"proposing script info zero fields" arts
+    (base_context
+     |> with_redeemer (payload_2 (d_i 0) (credential other_bytes))
+     |> with_script_info (d_constr P.ScriptInfo.proposing_tag []));
   (* A wrong-arity ProposingScript (one field) rejects. *)
   assert_reject ~label:"proposing script info wrong arity" arts
     (base_context
@@ -652,13 +674,14 @@ let test_payload_fail_closed _ =
     compile_artifacts ~label:"payload"
       (cert_source "CERT_AT_INDEX(At)")
   in
-  (* A non-constr payload faults the machine on the unwrap — fail closed. *)
-  assert_reject ~label:"payload not a constr" arts
+  (* A non-constr payload errors on the explicit kind test
+     (lane 48r2 S4) — fail closed, never a machine fault. *)
+  assert_reject_policy_error ~label:"payload not a constr" arts
     (cert_ctx ~index:0 ~cert:(tx_cert_reg_staking (credential cred_bytes))
        ~who:cred_bytes ~at:0 ()
      |> with_redeemer (d_i 5));
-  (* A wrong field count fails closed on the exact-arity shape check. *)
-  assert_reject ~label:"payload wrong field count" arts
+  (* A wrong field count errors on the null-proven shape check. *)
+  assert_reject_policy_error ~label:"payload wrong field count" arts
     (cert_ctx ~index:0 ~cert:(tx_cert_reg_staking (credential cred_bytes))
        ~who:cred_bytes ~at:0 ()
      |> with_redeemer (payload_1 (d_i 0)))

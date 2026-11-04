@@ -243,7 +243,7 @@ let parse_args ?(raise_errors=false) () =
        match Cabol_common.Check_policy.add_unchecked !check_cli s with
        | Ok cli -> check_cli := cli
        | Error message -> raise (Arg.Bad message)),
-     "CLASS[,CLASS...] Turn run-time check classes off (ledger-context, fault-guards, purpose)");
+     "CLASS[,CLASS...] Turn run-time check classes off (ledger-context, fault-guards, purpose, payload-shape)");
     ("--checked", Arg.String (fun s ->
        match Cabol_common.Check_policy.add_checked !check_cli s with
        | Ok cli -> check_cli := cli

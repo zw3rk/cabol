@@ -399,13 +399,30 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
         ~reject:
           (cast_failed ~at (U.purpose_type_name purpose))
         (fun si_fields si_tails ->
+          (* Lane 48r2 S1/S3: table-driven nested payload shapes run after
+             the scalar kinds, under the same ledger-context guard. *)
+          let rec check_nested = function
+            | [] -> body ()
+            | (index, nested) :: rest ->
+                let reject_malformed =
+                  rej at
+                    (Printf.sprintf
+                       "pascard locked: malformed %s payload"
+                       (U.purpose_type_name purpose))
+                in
+                D.proj_field_from b ~fields:si_fields ~tails:si_tails ~index
+                  (fun field_d ->
+                    D.expect_pp_nested b ~d:field_d ~nested
+                      ~reject:reject_malformed (fun () ->
+                      check_nested rest))
+          in
           let rec check_payload = function
             | _
               when not
                      (D.class_on b Cabol_common.Check_policy.Ledger_context)
               ->
                 body ()
-            | [] -> body ()
+            | [] -> check_nested gate.Ep_schema.gate_nested
             | (index, kind) :: rest -> (
                 let reject_malformed =
                   rej at

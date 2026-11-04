@@ -298,8 +298,17 @@ let test_native_artifact_and_sizes _ =
          declared (a4g_ elaborator) names instead of pv11_pair_*,
          so the compact text grows 22,297 -> 24,385 while flat
          stays 597 (names cost 0 bytes in flat UPLC). *)
+      (* Lane 48r2 (null-proven shared gate + S3 nested payload
+         checks): the gate prefix grows, so FC01 pretty 30,000-within ->
+         31,275 over the historical 30,000 probe. Pinned, not relaxed.
+         Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload):
+         pretty 31,275 -> 31,987. Pinned, not relaxed.
+         Merge 5230762c5 (lane 48r6): pretty 31,987 -> 32,087 — the FAM-2
+         declared ben const on top of the lane-48 gate prefix; compact below
+         moves by the same const cost, flat/double-CBOR re-measured below.
+         Pinned, not relaxed. *)
       (match report.ceiling_checks.pretty_text with
-       | E.Within_ceiling -> ()
+       | E.Ceiling_exceeded { observed = 32087; ceiling = 30000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -309,11 +318,17 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_unavailable _ -> "unavailable"
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
+      (* Lane 48r2: FC01 compact 24,385 -> 24,633 over the 5,000 probe.
+         Lane 48r3: compact 24,633 -> 24,983. Pinned, not relaxed. *)
       (* FAM-2 (user decision 2026-11-03): the declared ben const grows
          the compact text 24385 -> 24485; the historical 5000 ceiling
          is still exceeded, pinned to the new observation. *)
+      (* Merge 5230762c5 (lane 48r6): compact 24,983 -> 25,083 — the FAM-2
+         declared ben const adds the same 100 chars main measured ungated
+         (24,385 -> 24,485) on top of the lane-48 gate prefix. Pinned, not
+         relaxed. *)
       (match report.ceiling_checks.compact_text with
-       | E.Ceiling_exceeded { observed = 24485; ceiling = 5000 } -> ()
+       | E.Ceiling_exceeded { observed = 25083; ceiling = 5000 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -323,11 +338,18 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_unavailable _ -> "unavailable"
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
+      (* Lane 48r2: FC01 flat 600-within -> 605 over the 600 probe.
+         Pinned, not relaxed.
+         Lane 48r3: flat 605 -> 636 over the 600 probe. Pinned, not
+         relaxed. *)
       (* FAM-2 (user decision 2026-11-03): the declared ben const grows
          the flat bytes past the historical 600 ceiling; exceedance is
          pinned to the measured observation, not relaxed. *)
+      (* Merge 5230762c5 (lane 48r6): flat 636 -> 686 — the FAM-2 declared
+         ben const on top of the lane-48 gate prefix (main measured 647
+         ungated). Pinned, not relaxed. *)
       (match report.ceiling_checks.flat with
-       | E.Ceiling_exceeded { observed = 647; ceiling = 600 } -> ()
+       | E.Ceiling_exceeded { observed = 686; ceiling = 600 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf
@@ -337,11 +359,16 @@ let test_native_artifact_and_sizes _ =
                  | E.Ceiling_unavailable _ -> "unavailable"
                  | E.Ceiling_exceeded { observed; ceiling } ->
                      Printf.sprintf "exceeded %d > %d" observed ceiling)));
+      (* Lane 48r3: FC01 double-CBOR 620-within -> 642 over the 620 probe.
+         Pinned, not relaxed. *)
       (* FAM-2 (user decision 2026-11-03): the declared ben const grows
          the double-CBOR bytes past the historical 620 ceiling; pinned,
          not relaxed. *)
+      (* Merge 5230762c5 (lane 48r6): double-CBOR 642 -> 692 — the FAM-2
+         declared ben const on top of the lane-48 gate prefix (main measured
+         653 ungated). Pinned, not relaxed. *)
       (match report.ceiling_checks.double_cbor with
-       | E.Ceiling_exceeded { observed = 653; ceiling = 620 } -> ()
+       | E.Ceiling_exceeded { observed = 692; ceiling = 620 } -> ()
        | other ->
            assert_failure
              (Printf.sprintf

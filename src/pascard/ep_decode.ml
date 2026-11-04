@@ -448,6 +448,143 @@ let expect_record b ~d ~tag ~(kinds : Ep_schema.scalar_kind list) ~reject
       in
       check 0 kinds)
 
+(** Lane 48r2 S1/S3: shared-table payload shapes for the ScriptInfo
+    gate. Facts come from [Cabol_common.Purpose_payload]. The kind tests
+    below guard their unwrap builtin, so they drop with fault-guards off
+    (a fault is lawful there); tag and arity still reject. The caller
+    ([Ep_lower]) guards the ledger-context-off case. *)
+
+module PP = Cabol_common.Purpose_payload
+
+let scalar_of_pp_kind : PP.kind -> Ep_schema.scalar_kind = function
+  | PP.Data_bytes -> Ep_schema.K_bytes
+  | PP.Data_int -> Ep_schema.K_int
+  | PP.Data_constr | PP.Data_map | PP.Data_list -> Ep_schema.K_data
+
+(** Require [Constr tag] with exactly [arity] fields for one of [tags]:
+    [k fields]. Policy treatment mirrors [expect_constr_exact]. *)
+let expect_tags_exact b ~d ~tags ~arity ~reject
+    (k : string -> C.term) : C.term =
+  expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
+      un_constr b ~scrut:d (fun tag_var fields ->
+          let rec check = function
+            | [] -> reject
+            | tag :: rest ->
+                let eq_k = fresh b "xte" in
+                let ok = fresh b "xtok" in
+                C.TLetCont (eq_k, [ ok ],
+                  C.TIf
+                    ( v b ok,
+                      check_list_len b ~xs:fields ~n:arity ~reject
+                        (fun () -> k fields),
+                      (match rest with [] -> reject | _ -> check rest)),
+                  C.TPrimApp (C.PEq, [ v b tag_var; i b tag ], eq_k))
+          in
+          check tags))
+
+(** A record of scalar fields under one of [tags]. *)
+let expect_record_tags b ~d ~tags ~(kinds : Ep_schema.scalar_kind list)
+    ~reject (body : unit -> C.term) : C.term =
+  expect_tags_exact b ~d ~tags ~arity:(List.length kinds) ~reject
+    (fun fields ->
+      let rec check index = function
+        | [] -> body ()
+        | kind :: rest ->
+            proj_field b ~fields ~index (fun field_d ->
+                match kind with
+                | Ep_schema.K_bytes ->
+                    expect_bytes b ~d:field_d ~reject (fun _ ->
+                        check (index + 1) rest)
+                | Ep_schema.K_int ->
+                    expect_int b ~d:field_d ~reject (fun _ ->
+                        check (index + 1) rest)
+                | Ep_schema.K_bytes28 ->
+                    expect_bytes28 b ~d:field_d ~reject (fun _ ->
+                        check (index + 1) rest)
+                | Ep_schema.K_data -> check (index + 1) rest)
+      in
+      check 0 kinds)
+
+(** Require [Constr tag] with [tag < bound] (envelope, no arity walk):
+    anything else runs [reject]. The constructor kind is proven by the
+    caller. *)
+let expect_constr_bound b ~d ~bound ~reject (k : unit -> C.term) : C.term =
+  un_constr b ~scrut:d (fun tag_var _fields ->
+      let lt_k = fresh b "xbl" in
+      let ok = fresh b "xbok" in
+      C.TLetCont (lt_k, [ ok ],
+        C.TIf (v b ok, k (), reject),
+        C.TPrimApp (C.PLt, [ v b tag_var; i b bound ], lt_k)))
+
+(** Require a Maybe datum: Nothing ([nothing_tag], no fields) or Just
+    ([just_tag], exactly one field). *)
+let expect_maybe_datum b ~d ~just_tag ~nothing_tag ~reject
+    (k : unit -> C.term) : C.term =
+  expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
+      un_constr b ~scrut:d (fun tag_var fields ->
+          let eq0_k = fresh b "mje" in
+          let is_just = fresh b "mjv" in
+          let eq1_k = fresh b "mne" in
+          let is_nothing = fresh b "mnv" in
+          C.TLetCont (eq0_k, [ is_just ],
+            C.TIf (v b is_just,
+              check_list_len b ~xs:fields ~n:1 ~reject (fun () -> k ()),
+              C.TLetCont (eq1_k, [ is_nothing ],
+                C.TIf (v b is_nothing,
+                  check_list_len b ~xs:fields ~n:0 ~reject (fun () -> k ()),
+                  reject),
+                C.TPrimApp (C.PEq, [ v b tag_var; i b nothing_tag ], eq1_k))),
+            C.TPrimApp (C.PEq, [ v b tag_var; i b just_tag ], eq0_k))))
+
+(** Require one shared-table payload shape. *)
+let rec expect_pp_nested b ~d ~(nested : PP.nested) ~reject
+    (k : unit -> C.term) : C.term =
+  match nested with
+  | PP.Txoutref ->
+      expect_record b ~d ~tag:PP.txoutref_tag
+        ~kinds:(List.map scalar_of_pp_kind PP.txoutref_field_kinds)
+        ~reject (fun () -> k ())
+  | PP.Credential ->
+      (* Arity follows the kinds list (one hash); it equals
+         [PP.credential_arity]. *)
+      expect_record_tags b ~d ~tags:PP.credential_tags
+        ~kinds:[ scalar_of_pp_kind PP.credential_field_kind ]
+        ~reject (fun () -> k ())
+  | PP.Maybe_datum ->
+      expect_maybe_datum b ~d ~just_tag:PP.maybe_just_tag
+        ~nothing_tag:PP.maybe_nothing_tag ~reject k
+  | PP.Txcert ->
+      expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
+          expect_constr_bound b ~d ~bound:PP.txcert_tag_bound ~reject k)
+  | PP.Voter ->
+      expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
+          expect_constr_bound b ~d ~bound:PP.voter_tag_bound ~reject k)
+  | PP.Gov_action ->
+      expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
+          expect_constr_bound b ~d ~bound:PP.gov_action_tag_bound ~reject k)
+  | PP.Proposal_procedure ->
+      expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
+          un_constr b ~scrut:d (fun tag_var fields ->
+              if_tag_is b ~tag:tag_var ~want:PP.proposal_procedure_tag
+                ~then_:
+                  (check_list_len_tails b ~xs:fields
+                     ~n:PP.proposal_procedure_arity ~reject
+                     (fun tails ->
+                       proj_field_from b ~fields ~tails ~index:0
+                         (fun deposit_d ->
+                           expect_int b ~d:deposit_d ~reject (fun _ ->
+                               proj_field_from b ~fields ~tails ~index:1
+                                 (fun return_d ->
+                                   expect_pp_nested b ~d:return_d
+                                     ~nested:PP.Credential ~reject
+                                     (fun () ->
+                                       proj_field_from b ~fields ~tails
+                                         ~index:2 (fun action_d ->
+                                         expect_pp_nested b ~d:action_d
+                                           ~nested:PP.Gov_action ~reject
+                                           k)))))))
+                ~else_:reject))
+
 (** Datum envelope: the present tag (one field) runs [k payload]; the
    absent tag (no fields) runs [reject_nothing]; anything else runs
     [reject_malformed]. *)

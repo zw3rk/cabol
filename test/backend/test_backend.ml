@@ -1809,8 +1809,14 @@ let test_w11_cost_envelope _ =
                     mem 42,940 -> 26,438 (-38%)
 
      So every gated route is now smaller and cheaper than it was before the
-     gate existed. Caps below are the O3 measurements plus ~10%. *)
-  let cap_signer_member = 3_000 in
+     gate existed. Caps below are the O3 measurements plus ~10%.
+     Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload
+     in the shared spending gate): the gate prefix grows, measured
+     signer-member 2,722-shape -> 5,909, vesting-refund -> 5,911,
+     signer-count-2-of-3 -> 9,015 (vesting-claim 14,452 and
+     vault-s3-claim 29,235 stay within their caps). Caps are the new
+     measurements plus ~10%. *)
+  let cap_signer_member = 6_500 in
   (* Rebased for the S1 ABI migration: the vesting-claim validity leg now
      decodes the REAL Interval (Bound/Extended/Closure with closure
      honoring), which roughly doubles the rendered text (measured
@@ -1825,10 +1831,11 @@ let test_w11_cost_envelope _ =
      The growth is the honest size side of the CPU trade (accepting
      CPU -11.5% campaign-wide); verdicts and costs are preserved. *)
   let cap_vesting_claim = 16_477 in
-  let cap_vesting_refund = 3_000 in
+  let cap_vesting_refund = 6_510 in
   (* Global binder uniques are now retained in textual UPLC. This changes
      rendered character count only; measured 6,416, cap = +10%. *)
-  let cap_signer_count_2_of_3 = 7_060 in
+  (* Lane 48r3: measured 9,015, cap = measurement + ~10%. *)
+  let cap_signer_count_2_of_3 = 9_920 in
   (* S1 rebased with the validity/paid legs' real-shape walks: measured
      36,678; cap = +10%.
      S1 validation re-pin (2026-08-22): the W6-003 paid leg now dedups

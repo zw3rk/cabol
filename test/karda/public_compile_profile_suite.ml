@@ -950,9 +950,19 @@ let test_source_mutation_changes_public_artifact _ =
          e77fdd1b7e562f83ffe9821306cc068d ->
          dec442b056a52689676b02e4a8b1564a (beta2 inlines post-pv11
          redexes; fee drops; CABOL_DEBUG_UPLC_DISABLE=beta2
-         reproduces the old fingerprint). *)
+         reproduces the old fingerprint).
+         Lane 48r2 S5 (2026-11-03): baseline
+         dec442b056a52689676b02e4a8b1564a ->
+         d0837cd7680e3d99f94729f0ddc20734 (adapter index
+         Data -> Integer grows the elaborated cast prelude;
+         verdicts unchanged per the route suites).
+         Lane 48r3 B2/B3 (2026-11-03): baseline
+         d0837cd7680e3d99f94729f0ddc20734 ->
+         3b4d9466987d25097bf316b947de366e (shared TxInfo envelope
+         and payload law on the Karda array route; verdicts unchanged
+         per the route suites and the family matrix). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "dec442b056a52689676b02e4a8b1564a"
+        ~printer:(fun s -> s) "3b4d9466987d25097bf316b947de366e"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -984,8 +994,15 @@ let test_source_mutation_changes_public_artifact _ =
          O3 beta2 single-shot cleanup, 2026-10-26: mutant
          36f2d019cdebaa6ce5c793f231ca74b9 ->
          219b7ec9e0362b0e4553909884b6c50e (same beta2 cause). *)
+      (* Lane 48r2 S5 (2026-11-03): mutant
+         219b7ec9e0362b0e4553909884b6c50e -> b056b0f443f80f9d8bed4296ec473656
+         (same adapter cause as the baseline above).
+         Lane 48r3 B2/B3 (2026-11-03): mutant
+         b056b0f443f80f9d8bed4296ec473656 ->
+         dc57180229a2e1e9ed5085a754bc7900 (same gate cause as the
+         baseline above). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "219b7ec9e0362b0e4553909884b6c50e"
+        ~printer:(fun s -> s) "dc57180229a2e1e9ed5085a754bc7900"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
@@ -1315,11 +1332,19 @@ let unwrap_double_cbor_compiled_code hex =
     148 bytes (force over Bool case with all-delay branches elided;
     verdict unchanged per campaign equality).
     O3 beta2 single-shot cleanup, 2026-10-26: the identity shrank
-    to 138 bytes (post-pv11 redexes inlined; verdict unchanged). *)
-let fc00_aiken_flat_byte_length = 138
+    to 138 bytes (post-pv11 redexes inlined; verdict unchanged).
+    Lane 48r2 S5 (2026-11-03): the identity grew to 146 bytes
+    (adapter index Data -> Integer; verdict unchanged per the
+    route suites and the family matrix).
+    Lane 48r3 B3 (2026-11-03): the Karda public array route now
+    proves the shared TxInfo envelope and payload law, so the
+    always-accept identity grows to 524 bytes (verdict unchanged
+    per the route suites and the family matrix: own-ok accepts,
+    malformed rejects). *)
+let fc00_aiken_flat_byte_length = 524
 
 let fc00_aiken_flat_sha256 =
-  "2358be6252a757813eb9cc93d73c39300fca5a9931b17c72d8cff861df746f44"
+  "0188c7d46b2988fc0e0179a4eb31014bc95d1a2188dd90b6ab41cff570863e92"
 
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)

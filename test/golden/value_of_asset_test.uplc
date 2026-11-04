@@ -1,486 +1,536 @@
 (program 1.1.0
-[(lam f_headList_19279
-   [(lam f_tailList_19280
-      [(lam f_nullList_19281
-         [(lam f_fstPair_19282
-            [(lam f_sndPair_19283
-               [(lam factor_19284
-                  [(lam Z_19215
-                     (lam ctx_0
-                       (case
-                         [factor_19284 ctx_0]
-                         (error)
-                         (case
-                           [(builtin unConstrData) ctx_0]
-                           (lam pv11_pair_a_19227
-                             (lam pv11_pair_b_19228
-                               (case
-                                 [(builtin equalsInteger)
-                                   pv11_pair_a_19227
-                                   (con integer 0)]
-                                 (error)
-                                 (case
-                                   pv11_pair_b_19228
-                                   (lam pv11_list_h_19277
-                                     (lam pv11_list_t_19278
-                                       (case
-                                         pv11_list_t_19278
-                                         (lam pv11_list_h_19275
-                                           (lam pv11_list_t_19276
-                                             [(lam D_REDEEMER_18948
-                                                (case
-                                                  pv11_list_t_19276
-                                                  (lam pv11_list_h_19273
-                                                    (lam pv11_list_t_19274
-                                                      (case
-                                                        pv11_list_t_19274
-                                                        (lam pv11_list_h_19271
-                                                          (lam pv11_list_t_19272
-                                                            (error)))
-                                                        (case
-                                                          [factor_19284
-                                                            pv11_list_h_19277]
-                                                          (error)
-                                                          (case
-                                                            [(builtin unConstrData)
-                                                              pv11_list_h_19277]
-                                                            (lam pv11_pair_a_19225
-                                                              (lam pv11_pair_b_19226
-                                                                (case
-                                                                  [(builtin equalsInteger)
-                                                                    pv11_pair_a_19225
+[(lam f_headList_26410
+   [(lam f_tailList_26411
+      [(lam f_nullList_26412
+         [(lam f_chooseData_26413
+            [(lam f_fstPair_26414
+               [(lam f_sndPair_26415
+                  [(lam factor_26416
+                     [(lam Z_26338
+                        (lam ctx_0
+                          (case
+                            [factor_26416 ctx_0]
+                            (error)
+                            (case
+                              [(builtin unConstrData) ctx_0]
+                              (lam pv11_pair_a_26352
+                                (lam pv11_pair_b_26353
+                                  (case
+                                    [(builtin equalsInteger)
+                                      pv11_pair_a_26352
+                                      (con integer 0)]
+                                    (error)
+                                    (case
+                                      pv11_pair_b_26353
+                                      (lam pv11_list_h_26408
+                                        (lam pv11_list_t_26409
+                                          (case
+                                            pv11_list_t_26409
+                                            (lam pv11_list_h_26406
+                                              (lam pv11_list_t_26407
+                                                [(lam D_REDEEMER_26028
+                                                   (case
+                                                     pv11_list_t_26407
+                                                     (lam pv11_list_h_26404
+                                                       (lam pv11_list_t_26405
+                                                         (case
+                                                           pv11_list_t_26405
+                                                           (lam pv11_list_h_26402
+                                                             (lam pv11_list_t_26403
+                                                               (error)))
+                                                           (case
+                                                             [factor_26416
+                                                               pv11_list_h_26408]
+                                                             (error)
+                                                             (case
+                                                               [(builtin unConstrData)
+                                                                 pv11_list_h_26408]
+                                                               (lam pv11_pair_a_26350
+                                                                 (lam pv11_pair_b_26351
+                                                                   (case
+                                                                    [(builtin equalsInteger)
+                                                                    pv11_pair_a_26350
                                                                     (con integer 0)]
-                                                                  (error)
-                                                                  (case
-                                                                    pv11_pair_b_19226
-                                                                    (lam pv11_list_h_19269
-                                                                    (lam pv11_list_t_19270
-                                                                    (case
-                                                                    pv11_list_t_19270
-                                                                    (lam pv11_list_h_19267
-                                                                    (lam pv11_list_t_19268
-                                                                    (case
-                                                                    pv11_list_t_19268
-                                                                    (lam pv11_list_h_19265
-                                                                    (lam pv11_list_t_19266
-                                                                    (case
-                                                                    pv11_list_t_19266
-                                                                    (lam pv11_list_h_19263
-                                                                    (lam pv11_list_t_19264
-                                                                    (case
-                                                                    pv11_list_t_19264
-                                                                    (lam pv11_list_h_19261
-                                                                    (lam pv11_list_t_19262
-                                                                    (case
-                                                                    pv11_list_t_19262
-                                                                    (lam pv11_list_h_19259
-                                                                    (lam pv11_list_t_19260
-                                                                    (case
-                                                                    pv11_list_t_19260
-                                                                    (lam pv11_list_h_19257
-                                                                    (lam pv11_list_t_19258
-                                                                    (case
-                                                                    pv11_list_t_19258
-                                                                    (lam pv11_list_h_19255
-                                                                    (lam pv11_list_t_19256
-                                                                    (case
-                                                                    pv11_list_t_19256
-                                                                    (lam pv11_list_h_19253
-                                                                    (lam pv11_list_t_19254
-                                                                    (case
-                                                                    pv11_list_t_19254
-                                                                    (lam pv11_list_h_19251
-                                                                    (lam pv11_list_t_19252
-                                                                    (case
-                                                                    pv11_list_t_19252
-                                                                    (lam pv11_list_h_19249
-                                                                    (lam pv11_list_t_19250
-                                                                    (case
-                                                                    pv11_list_t_19250
-                                                                    (lam pv11_list_h_19247
-                                                                    (lam pv11_list_t_19248
-                                                                    (case
-                                                                    pv11_list_t_19248
-                                                                    (lam pv11_list_h_19245
-                                                                    (lam pv11_list_t_19246
-                                                                    (case
-                                                                    pv11_list_t_19246
-                                                                    (lam pv11_list_h_19243
-                                                                    (lam pv11_list_t_19244
-                                                                    (case
-                                                                    pv11_list_t_19244
-                                                                    (lam pv11_list_h_19241
-                                                                    (lam pv11_list_t_19242
-                                                                    (case
-                                                                    pv11_list_t_19242
-                                                                    (lam pv11_list_h_19239
-                                                                    (lam pv11_list_t_19240
-                                                                    (case
-                                                                    [f_nullList_19281
-                                                                    pv11_list_t_19240]
                                                                     (error)
                                                                     (case
-                                                                    [factor_19284
-                                                                    pv11_list_h_19273]
+                                                                    pv11_pair_b_26351
+                                                                    (lam pv11_list_h_26400
+                                                                    (lam pv11_list_t_26401
+                                                                    (case
+                                                                    pv11_list_t_26401
+                                                                    (lam pv11_list_h_26398
+                                                                    (lam pv11_list_t_26399
+                                                                    (case
+                                                                    pv11_list_t_26399
+                                                                    (lam pv11_list_h_26396
+                                                                    (lam pv11_list_t_26397
+                                                                    (case
+                                                                    pv11_list_t_26397
+                                                                    (lam pv11_list_h_26394
+                                                                    (lam pv11_list_t_26395
+                                                                    (case
+                                                                    pv11_list_t_26395
+                                                                    (lam pv11_list_h_26392
+                                                                    (lam pv11_list_t_26393
+                                                                    (case
+                                                                    pv11_list_t_26393
+                                                                    (lam pv11_list_h_26390
+                                                                    (lam pv11_list_t_26391
+                                                                    (case
+                                                                    pv11_list_t_26391
+                                                                    (lam pv11_list_h_26388
+                                                                    (lam pv11_list_t_26389
+                                                                    (case
+                                                                    pv11_list_t_26389
+                                                                    (lam pv11_list_h_26386
+                                                                    (lam pv11_list_t_26387
+                                                                    (case
+                                                                    pv11_list_t_26387
+                                                                    (lam pv11_list_h_26384
+                                                                    (lam pv11_list_t_26385
+                                                                    (case
+                                                                    pv11_list_t_26385
+                                                                    (lam pv11_list_h_26382
+                                                                    (lam pv11_list_t_26383
+                                                                    (case
+                                                                    pv11_list_t_26383
+                                                                    (lam pv11_list_h_26380
+                                                                    (lam pv11_list_t_26381
+                                                                    (case
+                                                                    pv11_list_t_26381
+                                                                    (lam pv11_list_h_26378
+                                                                    (lam pv11_list_t_26379
+                                                                    (case
+                                                                    pv11_list_t_26379
+                                                                    (lam pv11_list_h_26376
+                                                                    (lam pv11_list_t_26377
+                                                                    (case
+                                                                    pv11_list_t_26377
+                                                                    (lam pv11_list_h_26374
+                                                                    (lam pv11_list_t_26375
+                                                                    (case
+                                                                    pv11_list_t_26375
+                                                                    (lam pv11_list_h_26372
+                                                                    (lam pv11_list_t_26373
+                                                                    (case
+                                                                    pv11_list_t_26373
+                                                                    (lam pv11_list_h_26370
+                                                                    (lam pv11_list_t_26371
+                                                                    (case
+                                                                    [f_nullList_26412
+                                                                    pv11_list_t_26371]
+                                                                    (error)
+                                                                    (case
+                                                                    [factor_26416
+                                                                    pv11_list_h_26404]
                                                                     (error)
                                                                     (case
                                                                     [(builtin unConstrData)
-                                                                    pv11_list_h_19273]
-                                                                    (lam pv11_pair_a_19223
-                                                                    (lam pv11_pair_b_19224
+                                                                    pv11_list_h_26404]
+                                                                    (lam pv11_pair_a_26348
+                                                                    (lam pv11_pair_b_26349
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    pv11_pair_a_19223
+                                                                    pv11_pair_a_26348
                                                                     (con integer 1)]
                                                                     (error)
                                                                     (case
-                                                                    pv11_pair_b_19224
-                                                                    (lam pv11_list_h_19237
-                                                                    (lam pv11_list_t_19238
-                                                                    [(lam CURRENT_SPENDING_UTXO_19012
+                                                                    pv11_pair_b_26349
+                                                                    (lam pv11_list_h_26368
+                                                                    (lam pv11_list_t_26369
                                                                     (case
-                                                                    pv11_list_t_19238
-                                                                    (lam pv11_list_h_19235
-                                                                    (lam pv11_list_t_19236
+                                                                    pv11_list_t_26369
+                                                                    (lam pv11_list_h_26366
+                                                                    (lam pv11_list_t_26367
                                                                     (case
-                                                                    pv11_list_t_19236
-                                                                    (lam pv11_list_h_19233
-                                                                    (lam pv11_list_t_19234
+                                                                    pv11_list_t_26367
+                                                                    (lam pv11_list_h_26364
+                                                                    (lam pv11_list_t_26365
                                                                     (error)))
                                                                     (case
-                                                                    [factor_19284
-                                                                    pv11_list_h_19235]
+                                                                    [factor_26416
+                                                                    pv11_list_h_26368]
+                                                                    (error)
+                                                                    (case
+                                                                    [factor_26416
+                                                                    pv11_list_h_26368]
                                                                     (error)
                                                                     (case
                                                                     [(builtin unConstrData)
-                                                                    pv11_list_h_19235]
-                                                                    (lam pv11_pair_a_19221
-                                                                    (lam pv11_pair_b_19222
+                                                                    pv11_list_h_26368]
+                                                                    (lam pv11_pair_a_26346
+                                                                    (lam pv11_pair_b_26347
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    pv11_pair_a_19221
+                                                                    pv11_pair_a_26346
                                                                     (con integer 0)]
                                                                     (error)
                                                                     (case
-                                                                    pv11_pair_b_19222
-                                                                    (lam pv11_list_h_19231
-                                                                    (lam pv11_list_t_19232
-                                                                    [(lam D_DATUM_19031
+                                                                    pv11_pair_b_26347
+                                                                    (lam pv11_list_h_26362
+                                                                    (lam pv11_list_t_26363
                                                                     (case
-                                                                    pv11_list_t_19232
-                                                                    (lam pv11_list_h_19229
-                                                                    (lam pv11_list_t_19230
+                                                                    pv11_list_t_26363
+                                                                    (lam pv11_list_h_26360
+                                                                    (lam pv11_list_t_26361
+                                                                    (case
+                                                                    pv11_list_t_26361
+                                                                    (lam pv11_list_h_26358
+                                                                    (lam pv11_list_t_26359
                                                                     (error)))
-                                                                    [(lam voa_cached_outer_1_19044
-                                                                    [(lam WS_AMOUNT_A1_19077
-                                                                    [(lam WS_AMOUNT_A2_19110
-                                                                    [(lam WS_AMOUNT_B1_19143
-                                                                    [(lam WS_AMOUNT_XX_19176
-                                                                    [(lam WS_AMOUNT_AX_19209
+                                                                    (case
+                                                                    [f_chooseData_26413
+                                                                    pv11_list_h_26362
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool True)]
+                                                                    (error)
+                                                                    (case
+                                                                    [f_chooseData_26413
+                                                                    pv11_list_h_26360
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool False)
+                                                                    (con bool True)
+                                                                    (con bool False)]
+                                                                    (error)
+                                                                    (case
+                                                                    [factor_26416
+                                                                    pv11_list_h_26366]
+                                                                    (error)
+                                                                    (case
+                                                                    [(builtin unConstrData)
+                                                                    pv11_list_h_26366]
+                                                                    (lam pv11_pair_a_26344
+                                                                    (lam pv11_pair_b_26345
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    WS_AMOUNT_A1_19077
+                                                                    pv11_pair_a_26344
+                                                                    (con integer 0)]
+                                                                    (error)
+                                                                    (case
+                                                                    pv11_pair_b_26345
+                                                                    (lam pv11_list_h_26356
+                                                                    (lam pv11_list_t_26357
+                                                                    [(lam D_DATUM_26154
+                                                                    (case
+                                                                    pv11_list_t_26357
+                                                                    (lam pv11_list_h_26354
+                                                                    (lam pv11_list_t_26355
+                                                                    (error)))
+                                                                    [(lam voa_cached_outer_1_26167
+                                                                    [(lam WS_AMOUNT_A1_26200
+                                                                    [(lam WS_AMOUNT_A2_26233
+                                                                    [(lam WS_AMOUNT_B1_26266
+                                                                    [(lam WS_AMOUNT_XX_26299
+                                                                    [(lam WS_AMOUNT_AX_26332
+                                                                    (case
+                                                                    [(builtin equalsInteger)
+                                                                    WS_AMOUNT_A1_26200
                                                                     (con integer 100)]
                                                                     (error)
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    WS_AMOUNT_A2_19110
+                                                                    WS_AMOUNT_A2_26233
                                                                     (con integer 50)]
                                                                     (error)
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    WS_AMOUNT_B1_19143
+                                                                    WS_AMOUNT_B1_26266
                                                                     (con integer 7)]
                                                                     (error)
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    WS_AMOUNT_XX_19176
+                                                                    WS_AMOUNT_XX_26299
                                                                     (con integer 0)]
                                                                     (error)
                                                                     (case
                                                                     [(builtin equalsInteger)
-                                                                    WS_AMOUNT_AX_19209
+                                                                    WS_AMOUNT_AX_26332
                                                                     (con integer 0)]
                                                                     (error)
                                                                     (con unit ())))))))
-                                                                    [Z_19215
-                                                                    (lam lookup_self_209_19177
-                                                                    (lam lookup_lst_210_19178
+                                                                    [Z_26338
+                                                                    (lam lookup_self_209_26300
+                                                                    (lam lookup_lst_210_26301
                                                                     (case
-                                                                    [f_nullList_19281
-                                                                    lookup_lst_210_19178]
-                                                                    [(lam lookup_head_p_212_19180
+                                                                    [f_nullList_26412
+                                                                    lookup_lst_210_26301]
+                                                                    [(lam lookup_head_p_212_26303
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_fstPair_19282
-                                                                    lookup_head_p_212_19180]
+                                                                    [f_fstPair_26414
+                                                                    lookup_head_p_212_26303]
                                                                     [(builtin bData)
                                                                     (con bytestring #4141)]]
-                                                                    [lookup_self_209_19177
-                                                                    [f_tailList_19280
-                                                                    lookup_lst_210_19178]]
-                                                                    [Z_19215
-                                                                    (lam lookup_self_194_19187
-                                                                    (lam lookup_lst_195_19188
+                                                                    [lookup_self_209_26300
+                                                                    [f_tailList_26411
+                                                                    lookup_lst_210_26301]]
+                                                                    [Z_26338
+                                                                    (lam lookup_self_194_26310
+                                                                    (lam lookup_lst_195_26311
                                                                     (case
-                                                                    [f_nullList_19281
-                                                                    lookup_lst_195_19188]
-                                                                    [(lam lookup_head_p_197_19190
+                                                                    [f_nullList_26412
+                                                                    lookup_lst_195_26311]
+                                                                    [(lam lookup_head_p_197_26313
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_fstPair_19282
-                                                                    lookup_head_p_197_19190]
+                                                                    [f_fstPair_26414
+                                                                    lookup_head_p_197_26313]
                                                                     [(builtin bData)
                                                                     (con bytestring #5151)]]
-                                                                    [lookup_self_194_19187
-                                                                    [f_tailList_19280
-                                                                    lookup_lst_195_19188]]
+                                                                    [lookup_self_194_26310
+                                                                    [f_tailList_26411
+                                                                    lookup_lst_195_26311]]
                                                                     [(builtin unIData)
-                                                                    [f_sndPair_19283
-                                                                    lookup_head_p_197_19190]]))
-                                                                    [f_headList_19279
-                                                                    lookup_lst_195_19188]]
+                                                                    [f_sndPair_26415
+                                                                    lookup_head_p_197_26313]]))
+                                                                    [f_headList_26410
+                                                                    lookup_lst_195_26311]]
                                                                     (con integer 0))))
                                                                     [(builtin unMapData)
-                                                                    [f_sndPair_19283
-                                                                    lookup_head_p_212_19180]]]))
-                                                                    [f_headList_19279
-                                                                    lookup_lst_210_19178]]
+                                                                    [f_sndPair_26415
+                                                                    lookup_head_p_212_26303]]]))
+                                                                    [f_headList_26410
+                                                                    lookup_lst_210_26301]]
                                                                     (con integer 0))))
-                                                                    voa_cached_outer_1_19044]])
-                                                                    [Z_19215
-                                                                    (lam lookup_self_170_19144
-                                                                    (lam lookup_lst_171_19145
+                                                                    voa_cached_outer_1_26167]])
+                                                                    [Z_26338
+                                                                    (lam lookup_self_170_26267
+                                                                    (lam lookup_lst_171_26268
                                                                     (case
-                                                                    [f_nullList_19281
-                                                                    lookup_lst_171_19145]
-                                                                    [(lam lookup_head_p_173_19147
+                                                                    [f_nullList_26412
+                                                                    lookup_lst_171_26268]
+                                                                    [(lam lookup_head_p_173_26270
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_fstPair_19282
-                                                                    lookup_head_p_173_19147]
+                                                                    [f_fstPair_26414
+                                                                    lookup_head_p_173_26270]
                                                                     [(builtin bData)
                                                                     (con bytestring #5a5a)]]
-                                                                    [lookup_self_170_19144
-                                                                    [f_tailList_19280
-                                                                    lookup_lst_171_19145]]
-                                                                    [Z_19215
-                                                                    (lam lookup_self_155_19154
-                                                                    (lam lookup_lst_156_19155
+                                                                    [lookup_self_170_26267
+                                                                    [f_tailList_26411
+                                                                    lookup_lst_171_26268]]
+                                                                    [Z_26338
+                                                                    (lam lookup_self_155_26277
+                                                                    (lam lookup_lst_156_26278
                                                                     (case
-                                                                    [f_nullList_19281
-                                                                    lookup_lst_156_19155]
-                                                                    [(lam lookup_head_p_158_19157
+                                                                    [f_nullList_26412
+                                                                    lookup_lst_156_26278]
+                                                                    [(lam lookup_head_p_158_26280
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_fstPair_19282
-                                                                    lookup_head_p_158_19157]
+                                                                    [f_fstPair_26414
+                                                                    lookup_head_p_158_26280]
                                                                     [(builtin bData)
                                                                     (con bytestring #5151)]]
-                                                                    [lookup_self_155_19154
-                                                                    [f_tailList_19280
-                                                                    lookup_lst_156_19155]]
+                                                                    [lookup_self_155_26277
+                                                                    [f_tailList_26411
+                                                                    lookup_lst_156_26278]]
                                                                     [(builtin unIData)
-                                                                    [f_sndPair_19283
-                                                                    lookup_head_p_158_19157]]))
-                                                                    [f_headList_19279
-                                                                    lookup_lst_156_19155]]
+                                                                    [f_sndPair_26415
+                                                                    lookup_head_p_158_26280]]))
+                                                                    [f_headList_26410
+                                                                    lookup_lst_156_26278]]
                                                                     (con integer 0))))
                                                                     [(builtin unMapData)
-                                                                    [f_sndPair_19283
-                                                                    lookup_head_p_173_19147]]]))
-                                                                    [f_headList_19279
-                                                                    lookup_lst_171_19145]]
+                                                                    [f_sndPair_26415
+                                                                    lookup_head_p_173_26270]]]))
+                                                                    [f_headList_26410
+                                                                    lookup_lst_171_26268]]
                                                                     (con integer 0))))
-                                                                    voa_cached_outer_1_19044]])
-                                                                    [Z_19215
-                                                                    (lam lookup_self_131_19111
-                                                                    (lam lookup_lst_132_19112
+                                                                    voa_cached_outer_1_26167]])
+                                                                    [Z_26338
+                                                                    (lam lookup_self_131_26234
+                                                                    (lam lookup_lst_132_26235
                                                                     (case
-                                                                    [f_nullList_19281
-                                                                    lookup_lst_132_19112]
-                                                                    [(lam lookup_head_p_134_19114
+                                                                    [f_nullList_26412
+                                                                    lookup_lst_132_26235]
+                                                                    [(lam lookup_head_p_134_26237
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_fstPair_19282
-                                                                    lookup_head_p_134_19114]
+                                                                    [f_fstPair_26414
+                                                                    lookup_head_p_134_26237]
                                                                     [(builtin bData)
                                                                     (con bytestring #4242)]]
-                                                                    [lookup_self_131_19111
-                                                                    [f_tailList_19280
-                                                                    lookup_lst_132_19112]]
-                                                                    [Z_19215
-                                                                    (lam lookup_self_116_19121
-                                                                    (lam lookup_lst_117_19122
+                                                                    [lookup_self_131_26234
+                                                                    [f_tailList_26411
+                                                                    lookup_lst_132_26235]]
+                                                                    [Z_26338
+                                                                    (lam lookup_self_116_26244
+                                                                    (lam lookup_lst_117_26245
                                                                     (case
-                                                                    [f_nullList_19281
-                                                                    lookup_lst_117_19122]
-                                                                    [(lam lookup_head_p_119_19124
+                                                                    [f_nullList_26412
+                                                                    lookup_lst_117_26245]
+                                                                    [(lam lookup_head_p_119_26247
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_fstPair_19282
-                                                                    lookup_head_p_119_19124]
+                                                                    [f_fstPair_26414
+                                                                    lookup_head_p_119_26247]
                                                                     [(builtin bData)
                                                                     (con bytestring #4d31)]]
-                                                                    [lookup_self_116_19121
-                                                                    [f_tailList_19280
-                                                                    lookup_lst_117_19122]]
+                                                                    [lookup_self_116_26244
+                                                                    [f_tailList_26411
+                                                                    lookup_lst_117_26245]]
                                                                     [(builtin unIData)
-                                                                    [f_sndPair_19283
-                                                                    lookup_head_p_119_19124]]))
-                                                                    [f_headList_19279
-                                                                    lookup_lst_117_19122]]
+                                                                    [f_sndPair_26415
+                                                                    lookup_head_p_119_26247]]))
+                                                                    [f_headList_26410
+                                                                    lookup_lst_117_26245]]
                                                                     (con integer 0))))
                                                                     [(builtin unMapData)
-                                                                    [f_sndPair_19283
-                                                                    lookup_head_p_134_19114]]]))
-                                                                    [f_headList_19279
-                                                                    lookup_lst_132_19112]]
+                                                                    [f_sndPair_26415
+                                                                    lookup_head_p_134_26237]]]))
+                                                                    [f_headList_26410
+                                                                    lookup_lst_132_26235]]
                                                                     (con integer 0))))
-                                                                    voa_cached_outer_1_19044]])
-                                                                    [Z_19215
-                                                                    (lam lookup_self_92_19078
-                                                                    (lam lookup_lst_93_19079
+                                                                    voa_cached_outer_1_26167]])
+                                                                    [Z_26338
+                                                                    (lam lookup_self_92_26201
+                                                                    (lam lookup_lst_93_26202
                                                                     (case
-                                                                    [f_nullList_19281
-                                                                    lookup_lst_93_19079]
-                                                                    [(lam lookup_head_p_95_19081
+                                                                    [f_nullList_26412
+                                                                    lookup_lst_93_26202]
+                                                                    [(lam lookup_head_p_95_26204
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_fstPair_19282
-                                                                    lookup_head_p_95_19081]
+                                                                    [f_fstPair_26414
+                                                                    lookup_head_p_95_26204]
                                                                     [(builtin bData)
                                                                     (con bytestring #4141)]]
-                                                                    [lookup_self_92_19078
-                                                                    [f_tailList_19280
-                                                                    lookup_lst_93_19079]]
-                                                                    [Z_19215
-                                                                    (lam lookup_self_77_19088
-                                                                    (lam lookup_lst_78_19089
+                                                                    [lookup_self_92_26201
+                                                                    [f_tailList_26411
+                                                                    lookup_lst_93_26202]]
+                                                                    [Z_26338
+                                                                    (lam lookup_self_77_26211
+                                                                    (lam lookup_lst_78_26212
                                                                     (case
-                                                                    [f_nullList_19281
-                                                                    lookup_lst_78_19089]
-                                                                    [(lam lookup_head_p_80_19091
+                                                                    [f_nullList_26412
+                                                                    lookup_lst_78_26212]
+                                                                    [(lam lookup_head_p_80_26214
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_fstPair_19282
-                                                                    lookup_head_p_80_19091]
+                                                                    [f_fstPair_26414
+                                                                    lookup_head_p_80_26214]
                                                                     [(builtin bData)
                                                                     (con bytestring #4e32)]]
-                                                                    [lookup_self_77_19088
-                                                                    [f_tailList_19280
-                                                                    lookup_lst_78_19089]]
+                                                                    [lookup_self_77_26211
+                                                                    [f_tailList_26411
+                                                                    lookup_lst_78_26212]]
                                                                     [(builtin unIData)
-                                                                    [f_sndPair_19283
-                                                                    lookup_head_p_80_19091]]))
-                                                                    [f_headList_19279
-                                                                    lookup_lst_78_19089]]
+                                                                    [f_sndPair_26415
+                                                                    lookup_head_p_80_26214]]))
+                                                                    [f_headList_26410
+                                                                    lookup_lst_78_26212]]
                                                                     (con integer 0))))
                                                                     [(builtin unMapData)
-                                                                    [f_sndPair_19283
-                                                                    lookup_head_p_95_19081]]]))
-                                                                    [f_headList_19279
-                                                                    lookup_lst_93_19079]]
+                                                                    [f_sndPair_26415
+                                                                    lookup_head_p_95_26204]]]))
+                                                                    [f_headList_26410
+                                                                    lookup_lst_93_26202]]
                                                                     (con integer 0))))
-                                                                    voa_cached_outer_1_19044]])
-                                                                    [Z_19215
-                                                                    (lam lookup_self_53_19045
-                                                                    (lam lookup_lst_54_19046
+                                                                    voa_cached_outer_1_26167]])
+                                                                    [Z_26338
+                                                                    (lam lookup_self_53_26168
+                                                                    (lam lookup_lst_54_26169
                                                                     (case
-                                                                    [f_nullList_19281
-                                                                    lookup_lst_54_19046]
-                                                                    [(lam lookup_head_p_56_19048
+                                                                    [f_nullList_26412
+                                                                    lookup_lst_54_26169]
+                                                                    [(lam lookup_head_p_56_26171
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_fstPair_19282
-                                                                    lookup_head_p_56_19048]
+                                                                    [f_fstPair_26414
+                                                                    lookup_head_p_56_26171]
                                                                     [(builtin bData)
                                                                     (con bytestring #4141)]]
-                                                                    [lookup_self_53_19045
-                                                                    [f_tailList_19280
-                                                                    lookup_lst_54_19046]]
-                                                                    [Z_19215
-                                                                    (lam lookup_self_38_19055
-                                                                    (lam lookup_lst_39_19056
+                                                                    [lookup_self_53_26168
+                                                                    [f_tailList_26411
+                                                                    lookup_lst_54_26169]]
+                                                                    [Z_26338
+                                                                    (lam lookup_self_38_26178
+                                                                    (lam lookup_lst_39_26179
                                                                     (case
-                                                                    [f_nullList_19281
-                                                                    lookup_lst_39_19056]
-                                                                    [(lam lookup_head_p_41_19058
+                                                                    [f_nullList_26412
+                                                                    lookup_lst_39_26179]
+                                                                    [(lam lookup_head_p_41_26181
                                                                     (case
                                                                     [(builtin equalsData)
-                                                                    [f_fstPair_19282
-                                                                    lookup_head_p_41_19058]
+                                                                    [f_fstPair_26414
+                                                                    lookup_head_p_41_26181]
                                                                     [(builtin bData)
                                                                     (con bytestring #4e31)]]
-                                                                    [lookup_self_38_19055
-                                                                    [f_tailList_19280
-                                                                    lookup_lst_39_19056]]
+                                                                    [lookup_self_38_26178
+                                                                    [f_tailList_26411
+                                                                    lookup_lst_39_26179]]
                                                                     [(builtin unIData)
-                                                                    [f_sndPair_19283
-                                                                    lookup_head_p_41_19058]]))
-                                                                    [f_headList_19279
-                                                                    lookup_lst_39_19056]]
+                                                                    [f_sndPair_26415
+                                                                    lookup_head_p_41_26181]]))
+                                                                    [f_headList_26410
+                                                                    lookup_lst_39_26179]]
                                                                     (con integer 0))))
                                                                     [(builtin unMapData)
-                                                                    [f_sndPair_19283
-                                                                    lookup_head_p_56_19048]]]))
-                                                                    [f_headList_19279
-                                                                    lookup_lst_54_19046]]
+                                                                    [f_sndPair_26415
+                                                                    lookup_head_p_56_26171]]]))
+                                                                    [f_headList_26410
+                                                                    lookup_lst_54_26169]]
                                                                     (con integer 0))))
-                                                                    voa_cached_outer_1_19044]])
+                                                                    voa_cached_outer_1_26167]])
                                                                     [(builtin unMapData)
-                                                                    [f_headList_19279
-                                                                    [f_tailList_19280
-                                                                    [f_sndPair_19283
+                                                                    [f_headList_26410
+                                                                    [f_tailList_26411
+                                                                    [f_sndPair_26415
                                                                     [(builtin unConstrData)
-                                                                    [f_headList_19279
+                                                                    [f_headList_26410
                                                                     [(builtin unListData)
-                                                                    [f_headList_19279
-                                                                    [f_tailList_19280
-                                                                    pv11_list_t_19270]]]]]]]]]]))
-                                                                    [f_headList_19279
-                                                                    pv11_pair_b_19222]]))
-                                                                    (error))))))))))
-                                                                    (error)))
-                                                                    [f_headList_19279
-                                                                    pv11_pair_b_19224]]))
-                                                                    (error))))))))))
+                                                                    [f_headList_26410
+                                                                    [f_tailList_26411
+                                                                    pv11_list_t_26401]]]]]]]]]]))
+                                                                    [f_headList_26410
+                                                                    pv11_pair_b_26345]]))
+                                                                    (error))))))))))))
                                                                     (error))))
-                                                                    (error))))
-                                                                    (error))))
-                                                                    (error))))
-                                                                    (error))))
-                                                                    (error))))
-                                                                    (error))))
-                                                                    (error))))
-                                                                    (error))))
-                                                                    (error))))
-                                                                    (error))))
-                                                                    (error))))
-                                                                    (error))))
-                                                                    (error))))
+                                                                    (error)))))))))))
                                                                     (error))))
                                                                     (error))))))))))
-                                                  (error)))
-                                               [f_headList_19279
-                                                 pv11_list_t_19278]]))
-                                         (error))))
-                                   (error)))))))))
-                    (lam f_19216
-                      [(lam x_19217
-                         [f_19216 (lam v_19218 [x_19217 x_19217 v_19218])])
-                        (lam x_19219
-                          [f_19216 (lam v_19220 [x_19219 x_19219 v_19220])])])])
-                 (lam ctx_19285
-                   [(force (builtin chooseData))
-                     ctx_19285
-                     (con bool True)
-                     (con bool False)
-                     (con bool False)
-                     (con bool False)
-                     (con bool False)])])
-              (force (force (builtin sndPair)))])
-           (force (force (builtin fstPair)))])
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))
+                                                                    (error))))))))))
+                                                     (error)))
+                                                  [f_headList_26410
+                                                    pv11_list_t_26409]]))
+                                            (error))))
+                                      (error)))))))))
+                       (lam f_26339
+                         [(lam x_26340
+                            [f_26339 (lam v_26341 [x_26340 x_26340 v_26341])])
+                           (lam x_26342
+                             [f_26339 (lam v_26343 [x_26342 x_26342 v_26343])])])])
+                    (lam ctx_26417
+                      [f_chooseData_26413
+                        ctx_26417
+                        (con bool True)
+                        (con bool False)
+                        (con bool False)
+                        (con bool False)
+                        (con bool False)])])
+                 (force (force (builtin sndPair)))])
+              (force (force (builtin fstPair)))])
+           (force (builtin chooseData))])
         (force (builtin nullList))])
      (force (builtin tailList))])
   (force (builtin headList))])

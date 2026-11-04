@@ -9,6 +9,7 @@
   check_policy
   type_expansion
   plutus_v3
+  purpose_payload
   ledger_v3
   linkage_role
   purpose

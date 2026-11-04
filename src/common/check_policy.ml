@@ -1,21 +1,23 @@
 (** See [check_policy.mli]. *)
 
-type klass = Ledger_context | Fault_guards | Purpose
+type klass = Ledger_context | Fault_guards | Purpose | Payload_shape
 
-let all = [ Ledger_context; Fault_guards; Purpose ]
+let all = [ Ledger_context; Fault_guards; Purpose; Payload_shape ]
 
 let name = function
   | Ledger_context -> "ledger-context"
   | Fault_guards -> "fault-guards"
   | Purpose -> "purpose"
+  | Payload_shape -> "payload-shape"
 
-let known_list = "ledger-context, fault-guards, purpose"
+let known_list = "ledger-context, fault-guards, purpose, payload-shape"
 
 let parse_class s =
   match s with
   | "ledger-context" -> Ok Ledger_context
   | "fault-guards" -> Ok Fault_guards
   | "purpose" -> Ok Purpose
+  | "payload-shape" -> Ok Payload_shape
   | other ->
       Error
         (Printf.sprintf "unknown check class %S (known: %s)" other known_list)
@@ -54,6 +56,7 @@ type t = {
   ledger_context : bool;
   fault_guards : bool;
   purpose : bool;
+  payload_shape : bool;
   suppressed : (klass * origin) list;
 }
 
@@ -62,6 +65,7 @@ let all_on =
     ledger_context = true;
     fault_guards = true;
     purpose = true;
+    payload_shape = true;
     suppressed = [];
   }
 
@@ -69,6 +73,7 @@ let class_on policy = function
   | Ledger_context -> policy.ledger_context
   | Fault_guards -> policy.fault_guards
   | Purpose -> policy.purpose
+  | Payload_shape -> policy.payload_shape
 
 let any_off policy = policy.suppressed <> []
 
@@ -95,6 +100,7 @@ let merge ~cli ~source =
     ledger_context = not (off Ledger_context);
     fault_guards = not (off Fault_guards);
     purpose = not (off Purpose);
+    payload_shape = not (off Payload_shape);
     suppressed;
   }
 

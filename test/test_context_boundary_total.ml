@@ -105,9 +105,11 @@ let test_fixture_matches_pascard _ =
 (* A second program: other declarations, same boundary                 *)
 (* ------------------------------------------------------------------ *)
 
-(** A reference of three declared items (FILLER, INTEGER, BYTE-STRING)
-    and a datum of three (PAYMENT-KEY-HASH, BYTE-STRING, POSIX-TIME):
-    not the fixture's shapes. *)
+(** A reference of two declared items (FILLER, INTEGER) and a datum of
+    three (PAYMENT-KEY-HASH, BYTE-STRING, POSIX-TIME): not the
+    fixture's shapes. A third reference child is not ledger-buildable
+    (a TxOutRef is exactly [txid; index]) and the purpose gate rejects
+    it, so the declaration keeps two. *)
 let second_src =
   {|       IDENTIFICATION DIVISION.
        CONTRACT-ID. SECOND-BOUNDARY.
@@ -142,7 +144,6 @@ let second_src =
              03 THE-REF        USAGE DATA TAG 0.
                 04 FILLER      USAGE DATA.
                 04 REF-INDEX   USAGE INTEGER.
-                04 REF-TAIL    USAGE BYTE-STRING.
              03 THE-DATUM      USAGE DATA TAG 0 OPTIONAL.
                 04 OWNER
                    PIC X(28) USAGE PAYMENT-KEY-HASH.
@@ -175,7 +176,10 @@ let tx_info ?(window = window_ok) ?(sigs = l [ b owner ]) () =
     [ l []; l []; l []; i 0; m []; l []; m []; window; sigs; m []; m [];
       b (String.make 32 't'); m []; l []; c 1 []; c 1 [] ]
 
-let ref_ok = c 0 [ b "t"; i 3; b "tail" ]
+(* A ledger TxOutRef is Constr 0 [txid bytes; index], exactly two
+   fields: a third field is not ledger-buildable and the purpose gate
+   rejects it. *)
+let ref_ok = c 0 [ b "t"; i 3 ]
 let datum_ok = c 0 [ b owner; b "note"; i 1000 ]
 
 let ctx ?(tx = tx_info ()) ?(ref_ = ref_ok) ?(maybe = c 0 [ datum_ok ]) () =
@@ -201,15 +205,15 @@ let test_second_program _ =
       ctx ~tx:(tx_info ~window:(interval
         (bound_of (c 0 []) true) (bound_of (c 2 []) true)) ()) (),
       Explicit_reject;
-      "negative index and empty tail",
-      ctx ~ref_:(c 0 [ b ""; i (-1); b "" ]) (), Accept;
-      (* the spent reference: count, kind of each declared item *)
-      "ref with two fields", ctx ~ref_:(c 0 [ b "t"; i 3 ]) (), Explicit_reject;
+      "negative index", ctx ~ref_:(c 0 [ b ""; i (-1) ]) (), Accept;
+      (* the spent reference: count, kind of each declared item. The
+         gate owns the count and the kinds here (tag 0, exactly two
+         fields, bytes+int); the program's own checks still decide the
+         datum below. *)
+      "ref with one field", ctx ~ref_:(c 0 [ b "t" ]) (), Explicit_reject;
       "ref with four fields",
       ctx ~ref_:(c 0 [ b "t"; i 3; b "tail"; i 0 ]) (), Explicit_reject;
-      "ref index is bytes", ctx ~ref_:(c 0 [ b "t"; b "3"; b "tail" ]) (),
-      Explicit_reject;
-      "ref tail is an integer", ctx ~ref_:(c 0 [ b "t"; i 3; i 0 ]) (),
+      "ref index is bytes", ctx ~ref_:(c 0 [ b "t"; b "3" ]) (),
       Explicit_reject;
       "ref is an integer", ctx ~ref_:(i 0) (), Explicit_reject;
       (* the datum: count, kind and length of each declared item *)
@@ -385,7 +389,11 @@ let test_filler_is_not_checked _ =
   in
   let artifact = compile_cli ~label:"typed-filler-tag" src in
   let with_ref r = c 0 [ ledger_tx (); i 0; c 1 [ r; c 0 [ datum_ok ] ] ] in
-  assert_equal ~printer:show Accept
+  (* The ref kinds are owned by the purpose gate now (txid bytes,
+     index int): an integer txid rejects there, so the FILLER's
+     no-check shows in the short-bytes accept (a declared
+     PAYMENT-KEY-HASH takes 5 bytes) rather than in a wrong kind. *)
+  assert_equal ~printer:show Explicit_reject
     (verdict artifact (with_ref (c 0 [ i 0; i 3 ])));
   assert_equal ~printer:show Accept
     (verdict artifact (with_ref (c 0 [ b "short"; i 3 ])));
@@ -506,8 +514,11 @@ let test_purpose_payload_kinds _ =
     (c 9 [ i 1; i 2; i 3; i 4 ]) Accept;
   check "certifying with a well-formed index" "CERTIFYING"
     (c 3 [ i 4; c 0 [] ]) Accept;
+  (* The proposal itself is a ProposalProcedure (Constr 0 [deposit int;
+     return Credential; action]): an empty Constr is not ledger-buildable
+     and the purpose gate rejects it. The program ignores the proposal. *)
   check "proposing with a well-formed index" "PROPOSING"
-    (c 5 [ i 4; c 0 [] ]) Accept;
+    (c 5 [ i 4; c 0 [ i 0; c 0 [ b "p" ]; c 0 [] ] ]) Accept;
   check "minting with a well-formed symbol" "MINTING"
     (c 0 [ b (String.make 28 'p') ]) Accept
 

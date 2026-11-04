@@ -1708,7 +1708,11 @@ let test_r3_88toplevel _ =
    parent breaks the pin (the SET lands in a dead FLAG_q_FLAG binding
    and the IF compares the empty initial value) and flips the value
    check to REJECT. *)
-let r4_singleparent_golden = "0dbeffb23035f51443b1b152a399dd92"
+(* Lane 48 re-pin: the Spending preamble's TxOutRef payload check
+   (Constr 0 [txid bytes; index], exact) adds gate terms around the
+   unchanged CBL-77 single-parent body. The comparison stays: the same
+   source pins the exact -O1 term and the same datum accepts. *)
+let r4_singleparent_golden = "b0f97098678163a742483226a2116d43"
 
 let test_r4_singleparent_term _ =
   let source, _ =

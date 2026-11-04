@@ -7576,9 +7576,13 @@ let test_fc00_port_compiles_to_shared_accept_all _ =
        | Error error ->
            assert_failure
              (Cabol_backend.Source_map_v3.error_to_string error)));
-  (* Materially smaller than the retired ~56k threshold pipeline. *)
+  (* Materially smaller than the retired ~56k threshold pipeline.
+     Lane 48r3 B2/B3 (2026-11-03): the Karda array route proves the shared
+     TxInfo envelope and payload law, so the port residual grows to 20,519
+     bytes — still well under the retired pipeline. The bound stays a
+     round headroom ceiling, not a measured pin. *)
   assert_bool "FC00 artifact is materially smaller than the 56k threshold pipeline"
-    (String.length artifact.uplc_text < 8_000)
+    (String.length artifact.uplc_text < 24_000)
 
 let test_fc00_always_accept_evaluates _ =
   let artifact =

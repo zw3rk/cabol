@@ -615,8 +615,13 @@ let dummy_tx_cert = U.Constr (Z.zero, [ pubkey_credential "cert-cred" ])
 
 let dummy_voter = U.Constr (Z.zero, [ pubkey_credential "voter-pkh" ])
 
+(* ProposalProcedure = Constr 0 [deposit; returnAddr; govAction] (the repo
+   ledger law, src/pascard/gov_boundary.ml); InfoAction = Constr 6 []. *)
 let dummy_proposal_procedure =
-  U.Constr (Z.zero, [ U.I Z.zero; pubkey_credential "proposal-cred" ])
+  U.Constr
+    ( Z.zero,
+      [ U.I Z.zero; pubkey_credential "proposal-cred"; U.Constr (Z.of_int 6, []) ]
+    )
 
 let known_purposes =
   [

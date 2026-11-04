@@ -857,12 +857,12 @@ let test_fc00_always_accept_cli _ctx =
       let status, _stdout, stderr = run ~source "compile" [ path; "-o"; output ] in
       assert_exit "fc00 compile exit 0" 0 (status, "", stderr);
       assert_bool "fc00 wrote the .uplc artifact" (Sys.file_exists output);
-      assert_bool "fc00 artifact is the small accept-all (< 8k, not the ~56k threshold)"
+      assert_bool "fc00 artifact is the small accept-all (< 24k, not the ~56k threshold)"
         (Sys.file_exists output
          && (let channel = open_in_bin output in
              Fun.protect
                ~finally:(fun () -> close_in_noerr channel)
-               (fun () -> in_channel_length channel) < 8_000)));
+               (fun () -> in_channel_length channel) < 24_000)));
   let stray = "authorized: [\"ben\"]\nrequire_always_accept[\"x\"]\n" in
   let stray_path = write_source stray "-fc00-stray" in
   let stray_output = stray_path ^ ".uplc" in

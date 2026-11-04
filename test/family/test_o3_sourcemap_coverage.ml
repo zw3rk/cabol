@@ -139,7 +139,16 @@ let suite =
          spans (149 vanished pairs, every vanished span still maps
          under another name, mostly pv11 uses). Method: same on/off
          decode; disabled mode reproduces the old floor exactly. *)
-      ~map_args:source_map ~min_names:52;
+      (* Lane 48: 52 -> 51. Vanished: CURRENT_SPENDING_UTXO (the
+         preamble's spent-outref alias) at 46:7; the v3_kh_* names only
+         renumber (_165/_166/_168 -> _203/_204/_206, same spans).
+         Method: O3 maps head vs main 5230762c5 decoded to (source
+         span, name) pairs with the repository's own V3 decoder:
+         the vanished pair's span still maps under 38 other names and
+         no source span loses all its entries (zero dead spans, zero
+         new spans). The alias is compiler-generated (no source line
+         declares it), so the floor moves to the measured 51. *)
+      ~map_args:source_map ~min_names:51;
     "adabasic" >:: test_fixture ~lang:"adabasic"
       ~exe:"_build/default/src/adabasic/adabasic_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.abas"

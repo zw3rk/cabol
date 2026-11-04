@@ -5670,11 +5670,17 @@ END CONTRACT test-input-count-multislot-keeps-value-decode.
    preamble as a single-FILLER one, since the preamble validates the outer
    ScriptContext rather than the declared fields. *)
 let test_v3_preamble_primop_baseline _ =
+  (* 8 historical + 5 from the lane-48 Spending TxOutRef payload check
+     (the TxOutRef kind, the Constr kind, the tag, and the two field
+     kinds). The null-check count below gains 3 from the same check:
+     the 2-field TxOutRef constructor is walked with an explicit null
+     test per position (2 steps + the end-of-list test), so no short
+     or long list reaches a TailList fault. *)
   assert_equal ~printer:string_of_int
-    ~msg:"V3 preamble equality checks" 8
+    ~msg:"V3 preamble equality checks" 13
     (v3_preamble_primop_count Cps_ast.PEq);
   assert_equal ~printer:string_of_int
-    ~msg:"V3 preamble null checks" 26
+    ~msg:"V3 preamble null checks" 29
     (v3_preamble_primop_count Cps_ast.PNullList);
   let bounded_shape =
     Str.global_replace
@@ -5692,8 +5698,10 @@ let test_v3_preamble_primop_baseline _ =
   with
   | Ok prog ->
       let body = (Transform.transform_program prog).body in
+      (* Same +3 as the baseline pin above: the preamble validates the
+         outer ScriptContext rather than the declared fields. *)
       assert_equal ~printer:string_of_int
-        ~msg:"V3 preamble is independent of the declared context shape" 26
+        ~msg:"V3 preamble is independent of the declared context shape" 29
         (count_primop Cps_ast.PNullList body)
   | Error err ->
       assert_failure
@@ -9214,10 +9222,15 @@ let mc_ctx_data ~n ~d =
     Mc_uplc.Constr (Z.zero, List.init 16 (fun _ -> Mc_uplc.I Z.zero))
   in
   let redeemer = Mc_uplc.I Z.zero in
+  (* The spent outref is a ledger TxOutRef (Constr 0 [txid bytes;
+     index]); a bare integer there is not ledger-buildable and the
+     purpose gate rejects it. *)
   let scriptinfo =
     Mc_uplc.Constr
       ( Z.of_int 1,
-        [ Mc_uplc.I Z.zero;
+        [ Mc_uplc.Constr
+            ( Z.zero,
+              [ Mc_uplc.B (Bytes.of_string "txid"); Mc_uplc.I Z.zero ] );
           Mc_uplc.Constr
             ( Z.zero,
               [ Mc_uplc.Constr
@@ -9323,7 +9336,12 @@ let pi_ctx_data ~out_lovelaces ~in_lovelaces ~idx =
            Mc_uplc.I Z.zero;
            Mc_uplc.Constr
              ( Z.of_int 1,
-               [ Mc_uplc.I Z.zero;
+               [ (* Ledger TxOutRef (Constr 0 [txid bytes; index]): a
+                    bare integer there is not ledger-buildable and the
+                    purpose gate rejects it. *)
+                 Mc_uplc.Constr
+                   (Z.zero,
+                    [ Mc_uplc.B (Bytes.of_string "txid"); Mc_uplc.I Z.zero ]);
                  Mc_uplc.Constr
                    ( Z.zero,
                      [ Mc_uplc.Constr
@@ -10867,7 +10885,13 @@ let xr_spending_ctx =
     ~scriptinfo:
       (Cabol_uplc.Uplc_ast.Constr
          (Z.one,
-          [ xr_lovelace 0;
+          [ (* Ledger TxOutRef (Constr 0 [txid bytes; index]): a bare
+               integer there is not ledger-buildable and the purpose
+               gate rejects it. *)
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.B (Bytes.of_string "txid");
+                 xr_lovelace 0 ]);
             Cabol_uplc.Uplc_ast.Constr
               (Z.zero,
                [ Cabol_uplc.Uplc_ast.Constr
@@ -11423,7 +11447,13 @@ let r4cl_spending_ctx ~inputs ~outputs =
        xr_lovelace 0;
        Cabol_uplc.Uplc_ast.Constr
          (Z.one,
-          [ xr_lovelace 0;
+          [ (* Ledger TxOutRef (Constr 0 [txid bytes; index]): a bare
+               integer there is not ledger-buildable and the purpose
+               gate rejects it. *)
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.B (Bytes.of_string "txid");
+                 xr_lovelace 0 ]);
             Cabol_uplc.Uplc_ast.Constr
               (Z.zero,
                [ Cabol_uplc.Uplc_ast.Constr
@@ -12221,7 +12251,13 @@ let r4mv_spending_ctx ~policy ~mint =
          (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string policy) ]);
        Cabol_uplc.Uplc_ast.Constr
          (Z.one,
-          [ xr_lovelace 0;
+          [ (* Ledger TxOutRef (Constr 0 [txid bytes; index]): a bare
+               integer there is not ledger-buildable and the purpose
+               gate rejects it. *)
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.B (Bytes.of_string "txid");
+                 xr_lovelace 0 ]);
             Cabol_uplc.Uplc_ast.Constr
               (Z.zero,
                [ Cabol_uplc.Uplc_ast.Constr
@@ -13535,7 +13571,13 @@ let sp_spending_ctx =
     ~scriptinfo:
       (Cabol_uplc.Uplc_ast.Constr
          (Z.one,
-          [ xr_lovelace 0;
+          [ (* Ledger TxOutRef (Constr 0 [txid bytes; index]): a bare
+               integer there is not ledger-buildable and the purpose
+               gate rejects it. *)
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.B (Bytes.of_string "txid");
+                 xr_lovelace 0 ]);
             Cabol_uplc.Uplc_ast.Constr
               (Z.zero,
                [ Cabol_uplc.Uplc_ast.Constr
@@ -14190,9 +14232,15 @@ let mo_map entries =
 
 let mo_bytes s = Cabol_uplc.Uplc_ast.B (Bytes.of_string s)
 
+(* Ledger TxOutRef (Constr 0 [txid bytes; index]): a bare integer
+   there is not ledger-buildable and the purpose gate rejects it. *)
+let mo_txoutref =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero, [ mo_bytes "txid"; mo_int 0 ])
+
 let mo_spending_scriptinfo =
   Cabol_uplc.Uplc_ast.Constr
-    (Z.one, [ mo_int 0;
+    (Z.one, [ mo_txoutref;
                Cabol_uplc.Uplc_ast.Constr
                  (Z.zero,
                   [ Cabol_uplc.Uplc_ast.Constr

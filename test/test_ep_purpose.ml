@@ -909,9 +909,19 @@ let test_m3_cu162_proposing _ =
   let base = spending_base_ctx () in
   assert_reject ~label:"cu162 spending" artifact
     (context_of_purpose base Purpose.Spending);
-  (* TreasuryWithdrawals governance action: the arm accepts. *)
+  (* TreasuryWithdrawals governance action: the arm accepts. The
+     return address is a pubkey Credential (Constr 0 [bytes]): a bare
+     bytestring there is not ledger-buildable and the purpose gate
+     rejects it. The program ignores the return address, so the
+     verdict is unchanged. *)
   let gov_action = U.Constr (Z.of_int 2, [ U.Map []; U.B (Bytes.of_string "t") ]) in
-  let proposal = U.Constr (Z.zero, [ U.I Z.zero; U.B (Bytes.of_string "a"); gov_action ]) in
+  let proposal =
+    U.Constr
+      (Z.zero,
+       [ U.I Z.zero;
+         U.Constr (Z.zero, [ U.B (Bytes.of_string "a") ]);
+         gov_action ])
+  in
   let script_info =
     U.Constr (Z.of_int P.ScriptInfo.proposing_tag, [ U.I Z.zero; proposal ])
   in
@@ -920,13 +930,15 @@ let test_m3_cu162_proposing _ =
 
 let test_m3_cu115_rewarding _ =
   let artifact = compile_cli ~label:"cu115" (cu115_src ()) in
-  (* Staking credential unwraps to a 28-byte own hash; nothing moves,
-     so the mint invariant holds at zero; the fee datum carries zero
-     minimums and no percentage, so the fee gate skips the payout and
-     the entry accepts. *)
+  (* The V3 rewarding payload IS the credential (Constr 0|1 [bytes]):
+     the own hash is its field 0 (one unwrap, arm-agnostic). With an
+     empty census nothing moves, so the mint invariant holds at zero;
+     the fee datum carries zero minimums and no percentage, so the fee
+     gate skips the payout and the entry accepts. A doubly-wrapped
+     value is not ledger-buildable and the purpose gate rejects it. *)
   let own_hash = Bytes.make 28 'o' in
-  let staking_cred =
-    U.Constr (Z.zero, [ U.Constr (Z.zero, [ U.B own_hash ]) ])
+  let wrong_hash = Bytes.make 28 'w' in
+  let staking_cred = U.Constr (Z.zero, [ U.B own_hash ])
   in
   let fee_datum =
     U.Constr
@@ -959,7 +971,58 @@ let test_m3_cu115_rewarding _ =
     U.Constr (Z.of_int P.ScriptInfo.rewarding_tag, [ staking_cred ])
   in
   assert_accept ~label:"cu115 rewarding" artifact
-    (with_script_info base rewarding_info)
+    (with_script_info base rewarding_info);
+  (* Ledger-shaped nonzero census at the own script credential: 5
+     lovelace locked, nothing unlocked, exactly 5 uADA minted under
+     the own hash — the valid withdraw/mint-equality case accepts. *)
+  let script_address hash =
+    U.Constr
+      (Z.zero, [ U.Constr (Z.one, [ U.B hash ]); U.Constr (Z.one, []) ])
+  in
+  let ada_value lovelace =
+    U.Map
+      [ (U.B Bytes.empty, U.Map [ (U.B Bytes.empty, U.I (Z.of_int lovelace)) ]) ]
+  in
+  let mint_value policy name qty =
+    U.Map
+      [ ( U.B policy,
+          U.Map [ (U.B (Bytes.of_string name), U.I (Z.of_int qty)) ] ) ]
+  in
+  let no_datum = U.Constr (Z.zero, []) in
+  let locked_out =
+    tx_out ~address:(script_address own_hash) ~value:(ada_value 5)
+      ~datum:no_datum
+  in
+  let funded_base =
+    base
+    |> with_txinfo_field P.TxInfo.outputs (U.DataList [ locked_out ])
+    |> with_txinfo_field P.TxInfo.mint (mint_value own_hash "uADA" 5)
+  in
+  assert_accept ~label:"cu115 rewarding mint-equality" artifact
+    (with_script_info funded_base rewarding_info);
+  (* Unequal quantity: the same census with only 3 uADA minted rejects. *)
+  let short_base =
+    with_txinfo_field P.TxInfo.mint (mint_value own_hash "uADA" 3) funded_base
+  in
+  assert_reject ~label:"cu115 rewarding unequal-mint" artifact
+    (with_script_info short_base rewarding_info);
+  (* Wrong own hash: the payload names a credential whose census (5
+     lovelace unlocked at it, nothing locked, no mint) does not
+     balance, so the mint-equality leg rejects. *)
+  let wrong_cred = U.Constr (Z.zero, [ U.B wrong_hash ]) in
+  let wrong_info =
+    U.Constr (Z.of_int P.ScriptInfo.rewarding_tag, [ wrong_cred ])
+  in
+  let unlocked_in =
+    tx_in_info
+      (tx_out ~address:(script_address wrong_hash) ~value:(ada_value 5)
+         ~datum:no_datum)
+  in
+  let wrong_base =
+    base |> with_txinfo_field P.TxInfo.inputs (U.DataList [ unlocked_in ])
+  in
+  assert_reject ~label:"cu115 rewarding wrong-hash" artifact
+    (with_script_info wrong_base wrong_info)
 
 
 
@@ -1302,9 +1365,14 @@ let test_c3_child_i_is_field_i _ =
   assert_accept ~label:"datum-second, just" datum_second base;
   assert_reject ~label:"datum-second, nothing" datum_second
     (with_maybe (U.Constr (Z.one, [])));
-  (* The ref position is a filler here: a wrong ref still passes. *)
-  assert_accept ~label:"datum-second, ref tag 1 unchecked" datum_second
-    (with_ref (retag 1))
+  (* The ref position is a filler here: the program ignores its content,
+     so a different but well-formed ref still passes. The shape itself
+     (Constr 0 [txid bytes; index]) is enforced by the purpose gate now:
+     a tag-1 ref rejects there, so content (not shape) is what stays
+     unchecked. *)
+  assert_accept ~label:"datum-second, ref content unchecked" datum_second
+    (with_ref (fun _ ->
+         U.Constr (Z.zero, [ U.B (Bytes.of_string "other-tx"); U.I (Z.of_int 7) ])))
 
 (** C-5: with no purpose there is no context, so the raw argument
     [ctx] and the preamble's [v3...] names are not readable unless the

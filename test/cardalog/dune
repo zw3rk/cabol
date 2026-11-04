@@ -750,6 +750,18 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Lane 48: purpose-gate shape checks per purpose (checked, ledger-off,
+; purpose-off refusal) plus the fail-closed stub warning/record. Every
+; verdict is the fixed pluc executing production-route UPLC.
+(test
+ (name test_purpose_shape_gate)
+ (modules test_purpose_shape_gate)
+ (libraries cabol.cardalog cabol.backend cabol.common unix ounit2)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; Malformed validity closures are the script error in the owned library
 ; readers, on a positive call, a fallback clause, and a negated call.
 (test

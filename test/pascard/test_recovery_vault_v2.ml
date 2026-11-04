@@ -383,6 +383,16 @@ let test_v2_fc05_retained_artifact_evidence _ =
        pretty 36,948 -> 30,558, compact 27,520 -> 25,002,
        map 13,684 -> 12,036 (beta2 inlines post-pv11 redexes;
        CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old values).
+       Lane 48r2 (null-proven shared gate + S3 nested payload checks):
+       re-pinned fingerprint bc8378ded8279c1a346c5cdb7a24c56e ->
+       ab4ee3dcf62d7b78626c77bced365ea5, pretty 30,558 -> 32,238,
+       compact 25,002 -> 25,250, map 12,036 -> 12,203 (the tag +
+       payload gates emit more UPLC; verdicts unchanged).
+       Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload):
+       re-pinned fingerprint ab4ee3dcf62d7b78626c77bced365ea5 ->
+       ac474c7a5d13813db1fb0ee7f7769452, pretty 32,238 -> 32,966,
+       compact 25,250 -> 25,600, map 12,203 -> 12,441 (verdicts
+       unchanged per matrix: own-ok accepts, malformed rejects).
        FAM-2 (user decision 2026-11-03): the fixed beneficiary/custodian
        are declared consts spelling frozen keys (no UTF-8 teaching atom
        remains in key-hash slots). Re-pinned, not relaxed: fingerprint
@@ -391,12 +401,19 @@ let test_v2_fc05_retained_artifact_evidence _ =
        Claim CPU 16,034,389 -> 16,034,689 (+300), Cancel CPU 5,768,520 ->
        5,768,670 (+150), memories unchanged; flat candidate 672 -> 725,
        sha re-measured below; pinned O1 site lines shift by the two const
-       lines (columns unchanged). *)
-    { fingerprint = "0e10f1a6c94af8d8f32f42a076da035e";
+       lines (columns unchanged).
+       Merge 5230762c5 (lane 48r6): the inline v2 source now declares the
+       frozen beneficiary/custodian consts (FAM-2, user decision 2026-11-03)
+       on top of the lane-48 gate prefix; re-measured on the merged
+       compiler, equal to neither side: fingerprint
+       ac474c7a5d13813db1fb0ee7f7769452 -> 3bb5ec2948a1e9323af21ed7fe931a91,
+       pretty 32,966 -> 33,072, compact 25,600 -> 25,706, map unchanged
+       (verdicts unchanged per matrix: own-ok accepts, malformed rejects). *)
+    { fingerprint = "3bb5ec2948a1e9323af21ed7fe931a91";
       residual_mode = Some Cabol_backend.Backend_artifacts.Residual;
-      pretty_chars = 30664;
-      compact_chars = 25108;
-      map_chars = 12036 }
+      pretty_chars = 33072;
+      compact_chars = 25706;
+      map_chars = 12441 }
   in
   let assert_retained label =
     assert_equal ~msg:(label ^ ": build fingerprint") ~printer:(fun s -> s)
@@ -615,12 +632,28 @@ let test_v2_fc05_retained_artifact_evidence _ =
      O3 beta2 single-shot cleanup, 2026-10-26: flat candidate 712 ->
      672 (beta2 inlines post-pv11 redexes; verdict unchanged; hash
      re-measured below).
+     Lane 48r2 (null-proven shared gate + S3 nested payload checks),
+     2026-11-03: flat candidate 672 -> 680 (the tag + payload gates
+     emit more UPLC; verdict unchanged; hash re-measured below).
+     Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload):
+     flat candidate 680 -> 711 (verdict unchanged; hash re-measured
+     below).
      FAM-2 (user decision 2026-11-03): flat candidate 672 -> 725,
-     sha re-measured below (verdict unchanged per guard equality). *)
-  assert_equal ~printer:string_of_int 725
+     sha re-measured below (verdict unchanged per guard equality).
+     Merge 5230762c5 (lane 48r6): flat candidate re-measured on the
+     merged compiler (gates + declared consts), equal to neither side;
+     hash re-measured below. *)
+  assert_equal ~printer:string_of_int 764
     (Bytes.length unvalidated_flat_candidate_bytes);
+  (* Lane 48r2, 2026-11-03: re-measured for the 672 -> 680 flat
+     growth above (gate UPLC); verdict unchanged.
+     Lane 48r3, 2026-11-03: re-measured for the 680 -> 711 flat
+     growth above (gate UPLC); verdict unchanged.
+     Merge 5230762c5 (lane 48r6), 2026-11-04: re-measured for the
+     711 -> 764 flat growth above (FAM-2 declared consts on the gated
+     program); verdict unchanged. *)
   assert_equal ~printer:(fun s -> s)
-    "641082fdd765ad87d8c391ba07fff6d8f68fb6c32458e4585f8c53c6d280d896"
+    "07b4448aaeeb78812818a4fffc2f0df29bbae3f11d03185704a36368a5cf503c"
     (sha256_bytes unvalidated_flat_candidate_bytes);
   let pluc_version, _ = Measurement.pluc_info () in
   assert_equal (Some "0.2.0") pluc_version;
@@ -735,15 +768,45 @@ let test_v2_fc05_retained_artifact_evidence _ =
      O3 beta2 single-shot cleanup, 2026-10-26: Claim CPU 16,802,389
      -> 16,034,389 (beta2 inlines post-pv11 redexes; memory 65,660
      -> 60,860; Cancel CPU 5,960,520 -> 5,768,520, memory TBD; CABOL_DEBUG_UPLC_DISABLE=beta2 reproduces the old
-     costs). *)
+     costs).
+     Lane 48r2 (null-proven shared gate + S3 nested payload checks),
+     2026-11-03: Claim CPU 16,034,389 -> 15,835,737 (-198,652: the
+     larger gate prefix reshuffles the O3 case layout on the Claim
+     path; verdict unchanged; memory + Cancel re-measured below).
+     Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3 always-payload),
+     2026-11-03: Claim CPU 15,835,737 -> 16,453,337 (+617,600),
+     memory 61,532 -> 64,764 (+3,232): the gate prefix both legs
+     evaluate grows; verdict unchanged per matrix.
+     Merge 5230762c5 (lane 48r6), 2026-11-04: Claim CPU 16,453,337 ->
+     16,453,637 (+300: the FAM-2 declared beneficiary/custodian consts,
+     the same +300 main measured ungated 16,034,389 -> 16,034,689);
+     memory unchanged at 64,764; verdict unchanged per matrix. *)
   assert_equal ~msg:"v2 FC05 exact Claim CPU" ~printer:string_of_int
-    16034689 claim_cpu;
+    16453637 claim_cpu;
   assert_equal ~msg:"v2 FC05 exact Claim memory" ~printer:string_of_int
-    60860 claim_memory;
+    64764 claim_memory;
+  (* Lane 48r2, 2026-11-03: Cancel CPU 5,768,520 -> 5,569,868,
+     -198,652, byte-identical delta to the Claim leg above: the saving
+     sits in the shared gate prefix both legs evaluate; verdict
+     unchanged.
+     Lane 48r3, 2026-11-03: Cancel CPU 5,569,868 -> 6,187,468
+     (+617,600), byte-identical delta to the Claim leg above: the
+     growth sits in the shared gate prefix both legs evaluate;
+     verdict unchanged. *)
   assert_equal ~msg:"v2 FC05 exact Cancel CPU" ~printer:string_of_int
-    5768670 cancel_cpu;
+    6187618 cancel_cpu;
+  (* Lane 48r2, 2026-11-03: Cancel memory 20,206 -> 20,878, +672,
+     the same delta as the Claim leg: shared gate prefix; verdict
+     unchanged.
+     Lane 48r3, 2026-11-03: Cancel memory 20,878 -> 24,110 (+3,232),
+     the same delta as the Claim leg: shared gate prefix; verdict
+     unchanged.
+     Merge 5230762c5 (lane 48r6), 2026-11-04: Cancel CPU 6,187,468 ->
+     6,187,618 (+150: the FAM-2 declared consts, the same +150 main
+     measured ungated 5,768,520 -> 5,768,670); Cancel memory unchanged at
+     24,110; verdict unchanged. *)
   assert_equal ~msg:"v2 FC05 exact Cancel memory" ~printer:string_of_int
-    20206 cancel_memory;
+    24110 cancel_memory;
   (* Changed finite limits are exactly measured + 1 because these assertions
      use strict (<). No rounding or allowance for unmeasured growth is added;
      the unchanged limits retain their existing headroom. *)
