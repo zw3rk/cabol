@@ -9037,8 +9037,10 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                  ~reject:"S-02A: invalid Spending Just arity" body))))
     | Minting ->
       (* MintingScript = Constr 0 [CurrencySymbol].  Keep the public role as
-         Data, but check and re-wrap its required bytestring payload before
-         binding it in the accepting branch. *)
+         Data, but check its required bytestring payload before binding
+         it in the accepting branch. The kind probe above is the check:
+         unwrap/re-wrap always roundtrips on bytes, so the equality arm
+         could never reject and only cost bytes. *)
       validate_constr ~tag_kind:`Purpose ~data_var:si_var ~pair_var:"v3_mint_pair"
         ~tag_var:"v3_mint_tag" ~fields_var:"v3_mint_fields"
         ~tag:P.ScriptInfo.minting_tag
@@ -9052,17 +9054,8 @@ let generate_v3_preamble ctx (purpose : program_purpose)
              ~kind:H.KBytes
              ~reject:"S-02A: invalid Minting currency symbol payload"
              "v3_mint_currency_data"
-          (bind_primop PUnBData [TVar "v3_mint_currency_data"]
-             "v3_mint_currency_bytes"
-             (bind_primop PBData [TVar "v3_mint_currency_bytes"]
-                "v3_mint_currency_roundtrip"
-                (bind_primop PEqualsData
-                   [TVar "v3_mint_currency_data";
-                    TVar "v3_mint_currency_roundtrip"]
-                   "v3_mint_currency_valid"
-                   (TIf (TVar "v3_mint_currency_valid",
-                      (TLet ("CURRENT-POLICY-ID",
-                         TVar "v3_mint_currency_roundtrip",
+             (TLet ("CURRENT-POLICY-ID",
+               TVar "v3_mint_currency_data",
                          (if si_is_tagged then
                             walk_si_children ~purpose_name:"Minting"
                               ~fields_var:"v3_mint_fields" body
@@ -9072,13 +9065,13 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                                TSelect roots the backend cannot resolve). *)
                             bind_payload_if_read body (fun body ->
                               bind_primop PHeadList
-                                [TVar "v3_mint_fields"] datum_var body)))),
-                      TError "S-02A: invalid Minting currency symbol payload")))))))
+                                [TVar "v3_mint_fields"] datum_var body))))))
     | Certifying ->
       (* CertifyingScript = Constr 3 [Integer cert_index, TxCert]
-         Validate the index's integer Data roundtrip, then bind
-         CURRENT-CERT-INDEX as a raw (already-unwrapped) integer so
-         contracts can use it directly in arithmetic / comparison.
+         Bind CURRENT-CERT-INDEX as a raw (already-unwrapped) integer so
+         contracts can use it directly in arithmetic / comparison. The
+         kind probe above is the payload check: unwrap/re-wrap always
+         roundtrips on integers, so the equality arm could never reject.
          Bind CURRENT-CERTIFICATE as raw Data (the cert Constr); the
          contract can destructure it with the usual Data primops. *)
       validate_constr ~tag_kind:`Purpose ~data_var:si_var ~pair_var:"v3_cert_pair"
@@ -9096,15 +9089,8 @@ let generate_v3_preamble ctx (purpose : program_purpose)
              "v3_cert_idx_data"
           (bind_primop PUnIData [TVar "v3_cert_idx_data"]
              "v3_cert_idx"
-             (bind_primop PIData [TVar "v3_cert_idx"]
-                "v3_cert_idx_roundtrip"
-                (bind_primop PEqualsData
-                   [TVar "v3_cert_idx_data";
-                    TVar "v3_cert_idx_roundtrip"]
-                   "v3_cert_idx_valid"
-                   (TIf (TVar "v3_cert_idx_valid",
-                      (TLet ("CURRENT-CERT-INDEX",
-                         TVar "v3_cert_idx",
+             (TLet ("CURRENT-CERT-INDEX",
+               TVar "v3_cert_idx",
                          (* Lane 48r2 S2: the TxCert payload shape
                             (table field 1). *)
                          (check_ledger_field
@@ -9120,8 +9106,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                               bind_primop PTailList [TVar "v3_cert_fields"]
                                 "v3_cert_datum_tail"
                                 (bind_primop PHeadList
-                                   [TVar "v3_cert_datum_tail"] datum_var body)))))),
-                      TError "S-02A: invalid Certifying certificate index payload")))))))
+                                   [TVar "v3_cert_datum_tail"] datum_var body)))))))))
     | Rewarding ->
       (* RewardingScript = Constr 2 [Credential]
          Bind CURRENT-STAKE-CRED (Data, holding the Credential Constr
@@ -9172,11 +9157,12 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                bind_primop PHeadList [TVar "v3_vote_fields"] datum_var body))))
     | Proposing ->
       (* ProposingScript = Constr 5 [Integer, ProposalProcedure]
-         Validate the index's integer Data roundtrip, then bind
-         CURRENT-PROPOSAL-INDEX (UnIData'd integer, the index into
+         Bind CURRENT-PROPOSAL-INDEX (UnIData'd integer, the index into
          txInfo.proposalProcedures) and CURRENT-PROPOSAL (the raw Data
          Constr; ProposalProcedure carries deposit, return address,
-         governance action). *)
+         governance action). The kind probe above is the payload check:
+         unwrap/re-wrap always roundtrips on integers, so the equality
+         arm could never reject and only cost bytes. *)
       validate_constr ~tag_kind:`Purpose ~data_var:si_var ~pair_var:"v3_prop_pair"
         ~tag_var:"v3_prop_tag" ~fields_var:"v3_prop_fields"
         ~tag:P.ScriptInfo.proposing_tag
@@ -9192,15 +9178,8 @@ let generate_v3_preamble ctx (purpose : program_purpose)
              "v3_prop_idx_data"
           (bind_primop PUnIData [TVar "v3_prop_idx_data"]
              "v3_prop_idx"
-             (bind_primop PIData [TVar "v3_prop_idx"]
-                "v3_prop_idx_roundtrip"
-                (bind_primop PEqualsData
-                   [TVar "v3_prop_idx_data";
-                    TVar "v3_prop_idx_roundtrip"]
-                   "v3_prop_idx_valid"
-                   (TIf (TVar "v3_prop_idx_valid",
-                      (TLet ("CURRENT-PROPOSAL-INDEX",
-                         TVar "v3_prop_idx",
+             (TLet ("CURRENT-PROPOSAL-INDEX",
+               TVar "v3_prop_idx",
                          (* Lane 48r2 S2: the ProposalProcedure payload shape
                             (table field 1). *)
                          (check_ledger_field
@@ -9216,8 +9195,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                               bind_primop PTailList [TVar "v3_prop_fields"]
                                 "v3_prop_datum_tail"
                                 (bind_primop PHeadList
-                                   [TVar "v3_prop_datum_tail"] datum_var body)))))),
-                      TError "S-02A: invalid Proposing proposal index payload")))))))
+                                   [TVar "v3_prop_datum_tail"] datum_var body)))))))))
   in
 
   (* R2 tail: the script-info item is bound raw, but the position
