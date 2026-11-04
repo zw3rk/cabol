@@ -348,6 +348,18 @@ let compile_source_with ?requested_optimization ?config ?params_sidecar
   match resolved with
   | Error diags -> refuse diags
   | Ok policy -> (
+  (* D2 (user decision 2026-11-05): the direct-call fallback merge above
+     carries no level, so resolve it here from the effective level, the
+     same rule as the product choke point. *)
+  let level =
+    match requested_optimization with
+    | Some level -> level
+    | None -> (
+        match config with
+        | Some c -> c.Cabol_backend.Backend_config.optimization
+        | None -> Cabol_common.Optimization_level.default)
+  in
+  let policy = Cabol_common.Check_policy.with_d2_for_level level policy in
   match parse_and_check ~filename src with
   | Error diags -> refuse diags
   | Ok checked -> (

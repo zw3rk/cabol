@@ -856,7 +856,20 @@ let compile_source_v2_with ?requested_optimization ?config ?purpose ?(filename =
   | Error diag -> { artifacts = None; diagnostics = [ diag ] }
   | Ok policy ->
   (* Singular v2 owner continues below. [policy] is the merged check
-     policy. The locked compiler is the only route that lowers it. *)
+     policy. The locked compiler is the only route that lowers it.
+     D2 (user decision 2026-11-05) keys off the effective level
+     (requested, else the config the backend compiles with, else the
+     O3 backend default): at default/O3 the D2-eligible kind probes
+     drop, at -O0/-O1/-O2 every named check stays. *)
+  let level =
+    match requested_optimization with
+    | Some level -> level
+    | None -> (
+        match config with
+        | Some c -> c.Cabol_backend.Backend_config.optimization
+        | None -> Cabol_common.Optimization_level.default)
+  in
+  let policy = Cabol_common.Check_policy.with_d2_for_level level policy in
   (* Singular v2 owner (OX-E03/E09): [select_current_route], then exactly
      one parser. The chosen owner's error is final — no residual, RD,
      recovery-vault, or Menhir-after-canonical fallback. RT-P1: retired

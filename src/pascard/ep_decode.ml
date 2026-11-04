@@ -247,12 +247,18 @@ let if_tag_is b ~tag ~want ~then_ ~else_ : C.term =
 
 (** Require Data-constructor [want] (see [data_tag]); anything else runs
     [reject]. Lane 57: with field-kinds off every kind probe is omitted,
-    whatever guards it; the unwrap still faults on the wrong kind. *)
+    whatever guards it; the unwrap still faults on the wrong kind.
+    D2 (user decision 2026-11-05): with the D2 bit set (default/O3
+    level) an [~unwraps] probe drops the same way — every caller below
+    ([expect_constr_exact], [expect_bytes], [expect_int], and the tag
+    arms) continues with the matching [unConstrData]/[unBData]/[unIData],
+    which faults on the wrong kind; -O0/-O1 keep every named check. *)
 let expect_data_tag ?(unwraps = false) b ~d ~want ~reject (k : unit -> C.term)
     : C.term =
   if
     (unwraps
-    && not (class_on b Cabol_common.Check_policy.Fault_guards))
+    && (not (class_on b Cabol_common.Check_policy.Fault_guards)
+       || Cabol_common.Check_policy.d2_on b.policy))
     || not (class_on b Cabol_common.Check_policy.Field_kinds)
   then k ()
   else
