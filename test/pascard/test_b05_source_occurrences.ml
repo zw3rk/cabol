@@ -39,10 +39,19 @@ let test_canonical_optimized_origins _ =
        the shared canonical purpose gate): the gate binds ctx once more at
        each require site, so at O0/O1/O2 every occurrence appears twice, in
        the same order; O3 still meets 6:11 before 7:13, once each. No
-       position is lost or moved — only the multiplicity grows. *)
+       position is lost or moved — only the multiplicity grows.
+       Lane 48r5 merge of main d74a24b2d (lane 42 continuation sharing):
+       sweep_shared_continuations shares the gate-added duplicate ctx
+       continuation at O1/O2 (O1 program 91099 -> 51145 bytes, one shared
+       k_shared_k body applied per site), so each site appears once; O0
+       (no sweep) and O3 keep their shapes. Positions and order are
+       unchanged — verified with CABOL_DEBUG_NO_SWEEP=1, which restores
+       the doubled shape, and by pluc accept + 3 reject vectors identical
+       on both O1 programs. *)
     let expected =
       match level with
-      | L.O0 | L.O1 | L.O2 -> [7,13;6,11;7,13;6,11]
+      | L.O0 -> [7,13;6,11;7,13;6,11]
+      | L.O1 | L.O2 -> [7,13;6,11]
       | L.O3 -> [6,11;7,13]
     in
     assert_equal ~msg:"each occurrence retains its own position after UPLC reordering"
@@ -85,10 +94,13 @@ let test_derived_map_and_bytes _ =
        exact order; positions unchanged — the exact-position assertion in the
        origins test above still checks every position.
        Lane 48r3: same gate-added ctx use per require site as above — the
-       derived map doubles at O0/O1/O2 in the same order; O3 unchanged. *)
+       derived map doubles at O0/O1/O2 in the same order; O3 unchanged.
+       Lane 48r5 merge of main d74a24b2d (lane 42 continuation sharing):
+       same sharing as above singles O1/O2; O0 and O3 unchanged. *)
     let expected =
       match level with
-      | L.O0 | L.O1 | L.O2 -> [7,13;6,11;7,13;6,11]
+      | L.O0 -> [7,13;6,11;7,13;6,11]
+      | L.O1 | L.O2 -> [7,13;6,11]
       | L.O3 -> [6,11;7,13]
     in
     assert_equal ~msg:"derived mapping follows the term's reordered use sites"
@@ -106,12 +118,18 @@ let test_derived_map_and_bytes _ =
        Lane 48r3: the gate-added ctx uses are likewise covered by the
        override, so every ctx node maps to the explicit evidence (10 nodes
        at O0/O1/O3, 11 at O2 where the O2 pipeline keeps one extra node);
-       the non-override map still carries the real use-site positions. *)
+       the non-override map still carries the real use-site positions.
+       Lane 48r5 merge of main d74a24b2d (lane 42 continuation sharing):
+       the shared O1/O2 bodies have fewer ctx nodes (8 covered at O1, 10
+       at O2 where the extra node is shared away); the surviving shared
+       O1 use keeps its structural purpose-declaration origin (3,1), which
+       the lane-42 contract preserves on the shared call, so it is listed
+       exactly. O0 and O3 keep 10 covered nodes. *)
     let explicit_expected =
       match level with
       | L.O0 -> List.init 10 (fun _ -> (99,2))
-      | L.O1 -> List.init 10 (fun _ -> (99,2))
-      | L.O2 -> List.init 11 (fun _ -> (99,2))
+      | L.O1 -> [(99,2);(99,2);(99,2);(99,2);(3,1);(99,2);(99,2);(99,2);(99,2)]
+      | L.O2 -> List.init 10 (fun _ -> (99,2))
       | L.O3 -> List.init 10 (fun _ -> (99,2))
     in
     assert_equal ~msg:"explicit use evidence overrides uses while leaving the structural parameter origin"
