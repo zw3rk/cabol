@@ -108,7 +108,7 @@
   },
   "local_authority": {
     "layout": "src/common/plutus_v3.ml",
-    "layout_sha256": "06e993b0687d4a72267b024f3544dee6647c082e2d1262988829437219bc1257",
+    "layout_sha256": "46229a237fbc78a2d37a8678e145338511e302670e35101258e4d8a8d3566bf8",
     "official_derivation_evidence": "lode/critical-review/ox-d04-live-chain-conformance-2026-09-02/README.md",
     "official_derivation_evidence_sha256": "b897632dd21e830196a7b77de0e7ee5c54f0e261383921a1d5a3e12b082d82f6"
   },
