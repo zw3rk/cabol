@@ -930,13 +930,14 @@ let test_m3_cu162_proposing _ =
 
 let test_m3_cu115_rewarding _ =
   let artifact = compile_cli ~label:"cu115" (cu115_src ()) in
-  (* Staking credential unwraps to a 28-byte own hash; nothing moves,
-     so the mint invariant holds at zero; the fee datum carries zero
-     minimums and no percentage, so the fee gate skips the payout and
-     the entry accepts. The credential is a single Credential
-     (Constr 0 [bytes]): a doubly-wrapped value is not ledger-buildable
-     and the purpose gate rejects it. *)
+  (* The V3 rewarding payload IS the credential (Constr 0|1 [bytes]):
+     the own hash is its field 0 (one unwrap, arm-agnostic). With an
+     empty census nothing moves, so the mint invariant holds at zero;
+     the fee datum carries zero minimums and no percentage, so the fee
+     gate skips the payout and the entry accepts. A doubly-wrapped
+     value is not ledger-buildable and the purpose gate rejects it. *)
   let own_hash = Bytes.make 28 'o' in
+  let wrong_hash = Bytes.make 28 'w' in
   let staking_cred = U.Constr (Z.zero, [ U.B own_hash ])
   in
   let fee_datum =
@@ -970,7 +971,58 @@ let test_m3_cu115_rewarding _ =
     U.Constr (Z.of_int P.ScriptInfo.rewarding_tag, [ staking_cred ])
   in
   assert_accept ~label:"cu115 rewarding" artifact
-    (with_script_info base rewarding_info)
+    (with_script_info base rewarding_info);
+  (* Ledger-shaped nonzero census at the own script credential: 5
+     lovelace locked, nothing unlocked, exactly 5 uADA minted under
+     the own hash — the valid withdraw/mint-equality case accepts. *)
+  let script_address hash =
+    U.Constr
+      (Z.zero, [ U.Constr (Z.one, [ U.B hash ]); U.Constr (Z.one, []) ])
+  in
+  let ada_value lovelace =
+    U.Map
+      [ (U.B Bytes.empty, U.Map [ (U.B Bytes.empty, U.I (Z.of_int lovelace)) ]) ]
+  in
+  let mint_value policy name qty =
+    U.Map
+      [ ( U.B policy,
+          U.Map [ (U.B (Bytes.of_string name), U.I (Z.of_int qty)) ] ) ]
+  in
+  let no_datum = U.Constr (Z.zero, []) in
+  let locked_out =
+    tx_out ~address:(script_address own_hash) ~value:(ada_value 5)
+      ~datum:no_datum
+  in
+  let funded_base =
+    base
+    |> with_txinfo_field P.TxInfo.outputs (U.DataList [ locked_out ])
+    |> with_txinfo_field P.TxInfo.mint (mint_value own_hash "uADA" 5)
+  in
+  assert_accept ~label:"cu115 rewarding mint-equality" artifact
+    (with_script_info funded_base rewarding_info);
+  (* Unequal quantity: the same census with only 3 uADA minted rejects. *)
+  let short_base =
+    with_txinfo_field P.TxInfo.mint (mint_value own_hash "uADA" 3) funded_base
+  in
+  assert_reject ~label:"cu115 rewarding unequal-mint" artifact
+    (with_script_info short_base rewarding_info);
+  (* Wrong own hash: the payload names a credential whose census (5
+     lovelace unlocked at it, nothing locked, no mint) does not
+     balance, so the mint-equality leg rejects. *)
+  let wrong_cred = U.Constr (Z.zero, [ U.B wrong_hash ]) in
+  let wrong_info =
+    U.Constr (Z.of_int P.ScriptInfo.rewarding_tag, [ wrong_cred ])
+  in
+  let unlocked_in =
+    tx_in_info
+      (tx_out ~address:(script_address wrong_hash) ~value:(ada_value 5)
+         ~datum:no_datum)
+  in
+  let wrong_base =
+    base |> with_txinfo_field P.TxInfo.inputs (U.DataList [ unlocked_in ])
+  in
+  assert_reject ~label:"cu115 rewarding wrong-hash" artifact
+    (with_script_info wrong_base wrong_info)
 
 
 

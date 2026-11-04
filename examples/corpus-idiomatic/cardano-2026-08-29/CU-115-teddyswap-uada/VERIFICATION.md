@@ -45,6 +45,24 @@
 - mechanical state: parsed-clean
 - diagnostic: cardalog.locked.manifest.v1 | route: locked-surface | entry: uada_staking/1 | clauses: 4
 
+## M3 EP-CABOL purpose:29 evaluation (2026-11-04, lane 48 r8)
+
+- V3 fix: the cabol rewarding leg took the own hash as field 0 of the
+  V3 Credential payload (one unwrap, arm-agnostic) — V2->V3 translation:
+  StakingCredential wrapper removed by the ledger. Source StakingPtr
+  assert has no V3 counterpart (LIMITATIONS.md).
+- Maintained test: test/test_ep_purpose.ml `test_m3_cu115_rewarding`
+  (`EP-CABOL purpose:29:m3-cu115-rewarding`), ledger-shaped contexts:
+- accept: zero-census rewarding (no script-credential movement, empty mint,
+  zero-minimum/Nothing fee datum skips the payout)
+- accept: valid withdraw/mint-equality (5 lovelace locked at the own
+  script credential, nothing unlocked, exactly 5 uADA minted under the
+  own hash)
+- reject: spending subject via the same entry (boundary decode)
+- reject: unequal quantity (same census, 3 uADA minted)
+- reject: wrong own hash (payload names a credential with 5 lovelace
+  unlocked, nothing locked, no mint — mint-equality fails)
+
 ## R1 K1 provenance
 
 - 2026-10-07 (lane K1, branch family/k1-res01): karda route re-run on this
