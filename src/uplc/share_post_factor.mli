@@ -9,6 +9,11 @@
     disables it (output then equals the pre-lane-43 bytes). O0/O1/O2
     output is unchanged. [~is_z] recognizes the Z fixpoint combinator
     (the sanctioned loop form); argument-position lambdas under any
-    other call head refuse. *)
+    other call head refuse.
+
+    Precondition: binders are globally unique (no complete name bound
+    twice), as [Structural_validator] guarantees pre-opt in the
+    pipeline. Terms violating it — including any inner lambda
+    rebinding an outer or prelude name — are returned unchanged. *)
 
 val share_post_factor : is_z:(Uplc_ast.term -> bool) -> Uplc_ast.term -> Uplc_ast.term

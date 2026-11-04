@@ -687,10 +687,12 @@ let bound_trace = ref ("", "")
     dispatch). A branch lambda past saturation — a bool scrutinee's
     branch (a value: 0 fields) or an over-saturated pair/constr
     tail — escapes to an unknown consumer and refuses, as does any
-    lambda branch whose saturation the scrutinee shape cannot
-    establish ([case_branch_fields]: unConstrData/pair,
-    unListData/list and bool templates, else shape-matched on
-    well-typed compiler output). A lambda in strict argument position
+    lambda branch whose saturation the scrutinee kind cannot
+    establish ([case_branch_fields]: unConstrData-headed/pair-constant,
+    unListData-headed/list-constant and bool/nullary templates; an
+    unknown scrutinee kind never establishes saturation, even when the
+    branch arities look like a two-field dispatch — R3 B2). A lambda
+    in strict argument position
     ([X] into [Lambda]) refuses: the closure value is built once per
     counted evaluation but its body runs per downstream application,
     which the path cannot bound (forwarded closures — the lane-41
@@ -770,29 +772,28 @@ let rec case_head t =
     spine arity [k] (sibling arities [ks]): how many constructor
     fields the dispatch applies the branch to. [None] when the shape
     gives no sound entry. The templates mirror what the compiler
-    emits: single-branch pair cases (unConstrData, pair constants,
-    or shape-matched arity 2), two-branch list cases with arities
-    {0, 2} in either branch order (unListData, list constants, or
-    shape-matched — the compiler emits both orders), and
-    bool/nullary cases (0 fields: any lambda branch escapes to the
-    case consumer). Shape matching assumes well-typed compiler
-    output (a well-typed (1,[2]) or (2,{0,2}) case scrutinises a
-    2-field constructor, so the dispatch applies the fields and the
-    body runs once per dispatch); the ill-typed escaping shapes of
-    the esc probes — bool branches of arity 1, pair/list tails of
-    arity 3, (2,[1,1]) and (2,[1,3]) — never match a template and
-    refuse. *)
+    emits, and only for ESTABLISHED scrutinee kinds: single-branch
+    pair cases (unConstrData-headed spines, pair constants),
+    two-branch list cases with arities {0, 2} in either branch order
+    (unListData-headed spines, list constants — the compiler emits
+    both orders), and bool/nullary cases (0 fields: any lambda branch
+    escapes to the case consumer). An UNKNOWN scrutinee kind never
+    yields an entry, even when the branch arities look like a
+    two-field dispatch: a (1,[2]) case on an unknown scrutinee may
+    instead return the branch without applying any fields (a Bool
+    False scrutinee takes branch 0 unapplied), so the lambdas escape
+    to an unknown consumer and run an unbounded number of times
+    downstream while the charge counted one dispatch (R3 B2). The
+    ill-typed escaping shapes of the esc probes — bool branches of
+    arity 1, pair/list tails of arity 3, (2,[1,1]) and (2,[1,3]) —
+    never match a template and refuse. *)
 let case_branch_fields scrut m _i _k ks =
   match case_head scrut with
   | BoolK | NullaryK -> Some 0
   | PairK -> if m = 1 then Some 2 else None
   | ListK ->
       if m = 2 && List.sort compare ks = [ 0; 2 ] then Some 2 else None
-  | UnknownK -> (
-      match (m, List.sort compare ks) with
-      | 1, [ 2 ] -> Some 2
-      | 2, [ 0; 2 ] -> Some 2
-      | _ -> None)
+  | UnknownK -> None
 
 let bound_mult ~is_z prelude_set core steps =
   let cap = 1_000_000_000_000 in
@@ -1052,6 +1053,19 @@ and decide_param ~is_z _prelude prelude_set core _key g _first_set =
       | None -> Refuse "unbounded-path"
       | Some total ->
           let params = g.slots in
+          (* Always-lambda value-binding invariant: a params-mode
+             definition with no parameters would be a STRICT binding
+             ([f = body]), evaluating the shared body eagerly at the
+             ancestor — including an originally unselected branch —
+             instead of once per call site (R3 B3: moved_error ran the
+             false branch; prelude_shadow flipped error to integer).
+             Require at least one helper parameter. Unreachable on
+             precondition-valid inputs (same key means same slot
+             count, so empty first slots with differing free sets
+             cannot arise), but the refusal keeps the constructor
+             total if it ever does. *)
+          if params = [] then Refuse "empty-params"
+          else
           let binders = binders_of g.first in
           if List.exists (fun p -> NSet.mem p binders) params then Refuse "unhygienic-param"
           else
@@ -1189,12 +1203,22 @@ let call_at f mode_a slots_first prelude_set occurrence =
     descendants, exactly as the old key-then-descend order. *)
 let replace_under prelude_set key f mode_a slots_first at =
   let rec go term : summary * term =
-    let s, term' =
-      match term with
-      | TLocated (loc, inner) ->
-          let si, inner' = go inner in
-          (si, if inner' == inner then term else TLocated (loc, inner'))
-      | _ -> (
+    match term with
+    | TLocated (loc, inner) ->
+        (* Location wrappers are transparent to replacement exactly as
+           they are to the census ([view] strips them; keys never
+           contain locations). Matching again at the wrapper would
+           rewrite one original occurrence twice: the inner walk
+           already replaced the occurrence with a call, and the
+           wrapper-level [call_at] would then read slots from the
+           rewritten call — whose fresh helper is an extra free
+           variable — tripping the slot-count assertion (R3 B1). Each
+           original occurrence is therefore matched at most once, at
+           the inner level; the wrapper is only restored. *)
+        let si, inner' = go inner in
+        (si, if inner' == inner then term else TLocated (loc, inner'))
+    | _ ->
+        let s, term' =
           match view term with
           | TLocated _ -> assert false (* unreachable: [view] strips *)
           | Var (Name _ as name) as v -> (sum_var prelude_set name, v)
@@ -1231,11 +1255,11 @@ let replace_under prelude_set key f mode_a slots_first at =
                 | Builtin b -> sum_builtin b
                 | Error -> sum_error
                 | _ -> assert false),
-                c ))
-    in
-    if compare_skey s.key key = 0 then
-      (s, call_at f mode_a slots_first prelude_set term')
-    else (s, term')
+                c )
+        in
+        if compare_skey s.key key = 0 then
+          (s, call_at f mode_a slots_first prelude_set term')
+        else (s, term')
   in
   snd (go at)
 
@@ -1435,10 +1459,22 @@ and apply_take_full prelude_set used core key g t =
   splice core t.ancestor new_ancestor
 
 (** Entry point: share repeated subterms the factoring pass strands,
-    deciding on final flat bytes with ancestor-bounded multiplicity. *)
+    deciding on final flat bytes with ancestor-bounded multiplicity.
+    Input precondition (enforced here, at the exported boundary): binders
+    are globally unique — no complete name bound twice in the whole term,
+    exactly what [Structural_validator] guarantees pre-opt in the pipeline
+    ([DuplicateBinderUnique] is a [SevError]). The bottom-up keys and every
+    scope check resolve binders by complete name, so a rebound complete name
+    breaks their premises: an inner lambda rebinding a prelude name keeps the
+    [SKPrelude] key while changing the meaning, differently scoped terms share
+    one key, and with empty slot lists the take builds a strict
+    parameter-less definition (R3 B3). Offending terms are returned unchanged;
+    the pipeline never presents them (pre-opt validation rejects them before
+    O3), so production behavior is unaffected. *)
 let share_post_factor ~is_z term =
   let prelude, core = split_prelude term in
   if core_has_debruijn core then term
+  else if Structural_validator.find_duplicate_binder_uniques term <> [] then term
   else
     let prelude_set = NSet.of_list (List.map fst prelude) in
     let used = all_names term in
