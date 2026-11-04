@@ -5672,13 +5672,15 @@ END CONTRACT test-input-count-multislot-keeps-value-decode.
 let test_v3_preamble_primop_baseline _ =
   (* 8 historical + 5 from the lane-48 Spending TxOutRef payload check
      (the TxOutRef kind, the Constr kind, the tag, and the two field
-     kinds). The null-check count below is unchanged: single-tag
-     checks share their continuation, so no body is duplicated. *)
+     kinds). The null-check count below gains 3 from the same check:
+     the 2-field TxOutRef constructor is walked with an explicit null
+     test per position (2 steps + the end-of-list test), so no short
+     or long list reaches a TailList fault. *)
   assert_equal ~printer:string_of_int
     ~msg:"V3 preamble equality checks" 13
     (v3_preamble_primop_count Cps_ast.PEq);
   assert_equal ~printer:string_of_int
-    ~msg:"V3 preamble null checks" 26
+    ~msg:"V3 preamble null checks" 29
     (v3_preamble_primop_count Cps_ast.PNullList);
   let bounded_shape =
     Str.global_replace
@@ -5696,8 +5698,10 @@ let test_v3_preamble_primop_baseline _ =
   with
   | Ok prog ->
       let body = (Transform.transform_program prog).body in
+      (* Same +3 as the baseline pin above: the preamble validates the
+         outer ScriptContext rather than the declared fields. *)
       assert_equal ~printer:string_of_int
-        ~msg:"V3 preamble is independent of the declared context shape" 26
+        ~msg:"V3 preamble is independent of the declared context shape" 29
         (count_primop Cps_ast.PNullList body)
   | Error err ->
       assert_failure
