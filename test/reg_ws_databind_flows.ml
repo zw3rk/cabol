@@ -1,4 +1,4 @@
-(** Lane 59 r2: WORKING-STORAGE scalars that receive Data keep working.
+(** Lane 59 r3: WORKING-STORAGE scalars that receive Data keep working.
 
     The r1 fix (leave WS leaf scalars unmarked so operand lifting wraps
     their native initial values) is only half of the representation
@@ -8,9 +8,12 @@
     MOVE), into a USAGE DATA leaf, or from a table element (which MOVE
     unwraps to native). Binding raw Data without marking makes a later
     lift wrap the Data value a second time ([bData]/[iData] of Data
-    faults `Type mismatch'). The r2 amendment
-    ([Transform.mark_data_bound] at the MOVE site that binds raw Data)
-    restores the mark, decided at the write instead of the declaration.
+    faults `Type mismatch'). The r3 rule (controller option A) keeps
+    EXACTLY MAIN's representation for every name with a Data-valued
+    write anywhere (MAIN's declaration blanket plus its CALL-site
+    marks, restored verbatim) and only leaves written-nowhere WS
+    leaves unmarked; the r2 write-site marks and seeding pre-pass are
+    gone.
 
     Each cell compiles with HEAD (CABOL_REVIEW_CLI) at -O 1 and default
     and evaluates with pluc under a ledger-shaped minting context;
@@ -222,12 +225,11 @@ let src_move_name_perform =
         DO-WORK.\n           MOVE POLICY-SYMBOL TO WS-NAME.\n"
       ^ lookup_using "WS-NAME")
 
-(* CALL-bind inside IF, CALL-arg use after END-IF (lane 59 r2 seed
-   pin): the IF body binds WS-A to raw Data; the later CALL consumes
-   WS-A as Data. Lowering builds the join before the branch, so only
-   the seeding pre-pass (or the declaration blanket) marks WS-A in
-   time. Redeemer Constr(0,[Constr(0,[I 9])]): field 0 is
-   Constr(0,[I 9]), whose field 0 is I 9. *)
+(* CALL-bind inside IF, CALL-arg use after END-IF: the IF body binds
+   WS-A (a USAGE DATA leaf with a Data-valued write) to raw Data; the
+   later CALL consumes WS-A as Data. WS-A keeps MAIN's declaration
+   mark, so no seeding is needed. Redeemer Constr(0,[Constr(0,[I
+   9])]): field 0 is Constr(0,[I 9]), whose field 0 is I 9. *)
 let src_call_bind_if_use =
   prog ~id:"WSF-CALL-IF-USE"
     ~ws:
@@ -240,9 +242,9 @@ let src_call_bind_if_use =
        0 RETURNING WS-A.\n           GOBACK RETURNING WS-A.\n"
 
 (* CALL-bind inside a PERFORM VARYING loop, CALL-arg use after the
-   loop (the CU-005 BID shape): the loop-exit continuation is lowered
-   before the loop body, so without seeding the post-loop use lifts
-   the raw Data value a second time. *)
+   loop (the CU-005 BID shape): WS-A has a Data-valued write, so it
+   keeps MAIN's declaration mark and the post-loop use passes the raw
+   Data value through. *)
 let src_call_bind_loop_use =
   prog ~id:"WSF-CALL-LOOP-USE"
     ~ws:
@@ -257,9 +259,9 @@ let src_call_bind_loop_use =
 
 (* Chained Data MOVE: LINKAGE bytes into one USAGE DATA leaf, then
    into a second, then use the second as the policy with a
-   VALUE-initialised name. The second MOVE's mark depends on the
-   first's, so only fixpoint seeding (or the declaration blanket)
-   marks the use in time. *)
+   VALUE-initialised name. Both leaves have Data-valued writes, so
+   both keep MAIN's declaration marks (the fixed-point analysis
+   closes the chain whatever the paragraph order). *)
 let src_chained_data =
   prog ~id:"WSF-CHAIN-DATA"
     ~ws:

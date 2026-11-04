@@ -2306,47 +2306,7 @@ and transform_stmt_body ctx stmt =
         match src_raw_data_desc with
         | None ->
             if src_needs_unwrap then unwrap_with src_unwrap_primop id
-            else (
-              (* Lane 59 r2: a bare source name that already holds raw
-                 Data binds raw Data here: a marked name (an earlier
-                 Data-binding MOVE, a CALL RETURNING name, a script
-                 parameter, a WS table/group), a preamble-bound
-                 CURRENT-* Data name, or a SELECT-derived script name
-                 (the same already-Data set
-                 [Transform_expr.lift_operand_to_data] passes through).
-                 The declaration pass no longer marks WS leaf scalars,
-                 so mark the destination at this write — otherwise a
-                 later operand lift would wrap the Data value a second
-                 time. Names holding native scalars stay unmarked and
-                 lift by wrapping, as before. *)
-              (match src.node with
-              | OpIdentifier src_id
-                when Utils.is_data_bound src_id
-                     || src_id = "CURRENT-POLICY-ID"
-                     || src_id = "CURRENT-SPENDING-UTXO"
-                     || src_id = "CURRENT-CERTIFICATE"
-                     || src_id = "CURRENT-STAKE-CRED"
-                     || src_id = "CURRENT-VOTER"
-                     || src_id = "CURRENT-PROPOSAL"
-                     || List.mem src_id ctx.select_utxo_names
-                     || List.mem src_id ctx.select_script_names ->
-                  Utils.mark_data_bound id
-              | OpFunctionCall (fname, _)
-                when (match Cabol_validation.Type_checker.function_result_kind
-                            (Cabol_validation.Type_checker
-                             .normalise_function_name
-                               fname)
-                      with
-                      | Cabol_validation.Type_checker.RData -> true
-                      | _ -> false) ->
-                  (* A Data-returning builtin FUNCTION (I-DATA,
-                     B-DATA, LIST-DATA, HEAD-LIST, ...) binds raw Data
-                     here; mark for the same reason. Scalar results
-                     (RBool/RInt/RBytes/...) bind natives and stay
-                     unmarked. *)
-                  Utils.mark_data_bound id
-              | _ -> ());
-              bind_scalar id src_term)
+            else bind_scalar id src_term
         | Some src_desc -> (
             let dest_desc = Transform_expr.find_data_desc ctx id in
             let dest_keeps_data =
@@ -2354,13 +2314,7 @@ and transform_stmt_body ctx stmt =
               | Some d -> d.usage = Some Data || has_data_children d
               | None -> false
             in
-            if dest_keeps_data then (
-              (* Lane 59 r2: raw Data bound into a Data-keeping
-                 destination. Mark at this write for the same reason
-                 as above (the declaration pass leaves WS leaf scalars
-                 unmarked). *)
-              Utils.mark_data_bound id;
-              bind_scalar id src_term)
+            if dest_keeps_data then bind_scalar id src_term
             else if has_data_children src_desc then
               Error.raise_located !Utils.current_stmt_loc
                 (Printf.sprintf
@@ -7960,36 +7914,18 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
   (* USAGE DATA names hold raw Plutus Data values. Register them in
      the same table used by data-constr-field-data and MAP-OF DATA
      iteration so operand lifting/comparison does not wrap or unwrap
-     them as bytestrings or integers. LINKAGE entries read Data, and
-     WORKING-STORAGE tables bind List Data, so both keep the marking.
-     A WORKING-STORAGE leaf scalar (no OCCURS, no subordinates, no
-     MAP-OF) binds a raw scalar at init — never Data — so it is left
-     unmarked and operand lifting wraps it (lane 59 C1: a marked
-     USAGE BYTE-STRING scalar reached equalsData raw and faulted
-     `Type mismatch: Expected data constant', e.g. CU-129's
-     value-of-mint-asset token-name key). Names assigned Data by a
-     CALL are still marked at the assignment site. *)
-  let rec mark_data_usage ~is_linkage ~in_table entries =
+     them as bytestrings or integers. *)
+  let rec mark_data_usage entries =
     List.iter (fun (entry : data_entry node) ->
       match entry.node with
       | DataDescription d ->
-          let table_here = d.occurs <> None || d.occurs_dynamic in
-          let holds_data =
-            is_linkage || table_here || in_table || d.map_of <> None
-            || d.subordinates <> []
-          in
-          if d.usage = Some Data && holds_data then
-            Utils.mark_data_bound d.name;
-          mark_data_usage ~is_linkage ~in_table:(in_table || table_here)
-            d.subordinates
+          if d.usage = Some Data then Utils.mark_data_bound d.name;
+          mark_data_usage d.subordinates
       | ConditionName _ -> ())
       entries
   in
-  mark_data_usage ~is_linkage:false ~in_table:false
-    data_div.node.working_storage;
-  List.iter
-    (fun (_name, _loc, entries) ->
-      mark_data_usage ~is_linkage:true ~in_table:false entries)
+  mark_data_usage data_div.node.working_storage;
+  List.iter (fun (_name, _loc, entries) -> mark_data_usage entries)
     data_div.node.linkage_records;
 
   (* SCRIPT-PARAMETERS binders (CBL-41) are raw-Data names: register
@@ -8059,37 +7995,52 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
     require returning every mutated variable, which we don't yet
     thread. *)
 
-(** Lane 59 r2: order-independent Data-bind seeding.
+(** Lane 59 r3 (controller ruling, option A): conservative native-lift
+    analysis.
 
-    Statement lowering builds a statement's continuation before the
-    statement itself, so a mark recorded at a write site during
-    lowering can land too late: a use that executes after the bind is
-    frequently lowered before the bind's site runs, and the
-    earlier-lowered use already committed to an [iData]/[bData] lift
-    around a value that is raw Data at runtime ([Type mismatch:
-    Expected integer constant] — e.g. CU-005's BID path, where
-    post-loop uses of WS-OWN-OUT are lowered before the loop body's
-    CALL ... RETURNING WS-OWN-OUT marks it).
+    B1 (review r1): the r2 write-site marks made the mark mean "ever
+    assigned Data", so a name MAIN leaves native (e.g. a WS COMP-5
+    scalar overwritten by a native MOVE after a Data MOVE) was marked
+    and a later lifted use passed a native where Data was expected
+    ([Type mismatch: Expected data constant]), while the fault moved
+    between valid inputs on the conditional variants. The required
+    direction is NO behaviour regression vs MAIN on any program.
 
-    The seed runs before Stage 1 lowers any body and records every
-    name any write site binds to raw Data — the same decision each
-    site makes when it lowers (MOVE [bind_src], the Data-result CALL
-    builtins, PERFORM ... IN map key/value, EVALUATE MATCHING arm
-    binds). The walk repeats to fixpoint so chained MOVEs (C bound
-    from B, B bound from A) converge whatever order lowering visits
-    them. It is monotone (marks are only added), term-free (no fresh
-    names) and never raises: a shape lowering refuses still fails at
-    lowering time with its own diagnostic.
+    Rule (A): a WORKING-STORAGE leaf scalar with NO Data-valued write
+    on any path in the whole program (closed over MOVE chains to a
+    true fixed point) is native and is lifted at Data uses (the CU-129
+    fix: such a leaf holds its native init scalar); every name with
+    at least one Data-valued write keeps EXACTLY MAIN's
+    representation and lowering. MAIN's declaration pass marks every
+    [USAGE DATA] name and MAIN's lowering never marks at MOVE sites,
+    so with both restored verbatim this analysis only SUBTRACTS the
+    declaration mark from written-nowhere WS leaves, before Stage 1
+    lowers any body. For programs whose names all have a Data-valued
+    write nothing is subtracted and the output is byte-identical to
+    MAIN.
 
-    Soundness note: the seed is flow-insensitive — a name bound to
-    Data anywhere is treated as Data-holding at every lifted use.
-    That restores the pre-501 blanket behaviour exactly for the
-    Data-bound class while keeping the 501 fix (pure-native names
-    stay unmarked and lift as before). A single name holding a native
-    value at one use and a Data value at another (a conditional
-    Data-bind feeding an unconditional Data-position use) is
-    unsupported: give the two values two names. *)
-let seed_data_bound_names ctx paragraph_bodies =
+    B2: the walk iterates the whole program (entry paragraph
+    included) to a least fixed point, so chained MOVEs (X40 bound
+    from X39 ... bound from X0) converge however paragraphs are
+    ordered. No pass cap can stop early: the bound below is only a
+    safety net far above the finite name count and fails closed with
+    a located internal error. Monotone (names only added), term-free
+    (no fresh names).
+
+    Flow-insensitivity is deliberate and conservative: a name bound
+    to Data anywhere is treated as Data-holding at every lifted use,
+    exactly like MAIN's blanket mark. Erring inclusive (a name kept
+    marked) reproduces MAIN; erring exclusive would fault. A single
+    name holding a native at one use and Data at another keeps MAIN's
+    behaviour (double-wrap fault or accept, whichever MAIN does). *)
+let unmark_native_ws_leaves ctx paragraph_bodies =
+  (* Names with at least one Data-valued write anywhere. Local to one
+     compilation; the global mark table is only selectively cleared
+     below, never consulted (it still holds MAIN's blanket
+     declaration marks at this point). *)
+  let data_writes : (string, unit) Hashtbl.t = Hashtbl.create 64 in
+  let note_data_write name = Hashtbl.replace data_writes name () in
+  let has_data_write name = Hashtbl.mem data_writes name in
   let has_data_children (desc : data_description) =
     List.exists
       (fun (entry : data_entry node) ->
@@ -8164,31 +8115,75 @@ let seed_data_bound_names ctx paragraph_bodies =
       "CURRENT-PROPOSAL";
     ]
   in
-  (* Mirror of [bind_src]'s mark decision: does this MOVE bind raw
-     Data into the identifier destination? *)
+  (* Mirror of [bind_src]'s [dest_keeps_data]: a destination that
+     keeps Data binds the source term raw. *)
+  let dest_keeps_data dest_id =
+    match Transform_expr.find_data_desc ctx dest_id with
+    | Some d -> d.usage = Some Data || has_data_children d
+    | None -> false
+  in
+  (* A declared non-leaf Data holder (table, group, MAP-OF): its bare
+     name denotes a raw Data value (List Data / Constr) at runtime.
+     A leaf scalar is deliberately excluded — a leaf with no
+     Data-valued write holds its native init scalar (the CU-129 fix). *)
+  let is_nonleaf_data_holder name =
+    match Transform_expr.find_data_desc ctx name with
+    | Some d ->
+        d.occurs <> None || d.occurs_dynamic || d.map_of <> None
+        || has_data_children d
+    | None -> false
+  in
+  let is_script_param name =
+    List.exists (fun (n, _) -> n = name) ctx.script_params
+  in
+  (* A bare source name denotes a runtime Data value when it is
+     already known to hold one: proven by a Data-valued write earlier
+     in this fixpoint, preamble/SELECT/script-parameter bound, or a
+     declared non-leaf Data holder. Never the global mark table: at
+     this point it still holds MAIN's blanket declaration marks,
+     which include written-nowhere leaf scalars holding natives. *)
+  let src_holds_data name =
+    has_data_write name
+    || List.mem name preamble_data
+    || List.mem name ctx.select_utxo_names
+    || List.mem name ctx.select_script_names
+    || is_script_param name
+    || is_nonleaf_data_holder name
+  in
+  let is_data_function fname =
+    match
+      Cabol_validation.Type_checker.function_result_kind
+        (Cabol_validation.Type_checker.normalise_function_name fname)
+    with
+    | Cabol_validation.Type_checker.RData -> true
+    | _ -> false
+  in
+  (* A copy-bound source (MOVE's [bind_scalar] path, SET ... TO)
+     denotes Data at the destination. Literals and scalar FUNCTION
+     results are natives. A qualified WS read may project Data out of
+     a group (linkage-qualified reads unwrap and are excluded by the
+     caller's [src_needs_unwrap] guard); an array element is raw Data
+     at the operand level (a MOVE write unwraps it, a SET write
+     copies it — the callers account for the difference). *)
+  let copy_source_holds_data src =
+    match src with
+    | OpIdentifier src_id -> src_holds_data src_id
+    | OpQualified _ | OpQualifiedMulti _ -> true
+    | OpFunctionCall (fname, _) -> is_data_function fname
+    | OpArrayAccess _ | OpQualifiedArray _ -> true
+    | OpLiteral _ | OpInteger _ | OpBool _ -> false
+  in
+  (* Mirror of [bind_src]'s bind decision: does this MOVE bind raw
+     Data into the identifier destination? A declaration-level Data
+     source binds raw into a Data-keeping destination; otherwise the
+     destination takes what a copy-bind of the source denotes, unless
+     lowering unwraps it to a native first. *)
   let move_binds_data src dest_id =
     match src_data_desc src with
-    | Some _ -> (
-        match Transform_expr.find_data_desc ctx dest_id with
-        | Some d -> d.usage = Some Data || has_data_children d
-        | None -> false)
+    | Some _ -> dest_keeps_data dest_id
     | None ->
         if src_needs_unwrap src then false
-        else
-          match src with
-          | OpIdentifier src_id ->
-              Utils.is_data_bound src_id
-              || List.mem src_id preamble_data
-              || List.mem src_id ctx.select_utxo_names
-              || List.mem src_id ctx.select_script_names
-          | OpFunctionCall (fname, _) -> (
-              match
-                Cabol_validation.Type_checker.function_result_kind
-                  (Cabol_validation.Type_checker.normalise_function_name fname)
-              with
-              | Cabol_validation.Type_checker.RData -> true
-              | _ -> false)
-          | _ -> false
+        else copy_source_holds_data src
   in
   (* Mirror of the Data-result CALL builtins: the exact set whose
      builders call [Utils.mark_data_bound] on their RETURNING name.
@@ -8233,31 +8228,72 @@ let seed_data_bound_names ctx paragraph_bodies =
         | _ -> true)
   in
   (* Mirror of [transform_perform_varying_map]'s key/value marks: raw
-     Data ends stay marked so downstream CALLs skip the re-lift. *)
-  let seed_map_binders map_name key_var value_var =
+     Data ends hold Data. *)
+  let note_map_binders map_name key_var value_var =
     match
       Transform_expr.map_decl_of_operand ctx (OpIdentifier map_name)
     with
     | Some md ->
         (match md.key_type with
-        | MapData -> Utils.mark_data_bound key_var
+        | MapData -> note_data_write key_var
         | _ -> ());
         (match md.value_type with
-        | MapData -> Utils.mark_data_bound value_var
+        | MapData -> note_data_write value_var
         | _ -> ())
     | None -> ()
+  in
+  (* MOVE CORRESPONDING copies each matched source leaf into its
+     destination leaf (see [transform_move_corresponding]: [TLet
+     (qdst, TVar qsrc)] per pair). A destination leaf holds Data
+     afterwards exactly when its source leaf does. Group lookup can
+     fail here (unknown group); lowering then refuses with its own
+     diagnostic, so the analysis stays silent — a refused program has
+     no runtime behaviour to classify. A LINKAGE destination group is
+     refused at lowering too ([CBL-57]); only WS destinations are
+     recorded. *)
+  let note_corr_writes src_record dest_record =
+    (match Transform_expr.corr_find_group ctx dest_record with
+    | Some (Transform_expr.Corr_ws _) -> (
+        match
+          ( Transform_expr.corr_find_group ctx src_record,
+            Transform_expr.corr_find_group ctx dest_record )
+        with
+        | Some src_group, Some dest_group ->
+            let pairs =
+              Transform_expr.corr_match_pairs
+                (Transform_expr.corr_leaf_paths
+                   (Transform_expr.corr_group_subs src_group))
+                (Transform_expr.corr_leaf_paths
+                   (Transform_expr.corr_group_subs dest_group))
+            in
+            List.iter
+              (fun ((src_name, _), (dest_name, _)) ->
+                if src_holds_data src_name then
+                  note_data_write dest_name)
+              pairs
+        | _ -> ())
+    | _ -> ())
   in
   let rec walk_stmts stmts = List.iter (fun s -> walk_stmt s.node) stmts
   and walk_stmt = function
     | MoveStmt (src, dest) -> (
         match dest with
         | OpIdentifier id ->
-            if move_binds_data src.node id then Utils.mark_data_bound id
+            if move_binds_data src.node id then note_data_write id
         | _ -> ())
+    | MoveCorresponding (src_record, dest_record, false) ->
+        (try note_corr_writes src_record dest_record
+         with _ -> ())
+    | MoveCorresponding (_, _, true) -> ()
+    | SetStmt (SetIndex (id, value)) ->
+        (* Lowering copies the operand verbatim ([TLet (id,
+           transform_operand value)]): the destination holds Data
+           exactly when the operand denotes it (no unwrap). *)
+        if copy_source_holds_data value then note_data_write id
     | CallStmt call -> (
         match call.returning with
         | Some result ->
-            if call_binds_data call then Utils.mark_data_bound result
+            if call_binds_data call then note_data_write result
         | None -> ())
     | IfStmt { then_stmts; else_stmts; _ } ->
         walk_stmts then_stmts;
@@ -8274,7 +8310,7 @@ let seed_data_bound_names ctx paragraph_bodies =
           (fun arm ->
             List.iter
               (fun b ->
-                if arm_bind_binds_data b then Utils.mark_data_bound b)
+                if arm_bind_binds_data b then note_data_write b)
               arm.arm_binds;
             walk_stmts arm.arm_stmts)
           arms;
@@ -8298,12 +8334,11 @@ let seed_data_bound_names ctx paragraph_bodies =
         | Some stmts -> walk_stmts stmts
         | None -> ())
     | MoveDisclosureStmt _
-    | MoveCorresponding _
+    | SetStmt (SetCondition _)
     | InspectStmt _
     | InspectReplacingStmt _
     | StringStmt _
     | UnstringStmt _
-    | SetStmt _
     | ValidateStmt _
     | AssertStmt _
     | RejectStmt _
@@ -8323,21 +8358,88 @@ let seed_data_bound_names ctx paragraph_bodies =
         walk_stmts body
     | PerformTestAfter inner -> walk_perform inner
     | PerformVaryingMap { key_var; value_var; map_name; body } ->
-        seed_map_binders map_name key_var value_var;
+        note_map_binders map_name key_var value_var;
         walk_stmts body
     | PerformParagraph _ | PerformThru _ -> ()
   in
-  (* Least-fixpoint closure: chained MOVEs converge whatever order
-     lowering visits them (marks only added, so [n] iterations
-     suffice for chains of depth [n]; 32 is defensive). *)
-  let rec loop n =
-    if n <= 0 then ()
-    else
-      let before = Hashtbl.length Utils.data_bound_names in
-      List.iter walk_stmts paragraph_bodies;
-      if Hashtbl.length Utils.data_bound_names > before then loop (n - 1)
+  (* B2: iterate to a least fixed point — no pass cap can stop
+     early. Each non-terminal pass adds at least one name, so at most
+     [name_count] passes are ever needed; the bound below is only a
+     safety net far above that count and fails closed with a located
+     internal error instead of silently accepting a half-closed
+     chain (which would double-wrap the tail: B2's [iData] of Data). *)
+  let name_count =
+    let rec count_entries acc entries =
+      List.fold_left
+        (fun acc entry ->
+          match entry.node with
+          | DataDescription d -> count_entries (acc + 1) d.subordinates
+          | ConditionName _ -> acc)
+        acc entries
+    in
+    let ws = count_entries 0 ctx.working_storage_entries in
+    let linkage =
+      List.fold_left
+        (fun acc (_, _, entries) -> count_entries acc entries)
+        0 ctx.linkage_records
+    in
+    ws + linkage + List.length ctx.script_params + 1
   in
-  loop 32
+  let fallback_loc =
+    match
+      List.find_map
+        (fun stmts ->
+          match stmts with
+          | s :: _ -> Some s.loc
+          | [] -> None)
+        paragraph_bodies
+    with
+    | Some loc -> Some loc
+    | None -> Some Cabol_common.Ast.dummy_loc
+  in
+  let max_passes = (10 * name_count) + 100 in
+  let rec loop n =
+    if n <= 0 then
+      Transform_error.raise_located fallback_loc
+        (Printf.sprintf
+           "internal error: lane 59 r3 Data-write analysis did not \
+            converge after %d passes over %d names"
+           max_passes name_count)
+    else
+      let before = Hashtbl.length data_writes in
+      List.iter walk_stmts paragraph_bodies;
+      if Hashtbl.length data_writes > before then loop (n - 1)
+  in
+  loop max_passes;
+  (* Option (A), second half: drop the declaration mark from
+     written-nowhere WORKING-STORAGE leaf scalars. Such a leaf holds
+     its native init scalar at every use (a Data value can only
+     arrive via a Data-valued write, of which the fixpoint found
+     none), so operand lifting must wrap it — the CU-129 fix. Only
+     top-level (01) leaves qualify: nested leaves lower through
+     group bindings and keep MAIN's mark. REDEFINES-involved names
+     keep MAIN's mark too (an alias write splices into shared
+     storage, which the write walk attributes to the alias). Every
+     other name — in particular every name with a Data-valued write
+     — keeps EXACTLY MAIN's mark, hence MAIN's lowering. *)
+  let redefined_names =
+    List.fold_left
+      (fun acc (alias_name, (base_name, _)) ->
+        alias_name :: base_name :: acc)
+      [] ctx.redefines
+  in
+  List.iter
+    (fun entry ->
+      match entry.node with
+      | DataDescription d
+        when d.usage = Some Data
+             && d.occurs = None && not d.occurs_dynamic
+             && d.map_of = None && d.subordinates = []
+             && (not (has_data_write d.name))
+             && (not (List.mem d.name redefined_names)) ->
+          Utils.unmark_data_bound d.name
+      | _ -> ())
+    ctx.working_storage_entries
 
 let transform_procedure ctx proc_div =
   let paragraphs = proc_div.node.paragraphs in
@@ -8357,12 +8459,13 @@ let transform_procedure ctx proc_div =
                 (para.node.name, List.concat para.node.sentences))
               paragraphs }
       in
-      (* Lane 59 r2: seed order-independent Data-bind marks before
-         Stage 1 lowers any body (see [seed_data_bound_names]):
-         lowering builds continuations before the statements that
-         continue them, so in-lowering marks can land after an
-         earlier-lowered use already committed to a lift. *)
-      seed_data_bound_names ctx
+      (* Lane 59 r3 (option A): drop declaration marks from WS leaf
+         scalars with no Data-valued write anywhere (fixed point over
+         the whole program, entry paragraph included) before Stage 1
+         lowers any body — see [unmark_native_ws_leaves]. Names with
+         a Data-valued write keep EXACTLY MAIN's marks, hence MAIN's
+         lowering. *)
+      unmark_native_ws_leaves ctx
         (List.map (fun (_, stmts) -> stmts) ctx.paragraph_stmts);
       (* Stage 1: transform every non-entry paragraph body in
          source order. Each body may contain unresolved
