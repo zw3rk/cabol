@@ -55,9 +55,12 @@ let when_data_kind supply span data_var want body =
    also drops it when ledger-context is off. [unwrap ()] is the argument of
    [when_data_kind], so its binders are allocated first, the same order as
    the checked form. *)
+(** Lane 57: with field-kinds off every kind probe is omitted,
+    whatever guards it; the unwrap still faults on the wrong kind. *)
 let skips_kind policy ~ledger =
   (ledger && not (Policy.class_on policy Policy.Ledger_context))
   || not (Policy.class_on policy Policy.Fault_guards)
+  || not (Policy.class_on policy Policy.Field_kinds)
 
 let with_unwrapped ?(policy = Policy.all_on) ?(ledger = false) supply span
     data_var ~kind ~prim ~label body =
@@ -289,9 +292,12 @@ let project_context_unchecked supply span ~policy ~purpose ~ctx_var ~body =
                                             si_fields = Some si_fields }
                                       in
                                       if
-                                        not
-                                          (Policy.class_on policy
-                                             Policy.Purpose)
+                                        (not
+                                           (Policy.class_on policy
+                                              Policy.Purpose))
+                                        || not
+                                             (Policy.class_on policy
+                                                Policy.Purpose_tag)
                                       then with_snd supply span si_pair after
                                       else
                                         let tag, _ =
@@ -311,8 +317,12 @@ let project_context_unchecked supply span ~policy ~purpose ~ctx_var ~body =
    drops only the ScriptInfo tag; the arity and the spent reference stay. *)
 let with_context ?(policy = Policy.all_on) supply span ~purpose ~ctx_var ~body
     =
-  if not (Policy.class_on policy Policy.Ledger_context) then
-    project_context_unchecked supply span ~policy ~purpose ~ctx_var ~body
+  (* Lane 57: txinfo-arity off drops the envelope proofs the same way
+     ledger-context off does; the purpose tag still follows purpose. *)
+  if
+    (not (Policy.class_on policy Policy.Ledger_context))
+    || not (Policy.class_on policy Policy.Txinfo_arity)
+  then project_context_unchecked supply span ~policy ~purpose ~ctx_var ~body
   else
     with_unconstr ~policy supply span ctx_var (fun pair ->
         with_fst supply span pair (fun tag ->
@@ -355,29 +365,69 @@ let with_context ?(policy = Policy.all_on) supply span ~purpose ~ctx_var ~body
                                            let fault =
                                              Policy.class_on policy
                                                Policy.Fault_guards
+                                             && Policy.class_on policy
+                                                  Policy.Field_kinds
+                                           in
+                                           (* Lane 57: scriptinfo-payload
+                                              off drops the ScriptInfo
+                                              arity proof; the fields
+                                              stay projected and the
+                                              tail stays empty, as on
+                                              the unchecked path. *)
+                                           let si_shapes =
+                                             Policy.class_on policy
+                                               Policy.Scriptinfo_payload
                                            in
                                            with_unconstr ~policy supply span
                                              scriptinfo (fun si_pair ->
                                                let after si_fields =
-                                                 exact_tracked supply span
-                                                   si_fields [ 1 ] arity
-                                                   reject
-                                                   (fun si_tails ->
-                                                     with_spent_ref ~fault
-                                                       supply span named
-                                                       si_fields
-                                                       (body
-                                                          { decoded with
-                                                            si_fields =
-                                                              Some si_fields;
-                                                            si_maybe_tail =
-                                                              List.assoc 1
-                                                                si_tails }))
+                                                 if not si_shapes then
+                                                   body
+                                                     { decoded with
+                                                       si_fields =
+                                                         Some si_fields;
+                                                       si_maybe_tail = "" }
+                                                 else
+                                                   exact_tracked supply span
+                                                     si_fields [ 1 ] arity
+                                                     reject
+                                                     (fun si_tails ->
+                                                       (* Lane 57:
+                                                          txoutref-walk off
+                                                          drops the nested
+                                                          TxOutRef check;
+                                                          it binds nothing,
+                                                          so skipping runs
+                                                          the body. *)
+                                                       let cont =
+                                                         body
+                                                           { decoded with
+                                                             si_fields =
+                                                               Some
+                                                                 si_fields;
+                                                             si_maybe_tail =
+                                                               List.assoc 1
+                                                                 si_tails }
+                                                       in
+                                                       if
+                                                         not
+                                                           (Policy.class_on
+                                                              policy
+                                                              Policy.Txoutref_walk)
+                                                       then cont
+                                                       else
+                                                         with_spent_ref
+                                                           ~fault supply span
+                                                           named si_fields
+                                                           cont)
                                                in
                                               if
-                                                not
-                                                  (Policy.class_on policy
-                                                     Policy.Purpose)
+                                                (not
+                                                   (Policy.class_on policy
+                                                      Policy.Purpose))
+                                                || not
+                                                     (Policy.class_on policy
+                                                        Policy.Purpose_tag)
                                               then
                                                 with_snd supply span si_pair
                                                   after
@@ -397,15 +447,24 @@ let with_context ?(policy = Policy.all_on) supply span ~purpose ~ctx_var ~body
    LIST value, which the membership walk consumes directly. *)
 let with_signers ?(policy = Policy.all_on) supply span ~txinfo_fields
     ~sigs_tail ~body =
-  if not (Policy.class_on policy Policy.Ledger_context) then
+  (* Lane 57: txinfo-arity off takes the re-walk path the same way
+     ledger-context off does; the proven tail is unbound then. *)
+  if
+    (not (Policy.class_on policy Policy.Ledger_context))
+    || not (Policy.class_on policy Policy.Txinfo_arity)
+  then
     nth supply span txinfo_fields Pv3.TxInfo.signatories (fun signatories ->
         with_un_list ~policy ~ledger:true supply span signatories body)
   else
     let fault_on = Policy.class_on policy Policy.Fault_guards in
-    (* [kind] is the inlined ChooseData before unBData / unListData. The
-       null test that ends the walk, and the 28-byte length, stay. *)
+    (* Lane 57: field-kinds off drops the inlined ChooseData probes too.
+       The null test that ends the walk, and the 28-byte length, stay. *)
     let kind data want cont =
-      if fault_on then when_data_kind supply span data want cont else cont
+      if
+        fault_on
+        && Policy.class_on policy Policy.Field_kinds
+      then when_data_kind supply span data want cont
+      else cont
     in
     let sp = Runtime.builder_span span in
   (* [sigs_tail] is the TxInfo tail after 8 advances, exposed by the
@@ -850,7 +909,12 @@ let project_validity_upper_unchecked supply span ~policy ~txinfo_fields ~body =
    t + 1; an infinite or malformed lower bound rejects. *)
 let with_validity_lower ?(policy = Policy.all_on) supply span ~txinfo_fields
     ~range_tail ~body =
-  if not (Policy.class_on policy Policy.Ledger_context) then
+  (* Lane 57: txinfo-arity off takes the unchecked projection the same
+     way ledger-context off does; the proven tail is unbound then. *)
+  if
+    (not (Policy.class_on policy Policy.Ledger_context))
+    || not (Policy.class_on policy Policy.Txinfo_arity)
+  then
     project_validity_lower_unchecked supply span ~policy ~txinfo_fields ~body
   else
   let sp = Runtime.builder_span span in
@@ -959,7 +1023,12 @@ let with_validity_lower ?(policy = Policy.all_on) supply span ~txinfo_fields
    bound reads (0, true) so every fence is FALSE; malformed rejects. *)
 let with_validity_upper ?(policy = Policy.all_on) supply span ~txinfo_fields
     ~range_tail ~body =
-  if not (Policy.class_on policy Policy.Ledger_context) then
+  (* Lane 57: txinfo-arity off takes the unchecked projection the same
+     way ledger-context off does; the proven tail is unbound then. *)
+  if
+    (not (Policy.class_on policy Policy.Ledger_context))
+    || not (Policy.class_on policy Policy.Txinfo_arity)
+  then
     project_validity_upper_unchecked supply span ~policy ~txinfo_fields ~body
   else
   let sp = Runtime.builder_span span in
@@ -1195,10 +1264,15 @@ let rec with_datum_fields ?(policy = Policy.all_on) supply span ~si_fields
     ~maybe_tail ~(record : Core.record_declaration) ~body =
   (* [maybe_tail] is the ScriptInfo tail after 1 advance, exposed by the
      purpose check (ledger on); heading it replaces the [nth] re-descent.
-     Ledger-context off re-walks with [nth] as before. *)
+     Ledger-context off re-walks with [nth] as before. Lane 57:
+     txinfo-arity or scriptinfo-payload off re-walks too: the tail is
+     unbound then (the envelope/arity proof that exposed it is gone). *)
   (fun si_fields ->
-          (if not (Policy.class_on policy Policy.Ledger_context) then
-             nth supply span si_fields 1
+          (if
+             (not (Policy.class_on policy Policy.Ledger_context))
+             || not (Policy.class_on policy Policy.Txinfo_arity)
+             || not (Policy.class_on policy Policy.Scriptinfo_payload)
+           then nth supply span si_fields 1
            else with_head supply span maybe_tail)
             (fun maybe ->
               with_unconstr ~policy supply span maybe (fun maybe_pair ->
