@@ -5006,6 +5006,17 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
   let has_scalar_pic m =
     match Transform_expr.find_pic ctx m with Some _ -> true | None -> false
   in
+  (* Lane 58 (K1): an OCCURS table is a table capture, never a scalar
+     one — PIC-bearing or not. Unwrapping its whole Data list with
+     unIData/unBData faults at the call site. Only non-table linkage
+     reads take the PIC-directed unwrap; K_table names pass raw chains
+     exactly like the no-PIC twin already does. *)
+  let is_unwrapped_linkage_read m =
+    is_linkage m && has_scalar_pic m
+    && (match Transform_expr.binding_kind_of ctx m with
+        | K_table _ -> false
+        | K_element | K_unknown -> true)
+  in
   let direct_linkage_writes_of name =
     match List.assoc_opt name para_stmts with
     | Some stmts ->
@@ -5128,9 +5139,7 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
               let writes = trans_writes_of name in
               let mentions = trans_mentions_of name in
               let link_mentions =
-                List.filter
-                  (fun m -> is_linkage m && has_scalar_pic m)
-                  mentions
+                List.filter is_unwrapped_linkage_read mentions
               in
               let link_writes = List.filter is_linkage writes in
               let direct_link_writes = direct_linkage_writes_of name in
