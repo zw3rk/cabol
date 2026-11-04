@@ -1,6 +1,17 @@
 (** UPLC optimization passes *)
 
 open Uplc_ast
+open Factor_model
+
+(** Re-exports required by [optimize.mli] (the definitions now live in
+    [Factor_model], the single cost model). *)
+let factor_lovelace_per_byte = Factor_model.factor_lovelace_per_byte
+let factor_lovelace_per_cek_step = Factor_model.factor_lovelace_per_cek_step
+let factor_typical_loop_iterations = Factor_model.factor_typical_loop_iterations
+let factor_loop_contacts = Factor_model.factor_loop_contacts
+let factor_steps_per_call = Factor_model.factor_steps_per_call
+let factor_defn_binding_steps = Factor_model.factor_defn_binding_steps
+let factor_flat_bits = Factor_model.factor_flat_bits
 
 (** Debug-only pass bisection: [CABOL_DEBUG_UPLC_DISABLE] names O3 passes to
     skip, comma-separated, from: zshare, forcedelay, eta, float, cse,
@@ -2161,9 +2172,9 @@ let nulltest_to_list_case term = map_with_env [] try_nulltest_to_list term
     one let ([Apply] + [Lambda], 8 bits), parameter lambdas (4 bits
     each) and, per call, the head variable (12 bits) plus one [Apply]
     and one argument per parameter (16 bits each). A candidate is taken
-    only when that saving clears a 48-bit margin (about 6 bytes: the
-    flat model tracks the measured sizes within ~1 %, and the margin
-    absorbs constant/case-shape approximation error). Candidates are
+    only when that saving is positive (the 48-bit margin from the
+    round-2 model was removed in R4: the fee rule now carries the
+    conservatism). Candidates are
     chosen greedily, largest saving first, and counts are recomputed
     from scratch after each choice, so overlapping candidates resolve
     without double-counting (same-key occurrences can never nest: a
@@ -2201,315 +2212,8 @@ let nulltest_to_list_case term = map_with_env [] try_nulltest_to_list term
     Only [Lambda]/[Apply] nodes are introduced, so the evaluator and
     tracer need no change. *)
 
-(** 7-bit-group natural width from the flat model (one byte minimum). *)
-let factor_nat_bits n =
-  let bits = ref 8 in
-  let m = ref n in
-  while !m >= 128 do
-    m := !m lsr 7;
-    bits := !bits + 8
-  done;
-  !bits
 
-(** Flat type-tag node count: 1 per base type, list adds 2, pair adds 3. *)
-let rec factor_ty_nodes = function
-  | TyInteger | TyByteString | TyString | TyUnit | TyBool | TyData -> 1
-  | TyList ety -> 2 + factor_ty_nodes ety
-  | TyPair (a, b) -> 3 + factor_ty_nodes a + factor_ty_nodes b
-
-(** Flat type width in bits: 5 per node plus 1 (measured vs pluc). *)
-let factor_ty_bits ty = (5 * factor_ty_nodes ty) + 1
-
-(** Zigzag for flat integer scalars. *)
-let factor_zz v = if Z.sign v >= 0 then Z.shift_left v 1 else Z.sub (Z.shift_left (Z.neg v) 1) Z.one
-
-(** 7-bit LE group count (one byte minimum). *)
-let factor_nat_groups x =
-  let n = ref 1 in
-  let m = ref x in
-  while Z.compare !m (Z.of_int 128) >= 0 do
-    m := Z.shift_right !m 7;
-    incr n
-  done;
-  !n
-
-(** Compact integer value bits after the form marker, by magnitude
-    (mag = v if v >= 0 else -v-1): 9/17/25/33 bits at mag < 64/8192/2^20/2^27.
-    Measured vs pluc (see factor-r2 model). Refuses (fails) beyond huge. *)
-let factor_compact_int_bits v =
-  let mag = if Z.sign v >= 0 then v else Z.sub (Z.neg v) Z.one in
-  if Z.compare mag (Z.of_int 64) < 0 then 9
-  else if Z.compare mag (Z.of_int 8192) < 0 then 17
-  else if Z.compare mag (Z.of_int 1048576) < 0 then 25
-  else if Z.compare mag (Z.of_int 134217728) < 0 then 33
-  else failwith "factor_compact_int_bits: magnitude too large"
-
-(** CBOR integer length in bytes (PlutusData deterministic encoding). *)
-let factor_cbor_int_len v =
-  let m = if Z.sign v >= 0 then v else Z.sub (Z.neg v) Z.one in
-  if Z.compare m (Z.of_int 24) < 0 then 1
-  else if Z.compare m (Z.of_int 256) < 0 then 2
-  else if Z.compare m (Z.of_int 65536) < 0 then 3
-  else if Z.compare m (Z.of_int 4294967296) < 0 then 5
-  else if Z.compare m (Z.of_string "18446744073709551616") < 0 then 9
-  else
-    let nb = (Z.numbits m + 7) / 8 in
-    2 + (1 + nb)
-
-(** CBOR bytestring length in bytes (PlutusData chunked at 64). *)
-let factor_cbor_bs_len n =
-  if n <= 23 then 1 + n
-  else if n <= 64 then 2 + n
-  else
-    let k = (n + 63) / 64 in
-    let r = n mod 64 in
-    2 + n + (2 * k) - (if 1 <= r && r <= 23 then 1 else 0)
-
-(** CBOR length in bytes of PlutusData (definite forms with separators). *)
-let rec factor_cbor_len = function
-  | I v -> factor_cbor_int_len v
-  | B b -> factor_cbor_bs_len (Bytes.length b)
-  | Map ps ->
-      let n = List.length ps in
-      let h = if n < 24 then 1 else if n < 256 then 2 else if n < 65536 then 3 else 5 in
-      h + List.fold_left (fun acc (a, b) -> acc + factor_cbor_len a + factor_cbor_len b) 0 ps
-  | DataList xs ->
-      if xs = [] then 1
-      else 2 + List.fold_left (fun acc x -> acc + factor_cbor_len x) 0 xs
-  | Constr (t, fs) ->
-      let taglen =
-        if Z.compare t (Z.of_int 7) < 0 then 2
-        else if Z.compare t (Z.of_int 128) < 0 then
-          let ct = 1280 + (Z.to_int (Z.sub t (Z.of_int 7))) in
-          if ct < 256 then 2 else 3
-        else 2 + 1 + factor_cbor_int_len t
-      in
-      if fs = [] then taglen + 1
-      else taglen + 2 + List.fold_left (fun acc x -> acc + factor_cbor_len x) 0 fs
-
-(** CBOR total with 0xff separators every 255 content bytes. *)
-let factor_cbor_total d =
-  let c = factor_cbor_len d in
-  if c >= 1 then c + ((c - 1) / 255) else c
-
-(** Flat chunked-blob width in bits for n content bytes (8-bit end mark). *)
-let factor_chunks_bits n =
-  if n = 0 then 8
-  else
-    let full, rem = n / 255, n mod 255 in
-    (full * (8 + (8 * 255))) + (if rem > 0 then 8 + (8 * rem) else 0) + 8
-
-(** Scalar bare widths (list/pair elements): int groups, bool 1, unit 0. *)
-let factor_bare_bits ty v =
-  match ty, v with
-  | TyInteger, Integer z -> 8 * factor_nat_groups (factor_zz z)
-  | TyBool, Bool _ -> 1
-  | TyUnit, Unit -> 0
-  | _ -> failwith "factor_bare_bits: non-scalar element"
-
-(** Chunked-blob element width (bytestring/string/data). *)
-let factor_blob_bits ty v =
-  match ty, v with
-  | TyData, Data d -> 8 + (8 * factor_cbor_total d) + 8
-  | (TyByteString, ByteString b) -> factor_chunks_bits (Bytes.length b)
-  | (TyString, String s) -> factor_chunks_bits (String.length s)
-  | _ -> failwith "factor_blob_bits: shape mismatch"
-
-(** Pair element-shape markers (measured vs pluc, see factor-r2 model).
-    Returns [(m1, m2)] widths in bits for the two separators. *)
-let factor_pair_markers pctx s1 s2 =
-  let m1 =
-    match pctx with
-    | `Scalar -> (match s2 with `List -> 8 | `Pair -> 6 | _ -> 2)
-    | `List -> (match s2 with `List -> 5 | `Pair -> failwith "pair marker" | _ -> 7)
-    | `Nested -> 8
-  in
-  let m2 =
-    match pctx with
-    | `Scalar -> (
-        match s1 with
-        | `Integer | `Unit -> 2
-        | `Bool -> 1
-        | `List | `Pair -> 6
-        | `Chunked -> 8)
-    | `List -> 8
-    | `Nested -> 8
-  in
-  (m1, m2)
-
-(** Element shape class for marker selection. *)
-let factor_eshape = function
-  | TyByteString | TyString | TyData -> `Chunked
-  | TyInteger -> `Integer
-  | TyBool -> `Bool
-  | TyUnit -> `Unit
-  | TyList _ -> `List
-  | TyPair _ -> `Pair
-
-(** Flat width in bits of a list value (without con tag/ty). *)
-let rec factor_list_bits ty vs top =
-  match vs with
-  | [] -> 0
-  | _ ->
-      let ety = match ty with TyList e -> e | _ -> failwith "list ty" in
-      let total = ref 0 in
-      List.iteri
-        (fun i e ->
-          let first = top && i = 0 in
-          let eb =
-            match factor_eshape ety with
-            | `Chunked -> (if first then 3 else 7) + factor_blob_bits ety e
-            | `Pair -> (
-                match (ety, e) with
-                | TyPair (t1, t2), Pair (_, _, c1, c2) ->
-                    factor_pair_bits t1 t2 c1 c2 `List
-                | _ -> failwith "pair elem")
-            | `List -> (
-                match e with
-                | List (t, vs) -> factor_list_bits t vs false
-                | _ -> failwith "list elem")
-            | _ -> factor_bare_bits ety e
-          in
-          total := !total + 1 + eb)
-        vs;
-      !total + 1
-
-(** Flat width in bits of a pair value (without con tag/ty). *)
-and factor_pair_bits t1 t2 c1 c2 pctx =
-  let s1 = factor_eshape t1 in
-  let s2 = factor_eshape t2 in
-  let m1, m2 = factor_pair_markers pctx s1 s2 in
-  let b1 =
-    match s1 with
-    | `Chunked -> m1 + factor_blob_bits t1 c1
-    | `Pair -> (
-        match (t1, c1) with
-        | TyPair (u1, u2), Pair (_, _, d1, d2) ->
-            if pctx <> `Scalar then failwith "pair ctx";
-            6 + factor_pair_bits u1 u2 d1 d2 `Nested
-        | _ -> failwith "pair elem")
-    | `List -> (
-        match c1 with
-        | List (t, vs) -> factor_list_bits t vs false
-        | _ -> failwith "list elem")
-    | (`Integer | `Bool | `Unit) -> factor_bare_bits t1 c1
-  in
-  let b2 =
-    match s2 with
-    | `Chunked -> m2 + factor_blob_bits t2 c2
-    | `Pair -> (
-        match (t2, c2) with
-        | TyPair (u1, u2), Pair (_, _, d1, d2) ->
-            if pctx <> `Scalar then failwith "pair ctx";
-            6 + factor_pair_bits u1 u2 d1 d2 `Nested
-        | _ -> failwith "pair elem")
-    | `List -> (
-        match c2 with
-        | List (t, vs) -> factor_list_bits t vs false
-        | _ -> failwith "list elem")
-    | (`Integer | `Bool | `Unit) -> factor_bare_bits t2 c2
-  in
-  b1 + b2
-
-(** Constant width in bits, following the measured flat model (no Marshal:
-    integers use compact widths, structured constants use type-driven
-    element widths with separators). Falls back to a conservative small
-    size on shapes outside the model so candidates are never inflated. *)
-let factor_const_bits = function
-  | Integer v -> (
-      try 8 + factor_compact_int_bits v
-      with Failure _ -> 10 + (8 * factor_nat_groups (factor_zz v)))
-  | ByteString b -> 4 + factor_ty_bits TyByteString + 6 + factor_chunks_bits (Bytes.length b)
-  | String s -> 4 + factor_ty_bits TyString + 6 + factor_chunks_bits (String.length s)
-  | Bool _ -> 4 + factor_ty_bits TyBool + 1
-  | Unit -> 4 + factor_ty_bits TyUnit
-  | Data d -> (
-      try 4 + factor_ty_bits TyData + 6 + 8 + (8 * factor_cbor_total d) + 8
-      with Failure _ -> 32)
-  | List (ty, cs) -> (
-      try 4 + factor_ty_bits (TyList ty) + factor_list_bits (TyList ty) cs true
-      with Failure _ -> 32)
-  | Pair (t1, t2, c1, c2) -> (
-      try 4 + factor_ty_bits (TyPair (t1, t2)) + factor_pair_bits t1 t2 c1 c2 `Scalar
-      with Failure _ -> 32)
-
-(** Estimated flat width in bits of a term. Bound variables use their
-    de Bruijn depth (free variables count 12 bits: tag plus one index
-    byte); this is an estimator for profitability ranking, not the
-    encoder. *)
-let factor_flat_bits term =
-  let rec go env = function
-    | TLocated (_, t) -> go env t
-    | Var (DeBruijn i) -> 4 + factor_nat_bits i
-    | Var (Name _ as name) -> (
-        match index_of name env 0 with
-        | Some d -> 4 + factor_nat_bits d
-        | None -> 12)
-    | Lambda (name, body) -> 4 + go (name :: env) body
-    | Apply (f, x) -> 4 + go env f + go env x
-    | Delay t -> 4 + go env t
-    | Force t -> 4 + go env t
-    | Constant c -> factor_const_bits c
-    | Builtin _ -> 11
-    | Error -> 4
-    | Case (scrutinee, branches) ->
-        let branch_bits =
-          List.fold_left (fun acc b -> acc + go env b) 0 branches
-        in
-        5 + List.length branches + go env scrutinee + branch_bits
-  and index_of name env depth =
-    match env with
-    | [] -> None
-    | binder :: rest ->
-        if binder = name then Some depth else index_of name rest (depth + 1)
-  in
-  go [] term
-
-(** Minimum subtree width for a factoring candidate (8 bytes: the same
-    floor the duplicate-byte census uses). *)
-let min_factor_bits = 64
-
-(* Lane 42 R7 used an estimator-plus-margin artifact gate
-   ([artifact_gate_pick] with a 2048-bit margin). R8 decides on exact
-   encoded bytes instead ([Cabol_backend.Compile.gate_pick_winner]),
-   so the margin and pick are removed; the estimator stays for the
-   O3 factoring pass ranking. *)
-
-(** Fee prices from the pinned protocol parameters (see
-    scripts/cost/fee.py): one script byte 44 lovelace, one CEK step
-    16,000 CPU + 100 memory. *)
-let factor_lovelace_per_byte = 44.0
-
-(** Lovelace per added CEK step: 16,000 CPU at 0.0000721 plus 100
-    memory at 0.0577, i.e. 6.9236 (the exact pinned figure; the
-    review shorthand 6.9 would undercharge). *)
-let factor_lovelace_per_cek_step =
-  (16000.0 *. 0.0000721) +. (100.0 *. 0.0577)
-
-(** Typical-transaction policy (user decision 2026-10-24): factor
-    inside list walks and other re-entered code when the bytes saved
-    cover the added steps for up to N = 32 iterations per loop
-    level. Transactions whose walked lists stay within that size
-    always pay less; much larger batches may pay slightly more.
-    Documented in USAGE.md and
-    lode/language-family/cost-autoresearch-2026-10-13/PLAN.md. *)
-let factor_typical_loop_iterations = 32
-
-(** R7 (R4-F4, controller ruling 2026-10-24): a level's step body is
-    charged 33 contacts per evaluation of the Z site: 32 iterations
-    plus the terminal contact (a 32-element list walk evaluates the
-    body 33 times: once per element plus once for the empty tail).
-    Nested levels multiply (33 x 33). Never redefine the batch as 31
-    elements and never infer data bounds. *)
-let factor_loop_contacts = 33
-
-(** Machine steps added per call of a [k]-parameter shared
-    definition, measured with the fixed pluc for k = 1..8
-    (factor-r4 callsteps: cpu_delta/16000 = mem_delta/100 = 3k
-    exactly, values equal): three CEK steps per parameter level
-    (apply, beta, variable lookup). Closed bodies take one dummy
-    unit parameter, so callers always pass at least one argument. *)
-let factor_steps_per_call params = 3 * params
+(* Flat bit-cost model and fee prices now live in [Factor_model] (lane 43: one cost model shared with the post-factor pass). *)
 
 (** A forced-builtin prelude definition: [(force (builtin b))], possibly
     doubly forced, looking through locations. *)
@@ -2877,14 +2581,6 @@ let rec factor_self_call name = function
     unknown shapes, ambiguous (shadowed/multi-bound) binders, and
     overflow refuse. *)
 
-(** Machine steps for the shared definition's own binding: the
-    definition sits just inside the prelude and evaluates once per
-    script run (apply the value, beta-bind the name, look the name
-    up): 3 CEK steps, measured with the fixed pluc (factor-r4
-    callsteps fit: binding 3 exactly for every k = 1..8). Charged
-    once, in every profitability branch including the closed-body
-    dummy-parameter case. *)
-let factor_defn_binding_steps _params = 3
 
 (** One binder's structural facts: [lam] node count, bound values for
     direct let-bindings ([(lam N _) A] gives [A]), head uses [(N ...)]
@@ -4947,7 +4643,37 @@ let factor_entry_mults facts rec_set core bound_of =
   in
   entries
 
-let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
+(** Outcome of one repeated group in [best_factor_candidate]: taken
+    with its bit saving (the round winner is the max), or refused with
+    the rule that refused it. Observed by the default-off share-stats
+    hook ([CABOL_DEBUG_UPLC_SHARE_STATS=1]); never read when unset. *)
+type factor_candidate_fate =
+  | Fate_take of int
+  | Fate_refuse of string
+
+(** Default-off share-stats hook: [CABOL_DEBUG_UPLC_SHARE_STATS=1]
+    prints one stderr line per repeated UPLC group (bit size, byte
+    size, occurrence count, recoverable bytes, free-variable count,
+    summed execution multiplicity, and the rule that took or refused
+    it). Unset: one environment lookup per call, no output, no term
+    change. Used by lane 43 (post-factor UPLC sharing) to find the
+    duplicates the factoring pass leaves behind. *)
+let share_stats_enabled () =
+  Sys.getenv_opt "CABOL_DEBUG_UPLC_SHARE_STATS" = Some "1"
+
+(** Per-occurrence execution context of every candidate subterm visit:
+    group key to innermost-first [(multiplicity, in_rec_body,
+    poisoned_flow)]. Debug-only ([CABOL_DEBUG_UPLC_SHARE_STATS=1]):
+    reset and filled by [best_factor_candidate], read by
+    [factor_report_round] to name the carrier behind a [None]
+    multiplicity. Unset: never filled, never read. *)
+let share_stats_occ = ref FactorGroupMap.empty
+
+let best_factor_candidate
+    ?(collect :
+      term * int * bool * int option * factor_candidate_fate -> unit =
+      fun _ -> ())
+    prelude_names core =
   (* Round-5 multiplicity analysis (review R3): entries with value
      flow (alias/carrier sharing, derived closures, callee invocation
      counts), absolute invocation counts for escaping literals, and
@@ -5051,6 +4777,7 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
     | _ -> None
   in
   let counts = ref FactorGroupMap.empty in
+  let debug_stats = share_stats_enabled () in
   (* [in_rec] tracks recursive/re-entered bodies; [mult] is the
      dynamic execution multiplicity at this point ([None] poisons).
      At a recursive lambda the path multiplicity times the policy
@@ -5078,7 +4805,21 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
             (n + 1, first, rec_ || in_rec, total')
         | None -> (1, term, in_rec, mult)
       in
-      counts := FactorGroupMap.add key entry !counts
+      counts := FactorGroupMap.add key entry !counts;
+      (* Debug-only occurrence context for the share-stats hook. *)
+      if debug_stats then begin
+        let prev =
+          match FactorGroupMap.find_opt key !share_stats_occ with
+          | None -> []
+          | Some prev -> prev
+        in
+        let poisoned =
+          match flow with FlowPoison -> true | FlowInherit -> false
+        in
+        share_stats_occ :=
+          FactorGroupMap.add key ((mult, in_rec, poisoned) :: prev)
+            !share_stats_occ
+      end
     end;
     (match view term with
     | Apply (f, x) -> (
@@ -5190,6 +4931,7 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
        here for exhaustiveness. *)
     | TLocated _ -> ())
   in
+  if debug_stats then share_stats_occ := FactorGroupMap.empty;
   walk false (Some 1) FlowInherit core;
   (* Binders in core that shadow prelude names: any candidate using those
      prelude names freely cannot be shared (occurrences would resolve to
@@ -5200,17 +4942,18 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
   in
   let best = ref None in
   FactorGroupMap.iter
-    (fun key (count, first, _any_rec, total_mult) ->
+    (fun key (count, first, any_rec, total_mult) ->
       if count >= 2 then begin
-        collect (first, count, total_mult);
-        (* F1: occurrences inside a recursive/re-entered body run many
+        (* Fate of this group for the default-off share-stats hook
+           ([CABOL_DEBUG_UPLC_SHARE_STATS=1]): the same pure checks
+           that decide the round winner, observed without changing it.
+           (F1: occurrences inside a recursive/re-entered body run many
            times per syntactic site (hot-loop +2.65%). Factoring there
            is allowed only when the round-4 policy fee rule holds (see
            the round-4 note above):
              bytes_saved * 44 >= added_steps * 6.9236 * multiplicity,
            with per-occurrence policy multiplicities plus the definition
-           binding once. Unknown multiplicity (or overflow): refuse. *)
-        begin
+           binding once. Unknown multiplicity (or overflow): refuse.) *)
         let free = free_name_set first in
         (* F3: prelude names stay free in the shared definition only if
            no occurrence shadows them. If core binds a prelude name that
@@ -5219,7 +4962,6 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
         let uses_shadowed =
           not (ExactNameSet.is_empty (ExactNameSet.inter free shadowed_prelude))
         in
-        if not uses_shadowed then begin
         (* Free de Bruijn indices are position-dependent: the same
            index at two occurrence sites can mean different binders,
            yet normalization keeps them literally. Only [Name]
@@ -5229,7 +4971,6 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
             (function DeBruijn _ -> true | Name _ -> false)
             free
         in
-        if not has_db then begin
         let params =
           if param_free then snd (factor_shape prelude_names first)
           else
@@ -5243,54 +4984,60 @@ let best_factor_candidate ?(collect = fun _ -> ()) prelude_names core =
             (fun p -> not (ExactNameSet.mem p binders))
             params
         in
-        if hygienic then begin
-          (* A closed candidate still takes one dummy unit parameter
-             (see [apply_factor_candidate]), so cost it as one
-             parameter; the unit-constant argument is slightly cheaper
-             than a variable (absorbed by the float comparison). *)
-          let k_cost = max 1 k in
-          let body_bits = factor_flat_bits first in
-          let call_bits = 12 + (16 * k_cost) in
-          let def_bits = 8 + (4 * k_cost) + body_bits in
-          let saving =
-            (count * body_bits) - def_bits - (count * call_bits)
-          in
-          if saving > 0 then begin
-            let fee_saved =
-              (float_of_int saving /. 8.0) *. factor_lovelace_per_byte
-            in
-            (* Round-4 fee rule (F1c): the measured added steps per
-               call (3k for k parameters) times the summed
-               occurrence multiplicities, plus the measured
-               definition binding (3 steps) once — in every
-               branch, including non-recursive candidates and
-               closed-body dummy parameters. Unknown ([None]):
-               refuse. The round-1 rule is the special case
-               [total = count] with the binding omitted. *)
-            let covered =
-              match total_mult with
-              | None -> false
-              | Some total ->
-                  let steps =
-                    factor_defn_binding_steps k_cost
-                    + (factor_steps_per_call k_cost * total)
-                  in
-                  let fee_added =
-                    float_of_int steps *. factor_lovelace_per_cek_step
-                  in
-                  fee_saved >= fee_added
-            in
-            if covered then
-              match !best with
-              | None -> best := Some (key, first, count, params, saving)
-              | Some (_, _, _, _, best_saving) ->
-                  if saving > best_saving then
-                    best := Some (key, first, count, params, saving)
-          end
-        end
-        end
-        end
-        end
+        (* A closed candidate still takes one dummy unit parameter
+           (see [apply_factor_candidate]), so cost it as one
+           parameter; the unit-constant argument is slightly cheaper
+           than a variable (absorbed by the float comparison). *)
+        let k_cost = max 1 k in
+        let body_bits = factor_flat_bits first in
+        let call_bits = 12 + (16 * k_cost) in
+        let def_bits = 8 + (4 * k_cost) + body_bits in
+        let saving =
+          (count * body_bits) - def_bits - (count * call_bits)
+        in
+        (* Round-4 fee rule (F1c): the measured added steps per
+           call (3k for k parameters) times the summed
+           occurrence multiplicities, plus the measured
+           definition binding (3 steps) once — in every
+           branch, including non-recursive candidates and
+           closed-body dummy parameters. Unknown ([None]):
+           refuse. The round-1 rule is the special case
+           [total = count] with the binding omitted. *)
+        let fee_saved =
+          (float_of_int saving /. 8.0) *. factor_lovelace_per_byte
+        in
+        let fate =
+          if uses_shadowed then Fate_refuse "shadowed-prelude"
+          else if has_db then Fate_refuse "free-debruijn-index"
+          else if not hygienic then Fate_refuse "unhygienic-param"
+          else if saving <= 0 then
+            Fate_refuse (Printf.sprintf "saving-nonpositive/saving_bits=%d" saving)
+          else
+            match total_mult with
+            | None -> Fate_refuse "mult-None"
+            | Some total ->
+                let steps =
+                  factor_defn_binding_steps k_cost
+                  + (factor_steps_per_call k_cost * total)
+                in
+                let fee_added =
+                  float_of_int steps *. factor_lovelace_per_cek_step
+                in
+                if fee_saved >= fee_added then Fate_take saving
+                else
+                  Fate_refuse
+                    (Printf.sprintf "fee/saved=%.1f/added=%.1f/total=%d"
+                       fee_saved fee_added total)
+        in
+        collect (first, count, any_rec, total_mult, fate);
+        (match fate with
+        | Fate_refuse _ -> ()
+        | Fate_take _ -> (
+            match !best with
+            | None -> best := Some (key, first, count, params, saving)
+            | Some (_, _, _, _, best_saving) ->
+                if saving > best_saving then
+                  best := Some (key, first, count, params, saving)))
       end)
     !counts;
   !best
@@ -5303,12 +5050,183 @@ let factor_observe_candidates prelude_names core =
   let acc = ref [] in
   ignore
     (best_factor_candidate
-       ~collect:(fun c -> acc := c :: !acc)
+       ~collect:(fun (first, count, _any_rec, total, _fate) ->
+         acc := (first, count, total) :: !acc)
        prelude_names core);
   List.sort
     (fun (f1, _, _) (f2, _, _) ->
       compare (factor_flat_bits f2) (factor_flat_bits f1))
     !acc
+
+(** Head-constructor sketch of a term to depth 3 for share-stats
+    lines: identifies the duplicated shape without dumping kilobytes. *)
+let rec share_stats_sketch depth term =
+  if depth <= 0 then ".."
+  else
+    match view term with
+    | TLocated (_, inner) -> share_stats_sketch depth inner
+    | Var n -> string_of_name n
+    | Constant _ -> "const"
+    | Builtin b -> string_of_builtin b
+    | Error -> "error"
+    | Lambda (_, body) -> "lam(" ^ share_stats_sketch (depth - 1) body ^ ")"
+    | Apply (f, x) ->
+        "app(" ^ share_stats_sketch (depth - 1) f ^ " "
+        ^ share_stats_sketch (depth - 1) x ^ ")"
+    | Delay t -> "delay(" ^ share_stats_sketch (depth - 1) t ^ ")"
+    | Force t -> "force(" ^ share_stats_sketch (depth - 1) t ^ ")"
+    | Case (s, bs) ->
+        "case(" ^ share_stats_sketch (depth - 1) s ^ "|"
+        ^ String.concat ";" (List.map (share_stats_sketch (depth - 1)) bs)
+        ^ ")"
+
+(** Occurrence paths of every repeated group key: child steps from
+    the core root (F function child, X argument, B lambda body,
+    D delay body, ! force body, S scrutinee, R<n> nth branch),
+    innermost-first, at most 6 paths per group. Debug-only
+    ([CABOL_DEBUG_UPLC_SHARE_STATS=1]): one walk computing one
+    grouping key per subterm. *)
+let share_stats_locate prelude_names core =
+  let param_free = factor_param_free () in
+  let key_of sub =
+    if param_free then GParam (fst (factor_shape prelude_names sub))
+    else GExact (Cse.normalize_term sub)
+  in
+  let table = ref FactorGroupMap.empty in
+  let add key path =
+    let paths =
+      match FactorGroupMap.find_opt key !table with
+      | None -> []
+      | Some paths -> paths
+    in
+    if List.length paths < 6 then
+      table := FactorGroupMap.add key (paths @ [ path ]) !table
+  in
+  let rec walk path term =
+    add (key_of term) path;
+    match view term with
+    | TLocated (_, inner) -> walk path inner
+    | Var _ | Constant _ | Builtin _ | Error -> ()
+    | Lambda (_, body) -> walk ("B" :: path) body
+    | Apply (f, x) ->
+        walk ("F" :: path) f;
+        walk ("X" :: path) x
+    | Delay t -> walk ("D" :: path) t
+    | Force t -> walk ("!" :: path) t
+    | Case (s, bs) ->
+        walk ("S" :: path) s;
+        List.iteri
+          (fun i b -> walk ((Printf.sprintf "R%d" i) :: path) b)
+          bs
+  in
+  walk [] core;
+  !table
+
+(** Report one greedy factoring round: every repeated group,
+    largest-first, with its fate. The round winner reads TAKEN; other
+    saving-positive groups read deferred-outbid (they may vanish next
+    round if they overlap the winner); the rest name their refusal
+    rule. [rec] marks groups with an occurrence inside a
+    recursive/re-entered body. The top 8 groups by bits also carry
+    occurrence paths (innermost-first child steps). Runs the decision
+    a second time purely diagnostically (the decision is pure: no
+    global state, identical result). *)
+let factor_report_round ~round ~where prelude_names core =
+  if share_stats_enabled () then begin
+    let acc = ref [] in
+    let winner =
+      best_factor_candidate
+        ~collect:(fun (first, count, any_rec, total, fate) ->
+          acc := (first, count, any_rec, total, fate) :: !acc)
+        prelude_names core
+    in
+    let rows =
+      List.sort
+        (fun (f1, _, _, _, _) (f2, _, _, _, _) ->
+          compare (factor_flat_bits f2) (factor_flat_bits f1))
+        !acc
+    in
+    let winner_first =
+      match winner with
+      | None -> None
+      | Some (_, wfirst, _, _, _) -> Some wfirst
+    in
+    let param_free = factor_param_free () in
+    let key_of sub =
+      if param_free then GParam (fst (factor_shape prelude_names sub))
+      else GExact (Cse.normalize_term sub)
+    in
+    let locations = share_stats_locate prelude_names core in
+    let rank = ref 0 in
+    Printf.eprintf "share-stats %s round=%d groups=%d\n%!" where round
+      (List.length rows);
+    List.iter
+      (fun (first, count, any_rec, total, fate) ->
+        incr rank;
+        let bits = factor_flat_bits first in
+        let bytes = float_of_int bits /. 8.0 in
+        let recoverable = float_of_int ((count - 1) * bits) /. 8.0 in
+        let fnames =
+          List.map string_of_name (ExactNameSet.elements (free_name_set first))
+        in
+        let shown =
+          let rec take n xs =
+            if n <= 0 then []
+            else match xs with [] -> [] | x :: rest -> x :: take (n - 1) rest
+          in
+          let head = take 8 fnames in
+          let tail = List.length fnames - List.length head in
+          if tail > 0 then head @ [ Printf.sprintf "+%d-more" tail ] else head
+        in
+        let mult =
+          match total with None -> "None" | Some m -> string_of_int m
+        in
+        let fate_s =
+          match fate with
+          | Fate_take s -> (
+              match winner_first with
+              | Some w when w == first ->
+                  Printf.sprintf "TAKEN/saving_bits=%d" s
+              | _ -> Printf.sprintf "deferred-outbid/saving_bits=%d" s)
+          | Fate_refuse r -> "REFUSED:" ^ r
+        in
+        let occ_s =
+          if !rank > 8 then "-"
+          else
+            match FactorGroupMap.find_opt (key_of first) !share_stats_occ with
+            | None -> "?"
+            | Some occs ->
+                String.concat " "
+                  (List.map
+                     (fun (m, r, p) ->
+                       Printf.sprintf "(mult=%s,rec=%b,poison=%b)"
+                         (match m with None -> "None" | Some m -> string_of_int m)
+                         r p)
+                     (List.rev occs))
+        in
+        let paths_s =
+          if !rank > 8 then "-"
+          else
+            match FactorGroupMap.find_opt (key_of first) locations with
+            | None -> "?"
+            | Some paths ->
+                String.concat " "
+                  (List.map
+                     (fun p -> "[" ^ String.concat "" (List.rev p) ^ "]")
+                     paths)
+        in
+        Printf.eprintf
+          "share-stats %s round=%d bits=%d bytes=%.1f count=%d \
+           recoverable_bytes=%.1f free=%d rec=%b mult=%s %s sketch=%s \
+           fvars=%s occs=%s paths=%s\n\
+           %!"
+          where round bits bytes count recoverable (List.length fnames)
+          any_rec mult fate_s
+          (share_stats_sketch 3 first)
+          (String.concat "," shown)
+          occ_s paths_s)
+      rows
+  end
 
 (** First free-occurrence span of each parameter inside one matched
     occurrence, by complete name identity (a binder that is exactly the
@@ -5523,6 +5441,7 @@ let factor_core prelude_names used core =
   let current = ref core in
   let continue = ref true in
   while !continue && !bound < 64 do
+    factor_report_round ~round:!bound ~where:"factor" prelude_names !current;
     (match best_factor_candidate prelude_names !current with
     | None -> continue := false
     | Some candidate ->
@@ -5570,6 +5489,7 @@ let factor_repeated_subtrees term =
     in
     let used = factor_all_names term in
     let core' = factor_core prelude_names used core in
+    factor_report_round ~round:(-1) ~where:"final" prelude_names core';
     if core' == core then term else wrap_factor_prelude prelude core'
 
 (** Beta2 span keeper (round 2, O3-only): zero-byte declaration-span
@@ -5925,6 +5845,8 @@ let optimize_o3_term ~factor term =
     after_fb
     |> timed ~round:0 "factor" (gate "factor" factor_repeated_subtrees) (* Size-driven code factoring last: *)
     |> note_uplc_pass "o3-factor" (* O0/O1/O2 never reach it *)
+    |> timed ~round:0 "postshare" (gate "postshare" (Share_post_factor.share_post_factor ~is_z:is_z_combinator))
+    |> note_uplc_pass "o3-postshare" (* Post-factor UPLC sharing, lane 43; O0/O1/O2 never reach it *)
   else after_fb
 
 (** O3 with the factoring pass disabled (paired factoring control). *)

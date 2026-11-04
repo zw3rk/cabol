@@ -316,17 +316,18 @@ let emit_cbor w d =
         List.iter emit_data ds;
         emit_byte_aligned w 0xFF
     | Constr (t, fs) ->
-        (* Tags pluc itself cannot parse (its reader holds tags in an
-           Int64) fail closed; Z.to_int never sees a huge tag. Tags
-           10^9, 2^32 and everything below 2^63 use the general
-           tag-102 form, exactly as pluc encodes them. *)
+        (* Tags pluc itself cannot parse (negative, or >= 2^63: its
+           reader holds tags in an Int64) fail closed. Tags 0-6 use
+           the one-byte tag form, 7-127 the two-byte tag form, and
+           everything pluc accepts up to 2^63 - 1 uses the general
+           tag-102 form, exactly as pluc encodes it. Small-tag tests
+           stay in Z so Z.to_int only ever sees a value below 128. *)
         if Z.sign t < 0 || Z.compare t (Z.of_string "9223372036854775808") >= 0 then raise Exit;
-        let ti = Z.to_int t in
-        (if ti < 7 then (
+        (if Z.compare t (Z.of_int 7) < 0 then (
            emit_byte_aligned w 0xD8;
-           emit_byte_aligned w (121 + ti))
-         else if ti < 128 then
-           let ct = 1280 + (ti - 7) in
+           emit_byte_aligned w (121 + Z.to_int t))
+         else if Z.compare t (Z.of_int 128) < 0 then
+           let ct = 1280 + (Z.to_int t - 7) in
            if ct < 256 then (
              emit_byte_aligned w 0xD8;
              emit_byte_aligned w ct)
