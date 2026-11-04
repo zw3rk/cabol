@@ -171,12 +171,20 @@ compiler compile FILE --checked=CLASS
 compiler compile FILE --checked=all
 ```
 
-The classes are `ledger-context`, `fault-guards`, and `purpose`. A class is
+The classes are `ledger-context`, `fault-guards`, `purpose`, and
+`payload-shape`. A class is
 off when the source or `--unchecked` names it. `--checked` turns classes back
 on and beats the source and `--unchecked`. An unknown class is an error that
-lists `ledger-context, fault-guards, purpose`. `all` belongs only to
+lists `ledger-context, fault-guards, purpose, payload-shape`. `all` belongs only to
 `--checked`. `IS ON` and `ON` of a known class parse and leave the class on;
 an unknown name is an error for `ON` as well as `OFF`.
+
+`payload-shape` (lane 48, purpose-shape parity) owns the CABOL V3
+preamble payload-shape checks: the TxOutRef, Credential, and
+ProposalProcedure envelopes and their field kinds. It is on by
+default. `--unchecked=payload-shape` drops only those checks and
+restores the pre-lane-48 bytes, which is what cross-version
+byte comparisons use; the legacy `ledger-context` walks stay on.
 
 ```
 CHECKING LEDGER-CONTEXT IS OFF.
@@ -187,7 +195,10 @@ unchecked:`ledgerContext;
 ```
 
 CABOL writes `CHECKING` in the CONFIGURATION SECTION, after
-`COMPILER-TARGET.`, for `LEDGER-CONTEXT`, `FAULT-GUARDS`, and `PURPOSE`.
+`COMPILER-TARGET.`, for `LEDGER-CONTEXT`, `FAULT-GUARDS`, and `PURPOSE`
+(`PAYLOAD-SHAPE` is command-line only: the grammar cannot be
+regenerated under the build sandbox, so `CHECKING PAYLOAD-SHAPE`
+stays a PARSE-043 until the grammar rebuild is available).
 PasCard writes `{$FAULTGUARDS OFF}` and `{$PURPOSECHECKS OFF}` where a
 comment would start. AdaBasic writes `PRAGMA SUPPRESS FAULT_GUARD_CHECK` and
 `PRAGMA SUPPRESS PURPOSE_CHECK` on header lines after `TARGET`. Karda writes

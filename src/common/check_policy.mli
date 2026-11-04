@@ -5,7 +5,13 @@
     the source and [--unchecked], so an audit build is always possible.
     [-O] does not change this policy. *)
 
-type klass = Ledger_context | Fault_guards | Purpose
+(** Lane 48 (purpose-shape parity): [Payload_shape] owns the CABOL V3
+    preamble payload-shape checks (TxOutRef, Credential,
+    ProposalProcedure envelopes and their field kinds). It is on by
+    default; [--unchecked=payload-shape] restores the pre-lane-48
+    bytes for cross-version comparisons without touching the legacy
+    ledger-context walks. *)
+type klass = Ledger_context | Fault_guards | Purpose | Payload_shape
 
 val all : klass list
 val name : klass -> string
@@ -44,6 +50,7 @@ type t = {
   ledger_context : bool; (** [true] means the check runs. *)
   fault_guards : bool;
   purpose : bool;
+  payload_shape : bool; (** [true] means the lane-48 payload checks run. *)
   suppressed : (klass * origin) list;
 }
 

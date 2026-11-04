@@ -8650,7 +8650,14 @@ let generate_v3_preamble ctx (purpose : program_purpose)
      bound Data value. *)
   let policy = ctx.check_policy in
   let check_ledger_field ~reject (field : PP.field) data_var body =
-    H.check_nested_field ~policy ~reject field data_var body
+    (* Lane 48 payload-shape checks own this gate: with
+       [--unchecked=payload-shape] the preamble keeps the legacy
+       walks and drops only these, restoring pre-lane-48 bytes for
+       cross-version comparisons. *)
+    if Cabol_common.Check_policy.class_on policy
+         Cabol_common.Check_policy.Payload_shape then
+      H.check_nested_field ~policy ~reject field data_var body
+    else body
   in
   (* A context without a paragraph is rejected by validation
      (PURP001); direct transform callers get the legacy spending
