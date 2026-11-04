@@ -179,8 +179,8 @@ _FAMILY_CASES: tuple[Case, ...] = (
     _case("examples/family/contracts/FC05-vault-claim-cancel/karda/cancel.karda", case_id="fc05-karda-cancel", accepting=("vault_literal_cancel",), rejecting=("spending_empty",)),
     _case("examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda", case_id="fc05-karda-claim", accepting=("vault_literal_claim",), rejecting=("vault_literal_underpaid", "vault_literal_unsigned")),
     _case("examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda", case_id="fc05-karda-port", accepting=("vault_family_claim", "vault_family_cancel"), rejecting=("vault_family_underpaid", "vault_family_early", "vault_family_wrong_signer")),
-    _case("examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard", case_id="fc05-pascard-cancel", accepting=("vault_literal_cancel",), rejecting=("spending_empty",)),
-    _case("examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard", case_id="fc05-pascard-claim", accepting=("vault_literal_claim",), rejecting=("vault_literal_underpaid", "vault_literal_unsigned")),
+    _case("examples/family/contracts/FC05-vault-claim-cancel/pascard/cancel.pascard", case_id="fc05-pascard-cancel", accepting=("vault_frozen_cancel",), rejecting=("spending_empty",)),
+    _case("examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard", case_id="fc05-pascard-claim", accepting=("vault_frozen_claim",), rejecting=("vault_literal_underpaid", "vault_literal_unsigned")),
     _case("examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard", case_id="fc05-pascard-vault", accepting=("vault_family_claim", "vault_family_cancel"), rejecting=("vault_family_underpaid", "vault_family_early", "vault_family_wrong_signer")),
     # FC06.
     _case("examples/family/contracts/FC06-htlc-hashlock/adabasic/port.abas", case_id="fc06-adabasic-port", accepting=("htlc_family_claim", "htlc_family_refund"), rejecting=("htlc_family_bad_preimage", "htlc_family_refund_at")),
