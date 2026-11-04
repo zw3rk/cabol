@@ -246,12 +246,14 @@ let if_tag_is b ~tag ~want ~then_ ~else_ : C.term =
       C.TPrimApp (C.PEq, [ v b tag; i b want ], eq_k) )
 
 (** Require Data-constructor [want] (see [data_tag]); anything else runs
-    [reject]. *)
+    [reject]. Lane 57: with field-kinds off every kind probe is omitted,
+    whatever guards it; the unwrap still faults on the wrong kind. *)
 let expect_data_tag ?(unwraps = false) b ~d ~want ~reject (k : unit -> C.term)
     : C.term =
   if
-    unwraps
-    && not (class_on b Cabol_common.Check_policy.Fault_guards)
+    (unwraps
+    && not (class_on b Cabol_common.Check_policy.Fault_guards))
+    || not (class_on b Cabol_common.Check_policy.Field_kinds)
   then k ()
   else
     data_tag b ~d (fun tag ->
@@ -365,7 +367,12 @@ let expect_data_list b ~d ~reject (k : string -> C.term) : C.term =
     three numbers resolve from the unit ([Ep_schema]). *)
 let with_scriptcontext b ~ctx ~tag ~tx_idx ~si_idx ~reject
     (k : string -> string -> C.term) : C.term =
-  if not (class_on b Cabol_common.Check_policy.Ledger_context) then
+  (* Lane 57: txinfo-arity off drops the envelope proof the same way
+     ledger-context off does. *)
+  if
+    (not (class_on b Cabol_common.Check_policy.Ledger_context))
+    || not (class_on b Cabol_common.Check_policy.Txinfo_arity)
+  then
     un_constr b ~scrut:ctx (fun _tag fields ->
         proj_field b ~fields ~index:tx_idx (fun txinfo ->
             proj_field b ~fields ~index:si_idx (fun scriptinfo ->
@@ -383,8 +390,12 @@ let with_scriptcontext b ~ctx ~tag ~tx_idx ~si_idx ~reject
     default, which keeps the previous term bit-identical. *)
 let with_txinfo b ?(tails = []) ~txinfo_d ~tag ~arity ~reject
     (k : string -> C.term) : C.term =
-  if not (class_on b Cabol_common.Check_policy.Ledger_context) then
-    un_constr b ~scrut:txinfo_d (fun _tag fields -> k fields)
+  (* Lane 57: txinfo-arity off drops the envelope proof the same way
+     ledger-context off does. *)
+  if
+    (not (class_on b Cabol_common.Check_policy.Ledger_context))
+    || not (class_on b Cabol_common.Check_policy.Txinfo_arity)
+  then un_constr b ~scrut:txinfo_d (fun _tag fields -> k fields)
   else
     expect_constr_exact_tails b ~d:txinfo_d ~tag ~arity ~reject
       (fun fields proven ->
@@ -397,14 +408,31 @@ let with_txinfo b ?(tails = []) ~txinfo_d ~tag ~arity ~reject
 let with_scriptinfo_tails b ~scriptinfo_d ~tag ~arity ~reject
     (k : string -> string list -> C.term) : C.term =
   let ledger = class_on b Cabol_common.Check_policy.Ledger_context in
-  let purpose = class_on b Cabol_common.Check_policy.Purpose in
-  if ledger && purpose then
+  (* Lane 57: purpose-tag off behaves like purpose off for the tag; the
+     arity and kind legs still follow their own families. *)
+  let purpose =
+    class_on b Cabol_common.Check_policy.Purpose
+    && class_on b Cabol_common.Check_policy.Purpose_tag
+  in
+  (* Lane 57: scriptinfo-payload off drops the arity legs; the tag leg
+     still follows purpose. *)
+  let si_payload =
+    class_on b Cabol_common.Check_policy.Scriptinfo_payload
+  in
+  if ledger && purpose && si_payload then
     expect_constr_exact_tails b ~d:scriptinfo_d ~tag ~arity ~reject k
   else if (not ledger) && (not purpose) then
     un_constr b ~scrut:scriptinfo_d (fun _tag fields -> k fields [])
-  else if not ledger then
+  else if ledger && (not purpose) && (not si_payload) then
+    (* Neither tag nor arity: probe the kind, unwrap, project raw. This
+       needs two classes off, so no single-class measurement lands here;
+       it keeps the function total. *)
+    expect_data_tag ~unwraps:true b ~d:scriptinfo_d ~want:0 ~reject (fun () ->
+        un_constr b ~scrut:scriptinfo_d (fun _tag fields -> k fields []))
+  else if (not ledger) || (not si_payload) then
     (* Ledger-context off, purpose on: the purpose tag test stays; the
-       kind and arity shape checks go. *)
+       kind and arity shape checks go. Scriptinfo-payload off with
+       ledger and purpose on drops the same legs. *)
     un_constr b ~scrut:scriptinfo_d (fun tag_var fields ->
         let eq_k = fresh b "sit" in
         let ok = fresh b "siok" in
@@ -541,9 +569,13 @@ let rec expect_pp_nested b ~d ~(nested : PP.nested) ~reject
     (k : unit -> C.term) : C.term =
   match nested with
   | PP.Txoutref ->
-      expect_record b ~d ~tag:PP.txoutref_tag
-        ~kinds:(List.map scalar_of_pp_kind PP.txoutref_field_kinds)
-        ~reject (fun () -> k ())
+      (* Lane 57: txoutref-walk off drops just the nested TxOutRef
+         walk; the shape is a pure check, so skipping runs [k]. *)
+      if not (class_on b Cabol_common.Check_policy.Txoutref_walk) then k ()
+      else
+        expect_record b ~d ~tag:PP.txoutref_tag
+          ~kinds:(List.map scalar_of_pp_kind PP.txoutref_field_kinds)
+          ~reject (fun () -> k ())
   | PP.Credential ->
       (* Arity follows the kinds list (one hash); it equals
          [PP.credential_arity]. *)
@@ -723,8 +755,12 @@ let project_effective_unchecked b ~range_d ~finite_tag ~reject_malformed
 
 let rec with_effective_lower b ~range_d ~range_tag ~bound_tag ~finite_tag
     ~closed_tag ~reject_malformed (k : string -> C.term) : C.term =
-  if not (class_on b Cabol_common.Check_policy.Ledger_context) then
-    project_effective_unchecked b ~range_d ~finite_tag ~reject_malformed k
+  (* Lane 57: txinfo-arity off drops the range/bound envelope proof the
+     same way ledger-context off does. *)
+  if
+    (not (class_on b Cabol_common.Check_policy.Ledger_context))
+    || not (class_on b Cabol_common.Check_policy.Txinfo_arity)
+  then project_effective_unchecked b ~range_d ~finite_tag ~reject_malformed k
   else
   expect_constr_exact b ~d:range_d ~tag:range_tag ~arity:2
     ~reject:reject_malformed (fun range_fields ->
