@@ -8058,6 +8058,287 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
     state via TLet shadowing — encoding them as UPLC lambdas would
     require returning every mutated variable, which we don't yet
     thread. *)
+
+(** Lane 59 r2: order-independent Data-bind seeding.
+
+    Statement lowering builds a statement's continuation before the
+    statement itself, so a mark recorded at a write site during
+    lowering can land too late: a use that executes after the bind is
+    frequently lowered before the bind's site runs, and the
+    earlier-lowered use already committed to an [iData]/[bData] lift
+    around a value that is raw Data at runtime ([Type mismatch:
+    Expected integer constant] — e.g. CU-005's BID path, where
+    post-loop uses of WS-OWN-OUT are lowered before the loop body's
+    CALL ... RETURNING WS-OWN-OUT marks it).
+
+    The seed runs before Stage 1 lowers any body and records every
+    name any write site binds to raw Data — the same decision each
+    site makes when it lowers (MOVE [bind_src], the Data-result CALL
+    builtins, PERFORM ... IN map key/value, EVALUATE MATCHING arm
+    binds). The walk repeats to fixpoint so chained MOVEs (C bound
+    from B, B bound from A) converge whatever order lowering visits
+    them. It is monotone (marks are only added), term-free (no fresh
+    names) and never raises: a shape lowering refuses still fails at
+    lowering time with its own diagnostic.
+
+    Soundness note: the seed is flow-insensitive — a name bound to
+    Data anywhere is treated as Data-holding at every lifted use.
+    That restores the pre-501 blanket behaviour exactly for the
+    Data-bound class while keeping the 501 fix (pure-native names
+    stay unmarked and lift as before). A single name holding a native
+    value at one use and a Data value at another (a conditional
+    Data-bind feeding an unconditional Data-position use) is
+    unsupported: give the two values two names. *)
+let seed_data_bound_names ctx paragraph_bodies =
+  let has_data_children (desc : data_description) =
+    List.exists
+      (fun (entry : data_entry node) ->
+        match entry.node with
+        | DataDescription d -> d.level <> Level88
+        | ConditionName _ -> false)
+      desc.subordinates
+  in
+  (* Mirror of [bind_src]'s source-side Data resolution (bare names by
+     the linkage table, qualified sources by their referenced
+     declaration). *)
+  let src_data_desc src =
+    let referenced_desc op =
+      match Transform_expr.resolve_operand_decl ctx op with
+      | Transform_expr.D_linkage_qual result ->
+          Transform_expr.lane37_linkage_leaf_of_decl ctx op
+            (Transform_expr.D_linkage_qual result)
+      | Transform_expr.D_ws_qual chain -> (
+          match List.rev chain with
+          | last :: _ -> Some last
+          | [] -> None)
+      | Transform_expr.D_bare _
+      | Transform_expr.D_fault_field_not_found _
+      | Transform_expr.D_fault_unresolved _ ->
+          None
+    in
+    let bare_desc name =
+      match Transform_expr.find_datum_description ctx.linkage_records name with
+      | Some desc when desc.usage = Some Data || has_data_children desc ->
+          Some desc
+      | _ -> None
+    in
+    match src with
+    | OpIdentifier src_id -> bare_desc src_id
+    | OpQualified (field, _) | OpQualifiedMulti (field, _) -> (
+        match referenced_desc src with
+        | Some desc ->
+            if desc.usage = Some Data || has_data_children desc then Some desc
+            else None
+        | None -> bare_desc field)
+    | _ -> None
+  in
+  (* Mirror of [bind_src]'s [src_needs_unwrap]: linkage leaves and
+     array elements unwrap to natives at the write, so they never
+     mark the destination. *)
+  let src_needs_unwrap src =
+    match src with
+    | OpArrayAccess _ -> true
+    | OpIdentifier id ->
+        Field_resolver.find_field_hierarchical
+          ctx.linkage_records ctx.linkage_param_names id
+        <> None
+    | OpQualified (field, record) ->
+        Field_resolver.resolve_qualified_field
+          ctx.linkage_records ctx.linkage_param_names field [ record ]
+        <> None
+    | OpQualifiedMulti (field, records) ->
+        Field_resolver.resolve_qualified_field
+          ctx.linkage_records ctx.linkage_param_names field records
+        <> None
+    | _ -> false
+  in
+  (* The preamble-bound already-Data names
+     [Transform_expr.lift_operand_to_data] passes through. *)
+  let preamble_data =
+    [
+      "CURRENT-POLICY-ID";
+      "CURRENT-SPENDING-UTXO";
+      "CURRENT-CERTIFICATE";
+      "CURRENT-STAKE-CRED";
+      "CURRENT-VOTER";
+      "CURRENT-PROPOSAL";
+    ]
+  in
+  (* Mirror of [bind_src]'s mark decision: does this MOVE bind raw
+     Data into the identifier destination? *)
+  let move_binds_data src dest_id =
+    match src_data_desc src with
+    | Some _ -> (
+        match Transform_expr.find_data_desc ctx dest_id with
+        | Some d -> d.usage = Some Data || has_data_children d
+        | None -> false)
+    | None ->
+        if src_needs_unwrap src then false
+        else
+          match src with
+          | OpIdentifier src_id ->
+              Utils.is_data_bound src_id
+              || List.mem src_id preamble_data
+              || List.mem src_id ctx.select_utxo_names
+              || List.mem src_id ctx.select_script_names
+          | OpFunctionCall (fname, _) -> (
+              match
+                Cabol_validation.Type_checker.function_result_kind
+                  (Cabol_validation.Type_checker.normalise_function_name fname)
+              with
+              | Cabol_validation.Type_checker.RData -> true
+              | _ -> false)
+          | _ -> false
+  in
+  (* Mirror of the Data-result CALL builtins: the exact set whose
+     builders call [Utils.mark_data_bound] on their RETURNING name.
+     Keep in sync with the dispatch table below ([transform_call]):
+     adding a Data-result builtin there without adding its name here
+     only preserves today's order-sensitive behaviour for it. *)
+  let call_binds_data call =
+    match call.call_target, call.returning with
+    | CallLiteral name, Some _ -> (
+        match String.lowercase_ascii name with
+        | "read-input-datum-field-data"
+        | "data-constr-field-data"
+        | "own-script-credential"
+        | "reward-credential"
+        | "read-reference-input-datum-field-data"
+        | "read-output-datum-field-data" ->
+            true
+        | "map-value-of-key" -> (
+            match call.using_params with
+            | map_op :: _ -> (
+                match Transform_expr.map_decl_of_operand ctx map_op with
+                | Some { value_type = MapInteger; _ }
+                | Some { value_type = MapBytestring; _ } ->
+                    false
+                | _ -> true)
+            | [] -> true)
+        | _ -> false)
+    | _ -> false
+  in
+  (* Mirror of [transform_evaluate_matching]'s [unwrap_for_bind] mark
+     decision: MAP-OF (or otherwise map-declared) and PIC-less names
+     bind raw Data; PIC X/A and PIC 9 names unwrap to natives. *)
+  let arm_bind_binds_data name =
+    match Transform_expr.bind_map_decl ctx name with
+    | Some _ -> true
+    | None -> (
+        match Transform_expr.find_pic ctx name with
+        | Some pic
+          when String.contains pic 'X' || String.contains pic 'A' ->
+            false
+        | Some pic when String.contains pic '9' -> false
+        | _ -> true)
+  in
+  (* Mirror of [transform_perform_varying_map]'s key/value marks: raw
+     Data ends stay marked so downstream CALLs skip the re-lift. *)
+  let seed_map_binders map_name key_var value_var =
+    match
+      Transform_expr.map_decl_of_operand ctx (OpIdentifier map_name)
+    with
+    | Some md ->
+        (match md.key_type with
+        | MapData -> Utils.mark_data_bound key_var
+        | _ -> ());
+        (match md.value_type with
+        | MapData -> Utils.mark_data_bound value_var
+        | _ -> ())
+    | None -> ()
+  in
+  let rec walk_stmts stmts = List.iter (fun s -> walk_stmt s.node) stmts
+  and walk_stmt = function
+    | MoveStmt (src, dest) -> (
+        match dest with
+        | OpIdentifier id ->
+            if move_binds_data src.node id then Utils.mark_data_bound id
+        | _ -> ())
+    | CallStmt call -> (
+        match call.returning with
+        | Some result ->
+            if call_binds_data call then Utils.mark_data_bound result
+        | None -> ())
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        walk_stmts then_stmts;
+        (match else_stmts with
+        | Some stmts -> walk_stmts stmts
+        | None -> ())
+    | EvaluateStmt { when_clauses; when_other; _ } ->
+        List.iter (fun (_, stmts) -> walk_stmts stmts) when_clauses;
+        (match when_other with
+        | Some stmts -> walk_stmts stmts
+        | None -> ())
+    | EvaluateMatchingStmt { arms; when_other; _ } ->
+        List.iter
+          (fun arm ->
+            List.iter
+              (fun b ->
+                if arm_bind_binds_data b then Utils.mark_data_bound b)
+              arm.arm_binds;
+            walk_stmts arm.arm_stmts)
+          arms;
+        (match when_other with
+        | Some stmts -> walk_stmts stmts
+        | None -> ())
+    | PerformStmt perform -> walk_perform perform
+    | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+        walk_stmts at_end;
+        List.iter (fun (_, stmts) -> walk_stmts stmts) when_clauses
+    | SearchStmt (SearchAll { at_end; when_clause = (_, stmts); _ }) ->
+        walk_stmts at_end;
+        walk_stmts stmts
+    | AddStmt { on_size_error; not_on_size_error; _ }
+    | SubtractStmt { on_size_error; not_on_size_error; _ }
+    | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+        (match on_size_error with
+        | Some stmts -> walk_stmts stmts
+        | None -> ());
+        (match not_on_size_error with
+        | Some stmts -> walk_stmts stmts
+        | None -> ())
+    | MoveDisclosureStmt _
+    | MoveCorresponding _
+    | InspectStmt _
+    | InspectReplacingStmt _
+    | StringStmt _
+    | UnstringStmt _
+    | SetStmt _
+    | ValidateStmt _
+    | AssertStmt _
+    | RejectStmt _
+    | RejectTransactionStmt _
+    | GobackStmt _
+    | AcceptStmt
+    | DisplayStmt _
+    | ExitCircuitStmt
+    | ExitPerformStmt
+    | ExitPerformCycleStmt
+    | ContinueStmt ->
+        ()
+  and walk_perform = function
+    | PerformVarying { body; _ }
+    | PerformUntil { body; _ }
+    | PerformTimes { body; _ } ->
+        walk_stmts body
+    | PerformTestAfter inner -> walk_perform inner
+    | PerformVaryingMap { key_var; value_var; map_name; body } ->
+        seed_map_binders map_name key_var value_var;
+        walk_stmts body
+    | PerformParagraph _ | PerformThru _ -> ()
+  in
+  (* Least-fixpoint closure: chained MOVEs converge whatever order
+     lowering visits them (marks only added, so [n] iterations
+     suffice for chains of depth [n]; 32 is defensive). *)
+  let rec loop n =
+    if n <= 0 then ()
+    else
+      let before = Hashtbl.length Utils.data_bound_names in
+      List.iter walk_stmts paragraph_bodies;
+      if Hashtbl.length Utils.data_bound_names > before then loop (n - 1)
+  in
+  loop 32
+
 let transform_procedure ctx proc_div =
   let paragraphs = proc_div.node.paragraphs in
   match paragraphs with
@@ -8076,6 +8357,13 @@ let transform_procedure ctx proc_div =
                 (para.node.name, List.concat para.node.sentences))
               paragraphs }
       in
+      (* Lane 59 r2: seed order-independent Data-bind marks before
+         Stage 1 lowers any body (see [seed_data_bound_names]):
+         lowering builds continuations before the statements that
+         continue them, so in-lowering marks can land after an
+         earlier-lowered use already committed to a lift. *)
+      seed_data_bound_names ctx
+        (List.map (fun (_, stmts) -> stmts) ctx.paragraph_stmts);
       (* Stage 1: transform every non-entry paragraph body in
          source order. Each body may contain unresolved
          [perform_marker name] sentinels. *)
