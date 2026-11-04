@@ -378,7 +378,12 @@ let cmd_compile ?requested_optimization ?(command = "compile")
       1
   | Ok src when reject_legacy_program ~command ~filename:path src -> 1
   | Ok src ->
-      let check_policy = merged_policy ~filename:path src check_cli in
+      let check_policy =
+        Cabol_common.Check_policy.with_d2_for_level
+          (Option.value requested_optimization
+             ~default:Cabol_common.Optimization_level.default)
+          (merged_policy ~filename:path src check_cli)
+      in
       Cabol_common.Check_policy.report check_policy;
       (* Select the published UPLC path once: explicit [-o], else
          [default_uplc_path] when [--source-map], else stdout-only. Reuse for
@@ -605,7 +610,12 @@ let cmd_compile_public_profile ?requested_optimization
       prerr_endline message;
       2
   | Ok source ->
-      let check_policy = merged_policy ~filename:profile.source source check_cli in
+      let check_policy =
+        Cabol_common.Check_policy.with_d2_for_level
+          (Option.value requested_optimization
+             ~default:Cabol_common.Optimization_level.default)
+          (merged_policy ~filename:profile.source source check_cli)
+      in
       Cabol_common.Check_policy.report check_policy;
       let outcome =
         compile_public_source ?requested_optimization ~check_policy profile
@@ -1091,6 +1101,14 @@ let contract_compile_with_flags ~tool rest =
   with
   | Error status -> status
   | Ok (requested_optimization, rest) ->
+      (* D2 keys off the effective level: requested, else the O3
+         backend default. *)
+      let check_policy =
+        Cabol_common.Check_policy.with_d2_for_level
+          (Option.value requested_optimization
+             ~default:Cabol_common.Optimization_level.default)
+          check_policy
+      in
       Adabasic_contract_cli.run_with ~check_policy ?requested_optimization rest
 
 let main () =

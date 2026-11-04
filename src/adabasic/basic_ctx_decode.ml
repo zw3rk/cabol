@@ -56,10 +56,16 @@ let when_data_kind supply span data_var want body =
    [when_data_kind], so its binders are allocated first, the same order as
    the checked form. *)
 (** Lane 57: with field-kinds off every kind probe is omitted,
-    whatever guards it; the unwrap still faults on the wrong kind. *)
+    whatever guards it; the unwrap still faults on the wrong kind.
+    D2 (user decision 2026-11-05): with the D2 bit set (default/O3
+    level) the fault-guard disjunct drops the same way — the probe
+    always guards the matching unwrap ([with_unconstr]/[with_un_int]/
+    [with_un_bytes]/[with_un_list]), which faults on the wrong kind;
+    -O0/-O1 keep every named check. *)
 let skips_kind policy ~ledger =
   (ledger && not (Policy.class_on policy Policy.Ledger_context))
-  || not (Policy.class_on policy Policy.Fault_guards)
+  || (not (Policy.class_on policy Policy.Fault_guards)
+     || Policy.d2_on policy)
   || not (Policy.class_on policy Policy.Field_kinds)
 
 let with_unwrapped ?(policy = Policy.all_on) ?(ledger = false) supply span
@@ -362,11 +368,19 @@ let with_context ?(policy = Policy.all_on) supply span ~purpose ~ctx_var ~body
                                            let reject =
                                              "AdaBasic wrong script purpose"
                                            in
+                                           (* D2 (user decision 2026-11-05):
+                                              the reference kind test
+                                              drops at default/O3 (its
+                                              [unConstrData] faults on a
+                                              non-Constr); id/idx kind
+                                              tests stay regardless. *)
                                            let fault =
                                              Policy.class_on policy
                                                Policy.Fault_guards
                                              && Policy.class_on policy
                                                   Policy.Field_kinds
+                                             && not
+                                                  (Policy.d2_on policy)
                                            in
                                            (* Lane 57: scriptinfo-payload
                                               off drops the ScriptInfo
@@ -458,11 +472,16 @@ let with_signers ?(policy = Policy.all_on) supply span ~txinfo_fields
   else
     let fault_on = Policy.class_on policy Policy.Fault_guards in
     (* Lane 57: field-kinds off drops the inlined ChooseData probes too.
-       The null test that ends the walk, and the 28-byte length, stay. *)
+       The null test that ends the walk, and the 28-byte length, stay.
+       D2 (user decision 2026-11-05): with the D2 bit set (default/O3)
+       the probes drop the same way — the signatories probe guards
+       [unListData], the element probe guards [unBData], and the
+       28-byte length check stays; -O0/-O1 keep every named check. *)
     let kind data want cont =
       if
         fault_on
         && Policy.class_on policy Policy.Field_kinds
+        && not (Policy.d2_on policy)
       then when_data_kind supply span data want cont
       else cont
     in
