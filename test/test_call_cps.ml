@@ -9214,10 +9214,15 @@ let mc_ctx_data ~n ~d =
     Mc_uplc.Constr (Z.zero, List.init 16 (fun _ -> Mc_uplc.I Z.zero))
   in
   let redeemer = Mc_uplc.I Z.zero in
+  (* The spent outref is a ledger TxOutRef (Constr 0 [txid bytes;
+     index]); a bare integer there is not ledger-buildable and the
+     purpose gate rejects it. *)
   let scriptinfo =
     Mc_uplc.Constr
       ( Z.of_int 1,
-        [ Mc_uplc.I Z.zero;
+        [ Mc_uplc.Constr
+            ( Z.zero,
+              [ Mc_uplc.B (Bytes.of_string "txid"); Mc_uplc.I Z.zero ] );
           Mc_uplc.Constr
             ( Z.zero,
               [ Mc_uplc.Constr
@@ -9323,7 +9328,12 @@ let pi_ctx_data ~out_lovelaces ~in_lovelaces ~idx =
            Mc_uplc.I Z.zero;
            Mc_uplc.Constr
              ( Z.of_int 1,
-               [ Mc_uplc.I Z.zero;
+               [ (* Ledger TxOutRef (Constr 0 [txid bytes; index]): a
+                    bare integer there is not ledger-buildable and the
+                    purpose gate rejects it. *)
+                 Mc_uplc.Constr
+                   (Z.zero,
+                    [ Mc_uplc.B (Bytes.of_string "txid"); Mc_uplc.I Z.zero ]);
                  Mc_uplc.Constr
                    ( Z.zero,
                      [ Mc_uplc.Constr
@@ -10867,7 +10877,13 @@ let xr_spending_ctx =
     ~scriptinfo:
       (Cabol_uplc.Uplc_ast.Constr
          (Z.one,
-          [ xr_lovelace 0;
+          [ (* Ledger TxOutRef (Constr 0 [txid bytes; index]): a bare
+               integer there is not ledger-buildable and the purpose
+               gate rejects it. *)
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.B (Bytes.of_string "txid");
+                 xr_lovelace 0 ]);
             Cabol_uplc.Uplc_ast.Constr
               (Z.zero,
                [ Cabol_uplc.Uplc_ast.Constr
@@ -11423,7 +11439,13 @@ let r4cl_spending_ctx ~inputs ~outputs =
        xr_lovelace 0;
        Cabol_uplc.Uplc_ast.Constr
          (Z.one,
-          [ xr_lovelace 0;
+          [ (* Ledger TxOutRef (Constr 0 [txid bytes; index]): a bare
+               integer there is not ledger-buildable and the purpose
+               gate rejects it. *)
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.B (Bytes.of_string "txid");
+                 xr_lovelace 0 ]);
             Cabol_uplc.Uplc_ast.Constr
               (Z.zero,
                [ Cabol_uplc.Uplc_ast.Constr
@@ -12221,7 +12243,13 @@ let r4mv_spending_ctx ~policy ~mint =
          (Z.zero, [ Cabol_uplc.Uplc_ast.B (Bytes.of_string policy) ]);
        Cabol_uplc.Uplc_ast.Constr
          (Z.one,
-          [ xr_lovelace 0;
+          [ (* Ledger TxOutRef (Constr 0 [txid bytes; index]): a bare
+               integer there is not ledger-buildable and the purpose
+               gate rejects it. *)
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.B (Bytes.of_string "txid");
+                 xr_lovelace 0 ]);
             Cabol_uplc.Uplc_ast.Constr
               (Z.zero,
                [ Cabol_uplc.Uplc_ast.Constr
@@ -13535,7 +13563,13 @@ let sp_spending_ctx =
     ~scriptinfo:
       (Cabol_uplc.Uplc_ast.Constr
          (Z.one,
-          [ xr_lovelace 0;
+          [ (* Ledger TxOutRef (Constr 0 [txid bytes; index]): a bare
+               integer there is not ledger-buildable and the purpose
+               gate rejects it. *)
+            Cabol_uplc.Uplc_ast.Constr
+              (Z.zero,
+               [ Cabol_uplc.Uplc_ast.B (Bytes.of_string "txid");
+                 xr_lovelace 0 ]);
             Cabol_uplc.Uplc_ast.Constr
               (Z.zero,
                [ Cabol_uplc.Uplc_ast.Constr
@@ -14190,9 +14224,15 @@ let mo_map entries =
 
 let mo_bytes s = Cabol_uplc.Uplc_ast.B (Bytes.of_string s)
 
+(* Ledger TxOutRef (Constr 0 [txid bytes; index]): a bare integer
+   there is not ledger-buildable and the purpose gate rejects it. *)
+let mo_txoutref =
+  Cabol_uplc.Uplc_ast.Constr
+    (Z.zero, [ mo_bytes "txid"; mo_int 0 ])
+
 let mo_spending_scriptinfo =
   Cabol_uplc.Uplc_ast.Constr
-    (Z.one, [ mo_int 0;
+    (Z.one, [ mo_txoutref;
                Cabol_uplc.Uplc_ast.Constr
                  (Z.zero,
                   [ Cabol_uplc.Uplc_ast.Constr
