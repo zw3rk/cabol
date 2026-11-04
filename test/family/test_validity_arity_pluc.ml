@@ -290,9 +290,12 @@ let test_retained_routes _ =
     [ "contracts"; "FC05-vault-claim-cancel"; "adabasic"; "claim.abas" ];
   check_case ~label:"PasCard FC01 Claim"
     `PasCard [ "contracts"; "FC01-vesting"; "pascard"; "claim.pascard" ];
-  (* This checked-in sample is the separate raw teaching route: its authored
-     literal ben denotes three bytes, not the frozen canonical credential. *)
-  check_case ~beneficiary:"ben" ~label:"PasCard FC05 Claim"
+  (* FAM-2 (user decision 2026-11-03): the checked-in FC05 claim stem
+     declares ben as the family's frozen credential
+     (82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b), so the
+     retained route runs with those real key bytes — the raw three-byte
+     teaching atom no longer denotes a key hash. *)
+  check_case ~label:"PasCard FC05 Claim"
     `PasCard
     [ "contracts"; "FC05-vault-claim-cancel"; "pascard"; "claim.pascard" ];
   (* This is the shared family portfolio seam, not an inline duplicate. *)
@@ -308,21 +311,71 @@ let test_missing_parameters_are_not_acceptance _ =
   assert_bool "omitted policy parameters are not validator acceptance"
     (not (is_unit_result result.stdout))
 
+(* FAM-2 (user decision 2026-11-03): the raw teaching-atom form — bare
+   ben with no declared const — is a located [PASC-P5-E028] refusal, not
+   an alternate identity. The declared checked-in stem evaluates as
+   before: the frozen key bytes accept, the raw three bytes reject. *)
 let test_raw_teaching_credential_is_not_canonical _ =
   require_pluc ();
+  (* The undeclared form, spelled verbatim as the pre-FAM-2 claim stem:
+     bare ben with no const declaration. *)
+  let undeclared_src =
+    "program VaultS3ResidualSc;\nparams Context\nbegin\n\
+     \  require Context.Tx.SignedBy(ben);\n\
+     \  require Context.Validity.StartsAtOrAfter(1000);\n\
+     \  require Context.Tx.ValuePaidToAtLeast(ben, 40);\n\
+     \  accept\n\
+     end.\n"
+  in
+  let out = Cabol_pascard.Pascard.compile_source undeclared_src in
+  assert_equal ~msg:"undeclared ben: no artifacts" None
+    out.Cabol_backend.Compile.artifacts;
+  let matching =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error
+        && String.equal d.Cabol_backend.Diagnostic.code "PASC-P5-E028")
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_bool
+    ("undeclared ben: missing PASC-P5-E028 among "
+    ^ String.concat "; "
+        (List.map Cabol_backend.Diagnostic.to_string
+           out.Cabol_backend.Compile.diagnostics))
+    (matching <> []);
+  List.iter
+    (fun (d : Cabol_backend.Diagnostic.t) ->
+      match d.Cabol_backend.Diagnostic.primary with
+      | None ->
+          assert_failure "undeclared ben: PASC-P5-E028 missing primary span"
+      | Some loc ->
+          assert_bool "undeclared ben: PASC-P5-E028 is located"
+            (loc.Cabol_backend.Diagnostic.line_start > 0))
+    matching;
+  (match matching with
+  | diag :: _ ->
+      assert_bool "undeclared ben: names the identifier"
+        (contains diag.Cabol_backend.Diagnostic.message "\"ben\"");
+      assert_bool "undeclared ben: carries the declare-const spelling"
+        (contains diag.Cabol_backend.Diagnostic.message "declare const ben");
+      assert_bool "undeclared ben: names PAS-08"
+        (contains diag.Cabol_backend.Diagnostic.message "PAS-08")
+  | [] -> assert_failure "undeclared ben: missing PASC-P5-E028");
+  (* The declared form evaluates as before. *)
   let path = family_path
       [ "contracts"; "FC05-vault-claim-cancel"; "pascard"; "claim.pascard" ] in
   let arts = compile `PasCard path (read_file path) in
   let run beneficiary label =
     run_artifact ~label arts (context ~beneficiary ~lower:1000)
   in
-  let correct = run "ben" "PasCard raw teaching credential" in
-  assert_equal ~msg:"authored raw credential evaluates" 0 correct.status;
-  assert_bool "authored raw credential yields Unit" (is_unit_result correct.stdout);
-  let wrong = run frozen_ben "PasCard wrong canonical credential" in
-  assert_bool "canonical credential cannot replace authored raw credential"
+  let correct = run frozen_ben "PasCard declared frozen credential" in
+  assert_equal ~msg:"declared frozen credential evaluates" 0 correct.status;
+  assert_bool "declared frozen credential yields Unit"
+    (is_unit_result correct.stdout);
+  let wrong = run "ben" "PasCard raw teaching bytes" in
+  assert_bool "raw teaching bytes cannot replace the declared credential"
     (wrong.status <> 0);
-  assert_bool "wrong raw-route signer is an evaluation error"
+  assert_bool "raw teaching-bytes signer is an evaluation error"
     (contains (wrong.stdout ^ wrong.stderr) "Evaluation error")
 
 let suite = "validity-arity-pluc" >::: [
