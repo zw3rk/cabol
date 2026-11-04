@@ -196,6 +196,27 @@ let rec perform_mentions id = function
   | PerformVaryingMap { key_var; value_var; map_name; body } ->
       same_ident id key_var || same_ident id value_var
       || same_ident id map_name || stmts_mention id body
+  | PerformTimes { count; body } ->
+      (* Lane 44 r7 (G1): the count is a read; the internal
+         counter binds no source name. *)
+      operand_mentions id count.node || stmts_mention id body
+  | PerformTestAfter inner -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { varying; from; by; until; body } ->
+          same_ident id varying
+          || operand_mentions id from.node
+          || operand_mentions id by.node
+          || condition_mentions id until
+          || stmts_mention id body
+      | PerformUntil { until; body } ->
+          condition_mentions id until || stmts_mention id body
+      | PerformVaryingMap { key_var; value_var; map_name; body } ->
+          same_ident id key_var || same_ident id value_var
+          || same_ident id map_name || stmts_mention id body
+      | PerformTimes { count; body } ->
+          operand_mentions id count.node || stmts_mention id body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> false)
 
 and stmt_mentions id stmt =
   match stmt.node with
@@ -243,7 +264,7 @@ and stmt_mentions id stmt =
   | ValidateStmt v -> validate_mentions id v
   | AssertStmt a -> assert_mentions id a
   | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt | ExitCircuitStmt
-  | ExitPerformStmt | ContinueStmt ->
+  | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt ->
       false
   | GobackStmt op -> Option.fold ~none:false ~some:(operand_mentions id) op
   | DisplayStmt op -> operand_mentions id op
@@ -327,6 +348,23 @@ let stmt_immediate_mentions id stmt =
   | PerformStmt (PerformVaryingMap { key_var; value_var; map_name; _ }) ->
       same_ident id key_var || same_ident id value_var
       || same_ident id map_name
+  | PerformStmt (PerformTimes { count; _ }) ->
+      (* Lane 44 r7 (G1): the count is a read. *)
+      operand_mentions id count.node
+  | PerformStmt (PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { varying; from; by; until; _ } ->
+          same_ident id varying
+          || operand_mentions id from.node
+          || operand_mentions id by.node
+          || condition_immediate_mentions id until
+      | PerformUntil { until; _ } -> condition_immediate_mentions id until
+      | PerformVaryingMap { key_var; value_var; map_name; _ } ->
+          same_ident id key_var || same_ident id value_var
+          || same_ident id map_name
+      | PerformTimes { count; _ } -> operand_mentions id count.node
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> false)
   | PerformStmt (PerformParagraph _ | PerformThru _) -> false
   | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
       operand_mentions id src.node || operand_mentions id dest
@@ -381,7 +419,7 @@ let stmt_immediate_mentions id stmt =
       || List.exists (operand_mentions id) call.using_params
       || Option.fold ~none:false ~some:(same_ident id) call.returning
   | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt | ExitCircuitStmt
-  | ExitPerformStmt | ContinueStmt ->
+  | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt ->
       false
 
 let arith_is_identifier id expr =
@@ -602,8 +640,16 @@ let rec stmt_contains_indexed_value_call txinfo_idx n stmt =
            when_other
   | PerformStmt (PerformVarying { body; _ })
   | PerformStmt (PerformUntil { body; _ })
-  | PerformStmt (PerformVaryingMap { body; _ }) ->
+  | PerformStmt (PerformVaryingMap { body; _ })
+  | PerformStmt (PerformTimes { body; _ }) ->
       stmts_contain_indexed_value_call txinfo_idx n body
+  | PerformStmt (PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { body; _ } | PerformUntil { body; _ }
+      | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+          stmts_contain_indexed_value_call txinfo_idx n body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> false)
   | PerformStmt (PerformParagraph _ | PerformThru _) -> false
   | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
       stmts_contain_indexed_value_call txinfo_idx n at_end
@@ -953,6 +999,22 @@ let rec perform_bare_mentions id = function
   | PerformUntil { until; body } ->
       condition_bare_mentions id until || stmts_bare_mention id body
   | PerformVaryingMap { body; _ } -> stmts_bare_mention id body
+  | PerformTimes { count; body } ->
+      (* Lane 44 r7 (G1): the count is a read. *)
+      operand_bare_mentions id count.node || stmts_bare_mention id body
+  | PerformTestAfter inner -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { from; by; until; body; _ } ->
+          operand_bare_mentions id from.node
+          || operand_bare_mentions id by.node
+          || condition_bare_mentions id until
+          || stmts_bare_mention id body
+      | PerformUntil { until; body } ->
+          condition_bare_mentions id until || stmts_bare_mention id body
+      | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+          stmts_bare_mention id body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> false)
   | PerformParagraph _ | PerformThru _ -> false
 
 and stmt_bare_mentions id stmt =
@@ -1006,7 +1068,8 @@ and stmt_bare_mentions id stmt =
       List.exists (operand_bare_mentions id) call.using_params
   | InspectStmt _ | InspectReplacingStmt _ | MoveCorresponding _
   | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt | ExitCircuitStmt
-  | ExitPerformStmt | ContinueStmt | SetStmt (SetCondition _)
+  | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt
+  | SetStmt (SetCondition _)
   | SearchStmt _ -> false
 
 and stmts_bare_mention id stmts =
@@ -1991,6 +2054,21 @@ let try_input_script_two_count_output_value_guard_fusion ctx
     explicit upper-bound check before ADD/SUBTRACT/COMPUTE. The ON
     SIZE ERROR body is silently dropped — beware of false sense of
     security. *)
+(* Lane 44 r7 (P6): ADD/SUBTRACT integer builtins need raw integers,
+   but an OCCURS element reads as a Data value (every element is stored
+   Data-wrapped). A numeric element is UnIData-unwrapped before the
+   arithmetic via the shared [array_elem_unwrap_primop]; any other
+   operand keeps its term unchanged. Alphanumeric (PIC X/A) elements
+   never reach here: the type checker refuses them in either operand
+   position first ([TYPE001] via [require_type_safe], before lowering). *)
+let with_unwrapped_element_operand ctx op raw_term build =
+  match Transform_expr.array_elem_unwrap_primop ctx op with
+  | Some PUnIData ->
+      let unw = fresh_var "elem_int" in
+      let k = fresh_cont "unwrap_elem" in
+      TLetCont (k, [unw], build (TVar unw), TPrimApp (PUnIData, [raw_term], k))
+  | _ -> build raw_term
+
 let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
   match not_on_size_error with
   | Some stmts ->
@@ -2435,29 +2513,35 @@ and transform_stmt_body ctx stmt =
             let current =
               fst (Transform_expr.transform_identifier ctx id)
             in
-            let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
+            let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             let k = fresh_cont "add" in
             let sum = fresh_var "add_result" in
-            (match Transform_expr.redefines_splice_write ctx id (TVar sum) with
-             | Some splice ->
-                 TLetCont (k, [sum], splice, TPrimApp (PAdd, [current; src_val], k))
-             | None ->
-                 Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add")
+            with_unwrapped_element_operand ctx src.node src_raw
+              (fun src_val ->
+                (match Transform_expr.redefines_splice_write ctx id (TVar sum) with
+                 | Some splice ->
+                     TLetCont (k, [sum], splice, TPrimApp (PAdd, [current; src_val], k))
+                 | None ->
+                     Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add"))
         | OpIdentifier id ->
-            Utils.CpsPatterns.binary_op_assign PAdd
-              (fst (Transform_expr.transform_identifier ctx id))
-              (Transform_expr.transform_operand ~loc:src.loc ctx src.node)
-              id "add"
+            let current =
+              fst (Transform_expr.transform_identifier ctx id)
+            in
+            let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
+            with_unwrapped_element_operand ctx src.node src_raw
+              (fun src_val ->
+                Utils.CpsPatterns.binary_op_assign PAdd current src_val
+                  id "add")
         | OpArrayAccess (arr, indices) ->
             (match indices with
              | [idx] ->
                  let arr_term =
                    fst (Transform_expr.transform_identifier ctx arr)
                  in
-                 let current_val = Transform_expr.transform_operand ctx (OpArrayAccess (arr, indices)) in
+                 let current_raw = Transform_expr.transform_operand ctx (OpArrayAccess (arr, indices)) in
                  let k_add = fresh_cont "add_arr" in
                  let sum = fresh_var "sum" in
-                 let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
+                 let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
                    match idx with
@@ -2468,8 +2552,11 @@ and transform_stmt_body ctx stmt =
                        ListUpdate.update_at_dynamic_index arr_term idx_term (TVar sum) arr
                          (mk_value VUnit)
                  in
-                 TLetCont (k_add, [sum], cont_body,
-                   TPrimApp (PAdd, [current_val; src_val], k_add))
+                 with_unwrapped_element_operand ctx                    (OpArrayAccess (arr, indices)) current_raw
+                   (fun current_val ->
+                     with_unwrapped_element_operand ctx                        src.node src_raw (fun src_val ->
+                       TLetCont (k_add, [sum], cont_body,
+                         TPrimApp (PAdd, [current_val; src_val], k_add))))
              | _ ->
                  Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
         | _ ->
@@ -2524,29 +2611,35 @@ and transform_stmt_body ctx stmt =
             let current =
               fst (Transform_expr.transform_identifier ctx id)
             in
-            let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
+            let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             let k = fresh_cont "sub" in
             let diff = fresh_var "sub_result" in
-            (match Transform_expr.redefines_splice_write ctx id (TVar diff) with
-             | Some splice ->
-                 TLetCont (k, [diff], splice, TPrimApp (PSub, [current; src_val], k))
-             | None ->
-                 Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub")
+            with_unwrapped_element_operand ctx src.node src_raw
+              (fun src_val ->
+                (match Transform_expr.redefines_splice_write ctx id (TVar diff) with
+                 | Some splice ->
+                     TLetCont (k, [diff], splice, TPrimApp (PSub, [current; src_val], k))
+                 | None ->
+                     Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub"))
         | OpIdentifier id ->
-            Utils.CpsPatterns.binary_op_assign PSub
-              (fst (Transform_expr.transform_identifier ctx id))
-              (Transform_expr.transform_operand ~loc:src.loc ctx src.node)
-              id "sub"
+            let current =
+              fst (Transform_expr.transform_identifier ctx id)
+            in
+            let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
+            with_unwrapped_element_operand ctx src.node src_raw
+              (fun src_val ->
+                Utils.CpsPatterns.binary_op_assign PSub current src_val
+                  id "sub")
         | OpArrayAccess (arr, indices) ->
             (match indices with
              | [idx] ->
                  let arr_term =
                    fst (Transform_expr.transform_identifier ctx arr)
                  in
-                 let current_val = Transform_expr.transform_operand ctx (OpArrayAccess (arr, indices)) in
+                 let current_raw = Transform_expr.transform_operand ctx (OpArrayAccess (arr, indices)) in
                  let k_sub = fresh_cont "sub_arr" in
                  let diff = fresh_var "diff" in
-                 let src_val = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
+                 let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
                    match idx with
@@ -2557,8 +2650,11 @@ and transform_stmt_body ctx stmt =
                        ListUpdate.update_at_dynamic_index arr_term idx_term (TVar diff) arr
                          (mk_value VUnit)
                  in
-                 TLetCont (k_sub, [diff], cont_body,
-                   TPrimApp (PSub, [current_val; src_val], k_sub))
+                 with_unwrapped_element_operand ctx                    (OpArrayAccess (arr, indices)) current_raw
+                   (fun current_val ->
+                     with_unwrapped_element_operand ctx                        src.node src_raw (fun src_val ->
+                       TLetCont (k_sub, [diff], cont_body,
+                         TPrimApp (PSub, [current_val; src_val], k_sub))))
              | _ ->
                  Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
         | _ ->
@@ -2712,21 +2808,54 @@ and transform_stmt_body ctx stmt =
   | CallStmt c ->
       transform_call_stmt ctx c
   | ExitPerformStmt ->
-      (* Resolve the synthetic exit_flag accumulator of the enclosing
-         PERFORM (set by transform_perform_varying / _until when the
-         body contains EXIT PERFORM). Shadow the flag to 1 here; the
-         next iteration's loop-body wrapper checks it and short-
-         circuits. Statements AFTER EXIT PERFORM in the same iteration
-         still execute — break takes effect at the next iteration
-         boundary. EXIT PERFORM outside any loop is a programming
-         error since the parser allows it only inside PERFORM bodies
-         logically (the parser doesn't enforce, so we error here). *)
-      (match ctx.current_loop_exit_flag with
-       | Some flag_var ->
-           TLet (flag_var, mk_value (VInt 1), mk_value VUnit)
-       | None ->
+      (* Lane 44: transfer to the enclosing loop's exit join
+         continuation at once (installed by
+         transform_perform_varying / _until / _varying_map when the
+         body contains EXIT PERFORM). The application carries the
+         kernel-state parameters read from the current bindings, so
+         the loop completes with the writes made before EXIT PERFORM
+         and no later statement of the iteration runs. Nested loops
+         install their own entry (innermost wins), so this escapes
+         only the closest enclosing inline loop. EXIT PERFORM
+         outside any loop is a programming error since the parser
+         allows it only inside PERFORM bodies logically (the parser
+         doesn't enforce, so we error here). *)
+      (match ctx.current_loop_exits with
+       | (exit_cont, exit_params) :: _ ->
+           TContApp (exit_cont, List.map mk_var exit_params)
+       | [] ->
            Error.raise (UnsupportedPattern
-             "EXIT PERFORM outside an enclosing PERFORM loop"))
+             "EXIT PERFORM is only supported directly inside an \
+              inline PERFORM ... END-PERFORM loop body: an \
+              out-of-line PERFORM paragraph body cannot exit its \
+              caller's loop — restructure with IF or EXIT PERFORM \
+              in the inline loop"))
+  | ExitPerformCycleStmt ->
+      (* Lane 44 r7 (G1): transfer to the enclosing loop's continue
+         join at once (installed by transform_perform_varying /
+         _until / _times when the body contains EXIT PERFORM
+         CYCLE). The application carries the kernel-state parameters
+         read from the current bindings, so the loop continues with
+         the next iteration (the UNTIL test on the current counter,
+         then the VARYING step — lane 44 r9, review R5 B1) and
+         no later statement of the iteration runs. Nested loops
+         install their own entry (innermost wins), so this cycles
+         only the closest enclosing inline loop. Outside any inline
+         loop — including a MAP loop, inside a performed paragraph,
+         or at top level — it is a located refusal (lane 44 r9,
+         review R5 B4: the statement location rides in the error so
+         the diagnostic names file:line:col). *)
+      (match ctx.current_loop_cycles with
+       | (cycle_cont, cycle_params) :: _ ->
+           TContApp (cycle_cont, List.map mk_var cycle_params)
+       | [] ->
+           Error.raise_located !Utils.current_stmt_loc
+             "EXIT PERFORM CYCLE is only supported directly inside \
+              an inline PERFORM ... END-PERFORM loop body (PERFORM \
+              VARYING / UNTIL / TIMES): an out-of-line PERFORM \
+              paragraph body or a PERFORM VARYING ... IN ... (MAP) \
+              loop body cannot cycle its caller's loop — restructure \
+              with IF")
   | ContinueStmt ->
       (* COBOL no-op: produces no UPLC, returns VUnit so the
          sequence combinator threads correctly. *)
@@ -6939,13 +7068,31 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                   (* Lane 41: sequence the rest after every completion
                      point (plain terminals as before, nested-loop exits
                      inside accumulator scope); the TLet fallback is
-                     unchanged. *)
+                     unchanged. Lane 44: thread the loop-exit stack so
+                     an EXIT PERFORM transfer absorbs the rest. Lane
+                     44 r7 (G1): the CYCLE stack threads too — an EXIT
+                     PERFORM CYCLE transfer absorbs exactly like an
+                     EXIT PERFORM one. *)
+                  let exit_conts =
+                    List.map fst cached_ctx.current_loop_exits
+                    @ List.map fst cached_ctx.current_loop_cycles
+                  in
                   let body =
                     match
                       Transform_perform.append_after_loop_exits
-                        ~site:"stmt-join-cached" s_term rest_term
+                        ~site:"stmt-join-cached" ~exit_conts s_term
+                        rest_term
                     with
                     | Some t -> t
+                    | None
+                      when Transform_perform.as_bare_exit_transfer
+                             exit_conts s_term ->
+                        s_term
+                    | None
+                      when Transform_perform.contains_exit_app
+                             exit_conts s_term ->
+                        Transform_perform.refuse_exit_unthreadable
+                          ~site:"stmt-seq" s_term
                     | None
                       when Transform_perform.halt_needs_drop s_term ->
                         (* Y1 (lane 41 r5), narrowed lane 41 r8: [s]
@@ -6965,8 +7112,8 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                            point, drop when [s_term] halts on every path,
                            else refuse. Never wrapped. *)
                         match
-                          Transform_perform.thread_rest_join s_term
-                            rest_term
+                          Transform_perform.thread_rest_join ~exit_conts
+                            s_term rest_term
                         with
                         | Some t -> t
                         | None when Transform_perform.branch_halts s_term ->
@@ -7007,12 +7154,37 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                   (* Lane 41: sequence the rest after every completion
                      point (plain terminals as before, nested-loop exits
                      inside accumulator scope); the TLet fallback is
-                     unchanged. *)
+                     unchanged. Lane 44: the in-scope loop-exit stack
+                     threads through, so an EXIT PERFORM transfer (which
+                     already runs the loop's exit code) absorbs the
+                     rest instead of running it twice. Lane 44 r7 (G1):
+                     the CYCLE stack threads too — an EXIT PERFORM
+                     CYCLE transfer absorbs exactly like an EXIT
+                     PERFORM one. *)
+                  let exit_conts =
+                    List.map fst ctx.current_loop_exits
+                    @ List.map fst ctx.current_loop_cycles
+                  in
                   (match
                      Transform_perform.append_after_loop_exits
-                       ~site:"stmt-join" s_term rest_term
+                       ~site:"stmt-join" ~exit_conts s_term rest_term
                    with
                    | Some t -> t
+                   | None
+                     when Transform_perform.as_bare_exit_transfer
+                            exit_conts s_term ->
+                       (* Lane 44: a bare loop-exit transfer never falls
+                          through — keep it alone (drop the rest). *)
+                       s_term
+                   | None
+                     when Transform_perform.contains_exit_app
+                            exit_conts s_term ->
+                       (* Lane 44: a transfer in an unthreadable
+                          position — refuse loudly rather than sequence
+                          past the exit. Unreachable for
+                          statement-lowered terms. *)
+                       Transform_perform.refuse_exit_unthreadable
+                         ~site:"tail-seq" s_term
                    | None
                      when Transform_perform.halt_needs_drop s_term ->
                        (* Y1 (lane 41 r5), narrowed lane 41 r8: [s]
@@ -7032,8 +7204,8 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                           point, drop when [s_term] halts on every path,
                           else refuse. Never wrapped. *)
                        match
-                         Transform_perform.thread_rest_join s_term
-                           rest_term
+                         Transform_perform.thread_rest_join ~exit_conts
+                           s_term rest_term
                        with
                        | Some t -> t
                        | None when Transform_perform.branch_halts s_term ->
@@ -9245,8 +9417,17 @@ let selected_script_credential_use_counts ctx selected_names procedure =
           when_other
     | PerformStmt
         (PerformVarying { body; _ } | PerformUntil { body; _ }
-        | PerformVaryingMap { body; _ }) ->
+        | PerformVaryingMap { body; _ } | PerformTimes { body; _ }) ->
         count_stmts body counts
+    | PerformStmt (PerformTestAfter inner) -> (
+        (* Lane 44 r7 (G1): sites inside the wrapper count exactly as
+           in the wrapped loop. *)
+        match inner with
+        | PerformVarying { body; _ } | PerformUntil { body; _ }
+        | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+            count_stmts body counts
+        | PerformTestAfter _ | PerformParagraph _ | PerformThru _ ->
+            counts)
     | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
         let counts = count_stmts at_end counts in
         List.fold_left
@@ -9291,7 +9472,8 @@ let selected_script_credential_use_counts ctx selected_names procedure =
     | PerformStmt (PerformParagraph _ | PerformThru _)
     | InspectStmt _ | ValidateStmt _ | RejectStmt _
     | RejectTransactionStmt _ | GobackStmt _ | AcceptStmt | SetStmt _
-    | ExitCircuitStmt | ExitPerformStmt | ContinueStmt
+    | ExitCircuitStmt | ExitPerformStmt | ExitPerformCycleStmt
+    | ContinueStmt
     | MoveCorresponding _ ->
         counts
   and count_stmts stmts counts =
@@ -9535,7 +9717,7 @@ let rec lovelace_lookup_count_in_stmt ctx stmt =
       Option.fold ~none:0 ~some:(lovelace_lookup_count_in_operand ctx) operand
   | InspectStmt _ | RejectStmt _ | RejectTransactionStmt _
   | AcceptStmt | SetStmt (SetCondition _)
-  | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
+  | ExitCircuitStmt | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt ->
       0
 
 and lovelace_lookup_count_in_perform ctx = function
@@ -9549,6 +9731,27 @@ and lovelace_lookup_count_in_perform ctx = function
       + lovelace_lookup_count_in_stmts ctx body
   | PerformVaryingMap { body; _ } ->
       lovelace_lookup_count_in_stmts ctx body
+  | PerformTimes { count; body } ->
+      (* Lane 44 r7 (G1): the count is a read like FROM/BY. *)
+      lovelace_lookup_count_in_operand ctx count.node
+      + lovelace_lookup_count_in_stmts ctx body
+  | PerformTestAfter inner -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent. *)
+      match inner with
+      | PerformVarying { from; by; until; body; _ } ->
+          lovelace_lookup_count_in_operand ctx from.node
+          + lovelace_lookup_count_in_operand ctx by.node
+          + lovelace_lookup_count_in_condition ctx until
+          + lovelace_lookup_count_in_stmts ctx body
+      | PerformUntil { until; body } ->
+          lovelace_lookup_count_in_condition ctx until
+          + lovelace_lookup_count_in_stmts ctx body
+      | PerformVaryingMap { body; _ } ->
+          lovelace_lookup_count_in_stmts ctx body
+      | PerformTimes { count; body } ->
+          lovelace_lookup_count_in_operand ctx count.node
+          + lovelace_lookup_count_in_stmts ctx body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> 0)
   | PerformParagraph _ | PerformThru _ -> 0
 
 and lovelace_lookup_count_in_search ctx = function
@@ -9683,6 +9886,23 @@ let refuse_script_param_writes ctx proc_div =
           if is_param key_var then refuse loc key_var;
           if is_param value_var then refuse loc value_var;
           List.iter walk body
+      | PerformStmt (PerformTimes { body; _ }) ->
+          (* Lane 44 r7 (G1): the internal counter is fresh (never
+             a param); the body may still write one. *)
+          List.iter walk body
+      | PerformStmt (PerformTestAfter inner) -> (
+          (* Lane 44 r7 (G1): the wrapper is transparent. *)
+          match inner with
+          | PerformVarying { varying; body; _ } ->
+              if is_param varying then refuse loc varying;
+              List.iter walk body
+          | PerformUntil { body; _ } | PerformTimes { body; _ } ->
+              List.iter walk body
+          | PerformVaryingMap { key_var; value_var; body; _ } ->
+              if is_param key_var then refuse loc key_var;
+              if is_param value_var then refuse loc value_var;
+              List.iter walk body
+          | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ())
       | PerformStmt _ -> ()
       | StringStmt { target; _ } -> if is_param target then refuse loc target
       | UnstringStmt { targets; tallying; _ } ->
@@ -9715,7 +9935,8 @@ let refuse_script_param_writes ctx proc_div =
       | ValidateStmt _
       | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _
       | GobackStmt _ | DisplayStmt _ | ContinueStmt
-      | AcceptStmt | ExitCircuitStmt | ExitPerformStmt -> ()
+      | AcceptStmt | ExitCircuitStmt | ExitPerformStmt | ExitPerformCycleStmt
+        -> ()
     in
     List.iter
       (fun (para : paragraph node) ->
@@ -9873,6 +10094,51 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
            e.node.entry_sentences)
          prog.procedure.node.entry_points)
   in
+  (* Lane 44 r5 (F2/N1) + r6 (review R3 B1/B2/B3): the same
+     whole-program walk as the lane-37 fixpoint above, collecting
+     every name the lowering binds as a flow-local
+     ([Transform_perform.collect_body_mutations] destinations and
+     counters, flow-insensitive over every paragraph and entry-point
+     body). An undeclared name on this list is an implicit
+     flow-local — the write's [TLet] binds the raw name — so the
+     undeclared-comparison refusal exempts it exactly as main
+     compiled it. MAP iteration binders count as bound too
+     ([include_map_binders]): a MAP binder read in a comparison
+     compiles on main/HEAD3 even inside a performed paragraph
+     (Z2b), so refusing it would be a new refusal. Lane 44 r6 adds
+     the three exemption-only widenings (NOT ON SIZE ERROR handler
+     bodies, MATCHING arm binds, SEARCH/SEARCH ALL indices): each
+     is bound by the lowering ([TLet] or fix parameter) but never
+     threaded as a loop accumulator, so every lowering call site
+     keeps the defaults and loop-accumulator semantics are
+     unchanged — only this refusal exemption widens.
+     (STRING/UNSTRING auxiliaries stay uncollected by design: the
+     lowering reads the pointer/tally before rebinding it, so an
+     aux written solely by STRING/UNSTRING is a free variable on
+     MAIN too.) *)
+  let program_bound_names =
+    let all =
+      List.concat_map
+        (fun (p : Cabol_common.Ast.paragraph Cabol_common.Ast.node) ->
+          List.concat p.node.sentences)
+        prog.procedure.node.paragraphs
+      @ List.concat_map List.concat
+          (List.map
+             (fun (e : Cabol_common.Ast.entry_point Cabol_common.Ast.node) ->
+               e.node.entry_sentences)
+             prog.procedure.node.entry_points)
+    in
+    Transform_perform.collect_body_mutations
+      ~condition_values:ctx.Transform_context.condition_values
+      ~include_map_binders:true ~include_handler_bodies:true
+      ~include_arm_binders:true ~include_search_indices:true all
+  in
+  (* Lane 44 r8 (G1): the DATA DIVISION's declaration-side binders
+     (OCCURS ... INDEXED BY names, WORKING-STORAGE and LINKAGE, at
+     any level) for the undeclared-comparison refusal exemption.
+     Lane 44 r8 (G2): both binder lists are complete from here on,
+     so the refusal may fire. *)
+  let data_index_names = Transform_expr.collect_data_index_names ctx in
   let ctx =
     {
       ctx with
@@ -9882,8 +10148,12 @@ let transform_program_unlocked ?(check_cli = Cabol_common.Check_policy.empty_cli
       lane34_void_spellings;
       lane34_rebind_counts;
       lane34_data_kinds;
+      program_bound_names;
+      data_index_names;
+      program_binders_available = true;
     }
   in
+
   (* Lane 37 round 8 (controller decision 2a): pre-pass observation
      point for the debug hook — stderr only, never the term. *)
   Transform_expr.lane37_debug_emit_prepass ctx;

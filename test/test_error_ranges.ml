@@ -94,7 +94,7 @@ let test_no_occurs_hint_when_times_present _ =
    failed before the fix: the nonexistent file lost the source/caret
    block, and the stale disk file rendered its own line instead. *)
 let review_buffer =
-  "IDENTIFICATION DIVISION.\nCONTRACT-ID. Test.\nBOGUS.\n"
+  "IDENTIFICATION DIVISION.\nCONTRACT-ID. Tst.\nBOGUS.\n"
 
 let count_occurrences haystack needle =
   let n = String.length needle in

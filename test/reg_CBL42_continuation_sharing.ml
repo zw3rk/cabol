@@ -17,8 +17,9 @@
     probes (paragraph performed twice, sequential loops, multi-exit
     loop, nested loops with a shared tail, fat multi-exit tail), and
     one mechanism cell asserting the sweep fires (a shared group) on
-    the giant-tail probe ([c42_big_tail]: the R2 floor leaves the fat
-    tail alone, so the mechanism probe carries a ~3600-node tail),
+    the multi-exit sweep probe ([c42_big_tail]: a two-exit loop plus
+    one fat group MOVE, whose lowering duplicates field accessors on
+    lane-44-joined as well as lane-41-spliced trees),
     two latency guards compiling the R4 e4 probe at -O 1 (60s) and
     default (120s), and two R7 artifact-gate pins ([c42_b14],
     [c42_b15]): the sweep fires at default, the value is pinned
@@ -406,28 +407,39 @@ let check_equal name ~source ~datum ~head _ =
           assert_equal ~msg:(Printf.sprintf "%s: HEAD %S <> L41 %S" tag (show h) (show b)) (show h) (show b))
     levels
 
-(** Giant-tail multi-exit probe for the mechanism cell (lane 42 R2
-    option B): the O3 sweep shares only groups above the floor
-    ([min_share_nodes]), so the ~50-node fat tail no longer fires it.
-    This probe repeats the fat-tail shape with a generated 600-ADD
-    tail: the three loop exits share one ~3600-node group, which the
-    sweep binds once. Compile-only; the value is irrelevant. *)
+(** Multi-exit sweep probe for the mechanism cell (lane-44 merge
+    r10): multi-exit loop plus one fat group MOVE. The lane-42 R2
+    600-ADD tail no longer duplicates on lane-44 trees — exit joins
+    place the post-loop tail once (the merged artifact is smaller
+    than main's swept one, values equal) — so the sweep has no group
+    there. The group-MOVE lowering still duplicates field accessors
+    on both trees, so the sweep fires (a shared group) on the merged
+    tree and on main. Compile-only; the probe evaluates to 234 on
+    both trees (checked by hand, not pinned here). *)
 let c42_big_tail =
-  let tail =
-    let buf = Buffer.create 9000 in
-    for _ = 1 to 600 do
-      Buffer.add_string buf "       ADD 1 TO N.\n"
-    done;
-    Buffer.contents buf
-  in
   prog ~id:"C42-BIGTAIL"
-    (loop_prelude
-   ^ {|MAIN-LOGIC.
-       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 10 IF I = 3 EXIT PERFORM ELSE IF I = 7 EXIT PERFORM ELSE ADD 1 TO N END-IF END-IF END-PERFORM.
+    {|DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 G1.
+   05 A PIC 9(2) VALUE 7.
+   05 B PIC 9(4) VALUE 1234.
+01 G2.
+   05 C PIC 9(3) VALUE 0.
+   05 D PIC 9(3) VALUE 0.
+01 I PIC 9(4) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 INPUT-DATA.
+15 UNUSED PIC 9.
+PROCEDURE DIVISION.
+MAIN-LOGIC.
+       PERFORM VARYING I FROM 1 BY 1 UNTIL I > 10 IF I = 3 EXIT PERFORM ELSE IF I = 7 EXIT PERFORM ELSE ADD 1 TO C END-IF END-IF END-PERFORM.
+       MOVE G1 TO G2.
+       GOBACK RETURNING D.
 |}
-   ^ tail
-   ^ {|       GOBACK RETURNING N.
-|})
 
 (** EVALUATE-FLAG prelude (lane 42 R3, review B1/N1): mirrors the
     probe-A generator (WS I VALUE 7, FLAG in INPUT-DATA). *)
@@ -1191,8 +1203,8 @@ let check_firing_equal name ~source ~cases _ =
     cases
 
 (** Mechanism cell: the sweep shares a repeated continuation on the
-    giant-tail multi-exit probe (compile-only, default level,
-    default-off stats flag in the child process only). *)
+    multi-exit sweep probe (compile-only, default level, default-off
+    stats flag in the child process only). *)
 let check_sweep_fires _ =
   let head_exe = require_head () in
   let path = Filename.temp_file "cbl42_sweep_" ".cabol" in

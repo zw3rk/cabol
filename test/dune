@@ -865,6 +865,22 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Lane 44: EXIT PERFORM control-flow completeness (review R4 N14 —
+; EXIT PERFORM completes the innermost inline loop at once with the
+; current state; no later statement of the iteration runs).
+; Same value-level route (real exes, real pluc on PATH), at O1 and
+; default. HEAD pins plus the recorded pre-fix MAIN
+; (CABOL_CBL44_MAIN, lane-41 exe) outcome. Without a MAIN exe its
+; assertions SKIP, never pass.
+(test
+ (name reg_CBL44_perform_control)
+ (libraries ounit2 unix)
+ (modules reg_CBL44_perform_control)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
 
 ; Lane 37 round 5 (controller decision, ONE resolution): generated
 ; base-vs-HEAD parity matrix (operand form x declaration x use).

@@ -541,6 +541,21 @@ let compute_cbl62_multiply_bound (prog : Cabol_common.Ast.program) : string list
         bump key_var;
         bump value_var;
         walk_stmts body
+    | PerformTimes { body; _ } ->
+        (* Lane 44 r7 (G1): the TIMES counter is a fresh internal
+           (no source name to count); only the body binds. *)
+        walk_stmts body
+    | PerformTestAfter inner -> (
+        (* Lane 44 r7 (G1): the wrapper binds nothing itself. *)
+        match inner with
+        | PerformVaryingMap { key_var; value_var; body; _ } ->
+            bump key_var;
+            bump value_var;
+            walk_stmts body
+        | PerformVarying { body; _ } | PerformUntil { body; _ }
+        | PerformTimes { body; _ } ->
+            walk_stmts body
+        | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ())
   in
   List.iter
     (fun (para : paragraph node) ->
@@ -3636,7 +3651,9 @@ let check_cbl77_program ctx prog =
       | ValidateStmt v -> validate ctx sloc v
       | AssertStmt a -> assert_walk ctx sloc a
       | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt
-      | ExitCircuitStmt | ExitPerformStmt | ContinueStmt -> ()
+      | ExitCircuitStmt | ExitPerformStmt | ExitPerformCycleStmt
+      | ContinueStmt ->
+          ()
       | DisplayStmt op ->
           check_cbl77_operand ctx ~loc:(op_loc sloc op) op
       | StringStmt s ->
@@ -3764,6 +3781,46 @@ let check_cbl77_program ctx prog =
             }
           in
           stmts ctx' body
+      | PerformTimes { count; body } ->
+          (* Lane 44 r7 (G1): the count is a read (literal or WS
+             numeric item); the internal counter binds no source
+             name. *)
+          check_cbl77_operand ctx ~loc:(op_loc st.loc count.node)
+            count.node;
+          stmts ctx body
+      | PerformTestAfter inner -> (
+          (* Lane 44 r7 (G1): the wrapper is transparent — the
+             wrapped loop's own CBL-77 rule applies. *)
+          match inner with
+          | PerformVarying { varying; from; by; until; body } ->
+              check_cbl77_bare ctx ~loc:(write_loc st 0) varying;
+              check_cbl77_operand ctx ~loc:(op_loc st.loc from.node)
+                from.node;
+              check_cbl77_operand ctx ~loc:(op_loc st.loc by.node) by.node;
+              cond ctx until.loc until.node;
+              stmts ctx body
+          | PerformUntil { until; body } ->
+              cond ctx until.loc until.node;
+              stmts ctx body
+          | PerformVaryingMap { key_var; value_var; map_name; body } ->
+              check_cbl77_bare ctx ~loc:(id_loc st.loc map_name) map_name;
+              let ctx' =
+                {
+                  ctx with
+                  local_overrides =
+                    (key_var, (key_var, K_element))
+                    :: (value_var, (value_var, K_element))
+                    :: ctx.local_overrides;
+                  iteration_binders =
+                    key_var :: value_var :: ctx.iteration_binders;
+                }
+              in
+              stmts ctx' body
+          | PerformTimes { count; body } ->
+              check_cbl77_operand ctx ~loc:(op_loc st.loc count.node)
+                count.node;
+              stmts ctx body
+          | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ())
     and check_ops ctx loc = function
       | [] -> ()
       | op :: rest ->
@@ -6101,6 +6158,28 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
       lane37_writes_of_stmts ctx
         (ScopeMap (key_var, value_var) :: scope)
         body
+  | PerformStmt (PerformTimes { body; _ }) ->
+      (* Lane 44 r7 (G1): the TIMES counter is a fresh internal
+         (no source write entry); the count is a read. *)
+      lane37_writes_of_stmts ctx scope body
+  | PerformStmt (PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G1): the wrapper is transparent — the wrapped
+         loop's own write rule applies. *)
+      match inner with
+      | PerformVarying { varying; from; by; body; _ } ->
+          at_here (lane37_write_keys ctx varying)
+            (W_copy2 (from.node, by.node))
+            (Some varying)
+          @ lane37_writes_of_stmts ctx
+              (ScopeCounter (varying, from.node, by.node) :: scope)
+              body
+      | PerformUntil { body; _ } | PerformTimes { body; _ } ->
+          lane37_writes_of_stmts ctx scope body
+      | PerformVaryingMap { key_var; value_var; body; _ } ->
+          lane37_writes_of_stmts ctx
+            (ScopeMap (key_var, value_var) :: scope)
+            body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> [])
   | PerformStmt (PerformParagraph _ | PerformThru _) -> []
   | IfStmt { then_stmts; else_stmts; _ } ->
       lane37_writes_of_stmts ctx scope then_stmts
@@ -6159,7 +6238,7 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
       at_here (lane37_write_keys ctx target) W_never (Some target)
   | ValidateStmt _ | AssertStmt _ | RejectStmt _ | RejectTransactionStmt _
   | GobackStmt _ | AcceptStmt | DisplayStmt _ | ExitCircuitStmt
-  | ExitPerformStmt | ContinueStmt ->
+  | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt ->
       []
 
 and lane37_writes_of_stmts ctx (scope : lane37_scope) stmts =
@@ -6217,6 +6296,22 @@ let rec lane34_binds_of_stmt ctx st =
       String.uppercase_ascii key_var
       :: String.uppercase_ascii value_var
       :: lane34_binds_of_stmts ctx body
+  | PerformStmt (PerformTimes { body; _ }) ->
+      (* Lane 44 r7 (G1): the TIMES counter is a fresh internal —
+         no source spelling bound. *)
+      lane34_binds_of_stmts ctx body
+  | PerformStmt (PerformTestAfter inner) -> (
+      (* Lane 44 r7 (G1): the wrapper binds nothing itself. *)
+      match inner with
+      | PerformVarying { varying; body; _ } ->
+          String.uppercase_ascii varying :: lane34_binds_of_stmts ctx body
+      | PerformVaryingMap { key_var; value_var; body; _ } ->
+          String.uppercase_ascii key_var
+          :: String.uppercase_ascii value_var
+          :: lane34_binds_of_stmts ctx body
+      | PerformUntil { body; _ } | PerformTimes { body; _ } ->
+          lane34_binds_of_stmts ctx body
+      | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> [])
   | PerformStmt (PerformParagraph _ | PerformThru _) -> []
   | IfStmt { then_stmts; else_stmts; _ } ->
       lane34_binds_of_stmts ctx then_stmts
@@ -6254,7 +6349,7 @@ let rec lane34_binds_of_stmt ctx st =
   | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
   | RejectTransactionStmt _ | GobackStmt _ | AcceptStmt | DisplayStmt _
   | StringStmt _ | UnstringStmt _ | SetStmt _ | CallStmt _
-  | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
+  | ExitCircuitStmt | ExitPerformStmt | ExitPerformCycleStmt | ContinueStmt ->
       []
 
 and lane34_binds_of_stmts ctx stmts =
@@ -11684,6 +11779,105 @@ let find_datum_description linkage_records name =
     (fun (_record_name, _loc, entries) -> scan entries)
     linkage_records
 
+(** True iff [id] is a V3 ScriptInfo identity name
+    ([scriptinfo_name_purposes]): the preamble binds the raw name, so
+    a comparison read of it is bound exactly as main compiled it; a
+    wrong-purpose read is refused by [require_scriptinfo_name_purpose]
+    on the normal path, which this refusal must not preempt. *)
+let is_scriptinfo_name id =
+  List.exists
+    (fun (n, _, _) -> same_ident n id)
+    scriptinfo_name_purposes
+
+(** Lane 44 r8 (G1): every OCCURS ... INDEXED BY name in a DATA
+    DIVISION entry list, recursing into subordinates (a table's
+    index lives on the table item's own OCCURS clause; nested
+    tables nest). The lowering never resolves these (an INDEXED BY
+    read keeps its [R_unknown] lowering, exactly as main lowers
+    it); the list only exempts them from the undeclared-comparison
+    refusal, which must not newly refuse a name the DATA DIVISION
+    binds. *)
+let rec collect_indexed_by_entries acc entries =
+  List.fold_left
+    (fun acc entry ->
+      match entry.node with
+      | DataDescription desc ->
+          let acc =
+            match desc.occurs with
+            | Some (_, Some idx) -> idx :: acc
+            | _ -> acc
+          in
+          collect_indexed_by_entries acc desc.subordinates
+      | ConditionName _ -> acc)
+    acc entries
+
+let collect_data_index_names ctx =
+  collect_indexed_by_entries
+    (collect_indexed_by_entries []
+       (List.concat_map
+          (fun (_, _, entries) -> entries)
+          ctx.linkage_records))
+    ctx.working_storage_entries
+
+(** Lane 44 r5 (F2/N1; F1 c07b), r6 (review R3 B1/B2/B3): a bare identifier in a comparison
+    that denotes nothing — no DATA DIVISION item and no flow-local
+    binding — is a user error, not a free CPS binder. Refuse it
+    located, with the historical [UndefinedCondition] wording (main's
+    diagnostic for an undeclared condition name), instead of lowering
+    the read to an unbound [TVar] (a [BE-CPS-WF] free-variable crash).
+    Bound-but-undeclared names keep their binding: an enclosing
+    loop's counter (and its binder-stack siblings), a MATCHING arm
+    bind, a program-wide procedure write (implicit MOVE/… locals,
+    including writes inside NOT ON SIZE ERROR handler bodies — the
+    ON handler is dropped at lowering and never binds), a
+    whole-program MATCHING arm bind, a SEARCH/SEARCH ALL index
+    (explicit VARYING or generated TABLE_IDX), and a V3
+    ScriptInfo identity name (preamble-bound; the purpose gate still
+    judges misuse) resolve [R_unknown] by design — the fix kernel /
+    arm [TLet] / write / preamble binds the raw name — exactly as
+    main compiled them. An OCCURS ... INDEXED BY name (lane 44 r8
+    G1: [data_index_names]) is a declaration-side binder with the
+    same standing — the DATA DIVISION binds it, so the refusal
+    exempts it and the read keeps its main lowering. Declared items
+    (the lane-44 B4 value-arm repair) pass through untouched. Only
+    bare top-level identifier sides are checked; undeclared names
+    nested inside larger arithmetic keep today's behavior. The
+    refusal only fires where the whole-program binder information
+    is available (lane 44 r8 G2:
+    [Transform_context.program_binders_available]); a lowering-API
+    context with no program keeps main's behavior. *)
+let refuse_undeclared_compare_operand ctx loc side =
+  (* Lane 44 r8 (G2): without the whole-program binder lists the
+     hook cannot tell bound from unbound, so it stays silent and
+     the lowering behaves as on main. *)
+  if not ctx.program_binders_available then ()
+  else
+    match side.node with
+    | AEOperand (OpIdentifier id)
+      when not (is_scriptinfo_name id) -> (
+        match resolve_operand_decl ctx (OpIdentifier id) with
+        | D_bare R_unknown
+          when not
+                 (List.exists
+                    (fun (b, _) -> same_ident b id)
+                    ctx.lane34_binder_stack)
+               && not
+                    (List.exists
+                       (fun b -> same_ident b id)
+                       ctx.pattern_binders)
+               && not
+                    (List.exists
+                       (fun b -> same_ident b id)
+                       ctx.program_bound_names)
+               && not
+                    (List.exists
+                       (fun b -> same_ident b id)
+                       ctx.data_index_names) ->
+            Error.raise_located (Some loc)
+              (Error.to_string (Error.UndefinedCondition ("<unknown>", id)))
+        | _ -> ())
+    | _ -> ()
+
 let rec transform_condition ?(position = "IF") ctx cond =
   TLocated (cond.loc, transform_condition_body ~position ctx cond)
 
@@ -11736,6 +11930,9 @@ and transform_condition_body ~position ctx cond =
          desugar to `fn = TRUE`). Earlier-lane refusals on the operand
          surface inside [check_cbl66_condition_operand] before the kind
          verdict below. *)
+      (* Lane 44 r5 (F2/N1): as in the general comparison arm, an
+         undeclared bare-identifier side is a located user error. *)
+      refuse_undeclared_compare_operand ctx cond.loc other;
       check_cbl66_condition_operand ctx ~position other;
       let bool_term = transform_arith_expr ctx other in
       if not negate then bool_term
@@ -11746,6 +11943,10 @@ and transform_condition_body ~position ctx cond =
             mk_value (VBool false),
             mk_value (VBool true)))
   | CondCompare (left, op, right) ->
+      (* Lane 44 r5 (F2/N1; F1 c07b): undeclared bare-identifier
+         sides are a located user error, not a free CPS binder. *)
+      refuse_undeclared_compare_operand ctx cond.loc left;
+      refuse_undeclared_compare_operand ctx cond.loc right;
       let x = fresh_var "x" in
       let y = fresh_var "y" in
       let k = fresh_cont "cmp" in

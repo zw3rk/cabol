@@ -380,6 +380,7 @@ let rec show_statement = function
   | CallStmt c -> show_call_stmt c
   | ExitCircuitStmt -> "EXIT-CIRCUIT"
   | ExitPerformStmt -> "EXIT PERFORM"
+  | ExitPerformCycleStmt -> "EXIT PERFORM CYCLE"
   | ContinueStmt -> "CONTINUE"
 
 and show_string_stmt s =
@@ -483,6 +484,13 @@ and show_perform_stmt = function
         key_var value_var map_name
         (String.concat "\n        "
            (List.map (fun s -> show_statement s.node) body))
+  | PerformTimes { count; body } ->
+      Printf.sprintf "PERFORM %s TIMES\n        %s\n    END-PERFORM"
+        (show_operand count.node)
+        (String.concat "\n        "
+           (List.map (fun s -> show_statement s.node) body))
+  | PerformTestAfter inner ->
+      Printf.sprintf "PERFORM WITH TEST AFTER %s" (show_perform_stmt inner)
 
 (** Show data description *)
 let rec show_data_description dd =

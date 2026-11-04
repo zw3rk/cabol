@@ -159,6 +159,14 @@ and desugar_perform_full ~spans ~transfer = function
   | PerformVaryingMap r ->
       PerformVaryingMap
         { r with body = List.map (desugar_stmt_full ~spans ~transfer) r.body }
+  | PerformTimes { count; body } ->
+      (* Lane 44 r7 (G1): the count is a literal or WS numeric item
+         (parser-restricted, like FROM/BY which desugar leaves
+         alone); only the body desugars. *)
+      PerformTimes
+        { count; body = List.map (desugar_stmt_full ~spans ~transfer) body }
+  | PerformTestAfter inner ->
+      PerformTestAfter (desugar_perform_full ~spans ~transfer inner)
   | (PerformParagraph _ | PerformThru _) as p -> p
 
 let desugar_stmt (s : statement node) : statement node =

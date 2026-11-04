@@ -295,6 +295,9 @@ type statement =
     (** EXIT PERFORM — terminate the innermost enclosing PERFORM
         loop. Currently lowered to a no-op at CPS level; see
         lode/GAPS.md GAP-L9 for the semantic limitation. *)
+  | ExitPerformCycleStmt
+    (** EXIT PERFORM CYCLE — skip the rest of the current iteration
+        and continue with the next one (lane 44 r7, G1). *)
   | ContinueStmt
     (** CONTINUE — COBOL no-op statement. *)
 
@@ -432,6 +435,20 @@ and perform_stmt =
       until : condition node;
       body : statement node list;
     }
+  | PerformTimes of {
+      count : operand node;
+      (** A literal or WS numeric item: the iteration count,
+          evaluated once at loop entry. [n <= 0] runs zero times. *)
+      body : statement node list;
+    }
+    (** [PERFORM n TIMES ... END-PERFORM] — inline fixed-count loop
+        (lane 44 r7, G1). [`PERFORM para n TIMES`] desugars at parse
+        time to [PerformTimes] over a [PerformParagraph] body. *)
+  | PerformTestAfter of perform_stmt
+    (** [WITH TEST AFTER] wrapper (lane 44 r7, G1): the wrapped
+        inline loop ([PerformVarying] or [PerformUntil]) runs its
+        body before the first UNTIL test. [WITH TEST BEFORE] parses
+        to the unwrapped form. *)
   | PerformVaryingMap of {
       key_var : identifier;
       value_var : identifier;

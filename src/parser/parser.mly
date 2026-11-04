@@ -713,6 +713,11 @@ let r4p1c_validate_script_parameters env data_div params section_startpos
 %token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCTET_VECTOR OCTET_VECTOR_TYPO COMPUTATIONAL_X ZK_FIELD_ELEMENT OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES LOW_VALUES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE ENTRY_POINT IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT EXIT_CIRCUIT CONTINUE MAP_OF BYTESTRING INTEGER MATCHING CONSTR CONSTR_TAG EACH END_FOR
+(* Lane 44 r7 (G1): TEST (WITH TEST), CYCLE (EXIT PERFORM
+   CYCLE). B5 (EXIT PARAGRAPH/SECTION, GO TO, STOP RUN) is handled
+   in [Syntax_helper.syntax_error_details] instead of the grammar,
+   so the Menhir conflict count stays unchanged. *)
+%token CYCLE TEST
 %token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING REPLACING LEADING FIRST FOR ANY ASSET OF
 %token LENGTH LENGTH_OF
 %token STRING UNSTRING DELIMITED INTO END_STRING END_UNSTRING SIZE POINTER SET
@@ -2662,37 +2667,82 @@ value_or_condition:
     { mk_node (RangeCond (low, high)) $startpos $endpos }
   | cond = condition { mk_node (Condition cond) $startpos $endpos }
 
+(* Lane 44 r7 (G1): WITH TEST BEFORE is the explicit default and
+   parses to the unwrapped loop; WITH TEST AFTER wraps it so the
+   body runs before the first test. Absent: BEFORE semantics. *)
+with_test_opt:
+  | (* empty *) { false }
+  | WITH_KW TEST AFTER { true }
+  | WITH_KW TEST BEFORE { false }
+
+(* Lane 44 r7 (G1): the TIMES count is a literal or a WS numeric
+   item only (single-token lookahead: no complex operand, so the
+   PERFORM IDENTIFIER prefix stays LALR-decisive against the
+   paragraph-PERFORM rule). Lane 44 r9 (review R5 B2): a signed
+   literal counts too — after a paragraph name the lexer splits
+   `-2` into MINUS plus INTEGER_LITERAL (value context), while the
+   inline form sees one folded negative literal; both spell the
+   same OpInteger. *)
+times_count:
+  | id = IDENTIFIER
+    { let op = OpIdentifier id in
+      cbl62_note_operand_span op $startpos $endpos;
+      mk_node op $startpos $endpos }
+  | n = INTEGER_LITERAL { mk_node (OpInteger n) $startpos $endpos }
+  | MINUS n = INTEGER_LITERAL { mk_node (OpInteger (- n)) $startpos $endpos }
+
 perform_statement:
   | PERFORM from_para = IDENTIFIER THRU to_para = IDENTIFIER
     { mk_node (PerformStmt (PerformThru { from_para; to_para })) $startpos $endpos }
   | PERFORM para = IDENTIFIER
     { mk_node (PerformStmt (PerformParagraph para)) $startpos $endpos }
-  | PERFORM VARYING var = IDENTIFIER
+  (* Lane 44 r7 (G1): `PERFORM para n TIMES` desugars to an inline
+     TIMES loop over a paragraph-PERFORM body, reusing the inline
+     lowering, the transitive paragraph write collection, and the
+     marker substitution. *)
+  | PERFORM para = IDENTIFIER count = times_count TIMES
+    { let para_stmt = mk_node (PerformStmt (PerformParagraph para))
+          $startpos(para) $endpos(para) in
+      mk_node (PerformStmt (PerformTimes { count; body = [ para_stmt ] }))
+        $startpos $endpos }
+  | PERFORM test = with_test_opt VARYING var = IDENTIFIER
     FROM from_val = operand
     BY by_val = operand
     UNTIL until_cond = condition
     body = nonempty_list(statement)
     END_PERFORM
     (* CBL-57 write_spans order: [varying]. *)
-    { let stmt = mk_node (PerformStmt (PerformVarying { varying = var;
-                                              from = mk_node from_val $startpos(from_val) $endpos(from_val);
-                                              by = mk_node by_val $startpos(by_val) $endpos(by_val);
-                                              until = until_cond;
-                                              body })) $startpos $endpos in
+    { let inner = PerformVarying { varying = var;
+                                   from = mk_node from_val $startpos(from_val) $endpos(from_val);
+                                   by = mk_node by_val $startpos(by_val) $endpos(by_val);
+                                   until = until_cond;
+                                   body } in
+      let stmt = mk_node (PerformStmt (if test then PerformTestAfter inner else inner)) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(var) $endpos(var)];
       stmt }
-  | PERFORM VARYING key_var = IDENTIFIER COMMA_DELIM val_var = IDENTIFIER
+  | PERFORM test = with_test_opt VARYING key_var = IDENTIFIER COMMA_DELIM val_var = IDENTIFIER
     IN map_name = IDENTIFIER
     body = nonempty_list(statement)
     END_PERFORM
-    { mk_node (PerformStmt (PerformVaryingMap {
+    { (* WITH TEST BEFORE on a MAP loop is the default iteration and
+         parses to the unwrapped form; WITH TEST AFTER has no UNTIL
+         test to defer and is a located lowering refusal. *)
+      let inner = PerformVaryingMap {
         key_var; value_var = val_var; map_name; body
-      })) $startpos $endpos }
-  | PERFORM UNTIL until_cond = condition
+      } in
+      mk_node (PerformStmt (if test then PerformTestAfter inner else inner)) $startpos $endpos }
+  | PERFORM test = with_test_opt UNTIL until_cond = condition
     body = nonempty_list(statement)
     END_PERFORM
-    { mk_node (PerformStmt (PerformUntil { until = until_cond;
-                                            body })) $startpos $endpos }
+    { let inner = PerformUntil { until = until_cond; body } in
+      mk_node (PerformStmt (if test then PerformTestAfter inner else inner)) $startpos $endpos }
+  (* Lane 44 r7 (G1): `PERFORM n TIMES ... END-PERFORM` — inline
+     fixed-count loop. The count is evaluated once at loop entry;
+     n <= 0 runs zero times. *)
+  | PERFORM count = times_count TIMES
+    body = nonempty_list(statement)
+    END_PERFORM
+    { mk_node (PerformStmt (PerformTimes { count; body })) $startpos $endpos }
 
 (* FOR EACH alias for the PERFORM-VARYING-IN-MAP iteration form.
    The PERFORM idiom is documented as the COBOL-native preferred
@@ -2709,13 +2759,17 @@ for_each_statement:
       })) $startpos $endpos }
 
 (* EXIT PERFORM: parsed as an early-loop-termination marker.
-   The current CPS translation lowers it to a no-op (VUnit) — the
-   surrounding fix combinator continues iterating. This is benign in
-   the contracts that use it (multisig vote-counting where the
-   blockchain guarantees signer uniqueness) but is documented as a
-   semantic limitation in lode/GAPS.md (GAP-L9). *)
+   Lane 44 lowers it to a transfer to the enclosing loop's exit
+   join continuation, carrying the current kernel-state parameters —
+   the loop completes at once and no later statement of the
+   iteration runs (COBOL semantics). Outside any inline loop it is
+   a located lowering refusal. *)
 exit_perform_statement:
   | EXIT PERFORM { mk_node ExitPerformStmt $startpos $endpos }
+  (* Lane 44 r7 (G1): EXIT PERFORM CYCLE skips the rest of the
+     current iteration and continues with the next one (VARYING
+     step, then the UNTIL test) via a continue join. *)
+  | EXIT PERFORM CYCLE { mk_node ExitPerformCycleStmt $startpos $endpos }
 
 (* CONTINUE: COBOL no-op. Lowers to VUnit. *)
 continue_statement:

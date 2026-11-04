@@ -987,7 +987,23 @@ let rec check_stmt_functions ctx tbl spans (stmt : statement node) : unit =
           cond until;
           stmts body
       | PerformVaryingMap { key_var = _; value_var = _; map_name = _; body } ->
-          stmts body)
+          stmts body
+      | PerformTimes { count; body } ->
+          op_at count.loc count.node;
+          stmts body
+      | PerformTestAfter inner -> (
+          match inner with
+          | PerformVarying { from; by; until; body; _ } ->
+              op_at from.loc from.node;
+              op_at by.loc by.node;
+              cond until;
+              stmts body
+          | PerformUntil { until; body } ->
+              cond until;
+              stmts body
+          | PerformVaryingMap { body; _ } | PerformTimes { body; _ } ->
+              stmts body
+          | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> ()))
       [@warning "@8@9"])
   | SetStmt set -> (
       (match set with
@@ -1073,6 +1089,7 @@ let rec check_stmt_functions ctx tbl spans (stmt : statement node) : unit =
   | AcceptStmt -> ()
   | ExitCircuitStmt -> ()
   | ExitPerformStmt -> ()
+  | ExitPerformCycleStmt -> ()
   | ContinueStmt -> ()
   ) [@warning "@8@9"]
 

@@ -292,6 +292,7 @@ type statement =
   | CallStmt of call_stmt
   | ExitCircuitStmt
   | ExitPerformStmt
+  | ExitPerformCycleStmt
   | ContinueStmt
 
 and when_constr_arm = {
@@ -415,6 +416,15 @@ and perform_stmt =
       until : condition node;
       body : statement node list;
     }
+  | PerformTimes of {
+      count : operand node;
+      body : statement node list;
+    }
+    (** [PERFORM n TIMES ... END-PERFORM] — inline fixed-count
+        loop (lane 44 r7, G1). *)
+  | PerformTestAfter of perform_stmt
+    (** [WITH TEST AFTER] wrapper (lane 44 r7, G1): the wrapped
+        inline loop runs its body before the first test. *)
   | PerformVaryingMap of {
       key_var : identifier;
       value_var : identifier;
