@@ -117,9 +117,24 @@ let client_source =
    existing Optimize/Uplc_ast value changes type. Public signatures
    (Lower/Pascard/Surface_bridge .mli) and the installed pascard
    unit inventory are unchanged; consumers rebuild against the new
-   imported Cabol_uplc CRC. Lower and Surface_bridge do not move. *)
+   imported Cabol_uplc CRC. Lower and Surface_bridge do not move.
+
+   Lane 43 r6 re-pin (Pascard only): the UPLC-sharing lane adds the
+   Factor_model (shared flat cost model) and Share_post_factor
+   (post-factor sharing pass) modules to the wrapped cabol_uplc
+   library (new Cabol_uplc__Factor_model and
+   Cabol_uplc__Share_post_factor units) and moves the cost-model
+   code out of Optimize into Factor_model; Optimize.mli keeps its
+   interface (plus the lane-42 factor_flat_bits re-export, same
+   type). Public signatures (Lower/Pascard/Surface_bridge .mli)
+   and the installed pascard unit inventory are unchanged;
+   consumers rebuild against the new imported Cabol_uplc CRC.
+   Lower and Surface_bridge do not move (verified: Lower still
+   77f7a63cb2e899029c2c8a7863181972, bridge still
+   24c801bb1e880035ed297c678475e207); main d74a24b2d passes with
+   the lane-42 pin, so the lane-43 tree is the sole mover. *)
 let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
-let pascard_cmi_digest = "0733d996a7a39592aa9eaa488601bfe3"
+let pascard_cmi_digest = "4ffdc7a8fec59f7e3732f4de8c7a0696"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
