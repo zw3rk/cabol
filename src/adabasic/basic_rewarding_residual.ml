@@ -22,7 +22,8 @@
       the transaction.
     - REWARD_WITHDRAWN_AT_LEAST(bound) — the lovelace withdrawn for the
       reward credential is >= the bound. The withdrawals map is keyed by
-      StakingCredential, so keys are unique: the matched entry's quantity
+      Credential (Plutus V3 TxInfo field 6 is Map Credential Lovelace),
+      so keys are unique: the matched entry's quantity
       (absent counts as 0 — the value predicates' law) must reach the bound.
       A bound from a payload field carries the runtime non-negative guard; a
       negative literal bound is rejected at check (ABAS-E2261).
@@ -43,13 +44,17 @@
       or malformed payload fails closed before any leg runs — no partly
       decoded payload reaches the policy.
     - The withdrawals walk reads the whole wdrl map. The source writes no
-      collection cap, and the compiler does not insert one. StakingCredential
-      entries are [Constr 0 [Credential]] (base) or [Constr 1 [pointer]];
-      pointer-keyed entries cannot equal a base reward credential and skip,
-      any other tag fails closed. A base credential that is not the reward
-      credential fails the credential check. The entry's lovelace must decode
-      as an integer or the shape fails closed. An exhausted map with no
-      match rejects.
+      collection cap, and the compiler does not insert one. Keys are V3
+      Credentials — [Constr 0 [key-hash bytes]] or [Constr 1 [script-hash
+      bytes]] — compared as a whole (tag and payload bytes) with the
+      reward credential in the ScriptInfo Credential shape: a full match
+      counts, a well-formed Credential that is not the reward credential
+      fails the credential check, any other key tag fails closed. The
+      entry's lovelace must decode as an integer or the shape fails
+      closed. An exhausted map with no match rejects. Duplicate keys
+      cannot arise from the ledger (Map keys are unique), so the walk keeps
+      the inherited accumulate-on-match shape without any duplicate-specific
+      rule: unobservable on ledger, fail-closed everywhere else.
 
     It does not inspect source paths, source bytes, contract names, or
     validator names. Every REWARDING CONTEXT validator is claimed (fail
@@ -384,16 +389,17 @@ let reward_pays_to_key_leg supply span ~reward_tag_var ~reward_payload_var
 (* The withdrawals walk reads the whole wdrl map. There is no compiler cap.
    loop(self, entries, acc):
      nil → on_nil acc
-     head pair → StakingCredential (fst) decode:
-       Constr 0 [Credential] → credential equals the reward credential?
-         yes → qty = UnIData (snd) → on_match qty acc advance
-         no  → error withdrawals_reject (the credential check)
-       Constr 1 (pointer key) → advance acc (cannot equal a base credential)
-       other tag → error withdrawals_reject (fail closed)
+     head pair → V3 Credential (fst) decode, compared as a whole
+       (tag and payload bytes) with the reward credential:
+       Constr 0/1 [bytes] matching tag and bytes → qty = UnIData (snd) →
+         on_match qty acc advance
+       well-formed Credential, different tag or bytes →
+         error withdrawals_reject (the credential check)
+       other key tag → error withdrawals_reject (fail closed)
    The entry's lovelace must decode as an integer or the shape fails
    closed. *)
-let withdrawals_walk supply span ~txinfo_fields_var ~reward_payload_var
-    ~on_nil ~on_match =
+let withdrawals_walk supply span ~txinfo_fields_var ~reward_tag_var
+    ~reward_payload_var ~on_nil ~on_match =
   let sp = sp_of span in
   let wdrl_data = fresh supply "rew-wdrl_data" span in
   let list_k = fresh supply "rew-wdrl_list_k" span in
@@ -415,58 +421,80 @@ let withdrawals_walk supply span ~txinfo_fields_var ~reward_payload_var
   let advance acc_next =
     Builder.app sp (C.TVar self) [ v sp tail; v sp acc_next ]
   in
-  (* The StakingCredential keyed by this entry: Constr 0 [Credential] is the
-     base form and can equal the reward credential; Constr 1 (pointer) can
-     not and skips; anything else fails closed. *)
-  let staking_key_body () =
+  (* The V3 Credential key of this entry: Constr 0 [key-hash bytes] or
+     Constr 1 [script-hash bytes], compared as a whole — tag and payload
+     bytes — with the reward credential. A full match runs the amount
+     path; a well-formed Credential that differs fails the credential
+     check; any other key tag fails closed. *)
+  let credential_key_body () =
     let key_pair_k = fresh supply "rew-wdrl_key_pair_k" span in
     let key_pair = fresh supply "rew-wdrl_key_pair" span in
     let key_tag_k = fresh supply "rew-wdrl_key_tag_k" span in
     let key_tag = fresh supply "rew-wdrl_key_tag" span in
-    let is_base_k = fresh supply "rew-wdrl_key_is_base_k" span in
-    let is_base = fresh supply "rew-wdrl_key_is_base" span in
-    let is_ptr_k = fresh supply "rew-wdrl_key_is_ptr_k" span in
-    let is_ptr = fresh supply "rew-wdrl_key_is_ptr" span in
+    let is_zero_k = fresh supply "rew-wdrl_key_is_zero_k" span in
+    let is_zero = fresh supply "rew-wdrl_key_is_zero" span in
+    let is_one_k = fresh supply "rew-wdrl_key_is_one_k" span in
+    let is_one = fresh supply "rew-wdrl_key_is_one" span in
     let key_fields_k = fresh supply "rew-wdrl_key_fields_k" span in
     let key_fields = fresh supply "rew-wdrl_key_fields" span in
-    let cred_data_k = fresh supply "rew-wdrl_cred_data_k" span in
-    let cred_data = fresh supply "rew-wdrl_cred_data" span in
+    let key_bytes_data_k = fresh supply "rew-wdrl_key_bytes_data_k" span in
+    let key_bytes_data = fresh supply "rew-wdrl_key_bytes_data" span in
+    let key_bytes_k = fresh supply "rew-wdrl_key_bytes_k" span in
+    let key_bytes = fresh supply "rew-wdrl_key_bytes" span in
+    let tag_eq_k = fresh supply "rew-wdrl_tag_eq_k" span in
+    let tag_eq = fresh supply "rew-wdrl_tag_eq" span in
+    let bytes_eq_k = fresh supply "rew-wdrl_bytes_eq_k" span in
+    let bytes_eq = fresh supply "rew-wdrl_bytes_eq" span in
     let qty_k = fresh supply "rew-wdrl_qty_k" span in
     let qty = fresh supply "rew-wdrl_qty" span in
-    let base_body =
-      Builder.letcont sp key_fields_k [ key_fields ]
-        (Builder.letcont sp cred_data_k [ cred_data ]
-           (credential_payload_eq supply span
-              ~label:"rew-wdrl-cred" ~cred_data
-              ~expected_term:(v sp reward_payload_var)
-              ~reject:withdrawals_reject
-              (* Matched: the entry's lovelace must decode as an integer
-                 (fail closed) before the match counts. *)
-              ~success:
-                (Builder.letcont sp value_data_k [ value_data ]
-                   (Builder.letcont sp qty_k [ qty ]
-                      (on_match ~qty ~acc ~advance)
-                      (Builder.prim sp C.PUnIData
-                         [ v sp value_data ] qty_k))
-                   (Builder.prim sp C.PSndPair
-                      [ v sp head ] value_data_k)))
-           (Builder.prim sp C.PHeadList [ v sp key_fields ] cred_data_k))
-        (Builder.prim sp C.PSndPair [ v sp key_pair ] key_fields_k)
+    (* Matched: the entry's lovelace must decode as an integer
+       (fail closed) before the match counts. *)
+    let amount_body =
+      Builder.letcont sp value_data_k [ value_data ]
+        (Builder.letcont sp qty_k [ qty ]
+           (on_match ~qty ~acc ~advance)
+           (Builder.prim sp C.PUnIData [ v sp value_data ] qty_k))
+        (Builder.prim sp C.PSndPair [ v sp head ] value_data_k)
     in
-    let pointer_body =
-      Builder.letcont sp is_ptr_k [ is_ptr ]
-        (Builder.if_ sp (v sp is_ptr)
-           (advance acc)
+    let bytes_body =
+      Builder.letcont sp bytes_eq_k [ bytes_eq ]
+        (Builder.if_ sp (v sp bytes_eq) amount_body
            (Builder.error sp withdrawals_reject))
-        (Builder.prim sp C.PEq [ v sp key_tag; i sp 1 ] is_ptr_k)
+        (Builder.prim sp C.PEqualsByteString
+           [ v sp key_bytes; v sp reward_payload_var ] bytes_eq_k)
     in
     let tag_body =
-      Builder.letcont sp is_base_k [ is_base ]
-        (Builder.if_ sp (v sp is_base) base_body pointer_body)
-        (Builder.prim sp C.PEq [ v sp key_tag; i sp 0 ] is_base_k)
+      Builder.letcont sp tag_eq_k [ tag_eq ]
+        (Builder.if_ sp (v sp tag_eq) bytes_body
+           (Builder.error sp withdrawals_reject))
+        (Builder.prim sp C.PEq [ v sp key_tag; v sp reward_tag_var ] tag_eq_k)
+    in
+    let payload_body =
+      Builder.letcont sp key_bytes_data_k [ key_bytes_data ]
+        (Builder.letcont sp key_bytes_k [ key_bytes ] tag_body
+           (Builder.prim sp C.PUnBData
+              [ v sp key_bytes_data ] key_bytes_k))
+        (Builder.prim sp C.PHeadList [ v sp key_fields ] key_bytes_data_k)
+    in
+    let fields_body =
+      Builder.letcont sp key_fields_k [ key_fields ] payload_body
+        (Builder.prim sp C.PSndPair [ v sp key_pair ] key_fields_k)
+    in
+    (* Exact {0, 1} tag membership: a negative or out-of-range key tag
+       fails both equality tests and rejects (fail closed). *)
+    let one_body =
+      Builder.letcont sp is_one_k [ is_one ]
+        (Builder.if_ sp (v sp is_one) fields_body
+           (Builder.error sp withdrawals_reject))
+        (Builder.prim sp C.PEq [ v sp key_tag; i sp 1 ] is_one_k)
+    in
+    let tag_dispatch =
+      Builder.letcont sp is_zero_k [ is_zero ]
+        (Builder.if_ sp (v sp is_zero) fields_body one_body)
+        (Builder.prim sp C.PEq [ v sp key_tag; i sp 0 ] is_zero_k)
     in
     let unpair_body =
-      Builder.letcont sp key_tag_k [ key_tag ] tag_body
+      Builder.letcont sp key_tag_k [ key_tag ] tag_dispatch
         (Builder.prim sp C.PFstPair [ v sp key_pair ] key_tag_k)
     in
     Builder.letcont sp key_pair_k [ key_pair ] unpair_body
@@ -480,7 +508,7 @@ let withdrawals_walk supply span ~txinfo_fields_var ~reward_payload_var
             (Builder.letcont sp tail_k [ tail ]
                (Builder.letcont sp key_data_k [ key_data ]
                   (Builder.letcont sp value_data_k [ value_data ]
-                     (staking_key_body ())
+                     (credential_key_body ())
                      (Builder.prim sp C.PSndPair
                         [ v sp head ] value_data_k))
                   (Builder.prim sp C.PFstPair
@@ -506,9 +534,10 @@ let withdrawals_walk supply span ~txinfo_fields_var ~reward_payload_var
    the reward credential is found (its lovelace must still decode — the
    shape is validated, fail closed); an exhausted map rejects. *)
 let reward_withdrawn_present_leg supply span ~txinfo_fields_var
-    ~reward_payload_var ~reject ~success =
+    ~reward_tag_var ~reward_payload_var ~reject ~success =
   let sp = sp_of span in
-  withdrawals_walk supply span ~txinfo_fields_var ~reward_payload_var
+  withdrawals_walk supply span ~txinfo_fields_var ~reward_tag_var
+    ~reward_payload_var
     ~on_nil:(fun _acc -> Builder.error sp reject)
     ~on_match:(fun ~qty ~acc ~advance ->
        ignore qty;
@@ -519,9 +548,10 @@ let reward_withdrawn_present_leg supply span ~txinfo_fields_var
 (* REWARD_WITHDRAWN_AT_LEAST: the matched entry's lovelace (absent counts
    as 0) must reach [bound_term]. *)
 let reward_withdrawn_at_least_leg supply span ~txinfo_fields_var
-    ~reward_payload_var ~bound_term ~reject ~success =
+    ~reward_tag_var ~reward_payload_var ~bound_term ~reject ~success =
   let sp = sp_of span in
-  withdrawals_walk supply span ~txinfo_fields_var ~reward_payload_var
+  withdrawals_walk supply span ~txinfo_fields_var ~reward_tag_var
+    ~reward_payload_var
     ~on_nil:(fun acc ->
        threshold supply span ~lhs_term:bound_term ~rhs_var:acc ~reject
          ~success)
@@ -775,11 +805,12 @@ let build_leg supply span ~txinfo_fields_var ~reward_tag_var
         ~key_term:(byte_term sp key) ~reject:key_reject ~success
   | RWithdrawn_present ->
       reward_withdrawn_present_leg supply span ~txinfo_fields_var
-        ~reward_payload_var ~reject:withdrawals_reject ~success
+        ~reward_tag_var ~reward_payload_var ~reject:withdrawals_reject ~success
   | RWithdrawn_at_least bound ->
       guard bound
         (reward_withdrawn_at_least_leg supply span ~txinfo_fields_var
-           ~reward_payload_var ~bound_term:(int_term sp bound)
+           ~reward_tag_var ~reward_payload_var
+           ~bound_term:(int_term sp bound)
            ~reject:withdrawals_reject ~success)
 
 (* ScriptInfo (purpose-gated Rewarding) → the reward credential; the

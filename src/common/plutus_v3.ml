@@ -168,7 +168,7 @@ let field_access_depth idx = idx
 
     Plutus V3 TxInfo Map fields:
       4 mint        — Value = Map CurrencySymbol (Map TokenName Integer)
-      6 wdrl        — Map StakingCredential Lovelace
+      6 wdrl        — Map Credential Lovelace
       9 redeemers   — Map ScriptPurpose Redeemer
       10 datums     — Map DatumHash Datum
       12 votes      — Map Voter (Map GovernanceActionId Vote) *)
