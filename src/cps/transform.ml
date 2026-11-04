@@ -8412,13 +8412,14 @@ let unmark_native_ws_leaves ctx paragraph_bodies =
   in
   loop max_passes;
   (* Option (A), second half: drop the declaration mark from
-     written-nowhere WORKING-STORAGE leaf scalars. Such a leaf holds
+     written-nowhere WORKING-STORAGE leaf scalars, at any nesting
+     depth (CU-129's token name is a group member). Such a leaf holds
      its native init scalar at every use (a Data value can only
      arrive via a Data-valued write, of which the fixpoint found
-     none), so operand lifting must wrap it — the CU-129 fix. Only
-     top-level (01) leaves qualify: nested leaves lower through
-     group bindings and keep MAIN's mark. REDEFINES-involved names
-     keep MAIN's mark too (an alias write splices into shared
+     none), so operand lifting must wrap it — the CU-129 fix. The
+     shape mirrors the r2 declaration condition exactly: tables,
+     table members, MAP-OF names and non-leaves keep MAIN's mark, as
+     do REDEFINES-involved names (an alias write splices into shared
      storage, which the write walk attributes to the alias). Every
      other name — in particular every name with a Data-valued write
      — keeps EXACTLY MAIN's mark, hence MAIN's lowering. *)
@@ -8428,18 +8429,24 @@ let unmark_native_ws_leaves ctx paragraph_bodies =
         alias_name :: base_name :: acc)
       [] ctx.redefines
   in
-  List.iter
-    (fun entry ->
-      match entry.node with
-      | DataDescription d
-        when d.usage = Some Data
-             && d.occurs = None && not d.occurs_dynamic
-             && d.map_of = None && d.subordinates = []
-             && (not (has_data_write d.name))
-             && (not (List.mem d.name redefined_names)) ->
-          Utils.unmark_data_bound d.name
-      | _ -> ())
-    ctx.working_storage_entries
+  let rec unmark_ws_entries ~in_table entries =
+    List.iter
+      (fun entry ->
+        match entry.node with
+        | DataDescription d ->
+            let table_here = d.occurs <> None || d.occurs_dynamic in
+            if
+              d.usage = Some Data && (not table_here) && (not in_table)
+              && d.map_of = None && d.subordinates = []
+              && (not (has_data_write d.name))
+              && (not (List.mem d.name redefined_names))
+            then Utils.unmark_data_bound d.name;
+            unmark_ws_entries ~in_table:(in_table || table_here)
+              d.subordinates
+        | ConditionName _ -> ())
+      entries
+  in
+  unmark_ws_entries ~in_table:false ctx.working_storage_entries
 
 let transform_procedure ctx proc_div =
   let paragraphs = proc_div.node.paragraphs in
