@@ -18,12 +18,11 @@
     Cells: a four-way value-FUNCTION probe (SUM-OUTPUT-VALUE-AT-SCRIPT
     over four distinct hash variables, divided per copy, DISPLAYed)
     whose decode idiom factor refuses (mult-None: nested case/branch
-    lambdas) and postshare takes in params mode (alpha-renamed
-    per-copy temporaries handled positionally): the take fires (stats
-    flag + strict flat-byte shrink 949 -> 729), accept values and two
-    reject orders (division by zero at copy 2 and at copy 4: the
-    failing subterm runs exactly when and as often as before, in
-    program order) equal L42R5, and the disable switch gives
+    lambdas). The copies sit under a case on an unConstrData-field
+    variable of unestablished runtime kind, so postshare also refuses
+    (R7/B2 unknown saturation: no take, HEAD byte-identical to L42R5
+    at 949); accept values and two reject orders (division by zero at
+    copy 2 and at copy 4) equal L42R5, and the disable switch gives
     byte-identical L42R5 output. A nested same-binder loop probe
     (inner VARYING I shadows outer I) pins shadowing handled: values
     equal L42R5 on accept and reject. Effect-order note: this pluc
@@ -439,10 +438,13 @@ let starts_with s ~prefix =
   String.length s >= String.length prefix
   && String.sub s 0 (String.length prefix) = prefix
 
-(** Fires cell: the new pass shares the value probe (params take on
-    the alpha-renamed copies) and flat bytes strictly shrink versus
-    L42R5. HEAD bytes are pinned: any change to the pass output fails
-    loudly here. *)
+(** R7 (review r3 B2): the value probe's repeated asset-sum copies sit
+    under a case on an [unConstrData]-field variable whose runtime kind
+    no sound analysis establishes, so the unknown-saturation take that
+    used to fire here (729 vs 949 bytes) is now refused: the old charge
+    was not an upper bound. The cell pins the refusal (no take in the
+    stats) and byte-equality with L42R5 (postshare changes nothing on
+    this probe); value equality rides on the accept/reject cells. *)
 let check_fires _ =
   let _ = require_pluc () in
   let head_exe = require_head () in
@@ -459,21 +461,12 @@ let check_fires _ =
           head_exe path `Default
       in
       assert_equal ~msg:"value probe must compile" 0 rc;
-      assert_bool "no postshare take on the value probe"
+      assert_bool "B2 refusal: unknown-saturation take must not fire"
         (let ls = String.length out
          and lsub = String.length "postshare take" in
          let rec go i =
-           if i + lsub > ls then false
-           else if String.sub out i lsub = "postshare take" then true
-           else go (i + 1)
-         in
-         go 0);
-      assert_bool "no params-mode take (alpha-renamed copies unhandled)"
-        (let ls = String.length out
-         and lsub = String.length "mode=params" in
-         let rec go i =
-           if i + lsub > ls then false
-           else if String.sub out i lsub = "mode=params" then true
+           if i + lsub > ls then true
+           else if String.sub out i lsub = "postshare take" then false
            else go (i + 1)
          in
          go 0);
@@ -481,7 +474,6 @@ let check_fires _ =
       | None -> assert_failure "value probe emitted no UPLC"
       | Some u ->
           let hb = flat_bytes u in
-          assert_equal ~msg:"HEAD flat bytes pinned" 729 hb;
           match l42_exe with
           | None -> skip_if true "c43_fires: L42R5 not provided"
           | Some exe ->
@@ -492,10 +484,8 @@ let check_fires _ =
               | Some u2 ->
                   let lb = flat_bytes u2 in
                   assert_equal ~msg:"L42R5 flat bytes pinned" 949 lb;
-                  assert_bool
-                    (Printf.sprintf
-                       "HEAD %d must shrink vs L42R5 %d" hb lb)
-                    (hb < lb))
+                  assert_equal ~msg:"HEAD must equal L42R5 (B2 refuses the take)"
+                    lb hb)
 
 (** Value cell: first-line equality HEAD vs L42R5 plus the pinned HEAD
     line, at -O 1 and default, over accept/reject/shadow cases. *)
@@ -887,6 +877,237 @@ let check_esc ?(eval = true) name build want =
       (Printf.sprintf "%s: fee after %.2f > before %.2f" name af bf)
       (af <= bf))
 
+(** R3 focused cells (review r3, lane-43 round 7): B1 located
+    parameter-mode occurrences must rewrite or decline, never abort;
+    B2 unknown-saturation dispatch must be refused (the step charge
+    must stay an upper bound); B3 duplicate-binder inputs are refused
+    at the exported boundary precondition (the pipeline's
+    Structural_validator rejects them pre-opt, so they never occur in
+    production). All four drive Share_post_factor directly with the
+    production [is_z_combinator] recognizer. *)
+
+let r3_fresh =
+  let counter = ref 5000 in
+  fun stem ->
+    incr counter;
+    Cabol_uplc.Uplc_ast.Name (stem ^ "_r3", !counter)
+
+let r3_i k =
+  Cabol_uplc.Uplc_ast.Constant (Cabol_uplc.Uplc_ast.Integer (Z.of_int k))
+
+let r3_app2 b x y =
+  let module A = Cabol_uplc.Uplc_ast in
+  A.Apply (A.Apply (A.Builtin b, x), y)
+
+(** The review's B arithmetic idiom over three variables. *)
+let r3_big a b c =
+  let module A = Cabol_uplc.Uplc_ast in
+  r3_app2 A.AddInteger
+    (r3_app2 A.AddInteger
+       (r3_app2 A.MultiplyInteger
+          (r3_app2 A.AddInteger
+             (r3_app2 A.MultiplyInteger
+                (r3_app2 A.SubtractInteger a b) (r3_i 100))
+             (r3_app2 A.QuotientInteger
+                (r3_app2 A.SubtractInteger
+                   (r3_app2 A.MultiplyInteger a (r3_i 7))
+                   (r3_app2 A.MultiplyInteger b (r3_i 3)))
+                (r3_app2 A.AddInteger c (r3_i 1))))
+          (r3_i 10))
+       (r3_app2 A.QuotientInteger a b))
+    (r3_app2 A.MultiplyInteger
+       (r3_app2 A.SubtractInteger a b)
+       (r3_app2 A.SubtractInteger a b))
+
+(** B1 probe: [add ((lam a B(a)) 5) ((lam b B(b))) 7] with a real
+    source span on each occurrence body and globally distinct binder
+    uniques (pipeline-valid input). *)
+let r3_loc_core () =
+  let module A = Cabol_uplc.Uplc_ast in
+  let loc : Cabol_common.Ast.loc =
+    {
+      filename = "loc-probe.cabol";
+      line_start = 1;
+      line_end = 1;
+      col_start = 0;
+      col_end = 1;
+    }
+  in
+  let a = r3_fresh "a" and b = r3_fresh "b" in
+  let one name num =
+    A.Apply
+      ( A.Lambda (name, A.TLocated (loc, r3_big (A.Var name) (r3_i 2) (r3_i 1))),
+        r3_i num )
+  in
+  r3_app2 A.AddInteger (one a 5) (one b 7)
+
+(** B2 probe: Z-loop sum over a case on an unknown scrutinee whose
+    single branch has spine arity 2 (mirrors the review's
+    unknown_small with loop bound 32). *)
+let r3_unknown_small () =
+  let module A = Cabol_uplc.Uplc_ast in
+  let zf = r3_fresh "zf" in
+  (* Each half gets its own binders: reusing one value twice would
+     bind the same unique at two occurrence sites. *)
+  let mk_zhalf () =
+    let zx = r3_fresh "zx" and zv = r3_fresh "zv" in
+    A.Lambda
+      ( zx,
+        A.Apply
+          ( A.Var zf,
+            A.Lambda
+              (zv, A.Apply (A.Apply (A.Var zx, A.Var zx), A.Var zv)) ) )
+  in
+  let z = A.Lambda (zf, A.Apply (mk_zhalf (), mk_zhalf ())) in
+  let self = r3_fresh "self" and iv = r3_fresh "i" and g = r3_fresh "g" in
+  let ite c t e =
+    A.Force
+      (A.Apply
+         ( A.Apply (A.Apply (A.Force (A.Builtin A.IfThenElse), c), A.Delay t),
+           A.Delay e ))
+  in
+  let rec small n y =
+    if n = 0 then y else r3_app2 A.AddInteger (r3_i 1) (small (n - 1) y)
+  in
+  let small_body y =
+    r3_app2 A.AddInteger
+      (r3_app2 A.MultiplyInteger (small 6 y) (r3_i 1000))
+      (small 6 y)
+  in
+  let loop_apply gh =
+    let step =
+      A.Lambda
+        ( self,
+          A.Lambda
+            ( iv,
+              ite
+                (r3_app2 A.LessThanInteger (A.Var iv) (r3_i 32))
+                (r3_app2 A.AddInteger
+                   (A.Apply (gh, A.Var iv))
+                   (A.Apply
+                      (A.Var self, r3_app2 A.AddInteger (A.Var iv) (r3_i 1))))
+                (r3_i 0) ) )
+    in
+    A.Apply (A.Apply (z, step), r3_i 0)
+  in
+  let sc = r3_fresh "sc" and p = r3_fresh "p" and y = r3_fresh "y" in
+  A.Apply
+    ( A.Lambda
+        ( sc,
+          A.Apply
+            ( A.Lambda (g, loop_apply (A.Apply (A.Var g, r3_i 7))),
+              A.Case
+                ( A.Var sc,
+                  [ A.Lambda (p, A.Lambda (y, small_body (A.Var y))) ] ) ) ),
+      A.Constant (A.Bool false) )
+
+(** B3 probes: duplicate complete binders (invalid pipeline inputs).
+    The outer forced-builtin application peels as prelude, so the
+    inner rebinding collides with a prelude name. *)
+let r3_e binder pre =
+  let module A = Cabol_uplc.Uplc_ast in
+  A.Apply (A.Lambda (binder, r3_big (A.Var pre) (r3_i 2) (r3_i 1)), r3_i 5)
+
+let r3_moved_error () =
+  let module A = Cabol_uplc.Uplc_ast in
+  let pre = A.Name ("pre", 1) and other = A.Name ("other", 1) in
+  A.Apply
+    ( A.Lambda
+        ( pre,
+          A.Case
+            (A.Constant (A.Bool true), [ r3_e other pre; r3_e pre pre ] ) ),
+      A.Force (A.Builtin A.IfThenElse) )
+
+let r3_prelude_shadow () =
+  let module A = Cabol_uplc.Uplc_ast in
+  let pre = A.Name ("pre", 1) and other = A.Name ("other", 1) in
+  A.Apply
+    ( A.Lambda
+        ( pre,
+          r3_app2 A.AddInteger
+            (r3_app2 A.MultiplyInteger (r3_e pre pre) (r3_i 1000))
+            (r3_e other pre) ),
+      A.Force (A.Builtin A.IfThenElse) )
+
+(** Value + fee of a closed program through the fixed pluc. *)
+let r3_fee_of u =
+  let rc, out = eval_closed_full u in
+  assert_equal ~msg:"r3 probe must evaluate" 0 rc;
+  let value, cpu, mem = parse_budget out in
+  (value, fee_of_bytes (flat_bytes u) cpu mem)
+
+let r3_share core =
+  Cabol_uplc.Share_post_factor.share_post_factor
+    ~is_z:Cabol_uplc.Optimize.is_z_combinator core
+
+(** B1 cell: valid located input rewrites (no abort), value 8389, fee
+    not raised. *)
+let check_r3_loc _ =
+  let _ = require_pluc () in
+  let core = r3_loc_core () in
+  assert_equal ~msg:"r3 loc: pipeline-valid input has no duplicate binders" []
+    (Cabol_uplc.Structural_validator.find_duplicate_binder_uniques core);
+  let before_u = esc_print core in
+  let bv, bf = r3_fee_of before_u in
+  assert_equal ~msg:"r3 loc: before value" "(program 1.1.0 (con integer 8389))" bv;
+  let after_u = esc_print (r3_share core) in
+  assert_bool "r3 loc: located occurrences must rewrite, never abort" (after_u <> before_u);
+  let av, af = r3_fee_of after_u in
+  assert_equal ~msg:"r3 loc: value before <> after" bv av;
+  assert_bool
+    (Printf.sprintf "r3 loc: fee after %.2f > before %.2f" af bf)
+    (af <= bf)
+
+(** B2 cell: unknown-saturation dispatch is refused (output unchanged),
+    value 688688, fee not raised. *)
+let check_r3_unknown_small _ =
+  let _ = require_pluc () in
+  let core = r3_unknown_small () in
+  assert_equal ~msg:"r3 unknown_small: no duplicate binders" []
+    (Cabol_uplc.Structural_validator.find_duplicate_binder_uniques core);
+  let before_u = esc_print core in
+  let bv, bf = r3_fee_of before_u in
+  assert_equal ~msg:"r3 unknown_small: before value"
+    "(program 1.1.0 (con integer 688688))" bv;
+  let after_u = esc_print (r3_share core) in
+  assert_equal ~msg:"r3 unknown_small: unknown saturation must be refused"
+    before_u after_u;
+  let av, af = r3_fee_of after_u in
+  assert_equal ~msg:"r3 unknown_small: value before <> after" bv av;
+  assert_bool
+    (Printf.sprintf "r3 unknown_small: fee after %.2f > before %.2f" af bf)
+    (af <= bf)
+
+(** B3 cells: duplicate-binder inputs are refused at the boundary
+    precondition (output unchanged, original outcomes). *)
+let check_r3_moved_error _ =
+  let _ = require_pluc () in
+  let core = r3_moved_error () in
+  assert_bool "r3 moved_error: input reuses a binder unique"
+    (Cabol_uplc.Structural_validator.find_duplicate_binder_uniques core <> []);
+  let before_u = esc_print core in
+  let brc, bv = eval_closed before_u in
+  assert_equal ~msg:"r3 moved_error: before evaluates" 0 brc;
+  assert_equal ~msg:"r3 moved_error: before value"
+    "(program 1.1.0 (con integer 3151))" bv;
+  assert_equal ~msg:"r3 moved_error: duplicate binders must be refused"
+    before_u
+    (esc_print (r3_share core))
+
+let check_r3_prelude_shadow _ =
+  let _ = require_pluc () in
+  let core = r3_prelude_shadow () in
+  assert_bool "r3 prelude_shadow: input reuses a binder unique"
+    (Cabol_uplc.Structural_validator.find_duplicate_binder_uniques core <> []);
+  let before_u = esc_print core in
+  let brc, bv = eval_closed before_u in
+  assert_equal ~msg:"r3 prelude_shadow: before fails" 6 brc;
+  assert_equal ~msg:"r3 prelude_shadow: before error"
+    "Type mismatch: Expected integer constant" bv;
+  assert_equal ~msg:"r3 prelude_shadow: duplicate binders must be refused"
+    before_u
+    (esc_print (r3_share core))
+
 (** T2 fee cell: at 64 outputs fee(HEAD) <= fee(L42R5). States whether
     the take was refused (HEAD bytes identical to L42R5) or taken. *)
 let check_permv2_fee _ =
@@ -995,6 +1216,10 @@ let suite =
                check_esc ~eval:false "c43_esc_case_list"
                  (esc_core `Case_list)
                  "");
+         "c43_r3_loc" >:: check_r3_loc;
+         "c43_r3_unknown_small" >:: check_r3_unknown_small;
+         "c43_r3_moved_error" >:: check_r3_moved_error;
+         "c43_r3_prelude_shadow" >:: check_r3_prelude_shadow;
        ]
 
 let () = run_test_tt_main suite
