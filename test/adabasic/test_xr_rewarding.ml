@@ -13,8 +13,11 @@
      drive the accept and reject sides of all four predicates, the
      tag-sensitivity laws (equality bytewise on the payload; a Script
      credential is a "no" for the pubkey probe), the withdrawals
-     fail-closed paths (absent entry, foreign entry, malformed key tag,
-     malformed amount, negative bound), and the wrong-purpose rejections
+     map-lookup law (foreign entries skipped wherever they appear; absent
+     own entry: PRESENT rejects, AT_LEAST counts 0), the withdrawals
+     fail-closed paths (malformed key tag, non-bytes key payload, wrong
+     key arity, non-integer amount on the matched entry, negative bound),
+     and the wrong-purpose rejections
      (a Spending or malformed ScriptInfo rejects — located at runtime by
      the S-02 gate message).
    - located diagnostics: exact error code + parser position (1-based
@@ -418,7 +421,8 @@ let test_reward_withdrawn_present_semantics _ =
   (* An empty withdrawals view rejects. *)
   assert_reject ~label:"present empty view" arts
     (rewarding_ctx ~cred:scred ~payload:spay ());
-  (* A foreign-credential entry does not count. *)
+  (* A foreign-only view rejects: the foreign entries are skipped, no own
+     entry is found, the exhausted map rejects. *)
   assert_reject ~label:"present foreign entry" arts
     (rewarding_ctx ~cred:scred ~payload:spay
        ~wdrl:[ (script_credential other_hash, d_i 9_000_000) ]
@@ -428,7 +432,8 @@ let test_reward_withdrawn_present_semantics _ =
        ~wdrl:[ (pubkey_credential other_hash, d_i 9_000_000) ]
        ());
   (* Tag-sensitivity: equal payload bytes in the other Credential shape
-     are a different credential and fail the credential check. *)
+     are a different credential and are skipped — a foreign-only view
+     still rejects. *)
   assert_reject ~label:"present same-bytes key shape" arts
     (rewarding_ctx ~cred:scred ~payload:spay
        ~wdrl:[ (pubkey_credential reward_hash, d_i 9_000_000) ]
@@ -437,16 +442,38 @@ let test_reward_withdrawn_present_semantics _ =
     (rewarding_ctx ~cred:kcred ~payload:kpay
        ~wdrl:[ (script_credential reward_hash, d_i 9_000_000) ]
        ());
-  (* The walk succeeds on the first full match: an own entry before a
-     foreign entry accepts; a foreign entry before the own entry fails
-     the credential check (fail closed, documented). *)
+  (* Map-lookup semantics (user decision 2026-11-04 "Skip foreign
+     entries"): a well-formed foreign Credential is skipped wherever it
+     appears — own-before-foreign, foreign-before-own (P7), and
+     foreign-own-foreign all accept. *)
   assert_accept ~label:"present own entry before foreign" arts
     (rewarding_ctx ~cred:scred ~payload:spay
        ~wdrl:[ (scred, d_i 2); (script_credential other_hash, d_i 1) ]
        ());
-  assert_reject ~label:"present foreign entry before own" arts
+  assert_accept ~label:"present foreign entry before own" arts
     (rewarding_ctx ~cred:scred ~payload:spay
        ~wdrl:[ (script_credential other_hash, d_i 1); (scred, d_i 2) ]
+       ());
+  assert_accept ~label:"present foreign own foreign" arts
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (script_credential other_hash, d_i 1); (scred, d_i 2);
+               (pubkey_credential other_hash, d_i 3) ]
+       ());
+  (* Same-bytes other tag before the own entry is skipped: accepts. *)
+  assert_accept ~label:"present same-bytes other tag before own" arts
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (pubkey_credential reward_hash, d_i 9_000_000); (scred, d_i 2) ]
+       ());
+  (* Malformed keys fail closed wherever they appear: before the own
+     entry, and after it — the PRESENT walk visits the whole map (the
+     whole map must be well-formed). *)
+  assert_reject ~label:"present malformed key before own" arts
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (d_constr 9 [ d_b reward_hash ], d_i 1); (scred, d_i 2) ]
+       ());
+  assert_reject ~label:"present malformed key after own" arts
+    (rewarding_ctx ~cred:scred ~payload:spay
+       ~wdrl:[ (scred, d_i 2); (d_constr 9 [ d_b reward_hash ], d_i 1) ]
        ());
   (* Fail closed: a malformed entry amount (not an integer). *)
   assert_reject ~label:"present malformed amount" arts
@@ -495,7 +522,8 @@ let test_reward_withdrawn_at_least_semantics _ =
                    ~stake:stake_key ~min:5)
        ~wdrl:[ (script_credential reward_hash, d_i 4) ] ());
   (* Tag-sensitivity: equal bytes in the other Credential shape are a
-     different credential and fail the credential check. *)
+     different credential and are skipped — foreign-only, the sum stays 0
+     and the bound rejects. *)
   assert_reject ~label:"at-least same-bytes script shape" arts
     (ctx ~min:5 ~wdrl:[ (script_credential reward_hash, d_i 5) ] ());
   (* The bound is >=: strictly below rejects. *)
@@ -528,12 +556,52 @@ let test_reward_withdrawn_at_least_semantics _ =
     (ctx ~min:8 ~wdrl:(repeated 8) ());
   assert_reject ~label:"at-least repeated entries below bound" arts
     (ctx ~min:9 ~wdrl:(repeated 8) ());
-  (* Nine foreign entries and no match reject on the credential check. *)
+  (* Foreign entries never count: nine foreign entries and no match
+     reject on the threshold (the skipped sum 0 is below the bound), not
+     on a credential check. *)
   let foreign index =
     (pubkey_credential (String.make 28 (Char.chr (index + 1))), d_i 1)
   in
   assert_reject ~label:"at-least nine foreign entries and no match" arts
-    (ctx ~min:5 ~wdrl:(List.init 9 foreign) ())
+    (ctx ~min:5 ~wdrl:(List.init 9 foreign) ());
+  (* A foreign entry before the own entry (A9) is skipped: the match still
+     counts. Foreign-own-foreign accepts the same way. *)
+  assert_accept ~label:"at-least foreign entry before own" arts
+    (ctx ~min:5
+       ~wdrl:[ (pubkey_credential other_hash, d_i 100); (cred, d_i 5) ]
+       ());
+  assert_accept ~label:"at-least foreign own foreign" arts
+    (ctx ~min:5
+       ~wdrl:[ (pubkey_credential other_hash, d_i 7); (cred, d_i 5);
+               (script_credential other_hash, d_i 8) ]
+       ());
+  (* Same-bytes other tag before the own entry is skipped: accepts. *)
+  assert_accept ~label:"at-least same-bytes other tag before own" arts
+    (ctx ~min:5
+       ~wdrl:[ (script_credential reward_hash, d_i 9_000_000); (cred, d_i 5) ]
+       ());
+  (* Foreign entries carrying large amounts never count: own 5 plus
+     foreign millions still rejects a bound of 6, and own 5 meets a bound
+     of 5 despite a foreign fortune beside it. *)
+  assert_reject ~label:"at-least foreign large amounts do not count" arts
+    (ctx ~min:6
+       ~wdrl:[ (cred, d_i 5); (pubkey_credential other_hash, d_i 9_000_000) ]
+       ());
+  assert_accept ~label:"at-least own met despite foreign large" arts
+    (ctx ~min:5
+       ~wdrl:[ (pubkey_credential other_hash, d_i 9_000_000); (cred, d_i 5) ]
+       ());
+  (* Malformed keys fail closed wherever they appear: before the own
+     entry, and after it — the AT_LEAST walk visits the whole map (the
+     whole map must be well-formed). *)
+  assert_reject ~label:"at-least malformed key before own" arts
+    (ctx ~min:5
+       ~wdrl:[ (d_constr 9 [ d_b reward_hash ], d_i 5); (cred, d_i 5) ]
+       ());
+  assert_reject ~label:"at-least malformed key after own" arts
+    (ctx ~min:5
+       ~wdrl:[ (cred, d_i 5); (d_constr 9 [ d_b reward_hash ], d_i 5) ]
+       ())
 
 (* A composed policy (equality, key probe, and the withdrawals
    quantity in one body) reads the withdrawals view through the same
