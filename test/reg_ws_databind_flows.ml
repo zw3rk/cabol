@@ -390,6 +390,55 @@ let src_r5_chain_implicit =
   done;
   prog ~id:"WSR5-CHAIN-IMPLICIT" ~ws:"" ~stmts:(Buffer.contents body)
 
+(* Lane 59 r6 (controller ruling G1, review r3 finding 1): SELECT
+   REFERENCE-INPUT shadows a candidate WS leaf with Data. FEED carries
+   a VALUE and its only procedure occurrence is a whitelisted
+   FUNCTION read, but the preamble walker binds FEED to the inline
+   datum — at runtime FEED holds Data, so HEAD must keep MAIN's
+   declaration mark. Mirrors the reviewer's select-reference-shadow
+   probe verbatim (reference input at the cd*28 script credential,
+   inline datum I 7); both redeemers accept on both exes. *)
+let ref_hash = String.concat "" (List.init 28 (fun _ -> "cd"))
+
+let prog_ref_feed ~id ~ws ~stmts =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       \
+     AUTHOR. \"lane59\".\n       DATE-WRITTEN. \"2026-11-04\".\n       \
+     SCRIPT-PURPOSE. MINTING.\n       ENVIRONMENT DIVISION.\n       \
+     CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       \
+     ON-CHAIN-IO SECTION.\n       REFERENCE-INPUT-CONTROL.\n           \
+     SELECT FEED ASSIGN TO REFERENCE-INPUT\n               AT SCRIPT-HASH \"%s\".\n       \
+     DATA DIVISION.\n       WORKING-STORAGE SECTION.\n%s%s       PROCEDURE \
+     DIVISION USING SCRIPT-CONTEXT.\n       MAIN-PARA.\n%s       END CONTRACT \
+     %s.\n"
+    id ref_hash ws linkage stmts id
+
+let src_r6_ref_shadow =
+  prog_ref_feed ~id:"WSR6-REF-SHADOW"
+    ~ws:"       01 FEED PIC 9 USAGE DATA VALUE 7.\n"
+    ~stmts:
+      "           IF FUNCTION EQUALS-DATA(FEED, 7)\n               ACCEPT\n           \
+       ELSE\n              REJECT BECAUSE \"WRONG-VALUE\"\n           END-IF.\n"
+
+let ref_txin =
+  "Constr 0 [Constr 0 [B \
+   #0000000000000000000000000000000000000000000000000000000000000000, I 0], \
+   Constr 0 [Constr 0 [Constr 1 [B \
+   #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd], Constr 1 \
+   []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [I 7], Constr 1 []]]"
+
+let datum_ref n =
+  Printf.sprintf
+    "(con data (Constr 0 [Constr 0 [List [], List [%s], List [], I 200000, \
+     Map [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, Map \
+     [(B #4d5949454c44, I 5)])], List [], Map [], Constr 0 [Constr 0 \
+     [Constr 0 [], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List \
+     [], Map [], Map [], B \
+     #0000000000000000000000000000000000000000000000000000000000000000, Map \
+     [], List [], Constr 1 [], Constr 1 []], I %d, Constr 0 [B \
+     #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]))"
+    ref_txin n
+
 let replace_all s ~sub ~rep =
   let ls = String.length s and lsub = String.length sub in
   if lsub = 0 then s
@@ -589,13 +638,20 @@ let suite =
          "move-policy-miss" >:: check_cell "move-policy-miss"
            ~source:src_move_policy ~datum:datum_miss_name ~head:EvalReject
            ~main:data_fault;
-         (* Chained MOVE of a VALUE-initialised leaf into a valueless
-            leaf: the destination has a statement-target occurrence, so
-            lane 59 r5 keeps MAIN's mark (controller ruling F1; the
-            destination is outside the CU-129 class, which requires an
-            initial VALUE). HEAD and MAIN fault identically on both rows
-            (byte-identical UPLC; verified by direct execution against
-            main-859baa83d). *)
+         (* RECORDED GAP (lane 59 r6, controller ruling G3; backlog
+            lode/DEBT.md): chained MOVE of a VALUE-initialised leaf
+            into a valueless leaf. Source-correct behaviour would be
+            hit-accepts (the moved MYIELD name matches) and
+            miss-cleanly-rejects (ZERO error term), as the round-2
+            cells pinned. But the destination has a statement-target
+            occurrence (a MOVE target is a write anywhere), so the
+            fail-safe rule (controller ruling F1) keeps MAIN's
+            blanket mark and HEAD reproduces MAIN exactly — both
+            fault with the Data-type mismatch on both rows
+            (byte-identical UPLC; verified by direct execution
+            against main-859baa83d). These cells pin MAIN behaviour,
+            not the source requirement; the source-correct fix needs
+            per-binding representation. *)
          "move-chain-hit" >:: check_cell "move-chain-hit" ~source:src_move_chain
            ~datum:datum_hit ~head:data_fault ~main:data_fault;
          "move-chain-miss" >:: check_cell "move-chain-miss"
@@ -689,6 +745,16 @@ let suite =
          "r5-chain-implicit" >:: check_cell "r5-chain-implicit"
            ~source:src_r5_chain_implicit ~datum:datum_hit ~head:data_7
            ~main:data_7;
+         (* Lane 59 r6 (controller ruling G1): the SELECT
+            REFERENCE-INPUT shadow. FEED is environment-installed, so
+            it keeps MAIN's mark and both exes accept on both
+            redeemers (both levels). *)
+         "r6-ref-shadow-0" >:: check_cell "r6-ref-shadow-0"
+           ~source:src_r6_ref_shadow ~datum:(datum_ref 0) ~head:accept_unit
+           ~main:accept_unit;
+         "r6-ref-shadow-1" >:: check_cell "r6-ref-shadow-1"
+           ~source:src_r6_ref_shadow ~datum:(datum_ref 1) ~head:accept_unit
+           ~main:accept_unit;
        ]
 
 let () = run_test_tt_main suite

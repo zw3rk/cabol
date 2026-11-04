@@ -8278,14 +8278,91 @@ let unmark_native_ws_leaves ctx paragraph_bodies =
      no native init scalar to preserve) and no REDEFINES involvement
      (an alias write splices into shared storage). Level-88 rows are
      condition names, never Data leaves. A candidate is unmarked only
-     when no alias occurs outside the whitelist in any paragraph body;
-     any other case keeps EXACTLY MAIN's mark, hence MAIN's
-     lowering. *)
+     when no alias occurs outside the whitelist in any paragraph body
+     AND no alias is installed by the environment ([env_bound] below:
+     SELECT / CURRENT-* / LINKAGE / REFERENCE-INPUT / preamble names —
+     lane 59 r6, controller ruling G1); any other case keeps EXACTLY
+     MAIN's mark, hence MAIN's lowering. *)
   let redefined_names =
     List.fold_left
       (fun acc (alias_name, (base_name, _)) ->
         alias_name :: base_name :: acc)
       [] ctx.redefines
+  in
+  (* Lane 59 r6 (controller ruling G1): the installed-by-environment
+     set. A WORKING-STORAGE leaf whose name — or any alias (a parent
+     group or the REDEFINES closure in [alias_set]) — is bound by ANY
+     environment/preamble/SELECT form holds the installed Data at
+     runtime, not its native VALUE, however whitelisted its PROCEDURE
+     DIVISION reads are; it keeps MAIN's mark. Computed from the same
+     tables the lowering uses (all are installed on [ctx] before
+     [transform_procedure] calls this pass):
+
+     - [ctx.select_script_names]: SELECT ... ASSIGN TO SCRIPT-HASH /
+       KEY-HASH / byte-constant (ASSET-NAME, POLICY-ID, DATUM-HASH,
+       DATA) / ADDRESS — bound by [bind_script_hash],
+       [bind_byte_string], [bind_selected_address] in
+       [wrap_select_stmts];
+     - [ctx.select_utxo_names]: SELECT ... ASSIGN TO UTXO-REFERENCE —
+       bound by [bind_utxo_reference] in [wrap_select_stmts];
+     - [ctx.reference_input_names]: SELECT ... ASSIGN TO
+       REFERENCE-INPUT — bound to the inline datum by
+       [bind_reference_input_lookup], wrapped by
+       [wrap_reference_input_lookups] inside [generate_v3_preamble];
+     - [ctx.script_params] names: SCRIPT-PARAMETERS — the leading
+       entry binders ([params] in [transform_program_unlocked]);
+     - [ctx.linkage_param_names]: the LINKAGE 01 record names (the
+       ScriptContext record binds via [TLet (name, TVar "ctx")]);
+     - every declared name inside [ctx.linkage_records] (nested
+       included): bound by the preamble ([bind_declared_fields], the
+       script-info walker binding [d.name], the boundary TLet reuse);
+     - [ctx.linkage_pieces] names (context/txinfo/redeemer/script_info/
+       datum): a subset of the LINKAGE names above, listed directly;
+     - the CURRENT-* preamble literals bound in
+       [generate_v3_preamble]: CURRENT-SPENDING-UTXO,
+       CURRENT-POLICY-ID, CURRENT-CERT-INDEX, CURRENT-CERTIFICATE,
+       CURRENT-STAKE-CRED, CURRENT-VOTER, CURRENT-PROPOSAL-INDEX,
+       CURRENT-PROPOSAL.
+
+     Deliberately absent: FILE SECTION / FD (the AST [data_division]
+     has no file section) and OWN-INPUT (no such CABOL form; the own
+     input is CURRENT-SPENDING-UTXO) — there is no binding site to
+     list. Synthetic [v3_*] / fresh-var binders (txinfo caches,
+     boundary vars, omitted-flag temps, walker temps) live in the
+     freshened namespace no declared item can spell without literally
+     naming it, so they contribute nothing. A new environment binding
+     form added to the lowering must extend this set. Over-approx is
+     the safe direction: an extra name only keeps MAIN's mark. *)
+  let current_star_names =
+    [ "CURRENT-SPENDING-UTXO"; "CURRENT-POLICY-ID"; "CURRENT-CERT-INDEX";
+      "CURRENT-CERTIFICATE"; "CURRENT-STAKE-CRED"; "CURRENT-VOTER";
+      "CURRENT-PROPOSAL-INDEX"; "CURRENT-PROPOSAL" ]
+  in
+  let pieces_names =
+    List.filter_map
+      (fun x -> x)
+      [ ctx.linkage_pieces.context; ctx.linkage_pieces.txinfo;
+        ctx.linkage_pieces.redeemer; ctx.linkage_pieces.script_info;
+        ctx.linkage_pieces.datum ]
+  in
+  let rec linkage_names acc entries =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription d -> linkage_names (d.name :: acc) d.subordinates
+        | ConditionName cn -> cn.cn_name :: acc)
+      acc entries
+  in
+  let linkage_declared =
+    List.fold_left
+      (fun acc (_, _, entries) -> linkage_names acc entries)
+      [] ctx.linkage_records
+  in
+  let env_bound =
+    ctx.select_script_names @ ctx.select_utxo_names @ ctx.reference_input_names
+    @ List.map fst ctx.script_params
+    @ ctx.linkage_param_names @ pieces_names @ linkage_declared
+    @ current_star_names
   in
   let rec unmark_ws_entries ~in_table entries =
     List.iter
@@ -8303,11 +8380,21 @@ let unmark_native_ws_leaves ctx paragraph_bodies =
                        redefined_names))
             then (
               let aliases = alias_set d.name in
+              (* Lane 59 r6 (G1): an environment-installed name (or
+                 alias) holds installed Data at runtime — keep MAIN's
+                 mark no matter how whitelisted its procedure reads
+                 are. *)
+              let env_shadowed =
+                List.exists
+                  (fun a -> List.exists (same_ident a) env_bound)
+                  aliases
+              in
               if
-                not
-                  (List.exists
-                     (fun stmts -> bad_in_stmts aliases stmts)
-                     paragraph_bodies)
+                (not env_shadowed)
+                && not
+                     (List.exists
+                        (fun stmts -> bad_in_stmts aliases stmts)
+                        paragraph_bodies)
               then Utils.unmark_data_bound d.name);
             unmark_ws_entries ~in_table:(in_table || table_here)
               d.subordinates
