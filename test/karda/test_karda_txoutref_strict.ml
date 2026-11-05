@@ -96,6 +96,14 @@ let compile_auto ~path src =
   try Ok (Surface.compile_auto ~path src) with
   | Invalid_argument message -> Error message
 
+let compile_auto_o1 ~path src =
+  try
+    Ok
+      (Surface.compile_auto_with
+         ~requested_optimization:Cabol_common.Optimization_level.O1 ~path src)
+  with
+  | Invalid_argument message -> Error message
+
 let artifacts_of ~label = function
   | Error message ->
       assert_failure (label ^ ": compile_auto refused: " ^ message)
@@ -126,9 +134,16 @@ let assert_explicit ~label arts ctx =
     "Failure(\"error term\")"
     (Eval.string_of_outcome outcome)
 
+let outcome_string arts ctx =
+  Eval.string_of_outcome (Eval.evaluate_validator_with_data arts ctx)
+
 let fixture_arts =
   artifacts_of ~label:"fixture"
     (compile_auto ~path:locked_fixture_path (read_file locked_fixture_path))
+
+let fixture_arts_o1 =
+  artifacts_of ~label:"fixture-o1"
+    (compile_auto_o1 ~path:locked_fixture_path (read_file locked_fixture_path))
 
 let second_src =
   "imports:`PlutusV3`VestingDatumV1;\n"
@@ -144,6 +159,12 @@ let second_arts =
   in
   artifacts_of ~label:"second" (compile_auto ~path second_src)
 
+let second_arts_o1 =
+  let path =
+    Filename.concat (Filename.dirname locked_fixture_path) "txoutref_always.karda"
+  in
+  artifacts_of ~label:"second-o1" (compile_auto_o1 ~path second_src)
+
 let test_accept_well_formed _ =
   assert_accept ~label:"fixture" fixture_arts (spending_ctx good_ref);
   assert_accept ~label:"fixture-empty-id" fixture_arts
@@ -153,29 +174,47 @@ let test_accept_well_formed _ =
   assert_accept ~label:"fixture-short-id" fixture_arts
     (spending_ctx (constr 0 [ b "c01tx"; i 7 ]))
 
+(** D2 reject-kind rule (2026-11-05): the per-shape default expectation is
+    the named error except for a non-Constr reference, whose kind probe is
+    dropped at default so the guarded unConstrData faults. Every shape keeps
+    the named check at -O1. *)
 let test_reject_reference_shapes _ =
+  let named = "Failure(\"error term\")" in
+  let fault_constr = "Failure(\"unConstrData: expected Constr Data\")" in
   let bad =
-    [ ("reference_tag_1", constr 1 [ b "in_tx"; i 0 ]);
-      ("reference_extra_field", constr 0 [ b "in_tx"; i 0; i 1 ]);
-      ("reference_integer", i 0);
-      ("reference_id_integer", constr 0 [ i 0; i 0 ]);
-      ("reference_index_bytes", constr 0 [ b "in_tx"; b "" ]);
-      ("reference_missing_field", constr 0 [ b "in_tx" ]) ]
+    [ ("reference_tag_1", constr 1 [ b "in_tx"; i 0 ], named);
+      ("reference_extra_field", constr 0 [ b "in_tx"; i 0; i 1 ], named);
+      ("reference_integer", i 0, fault_constr);
+      ("reference_id_integer", constr 0 [ i 0; i 0 ], named);
+      ("reference_index_bytes", constr 0 [ b "in_tx"; b "" ], named);
+      ("reference_missing_field", constr 0 [ b "in_tx" ], named) ]
   in
   List.iter
-    (fun (name, out_ref) ->
-      assert_explicit ~label:("fixture-" ^ name) fixture_arts
-        (spending_ctx out_ref))
+    (fun (name, out_ref, default_expected) ->
+      let ctx = spending_ctx out_ref in
+      assert_equal ~msg:("fixture-" ^ name) ~printer:(fun s -> s)
+        default_expected
+        (outcome_string fixture_arts ctx);
+      assert_explicit ~label:("fixture-" ^ name ^ "-o1") fixture_arts_o1 ctx)
     bad
 
 let test_second_program _ =
+  let named = "Failure(\"error term\")" in
+  let fault_constr = "Failure(\"unConstrData: expected Constr Data\")" in
   assert_accept ~label:"second" second_arts (spending_ctx good_ref);
-  assert_explicit ~label:"second-reference_integer" second_arts
-    (spending_ctx (i 0));
-  assert_explicit ~label:"second-reference_tag_1" second_arts
-    (spending_ctx (constr 1 [ b "in_tx"; i 0 ]));
-  assert_explicit ~label:"second-reference_extra_field" second_arts
-    (spending_ctx (constr 0 [ b "in_tx"; i 0; i 9 ]))
+  assert_accept ~label:"second-o1" second_arts_o1 (spending_ctx good_ref);
+  List.iter
+    (fun (name, out_ref, default_expected) ->
+      let ctx = spending_ctx out_ref in
+      assert_equal ~msg:("second-" ^ name) ~printer:(fun s -> s)
+        default_expected
+        (outcome_string second_arts ctx);
+      assert_explicit ~label:("second-" ^ name ^ "-o1") second_arts_o1 ctx)
+    [ ("reference_integer", i 0, fault_constr);
+      ("reference_tag_1", constr 1 [ b "in_tx"; i 0 ], named);
+      ( "reference_extra_field",
+        constr 0 [ b "in_tx"; i 0; i 9 ],
+        named ) ]
 
 let suite =
   "karda-txoutref-strict"
