@@ -234,7 +234,12 @@ let test_branch_accept_stays_accept _ =
      across legs; witness bytes 309 -> 304 so the fee falls ~1.1%
      while cpu/mem rise; verdict Accept unchanged;
      CABOL_DEBUG_UPLC_DISABLE=factorfree reproduces the old
-     costs). *)
+     costs).
+     D2 reject-kind rule, 2026-11-05: 4005042 / 16880 -> 2809917 /
+     11084 (at O3 the eligible kind probes drop even on the
+     --unchecked=ledger-context path, so the branch walk is shorter;
+     verdict Accept unchanged; replication: pascard CLI compile with
+     --unchecked=ledger-context plus fixed pluc gives the same pair). *)
   let src = branch_accept_src (read fixture) in
   let _, (code, stdout, stderr) =
     check_case_raw "branch-accept/short-txinfo" src short_arg
@@ -243,9 +248,9 @@ let test_branch_accept_stays_accept _ =
     (classify "branch-accept/short-txinfo" (code, stdout, stderr));
   let cpu, mem = parse_costs "branch-accept/short-txinfo" stdout in
   assert_equal ~msg:"branch-accept/short-txinfo cpu" ~printer:string_of_int
-    4005042 cpu;
+    2809917 cpu;
   assert_equal ~msg:"branch-accept/short-txinfo mem" ~printer:string_of_int
-    16880 mem
+    11084 mem
 
 let test_empty_signers_reject_check _ =
   let src = read fixture in

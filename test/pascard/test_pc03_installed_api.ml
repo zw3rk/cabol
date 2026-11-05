@@ -168,8 +168,20 @@ let client_source =
    are unchanged by the merge (Lower still
    77f7a63cb2e899029c2c8a7863181972, bridge still
    24c801bb1e880035ed297c678475e207). *)
+(* Lane 57 r2 (D2 reject-kind rule, 2026-11-05): R1 adds the [d2] bit
+   (plus [d2_on]/[with_d2_for_level]) to [Check_policy.t], so the
+   Check_policy interface CRC moves and every CMI naming
+   [Check_policy.t]/[Check_policy.cli] moves with it. Pascard names
+   both ([resolve_check_policy] and the [compile_*_with] entries), so
+   Pascard moves 8f121752edb5151839813ee8562e59b3 ->
+   bb57699614dd1581fe4de216342bb0c9 (self row of a fresh @install
+   build, confirmed by direct ocamlobjinfo as well as this test).
+   Lower names no Check_policy type, so Lower still
+   77f7a63cb2e899029c2c8a7863181972 (verified on the same fresh
+   install tree); Surface_bridge's row in Pascard's import table is
+   still 24c801bb1e880035ed297c678475e207. *)
 let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
-let pascard_cmi_digest = "8f121752edb5151839813ee8562e59b3"
+let pascard_cmi_digest = "bb57699614dd1581fe4de216342bb0c9"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
