@@ -406,12 +406,26 @@ let terminal_bool scope mode =
 (* D2 (user decision 2026-11-05): with the D2 bit set (default/O3
    level) a [~fault:true] kind test drops the same way — the terminal
    gate stays (a fault at a non-terminal point would preempt clause
-   selection); -O0/-O1 keep every named check. *)
+   selection); -O0/-O1 keep every named check.
+   B1 structural rule (2026-11-05): the drop must not trust the
+   continuation to unwrap. The helper emits the matching strict unwrap
+   itself — discarded but evaluated — so a wrong-kind scrutinee faults
+   on exactly the inputs the probe rejected. Drops fire only at Bool
+   terminal points, where the continuation's named miss is already the
+   script reject, so the earlier fault cannot change an accept into a
+   reject or vice versa on well-typed inputs. *)
+let forced_unwrap_op want =
+  if want = data_tag_constr then C.PUnConstrData
+  else if want = data_tag_map then C.PUnMapData
+  else if want = data_tag_list then C.PUnListData
+  else if want = data_tag_int then C.PUnIData
+  else C.PUnBData
+
 let expect_data_tag scope ?(fault = false) (span : Builder.span) mode scrutinee want k =
   if
     fault && terminal_bool scope mode
     && (not (checks_fault scope) || CP.d2_on scope.policy)
-  then k ()
+  then with_prim scope span (forced_unwrap_op want) [ scrutinee ] (fun _ -> k ())
   else
   let fail = fail_term mode span in
   with_prim scope span C.PChooseData

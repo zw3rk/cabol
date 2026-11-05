@@ -85,14 +85,12 @@ let txinfo_arity_on () = class_on Cabol_common.Check_policy.Txinfo_arity
 let kinds_on () = class_on Cabol_common.Check_policy.Field_kinds
 
 (** D2 (user decision 2026-11-05): [keep_kind] is the probe-keep signal
-    for the sites below. Every one guards a same-kind unwrap
-    ([expect_data_kind] bodies all start with the matching
-    [unConstrData]/[unIData]/[unBData]/[unListData]; the key-hash and
-    signatories sites keep their length/unlist walks whose builtins
-    fault; the [Shape_int] replacement is a forced faulting unwrap;
-    [Shape_bytes28] keeps the faulting length check), so at default/O3
-    the probe drops and the builtin fault rejects instead; -O0/-O1 (and
-    explicit [--unchecked] semantics) keep every named check. *)
+    for the sites below. B1 structural rule: a drop never trusts the
+    caller to unwrap — [expect_data_kind] and [expect_tag] emit the
+    matching strict unwrap themselves (discarded but evaluated) on the
+    drop path, so at default/O3 the probe drops and the builtin fault
+    rejects on exactly the dropped probe's inputs; -O0/-O1 (and explicit
+    [--unchecked] semantics) keep every named check. *)
 let keep_kind () =
   fault_on () && kinds_on () && not (Cabol_common.Check_policy.d2_on !active_policy)
 
@@ -178,6 +176,17 @@ let tx_fields_needed (stmts : checked_stmt list) (final : lexpr option) :
 (* CPS lowering: the validity endpoints and the membership walks       *)
 (* ------------------------------------------------------------------ *)
 
+(** The strict unwrap matching a [chooseData] [want] code. Emitted with
+    a discarded result when a kind probe drops: every CPS [TPrimApp] may
+    fail, so dead-binding elimination (CPS and UPLC, via
+    [Builtin_domain.may_fail]) keeps it. *)
+let unwrap_of_want = function
+  | 0 -> C.PUnConstrData
+  | 1 -> C.PUnMapData
+  | 2 -> C.PUnListData
+  | 3 -> C.PUnIData
+  | _ -> C.PUnBData
+
 (** [chooseData] reports 0 constructor, 1 map, 2 list, 3 integer, 4 bytes.
     The sixth branch is the backend's unreachable string case. A miss is
     the script error, never a builtin fault. *)
@@ -196,7 +205,13 @@ let expect_data_kind ~(cell : C.var) ~(want : int) ~(reject : string)
       got
       (H.bind_primop C.PEq [ C.TVar got; C.TValue (C.VInt want) ] ok
          (C.TIf (C.TVar ok, body, C.TError reject)))
-  else body
+  else
+    (* B1 structural rule (2026-11-05): a drop must not trust the caller
+       to unwrap. Emit the matching strict unwrap here — discarded but
+       evaluated — so a wrong-kind cell faults on exactly the inputs the
+       probe rejected, whether or not the continuation reads the cell. *)
+    let discarded = H.fresh_var "lk_fault_unwrap" in
+    H.bind_primop (unwrap_of_want want) [ C.TVar cell ] discarded body
 
 (** One walk of a list that must have exactly [arity] cells. Null is
     tested before every tail, so a short list is the script error. Cells
@@ -925,7 +940,12 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
         ~k:(fun got ->
           prim_k C.PEq [ C.TVar got; C.TValue (C.VInt want) ]
             ~k:(fun ok -> C.TIf (C.TVar ok, body, C.TError reject)))
-    else body
+    else
+      (* B1 structural rule (2026-11-05): a drop must not trust the
+         caller to unwrap. The discarded strict unwrap faults on exactly
+         the inputs the probe rejected. *)
+      let discarded = H.fresh_var "lk_fault_unwrap" in
+      H.bind_primop (unwrap_of_want want) [ C.TVar cell ] discarded body
   in
   let finish ~(tag_var : C.var) ~(fields : C.var) (slots : (int * C.var) list)
       : C.term =

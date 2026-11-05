@@ -160,20 +160,37 @@ let int_term n = Utils.mk_value (VInt n)
 
 let is_filler_name name = String.uppercase_ascii name = "FILLER"
 
+(** The strict unwrap matching a [data_kind]. Emitted with a discarded
+    result when a kind probe drops: every [TPrimApp] may fail
+    ([Optimize.cps_may_fail]), so dead-binding elimination keeps it, and
+    the UPLC passes keep it via [Builtin_domain.may_fail]. A wrong-kind
+    value therefore faults even when the continuation never reads the
+    probed value. *)
+let unwrap_of_kind = function
+  | KConstr -> PUnConstrData
+  | KMap -> PUnMapData
+  | KList -> PUnListData
+  | KInt -> PUnIData
+  | KBytes -> PUnBData
+
 (** Run [body] when [data_var] is Data of [kind]; otherwise reject.
     [unwraps] marks a kind test that sits immediately in front of the
     matching unwrap. With fault-guards off that test is omitted and the
     unwrap faults instead. A kind test that is not an immediate unwrap
     stays. Lane 57: with field-kinds off every kind test is omitted,
     whatever guards it; the unwrap still faults on the wrong kind, so a
-    malformed value rejects and a well-formed one is unaffected. *)
+    malformed value rejects and a well-formed one is unaffected.
+    B1 structural rule (2026-11-05): a drop of an [~unwraps:true] probe
+    (fault-guards off or the D2 bit) must not trust the caller flag. The
+    helper emits the matching strict unwrap itself — discarded but
+    evaluated — before the continuation, so a caller that never unwraps
+    the probed value still rejects a wrong kind. *)
 let require_kind ?(policy = Policy.all_on) ?(unwraps = false) ?(skip = false)
     ~kind ~reject data_var body =
-  if
-    skip
-    || (unwraps && drop_guards policy)
-    || not (Policy.class_on policy Policy.Field_kinds)
-  then body
+  if skip || not (Policy.class_on policy Policy.Field_kinds) then body
+  else if unwraps && drop_guards policy then
+    let discarded = fresh_var "v3_fault_unwrap" in
+    bind_primop (unwrap_of_kind kind) [ TVar data_var ] discarded body
   else
     let code = fresh_var "v3_kind" in
     let ok = fresh_var "v3_kind_ok" in

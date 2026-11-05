@@ -245,21 +245,42 @@ let if_tag_is b ~tag ~want ~then_ ~else_ : C.term =
       C.TIf (v b eq, then_, else_),
       C.TPrimApp (C.PEq, [ v b tag; i b want ], eq_k) )
 
+(** B1 structural rule (2026-11-05): a drop of an [~unwraps:true] probe
+    (fault-guards off or the D2 bit) must not trust the continuation to
+    unwrap. The helper emits the matching strict unwrap itself —
+    discarded but evaluated — so a wrong-kind value faults on exactly
+    the inputs the probe rejected. Every [TPrimApp] may fail, so
+    dead-binding elimination (CPS and UPLC, via [Builtin_domain.may_fail])
+    keeps it. *)
+let force_unwrap b ~d ~want (k : unit -> C.term) : C.term =
+  let op =
+    match want with
+    | 0 -> C.PUnConstrData
+    | 1 -> C.PUnMapData
+    | 2 -> C.PUnListData
+    | 3 -> C.PUnIData
+    | _ -> C.PUnBData
+  in
+  let k' = fresh b "fuw" in
+  let discarded = fresh b "fuwv" in
+  C.TLetCont (k', [ discarded ], k (), C.TPrimApp (op, [ v b d ], k'))
+
 (** Require Data-constructor [want] (see [data_tag]); anything else runs
     [reject]. Lane 57: with field-kinds off every kind probe is omitted,
     whatever guards it; the unwrap still faults on the wrong kind.
     D2 (user decision 2026-11-05): with the D2 bit set (default/O3
-    level) an [~unwraps] probe drops the same way — every caller below
-    ([expect_constr_exact], [expect_bytes], [expect_int], and the tag
-    arms) continues with the matching [unConstrData]/[unBData]/[unIData],
-    which faults on the wrong kind; -O0/-O1 keep every named check. *)
+    level) an [~unwraps:true] probe drops to [force_unwrap] above, which
+    faults on the wrong kind; -O0/-O1 keep every named check. *)
 let expect_data_tag ?(unwraps = false) b ~d ~want ~reject (k : unit -> C.term)
     : C.term =
-  if
-    (unwraps
+  let guard_dropped =
+    unwraps
     && (not (class_on b Cabol_common.Check_policy.Fault_guards)
-       || Cabol_common.Check_policy.d2_on b.policy))
-    || not (class_on b Cabol_common.Check_policy.Field_kinds)
+       || Cabol_common.Check_policy.d2_on b.policy)
+  in
+  if guard_dropped && class_on b Cabol_common.Check_policy.Field_kinds then
+    force_unwrap b ~d ~want k
+  else if guard_dropped || not (class_on b Cabol_common.Check_policy.Field_kinds)
   then k ()
   else
     data_tag b ~d (fun tag ->
