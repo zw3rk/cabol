@@ -233,7 +233,7 @@ let ledger_context_off_cli =
   | Error message ->
       failwith ("ledger-context is a known check class: " ^ message)
 
-let compile ?(check_cli = Cabol_common.Check_policy.empty_cli) c =
+let compile ?(optimization = None) ?(check_cli = Cabol_common.Check_policy.empty_cli) c =
   let source = source_for c in
   let filename = "s02a_" ^ c.label ^ ".cabol" in
   match Cabol_parser.Parse.parse_string ~filename source with
@@ -246,8 +246,8 @@ let compile ?(check_cli = Cabol_common.Check_policy.empty_cli) c =
         | [] -> program.procedure.loc
       in
       let cps, synthetic_loc_map =
-        Cabol_cps.Transform.transform_program_with_locations ~check_cli
-          program
+        Cabol_cps.Transform.transform_program_with_locations ~optimization
+          ~check_cli program
       in
       let field_info = Cabol_cps.Field_analysis.analyze_program program cps in
       let decl_locs, use_locs =
@@ -381,6 +381,48 @@ let test_v3_payload_law_ledger_off _ =
       assert_reject c artifact "zero fields never accept"
         (with_script_info c c.script_tag []))
     cases
+
+(** B1 (2026-11-05): the minting currency kind probe carries
+    [~unwraps:true] and the S-02A body never reads the payload, so at the
+    default (O3/D2) level the probe drops. The drop must not trust the
+    caller flag: [require_kind] emits the forced [unBData] itself, so a
+    wrong-kind currency symbol faults instead of accepting. At -O1 the
+    named check stays and the same inputs end in the error term. *)
+let minting_case =
+  List.find (fun c -> c.purpose = A.Minting) cases
+
+let wrong_kind_currencies =
+  [ ("integer", i 0);
+    ("map", U.Map []);
+    ("empty list", U.DataList []);
+    ("constructor", constr 0 []) ]
+
+let test_v3_minting_currency_kind_forced _ =
+  let c = minting_case in
+  let default_artifact, _, _ =
+    compile ~optimization:(Some Cabol_common.Optimization_level.O3) c
+  in
+  assert_accept c default_artifact (valid_context c);
+  List.iter
+    (fun (label, currency) ->
+      match eval default_artifact (with_script_info c c.script_tag [ currency ]) with
+      | Backend.Eval_reference.Failure "unBData: expected B Data" -> ()
+      | outcome ->
+          assert_failure
+            (Printf.sprintf "%s: default wrong-kind currency %s must fault in \
+                             unBData, got %s" c.label label
+               (Backend.Eval_reference.string_of_outcome outcome)))
+    wrong_kind_currencies;
+  let o1_artifact, _, _ =
+    compile ~optimization:(Some Cabol_common.Optimization_level.O1) c
+  in
+  assert_accept c o1_artifact (valid_context c);
+  List.iter
+    (fun (label, currency) ->
+      assert_reject_check c o1_artifact
+        (Printf.sprintf "O1 wrong-kind currency %s" label)
+        (with_script_info c c.script_tag [ currency ]))
+    wrong_kind_currencies
 
 let test_exact_list_helper_shape _ =
   let term =
@@ -699,6 +741,8 @@ let suite =
     "runtime exact purpose and outer shapes" >:: test_v3_preamble_runtime;
     "payload law ends malformed ScriptInfo in the error term" >::
       test_v3_payload_law;
+    "B1 minting currency kind faults at default, named at O1" >::
+      test_v3_minting_currency_kind_forced;
     "ledger-off still accepts well-formed ScriptInfo" >::
       test_v3_payload_law_ledger_off ]
 
