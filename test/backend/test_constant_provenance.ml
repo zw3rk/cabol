@@ -142,7 +142,14 @@ let fixture_path fixture suffix =
 let compile_fixture_with ~optimization ~check_baseline fixture =
   let filename = fixture_path fixture ".cabol" in
   let program = Cabol_parser.Parse.parse_file_exn filename in
-  let cps, _ = Cabol_cps.Transform.transform_program_with_locations program in
+  (* Pass the effective level to the transform: the backend lowers at
+     [optimization], so the transform must resolve D2 at the same level.
+     [None] keeps every named check (library default), which is a different
+     lowering than the CLI/production path and its pinned baselines. *)
+  let cps, _ =
+    Cabol_cps.Transform.transform_program_with_locations
+      ~optimization:(Some optimization) program
+  in
   let decl_locs, _ = Cabol_cps.Add_locations_enhanced.build_split_loc_map program in
   let input : B.Backend_input.t = {
     program = cps;

@@ -156,6 +156,41 @@ let policy_off name =
   | Error msg -> assert_failure msg
   | Ok cli -> CP.merge ~cli ~source:[]
 
+let compile_uplc_with label ~requested_optimization src policy =
+  let path = Filename.temp_file "guard-f1-src" ".karda" in
+  write_file path src;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
+    (fun () ->
+      let outcome =
+        Surface.with_check_policy policy (fun () ->
+            try
+              Ok
+                (Surface.compile_auto_with ~requested_optimization ~path src)
+            with Invalid_argument message -> Error message)
+      in
+      match outcome with
+      | Error message -> assert_failure (label ^ ": compile: " ^ message)
+      | Ok outcome -> (
+          match outcome.Cabol_backend.Compile.artifacts with
+          | None ->
+              assert_failure (label ^ ": no artifacts: " ^ diag_text
+                                outcome.Cabol_backend.Compile.diagnostics)
+          | Some _
+            when Cabol_backend.Diagnostic.has_error
+                   outcome.Cabol_backend.Compile.diagnostics ->
+              assert_failure (label ^ ": errors: " ^ diag_text
+                                outcome.Cabol_backend.Compile.diagnostics)
+          | Some arts -> arts.Cabol_backend.Backend_artifacts.uplc_text))
+
+let check_case_with label ~requested_optimization src policy arg =
+  let uplc = compile_uplc_with label ~requested_optimization src policy in
+  let uplc_path = Filename.temp_file "guard-f1-uplc" ".uplc" in
+  write_file uplc_path uplc;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () -> classify label (run_pluc uplc_path arg))
+
 let check_case label src policy arg =
   let uplc = compile_uplc label src policy in
   let uplc_path = Filename.temp_file "guard-f1-uplc" ".uplc" in
@@ -168,13 +203,22 @@ let assert_verdict label expected actual =
   let show = function Accept -> "accept" | Reject k -> "reject/" ^ k in
   assert_equal ~msg:label ~printer:show expected actual
 
+(* D2 (2026-11-05): at the default level the kind probe on the deadline
+   drops where the guarded unIData faults identically, so the checked
+   deadline-bytes rows reject via the evaluator, not the named check.
+   -O1 keeps every named check (audit level). *)
+let o1 = Cabol_common.Optimization_level.O1
+
 let test_f1_unused _ =
   let checked = CP.all_on and off = policy_off "fault-guards" in
   assert_verdict "unused/checked/accept" Accept
     (check_case "unused/checked/accept" src_unused checked arg_accept);
-  assert_verdict "unused/checked/deadline-bytes" (Reject "check")
+  assert_verdict "unused/checked/deadline-bytes" (Reject "evaluator")
     (check_case "unused/checked/deadline-bytes" src_unused checked
        arg_deadline_bytes);
+  assert_verdict "unused/checked-o1/deadline-bytes" (Reject "check")
+    (check_case_with "unused/checked-o1/deadline-bytes" ~requested_optimization:o1
+       src_unused checked arg_deadline_bytes);
   assert_verdict "unused/off/accept" Accept
     (check_case "unused/off/accept" src_unused off arg_accept);
   assert_verdict "unused/off/deadline-bytes" (Reject "evaluator")
@@ -184,9 +228,12 @@ let test_f1_some_paths _ =
   let checked = CP.all_on and off = policy_off "fault-guards" in
   assert_verdict "paths/checked/accept" Accept
     (check_case "paths/checked/accept" src_some_paths checked arg_accept);
-  assert_verdict "paths/checked/deadline-bytes" (Reject "check")
+  assert_verdict "paths/checked/deadline-bytes" (Reject "evaluator")
     (check_case "paths/checked/deadline-bytes" src_some_paths checked
        arg_deadline_bytes);
+  assert_verdict "paths/checked-o1/deadline-bytes" (Reject "check")
+    (check_case_with "paths/checked-o1/deadline-bytes" ~requested_optimization:o1
+       src_some_paths checked arg_deadline_bytes);
   assert_verdict "paths/off/accept" Accept
     (check_case "paths/off/accept" src_some_paths off arg_accept);
   assert_verdict "paths/off/deadline-bytes" (Reject "evaluator")
