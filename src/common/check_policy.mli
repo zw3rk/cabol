@@ -94,7 +94,10 @@ type t = {
     keep every named check. [d2] is not a class: [--unchecked],
     [--checked], source directives, [suppressed], [report] and
     [annotate_json] never see it; only the effective optimisation level
-    sets it, via [with_d2_for_level]. *)
+    sets it, via [with_d2_for_level]. Explicit [--checked] or an [ON]
+    directive restores the class but does not re-add D2-dropped probes
+    at O3 (at O3 the class-off build and the default build coincide);
+    [-O1] is the audit level that keeps every named check. *)
   suppressed : (klass * origin) list;
 }
 

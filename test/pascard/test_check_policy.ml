@@ -154,15 +154,56 @@ let test_classes_change_uplc _ =
       in
       let got = uplc_of outcome in
       assert_bool (name ^ " UPLC unchanged") (got <> base))
-    [ "ledger-context"; "fault-guards"; "purpose" ]
+    [ "ledger-context"; "purpose" ]
 
+(** D2 reject-kind rule (2026-11-05): at the default O3 level the rule
+    already drops every probe [fault-guards off] would drop, so turning
+    that class off is a no-op there; at -O1 (D2 off) it still changes the
+    output. *)
+let test_fault_guards_off_noop_at_default _ =
+  let o1 = Cabol_common.Optimization_level.O1 in
+  let base = uplc_of (Cabol_pascard.Pascard.compile_file fixture) in
+  let off =
+    uplc_of
+      (Cabol_pascard.Pascard.compile_file
+         ~check_policy:(policy_off "fault-guards")
+         fixture)
+  in
+  assert_equal ~printer:(fun s -> s) base off;
+  let base_o1 =
+    uplc_of
+      (Cabol_pascard.Pascard.compile_file_with ~requested_optimization:o1
+         fixture)
+  in
+  let off_o1 =
+    uplc_of
+      (Cabol_pascard.Pascard.compile_file_with ~requested_optimization:o1
+         ~check_policy:(policy_off "fault-guards") fixture)
+  in
+  assert_bool "fault-guards off at O1 changed nothing" (off_o1 <> base_o1)
+
+(** D2 reject-kind rule (2026-11-05): at the default O3 level the ON side's
+    probes are dropped by the rule, so ON and OFF coincide; at -O1 the
+    directive still restores the named checks. *)
 let test_directive_changes_uplc _ =
+  let o1 = Cabol_common.Optimization_level.O1 in
   let src = read fixture in
   let on_src = "{$FAULTGUARDS ON}\n" ^ src in
   let off_src = "{$FAULTGUARDS OFF}\n" ^ src in
   let on_uplc = uplc_of (Cabol_pascard.Pascard.compile_source on_src) in
   let off_uplc = uplc_of (Cabol_pascard.Pascard.compile_source off_src) in
-  assert_bool "directive dropped a guard" (on_uplc <> off_uplc)
+  assert_equal ~printer:(fun s -> s) on_uplc off_uplc;
+  let on_o1 =
+    uplc_of
+      (Cabol_pascard.Pascard.compile_source_with ~requested_optimization:o1
+         on_src)
+  in
+  let off_o1 =
+    uplc_of
+      (Cabol_pascard.Pascard.compile_source_with ~requested_optimization:o1
+         off_src)
+  in
+  assert_bool "directive dropped a guard at O1" (on_o1 <> off_o1)
 
 let suite =
   "pascard check policy"
@@ -176,6 +217,7 @@ let suite =
          "command line origin" >:: test_command_line_origin;
          "default identical" >:: test_default_identical;
          "classes change uplc" >:: test_classes_change_uplc;
+         "fault-guards off noop at default" >:: test_fault_guards_off_noop_at_default;
          "directive changes uplc" >:: test_directive_changes_uplc;
        ]
 
