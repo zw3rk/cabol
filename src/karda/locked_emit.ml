@@ -86,11 +86,15 @@ let kinds_on () = class_on Cabol_common.Check_policy.Field_kinds
 
 (** D2 (user decision 2026-11-05): [keep_kind] is the probe-keep signal
     for the sites below. B1 structural rule: a drop never trusts the
-    caller to unwrap — [expect_data_kind] and [expect_tag] emit the
-    matching strict unwrap themselves (discarded but evaluated) on the
-    drop path, so at default/O3 the probe drops and the builtin fault
-    rejects on exactly the dropped probe's inputs; -O0/-O1 (and explicit
-    [--unchecked] semantics) keep every named check. *)
+    caller to unwrap — [expect_data_kind] and [expect_tag_strict] bind
+    the matching strict unwrap themselves, to a caller-supplied
+    variable, on every path, and the continuation uses that variable
+    instead of unwrapping the cell again. At default/O3 the probe drops
+    and the builtin fault rejects on exactly the dropped probe's inputs;
+    -O0/-O1 (and explicit [--unchecked] semantics) keep every named
+    check. [expect_tag_keep] is the always-probed variant for the forced
+    shapes, where no drop is possible. There is exactly one faulting
+    unwrap per site on every path. *)
 let keep_kind () =
   fault_on () && kinds_on () && not (Cabol_common.Check_policy.d2_on !active_policy)
 
@@ -189,11 +193,24 @@ let unwrap_of_want = function
 
 (** [chooseData] reports 0 constructor, 1 map, 2 list, 3 integer, 4 bytes.
     The sixth branch is the backend's unreachable string case. A miss is
-    the script error, never a builtin fault. *)
+    the script error, never a builtin fault.
+    B1 structural rule (2026-11-05): a drop must not trust the caller
+    to unwrap. The helper binds the matching strict unwrap itself, to
+    the caller-supplied [unwrapped] variable, on every path — the named
+    check wraps that same binding, and the drop path emits it bare. The
+    continuation uses [unwrapped] instead of unwrapping the cell again,
+    so there is exactly one faulting operation: a wrong-kind cell
+    faults on exactly the inputs the probe rejected, whether or not the
+    continuation reads the value, and the named path keeps its shape.
+    Every site below passes its already-allocated unwrap target, so no
+    extra binder is introduced on any path. *)
 let expect_data_kind ~(cell : C.var) ~(want : int) ~(reject : string)
-    (body : C.term) : C.term =
+    ~(unwrapped : C.var) (body : C.term) : C.term =
   (* Lane 57: with field-kinds off every kind probe is omitted; the
      unwrap still faults on the wrong kind. *)
+  let emit () =
+    H.bind_primop (unwrap_of_want want) [ C.TVar cell ] unwrapped body
+  in
   if keep_kind () then
     let got = H.fresh_var "lk_dk" in
     let ok = H.fresh_var "lk_dk_ok" in
@@ -204,14 +221,8 @@ let expect_data_kind ~(cell : C.var) ~(want : int) ~(reject : string)
         C.TValue (C.VInt 3); C.TValue (C.VInt 4); C.TValue (C.VInt 5) ]
       got
       (H.bind_primop C.PEq [ C.TVar got; C.TValue (C.VInt want) ] ok
-         (C.TIf (C.TVar ok, body, C.TError reject)))
-  else
-    (* B1 structural rule (2026-11-05): a drop must not trust the caller
-       to unwrap. Emit the matching strict unwrap here — discarded but
-       evaluated — so a wrong-kind cell faults on exactly the inputs the
-       probe rejected, whether or not the continuation reads the cell. *)
-    let discarded = H.fresh_var "lk_fault_unwrap" in
-    H.bind_primop (unwrap_of_want want) [ C.TVar cell ] discarded body
+         (C.TIf (C.TVar ok, emit (), C.TError reject)))
+  else emit ()
 
 (** One walk of a list that must have exactly [arity] cells. Null is
     tested before every tail, so a short list is the script error. Cells
@@ -296,18 +307,16 @@ let expect_constr ~(cell : C.var) ~(tag : int) ~(arity : int) ~(reject : string)
       let pair = H.fresh_var "lk_ec_pair" in
       let got = H.fresh_var "lk_ec_tag" in
       let flds = H.fresh_var "lk_ec_flds" in
-      expect_data_kind ~cell ~want:0 ~reject
-        (H.bind_primop C.PUnConstrData [ C.TVar cell ] pair
-           (H.bind_primop C.PFstPair [ C.TVar pair ] got
-              (H.bind_primop C.PSndPair [ C.TVar pair ] flds
-                 (deliver ~tag_var:got ~tag_const:None ~fields:flds ~slots:[]
-                    ~shaped:false ~arity_known:None))))
+      expect_data_kind ~cell ~want:0 ~reject ~unwrapped:pair
+        (H.bind_primop C.PFstPair [ C.TVar pair ] got
+           (H.bind_primop C.PSndPair [ C.TVar pair ] flds
+              (deliver ~tag_var:got ~tag_const:None ~fields:flds ~slots:[]
+                 ~shaped:false ~arity_known:None)))
 
 (** Integer Data, after [chooseData]. *)
 let expect_int ~(cell : C.var) ~(reject : string) (k : C.var -> C.term) : C.term =
   let n = H.fresh_var "lk_iv" in
-  expect_data_kind ~cell ~want:3 ~reject
-    (H.bind_primop C.PUnIData [ C.TVar cell ] n (k n))
+  expect_data_kind ~cell ~want:3 ~reject ~unwrapped:n (k n)
 
 (** Closure of a finite bound. Constr 0 [] is open: the lower bound adds
     one and the upper bound subtracts one. Constr 1 [] is closed and keeps
@@ -327,11 +336,10 @@ let with_closure ~(upper : bool) ~(clos : C.var) ~(raw : C.var)
       adjusted
       (C.TContApp (k_eff, [ C.TVar adjusted ]))
   in
-  expect_data_kind ~cell:clos ~want:0 ~reject
-    (H.bind_primop C.PUnConstrData [ C.TVar clos ] pair
-       (H.bind_primop C.PFstPair [ C.TVar pair ] tag
-          (H.bind_primop C.PSndPair [ C.TVar pair ] flds
-             (project_exact ~fields:flds ~arity:0 ~reject ~needed:[] (fun _ ->
+  expect_data_kind ~cell:clos ~want:0 ~reject ~unwrapped:pair
+    (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+       (H.bind_primop C.PSndPair [ C.TVar pair ] flds
+          (project_exact ~fields:flds ~arity:0 ~reject ~needed:[] (fun _ ->
                 H.bind_primop
                   C.PEq
                   [ C.TVar tag; C.TValue (C.VInt Locked_prim.data_true_tag) ]
@@ -343,7 +351,7 @@ let with_closure ~(upper : bool) ~(clos : C.var) ~(raw : C.var)
                          C.PEq
                          [ C.TVar tag; C.TValue (C.VInt 0) ]
                          is_open
-                         (C.TIf (C.TVar is_open, open_adjust, C.TError reject)))))))))
+                         (C.TIf (C.TVar is_open, open_adjust, C.TError reject))))))))
 
 (** The effective validity endpoint (KRD-06/KRD-09/T-K).
 
@@ -417,18 +425,17 @@ let validity_checked ~(upper : bool) ~(txinfo : C.var)
     let finite_arm () =
       H.bind_primop C.PSndPair [ C.TVar pair ] flds (finite_fields ~flds ~clos)
     in
-    expect_data_kind ~cell:ext ~want:0 ~reject:malformed_msg
-      (H.bind_primop C.PUnConstrData [ C.TVar ext ] pair
-         (H.bind_primop C.PFstPair [ C.TVar pair ] tag
-            (H.bind_primop
-               C.PEq
-               [ C.TVar tag;
-                 C.TValue (C.VInt Schema.Interval.Extended.finite_tag) ]
-               is_finite
-               (C.TIf
-                  ( C.TVar is_finite,
-                    emit_isolated finite_arm,
-                    emit_isolated infinite_arm )))))
+    expect_data_kind ~cell:ext ~want:0 ~reject:malformed_msg ~unwrapped:pair
+      (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+         (H.bind_primop
+            C.PEq
+            [ C.TVar tag;
+              C.TValue (C.VInt Schema.Interval.Extended.finite_tag) ]
+            is_finite
+            (C.TIf
+               ( C.TVar is_finite,
+                 emit_isolated finite_arm,
+                 emit_isolated infinite_arm ))))
   in
   let decode_bound (bound_d : C.var) : C.term =
     expect_constr ~cell:bound_d ~tag:Schema.Interval.Bound.constr_tag ~arity:2
@@ -440,23 +447,23 @@ let validity_checked ~(upper : bool) ~(txinfo : C.var)
             if upper then upper_extended ~ext ~clos
             else
               (* A lower point that is not Finite rejects. *)
+              let pair = H.fresh_var "lk_lo_pair" in
               expect_data_kind ~cell:ext ~want:0 ~reject:malformed_msg
-                (let pair = H.fresh_var "lk_lo_pair" in
-                 let tag = H.fresh_var "lk_lo_tag" in
+                ~unwrapped:pair
+                (let tag = H.fresh_var "lk_lo_tag" in
                  let flds = H.fresh_var "lk_lo_flds" in
                  let ok = H.fresh_var "lk_lo_ok" in
-                 H.bind_primop C.PUnConstrData [ C.TVar ext ] pair
-                   (H.bind_primop C.PFstPair [ C.TVar pair ] tag
-                      (H.bind_primop
-                         C.PEq
-                         [ C.TVar tag;
-                           C.TValue (C.VInt Schema.Interval.Extended.finite_tag) ]
-                         ok
-                         (C.TIf
-                            ( C.TVar ok,
-                              H.bind_primop C.PSndPair [ C.TVar pair ] flds
-                                (finite_fields ~flds ~clos),
-                              C.TError infinite_msg )))))
+                 H.bind_primop C.PFstPair [ C.TVar pair ] tag
+                   (H.bind_primop
+                      C.PEq
+                      [ C.TVar tag;
+                        C.TValue (C.VInt Schema.Interval.Extended.finite_tag) ]
+                      ok
+                      (C.TIf
+                         ( C.TVar ok,
+                           H.bind_primop C.PSndPair [ C.TVar pair ] flds
+                             (finite_fields ~flds ~clos),
+                           C.TError infinite_msg ))))
         | _ -> assert false)
   in
   let bound_idx =
@@ -603,21 +610,26 @@ let signatory_match_term ~(elem : byte_elem) ~(needle : C.term)
     let validate =
       match elem with
       | BEHash28 ->
+          let compare_unwrapped =
+            H.bind_primop C.PLengthOfByteString [ C.TVar raw ] len
+              (H.bind_primop
+                 C.PEq
+                 [ C.TVar len;
+                   C.TValue (C.VInt Locked_prim.pub_key_hash_bytes) ]
+                 len_ok
+                 (C.TIf (C.TVar len_ok, equals, C.TError hash_msg)))
+          in
           let compare () =
-            H.bind_primop C.PUnBData [ C.TVar head ] raw
-              (H.bind_primop C.PLengthOfByteString [ C.TVar raw ] len
-                 (H.bind_primop
-                    C.PEq
-                    [ C.TVar len;
-                      C.TValue (C.VInt Locked_prim.pub_key_hash_bytes) ]
-                    len_ok
-                    (C.TIf (C.TVar len_ok, equals, C.TError hash_msg))))
+            H.bind_primop C.PUnBData [ C.TVar head ] raw compare_unwrapped
           in
           (* Both on: the kind test wraps the same unB and length-28 walk.
-             Fault-guards off keeps that walk and drops only the kind test.
+             The helper binds that unwrap itself and hands it to the walk,
+             so there is exactly one faulting operation. Fault-guards off
+             keeps that walk and drops only the kind test.
              Ledger off compares the cells and does not build the walk. *)
           if ledger_on () && keep_kind () then
-            expect_data_kind ~cell:head ~want:4 ~reject:hash_msg (compare ())
+            expect_data_kind ~cell:head ~want:4 ~reject:hash_msg
+              ~unwrapped:raw compare_unwrapped
           else if ledger_on () then compare ()
           else equals
       | BEPlain ->
@@ -677,7 +689,7 @@ let signatories_list ~(txinfo : C.var) ~(k : C.var -> C.term) : C.term =
         expect_data_kind ~cell:fld_d ~want:2
           ~reject:
             "karda locked surface: tx signatories are not a list of key hashes"
-          unlisted
+          ~unwrapped:lst (k lst)
       else unlisted)
 
 (** The membership VECTOR fold (list-left membership, KRD-08/KRD-10): for
@@ -875,7 +887,10 @@ let open_cell ~(cell : C.var) ?(reject : string = "") ~(guard : bool)
           (H.bind_primop C.PFstPair [ C.TVar pair ] tag
              (H.bind_primop C.PSndPair [ C.TVar pair ] flds body))
       in
-      if guard then expect_data_kind ~cell ~want:0 ~reject unwrapped
+      if guard then
+        expect_data_kind ~cell ~want:0 ~reject ~unwrapped:pair
+          (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+             (H.bind_primop C.PSndPair [ C.TVar pair ] flds body))
       else unwrapped
 
 (** One field of an opened cell. The first read heads it and keeps the
@@ -930,8 +945,32 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
     | Shape_bytes28 -> "a 28-byte key hash"
   in
   (* [keep] false returns [body]. The default builds the old chooseData. *)
-  let expect_tag ~(cell : C.var) ~(want : int) ~(reject : string) ?(keep = true)
+  (* [expect_tag_keep] checks the Data kind tag and runs [body] on a
+     match, else [reject]. It is used only where the probe statically
+     stays (the forced shapes, whose [keep] is always true), so no drop
+     is possible here and no unwrap is emitted: the continuation reads
+     the cell exactly as before. *)
+  let expect_tag_keep ~(cell : C.var) ~(want : int) ~(reject : string)
       (body : C.term) : C.term =
+    prim_k C.PChooseData
+      [ C.TVar cell;
+        C.TValue (C.VInt 0); C.TValue (C.VInt 1); C.TValue (C.VInt 2);
+        C.TValue (C.VInt 3); C.TValue (C.VInt 4); C.TValue (C.VInt 5) ]
+      ~k:(fun got ->
+        prim_k C.PEq [ C.TVar got; C.TValue (C.VInt want) ]
+          ~k:(fun ok -> C.TIf (C.TVar ok, body, C.TError reject)))
+  in
+  (* [expect_tag_strict] is the droppable tag probe. B1 structural rule:
+     the helper binds the matching strict unwrap itself, to the
+     caller-supplied [unwrapped] variable, on every path — the named
+     check wraps that same binding, and the drop path emits it bare.
+     The continuation uses [unwrapped] instead of unwrapping the cell
+     again, so there is exactly one faulting operation. *)
+  let expect_tag_strict ~(cell : C.var) ~(want : int) ~(reject : string)
+      ~(keep : bool) ~(unwrapped : C.var) (body : C.term) : C.term =
+    let emit () =
+      H.bind_primop (unwrap_of_want want) [ C.TVar cell ] unwrapped body
+    in
     if keep then
       prim_k C.PChooseData
         [ C.TVar cell;
@@ -939,13 +978,8 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
           C.TValue (C.VInt 3); C.TValue (C.VInt 4); C.TValue (C.VInt 5) ]
         ~k:(fun got ->
           prim_k C.PEq [ C.TVar got; C.TValue (C.VInt want) ]
-            ~k:(fun ok -> C.TIf (C.TVar ok, body, C.TError reject)))
-    else
-      (* B1 structural rule (2026-11-05): a drop must not trust the
-         caller to unwrap. The discarded strict unwrap faults on exactly
-         the inputs the probe rejected. *)
-      let discarded = H.fresh_var "lk_fault_unwrap" in
-      H.bind_primop (unwrap_of_want want) [ C.TVar cell ] discarded body
+            ~k:(fun ok -> C.TIf (C.TVar ok, emit (), C.TError reject)))
+    else emit ()
   in
   let finish ~(tag_var : C.var) ~(fields : C.var) (slots : (int * C.var) list)
       : C.term =
@@ -1004,50 +1038,42 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
                   cspelling index (kind_word sk)
               in
               (* Bytes are proven before the length read. A key hash is
-                 that proof plus the declared width, in this same step. *)
-              let proven =
-                match sk with
-                | Shape_bytes | Shape_int -> after
-                | Shape_bytes28 ->
-                    let raw = H.fresh_var "lk_b28" in
-                    let len = H.fresh_var "lk_b28n" in
-                    let fit = H.fresh_var "lk_b28ok" in
-                    H.bind_primop C.PUnBData [ C.TVar head ] raw
-                      (H.bind_primop C.PLengthOfByteString [ C.TVar raw ] len
-                         (H.bind_primop
-                            C.PEq
-                            [ C.TVar len;
-                              C.TValue (C.VInt Locked_prim.pub_key_hash_bytes) ]
-                            fit
-                            (C.TIf (C.TVar fit, after, C.TError reject))))
-              in
-              (* An integer kind on user Data is never dropped on the hope of
-                 a later read: with fault-guards off the check is replaced
-                 by the unwrap itself, which faults on exactly the inputs
-                 the test rejects, on every continuation path, whether the
-                 field is read later or not. Bytes with no following unB
-                 stay. An integer kind stays on a ledger spelling (the
-                 TxOutRef index is not unwrapped here). A key hash drops
-                 only the kind test; the length stays in [proven]. *)
-              let proven =
-                match sk with
-                | Shape_int
-                  when
-                    (not (keep_kind ()))
-                    && not cledger ->
+                 that proof plus the declared width, in this same step.
+                 B1: the droppable shapes take their unwrap from the
+                 helper ([expect_tag_strict] binds it to the
+                 caller-supplied variable); the forced shapes keep the
+                 probe with no following unwrap. Either way there is
+                 exactly one faulting operation. *)
+              (match sk with
+              | Shape_bytes28 ->
+                  let raw = H.fresh_var "lk_b28" in
+                  let len = H.fresh_var "lk_b28n" in
+                  let fit = H.fresh_var "lk_b28ok" in
+                  expect_tag_strict ~cell:head ~want:(kind_tag sk) ~reject
+                    ~keep:(keep_kind ()) ~unwrapped:raw
+                    (H.bind_primop C.PLengthOfByteString [ C.TVar raw ] len
+                       (H.bind_primop
+                          C.PEq
+                          [ C.TVar len;
+                            C.TValue (C.VInt Locked_prim.pub_key_hash_bytes) ]
+                          fit
+                          (C.TIf (C.TVar fit, after, C.TError reject))))
+              | Shape_int when not cledger ->
+                  (* Non-ledger integer: the unwrap is the check and its
+                     value is unused. The branch is static per compile:
+                     keep the probe, or emit the bare forced unwrap —
+                     exactly one faulting operation either way, and no
+                     unwrap on the named path. *)
+                  if keep_kind () then
+                    expect_tag_keep ~cell:head ~want:(kind_tag sk) ~reject
+                      after
+                  else
                     let unwrapped = H.fresh_var "lk_shape_int" in
-                    H.bind_primop C.PUnIData [ C.TVar head ] unwrapped proven
-                | _ -> proven
-              in
-              let force =
-                match sk with
-                | Shape_bytes -> true
-                | Shape_int -> cledger
-                | Shape_bytes28 -> false
-              in
-              expect_tag ~cell:head ~want:(kind_tag sk) ~reject
-                ~keep:(force || keep_kind ())
-                proven
+                    H.bind_primop C.PUnIData [ C.TVar head ] unwrapped after
+              | _ ->
+                  (* Forced shapes (plain bytes, ledger integers): the
+                     probe stays and no unwrap follows. *)
+                  expect_tag_keep ~cell:head ~want:(kind_tag sk) ~reject after)
         in
         let step =
           match List.assoc_opt index slots with
@@ -1082,15 +1108,14 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
       prove ~tag_var:o.o_tag ~tag_const:o.o_tag_const ~fields:o.o_fields
         ~slots:o.o_slots
   | None ->
-      expect_tag ~cell:d ~want:0 ~reject:not_constr
-        ~keep:(keep_kind ())
-        (let pair = H.fresh_var "lk_cast_pair" in
-         let tag = H.fresh_var "lk_cast_tag" in
+      let pair = H.fresh_var "lk_cast_pair" in
+      expect_tag_strict ~cell:d ~want:0 ~reject:not_constr
+        ~keep:(keep_kind ()) ~unwrapped:pair
+        (let tag = H.fresh_var "lk_cast_tag" in
          let flds = H.fresh_var "lk_cast_flds" in
-         H.bind_primop C.PUnConstrData [ C.TVar d ] pair
-           (H.bind_primop C.PFstPair [ C.TVar pair ] tag
-              (H.bind_primop C.PSndPair [ C.TVar pair ] flds
-                 (prove ~tag_var:tag ~tag_const:None ~fields:flds ~slots:[]))))
+         H.bind_primop C.PFstPair [ C.TVar pair ] tag
+           (H.bind_primop C.PSndPair [ C.TVar pair ] flds
+              (prove ~tag_var:tag ~tag_const:None ~fields:flds ~slots:[])))
 
 (** Expression lowering (CPS): each node takes its value to [k]. The
     validity endpoints walk TxInfo.valid_range → Interval → Bound →
