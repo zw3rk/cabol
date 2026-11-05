@@ -119,36 +119,97 @@ let assert_kind ~label arts ctx expected =
 let repeat_arts = lazy (compile ~label:"repeat-lower" repeat_lower)
 let cast_arts = lazy (compile ~label:"upper-then-cast" upper_then_cast)
 
+let compile_o1 ~label src =
+  match
+    (try
+       Ok
+         (Cabol_karda.Surface.compile_auto_with
+            ~requested_optimization:Cabol_common.Optimization_level.O1
+            ~path:(label ^ ".karda") src)
+     with
+    | Invalid_argument message -> Error message)
+  with
+  | Error message -> assert_failure (label ^ ": compile refused: " ^ message)
+  | Ok (outcome : Compile.compile_outcome) -> (
+      match outcome.artifacts with
+      | Some arts ->
+          assert_bool (label ^ ": no Error diagnostics")
+            (not (Diagnostic.has_error outcome.diagnostics));
+          arts
+      | None ->
+          assert_failure
+            (label ^ ": no artifacts: "
+            ^ String.concat "; "
+                (List.map Diagnostic.to_string outcome.diagnostics)))
+
+let repeat_arts_o1 = lazy (compile_o1 ~label:"repeat-lower-o1" repeat_lower)
+let cast_arts_o1 = lazy (compile_o1 ~label:"upper-then-cast-o1" upper_then_cast)
+
+let outcome_string arts ctx =
+  Eval.string_of_outcome (Eval.evaluate_validator_with_data arts ctx)
+
+(** D2 reject-kind rule (2026-11-05): a non-constructor at an
+    immediately-unwrapped position drops the kind probe at the default
+    level, so the guarded unConstrData faults; at -O1 the named check
+    stays. Value rows (second-fails, finite-true, raw-key-27) keep the
+    named error at both levels, and unread positions still accept. *)
+let fault_constr = "Failure(\"unConstrData: expected Constr Data\")"
+
+let assert_default ~label arts arts_o1 ctx default_expected =
+  assert_equal ~msg:label ~printer:(fun s -> s) default_expected
+    (outcome_string arts ctx);
+  assert_kind ~label:(label ^ "-o1") arts_o1 ctx Explicit
+
 let test_repeat_lower _ =
   let arts = Lazy.force repeat_arts in
+  let arts_o1 = Lazy.force repeat_arts_o1 in
   let datum = vesting in
   assert_kind ~label:"both-holds" arts
+    (context ~datum (interval (bound (finite 2000)) (bound (finite 3000))))
+    Accept;
+  assert_kind ~label:"both-holds-o1" arts_o1
     (context ~datum (interval (bound (finite 2000)) (bound (finite 3000))))
     Accept;
   assert_kind ~label:"second-fails" arts
     (context ~datum (interval (bound (finite 0)) (bound (finite 3000))))
     Explicit;
-  assert_kind ~label:"lower-integer" arts
-    (context ~datum (interval (i 0) (bound (finite 3000))))
+  assert_kind ~label:"second-fails-o1" arts_o1
+    (context ~datum (interval (bound (finite 0)) (bound (finite 3000))))
     Explicit;
+  assert_default ~label:"lower-integer" arts arts_o1
+    (context ~datum (interval (i 0) (bound (finite 3000))))
+    fault_constr;
   (* The upper point is not read, so a non-constructor there still accepts. *)
   assert_kind ~label:"unread-upper-integer" arts
+    (context ~datum (interval (bound (finite 2000)) (bound (i 0))))
+    Accept;
+  assert_kind ~label:"unread-upper-integer-o1" arts_o1
     (context ~datum (interval (bound (finite 2000)) (bound (i 0))))
     Accept
 
 let test_upper_then_cast _ =
   let arts = Lazy.force cast_arts in
+  let arts_o1 = Lazy.force cast_arts_o1 in
   let good = stake vesting in
   let at upper datum =
     context ~datum (interval (bound (finite 2000)) (bound upper))
   in
   assert_kind ~label:"finite-false" arts (at (finite 500) good) Accept;
+  assert_kind ~label:"finite-false-o1" arts_o1 (at (finite 500) good) Accept;
   assert_kind ~label:"finite-true" arts (at (finite 3000) good) Explicit;
-  assert_kind ~label:"raw-integer" arts (at (finite 500) (stake (i 0))) Explicit;
+  assert_kind ~label:"finite-true-o1" arts_o1 (at (finite 3000) good)
+    Explicit;
+  assert_default ~label:"raw-integer" arts arts_o1
+    (at (finite 500) (stake (i 0)))
+    fault_constr;
   assert_kind ~label:"raw-key-27" arts
     (at (finite 500) (stake (constr 0 [ b (String.make 27 'b'); i 1000 ])))
     Explicit;
-  assert_kind ~label:"upper-integer" arts (at (i 0) good) Explicit
+  assert_kind ~label:"raw-key-27-o1" arts_o1
+    (at (finite 500) (stake (constr 0 [ b (String.make 27 'b'); i 1000 ])))
+    Explicit;
+  assert_default ~label:"upper-integer" arts arts_o1 (at (i 0) good)
+    fault_constr
 
 let suite =
   "karda-opening-scope"
