@@ -448,12 +448,12 @@ let validity_checked ~(upper : bool) ~(txinfo : C.var)
             else
               (* A lower point that is not Finite rejects. *)
               let pair = H.fresh_var "lk_lo_pair" in
+              let tag = H.fresh_var "lk_lo_tag" in
+              let flds = H.fresh_var "lk_lo_flds" in
+              let ok = H.fresh_var "lk_lo_ok" in
               expect_data_kind ~cell:ext ~want:0 ~reject:malformed_msg
                 ~unwrapped:pair
-                (let tag = H.fresh_var "lk_lo_tag" in
-                 let flds = H.fresh_var "lk_lo_flds" in
-                 let ok = H.fresh_var "lk_lo_ok" in
-                 H.bind_primop C.PFstPair [ C.TVar pair ] tag
+                (H.bind_primop C.PFstPair [ C.TVar pair ] tag
                    (H.bind_primop
                       C.PEq
                       [ C.TVar tag;
@@ -610,7 +610,10 @@ let signatory_match_term ~(elem : byte_elem) ~(needle : C.term)
     let validate =
       match elem with
       | BEHash28 ->
-          let compare_unwrapped =
+          (* B1: both walk terms are thunks — OCaml let is eager, so a
+             hoisted term would allocate (and shift numbering) on arms
+             that discard it. Each arm below runs at most one thunk. *)
+          let walk_core () =
             H.bind_primop C.PLengthOfByteString [ C.TVar raw ] len
               (H.bind_primop
                  C.PEq
@@ -620,7 +623,7 @@ let signatory_match_term ~(elem : byte_elem) ~(needle : C.term)
                  (C.TIf (C.TVar len_ok, equals, C.TError hash_msg)))
           in
           let compare () =
-            H.bind_primop C.PUnBData [ C.TVar head ] raw compare_unwrapped
+            H.bind_primop C.PUnBData [ C.TVar head ] raw (walk_core ())
           in
           (* Both on: the kind test wraps the same unB and length-28 walk.
              The helper binds that unwrap itself and hands it to the walk,
@@ -629,7 +632,7 @@ let signatory_match_term ~(elem : byte_elem) ~(needle : C.term)
              Ledger off compares the cells and does not build the walk. *)
           if ledger_on () && keep_kind () then
             expect_data_kind ~cell:head ~want:4 ~reject:hash_msg
-              ~unwrapped:raw compare_unwrapped
+              ~unwrapped:raw (walk_core ())
           else if ledger_on () then compare ()
           else equals
       | BEPlain ->
@@ -679,18 +682,21 @@ let scalar_membership ~(elem : byte_elem) ~(needle : C.term) ~(lst : C.var)
 let signatories_list ~(txinfo : C.var) ~(k : C.var -> C.term) : C.term =
   let lst = H.fresh_var "lk_sign_lst" in
   with_tx_field ~txinfo ~idx:Schema.TxInfo.signatories (fun fld_d ->
-      (* The unlist is built first, as the old argument was. Both classes
-         on wrap it with the list-kind test. Ledger off or fault-guards
-         off leave the unlist: a non-list faults in the builtin. *)
-      let unlisted =
-        H.bind_primop C.PUnListData [ C.TVar fld_d ] lst (k lst)
-      in
+      (* B1: each arm builds only the term it uses, so the continuation
+         [k] runs exactly once — OCaml let is eager, and hoisting either
+         arm's term would compile the whole downstream twice (once
+         discarded), shifting fresh numbering. The keep arm wraps the
+         shared body with the list-kind test (the helper binds the same
+         unlist target); the drop arm is the bare unlist. Ledger off or
+         fault-guards off leave the unlist: a non-list faults in the
+         builtin. *)
       if ledger_on () && keep_kind () then
         expect_data_kind ~cell:fld_d ~want:2
           ~reject:
             "karda locked surface: tx signatories are not a list of key hashes"
           ~unwrapped:lst (k lst)
-      else unlisted)
+      else
+        H.bind_primop C.PUnListData [ C.TVar fld_d ] lst (k lst))
 
 (** The membership VECTOR fold (list-left membership, KRD-08/KRD-10): for
     every element of [needle_list] — which ARRIVES as the untagged list,
@@ -882,16 +888,17 @@ let open_cell ~(cell : C.var) ?(reject : string = "") ~(guard : bool)
             o_shaped = false };
         k (Option.get (lookup_opening cell))
       in
-      let unwrapped =
-        H.bind_primop C.PUnConstrData [ C.TVar cell ] pair
-          (H.bind_primop C.PFstPair [ C.TVar pair ] tag
-             (H.bind_primop C.PSndPair [ C.TVar pair ] flds body))
-      in
+      (* B1: the bare unwrap is built only on the unguarded arm — hoisting
+         it would allocate three primop continuations (and shift fresh
+         numbering) on the guarded arm that discards it. *)
       if guard then
         expect_data_kind ~cell ~want:0 ~reject ~unwrapped:pair
           (H.bind_primop C.PFstPair [ C.TVar pair ] tag
              (H.bind_primop C.PSndPair [ C.TVar pair ] flds body))
-      else unwrapped
+      else
+        H.bind_primop C.PUnConstrData [ C.TVar cell ] pair
+          (H.bind_primop C.PFstPair [ C.TVar pair ] tag
+             (H.bind_primop C.PSndPair [ C.TVar pair ] flds body))
 
 (** One field of an opened cell. The first read heads it and keeps the
     variable; a later read of the same index reuses that variable. *)
@@ -1109,11 +1116,11 @@ let emit_shaped_cast ~(d : C.var) ~(ctag : int) ~(cspelling : string)
         ~slots:o.o_slots
   | None ->
       let pair = H.fresh_var "lk_cast_pair" in
+      let tag = H.fresh_var "lk_cast_tag" in
+      let flds = H.fresh_var "lk_cast_flds" in
       expect_tag_strict ~cell:d ~want:0 ~reject:not_constr
         ~keep:(keep_kind ()) ~unwrapped:pair
-        (let tag = H.fresh_var "lk_cast_tag" in
-         let flds = H.fresh_var "lk_cast_flds" in
-         H.bind_primop C.PFstPair [ C.TVar pair ] tag
+        (H.bind_primop C.PFstPair [ C.TVar pair ] tag
            (H.bind_primop C.PSndPair [ C.TVar pair ] flds
               (prove ~tag_var:tag ~tag_const:None ~fields:flds ~slots:[])))
 
