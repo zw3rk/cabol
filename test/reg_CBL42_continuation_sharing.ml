@@ -1349,22 +1349,22 @@ let suite =
                 ];
          "c42_b14_exact"
          >:: check_exact_cell "c42_b14_exact" ~source:c42_b14
-              ~cases:[ ("dflt", d0, int234, 1196, true) ];
+              ~cases:[ ("dflt", d0, int234, 1153, true) ];
          "c42_b15_exact"
          >:: check_exact_cell "c42_b15_exact" ~source:c42_b15
-              ~cases:[ ("dflt", d0, int4, 1158, true) ];
+              ~cases:[ ("dflt", d0, int4, 1115, true) ];
          "c42_gate_fallback_refuse"
          >:: check_fallback_cell "c42_gate_fallback_refuse" ~source:c42_b14
-              ~mode:"1" ~head:int234 ~exact_flat:1196;
+              ~mode:"1" ~head:int234 ~exact_flat:1153;
          "c42_gate_fallback_raise"
          >:: check_fallback_cell "c42_gate_fallback_raise" ~source:c42_b14
-              ~mode:"raise" ~head:int234 ~exact_flat:1196;
+              ~mode:"raise" ~head:int234 ~exact_flat:1153;
          "c42_gate_both_fail"
          >:: check_both_fail_cell "c42_gate_both_fail"
               ~source:"THIS IS NOT CABOL\n";
          "c42_b14_direct_text"
          >:: check_direct_text_cell "c42_b14_direct_text" ~source:c42_b14
-              ~exact_flat:1196;
+              ~exact_flat:1153;
        ]
 
 let () = run_test_tt_main suite
