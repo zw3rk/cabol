@@ -70,6 +70,7 @@ let lc = Ep_decode.lc
 
 let proj_field = Ep_decode.proj_field
 let un_constr = Ep_decode.un_constr
+let un_constr_pair = Ep_decode.un_constr_pair
 let expect_constr = Ep_decode.expect_constr
 let un_bytes = Ep_decode.un_bytes
 let un_int = Ep_decode.un_int

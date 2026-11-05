@@ -152,6 +152,24 @@ let un_constr b ~scrut (k : string -> string -> C.term) : C.term =
           C.TPrimApp (C.PSndPair, [ v b pair ], snd_k) ),
       C.TPrimApp (C.PUnConstrData, [ v b scrut ], uc_k) )
 
+(** Split an already-unwrapped constr pair: [k tag fields]. This is the
+    tail of [un_constr] for a pair bound by [provide_unwrapped]; using it
+    instead of unwrapping again keeps exactly one faulting unwrap. *)
+let un_constr_pair b ~pair (k : string -> string -> C.term) : C.term =
+  let snd_k = fresh b "fs" in
+  let fields = fresh b "cfl" in
+  let fst_k = fresh b "ft" in
+  let tag = fresh b "ct" in
+  C.TLetCont
+    ( snd_k,
+      [ fields ],
+      C.TLetCont
+        ( fst_k,
+          [ tag ],
+          k tag fields,
+          C.TPrimApp (C.PFstPair, [ v b pair ], fst_k) ),
+      C.TPrimApp (C.PSndPair, [ v b pair ], snd_k) )
+
 (** Require Constr [tag], checked before any projection; a wrong tag runs
     [reject] (fail closed, the backend's tag-equality law). *)
 let expect_constr b ~scrut ~tag ~reject (k : string -> C.term) : C.term =
@@ -245,46 +263,54 @@ let if_tag_is b ~tag ~want ~then_ ~else_ : C.term =
       C.TIf (v b eq, then_, else_),
       C.TPrimApp (C.PEq, [ v b tag; i b want ], eq_k) )
 
-(** B1 structural rule (2026-11-05): a drop of an [~unwraps:true] probe
-    (fault-guards off or the D2 bit) must not trust the continuation to
-    unwrap. The helper emits the matching strict unwrap itself —
-    discarded but evaluated — so a wrong-kind value faults on exactly
-    the inputs the probe rejected. Every [TPrimApp] may fail, so
+(** Bind the strict unwrap matching [want] on [d] and pass the unwrapped
+    value to [k]. B1 structural rule (2026-11-05): a drop of an
+    [~unwraps:true] probe (fault-guards off or the D2 bit) must not
+    trust the continuation to unwrap. The helper binds the match itself
+    on every path — the named check wraps that same binding, and the
+    drop (or field-kinds-off) path emits it bare — and the continuation
+    uses the passed value instead of unwrapping the cell again, so there
+    is exactly one faulting operation. Every [TPrimApp] may fail, so
     dead-binding elimination (CPS and UPLC, via [Builtin_domain.may_fail])
     keeps it. *)
-let force_unwrap b ~d ~want (k : unit -> C.term) : C.term =
-  let op =
+let provide_unwrapped b ~d ~want (k : string -> C.term) : C.term =
+  let op, kk, stem =
     match want with
-    | 0 -> C.PUnConstrData
-    | 1 -> C.PUnMapData
-    | 2 -> C.PUnListData
-    | 3 -> C.PUnIData
-    | _ -> C.PUnBData
+    | 0 -> (C.PUnConstrData, "uc", "cp")
+    | 1 -> (C.PUnMapData, "um", "mp")
+    | 2 -> (C.PUnListData, "ul", "ls")
+    | 3 -> (C.PUnIData, "ui", "iv")
+    | _ -> (C.PUnBData, "ub", "bv")
   in
-  let k' = fresh b "fuw" in
-  let discarded = fresh b "fuwv" in
-  C.TLetCont (k', [ discarded ], k (), C.TPrimApp (op, [ v b d ], k'))
+  (* Name stems match the previous caller-side unwraps ([un_constr]'s
+     [cp], [un_bytes]' [bv], [un_int]'s [iv], [un_list_data]'s [ls]), so
+     the single faulting unwrap keeps the previous binder names. *)
+  let k' = fresh b kk in
+  let unwrapped = fresh b stem in
+  C.TLetCont (k', [ unwrapped ], k unwrapped, C.TPrimApp (op, [ v b d ], k'))
 
 (** Require Data-constructor [want] (see [data_tag]); anything else runs
-    [reject]. Lane 57: with field-kinds off every kind probe is omitted,
-    whatever guards it; the unwrap still faults on the wrong kind.
-    D2 (user decision 2026-11-05): with the D2 bit set (default/O3
-    level) an [~unwraps:true] probe drops to [force_unwrap] above, which
-    faults on the wrong kind; -O0/-O1 keep every named check. *)
-let expect_data_tag ?(unwraps = false) b ~d ~want ~reject (k : unit -> C.term)
+    [reject]. [k] always receives the helper-unwrapped value. Lane 57:
+    with field-kinds off every kind probe is omitted, whatever guards
+    it; the unwrap still faults on the wrong kind. D2 (user decision
+    2026-11-05): with the D2 bit set (default/O3 level) an
+    [~unwraps:true] probe drops to the bare unwrap, which faults on the
+    wrong kind; -O0/-O1 keep every named check. *)
+let expect_data_tag ?(unwraps = false) b ~d ~want ~reject (k : string -> C.term)
     : C.term =
   let guard_dropped =
     unwraps
     && (not (class_on b Cabol_common.Check_policy.Fault_guards)
        || Cabol_common.Check_policy.d2_on b.policy)
   in
-  if guard_dropped && class_on b Cabol_common.Check_policy.Field_kinds then
-    force_unwrap b ~d ~want k
-  else if guard_dropped || not (class_on b Cabol_common.Check_policy.Field_kinds)
-  then k ()
+  if
+    guard_dropped || not (class_on b Cabol_common.Check_policy.Field_kinds)
+  then provide_unwrapped b ~d ~want k
   else
     data_tag b ~d (fun tag ->
-        if_tag_is b ~tag ~want ~then_:(k ()) ~else_:reject)
+        if_tag_is b ~tag ~want
+          ~then_:(provide_unwrapped b ~d ~want k)
+          ~else_:reject)
 
 (** Prove a real list has exactly [n] elements, by null checks: short
     and long lists run [reject]. Heads projected afterwards cannot
@@ -326,8 +352,8 @@ let check_list_len b ~xs ~n ~reject (body : unit -> C.term) : C.term =
     is proven. *)
 let expect_constr_exact b ~d ~tag ~arity ~reject
     (k : string -> C.term) : C.term =
-  expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
-      un_constr b ~scrut:d (fun tag_var fields ->
+  expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun pair ->
+      un_constr_pair b ~pair (fun tag_var fields ->
           let eq_k = fresh b "xte" in
           let ok = fresh b "xtok" in
           C.TLetCont
@@ -344,8 +370,8 @@ let expect_constr_exact b ~d ~tag ~arity ~reject
     tails for [proj_field_from]: reusing them drops no check. *)
 let expect_constr_exact_tails b ~d ~tag ~arity ~reject
     (k : string -> string list -> C.term) : C.term =
-  expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
-      un_constr b ~scrut:d (fun tag_var fields ->
+  expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun pair ->
+      un_constr_pair b ~pair (fun tag_var fields ->
           let eq_k = fresh b "xte" in
           let ok = fresh b "xtok" in
           C.TLetCont
@@ -360,11 +386,11 @@ let expect_constr_exact_tails b ~d ~tag ~arity ~reject
 
 (** Require a byte string: [k bytes]. *)
 let expect_bytes b ~d ~reject (k : string -> C.term) : C.term =
-  expect_data_tag ~unwraps:true b ~d ~want:4 ~reject (fun () -> un_bytes b ~d k)
+  expect_data_tag ~unwraps:true b ~d ~want:4 ~reject k
 
 (** Require an integer: [k int]. *)
 let expect_int b ~d ~reject (k : string -> C.term) : C.term =
-  expect_data_tag ~unwraps:true b ~d ~want:3 ~reject (fun () -> un_int b ~d k)
+  expect_data_tag ~unwraps:true b ~d ~want:3 ~reject k
 
 (** Require a 28-byte payment key hash: [k bytes]. *)
 let expect_bytes28 b ~d ~reject (k : string -> C.term) : C.term =
@@ -385,8 +411,7 @@ let expect_bytes28 b ~d ~reject (k : string -> C.term) : C.term =
 
 (** Require a Data list: [k list]. *)
 let expect_data_list b ~d ~reject (k : string -> C.term) : C.term =
-  expect_data_tag ~unwraps:true b ~d ~want:2 ~reject (fun () ->
-      un_list_data b ~d k)
+  expect_data_tag ~unwraps:true b ~d ~want:2 ~reject k
 
 (** ScriptContext shape: [Constr tag] with the transaction value at
     [tx_idx] and the script-info value at [si_idx]: [k txinfo_d
@@ -454,8 +479,8 @@ let with_scriptinfo_tails b ~scriptinfo_d ~tag ~arity ~reject
     (* Neither tag nor arity: probe the kind, unwrap, project raw. This
        needs two classes off, so no single-class measurement lands here;
        it keeps the function total. *)
-    expect_data_tag ~unwraps:true b ~d:scriptinfo_d ~want:0 ~reject (fun () ->
-        un_constr b ~scrut:scriptinfo_d (fun _tag fields -> k fields []))
+    expect_data_tag ~unwraps:true b ~d:scriptinfo_d ~want:0 ~reject (fun pair ->
+        un_constr_pair b ~pair (fun _tag fields -> k fields []))
   else if (not ledger) || (not si_payload) then
     (* Ledger-context off, purpose on: the purpose tag test stays; the
        kind and arity shape checks go. Scriptinfo-payload off with
@@ -469,8 +494,8 @@ let with_scriptinfo_tails b ~scriptinfo_d ~tag ~arity ~reject
             C.TIf (v b ok, k fields [], reject),
             C.TPrimApp (C.PEq, [ v b tag_var; i b tag ], eq_k) ))
   else
-    expect_data_tag ~unwraps:true b ~d:scriptinfo_d ~want:0 ~reject (fun () ->
-        un_constr b ~scrut:scriptinfo_d (fun _tag fields ->
+    expect_data_tag ~unwraps:true b ~d:scriptinfo_d ~want:0 ~reject (fun pair ->
+        un_constr_pair b ~pair (fun _tag fields ->
             check_list_len_tails b ~xs:fields ~n:arity ~reject (fun tails ->
                 k fields tails)))
 
@@ -520,8 +545,8 @@ let scalar_of_pp_kind : PP.kind -> Ep_schema.scalar_kind = function
     [k fields]. Policy treatment mirrors [expect_constr_exact]. *)
 let expect_tags_exact b ~d ~tags ~arity ~reject
     (k : string -> C.term) : C.term =
-  expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
-      un_constr b ~scrut:d (fun tag_var fields ->
+  expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun pair ->
+      un_constr_pair b ~pair (fun tag_var fields ->
           let rec check = function
             | [] -> reject
             | tag :: rest ->
@@ -561,10 +586,10 @@ let expect_record_tags b ~d ~tags ~(kinds : Ep_schema.scalar_kind list)
       check 0 kinds)
 
 (** Require [Constr tag] with [tag < bound] (envelope, no arity walk):
-    anything else runs [reject]. The constructor kind is proven by the
-    caller. *)
-let expect_constr_bound b ~d ~bound ~reject (k : unit -> C.term) : C.term =
-  un_constr b ~scrut:d (fun tag_var _fields ->
+    anything else runs [reject]. The constructor pair is already proven
+    (and unwrapped) by the caller. *)
+let expect_constr_bound b ~pair ~bound ~reject (k : unit -> C.term) : C.term =
+  un_constr_pair b ~pair (fun tag_var _fields ->
       let lt_k = fresh b "xbl" in
       let ok = fresh b "xbok" in
       C.TLetCont (lt_k, [ ok ],
@@ -575,8 +600,8 @@ let expect_constr_bound b ~d ~bound ~reject (k : unit -> C.term) : C.term =
     ([just_tag], exactly one field). *)
 let expect_maybe_datum b ~d ~just_tag ~nothing_tag ~reject
     (k : unit -> C.term) : C.term =
-  expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
-      un_constr b ~scrut:d (fun tag_var fields ->
+  expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun pair ->
+      un_constr_pair b ~pair (fun tag_var fields ->
           let eq0_k = fresh b "mje" in
           let is_just = fresh b "mjv" in
           let eq1_k = fresh b "mne" in
@@ -613,17 +638,17 @@ let rec expect_pp_nested b ~d ~(nested : PP.nested) ~reject
       expect_maybe_datum b ~d ~just_tag:PP.maybe_just_tag
         ~nothing_tag:PP.maybe_nothing_tag ~reject k
   | PP.Txcert ->
-      expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
-          expect_constr_bound b ~d ~bound:PP.txcert_tag_bound ~reject k)
+      expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun pair ->
+          expect_constr_bound b ~pair ~bound:PP.txcert_tag_bound ~reject k)
   | PP.Voter ->
-      expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
-          expect_constr_bound b ~d ~bound:PP.voter_tag_bound ~reject k)
+      expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun pair ->
+          expect_constr_bound b ~pair ~bound:PP.voter_tag_bound ~reject k)
   | PP.Gov_action ->
-      expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
-          expect_constr_bound b ~d ~bound:PP.gov_action_tag_bound ~reject k)
+      expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun pair ->
+          expect_constr_bound b ~pair ~bound:PP.gov_action_tag_bound ~reject k)
   | PP.Proposal_procedure ->
-      expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun () ->
-          un_constr b ~scrut:d (fun tag_var fields ->
+      expect_data_tag ~unwraps:true b ~d ~want:0 ~reject (fun pair ->
+          un_constr_pair b ~pair (fun tag_var fields ->
               if_tag_is b ~tag:tag_var ~want:PP.proposal_procedure_tag
                 ~then_:
                   (check_list_len_tails b ~xs:fields
@@ -650,8 +675,8 @@ let rec expect_pp_nested b ~d ~(nested : PP.nested) ~reject
 let with_datum_envelope b ~maybe_d ~nothing_tag ~just_tag ~reject_nothing
     ~reject_malformed (k : string -> C.term) : C.term =
   expect_data_tag ~unwraps:true b ~d:maybe_d ~want:0 ~reject:reject_malformed
-    (fun () ->
-      un_constr b ~scrut:maybe_d (fun tag_var fields ->
+    (fun pair ->
+      un_constr_pair b ~pair (fun tag_var fields ->
           let eq0_k = fresh b "mje" in
           let is_just = fresh b "mjv" in
           let eq1_k = fresh b "mne" in
@@ -804,8 +829,8 @@ let rec with_effective_lower b ~range_d ~range_tag ~bound_tag ~finite_tag
 and with_finite_lower b ~ext_d ~clos_d ~finite_tag ~closed_tag
     ~reject_malformed (k : string -> C.term) : C.term =
   expect_data_tag ~unwraps:true b ~d:ext_d ~want:0 ~reject:reject_malformed
-    (fun () ->
-      un_constr b ~scrut:ext_d (fun ext_tag ext_fields ->
+    (fun pair ->
+      un_constr_pair b ~pair (fun ext_tag ext_fields ->
           let fin_k = fresh b "vfe" in
           let is_finite = fresh b "vfv" in
           C.TLetCont
@@ -828,8 +853,8 @@ and with_finite_lower b ~ext_d ~clos_d ~finite_tag ~closed_tag
 and with_closure b ~clos_d ~t ~closed_tag ~reject_malformed
     (k : string -> C.term) : C.term =
   expect_data_tag ~unwraps:true b ~d:clos_d ~want:0 ~reject:reject_malformed
-    (fun () ->
-      un_constr b ~scrut:clos_d (fun clos_tag clos_fields ->
+    (fun pair ->
+      un_constr_pair b ~pair (fun clos_tag clos_fields ->
           check_list_len b ~xs:clos_fields ~n:0 ~reject:reject_malformed
             (fun () ->
               (* Closure is a Bool with no fields. Constr 0 [] is open
