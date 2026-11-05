@@ -183,10 +183,17 @@
       *    The spend redeemer is the example's ExampleSpendRedeemer
       *    = Constr 0 [withdraw_redeemer_index, second_integer]
       *    (validators/examples/merkelized-validator.ak 12-15);
-      *    the boundary decode rejects other shapes as the
-      *    source's typed decode does. second_integer participates
-      *    only in the example's input assembly (see banner) and
-      *    is declared-unused (the LOCK TX-ID precedent).
+      *    the boundary decode reads its two INTEGER fields
+      *    positionally and does NOT check the Constr tag (a
+      *    Constr 1 [index, second] redeemer decodes identically;
+      *    non-Constr Data still faults the unConstrData). The tag
+      *    is unread data feeding no check — the carried index must
+      *    still pass the purpose/credential/hash/input-match gates
+      *    below — so under the decoding-strictness decision it is
+      *    accepted and disclosed (see LIMITATIONS). second_integer
+      *    participates only in the example's input assembly (see
+      *    banner) and is declared-unused (the LOCK TX-ID
+      *    precedent).
           05 REDEEMER          USAGE DATA TAG 0.
              10 WITHDRAW-REDEEMER-INDEX USAGE INTEGER.
              10 SECOND-INTEGER USAGE INTEGER.

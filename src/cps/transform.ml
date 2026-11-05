@@ -7994,6 +7994,418 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
     state via TLet shadowing — encoding them as UPLC lambdas would
     require returning every mutated variable, which we don't yet
     thread. *)
+
+(** Lane 59 r5 (controller ruling, fail-safe whitelist): conservative native-lift
+    analysis.
+
+    B1 (review r1): the r2 write-site marks made the mark mean "ever
+    assigned Data", so a name MAIN leaves native (e.g. a WS COMP-5
+    scalar overwritten by a native MOVE after a Data MOVE) was marked
+    and a later lifted use passed a native where Data was expected
+    ([Type mismatch: Expected data constant]), while the fault moved
+    between valid inputs on the conditional variants. The required
+    direction is NO behaviour regression vs MAIN on any program.
+
+    Rule (W): a WORKING-STORAGE leaf scalar with an initial VALUE
+    whose every PROCEDURE DIVISION occurrence (itself and every
+    alias) is in a READ-ONLY WHITELIST position is native and is
+    lifted at Data uses (the CU-129 fix: such a leaf holds its native
+    init scalar); every other name keeps EXACTLY MAIN's representation
+    and lowering. MAIN's declaration pass marks every [USAGE DATA]
+    name and MAIN's lowering never marks at MOVE sites, so with both
+    restored verbatim this analysis only SUBTRACTS the declaration
+    mark from VALUE-initialised, read-only WS leaves, before Stage 1
+    lowers any body. For programs with no such leaf nothing is
+    subtracted and the output is byte-identical to MAIN.
+
+    The whitelist (read-only positions) is listed on
+    [unmark_native_ws_leaves] below. Any occurrence in any other
+    position — any statement target, any write-position name, any
+    alias occurrence outside the whitelist — keeps MAIN's mark. The
+    check is a single pure pass over the AST: no fixpoint, no
+    iteration cap (F2 holds by construction), monotone in the safe
+    direction (names only kept).
+
+    Fail-safe direction is deliberate and conservative: a name written
+    anywhere keeps MAIN's blanket mark and reproduces MAIN at every
+    lifted use, exactly like MAIN. Erring inclusive (a name kept
+    marked) reproduces MAIN; erring exclusive would fault. A single
+    name holding a native at one use and Data at another keeps MAIN's
+    behaviour (double-wrap fault or accept, whichever MAIN does). *)
+let unmark_native_ws_leaves ctx paragraph_bodies =
+  (* FAIL-SAFE INVARIANT (lane 59 r5, controller ruling F1). A
+     WORKING-STORAGE leaf loses MAIN's declaration Data mark ONLY IF it
+     has an initial VALUE and EVERY occurrence of its name — and of
+     every alias (REDEFINES-connected names and enclosing group
+     parents, collected in [alias_set] below; qualified field/record
+     counterparts match textually in the occurrence tests) — in the
+     whole PROCEDURE DIVISION (every paragraph body, entry included)
+     is in a position from the explicit READ-ONLY WHITELIST:
+
+     - W1: MOVE / MOVE DISCLOSURE source operand (including nested
+       FUNCTION arguments, array indices and qualified names inside
+       the source);
+     - W2: COMPUTE arithmetic expression operands (AEOperand leaves,
+       AEBinary sides, LENGTH OF argument);
+     - W3: ADD / SUBTRACT source operand;
+     - W4: every condition operand (IF / EVALUATE WHEN / PERFORM UNTIL
+       / SEARCH WHEN): comparison sides, 88-level tested names,
+       CONTAINS / IN list and item operands, NOT / AND / OR recursion;
+     - W5: EVALUATE subject identifier; WHEN value / range operands;
+     - W6: EVALUATE MATCHING scrutinee;
+     - W7: CALL USING arguments (BY REFERENCE is refused, so every
+       USING argument is a by-value read);
+     - W8: GOBACK RETURNING operand; DISPLAY operand;
+     - W9: SET ... TO source operand;
+     - W10: PERFORM VARYING FROM / BY operands; PERFORM TIMES count
+       operand; PERFORM VARYING MAP map name;
+     - W11: STRING sources and delimiters; UNSTRING source and
+       delimiters;
+     - W12: VALIDATE / ASSERT names and operands (pure observers: the
+       lowering binds only fresh temporaries, never source names);
+     - array indices and FUNCTION arguments are reads wherever they
+       appear, including inside a destination array access.
+
+     Any other occurrence keeps MAIN's mark:
+
+     - every statement target (MOVE destinations, COMPUTE dest and
+       extra dests, ADD / SUBTRACT dests, SET target, CALL RETURNING,
+       PERFORM VARYING counter, PERFORM MAP key/value binders,
+       EVALUATE MATCHING arm binders, STRING target / pointer,
+       UNSTRING targets / pointer / tallying, SEARCH VARYING item,
+       INSPECT tallying counter and REPLACING target);
+     - MOVE CORRESPONDING record names, CALL dynamic-target names and
+       PERFORM paragraph references (conservatively: not data reads);
+     - any alias occurrence in any of those positions.
+
+     The decision is a pure function of the AST: [bad_in_stmt] below
+     is exhaustive over the statement type, so a future constructor
+     breaks the build instead of slipping through unrecognised.
+     Single pass, no fixpoint, no iteration cap — F2 holds by
+     construction, there is no bound to hit, and any doubt keeps the
+     mark. A name with an initial VALUE and only whitelisted read
+     occurrences is the CU-129 class: it holds its native init scalar
+     at every use, so operand lifting must wrap it. Local to one
+     compilation; the global mark table is only selectively cleared
+     below, never consulted (it still holds MAIN's blanket
+     declaration marks at this point). *)
+  let is_alias aliases name =
+    List.exists (fun a -> same_ident a name) aliases
+  in
+  (* (child, parent) pairs for the whole WORKING-STORAGE hierarchy: an
+     occurrence of a parent in a write position (e.g. a group MOVE
+     destination) writes the leaf's storage. *)
+  let ws_child_parent_pairs : (string * string) list =
+    let rec walk ancestors entries acc =
+      List.fold_left
+        (fun acc entry ->
+          match entry.node with
+          | DataDescription d ->
+              let acc =
+                List.fold_left
+                  (fun acc parent -> (d.name, parent) :: acc)
+                  acc ancestors
+              in
+              walk (d.name :: ancestors) d.subordinates acc
+          | ConditionName _ -> acc)
+        acc entries
+    in
+    walk [] ctx.working_storage_entries []
+  in
+  let parents_of name =
+    List.fold_left
+      (fun acc (child, parent) ->
+        if same_ident child name then parent :: acc else acc)
+      [] ws_child_parent_pairs
+  in
+  (* Alias set of one name: itself, every enclosing group parent (a
+     parent written anywhere writes this leaf), and the transitive
+     REDEFINES closure (an alias write splices into shared storage).
+     Union over duplicate spellings: over-approximating keeps MAIN's
+     mark, never removes it. *)
+  let alias_set name =
+    let rec close acc work =
+      match work with
+      | [] -> acc
+      | n :: rest ->
+          if List.exists (same_ident n) acc then close acc rest
+          else
+            let neighbours =
+              List.fold_left
+                (fun neighbours (alias_name, (base_name, _)) ->
+                  if same_ident alias_name n then base_name :: neighbours
+                  else if same_ident base_name n then alias_name :: neighbours
+                  else neighbours)
+                [] ctx.redefines
+            in
+            close (n :: acc) (rest @ neighbours)
+    in
+    close [] (name :: parents_of name)
+  in
+  (* A destination operand disqualifies when an alias is its written
+     base: bare name, array name, qualified field or record. Indices
+     are reads (on the whitelist even inside a destination access). A
+     FUNCTION-call destination is refused by lowering either way, so
+     its treatment is unobservable; the function name is checked. *)
+  let bad_in_dest_operand aliases dest =
+    match dest with
+    | OpIdentifier name -> is_alias aliases name
+    | OpArrayAccess (arr, _) -> is_alias aliases arr
+    | OpQualified (field, record) ->
+        is_alias aliases field || is_alias aliases record
+    | OpQualifiedMulti (field, records) ->
+        is_alias aliases field || List.exists (is_alias aliases) records
+    | OpQualifiedArray (field, record, _) ->
+        is_alias aliases field || is_alias aliases record
+    | OpFunctionCall (fname, _) -> is_alias aliases fname
+    | OpLiteral _ | OpInteger _ | OpBool _ -> false
+  in
+  let rec bad_in_perform aliases = function
+    | PerformParagraph name -> is_alias aliases name
+    | PerformThru { from_para; to_para } ->
+        is_alias aliases from_para || is_alias aliases to_para
+    | PerformVarying { varying; body; _ } ->
+        is_alias aliases varying || bad_in_stmts aliases body
+    | PerformUntil { body; _ } -> bad_in_stmts aliases body
+    | PerformTimes { body; _ } -> bad_in_stmts aliases body
+    | PerformVaryingMap { key_var; value_var; body; _ } ->
+        is_alias aliases key_var || is_alias aliases value_var
+        || bad_in_stmts aliases body
+    | PerformTestAfter inner -> bad_in_perform aliases inner
+  and bad_in_stmts aliases stmts =
+    List.exists (fun s -> bad_in_stmt aliases s.node) stmts
+  and bad_in_stmt aliases = function
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        bad_in_stmts aliases then_stmts
+        || (match else_stmts with
+           | Some stmts -> bad_in_stmts aliases stmts
+           | None -> false)
+    | EvaluateStmt { when_clauses; when_other; _ } ->
+        List.exists (fun (_, stmts) -> bad_in_stmts aliases stmts) when_clauses
+        || (match when_other with
+           | Some stmts -> bad_in_stmts aliases stmts
+           | None -> false)
+    | EvaluateMatchingStmt { arms; when_other; _ } ->
+        List.exists
+          (fun arm ->
+            List.exists (is_alias aliases) arm.arm_binds
+            || bad_in_stmts aliases arm.arm_stmts)
+          arms
+        || (match when_other with
+           | Some stmts -> bad_in_stmts aliases stmts
+           | None -> false)
+    | PerformStmt perform -> bad_in_perform aliases perform
+    | MoveStmt (_, dest) -> bad_in_dest_operand aliases dest
+    | MoveDisclosureStmt (_, dest) -> bad_in_dest_operand aliases dest
+    | MoveCorresponding (src_record, dest_record, _) ->
+        is_alias aliases src_record || is_alias aliases dest_record
+    | AddStmt { dest; on_size_error; not_on_size_error; _ } ->
+        bad_in_dest_operand aliases dest
+        || (match on_size_error with
+           | Some stmts -> bad_in_stmts aliases stmts
+           | None -> false)
+        || (match not_on_size_error with
+           | Some stmts -> bad_in_stmts aliases stmts
+           | None -> false)
+    | SubtractStmt { dest; on_size_error; not_on_size_error; _ } ->
+        bad_in_dest_operand aliases dest
+        || (match on_size_error with
+           | Some stmts -> bad_in_stmts aliases stmts
+           | None -> false)
+        || (match not_on_size_error with
+           | Some stmts -> bad_in_stmts aliases stmts
+           | None -> false)
+    | ComputeStmt { dest; extra_dests; on_size_error; not_on_size_error; _ } ->
+        is_alias aliases dest
+        || List.exists (is_alias aliases) extra_dests
+        || (match on_size_error with
+           | Some stmts -> bad_in_stmts aliases stmts
+           | None -> false)
+        || (match not_on_size_error with
+           | Some stmts -> bad_in_stmts aliases stmts
+           | None -> false)
+    | InspectStmt { target; tallying; _ } ->
+        is_alias aliases target || is_alias aliases tallying
+    | InspectReplacingStmt { target; _ } -> is_alias aliases target
+    | ValidateStmt _ -> false
+    | AssertStmt _ -> false
+    | RejectStmt _ -> false
+    | RejectTransactionStmt _ -> false
+    | GobackStmt _ -> false
+    | AcceptStmt -> false
+    | DisplayStmt _ -> false
+    | ExitCircuitStmt -> false
+    | ExitPerformStmt -> false
+    | ExitPerformCycleStmt -> false
+    | ContinueStmt -> false
+    | StringStmt string_stmt ->
+        is_alias aliases string_stmt.target
+        || (match string_stmt.string_pointer with
+           | Some pointer -> is_alias aliases pointer
+           | None -> false)
+    | UnstringStmt unstring_stmt ->
+        List.exists (is_alias aliases) unstring_stmt.targets
+        || (match unstring_stmt.unstring_pointer with
+           | Some pointer -> is_alias aliases pointer
+           | None -> false)
+        || (match unstring_stmt.tallying with
+           | Some tallying -> is_alias aliases tallying
+           | None -> false)
+    | SetStmt (SetIndex (name, _)) -> is_alias aliases name
+    | SetStmt (SetCondition (name, _)) -> is_alias aliases name
+    | SearchStmt (SearchBasic { varying; at_end; when_clauses; _ }) ->
+        (match varying with
+        | Some varying_name -> is_alias aliases varying_name
+        | None -> false)
+        || bad_in_stmts aliases at_end
+        || List.exists
+             (fun (_, stmts) -> bad_in_stmts aliases stmts)
+             when_clauses
+    | SearchStmt (SearchAll { at_end; when_clause; _ }) ->
+        let _, stmts = when_clause in
+        bad_in_stmts aliases at_end || bad_in_stmts aliases stmts
+    | CallStmt call_stmt ->
+        (match call_stmt.call_target with
+        | CallLiteral _ -> false
+        | CallIdentifier name -> is_alias aliases name)
+        || (match call_stmt.returning with
+           | Some result -> is_alias aliases result
+           | None -> false)
+  in
+  (* Candidacy mirrors the r2 declaration condition exactly — tables,
+     table members, MAP-OF names and non-leaves keep MAIN's mark — and
+     adds the fail-safe gates: an initial VALUE (a valueless leaf has
+     no native init scalar to preserve) and no REDEFINES involvement
+     (an alias write splices into shared storage). Level-88 rows are
+     condition names, never Data leaves. A candidate is unmarked only
+     when no alias occurs outside the whitelist in any paragraph body
+     AND no alias is installed by the environment ([env_bound] below:
+     SELECT / CURRENT-* / LINKAGE / REFERENCE-INPUT / preamble names —
+     lane 59 r6, controller ruling G1); any other case keeps EXACTLY
+     MAIN's mark, hence MAIN's lowering. *)
+  let redefined_names =
+    List.fold_left
+      (fun acc (alias_name, (base_name, _)) ->
+        alias_name :: base_name :: acc)
+      [] ctx.redefines
+  in
+  (* Lane 59 r6 (controller ruling G1): the installed-by-environment
+     set. A WORKING-STORAGE leaf whose name — or any alias (a parent
+     group or the REDEFINES closure in [alias_set]) — is bound by ANY
+     environment/preamble/SELECT form holds the installed Data at
+     runtime, not its native VALUE, however whitelisted its PROCEDURE
+     DIVISION reads are; it keeps MAIN's mark. Computed from the same
+     tables the lowering uses (all are installed on [ctx] before
+     [transform_procedure] calls this pass):
+
+     - [ctx.select_script_names]: SELECT ... ASSIGN TO SCRIPT-HASH /
+       KEY-HASH / byte-constant (ASSET-NAME, POLICY-ID, DATUM-HASH,
+       DATA) / ADDRESS — bound by [bind_script_hash],
+       [bind_byte_string], [bind_selected_address] in
+       [wrap_select_stmts];
+     - [ctx.select_utxo_names]: SELECT ... ASSIGN TO UTXO-REFERENCE —
+       bound by [bind_utxo_reference] in [wrap_select_stmts];
+     - [ctx.reference_input_names]: SELECT ... ASSIGN TO
+       REFERENCE-INPUT — bound to the inline datum by
+       [bind_reference_input_lookup], wrapped by
+       [wrap_reference_input_lookups] inside [generate_v3_preamble];
+     - [ctx.script_params] names: SCRIPT-PARAMETERS — the leading
+       entry binders ([params] in [transform_program_unlocked]);
+     - [ctx.linkage_param_names]: the LINKAGE 01 record names (the
+       ScriptContext record binds via [TLet (name, TVar "ctx")]);
+     - every declared name inside [ctx.linkage_records] (nested
+       included): bound by the preamble ([bind_declared_fields], the
+       script-info walker binding [d.name], the boundary TLet reuse);
+     - [ctx.linkage_pieces] names (context/txinfo/redeemer/script_info/
+       datum): a subset of the LINKAGE names above, listed directly;
+     - the CURRENT-* preamble literals bound in
+       [generate_v3_preamble]: CURRENT-SPENDING-UTXO,
+       CURRENT-POLICY-ID, CURRENT-CERT-INDEX, CURRENT-CERTIFICATE,
+       CURRENT-STAKE-CRED, CURRENT-VOTER, CURRENT-PROPOSAL-INDEX,
+       CURRENT-PROPOSAL.
+
+     Deliberately absent: FILE SECTION / FD (the AST [data_division]
+     has no file section) and OWN-INPUT (no such CABOL form; the own
+     input is CURRENT-SPENDING-UTXO) — there is no binding site to
+     list. Synthetic [v3_*] / fresh-var binders (txinfo caches,
+     boundary vars, omitted-flag temps, walker temps) live in the
+     freshened namespace no declared item can spell without literally
+     naming it, so they contribute nothing. A new environment binding
+     form added to the lowering must extend this set. Over-approx is
+     the safe direction: an extra name only keeps MAIN's mark. *)
+  let current_star_names =
+    [ "CURRENT-SPENDING-UTXO"; "CURRENT-POLICY-ID"; "CURRENT-CERT-INDEX";
+      "CURRENT-CERTIFICATE"; "CURRENT-STAKE-CRED"; "CURRENT-VOTER";
+      "CURRENT-PROPOSAL-INDEX"; "CURRENT-PROPOSAL" ]
+  in
+  let pieces_names =
+    List.filter_map
+      (fun x -> x)
+      [ ctx.linkage_pieces.context; ctx.linkage_pieces.txinfo;
+        ctx.linkage_pieces.redeemer; ctx.linkage_pieces.script_info;
+        ctx.linkage_pieces.datum ]
+  in
+  let rec linkage_names acc entries =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription d -> linkage_names (d.name :: acc) d.subordinates
+        | ConditionName cn -> cn.cn_name :: acc)
+      acc entries
+  in
+  let linkage_declared =
+    List.fold_left
+      (fun acc (_, _, entries) -> linkage_names acc entries)
+      [] ctx.linkage_records
+  in
+  let env_bound =
+    ctx.select_script_names @ ctx.select_utxo_names @ ctx.reference_input_names
+    @ List.map fst ctx.script_params
+    @ ctx.linkage_param_names @ pieces_names @ linkage_declared
+    @ current_star_names
+  in
+  let rec unmark_ws_entries ~in_table entries =
+    List.iter
+      (fun entry ->
+        match entry.node with
+        | DataDescription d ->
+            let table_here = d.occurs <> None || d.occurs_dynamic in
+            if
+              d.usage = Some Data && (not table_here) && (not in_table)
+              && d.map_of = None && d.subordinates = [] && d.level <> Level88
+              && d.value <> None
+              && (not
+                    (List.exists
+                       (fun n -> same_ident n d.name)
+                       redefined_names))
+            then (
+              let aliases = alias_set d.name in
+              (* Lane 59 r6 (G1): an environment-installed name (or
+                 alias) holds installed Data at runtime — keep MAIN's
+                 mark no matter how whitelisted its procedure reads
+                 are. *)
+              let env_shadowed =
+                List.exists
+                  (fun a -> List.exists (same_ident a) env_bound)
+                  aliases
+              in
+              if
+                (not env_shadowed)
+                && not
+                     (List.exists
+                        (fun stmts -> bad_in_stmts aliases stmts)
+                        paragraph_bodies)
+              then Utils.unmark_data_bound d.name);
+            unmark_ws_entries ~in_table:(in_table || table_here)
+              d.subordinates
+        | ConditionName _ -> ())
+      entries
+  in
+  unmark_ws_entries ~in_table:false ctx.working_storage_entries
+
+(* Lane 59 r5: the r3 Data-write collector and its fixpoint are removed;
+   the fail-safe whitelist rule above replaces them. *)
+
 let transform_procedure ctx proc_div =
   let paragraphs = proc_div.node.paragraphs in
   match paragraphs with
@@ -8012,6 +8424,14 @@ let transform_procedure ctx proc_div =
                 (para.node.name, List.concat para.node.sentences))
               paragraphs }
       in
+      (* Lane 59 r3 (option A): drop declaration marks from WS leaf
+         scalars with no Data-valued write anywhere (fixed point over
+         the whole program, entry paragraph included) before Stage 1
+         lowers any body — see [unmark_native_ws_leaves]. Names with
+         a Data-valued write keep EXACTLY MAIN's marks, hence MAIN's
+         lowering. *)
+      unmark_native_ws_leaves ctx
+        (List.map (fun (_, stmts) -> stmts) ctx.paragraph_stmts);
       (* Stage 1: transform every non-entry paragraph body in
          source order. Each body may contain unresolved
          [perform_marker name] sentinels. *)

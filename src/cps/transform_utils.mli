@@ -52,6 +52,7 @@ val fresh_var_locs : (string, Cabol_common.Ast.loc) Hashtbl.t
 val data_bound_names : (string, unit) Hashtbl.t
 val mark_data_bound : string -> unit
 val is_data_bound : string -> bool
+val unmark_data_bound : string -> unit
 
 (** Run [body ()] with [current_stmt_loc] temporarily set to [loc].
     Restores the previous value (even on exception) so nested

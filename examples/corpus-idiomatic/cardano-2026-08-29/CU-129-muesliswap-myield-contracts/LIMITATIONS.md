@@ -8,7 +8,7 @@ deviation — never a silent simplification.
 
 - {(MYIELD, 0)} singleton zero-quantity mint passes the source (n=0 mint arm) and rejects here — fail-closed; the census + non-zero-quantity probe cannot separate it from a foreign singleton name (which the source's nOfMYield rejects)
 - Duplicate own-symbol keys in the mint map (non-canonical serializer output): Map.lookup reads the first entry in the source, the census counts every entry — fail-closed corner (CU-150 duplicate-keys note)
-- Degenerate empty (NegInf-upper) validity range accepts in the source's raw bound comparison (with signature) and rejects here via the non-finite-bound decode — fail-closed corner
+- Degenerate empty (NegInf-upper) validity range accepts in the source's raw bound comparison (with signature) and rejects here via the non-finite-bound decode — fail-closed corner. Both compilers reject non-finite upper bounds (PosInf and NegInf); only the fault site moves (MAIN raises the Data-type mismatch, HEAD raises the empty-list head fault).
 - Mint quantity carried as PIC S9(18) COMP-5 (CBL-22) against the source's unbounded Integer — >18-digit quantities out-of-spec
 - WS-OWNER-PKH VALUE literal line extends past column 72 (~col 80), byte-shape identical to accepted precedent CU-131:231 — recorded against the fixed-column law (CBL-02/LD-C1)
 - WS-OWNER-PKH is declared `PIC X(28) USAGE BYTE-STRING` (compile-examples 2026-10-15): the `USAGE PAYMENT-KEY-HASH` spelling expands the picture to X(56) at parse (Type_expansion), which cannot carry the original's 28-byte owner hash literal (Minting.hs params; LIMITATIONS hex-decoded 28-byte owner hash); BYTE-STRING keeps X(28), the literal bytes and the VALIDATE SIGNATURE consumer unchanged.
