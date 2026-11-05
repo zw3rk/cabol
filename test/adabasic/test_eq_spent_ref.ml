@@ -107,15 +107,50 @@ let malformed_refs = malformed_refs_for tx_id
 let assert_accepts artifact label data =
   Ctx.accept artifact label data
 
-let assert_explicit_reject artifact label data =
-  match Eval.evaluate_validator_with_data artifact data with
-  | Eval.Failure "error term" -> ()
-  | Eval.Failure message ->
-      assert_failure
-        (label ^ ": rejected by a fault, not an explicit check: " ^ message)
-  | Eval.Unsupported message ->
-      assert_failure (label ^ " unsupported: " ^ message)
-  | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
+let compile_o1 label ~filename source =
+  let out =
+    Cabol_adabasic.Adabasic_canonical_cli.compile_source_with
+      ~requested_optimization:Cabol_common.Optimization_level.O1 ~filename
+      source
+  in
+  match out.Cabol_backend.Compile.artifacts with
+  | Some artifact -> artifact
+  | None -> assert_failure (label ^ " o1 did not compile")
+
+let outcome_string arts ctx =
+  Eval.string_of_outcome (Eval.evaluate_validator_with_data arts ctx)
+
+(* D2 (2026-11-05): at default the kind probe is dropped where the guarded
+   [unConstrData] faults identically; those rows fault. At -O1 every named
+   check stays, so every row below is still "error term" there. *)
+let unconstr_fault = "Failure(\"unConstrData: expected Constr Data\")"
+let named_reject = "Failure(\"error term\")"
+
+(* Programs whose spent-reference gate drops the kind probe on non-Constr
+   inputs; the four non-Constr shapes then fault at default. *)
+let dropped_probe_progs = [ "fixture"; "second" ]
+
+let fault_shapes =
+  [ "reference_integer"; "reference_bytes"; "reference_list"; "reference_map" ]
+
+let expected_default prog name =
+  if List.mem prog dropped_probe_progs && List.mem name fault_shapes then
+    unconstr_fault
+  else named_reject
+
+let assert_reject_both prog artifact artifact_o1 label (name, outref) base =
+  let default_outcome =
+    outcome_string artifact (with_outref outref base)
+  in
+  let want = expected_default prog name in
+  (if default_outcome <> want then
+     assert_failure
+       (label ^ ": default=" ^ default_outcome ^ " want=" ^ want));
+  let o1_outcome =
+    outcome_string artifact_o1 (with_outref outref base)
+  in
+  if o1_outcome <> named_reject then
+    assert_failure (label ^ ": o1=" ^ o1_outcome ^ " want=" ^ named_reject)
 
 let compile_fixture () =
   Ctx.compile_ok "locked fixture" ~filename:"family_vesting_claim.abas"
@@ -134,10 +169,14 @@ let test_fixture_accepts_well_formed _ =
 
 let test_fixture_rejects_malformed_references _ =
   let arts = compile_fixture () in
+  let arts_o1 =
+    compile_o1 "locked fixture" ~filename:"family_vesting_claim.abas"
+      (read_file fixture_path)
+  in
   List.iter
-    (fun (name, outref) ->
-      assert_explicit_reject arts ("fixture rejects " ^ name)
-        (with_outref outref vesting_context))
+    (fun ((name, _) as row) ->
+      assert_reject_both "fixture" arts arts_o1 ("fixture rejects " ^ name)
+        row vesting_context)
     malformed_refs
 
 (* A second program, not the fixture: a SPENDING CONTEXT validator that
@@ -152,12 +191,16 @@ let test_second_program_is_general _ =
   let arts =
     Ctx.compile_ok "second program" ~filename:"second.abas" time_lock_source
   in
+  let arts_o1 =
+    compile_o1 "second program" ~filename:"second.abas" time_lock_source
+  in
   assert_accepts arts "second program accepts the vesting context"
     vesting_context;
   List.iter
-    (fun (name, outref) ->
-      assert_explicit_reject arts ("second program rejects " ^ name)
-        (with_outref outref vesting_context))
+    (fun ((name, _) as row) ->
+      assert_reject_both "second" arts arts_o1
+        ("second program rejects " ^ name)
+        row vesting_context)
     malformed_refs;
   (* The rule does not weaken the purpose gate: another purpose still
      rejects, and the validity requirement still bites. *)
@@ -198,6 +241,7 @@ let record_source =
 (* [accepting] are well-formed references the program's policy accepts. *)
 let check_surface ?(base = vesting_context) label source ~accepting =
   let arts = Ctx.compile_ok label ~filename:(label ^ ".abas") source in
+  let arts_o1 = compile_o1 label ~filename:(label ^ ".abas") source in
   assert_accepts arts (label ^ " accepts the context") base;
   List.iter
     (fun (name, outref) ->
@@ -205,9 +249,9 @@ let check_surface ?(base = vesting_context) label source ~accepting =
         (with_outref outref base))
     accepting;
   List.iter
-    (fun (name, outref) ->
-      assert_explicit_reject arts (label ^ " rejects " ^ name)
-        (with_outref outref base))
+    (fun ((name, _) as row) ->
+      assert_reject_both label arts arts_o1 (label ^ " rejects " ^ name) row
+        base)
     (malformed_refs_for beneficiary);
   (* Other purposes keep rejecting: the new prefix does not replace the
      purpose gate. *)
