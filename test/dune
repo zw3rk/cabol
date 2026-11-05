@@ -877,6 +877,39 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Lane 59 C1: WORKING-STORAGE leaf scalars are not Data-bound (a marked
+; USAGE BYTE-STRING scalar reached equalsData raw and faulted). Same
+; value-level route (real exes, real pluc on PATH), at O1 and default.
+; HEAD pins the repaired lookup plus recorded MAIN (CABOL_CBL59_MAIN,
+; pre-fix exe) outcomes. Without a MAIN exe its MAIN assertions SKIP,
+; never pass.
+(test
+ (name reg_ws_databind_lift)
+ (libraries ounit2 unix)
+ (modules reg_ws_databind_lift)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
+
+; Lane 59 r2: WS scalars that receive Data keep working (MOVE from a
+; LINKAGE field, from CURRENT-*, chained MOVE, into a USAGE DATA leaf,
+; table elements; same under PERFORM). Same value-level route (real
+; exes, real pluc on PATH), at O1 and default. HEAD pins the
+; representation-contract verdicts plus the recorded pre-fix MAIN
+; (CABOL_CBL59_MAIN) outcomes. Without a MAIN exe its MAIN assertions
+; SKIP, never pass.
+(test
+ (name reg_ws_databind_flows)
+ (libraries ounit2 unix)
+ (modules reg_ws_databind_flows)
+ (deps ../src/cabol.exe)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
+    (run %{test})))))
+
 ; Lane 44: EXIT PERFORM control-flow completeness (review R4 N14 —
 ; EXIT PERFORM completes the innermost inline loop at once with the
 ; current state; no later statement of the iteration runs).

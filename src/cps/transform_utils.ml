@@ -62,6 +62,14 @@ let mark_data_bound name =
 let is_data_bound name =
   Hashtbl.mem data_bound_names name
 
+(** Lane 59 r3: remove a declaration-time mark. Only the r3
+    whole-program analysis calls this, once per compilation, to leave a
+    WORKING-STORAGE leaf scalar with no Data-valued write on any path
+    unmarked (its init scalar is native, so operand lifting must wrap
+    it). Names with a Data-valued write keep their mark. *)
+let unmark_data_bound name =
+  Hashtbl.remove data_bound_names name
+
 let fresh_var prefix =
   incr var_counter;
   let name = Printf.sprintf "%s_%d" prefix !var_counter in

@@ -2957,3 +2957,23 @@ succeed at O3; all other classes were already level-consistent.
     mirror (`IF K = 1`, review R6 B2 control
     `z1/ws-9-search-then-int-v`) keeps its `Int` fact and evaluates
     unit like STAGE.
+
+## Corpus-backlog lane 59 (2026-11-04, branch family/cabol-corpus-backlog-20261104)
+
+### DEBT-CORPBACK-VALUELESS-MOVE-DEST: valueless MOVE-written WS leaf in Data position faults on MAIN and HEAD (recorded gap)
+
+A valueless WORKING-STORAGE leaf that is MOVE-written and then read
+in a Data position faults with `Type mismatch: Expected data
+constant` on both MAIN (`main-859baa83d`) and HEAD (byte-identical
+UPLC): the fail-safe rule (controller ruling F1) keeps MAIN's
+blanket Data mark for any name with a statement-target occurrence,
+so the later operand lift double-wraps the moved Data. The
+source-correct behaviour is hit-accepts (the moved value matches)
+and miss-cleanly-rejects (the ZERO error term), as the round-2
+cells pinned before the rule was found unsound (review r3 finding
+3). A source-correct fix needs per-binding representation (one
+name holding native at one use and Data at another must lower
+each use to its own representation) instead of the single
+per-name mark. Pinned by `test/reg_ws_databind_flows.ml`
+(`move-chain-hit` / `move-chain-miss`, marked RECORDED GAP in the
+test per controller ruling G3).

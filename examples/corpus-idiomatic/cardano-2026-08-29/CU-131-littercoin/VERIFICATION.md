@@ -67,3 +67,19 @@
 ## compile-examples provenance
 
 - 2026-10-15 (lane family/compile-examples): WS-OWNER-PKH usage re-spelled `USAGE BYTE-STRING` (was `USAGE PAYMENT-KEY-HASH`, which expands the picture to X(56) at parse and cannot carry the 28-byte OWNER_PKH literal, lcValidator.hl:54-55); same spelling as the sibling WS-TT-MPH/WS-LC-MPH/WS-MERCH-MPH constants. LIMITATIONS.md cabol bullet added. Artifact now compiles at -O 1.
+
+## Lane 59 C1 value-level cells (2026-11-04, branch family/cabol-corpus-backlog-20261104)
+
+- Classification: (a) — the earlier `Type mismatch: Expected data constant` (lane-45 N5) came from inputs that were not ledger-shaped; no defect. The reviewer-built contexts carried the spent datum as `Constr 0 [Constr 0 [I 0, I 0]]`; the source wire (SOURCE.md, deploy/lc-datum-init.json, Helios 0.12.12 struct encoding) is a bare list, here `List [I 2000000, I 2]` Just-wrapped. Bisected on main 859baa83d: swapping only the datum to the reviewer's Constr shape reproduces the fault; swapping only txId to `Constr 0 [B #00]` or only treasury-donation to `I 0` does not. With ledger-shaped contexts every arm reaches the script's own error term on main and on the branch, at -O 1 and default.
+- Route: `_build/default/src/cabol.exe` compile at -O 1 and default, applied with the fixed pluc (/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc). Ledger-shaped V3 contexts (Conway 16-field TxInfo; Spending `Constr 1 [TxOutRef, datum]`; redeemer `Constr 0/1/2` per deploy/redeemer-val-*.json; owner `b9abcf68…7682`). WS-OWN-HASH is an unresolved deployment placeholder, so the census reads 0 and every arm stops at the census gate — the banner's disclosed fail-closed posture.
+- Captures: `.../scratchpad/takeover/corpback/r1/cells131/` (`<case>.arg`, `<case>.<O1|default>.out`, `unit.<O1|def>.uplc`). Accept stdout is `(program 1.1.0 (con unit ()))`; rc 6 is rejection. No context accepts (total reject, as disclosed); no wrong accept observed.
+- O1 and default agree on all 6 rows (sites below are O1; default sites sit at the same gates):
+
+| case | exit | output |
+| --- | --- | --- |
+| addada/shaped (redeemer `Constr 0 []`, Just-list datum, continuing output) | 6 | `unit.O1.uplc:2400:69: Evaluation error: Encountered error term` (census gate; placeholder unresolved) |
+| mint/owner/shaped (redeemer `Constr 1 []`, owner-signed) | 6 | `unit.O1.uplc:2400:69: Evaluation error: Encountered error term` (census gate) |
+| burn/owner/shaped (redeemer `Constr 2 [pkh, tn]`, owner-signed) | 6 | `unit.O1.uplc:2400:69: Evaluation error: Encountered error term` (census gate) |
+| no-datum (`Constr 1 []` datum) | 6 | `unit.O1.uplc:2209:69: Evaluation error: Encountered error term` (datum-required gate) |
+| unknown-redeemer (`Constr 7 []`) | 6 | `unit.O1.uplc:2400:69: Evaluation error: Encountered error term` |
+| wrong-purpose-minting (Minting ScriptInfo) | 6 | `unit.O1.uplc:2724:69: Evaluation error: Encountered error term` (boundary gate) |
