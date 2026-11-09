@@ -1711,8 +1711,11 @@ let test_r3_88toplevel _ =
 (* Lane 48 re-pin: the Spending preamble's TxOutRef payload check
    (Constr 0 [txid bytes; index], exact) adds gate terms around the
    unchanged CBL-77 single-parent body. The comparison stays: the same
-   source pins the exact -O1 term and the same datum accepts. *)
-let r4_singleparent_golden = "b0f97098678163a742483226a2116d43"
+   source pins the exact -O1 term and the same datum accepts.
+   Lane 57 re-pin: the Constr-kind probe dominated by the outer
+   require_ledger_kind is removed (-5 flat bytes, measured); the same
+   datum still accepts (check_accept_cli below). *)
+let r4_singleparent_golden = "04b5475f84f222d7cad0bc15e40c454a"
 
 let test_r4_singleparent_term _ =
   let source, _ =

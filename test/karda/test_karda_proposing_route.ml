@@ -152,6 +152,14 @@ let compile_auto ~path src =
   try Ok (Surface.compile_auto ~path src) with
   | Invalid_argument message -> Error message
 
+let compile_auto_o1 ~path src =
+  try
+    Ok
+      (Surface.compile_auto_with
+         ~requested_optimization:Cabol_common.Optimization_level.O1 ~path src)
+  with
+  | Invalid_argument message -> Error message
+
 let artifacts_of ~label = function
   | Error message ->
       assert_failure (label ^ ": compile_auto refused: " ^ message)
@@ -444,15 +452,25 @@ let test_eval_proposer_leg _ =
 
 let test_eval_malformed_beneficiary _ =
   (* beneficiary is a declared PubKeyHash. A constructor in that field
-     is malformed. The cast rejects with the error term. *)
+     is malformed. D2 (2026-11-05) drops the kind probe at the default
+     level, so the guarded unBData faults; at -O1 the cast rejects
+     with the error term. *)
   let label = "eval-prop-malformed-field" in
   let arts =
     artifacts_of ~label
       (compile_auto ~path:(label ^ ".karda") malformed_field_source)
   in
+  let arts_o1 =
+    artifacts_of ~label:(label ^ "-o1")
+      (compile_auto_o1 ~path:(label ^ ".karda") malformed_field_source)
+  in
   let procedure = constr 0 [ i 1_000; b prop_key; constr 0 [] ] in
-  assert_error_term ~label:(label ^ "-constructor-in-pubkeyhash") arts
-    (proposing_ctx ~procedure ~script_info_tag:None ~signatories:[] ())
+  let ctx = proposing_ctx ~procedure ~script_info_tag:None ~signatories:[] () in
+  let fault = "Failure(\"unBData: expected B Data\")" in
+  assert_equal ~msg:(label ^ "-constructor-in-pubkeyhash")
+    ~printer:(fun s -> s) fault (Eval.string_of_outcome (eval arts ctx));
+  assert_error_term ~label:(label ^ "-constructor-in-pubkeyhash-o1") arts_o1
+    ctx
 
 let test_eval_boolean_boundary _ =
   let label = "eval-prop-0b" in

@@ -114,10 +114,15 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
     in
     (* Holders only when Ledger_context is on: without the TxInfo
        length proof the legs must keep their original per-leg
-       [proj_field] walks, so no eager walk runs before the policy. *)
+       [proj_field] walks, so no eager walk runs before the policy.
+       Lane 57: txinfo-arity off drops the proof the same way, so the
+       holders go with it (otherwise the legs would reference aliases
+       the raw projection never binds). *)
     let ti_holders =
-      if D.class_on b Cabol_common.Check_policy.Ledger_context then
-        holders_for ti_wants_raw schema.Ep_schema.tx_arity "eptt"
+      if
+        D.class_on b Cabol_common.Check_policy.Ledger_context
+        && D.class_on b Cabol_common.Check_policy.Txinfo_arity
+      then holders_for ti_wants_raw schema.Ep_schema.tx_arity "eptt"
       else []
     in
     let datum_holders =
@@ -403,6 +408,14 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              the scalar kinds, under the same ledger-context guard. *)
           let rec check_nested = function
             | [] -> body ()
+            | _ :: rest
+              when not
+                     (D.class_on b
+                        Cabol_common.Check_policy.Scriptinfo_payload) ->
+                (* Lane 57: scriptinfo-payload off drops the nested
+                   payload shapes; the scalar legs above still follow
+                   their own families. *)
+                check_nested rest
             | (index, nested) :: rest ->
                 let reject_malformed =
                   rej at

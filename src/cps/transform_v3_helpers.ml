@@ -13,6 +13,13 @@ open Transform_context
 module Utils = Transform_utils
 module Policy = Cabol_common.Check_policy
 
+(** D2 (user decision 2026-11-05): a kind probe drops when fault-guards
+    are off OR the D2 bit is set (default/O3 level); -O0/-O1 keep every
+    named check. Every [drop_guards] use below names the builtin fault
+    rule that rejects the dropped probe's inputs. *)
+let drop_guards policy =
+  (not (Policy.class_on policy Policy.Fault_guards)) || Policy.d2_on policy
+
 let fresh_var = Utils.fresh_var
 let fresh_cont = Utils.fresh_cont
 
@@ -48,7 +55,7 @@ let validate_exact_list ~from_var ~expected ~reject body =
     fault-guards off; user Data always passes it. *)
 let validate_exact_list_explicit ?(policy = Policy.all_on)
     ?(force_explicit = false) ~from_var ~expected ~reject body =
-  if (not force_explicit) && not (Policy.class_on policy Policy.Fault_guards)
+  if (not force_explicit) && drop_guards policy
   then validate_exact_list ~from_var ~expected ~reject body
   else
   let rec walk current remaining =
@@ -91,7 +98,7 @@ let validate_exact_list_with_fields_explicit ?(policy = Policy.all_on)
       in
       bind_primop PTailList [TVar current] tail rest
   in
-  if (not force_explicit) && not (Policy.class_on policy Policy.Fault_guards)
+  if (not force_explicit) && drop_guards policy
   then walk_faulting from_var 0
   else
   let rec walk current index =
@@ -153,15 +160,37 @@ let int_term n = Utils.mk_value (VInt n)
 
 let is_filler_name name = String.uppercase_ascii name = "FILLER"
 
+(** The strict unwrap matching a [data_kind]. Emitted with a discarded
+    result when a kind probe drops: every [TPrimApp] may fail
+    ([Optimize.cps_may_fail]), so dead-binding elimination keeps it, and
+    the UPLC passes keep it via [Builtin_domain.may_fail]. A wrong-kind
+    value therefore faults even when the continuation never reads the
+    probed value. *)
+let unwrap_of_kind = function
+  | KConstr -> PUnConstrData
+  | KMap -> PUnMapData
+  | KList -> PUnListData
+  | KInt -> PUnIData
+  | KBytes -> PUnBData
+
 (** Run [body] when [data_var] is Data of [kind]; otherwise reject.
     [unwraps] marks a kind test that sits immediately in front of the
     matching unwrap. With fault-guards off that test is omitted and the
     unwrap faults instead. A kind test that is not an immediate unwrap
-    stays. *)
+    stays. Lane 57: with field-kinds off every kind test is omitted,
+    whatever guards it; the unwrap still faults on the wrong kind, so a
+    malformed value rejects and a well-formed one is unaffected.
+    B1 structural rule (2026-11-05): a drop of an [~unwraps:true] probe
+    (fault-guards off or the D2 bit) must not trust the caller flag. The
+    helper emits the matching strict unwrap itself — discarded but
+    evaluated — before the continuation, so a caller that never unwraps
+    the probed value still rejects a wrong kind. *)
 let require_kind ?(policy = Policy.all_on) ?(unwraps = false) ?(skip = false)
     ~kind ~reject data_var body =
-  if skip || (unwraps && not (Policy.class_on policy Policy.Fault_guards))
-  then body
+  if skip || not (Policy.class_on policy Policy.Field_kinds) then body
+  else if unwraps && drop_guards policy then
+    let discarded = fresh_var "v3_fault_unwrap" in
+    bind_primop (unwrap_of_kind kind) [ TVar data_var ] discarded body
   else
     let code = fresh_var "v3_kind" in
     let ok = fresh_var "v3_kind_ok" in
@@ -171,10 +200,17 @@ let require_kind ?(policy = Policy.all_on) ?(unwraps = false) ?(skip = false)
 
 (** [Constr tag] with exactly [arity] fields; the fields at the listed
     positions are bound to the listed variables. Any other Data kind, tag
-    or field count rejects. *)
-let expect_constr_exact ?(policy = Policy.all_on) ?fields_var ~tag ~arity ~fields
-    ~reject data_var body =
-  if not (Policy.class_on policy Policy.Fault_guards) then
+    or field count rejects.
+
+    [~kind_proven:true] skips the constructor kind probe: the caller has
+    already proven [Data_constr] on the same [data_var] with the same
+    [reject] (a dominating [require_ledger_kind]), so the probe is dead
+    code. Every other check (tag, arity, subfields) is unchanged, and the
+    arity walk keeps its [~policy], so verdict and rejection kind agree
+    with the probed form on every input under every policy. *)
+let expect_constr_exact ?(policy = Policy.all_on) ?fields_var
+    ?(kind_proven = false) ~tag ~arity ~fields ~reject data_var body =
+  if kind_proven || drop_guards policy then
     let pair = fresh_var "v3_x_pair" in
     let tag_v = fresh_var "v3_x_tag" in
     let ok = fresh_var "v3_x_tag_ok" in
@@ -196,7 +232,7 @@ let expect_constr_exact ?(policy = Policy.all_on) ?fields_var ~tag ~arity ~field
   let fields_v =
     match fields_var with Some v -> v | None -> fresh_var "v3_x_fields"
   in
-  require_kind ~kind:KConstr ~reject data_var
+  require_kind ~policy ~kind:KConstr ~reject data_var
     (bind_primop PUnConstrData [ TVar data_var ] pair
        (bind_primop PFstPair [ TVar pair ] tag_v
           (bind_primop PEq [ TVar tag_v; int_term tag ] ok
@@ -235,8 +271,8 @@ let kind_of_pp : PP.kind -> data_kind = function
     still unwraps the constructor first: [project_fields_unchecked]
     walks the fields list, so projecting the [Data] value itself would
     fault even on well-formed input. *)
-let expect_ledger_constr ?(policy = Policy.all_on) ~tag ~arity ~fields ~reject
-    data_var body =
+let expect_ledger_constr ?(policy = Policy.all_on) ?(kind_proven = false) ~tag
+    ~arity ~fields ~reject data_var body =
   if not (policy_ledger_on policy) then
     let pair = fresh_var "v3_lo_pair" in
     let fields_v = fresh_var "v3_lo_fields" in
@@ -244,20 +280,28 @@ let expect_ledger_constr ?(policy = Policy.all_on) ~tag ~arity ~fields ~reject
       (bind_primop PSndPair [ TVar pair ] fields_v
          (project_fields_unchecked ~from_var:fields_v ~expected:arity
             ~fields body))
-  else expect_constr_exact ~policy ~tag ~arity ~fields ~reject data_var body
+  else
+    expect_constr_exact ~policy ~kind_proven ~tag ~arity ~fields ~reject
+      data_var body
 
 (** Kind check owned by ledger-context (never a fault guard: no unwrap
     follows it here): it stays under fault-guards off and is skipped
-    only with ledger-context off. *)
+    with ledger-context off or, lane 57, with field-kinds off. *)
 let require_ledger_kind ?(policy = Policy.all_on) ~kind ~reject data_var body =
   require_kind ~policy ~unwraps:false
-    ~skip:(not (policy_ledger_on policy))
+    ~skip:
+      ((not (policy_ledger_on policy))
+      || not (Policy.class_on policy Policy.Field_kinds))
     ~kind:(kind_of_pp kind) ~reject data_var body
 
 (** Exact-constructor check against one of [tags], owned by
-    ledger-context (see [expect_ledger_constr]). *)
-let expect_ledger_constr_tags ?(policy = Policy.all_on) ~tags ~arity ~fields
-    ~reject data_var body =
+    ledger-context (see [expect_ledger_constr]).
+
+    [~kind_proven:true] skips the constructor kind probe, as in
+    [expect_constr_exact]: the caller dominates with a [require_ledger_kind]
+    on the same [data_var] and [reject]. *)
+let expect_ledger_constr_tags ?(policy = Policy.all_on) ?(kind_proven = false)
+    ~tags ~arity ~fields ~reject data_var body =
   if not (policy_ledger_on policy) then
     let pair = fresh_var "v3_lo_pair" in
     let fields_v = fresh_var "v3_lo_fields" in
@@ -300,7 +344,7 @@ let expect_ledger_constr_tags ?(policy = Policy.all_on) ~tags ~arity ~fields
       bind_primop PUnConstrData [ TVar data_var ] pair
         (bind_primop PFstPair [ TVar pair ] tag_v pass)
     in
-    if Policy.class_on policy Policy.Fault_guards then
+    if (not kind_proven) && not (drop_guards policy) then
       require_kind ~policy ~unwraps:true ~kind:KConstr ~reject data_var
         after_kind
     else after_kind
@@ -332,25 +376,39 @@ let rec check_nested_field ?(policy = Policy.all_on) ~reject
   | Some PP.Txoutref ->
       let txid = fresh_var "v3_pay_txid" in
       let idx = fresh_var "v3_pay_idx" in
-      let sub_kinds =
-        match PP.txoutref_field_kinds with
-        | [ k0; k1 ] -> [ (txid, k0); (idx, k1) ]
-        | _ -> [ (txid, PP.Data_bytes); (idx, PP.Data_int) ]
-      in
-      kind_check
-        (expect_ledger_constr ~policy ~tag:PP.txoutref_tag
-           ~arity:PP.txoutref_arity
-           ~fields:[ (0, txid); (1, idx) ]
-           ~reject data_var
-           (List.fold_right
-              (fun (var, kind) acc ->
-                require_ledger_kind ~policy ~kind ~reject var acc)
-              sub_kinds body))
+      if not (Policy.class_on policy Policy.Txoutref_walk) then
+        (* Lane 57: the nested TxOutRef walk is off. Bind its fields
+           raw so downstream readers resolve, exactly as the
+           ledger-off projection does; the constructor unwrap still
+           faults on non-constructors. *)
+        let pair = fresh_var "v3_lo_pair" in
+        let fields_v = fresh_var "v3_lo_fields" in
+        bind_primop PUnConstrData [ TVar data_var ] pair
+          (bind_primop PSndPair [ TVar pair ] fields_v
+             (project_fields_unchecked ~from_var:fields_v
+                ~expected:PP.txoutref_arity
+                ~fields:[ (0, txid); (1, idx) ]
+                body))
+      else
+        let sub_kinds =
+          match PP.txoutref_field_kinds with
+          | [ k0; k1 ] -> [ (txid, k0); (idx, k1) ]
+          | _ -> [ (txid, PP.Data_bytes); (idx, PP.Data_int) ]
+        in
+        kind_check
+          (expect_ledger_constr ~policy ~kind_proven:true
+             ~tag:PP.txoutref_tag ~arity:PP.txoutref_arity
+             ~fields:[ (0, txid); (1, idx) ]
+             ~reject data_var
+             (List.fold_right
+                (fun (var, kind) acc ->
+                  require_ledger_kind ~policy ~kind ~reject var acc)
+                sub_kinds body))
   | Some PP.Credential ->
       let hash = fresh_var "v3_pay_cred_hash" in
       kind_check
-        (expect_ledger_constr_tags ~policy ~tags:PP.credential_tags
-           ~arity:PP.credential_arity
+        (expect_ledger_constr_tags ~policy ~kind_proven:true
+           ~tags:PP.credential_tags ~arity:PP.credential_arity
            ~fields:[ (0, hash) ]
            ~reject data_var
            (require_ledger_kind ~policy ~kind:PP.credential_field_kind
@@ -369,7 +427,8 @@ let rec check_nested_field ?(policy = Policy.all_on) ~reject
       let return_addr = fresh_var "v3_pay_pp_return" in
       let action = fresh_var "v3_pay_pp_action" in
       kind_check
-        (expect_ledger_constr ~policy ~tag:PP.proposal_procedure_tag
+        (expect_ledger_constr ~policy ~kind_proven:true
+           ~tag:PP.proposal_procedure_tag
            ~arity:PP.proposal_procedure_arity
            ~fields:[ (0, deposit); (1, return_addr); (2, action) ]
            ~reject data_var
@@ -388,7 +447,7 @@ let rec check_nested_field ?(policy = Policy.all_on) ~reject
 
 (** A bytes value of exactly 28 bytes (a key hash). *)
 let expect_bytes28 ?(policy = Policy.all_on) ~reject data_var body =
-  if not (Policy.class_on policy Policy.Fault_guards) then
+  if drop_guards policy then
     let bs = fresh_var "v3_x_bytes" in
     let len = fresh_var "v3_x_len" in
     let ok = fresh_var "v3_x_len_ok" in
@@ -400,7 +459,7 @@ let expect_bytes28 ?(policy = Policy.all_on) ~reject data_var body =
   let bs = fresh_var "v3_x_bytes" in
   let len = fresh_var "v3_x_len" in
   let ok = fresh_var "v3_x_len_ok" in
-  require_kind ~kind:KBytes ~reject data_var
+  require_kind ~policy ~kind:KBytes ~reject data_var
     (bind_primop PUnBData [ TVar data_var ] bs
        (bind_primop PLengthOfByteString [ TVar bs ] len
           (bind_primop PEq [ TVar len; int_term 28 ] ok
@@ -438,8 +497,8 @@ let expect_key_hash_list ?(policy = Policy.all_on) ?list_var ~reject data_var bo
              TLet (chk, TApp (TVar loop, [ TVar lst ]),
                    TIf (TVar chk, body, TError reject))))
   in
-  if Policy.class_on policy Policy.Fault_guards then
-    require_kind ~kind:KList ~reject data_var walked
+  if not (drop_guards policy) then
+    require_kind ~policy ~kind:KList ~reject data_var walked
   else
     walked
 
@@ -470,7 +529,7 @@ let expect_fixed_occurs ?(policy = Policy.all_on) ?list_var ~n ~elem ~reject
       (validate_exact_list_with_fields_explicit ~policy ~force_explicit:true
          ~from_var:lst ~expected:n ~fields ~reject checked)
   in
-  if Policy.class_on policy Policy.Fault_guards then
+  if not (drop_guards policy) then
     require_kind ~policy ~kind:KList ~reject data_var listed
   else listed
 
@@ -579,7 +638,7 @@ let expect_interval_lower ?(policy = Policy.all_on) ?(ledger_shape = false)
       (TIf (TVar is_fin,
             validate_exact_list_with_fields_explicit ~policy
               ~from_var:vars.iv_ext_fields ~expected:1 ~fields:[ (0, t) ]
-              ~reject (require_kind ~kind:KInt ~reject t yes),
+              ~reject (require_kind ~policy ~kind:KInt ~reject t yes),
             tag_in [ 0; 2 ] vars.iv_ext_tag
               (validate_exact_list_with_fields_explicit ~policy
                  ~from_var:vars.iv_ext_fields ~expected:0 ~fields:[] ~reject
@@ -715,7 +774,7 @@ let check_pic_scalar_field ?(policy = Policy.all_on) ?(ledger_shape = false)
           true
       | _ -> false
     in
-    if Policy.class_on policy Policy.Fault_guards then
+    if not (drop_guards policy) then
       require_kind ~policy
         ~kind:(if is_bytes then KBytes else KInt)
         ~reject field_var body
@@ -739,7 +798,7 @@ let check_pic_scalar_field ?(policy = Policy.all_on) ?(ledger_shape = false)
 let rec check_declared ?(policy = Policy.all_on) ?(ledger_shape = false) ?list_var
     ?interval_vars (d : data_description) ~reject data_var body =
   let ledger_on = Policy.class_on policy Policy.Ledger_context in
-  let fault_on = Policy.class_on policy Policy.Fault_guards in
+  let fault_on = Policy.class_on policy Policy.Fault_guards && not (Policy.d2_on policy) in
   let skip_ledger = ledger_shape && not ledger_on in
   (* A scalar kind test is replaced by the unwrap it was guarding, even
      when the program reads the value later. The unwrap is not total, so
@@ -834,14 +893,14 @@ let rec check_declared ?(policy = Policy.all_on) ?(ledger_shape = false) ?list_v
         expect_key_hash_list ~policy ?list_var ~reject data_var body
   | Some _, true ->
       if skip_ledger then body
-      else require_kind ~kind:KList ~reject data_var body
+      else require_kind ~policy ~kind:KList ~reject data_var body
   | Some (DtInteger | DtPosixTime), false ->
       if skip_ledger then body
-      else if fault_on then require_kind ~kind:KInt ~reject data_var body
+      else if fault_on then require_kind ~policy ~kind:KInt ~reject data_var body
       else unwrap_instead PUnIData
   | Some DtByteString, false ->
       if skip_ledger then body
-      else if fault_on then require_kind ~kind:KBytes ~reject data_var body
+      else if fault_on then require_kind ~policy ~kind:KBytes ~reject data_var body
       else unwrap_instead PUnBData
   | Some DtPaymentKeyHash, false ->
       if skip_ledger then body
@@ -920,7 +979,7 @@ and check_group_value ?(policy = Policy.all_on) ?(ledger_shape = false)
                     bind_primop PSndPair [ TVar pair ] fields_v counted,
                     TError reject))))
     in
-    if Policy.class_on policy Policy.Fault_guards then
+    if not (drop_guards policy) then
       require_kind ~policy ~kind:KConstr ~reject data_var tagged
     else tagged
 
@@ -979,8 +1038,13 @@ let bind_declared_fields ?(policy = Policy.all_on) ?(ledger = false) ~from_var
     child is checked as one List field of its declared count even when
     it carries no typed USAGE (the indexed reader unLists that field,
     so an unchecked child faults at read); [var_for pos child] names the
-    field variable. *)
+    field variable. Lane 57: [shape_on] is the fine family that owns
+    this walk's arity proof (txinfo-arity for the TxInfo envelope,
+    scriptinfo-payload for script-info children). With it off the walk
+    is the raw projection, exactly as with ledger-context off; the
+    typed-children checks still run on the projected variables. *)
 let validate_exact_typed ?(policy = Policy.all_on) ?(ledger_shape = false)
+    ?(shape_on = true)
     ?(var_for = fun _ _ -> fresh_var "v3_dt_field")
     ?(list_var_for = fun _ -> None) ?interval_vars_for ~from_var ~expected
     ~positioned ~reject ~reject_for body =
@@ -1016,8 +1080,10 @@ let validate_exact_typed ?(policy = Policy.all_on) ?(ledger_shape = false)
             ?interval_vars d ~reject:(reject_for d) field_var acc)
       typed body
   in
-  if ledger_shape && not (Policy.class_on policy Policy.Ledger_context) then
-    project_fields_unchecked ~from_var ~expected ~fields:vars checks
+  if
+    ledger_shape
+    && (not (Policy.class_on policy Policy.Ledger_context) || not shape_on)
+  then project_fields_unchecked ~from_var ~expected ~fields:vars checks
   else
     validate_exact_list_with_fields_explicit ~policy
       ~force_explicit:(not ledger_shape) ~from_var ~expected ~fields:vars

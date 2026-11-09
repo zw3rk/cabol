@@ -1091,6 +1091,13 @@ NAMED_CONTEXTS = {
     "vault_padded_claim": lambda: _literal_paid(padded_key("ben")),
     "vault_padded_cancel": lambda: spending_context(signatories=(padded_key("cust"),)),
     "vault_literal_cancel": lambda: spending_context(signatories=(b"cust",)),
+    # FAM-2 frozen keys for the PasCard FC05 stems, which declare the frozen
+    # family credentials (const cust / ben). The Karda/CardaLog literal
+    # stems keep the teaching-atom contexts above.
+    "vault_frozen_claim": lambda: _literal_paid(family_credential("ben")),
+    "vault_frozen_cancel": lambda: spending_context(
+        signatories=(family_credential("cust"),)
+    ),
     "htlc_family_claim": lambda: _htlc_claim(
         family_credential("seller"), family_credential("buyer"), C32_PREIMAGE
     ),

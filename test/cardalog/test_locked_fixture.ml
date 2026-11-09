@@ -367,6 +367,12 @@ let test_spent_ref_on_second_program _ =
       | None -> assert_failure "second program compile returned no artifacts"
       | Some arts -> check_spent_ref "second program" arts)
 
+(* D2 reject-kind note (2026-11-05): the spent-reference kind checks are
+   not D2-eligible (the reference flows into comparisons, so dropping
+   the probe would be fail-open); all spent_ref_cases keep the named
+   error at both levels, verified by a temporary default-vs-O1 harvest
+   (8 rows x 2 programs, all identical). check_spent_ref is unchanged. *)
+
 (* {1 Record ownership}
 
    The reviewer's probe programs. A scalar of the same name in another
@@ -551,6 +557,17 @@ let pascard_artifacts =
          in
          assert_failure ("pascard fixture must compile: " ^ codes))
 
+let pascard_artifacts_o1 =
+  lazy
+    (let source = read_file pascard_fixture_path in
+     let outcome =
+       Cabol_pascard.Pascard.compile_source_with
+         ~requested_optimization:Cabol_common.Optimization_level.O1 source
+     in
+     match outcome.Cabol_backend.Compile.artifacts with
+     | Some arts -> arts
+     | None -> assert_failure "pascard fixture o1 must compile")
+
 let datum_of key = datum_info [ b (by key); i deadline ]
 
 let opened t = fin ~closed:false t
@@ -625,9 +642,33 @@ let boundary_cases =
      constr 0 [ wide_txinfo ~signers:[ ben_s ] ~lower:(fin 1000) ~upper:(fin 2000000) (); i 0 ],
      false) ]
 
+(** D2 reject-kind rule (2026-11-05): on the PasCard fixture a wrong
+    kind at an immediately-unwrapped position drops the probe at the
+    default level, so the guarded builtin faults; at -O1 the named
+    check stays. The CardaLog locked and same-route gates keep every
+    probe (their checks are not D2-eligible), so they stay named at
+    both levels. Every row keeps its verdict. *)
+let pascard_default_fault label =
+  match label with
+  | "datum is an integer" | "maybe is an integer"
+  | "validity range is an integer" | "lower bound is an integer"
+  | "extended point is an integer" | "closure is an integer"
+  | "transaction is an integer" | "script info is an integer"
+  | "script context is an integer" ->
+      Some "Failure(\"unConstrData: expected Constr Data\")"
+  | "datum beneficiary is an integer" | "signatory element is an integer"
+  | "extra integer after the signatory" ->
+      Some "Failure(\"unBData: expected B Data\")"
+  | "datum deadline is bytes" | "finite time is bytes" ->
+      Some "Failure(\"unIData: expected I Data\")"
+  | "signatory list is an integer" ->
+      Some "Failure(\"unListData: expected Data (DataList _)\")"
+  | _ -> None
+
 let test_boundary_agrees_with_pascard _ =
   let locked = Lazy.force locked_artifacts in
   let pascard = Lazy.force pascard_artifacts in
+  let pascard_o1 = Lazy.force pascard_artifacts_o1 in
   let same = Lazy.force same_route_artifacts in
   List.iter
     (fun (label, ctx, accept) ->
@@ -637,8 +678,17 @@ let test_boundary_agrees_with_pascard _ =
         assert_unit ("same route / " ^ label) same ctx)
       else (
         assert_error_term ("locked / " ^ label) locked ctx;
-        assert_error_term ("pascard / " ^ label) pascard ctx;
-        assert_error_term ("same route / " ^ label) same ctx))
+        assert_error_term ("same route / " ^ label) same ctx;
+        (match pascard_default_fault label with
+        | None -> assert_error_term ("pascard / " ^ label) pascard ctx
+        | Some fault ->
+            let got =
+              Eval.string_of_outcome
+                (Eval.evaluate_validator_with_data pascard ctx)
+            in
+            assert_equal ~msg:("pascard / " ^ label) ~printer:(fun s -> s)
+              fault got);
+        assert_error_term ("pascard-o1 / " ^ label) pascard_o1 ctx))
     boundary_cases
 
 let boundary_probe name =

@@ -90,15 +90,49 @@ let test_unknown_class_lists_known _ =
   in
   assert_equal 1 code;
   assert_equal
-    "unknown check class \"all\" (known: ledger-context, fault-guards, purpose, payload-shape)"
+    "unknown check class \"all\" (known: ledger-context, fault-guards, purpose, payload-shape, purpose-tag, scriptinfo-payload, txinfo-arity, txoutref-walk, field-kinds)"
     message;
   let code2, message2 =
     extract_err ~value_options:[] [ "--checked"; "nope" ]
   in
   assert_equal 1 code2;
   assert_equal
-    "unknown check class \"nope\" (known: ledger-context, fault-guards, purpose, payload-shape)"
+    "unknown check class \"nope\" (known: ledger-context, fault-guards, purpose, payload-shape, purpose-tag, scriptinfo-payload, txinfo-arity, txoutref-walk, field-kinds)"
     message2
+
+let test_fine_classes_parse_and_merge _ =
+  let cli, _ =
+    extract ~value_options:[]
+      [ "--unchecked=purpose-tag,scriptinfo-payload,txinfo-arity,txoutref-walk,field-kinds" ]
+  in
+  let policy = P.merge ~cli ~source:[] in
+  assert_equal ~printer:(String.concat ",")
+    [ "purpose-tag"; "scriptinfo-payload"; "txinfo-arity"; "txoutref-walk";
+      "field-kinds" ]
+    (names policy);
+  assert_bool "purpose-tag off" (not (P.class_on policy P.Purpose_tag));
+  assert_bool "txinfo-arity off" (not (P.class_on policy P.Txinfo_arity));
+  assert_bool "coarse ledger stays on"
+    (P.class_on policy P.Ledger_context);
+  assert_bool "coarse purpose stays on" (P.class_on policy P.Purpose);
+  assert_bool "payload-shape stays on"
+    (P.class_on policy P.Payload_shape)
+
+let test_fine_checked_beats_unchecked _ =
+  let cli, _ =
+    extract ~value_options:[]
+      [ "--unchecked=field-kinds"; "--checked=field-kinds" ]
+  in
+  assert_equal [] (names (P.merge ~cli ~source:[]))
+
+let test_all_on_enables_fine_classes _ =
+  assert_bool "purpose-tag on" (P.class_on P.all_on P.Purpose_tag);
+  assert_bool "scriptinfo-payload on"
+    (P.class_on P.all_on P.Scriptinfo_payload);
+  assert_bool "txinfo-arity on" (P.class_on P.all_on P.Txinfo_arity);
+  assert_bool "txoutref-walk on" (P.class_on P.all_on P.Txoutref_walk);
+  assert_bool "field-kinds on" (P.class_on P.all_on P.Field_kinds);
+  assert_equal [] (P.warning_lines P.all_on)
 
 let test_missing_and_empty _ =
   let code, message = extract_err ~value_options:[] [ "--unchecked" ] in
@@ -168,15 +202,44 @@ let test_refusal _ =
        "route canonical refuses unchecked check classes: ledger-context (a.karda:2:2)")
     (P.refusal ~route:"canonical" policy)
 
+let test_d2_for_level _ =
+  let module O = Cabol_common.Optimization_level in
+  (* D2 (user decision 2026-11-05): the bit defaults off and keys
+     off the effective level only. *)
+  assert_bool "all_on d2 off" (not (P.d2_on P.all_on));
+  assert_bool "merge d2 off"
+    (not (P.d2_on (P.merge ~cli:P.empty_cli ~source:[])));
+  assert_bool "O3 sets d2"
+    (P.d2_on (P.with_d2_for_level O.O3 P.all_on));
+  assert_bool "O2 keeps checks"
+    (not (P.d2_on (P.with_d2_for_level O.O2 P.all_on)));
+  assert_bool "O1 keeps checks"
+    (not (P.d2_on (P.with_d2_for_level O.O1 P.all_on)));
+  assert_bool "O0 keeps checks"
+    (not (P.d2_on (P.with_d2_for_level O.O0 P.all_on)));
+  (* The bit is not a class: merge/refusal/report never see it. *)
+  let policy = P.with_d2_for_level O.O3 P.all_on in
+  assert_bool "fault stays on" (P.class_on policy P.Fault_guards);
+  assert_equal [] (P.unchecked_names policy);
+  assert_equal [] (P.warning_lines policy);
+  assert_equal None (P.refusal ~route:"canonical" policy);
+  (* Level-authoritative: re-keying at O1 clears a stale O3 bit. *)
+  assert_bool "rekey clears"
+    (not (P.d2_on (P.with_d2_for_level O.O1 policy)))
+
 let suite =
   "check_policy" >::: [
     "parse forms" >:: test_parse_forms;
+    "d2 for level" >:: test_d2_for_level;
     "checked beats unchecked" >:: test_checked_beats_unchecked_either_order;
     "checked beats source" >:: test_checked_beats_source;
     "checked all" >:: test_checked_all_beats_both;
     "source location" >:: test_source_location_beats_command_line;
     "command line origin" >:: test_command_line_origin;
     "unknown class" >:: test_unknown_class_lists_known;
+    "fine classes" >:: test_fine_classes_parse_and_merge;
+    "fine checked beats unchecked" >:: test_fine_checked_beats_unchecked;
+    "all on enables fine" >:: test_all_on_enables_fine_classes;
     "missing and empty" >:: test_missing_and_empty;
     "value option and --" >:: test_value_option_and_double_dash;
     "consume compile" >:: test_consume_compile_selects_public_values;

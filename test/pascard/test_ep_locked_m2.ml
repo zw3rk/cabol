@@ -665,6 +665,33 @@ let require_error_term artifact label data =
   | `Unsupported message ->
       assert_failure (label ^ " unsupported: " ^ message)
 
+(** D2 reject-kind rule (2026-11-05): at the default level the index kind
+    probe is dropped and the guarded unIData faults; at -O1 the named
+    check stays. Arity mismatches keep the named error at both levels. *)
+let require_fault ~fault artifact label data =
+  match Ctx.eval_outcome artifact data with
+  | `Reject message when message = fault -> ()
+  | `Reject message ->
+      assert_failure
+        (label ^ " must end in fault " ^ fault ^ ", got: " ^ message)
+  | `Accept -> assert_failure (label ^ " unexpectedly accepted")
+  | `Non_unit -> assert_failure (label ^ " returned non-unit success")
+  | `Unsupported message ->
+      assert_failure (label ^ " unsupported: " ^ message)
+
+let compile_artifact_o1_or_fail ~label src =
+  let out =
+    Cabol_pascard.Pascard.compile_source_with
+      ~requested_optimization:Cabol_common.Optimization_level.O1 src
+  in
+  match out.Cabol_backend.Compile.artifacts with
+  | Some artifact -> artifact
+  | None ->
+      assert_failure
+        (label ^ " did not compile: "
+        ^ String.concat "; "
+            (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
+
 let test_m2_governance_index_kind _test_ctxt =
   let cert_artifact =
     compile_artifact_or_fail ~label:"certifying index gate" cert_gate_src
@@ -672,22 +699,45 @@ let test_m2_governance_index_kind _test_ctxt =
   let prop_artifact =
     compile_artifact_or_fail ~label:"proposing index gate" prop_gate_src
   in
+  let cert_artifact_o1 =
+    compile_artifact_o1_or_fail ~label:"certifying index gate o1" cert_gate_src
+  in
+  let prop_artifact_o1 =
+    compile_artifact_o1_or_fail ~label:"proposing index gate o1" prop_gate_src
+  in
   let cert_tag, _ = Ctx.script_info_shape Purpose.Certifying in
   let prop_tag, _ = Ctx.script_info_shape Purpose.Proposing in
   let bytes28 = Ctx.bstr (String.make 28 'x') in
+  let fault = "unIData: expected I Data" in
   accept cert_artifact "well-formed certifying accepts"
     (Ctx.with_script_info (Ctx.script_info_of_purpose Purpose.Certifying));
   accept prop_artifact "well-formed proposing accepts"
     (Ctx.with_script_info (proposing_script_info_full ()));
-  require_error_term cert_artifact "bytes certifying index is the error term"
+  accept cert_artifact_o1 "well-formed certifying accepts at o1"
+    (Ctx.with_script_info (Ctx.script_info_of_purpose Purpose.Certifying));
+  accept prop_artifact_o1 "well-formed proposing accepts at o1"
+    (Ctx.with_script_info (proposing_script_info_full ()));
+  require_fault ~fault cert_artifact "bytes certifying index faults"
     (Ctx.with_script_info
        (U.Constr (Z.of_int cert_tag, [ bytes28; Ctx.dummy_tx_cert ])));
-  require_error_term prop_artifact "bytes proposing index is the error term"
+  require_error_term cert_artifact_o1 "bytes certifying index is named at o1"
+    (Ctx.with_script_info
+       (U.Constr (Z.of_int cert_tag, [ bytes28; Ctx.dummy_tx_cert ])));
+  require_fault ~fault prop_artifact "bytes proposing index faults"
+    (Ctx.with_script_info
+       (U.Constr (Z.of_int prop_tag, [ bytes28; full_proposal_procedure ])));
+  require_error_term prop_artifact_o1 "bytes proposing index is named at o1"
     (Ctx.with_script_info
        (U.Constr (Z.of_int prop_tag, [ bytes28; full_proposal_procedure ])));
   require_error_term cert_artifact "zero-field certifying is the error term"
     (Ctx.with_script_info (U.Constr (Z.of_int cert_tag, [])));
+  require_error_term cert_artifact_o1
+    "zero-field certifying is the error term at o1"
+    (Ctx.with_script_info (U.Constr (Z.of_int cert_tag, [])));
   require_error_term prop_artifact "zero-field proposing is the error term"
+    (Ctx.with_script_info (U.Constr (Z.of_int prop_tag, [])));
+  require_error_term prop_artifact_o1
+    "zero-field proposing is the error term at o1"
     (Ctx.with_script_info (U.Constr (Z.of_int prop_tag, [])))
 
 let () =

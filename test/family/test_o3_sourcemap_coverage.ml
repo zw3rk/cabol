@@ -178,7 +178,17 @@ let suite =
          spans (20 vanished pairs, every vanished span still maps
          under another name). Method: same on/off decode; disabled
          mode reproduces the old floor exactly. *)
-      ~map_args:source_map ~min_names:94;
+      (* D2 reject-kind rule, 2026-11-05: 94 -> 80. Vanished: the
+         f_chooseData shared prelude (no remaining call site) and 31
+         kind-probe elaborator temporaries (12 ep_pure_hd_*,
+         3 ep_pure_spent_ref_*, ep_pure_fst_210, ep_pure_int_222,
+         ep_pure_sig_hd_162, 3 ep_pure_snd_*, 2 ep_pure_tl_* and the
+         8 ep_pure_mem_* family); 18 same-family temporaries are
+         gained by renumbering the surviving reads. Method: O3 maps
+         from main 2a1de9037 exes vs this branch decoded to
+         (source span, name) pairs with a Python V3 VLQ decode:
+         32 vanished pairs, 18 gained pairs, zero dead spans. *)
+      ~map_args:source_map ~min_names:80;
     "karda" >:: test_fixture ~lang:"karda"
       ~exe:"_build/default/src/karda/karda_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.karda"
@@ -204,7 +214,14 @@ let suite =
          O3 beta2 span keeper, 2026-10-26: 0 claims on this fixture
          (no explicit-declared var-arg redex inlined); count unchanged
          at 41 with zero dead spans; disabled mode still 96. *)
-      ~map_args:karda_map ~min_names:41;
+      (* D2 reject-kind rule, 2026-11-05: 41 -> 40. Vanished: the
+         f_chooseData shared prelude plus the kind-probe temporaries
+         lk_first_99, lk_prim_138 and lk_iv_170; the surviving reads
+         renumber (gained lk_shape_int_218, lk_prim_134, lk_iv_166).
+         Method: O3 maps from main 2a1de9037 exes vs this branch
+         decoded to (source span, name) pairs: 7 vanished pairs,
+         4 gained pairs, zero dead spans. *)
+      ~map_args:karda_map ~min_names:40;
     "pascard" >:: test_fixture ~lang:"pascard"
       ~exe:"_build/default/src/pascard/pascard_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.pascard"
@@ -225,7 +242,15 @@ let suite =
          O3 beta2 span keeper, 2026-10-26: 0 claims on this fixture;
          count unchanged at 42 with zero dead spans; disabled mode
          still 101. *)
-      ~map_args:source_map ~min_names:42;
+      (* D2 reject-kind rule, 2026-11-05: 42 -> 40. Vanished: the
+         f_chooseData shared prelude, the chooseData builtin leaf,
+         and 11 kind-probe temporaries (bv_134, bv_153, bv_241,
+         iv_75, iv_247, ls_128, self_142, sgxs_139, sgfd_140,
+         sghv_147, sgtv_149); the surviving reads renumber (11
+         same-family gains). Method: O3 maps from main 2a1de9037
+         exes vs this branch decoded to (source span, name) pairs:
+         13 vanished pairs, 11 gained pairs, zero dead spans. *)
+      ~map_args:source_map ~min_names:40;
     "cardalog" >:: test_fixture ~lang:"cardalog"
       ~exe:"_build/default/src/cardalog/cardalog_main.exe"
       ~fixture:"test/family/locked_fc01/family_vesting_claim.clog"
@@ -248,7 +273,18 @@ let suite =
          O3 beta2 span keeper, 2026-10-26: 0 claims on this fixture;
          count unchanged at 56 with zero dead spans; disabled mode
          still 113. *)
-      ~map_args:source_map ~min_names:56;
+      (* D2 reject-kind rule, 2026-11-05: 56 -> 55. Vanished: the
+         f_chooseData shared prelude, postshare, and 24 kind-probe
+         ll_* lowering temporaries (ll_r_22, ll_r_147, ll_r_158,
+         ll_r_176, ll_r_182, ll_r_188, ll_r_194, ll_r_200,
+         ll_r_206, ll_r_212, ll_r_230, ll_r_236, ll_r_242,
+         ll_r_248, ll_r_254, ll_r_260, ll_r_266, ll_r_281,
+         ll_r_287, ll_r_319, ll_r_375, ll_self_273, ll_xs_274,
+         ll_sat_275); the surviving reads renumber (24 same-family
+         gains). Method: O3 maps from main 2a1de9037 exes vs this
+         branch decoded to (source span, name) pairs: 39 vanished
+         pairs, 29 gained pairs, zero dead spans. *)
+      ~map_args:source_map ~min_names:55;
   ]
 
 let () = run_test_tt_main suite

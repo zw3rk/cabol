@@ -39,7 +39,9 @@ let usage () =
     \    [--mode residual|fixture-residual]\n\
     \    [--flagship fc05]  (optional catalog overlay; not required for compile)\n\
     \    [--unchecked=CLASS[,CLASS...] | --checked=CLASS|all]\n\
-    \    (classes: ledger-context, fault-guards, purpose; --checked wins)\n\
+    \    (classes: ledger-context, fault-guards, purpose, payload-shape,\n\
+    \    purpose-tag, scriptinfo-payload, txinfo-arity, txoutref-walk,\n\
+    \    field-kinds; --checked wins)\n\
     \  karda check FILE\n\
     \  (--map-output requires -o and a distinct output path)\n\
     \  (--mode selects the vector-route artifact honesty stamp; it must agree\n\

@@ -5670,14 +5670,16 @@ END CONTRACT test-input-count-multislot-keeps-value-decode.
    preamble as a single-FILLER one, since the preamble validates the outer
    ScriptContext rather than the declared fields. *)
 let test_v3_preamble_primop_baseline _ =
-  (* 8 historical + 5 from the lane-48 Spending TxOutRef payload check
-     (the TxOutRef kind, the Constr kind, the tag, and the two field
-     kinds). The null-check count below gains 3 from the same check:
-     the 2-field TxOutRef constructor is walked with an explicit null
-     test per position (2 steps + the end-of-list test), so no short
-     or long list reaches a TailList fault. *)
+  (* 8 historical + 4 from the lane-48 Spending TxOutRef payload check
+     (the TxOutRef kind, the tag, and the two field kinds). Lane 57
+     removes the fifth, the Constr-kind probe dominated by the outer
+     require_ledger_kind on the same var (one PEq). The null-check
+     count below gains 3 from the same check: the 2-field TxOutRef
+     constructor is walked with an explicit null test per position
+     (2 steps + the end-of-list test), so no short or long list
+     reaches a TailList fault. *)
   assert_equal ~printer:string_of_int
-    ~msg:"V3 preamble equality checks" 13
+    ~msg:"V3 preamble equality checks" 12
     (v3_preamble_primop_count Cps_ast.PEq);
   assert_equal ~printer:string_of_int
     ~msg:"V3 preamble null checks" 29

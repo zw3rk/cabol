@@ -76,12 +76,65 @@ let accepting = vesting_ctx ()
 let compile_abas name source =
   Ctx.compile_ok name ~filename:(name ^ ".abas") source
 
-let assert_error_term arts label data =
-  match Eval.evaluate_validator_with_data arts data with
-  | Eval.Failure "error term" -> ()
-  | Eval.Failure m -> assert_failure (label ^ ": a builtin fault, not an explicit check: " ^ m)
-  | Eval.Unsupported m -> assert_failure (label ^ " unsupported: " ^ m)
-  | Eval.Success _ -> assert_failure (label ^ " unexpectedly accepted")
+let compile_abas_o1 name ~filename source =
+  let out =
+    Cabol_adabasic.Adabasic_canonical_cli.compile_source_with
+      ~requested_optimization:Cabol_common.Optimization_level.O1
+      ~filename source
+  in
+  match out.Cabol_backend.Compile.artifacts with
+  | Some artifact -> artifact
+  | None -> assert_failure (name ^ " o1 did not compile")
+
+let outcome_string arts ctx =
+  Cabol_backend.Eval_reference.string_of_outcome
+    (Cabol_backend.Eval_reference.evaluate_validator_with_data arts ctx)
+
+(* D2 (2026-11-05): at default the kind probe is dropped where the guarded
+   builtin faults identically; those rows fault. At -O1 every named check
+   stays. *)
+let named_reject = "Failure(\"error term\")"
+let unb_fault = "Failure(\"unBData: expected B Data\")"
+let uni_fault = "Failure(\"unIData: expected I Data\")"
+
+let assert_reject_d2 arts arts_o1 label data ~default =
+  let default_outcome = outcome_string arts data in
+  (if default_outcome <> default then
+     assert_failure
+       (label ^ ": default=" ^ default_outcome ^ " want=" ^ default));
+  let o1_outcome = outcome_string arts_o1 data in
+  if o1_outcome <> named_reject then
+    assert_failure (label ^ ": o1=" ^ o1_outcome ^ " want=" ^ named_reject)
+
+(* D2 (2026-11-05): the total-decode gate drops its kind probes where the
+   guarded unwrap faults identically; those rows fault at default. At -O1
+   every named check stays. *)
+let malformed_default =
+  let u = "Failure(\"unConstrData: expected Constr Data\")" in
+  [ ("context is an integer", u);
+    ("TxInfo is an integer", u);
+    ("validity range is an integer", u);
+    ("lower bound is an integer", u);
+    ("extended bound is an integer", u);
+    ("finite time is bytes", uni_fault);
+    ("closure is an integer", u);
+    ("ScriptInfo is an integer", u);
+    ("signatories are an integer",
+     "Failure(\"unListData: expected Data (DataList _)\")");
+    ("a signatory is an integer", unb_fault);
+    ("a later signatory is an integer", unb_fault);
+    ("the datum option is an integer", u);
+    ("the datum is an integer", u);
+    ("the beneficiary is an integer", unb_fault);
+    ("the deadline is bytes", uni_fault) ]
+
+let assert_malformed_both arts arts_o1 label ctx =
+  let default =
+    match List.assoc_opt label malformed_default with
+    | Some d -> d
+    | None -> named_reject
+  in
+  assert_reject_d2 arts arts_o1 label ctx ~default
 
 (* ------------------------------------------------------------------ *)
 (* The malformed side: each class of value the route decodes.           *)
@@ -121,9 +174,13 @@ let malformed =
 
 let test_fixture_malformed _ =
   let arts = compile_abas "fixture" (read_file (fixture "abas")) in
+  let arts_o1 =
+    compile_abas_o1 "fixture" ~filename:"fixture.abas"
+      (read_file (fixture "abas"))
+  in
   Ctx.accept arts "fixture accepts the accepting context" accepting;
   List.iter
-    (fun (label, ctx, _) -> assert_error_term arts ("fixture: " ^ label) ctx)
+    (fun (label, ctx, _) -> assert_malformed_both arts arts_o1 label ctx)
     malformed
 
 (* A second program on the same (general) route: it reads the validity
@@ -138,10 +195,11 @@ let time_lock =
 
 let test_second_program _ =
   let arts = compile_abas "second" time_lock in
+  let arts_o1 = compile_abas_o1 "second" ~filename:"second.abas" time_lock in
   Ctx.accept arts "second program accepts" accepting;
   List.iter
     (fun (label, ctx, read) ->
-      if read then assert_error_term arts ("second: " ^ label) ctx
+      if read then assert_malformed_both arts arts_o1 label ctx
       else Ctx.accept arts ("second ignores an unread value: " ^ label) ctx)
     malformed
 
@@ -240,6 +298,21 @@ let compile_box name source =
   let path = write (name ^ ".abas") source in
   Ctx.compile_ok name ~filename:path source
 
+let compile_box_o1 name source =
+  let dir =
+    Filename.concat (Filename.get_temp_dir_name ())
+      (Printf.sprintf "eq_total_decode_o1_%d" (Unix.getpid ()))
+  in
+  (try Unix.mkdir dir 0o700 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
+  let write file content =
+    let path = Filename.concat dir file in
+    Out_channel.with_open_text path (fun out -> Out_channel.output_string out content);
+    path
+  in
+  ignore (write "BoxTypes.abas" box_module);
+  let path = write (name ^ ".abas") source in
+  compile_abas_o1 name ~filename:path source
+
 (* BoxQuota reads only the quota; BoundUnused reads nothing. *)
 let box_quota = box_source [ "  REQUIRE B.Quota >= 1" ]
 let box_owner = box_source [ "  REQUIRE B.Owner IN Ctx.Signers" ]
@@ -250,34 +323,40 @@ let box_ctx owner quota =
 
 let test_eager_declared_fields _ =
   let quota = compile_box "BoxQuota" box_quota in
+  let quota_o1 = compile_box_o1 "BoxQuota" box_quota in
   let unused = compile_box "BoundUnused" bound_unused in
+  let unused_o1 = compile_box_o1 "BoundUnused" bound_unused in
   let owner_read = compile_box "BoxOwner" box_owner in
+  let owner_o1 = compile_box_o1 "BoxOwner" box_owner in
   let good = bytes ben in
   (* A well-formed unread field accepts. *)
   Ctx.accept quota "BoxQuota accepts" (box_ctx good (int 5));
   Ctx.accept unused "BoundUnused accepts" (box_ctx good (int 0));
-  (* An unread declared key hash of the wrong length rejects by check. *)
+  (* An unread declared key hash of the wrong length rejects by check at
+     both levels; of the wrong kind it faults at default (D2) and rejects
+     by check at -O1. *)
   List.iter
-    (fun (label, owner) ->
-      assert_error_term quota ("BoxQuota unread owner " ^ label)
-        (box_ctx owner (int 5));
-      assert_error_term unused ("BoundUnused unread owner " ^ label)
-        (box_ctx owner (int 0)))
-    [ ("27 bytes", bytes (String.make 27 'x'));
-      ("29 bytes", bytes (String.make 29 'x'));
-      ("empty", bytes "");
-      ("an integer", int 3);
-      ("a list", U.DataList []);
-      ("a constructor", constr 0 []) ];
-  (* An unread declared integer of the wrong kind rejects by check. *)
-  assert_error_term unused "BoundUnused unread quota is bytes"
-    (box_ctx good (bytes "x"));
-  assert_error_term quota "BoxQuota read quota is bytes"
-    (box_ctx good (bytes "x"));
+    (fun (label, owner, default) ->
+      assert_reject_d2 quota quota_o1 ("BoxQuota unread owner " ^ label)
+        (box_ctx owner (int 5)) ~default;
+      assert_reject_d2 unused unused_o1 ("BoundUnused unread owner " ^ label)
+        (box_ctx owner (int 0)) ~default)
+    [ ("27 bytes", bytes (String.make 27 'x'), named_reject);
+      ("29 bytes", bytes (String.make 29 'x'), named_reject);
+      ("empty", bytes "", named_reject);
+      ("an integer", int 3, unb_fault);
+      ("a list", U.DataList [], unb_fault);
+      ("a constructor", constr 0 [], unb_fault) ];
+  (* An unread declared integer of the wrong kind faults at default (D2),
+     rejects by check at -O1. *)
+  assert_reject_d2 unused unused_o1 "BoundUnused unread quota is bytes"
+    (box_ctx good (bytes "x")) ~default:uni_fault;
+  assert_reject_d2 quota quota_o1 "BoxQuota read quota is bytes"
+    (box_ctx good (bytes "x")) ~default:uni_fault;
   (* A malformed key that the policy reads rejects by check. *)
   Ctx.accept owner_read "BoxOwner accepts" (box_ctx good (int 0));
-  assert_error_term owner_read "BoxOwner read owner is 27 bytes"
-    (box_ctx (bytes (String.make 27 'x')) (int 0))
+  assert_reject_d2 owner_read owner_o1 "BoxOwner read owner is 27 bytes"
+    (box_ctx (bytes (String.make 27 'x')) (int 0)) ~default:named_reject
 
 (* ------------------------------------------------------------------ *)
 (* No signer limit: the whole list is walked, whatever its length, and    *)
@@ -297,6 +376,10 @@ let signers_with_beneficiary n position =
 
 let test_no_signer_limit _ =
   let ada = compile_abas "fixture" (read_file (fixture "abas")) in
+  let ada_o1 =
+    compile_abas_o1 "fixture" ~filename:"fixture.abas"
+      (read_file (fixture "abas"))
+  in
   let out = Cabol_pascard.Pascard.compile_file (fixture "pascard") in
   let pas =
     match out.Cabol_backend.Compile.artifacts with
@@ -318,19 +401,25 @@ let test_no_signer_limit _ =
   assert_equal ~msg:"100 signers without the beneficiary" `Reject_check
     (verdict ada no_ben);
   assert_equal ~msg:"PasCard agrees" `Reject_check (verdict pas no_ben);
-  (* A malformed element at position 9 or later still rejects by check,
-     also after a match. *)
+  (* A malformed element at position 9 or later still rejects: a
+     wrong-kind element faults at default (D2) and rejects by check at -O1;
+     a wrong-length element rejects by check at both levels, also after a
+     match. PasCard agrees exactly: its signers gate drops the same kind
+     probe under D2. *)
   List.iter
-    (fun (label, bad) ->
+    (fun (label, bad, default, pas_default) ->
       List.iter
         (fun pos ->
           let sigs = List.init 12 (fun k -> bytes (if k = 0 then ben else signer k)) in
           let sigs = List.mapi (fun k s -> if k = pos then bad else s) sigs in
           let ctx = vesting_ctx () |> set [ 0; 8 ] (U.DataList sigs) in
-          assert_error_term ada (Printf.sprintf "%s at position %d" label (pos + 1)) ctx;
-          assert_equal ~msg:("PasCard: " ^ label) `Reject_check (verdict pas ctx))
+          assert_reject_d2 ada ada_o1
+            (Printf.sprintf "%s at position %d" label (pos + 1)) ctx ~default;
+          assert_equal ~msg:("PasCard: " ^ label) pas_default (verdict pas ctx))
         [ 8; 9; 11 ])
-    [ ("an integer signer", int 7); ("a 27-byte signer", bytes (String.make 27 'x')) ]
+    [ ("an integer signer", int 7, unb_fault, `Reject_fault);
+      ("a 27-byte signer", bytes (String.make 27 'x'), named_reject,
+       `Reject_check) ]
 
 (* ------------------------------------------------------------------ *)
 (* Static side: the context signer view is a private nominal type, so no  *)

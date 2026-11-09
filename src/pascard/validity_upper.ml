@@ -301,8 +301,8 @@ let ends_upper_core b ~strict ~context_var ~bound_term ~reject ~success :
           (* Kind, then the one unConstrData pair, then zero fields, then
              the tag. The tag comparison below is unchanged. *)
           Ep_decode.expect_data_tag b ~d:closure_data ~want:0 ~reject
-            (fun () ->
-              Vp.un_constr b ~scrut:closure_data (fun closure_tag cfields ->
+            (fun pair ->
+              Vp.un_constr_pair b ~pair (fun closure_tag cfields ->
                 Ep_decode.check_list_len b ~xs:cfields ~n:0 ~reject
                   (fun () ->
                    (* Closure is Constr 0 [] (open: effective [t - 1]) or

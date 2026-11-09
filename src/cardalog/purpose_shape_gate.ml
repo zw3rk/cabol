@@ -15,6 +15,13 @@
       fault or an acceptance there is then allowed, matching the
       family). The purpose class itself is never optional on this
       route: [--unchecked=purpose] stays refused upstream.
+
+    Lane 57 (gate-cost attribution): the five fine classes each drop
+    one family while the rest stay ([purpose-tag] the ScriptInfo tag
+    equality, [scriptinfo-payload] the payload checks,
+    [txinfo-arity] the ScriptContext/TxInfo envelope,
+    [txoutref-walk] the nested TxOutRef walk, [field-kinds] the
+    chooseData kind probes). All-on output is unchanged.
     - [fault-guards] off changes nothing on this route: the kind
       tests below guard no builtin (a rejected value never reaches one),
       so per ruling 18 they are [ledger-context] tests, not fault
@@ -164,13 +171,22 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
   let tag, payload = spec_of_purpose purpose in
   let si_arity = List.length (PP.spec shared).PP.fields in
   let ledger = CP.class_on policy CP.Ledger_context in
+  (* Lane 57 (gate-cost attribution): the fine families. Every check
+     below keeps its [ledger] condition and additionally consults its
+     fine family, so all-on output is unchanged. *)
+  let purpose_tag_on = CP.class_on policy CP.Purpose_tag in
+  let si_payload_on = CP.class_on policy CP.Scriptinfo_payload in
+  let txinfo_arity_on = CP.class_on policy CP.Txinfo_arity in
+  let txoutref_on = CP.class_on policy CP.Txoutref_walk in
+  let kinds_on = CP.class_on policy CP.Field_kinds in
   (* constr_skips terminal rule, specialised: tag checks are never
      skipped on this route (purpose stays on); arity and kind checks
      follow ledger-context. Fault-guards has nothing to drop here: no
      builtin follows a kind test, so a reject stays the error term
      whether or not fault-guards is on (ruling 18). *)
-  let check_kind = ledger in
-  let check_arity = ledger in
+  let check_kind = ledger && kinds_on in
+  let check_envelope_arity = ledger && txinfo_arity_on in
+  let check_payload_arity = ledger && si_payload_on in
   let taken = bound_names body in
   Hashtbl.replace taken context_var true;
   let counter = ref 0 in
@@ -206,9 +222,16 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
   (* [unConstrData] guarded by a kind test when kinds are checked. The
      guarded unwrap sits in the [then] branch, which the evaluator
      enters only for a constructor, so a non-constructor never reaches
-     the builtin. *)
+     the builtin.
+     D2 (user decision 2026-11-05): with the D2 bit set (default/O3
+     level) the kind test drops — the unguarded [PUnConstrData] faults
+     on a non-Constr, so the reject kind moves from check to evaluator
+     with the verdict unchanged; -O0/-O1 keep every named check. The
+     [expect_kind] probes below stay regardless: no builtin follows a
+     field-kind test on this route (ruling 18), so dropping one would
+     be fail-open. *)
   let with_pair name k =
-    if not check_kind then
+    if (not check_kind) || CP.d2_on policy then
       bind1 C.PUnConstrData [ var name ] (fun pair -> k pair)
     else
       let constrs = List.init 6 (fun i -> B.bool sp (i = kind_constr)) in
@@ -234,30 +257,39 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
             B.if_ sp (var ok) (k ()) (expect_tag_in name rest k))
   in
   (* Field projection: null-checked walk when arities are checked, raw
-     head/tail chain when ledger-context is off (faults allowed). *)
-  let rec take_fields fields n acc k =
+     head/tail chain when the owning family is off (faults allowed).
+     Envelope positions (ScriptContext, TxInfo) take
+     [~strict:check_envelope_arity]; payload positions take
+     [~strict:check_payload_arity].
+     D2 (user decision 2026-11-05): with the D2 bit set (default/O3
+     level) the per-step null tests drop — [PHeadList]/[PTailList]
+     fault on an empty list, so a short list is still rejected (by the
+     evaluator instead of the named check); -O0/-O1 keep every named
+     check. The end surplus test stays under D2: no builtin faults on
+     a long list. *)
+  let rec take_fields ~strict fields n acc k =
     if n = 0 then
-      if not check_arity then k (List.rev acc)
+      if not strict then k (List.rev acc)
       else
         bind1 C.PNullList [ var fields ] (fun is_null ->
             B.if_ sp (var is_null) (k (List.rev acc)) (error ()))
-    else if not check_arity then
+    else if (not strict) || CP.d2_on policy then
       bind1 C.PHeadList [ var fields ] (fun head ->
           bind1 C.PTailList [ var fields ] (fun tail ->
-              take_fields tail (n - 1) (head :: acc) k))
+              take_fields ~strict tail (n - 1) (head :: acc) k))
     else
       bind1 C.PNullList [ var fields ] (fun is_null ->
           B.if_ sp (var is_null) (error ())
             (bind1 C.PHeadList [ var fields ] (fun head ->
                  bind1 C.PTailList [ var fields ] (fun tail ->
-                     take_fields tail (n - 1) (head :: acc) k))))
+                     take_fields ~strict tail (n - 1) (head :: acc) k))))
   in
   let expect_credential name k =
     with_pair name (fun pair ->
         bind1 C.PFstPair [ var pair ] (fun tag_n ->
             bind1 C.PSndPair [ var pair ] (fun fields_n ->
                 expect_tag_in tag_n PP.credential_tags (fun () ->
-                    take_fields fields_n PP.credential_arity [] (function
+                    take_fields ~strict:check_payload_arity fields_n PP.credential_arity [] (function
                       | [ hash ] ->
                           expect_kind hash PP.credential_field_kind k
                       | _ -> error ())))))
@@ -272,7 +304,7 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
         bind1 C.PFstPair [ var pair ] (fun tag_n ->
             bind1 C.PSndPair [ var pair ] (fun fields_n ->
                 expect_tag tag_n PP.txoutref_tag (fun () ->
-                    take_fields fields_n PP.txoutref_arity [] (function
+                    take_fields ~strict:check_payload_arity fields_n PP.txoutref_arity [] (function
                       | [ txid; idx ] ->
                           expect_kind txid txid_kind (fun () ->
                               expect_kind idx idx_kind k)
@@ -285,12 +317,12 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
                 bind1 C.PEq [ var tag_n; B.int sp PP.maybe_just_tag ]
                   (fun is_just ->
                     B.if_ sp (var is_just)
-                      (take_fields fields_n PP.maybe_just_arity []
+                      (take_fields ~strict:check_payload_arity fields_n PP.maybe_just_arity []
                          (function
                          | [ _datum ] -> k ()
                          | _ -> error ()))
                       (expect_tag tag_n PP.maybe_nothing_tag (fun () ->
-                           take_fields fields_n PP.maybe_nothing_arity []
+                           take_fields ~strict:check_payload_arity fields_n PP.maybe_nothing_arity []
                              (fun _ -> k ())))))))
   in
   let expect_txcert name k =
@@ -317,7 +349,7 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
         bind1 C.PFstPair [ var pair ] (fun tag_n ->
             bind1 C.PSndPair [ var pair ] (fun fields_n ->
                 expect_tag tag_n PP.proposal_procedure_tag (fun () ->
-                    take_fields fields_n PP.proposal_procedure_arity []
+                    take_fields ~strict:check_payload_arity fields_n PP.proposal_procedure_arity []
                       (function
                       | [ deposit; return_addr; action ] ->
                           expect_kind deposit PP.proposal_deposit_kind
@@ -328,9 +360,11 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
   in
   (* Ledger off drops the payload checks entirely: after the purpose
      tag, the body runs. (The ScriptContext/ScriptInfo unwraps below
-     stay raw, so a fault there is allowed, matching the family.) *)
+     stay raw, so a fault there is allowed, matching the family.)
+     Lane 57: scriptinfo-payload off drops them the same way, and
+     txoutref-walk off drops just the nested TxOutRef walk. *)
   let check_payload fields k =
-    if not ledger then k ()
+    if (not ledger) || (not si_payload_on) then k ()
     else
       match payload with
       | P_bytes -> (
@@ -340,7 +374,10 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
       | P_txoutref_maybe -> (
           match fields with
           | [ outref; datum ] ->
-              expect_txoutref outref (fun () -> expect_maybe_datum datum k)
+              if not txoutref_on then expect_maybe_datum datum k
+              else
+                expect_txoutref outref (fun () ->
+                    expect_maybe_datum datum k)
           | _ -> error ())
       | P_credential -> (
           match fields with
@@ -366,38 +403,46 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
   (* TxInfo (Conway) is ledger-built: tag 0 with exactly 16 fields.
      Under ledger on the envelope is validated (tag + arity, as the
      family does); the fields themselves stay readers' business. Under
-     ledger off the unwrap stays raw. *)
+     ledger off the unwrap stays raw. Lane 57: txinfo-arity off drops
+     the envelope check the same way. *)
   let check_tx_info name k =
-    if not ledger then k ()
+    if (not ledger) || (not txinfo_arity_on) then k ()
     else
       with_pair name (fun pair ->
           bind1 C.PFstPair [ var pair ] (fun tag_n ->
               bind1 C.PSndPair [ var pair ] (fun fields_n ->
                   expect_tag tag_n PP.txinfo_tag (fun () ->
-                      take_fields fields_n PP.txinfo_arity []
+                      take_fields ~strict:check_envelope_arity fields_n PP.txinfo_arity []
                         (fun _ -> k ())))))
   in
   (* ScriptContext field 2 is the ScriptInfo. Under ledger on the
      context envelope is validated (Constr tag 0, exactly 3 fields);
-     under ledger off the unwraps stay raw. *)
+     under ledger off the unwraps stay raw. Lane 57: txinfo-arity off
+     drops the envelope tag the same way. *)
   let check_script_context k =
     with_pair context_var (fun pair ->
         bind1 C.PFstPair [ var pair ] (fun tag_n ->
             bind1 C.PSndPair [ var pair ] (fun fields_n ->
-                (if ledger then
+                (if ledger && txinfo_arity_on then
                    expect_tag tag_n PP.script_context_tag (fun () ->
                        k fields_n)
                  else k fields_n))))
   in
   check_script_context (fun ctx_fields ->
-      take_fields ctx_fields PP.script_context_arity [] (function
+      take_fields ~strict:check_envelope_arity ctx_fields PP.script_context_arity [] (function
         | [ tx_info; _redeemer; script_info ] ->
             check_tx_info tx_info (fun () ->
                 with_pair script_info (fun si_pair ->
                 bind1 C.PFstPair [ var si_pair ] (fun si_tag_n ->
                     bind1 C.PSndPair [ var si_pair ] (fun si_fields_n ->
-                        expect_tag si_tag_n tag (fun () ->
-                            take_fields si_fields_n
+                        (* Lane 57: purpose-tag off drops the tag
+                           equality; the arity walk and payload checks
+                           still follow their own families. *)
+                        (if purpose_tag_on then
+                           expect_tag si_tag_n tag
+                         else fun k -> k ())
+                          (fun () ->
+                            take_fields ~strict:check_payload_arity si_fields_n
                               (if ledger then si_arity else 0)
                               [] (fun si_fields ->
                                 check_payload si_fields (fun () -> body)))))))

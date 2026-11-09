@@ -2191,20 +2191,28 @@ let not_adabasic_outcome ~filename source =
 let compile_source_for_output_with ?requested_optimization ?(script_params_path)
     ?check_policy ~output_file ~filename source =
   let script_params_path : string option = script_params_path in
+  (* D2 (user decision 2026-11-05) keys off the effective level:
+     requested, else the O3 backend default. Level-authoritative: a
+     caller-resolved policy is re-keyed to the level compiled at. *)
+  let level =
+    Option.value requested_optimization
+      ~default:Cabol_common.Optimization_level.default
+  in
   let policy =
-    match check_policy with
-    | Some policy -> policy
-    | None ->
-        let resolved =
-          match Syntax_parser.parse ~filename source with
-          | Ok program ->
-              Cabol_common.Check_policy.merge
-                ~cli:Cabol_common.Check_policy.empty_cli
-                ~source:program.checks
-          | Error _ -> Cabol_common.Check_policy.all_on
-        in
-        Cabol_common.Check_policy.report resolved;
-        resolved
+    Cabol_common.Check_policy.with_d2_for_level level
+      (match check_policy with
+      | Some policy -> policy
+      | None ->
+          let resolved =
+            match Syntax_parser.parse ~filename source with
+            | Ok program ->
+                Cabol_common.Check_policy.merge
+                  ~cli:Cabol_common.Check_policy.empty_cli
+                  ~source:program.checks
+            | Error _ -> Cabol_common.Check_policy.all_on
+          in
+          Cabol_common.Check_policy.report resolved;
+          resolved)
   in
   let refuse ~route =
     let span =

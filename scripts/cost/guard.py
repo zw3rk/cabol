@@ -34,6 +34,20 @@ compared. With fault-guards off, ``compare`` still requires every
 compared verdict to match, and allows only a rejection kind change from
 ``check`` to ``evaluator``. ``equal`` still requires the compared rows,
 kinds included, to match across the named cases.
+
+``--profile d2`` is the D2 reject-kind rule (user decision 2026-11-05):
+every compared verdict must still match — accept to reject is a flip —
+but a default-level row whose verdict stays reject may move its
+rejection kind between ``check`` and ``evaluator``; that move is
+reported, not flipped. Any other kind change is a flip. Rows compiled
+below O3 stay strict: the allowance needs default/O3 emission on both
+sides (read off each case's recorded compile command). ``compare`` is
+directional (baseline to changed: only ``check`` to ``evaluator`` moves
+are reported); ``equal`` compares sibling languages with no temporal
+direction, so either side may carry the named check. ``equal`` also
+accepts ``--profile unchecked,d2``: the class-off waivers plus the D2
+kind allowance, for matrices built with ``--unchecked`` at the default
+level.
 """
 
 from __future__ import annotations
@@ -259,6 +273,28 @@ def _fault_kind_only(
         before_verdict == after_verdict == "reject"
         and before_kind == "check"
         and after_kind == "evaluator"
+    )
+
+
+def _d2_equal_kind_only(
+    reference_verdict: object,
+    reference_kind: object,
+    verdict: object,
+    kind: object,
+) -> bool:
+    """A D2 reject-kind move across sibling languages, verdict unchanged.
+
+    ``equal`` has no temporal direction: D2 drops kind probes
+    per frontend, so at the default level either side may carry the
+    named check while the other faults in the evaluator. Same reject
+    verdict with kinds differing only within check/evaluator is the
+    same verdict under D2 (user decision 2026-11-05).
+    """
+    return (
+        reference_verdict == verdict == "reject"
+        and reference_kind in ("check", "evaluator")
+        and kind in ("check", "evaluator")
+        and reference_kind != kind
     )
 
 
@@ -596,6 +632,87 @@ def compare_matrices(
     return flips
 
 
+def _argv_opts_below_o3(argv: object) -> bool:
+    """True when a compile argv selects below-O3 output.
+
+    D2 (user decision 2026-11-05) drops kind probes only at default/O3:
+    ``-O0``/``-O1``/``-O2`` (and ``--no-optimize``) keep every named
+    check, so a kind change on such a row is never the D2 rule. An
+    unreadable argv stays strict, and so do an empty argv (real
+    compiles always record the program and its subcommand) and a
+    trailing bare ``-O`` whose level is unknown.
+    """
+    if (
+        not isinstance(argv, list)
+        or not argv
+        or not all(isinstance(item, str) for item in argv)
+    ):
+        return True
+    for index, token in enumerate(argv):
+        if token == "--no-optimize":
+            return True
+        if token == "-O":
+            if index + 1 >= len(argv) or argv[index + 1].strip() in (
+                "0",
+                "1",
+                "2",
+            ):
+                return True
+        elif (
+            token.startswith("-O")
+            and len(token) > 2
+            and token[2:].strip() in ("0", "1", "2")
+        ):
+            return True
+    return False
+
+
+def d2_compare(
+    baseline: dict,
+    changed: dict,
+    *,
+    pairs: list[tuple[str, str]] | None = None,
+) -> tuple[list[dict], list[dict]]:
+    """Compare under the D2 reject-kind rule (user decision 2026-11-05).
+
+    Returns ``(flips, reported)``. Every compared verdict must match:
+    accept to reject (or the reverse) is a flip. A default-level row
+    whose verdict stays reject and whose rejection kind moves from
+    ``check`` to ``evaluator`` is the same verdict under D2 and is
+    reported, not flipped. Any other kind change is a flip. Rows
+    compiled below O3 stay strict: the allowance needs default/O3
+    emission on both sides, read off each case's ``compile_argv``
+    (a missing or unreadable argv stays strict).
+    """
+    left = _validate_document(baseline, "baseline")
+    right = _validate_document(changed, "changed")
+    flips: list[dict] = []
+    reported: list[dict] = []
+    for before, after in _pair_cases(left, right, pairs):
+        _same_coverage(before, after)
+        if before.get("status") == "excluded":
+            continue
+        brow = {row["name"]: row for row in before["rows"]}
+        arow = {row["name"]: row for row in after["rows"]}
+        for name in [row["name"] for row in before["rows"]]:
+            bver = brow[name]["verdict"]
+            aver = arow[name]["verdict"]
+            bkind = brow[name].get("reject_kind")
+            akind = arow[name].get("reject_kind")
+            if bver == aver and bkind == akind:
+                continue
+            item = _difference(before, after, name, bver, aver, bkind, akind)
+            if (
+                _fault_kind_only(bver, bkind, aver, akind)
+                and not _argv_opts_below_o3(before.get("compile_argv"))
+                and not _argv_opts_below_o3(after.get("compile_argv"))
+            ):
+                reported.append(item)
+                continue
+            flips.append(item)
+    return flips, reported
+
+
 def _difference(
     before: dict,
     after: dict,
@@ -830,6 +947,8 @@ def cmd_compare(args: argparse.Namespace) -> int:
     reported: list[dict] = []
     if args.profile == "unchecked":
         flips, reported = unchecked_compare(baseline, changed, pairs=pairs)
+    elif args.profile == "d2":
+        flips, reported = d2_compare(baseline, changed, pairs=pairs)
     elif args.profile is not None:
         print(f"compare: unknown profile {args.profile}", file=sys.stderr)
         return 2
@@ -944,7 +1063,12 @@ def equal_cases(
     Returns ``(status, text, payload)``. Status 0 is identical coverage
     and identical verdicts. Status 1 is a verdict or rejection-kind
     difference. Status 2 is a usage or input problem; ``text`` is the
-    diagnostic and ``payload`` is ``None``. A difference in row names is
+    diagnostic and ``payload`` is ``None``. Profiles relax kind
+    comparison only: ``unchecked`` waives ledger/purpose rows when those
+    classes are off, and ``d2`` reports (not diffs) a same-verdict
+    reject row whose kind moves between ``check`` and ``evaluator`` at
+    the default level, strict below O3. Accept to reject (or the
+    reverse) is always a difference. A difference in row names is
     status 2, never status 0. So is a cell that is not a valid accept
     or reject outcome, including when both sides carry the same invalid
     cell. Every selected case, the reference included, is checked before
@@ -1006,8 +1130,15 @@ def equal_cases(
     if coverage:
         return 2, "\n".join(coverage), None
 
+    parts: set[str] = set()
+    if profile is not None:
+        if not isinstance(profile, str):
+            return 2, f"equal: unknown profile {profile}", None
+        parts = set(profile.split(","))
+        if not parts <= {"unchecked", "d2"}:
+            return 2, f"equal: unknown profile {profile}", None
     off: frozenset[str] | None = None
-    if profile == "unchecked":
+    if "unchecked" in parts:
         found: list[frozenset[str]] = []
         for case_id in case_ids:
             parsed = _classes_of_case(indexed[case_id])
@@ -1017,8 +1148,7 @@ def equal_cases(
         if any(item != found[0] for item in found):
             return 2, "equal: unchecked profile: check classes differ", None
         off = found[0]
-    elif profile is not None:
-        return 2, f"equal: unknown profile {profile}", None
+    d2 = "d2" in parts
 
     results = []
     lines = []
@@ -1046,6 +1176,20 @@ def equal_cases(
             if off is not None and _waived(row_subject(name), off):
                 reported.append({**item, "subject": row_subject(name)})
                 continue
+            if (
+                d2
+                and _d2_equal_kind_only(
+                    before_verdict, before_kind, after_verdict, after_kind
+                )
+                and not _argv_opts_below_o3(
+                    indexed[reference].get("compile_argv")
+                )
+                and not _argv_opts_below_o3(
+                    indexed[case_id].get("compile_argv")
+                )
+            ):
+                reported.append({**item, "subject": row_subject(name)})
+                continue
             diffs.append(item)
         if diffs:
             differing_cases += 1
@@ -1064,9 +1208,12 @@ def equal_cases(
                 f"{_verdict_cell(diff['reference_verdict'], diff['reference_reject_kind'])} -> "
                 f"{_verdict_cell(diff['verdict'], diff['reject_kind'])}"
             )
-        result = {"case": case_id, "count": len(diffs), "rows": diffs}
-        if off is not None:
-            result["reported"] = reported
+        result = {
+            "case": case_id,
+            "count": len(diffs),
+            "rows": diffs,
+            "reported": reported,
+        }
         results.append(result)
     if reported_count:
         noun = "row" if reported_count == 1 else "rows"
@@ -1245,10 +1392,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     compare.add_argument(
         "--profile",
-        choices=("unchecked",),
+        choices=("unchecked", "d2"),
         default=None,
         help="unchecked: report ledger and purpose rows when those classes "
-        "are off, and allow check to become evaluator when fault-guards is off.",
+        "are off, and allow check to become evaluator when fault-guards is off. "
+        "d2: same verdict required, but a default-level reject row may move "
+        "from check to evaluator (the D2 reject-kind rule); rows compiled "
+        "below O3 stay strict.",
     )
     compare.set_defaults(func=cmd_compare)
 
@@ -1272,11 +1422,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     equal.add_argument(
         "--profile",
-        choices=("unchecked",),
         default=None,
         help="unchecked: user-data rows must match, including the rejection "
         "kind. Ledger and purpose rows are reported and not compared when "
-        "those classes are off.",
+        "those classes are off. d2: the D2 reject-kind rule — a "
+        "same-verdict reject row may move between check and evaluator at "
+        "the default level (reported, not a difference); rows compiled "
+        "below O3 stay strict. unchecked,d2: both allowances together.",
     )
     equal.set_defaults(func=cmd_equal)
 

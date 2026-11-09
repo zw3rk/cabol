@@ -44,6 +44,13 @@ let compile ~path src =
   try Ok (Surface.compile_auto ~path src)
   with Invalid_argument message -> Error message
 
+let compile_o1 ~path src =
+  try
+    Ok
+      (Surface.compile_auto_with
+         ~requested_optimization:Cabol_common.Optimization_level.O1 ~path src)
+  with Invalid_argument message -> Error message
+
 let policy_off name =
   match CP.add_unchecked CP.empty_cli name with
   | Error msg -> assert_failure msg
@@ -121,34 +128,87 @@ let test_default_identical _ =
       | Ok forced ->
           assert_equal ~printer:(fun s -> s) (uplc_of plain) (uplc_of forced))
 
+let uplc_or_fail label = function
+  | Error text -> assert_failure (label ^ ": " ^ text)
+  | Ok outcome -> uplc_of outcome
+
+(** Fresh binder names embed a process-global counter, so two identical
+    programs compiled at different points in the suite print different
+    names ([lk_shape_head_12] vs [lk_shape_head_9]). Strip [_0-9]+ runs
+    before comparing: a structural change still shows, because adding
+    or dropping a probe changes the token stream, never just the
+    counter values. Bare numerals (constr tags, integer literals) are
+    semantic and are left alone. *)
+let norm_fresh text =
+  let n = String.length text in
+  let buf = Buffer.create n in
+  let i = ref 0 in
+  while !i < n do
+    if text.[!i] = '_' then (
+      let j = ref (!i + 1) in
+      while !j < n && text.[!j] >= '0' && text.[!j] <= '9' do
+        incr j
+      done;
+      if !j > !i + 1 then (Buffer.add_string buf "_N"; i := !j)
+      else (Buffer.add_char buf '_'; incr i))
+    else (Buffer.add_char buf text.[!i]; incr i)
+  done;
+  Buffer.contents buf
+
+let assert_same_uplc ~label a b =
+  assert_equal ~msg:label ~printer:(fun s -> s) (norm_fresh a) (norm_fresh b)
+
+let assert_diff_uplc ~label a b =
+  assert_bool label (norm_fresh a <> norm_fresh b)
+
 let test_classes_change_uplc _ =
   let src = read fixture in
-  match compile ~path:fixture src with
-  | Error text -> assert_failure text
-  | Ok base_outcome ->
-      let base = uplc_of base_outcome in
-      List.iter
-        (fun name ->
-          match
-            Surface.with_check_policy (policy_off name) (fun () ->
-                compile ~path:fixture src)
-          with
-          | Error text -> assert_failure (name ^ ": " ^ text)
-          | Ok outcome ->
-              assert_bool (name ^ " UPLC unchanged") (uplc_of outcome <> base))
-        [ "ledger-context"; "fault-guards"; "purpose" ]
+  let base = uplc_or_fail "base" (compile ~path:fixture src) in
+  List.iter
+    (fun name ->
+      let got =
+        uplc_or_fail name
+          (Surface.with_check_policy (policy_off name) (fun () ->
+               compile ~path:fixture src))
+      in
+      assert_bool (name ^ " UPLC unchanged") (got <> base))
+    [ "ledger-context"; "purpose" ]
 
+(** D2 reject-kind rule (2026-11-05): at the default O3 level the rule
+    already drops every probe [fault-guards off] would drop, so turning
+    that class off is a no-op there; at -O1 (D2 off) it still changes the
+    output. *)
+let test_fault_guards_off_noop_at_default _ =
+  let src = read fixture in
+  let base = uplc_or_fail "base" (compile ~path:fixture src) in
+  let off =
+    uplc_or_fail "off"
+      (Surface.with_check_policy (policy_off "fault-guards") (fun () ->
+           compile ~path:fixture src))
+  in
+  assert_same_uplc ~label:"base==off" base off;
+  let base_o1 = uplc_or_fail "base-o1" (compile_o1 ~path:fixture src) in
+  let off_o1 =
+    uplc_or_fail "off-o1"
+      (Surface.with_check_policy (policy_off "fault-guards") (fun () ->
+           compile_o1 ~path:fixture src))
+  in
+  assert_diff_uplc ~label:"fault-guards off at O1 changed nothing" off_o1
+    base_o1
+
+(** D2 reject-kind rule (2026-11-05): at the default O3 level the plain
+    source's probes are dropped by the rule, so it coincides with the
+    fault-guards-off source; at -O1 the directive still restores the
+    named checks. *)
 let test_directive_changes_uplc _ =
   let src = read fixture in
   let off_src = prepend "unchecked:`faultGuards;" src in
-  match compile ~path:fixture src with
-  | Error text -> assert_failure text
-  | Ok on_outcome -> (
-      match compile ~path:fixture off_src with
-      | Error text -> assert_failure text
-      | Ok off_outcome ->
-          assert_bool "directive dropped a guard"
-            (uplc_of on_outcome <> uplc_of off_outcome))
+  let on_uplc = uplc_or_fail "on" (compile ~path:fixture src) in
+  let off_uplc = uplc_or_fail "off" (compile ~path:fixture off_src) in
+  assert_same_uplc ~label:"on==off" on_uplc off_uplc;
+  let on_o1 = uplc_or_fail "on-o1" (compile_o1 ~path:fixture src) in
+  let off_o1 = uplc_or_fail "off-o1" (compile_o1 ~path:fixture off_src) in
+  assert_diff_uplc ~label:"directive dropped a guard at O1" on_o1 off_o1
 
 let resolve filename src =
   match Surface.resolve_check_policy ~filename src CP.empty_cli with
@@ -174,6 +234,10 @@ let test_multiline_directive _ =
   assert_equal ~printer:string_of_int 1
     (List.length (CP.warning_lines policy))
 
+(** D2 reject-kind rule (2026-11-05): the spaced directive still parses
+    to the same off-policy as the unspaced one, but at the default O3
+    level both coincide with the plain source (D2 subsumption); at -O1
+    the directive still changes the output. *)
 let test_spaced_matches_unspaced _ =
   let base = read fixture in
   let unspaced = prepend "unchecked:`faultGuards;" base in
@@ -183,9 +247,17 @@ let test_spaced_matches_unspaced _ =
     | Error text -> assert_failure (label ^ ": " ^ text)
     | Ok outcome -> uplc_of outcome
   in
-  assert_equal ~printer:(fun s -> s) (uplc "unspaced" unspaced)
+  let uplc_o1 label src =
+    match compile_o1 ~path:fixture src with
+    | Error text -> assert_failure (label ^ ": " ^ text)
+    | Ok outcome -> uplc_of outcome
+  in
+  assert_same_uplc ~label:"unspaced==spaced" (uplc "unspaced" unspaced)
     (uplc "spaced" spaced);
-  assert_bool "spaced acts" (uplc "plain" base <> uplc "spaced" spaced)
+  assert_same_uplc ~label:"plain==spaced" (uplc "plain" base)
+    (uplc "spaced" spaced);
+  assert_diff_uplc ~label:"spaced acts at O1" (uplc_o1 "plain-o1" base)
+    (uplc_o1 "spaced-o1" spaced)
 
 let test_spaced_unknown_class _ =
   match
@@ -208,6 +280,7 @@ let suite =
          "command line origin" >:: test_command_line_origin;
          "default identical" >:: test_default_identical;
          "classes change uplc" >:: test_classes_change_uplc;
+         "fault-guards off noop at default" >:: test_fault_guards_off_noop_at_default;
          "directive changes uplc" >:: test_directive_changes_uplc;
          "spaced directive" >:: test_spaced_directive;
          "multiline directive" >:: test_multiline_directive;
