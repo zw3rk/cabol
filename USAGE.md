@@ -497,6 +497,25 @@ and a negative `VALUE` on a signed picture whose digits fit.
 `Midnight` targets are unaffected. Register entry: CBL-80
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+An unsubscripted `LENGTH OF` a `LINKAGE` item subordinate to an
+`OCCURS` table is a located compile error (CBL-81), reported at the
+`LENGTH OF` expression on the Cardano target. Such a read has no
+defined value: the table holds a list, not one element, so neither
+an element count (that is `LENGTH OF` the table itself) nor a scalar
+width can stand:
+
+```
+prog.cabol:26:24: error: [CBL-81] INPUT-N is an element of the table G (OCCURS 2 TIMES); use a subscript, e.g. INPUT-N(1)
+```
+
+Still legal: `LENGTH OF` the table itself (`LENGTH OF G` counts the
+elements), `LENGTH OF` a `WORKING-STORAGE` leaf, a subscripted read
+(`INPUT-N(1)`), a no-`PIC` leaf, reads the language already resolves
+through `PERFORM VARYING` / `SEARCH` binders, and multiply-bound
+names (which keep base behaviour). `Midnight` targets are unaffected.
+Register entry: CBL-81
+in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## Conditions must be Bool (CBL-66)
 
 On the Cardano target, every condition position — `IF`,
