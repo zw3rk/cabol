@@ -1231,21 +1231,23 @@ let compile_narrowing_program_with ?requested_optimization ?(residual_mode = Art
   in
   (* Spending boundary: the spent output reference is checked explicitly
      before any body or REF.ID / REF.INDEX projection, also when the
-     program never reads it (Basic_spent_ref). Lane 63: the discharged
-     guard proves the per-purpose ScriptInfo payload shape the program
-     may leave unread in its own walk, instead of a separate pre-walk
-     ahead of it. The fused gate checks first-level Data kinds, TxOutRef /
-     Credential / Maybe envelopes, TxCert / Voter / GovernanceAction tag
-     bounds and the full ProposalProcedure shape; datum contents inside
-     Just stay readers' business, as do per-variant arities (the
-     envelope-only law). The narrowing route refuses [--unchecked]
+     program never reads it. Lane 63: the discharged guard proves the
+     per-purpose ScriptInfo payload shape the program may leave unread
+     in its own walk, instead of a separate pre-walk ahead of it. The
+     fused gate checks first-level Data kinds, TxOutRef / Credential /
+     Maybe envelopes, TxCert / Voter / GovernanceAction tag bounds and
+     the full ProposalProcedure shape; datum contents inside Just stay
+     readers' business, as do per-variant arities (the envelope-only
+     law). Lane 63r2: the fused gate's TxOutRef leg proves exactly the
+     spent-ref law (Constr 0 [bytes; integer], exact arity 2, null-proven
+     at every step), so the separate spent-ref prefix is dead code on
+     this route: running it outside the gate faulted short
+     ScriptContext/ScriptInfo envelopes in raw tailList/headList steps
+     before the gate's named checks ran (-O1 kind move, review r1 B1).
+     The prefix stays for the GEN-7 core route (Basic_spent_ref.guard),
+     which has no fused gate. The narrowing route refuses [--unchecked]
      outright, so the unconditional gate matches the route contract. *)
-  let gated_body =
-    let body = Fragment.term ~payload:true fragment in
-    if rs.rs_purpose = Cabol_kernel.Script_context.Spending then
-      Basic_spent_ref.guard ~fault_guards:true ~context_var:"ctx" body
-    else body
-  in
+  let gated_body = Fragment.term ~payload:true fragment in
   let raw_program =
     Cabol_backend.Cps_builder.program ~name:"adabasic-scriptcontext-narrowing"
       ~params:[ "ctx" ]
