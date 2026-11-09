@@ -17,8 +17,11 @@
     where the item the lowering reads/writes triggers it; everywhere
     else HEAD == L37F (same rc, byte-identical UPLC when both compile,
     same refusal up to the decided D4 column when both refuse).
-    Refusal messages are pinned exactly, including the decided D4
-    column. The M1 hint line is pinned as a substring.
+    The byte-identity leg compiles the HEAD side with the lane-48/57
+    bisection switches (see [head_sw_env]/[head_sw_args]); refusal pins
+    use the plain gate-on command. Refusal messages are pinned exactly,
+    including the decided D4 column. The M1 hint line is pinned as a
+    substring.
 
     Round-6-exe note: every M1/M2-fixed/M3-new cell fails on the
     round-6 exe (verified once, manually): M1 cells compile there,
@@ -41,16 +44,30 @@ let base_exe = Ref_exe.resolve Ref_exe.Lane37_f
 
 let raw_tmp = Filename.get_temp_dir_name ()
 
-let compile_with exe ~source ~opt =
+(** Lane 60 round 2 (controller decision on the round-1 blocker): [~extra_env]
+    prefixes the child command with [env] assignments, so the switches below
+    affect only that compiler run. The test process environment is never
+    mutated (OUnit2 fails tests that change it). Same shape as
+    reg_CBL62_operand_matrix.ml [run_cli]. *)
+let compile_with ?(extra_env = []) ?(extra_args = []) exe ~source ~opt =
   let path = Filename.temp_file ~temp_dir:raw_tmp "r7" ".cabol" in
   let out = path ^ ".uplc" in
   let oc = open_out path in
   output_string oc source;
   close_out oc;
   let cmd =
-    Printf.sprintf "%s compile %s -o %s%s" (Filename.quote exe)
-      (Filename.quote path) (Filename.quote out)
-      (if opt = "o1" then " -O 1" else "")
+    String.concat " "
+      ((if extra_env = [] then []
+        else [ "env" ] @ List.map Filename.quote extra_env)
+      @ [
+          Filename.quote exe;
+          "compile";
+          Filename.quote path;
+          "-o";
+          Filename.quote out;
+        ]
+      @ (if opt = "o1" then [ "-O"; "1" ] else [])
+      @ List.map Filename.quote extra_args)
   in
   let ic = Unix.open_process_in (cmd ^ " 2>&1") in
   let buf = Buffer.create 1024 in
@@ -135,6 +152,22 @@ let contains needle hay =
     else go (i + 1)
   in
   go 0
+
+(** Byte-identity switch set (controller decision on the round-1 blocker;
+    same situation as the CBL62 matrix byte-identity invariants, lanes 48
+    and 57): the HEAD side of an [Identical] comparison compiles with the
+    totprec switch ([CABOL_DEBUG_UPLC_DISABLE=totprec], lane 34),
+    [--unchecked=payload-shape] (lane 48 payload-shape gate) and
+    [CABOL_DEBUG_D2_DISABLE=1] (lane 57 D2 kind-probe drops, user decision
+    2026-11-05), so the switched HEAD bytes reproduce the pre-delta L37F
+    bytes. The L37F side stays unswitched, and every refusal-message pin
+    and every other assertion is untouched. The env assignments are
+    threaded per child process ([~extra_env]); the test process
+    environment is never mutated. *)
+let head_sw_env =
+  [ "CABOL_DEBUG_UPLC_DISABLE=totprec"; "CABOL_DEBUG_D2_DISABLE=1" ]
+
+let head_sw_args = [ "--unchecked=payload-shape" ]
 
 type expectation =
   | HeadRefuses of { code : string; message : string; hint : string }
@@ -430,7 +463,16 @@ let run_cell (c : cell) _ =
   let source = prog ~ws:c.ws ~linkage:c.linkage ~body:c.body in
   List.iter
     (fun opt ->
-      let h_rc, h_out, h_uplc = compile_with head_exe ~source ~opt in
+      (* Only the byte-identity comparison uses the switch set, on the
+         HEAD side only; refusal cells keep the plain command so their
+         pins still exercise gate-on behavior. *)
+      let h_rc, h_out, h_uplc =
+        match c.expect with
+        | Identical ->
+            compile_with head_exe ~source ~opt ~extra_env:head_sw_env
+              ~extra_args:head_sw_args
+        | HeadRefuses _ | BothRefuse _ -> compile_with head_exe ~source ~opt
+      in
       let b_rc, b_out, b_uplc = compile_with base_exe ~source ~opt in
       let tag = Printf.sprintf "%s@%s" c.cname opt in
       (match c.expect with
