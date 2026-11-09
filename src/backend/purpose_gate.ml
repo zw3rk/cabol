@@ -81,7 +81,7 @@ let of_kernel_purpose (p : Cabol_kernel.Script_context.purpose) : purpose =
     unpacks (the TxInfo envelope and each ScriptInfo field against the
     shared purpose-payload table), instead of a separate pre-walk
     re-decoding ScriptContext / ScriptInfo / TxOutRef / Maybe ahead of
-    this one. The check set is exactly [gate_payload_term]'s, in the same
+    this one. The check set is exactly the old separate pre-walk's, in the same
     order relative to the body, with every failure the same error term;
     only the duplicate context and ScriptInfo walks are gone. [payload]
     is required (not optional) so no unerasable optional stands before
@@ -93,7 +93,7 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
   (* Lane 63: binder pool for the payload section below. The tag walk
      above draws exactly the 38 [for_body] names in the same order as
      before, so tag-gate evidence is unchanged; the payload section draws
-     from this disjoint [pz] pool, exactly as [gate_payload_term] did. *)
+     from this disjoint [pz] pool, exactly as the old pre-walk did. *)
   let pool = ref (for_payload_body ~body) in
   let fresh () =
     match !pool with
@@ -512,17 +512,9 @@ let gate_program ~reject ~purpose (program : C.program) : C.program =
       { program with
         body = gate_term ~sp ~context_var ~reject ~purpose ~body:program.body }
 
-(** Lane 48r2 S3: the ScriptInfo payload gate for teaching routes.
-
-    Lane 63: thin wrapper over [gate_term ~payload:true]; the fused
-    single walk proves exactly this check set (tag, arity, TxInfo
-    envelope, every payload field) in the same order with the same
-    error term. New call sites pass [~payload:true] to the term
-    finalizer instead of wrapping. *)
-let gate_payload_term ~sp ~context_var ~reject ~purpose ~(body : C.term) =
-  (* Lane 63: the fused walk proves exactly the old wrapper's check set. *)
-  gate_term_core ~sp ~context_var ~reject ~purpose ~payload:true ~body
-
-(** Binder pool for payload-gate source-map evidence: the same names
-    [gate_payload_term] bound for [body]. *)
-let payload_binder_names ~body = for_payload_body ~body
+(** Lane 63: the separate pre-walk is gone. [gate_term_core] with
+    [~payload:true] proves exactly its old check set (tag, arity, TxInfo
+    envelope, every payload field) fused into the discharged guard's own
+    walk; call sites pass [~payload:true] to the term finalizer instead
+    of wrapping. [for_payload_body] above remains the payload
+    section's binder pool. *)

@@ -58,8 +58,8 @@ val gate_term_core :
   Cabol_cps.Cps_ast.term
 (** Lane 63: [gate_term] with an explicit payload switch. [payload] is
     required (not optional) so no unerasable optional stands before the
-    labeled body; [gate_term] fixes it to [false], [gate_payload_term]
-    to [true]. *)
+    labeled body; [gate_term] fixes it to [false], and the term
+    finalizer's [~payload:true] selects the fused payload walk. *)
 
 val gate_program :
   reject:string ->
@@ -69,24 +69,3 @@ val gate_program :
 (** Gate a whole program on its first parameter, the ScriptContext. A program
     with no parameters is returned unchanged: it binds no context, so there is
     nothing to gate. *)
-
-val gate_payload_term :
-  sp:Cps_builder.span ->
-  context_var:string ->
-  reject:string ->
-  purpose:purpose ->
-  body:Cabol_cps.Cps_ast.term ->
-  Cabol_cps.Cps_ast.term
-
-(** The binder pool [gate_payload_term] uses for [body]: the same names a
-    source map must attribute to the payload wrapper. *)
-val payload_binder_names : body:Cabol_cps.Cps_ast.term -> string list
-(** Lane 48r2 S3: wrap [body] in the payload gate. On top of [gate_term]'s
-    tag and arity, every payload field is checked against the shared
-    purpose-payload table (first-level Data kinds, TxOutRef/Credential/
-    Maybe shapes, TxCert/Voter/GovernanceAction tag bounds, full
-    ProposalProcedure); every failure is the error term. The wrapper is
-    unconditional — its only caller refuses [--unchecked] outright, so it
-    runs under default checks alone. Wrapper names are chosen against a
-    census of [body], so they cannot collide with anything already bound
-    there (including a [gate_term] wrapper). *)
