@@ -1455,7 +1455,13 @@ test-cost-unit: ## Run the cost harness unit tests (fake compiler and evaluator,
 .PHONY: test-cost-fixture-matrix
 # Ruling 5 (2026-10-14): the five locked vesting fixtures share one verdict
 # matrix (48 accept / 70 reject under the fixed evaluator). Part of
-# `make test` since strictness round 2 landed. The EXIT trap deletes the temporary directory on success and on failure,
+# `make test` since strictness round 2 landed. Under D2 (user decision
+# 2026-11-05) a default-level reject may arrive as an evaluator fault
+# instead of the named check, per frontend, so the locked-equality
+# comparison uses the D2 profile: same verdict required, a reject row
+# whose kind moves between check and evaluator is reported, not a
+# difference; accept<->reject still fails; rows compiled below O3 stay
+# strict. The EXIT trap deletes the temporary directory on success and on failure,
 # then exits with the status of the failing command.
 test-cost-fixture-matrix: ## Check that the five locked vesting fixtures have one verdict matrix (reference PasCard)
 	work=$$(mktemp -d) && \
@@ -1475,7 +1481,8 @@ test-cost-fixture-matrix: ## Check that the five locked vesting fixtures have on
 		--case locked-fc01-adabasic \
 		--case locked-fc01-karda \
 		--case locked-fc01-cardalog \
-		--reference locked-fc01-pascard
+		--reference locked-fc01-pascard \
+		--profile d2
 
 .PHONY: test-cost-rewarding-accept
 # Ruling 13 (2026-10-14): one REWARDING accept per language, checked
