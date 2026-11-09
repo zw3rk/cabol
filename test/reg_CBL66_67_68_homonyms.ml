@@ -902,8 +902,10 @@ let run_cell (c : cell) _ =
           let m_verdict = eval_verdict m_uplc in
           (* Byte identity with the switch set: HEAD must reproduce
              the pre-lane-34 MAIN bytes exactly (the payload-shape
-             gate and the D2/P4 drops are the only other post-base
-             codegen deltas). *)
+             gate and the D2/P4 drops are the post-base codegen
+             deltas reachable by these cells' shapes; other
+             certifying/proposing programs differ even with the set,
+             review r1 N2). *)
           let _, _, s_uplc =
             compile_with head_exe ~source ~opt ~totprec:true ~no_d2:true
               ~keep_p4:true ~extra_args:head_sw_args

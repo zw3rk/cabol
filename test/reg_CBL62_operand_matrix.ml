@@ -7141,9 +7141,12 @@ let run_inv_cell c _ =
                switch, and lane 60 round 3 (controller decision) adds
                the P4 roundtrip-keep switch: the payload-shape gate,
                the D2 kind-probe drops and the P4 roundtrip removals
-               are the only post-base codegen deltas, so with all four
-               switches HEAD matches the base bytes while the rules-on
-               comparison above keeps pinning the gate-on behavior.
+               are the post-base codegen deltas reachable by these
+               cells' shapes (other certifying/proposing programs
+               differ even with the set; review r1 N2), so with all
+               four switches HEAD matches the base bytes while the
+               rules-on comparison above keeps pinning the gate-on
+               behavior.
                The D2 switch is a no-op at -O1 (D2 is inert there)
                while the P4 switch restores the roundtrip at every
                level; both are set on both levels so the switch set
