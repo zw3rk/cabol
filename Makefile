@@ -1510,14 +1510,21 @@ test-cost-rewarding-accept: ## Check one REWARDING accept and its controls per l
 
 .PHONY: test-cost-unchecked-user-matrix
 # Guard-flags F10: the user-Data rows of the five locked vesting fixtures
-# are identical (verdict and reject kind) with all classes off and with
-# fault-guards alone. Ledger and purpose rows are not compared: those
-# classes may change verdicts and kinds on their own subjects, and
-# fault-guards may change a reject kind from check to evaluator fault.
-# The all-off `equal` gates; the fault-only `equal` is shown for the
-# record (lawful ledger kind differences) and the user-rows script gates.
-# Part of `make test`. The EXIT trap deletes the temporary directory on
-# success and on failure, then exits with the status of the failing command.
+# share one verdict with all classes off and with fault-guards alone.
+# Ledger and purpose rows are not compared: those classes may change
+# verdicts and kinds on their own subjects, and fault-guards may change
+# a reject kind from check to evaluator fault. Under D2 (user decision
+# 2026-11-05) a default-level reject may also arrive as an evaluator
+# fault instead of the named check, per frontend, so both `equal` calls
+# and the user-rows script use the D2 kind allowance (same verdict
+# required, check<->evaluator reported/tolerated; accept<->reject still
+# fails; rows compiled below O3 stay strict). Both matrices are built
+# before any gating check, so a failing `equal` can never route the
+# script at a matrix that was never written. The all-off `equal` gates;
+# the fault-only `equal` is shown for the record (lawful ledger kind
+# differences) and the user-rows script gates. Part of `make test`.
+# The EXIT trap deletes the temporary directory on success and on
+# failure, then exits with the status of the failing command.
 test-cost-unchecked-user-matrix: ## Check unchecked user-Data rows match across the five fixtures
 	work=$$(mktemp -d) && \
 	trap 'status=$$?; rm -rf "$$work"; exit $$status' EXIT && \
@@ -1531,21 +1538,6 @@ test-cost-unchecked-user-matrix: ## Check unchecked user-Data rows match across 
 		--case locked-fc01-karda \
 		--case locked-fc01-cardalog \
 		--compile-arg=--unchecked=ledger-context,fault-guards,purpose && \
-	python3 scripts/cost/guard.py equal "$$work/all.json" \
-		--case locked-fc01-cabol \
-		--case locked-fc01-pascard \
-		--case locked-fc01-adabasic \
-		--case locked-fc01-karda \
-		--case locked-fc01-cardalog \
-		--reference locked-fc01-pascard \
-		--profile unchecked && \
-	python3 scripts/test/cost/check_unchecked_user_rows.py "$$work/all.json" \
-		--reference locked-fc01-pascard \
-		--case locked-fc01-cabol \
-		--case locked-fc01-pascard \
-		--case locked-fc01-adabasic \
-		--case locked-fc01-karda \
-		--case locked-fc01-cardalog && \
 	python3 scripts/cost/guard.py matrix \
 		--bindir _build/install/default/bin \
 		--out "$$work/fault.json" \
@@ -1556,6 +1548,21 @@ test-cost-unchecked-user-matrix: ## Check unchecked user-Data rows match across 
 		--case locked-fc01-karda \
 		--case locked-fc01-cardalog \
 		--compile-arg=--unchecked=fault-guards && \
+	python3 scripts/cost/guard.py equal "$$work/all.json" \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog \
+		--reference locked-fc01-pascard \
+		--profile unchecked,d2 && \
+	python3 scripts/test/cost/check_unchecked_user_rows.py "$$work/all.json" \
+		--reference locked-fc01-pascard \
+		--case locked-fc01-cabol \
+		--case locked-fc01-pascard \
+		--case locked-fc01-adabasic \
+		--case locked-fc01-karda \
+		--case locked-fc01-cardalog && \
 	python3 scripts/cost/guard.py equal "$$work/fault.json" \
 		--case locked-fc01-cabol \
 		--case locked-fc01-pascard \
@@ -1563,7 +1570,7 @@ test-cost-unchecked-user-matrix: ## Check unchecked user-Data rows match across 
 		--case locked-fc01-karda \
 		--case locked-fc01-cardalog \
 		--reference locked-fc01-pascard \
-		--profile unchecked; \
+		--profile unchecked,d2; \
 	test $$? -le 1 && \
 	python3 scripts/test/cost/check_unchecked_user_rows.py "$$work/fault.json" \
 		--reference locked-fc01-pascard \
