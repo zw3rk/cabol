@@ -1065,7 +1065,7 @@
 ; either.
 (test
  (name reg_CBL66_67_68_r8)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_CBL66_67_68_r8)
  (deps ../src/cabol.exe)
  (action
@@ -1081,7 +1081,7 @@
 ; diagnostic / UPLC at -O1 and default; fails closed without either.
 (test
  (name reg_CBL66_67_68_r9)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_CBL66_67_68_r9)
  (deps ../src/cabol.exe)
  (action
@@ -1098,7 +1098,7 @@
 ; without either.
 (test
  (name reg_CBL66_67_68_r10)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_CBL66_67_68_r10)
  (deps ../src/cabol.exe)
  (action
