@@ -181,7 +181,20 @@ let client_source =
    install tree); Surface_bridge's row in Pascard's import table is
    still 24c801bb1e880035ed297c678475e207. *)
 let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
-let pascard_cmi_digest = "bb57699614dd1581fe4de216342bb0c9"
+(* Lane 60 r3 (P4 roundtrip-keep bisection switch): Part A adds
+   [p4_roundtrip_keep] to [Check_policy] (.mli), so the Check_policy
+   interface CRC moves and every CMI naming [Check_policy.t] moves
+   with it. Pascard names [Check_policy.t] (EP decode builder
+   policy), so Pascard moves bb57699614dd1581fe4de216342bb0c9 ->
+   bc0b4ec14dfa61189fb02c6cf887f54f (Interfaces imported row for
+   Cabol_pascard__Pascard of a fresh @install build, confirmed by
+   direct ocamlobjinfo as well as this test). Transform's .mli is
+   untouched and Lower/bridge name no Check_policy type, so Lower
+   still 77f7a63cb2e899029c2c8a7863181972 (its assert passes) and
+   bridge still 24c801bb1e880035ed297c678475e207. The src/ diff
+   since round-2 HEAD is exactly check_policy.{ml,mli} +
+   transform.ml, so no other closure member can have moved. *)
+let pascard_cmi_digest = "bc0b4ec14dfa61189fb02c6cf887f54f"
 let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
 let lower_unit = "Cabol_pascard__Lower"
 let pascard_unit = "Cabol_pascard__Pascard"
