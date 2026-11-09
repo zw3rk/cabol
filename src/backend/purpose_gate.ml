@@ -314,6 +314,24 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
         check_field f v (fun () -> check_all frest vrest)
     | (_, _) -> reject_term
   in
+  (* Lane 63: the context tag (0) and exact triple arity, restoring the
+     separate pre-walk's check set: the tag walk above proves at-least-3
+     and never reads the context tag. Both run only with [payload]. *)
+  let check_ctx_tag c_pair next =
+    let tag_k = fresh () and tagv = fresh () in
+    Cps_builder.letcont sp tag_k [ tagv ]
+      (expect_tag_on tagv 0 next)
+      (Cps_builder.prim sp C.PFstPair [ pv c_pair ] tag_k)
+  in
+  let check_ctx_arity c_t2 next =
+    let tail_k = fresh () and tail = fresh () in
+    let null_k = fresh () and is_null = fresh () in
+    Cps_builder.letcont sp tail_k [ tail ]
+      (Cps_builder.letcont sp null_k [ is_null ]
+         (Cps_builder.if_ sp (pv is_null) next reject_term)
+         (Cps_builder.prim sp C.PNullList [ pv tail ] null_k))
+      (Cps_builder.prim sp C.PTailList [ pv c_t2 ] tail_k)
+  in
   (* Lane 48r3 B2: the TxInfo envelope (tag 0, exactly 16 Conway fields,
      as CardaLog checks) is validated here; TxInfo field contents stay
      readers' business, as in the CardaLog gate. *)
@@ -419,11 +437,12 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
           (Cps_builder.prim sp C.PHeadList [ v sp c_t2 ] si_k)
       in
       let si_head_null =
-        (* Lane 63: with [payload] the TxInfo envelope is proven here,
-           on the already-walked context fields, before the ScriptInfo
-           checks below — the same order as the separate pre-walk it
-           replaces. [c_fields] is proven non-empty by the first step
-           above, so the head cannot fault. *)
+        (* Lane 63: with [payload] the exact triple arity is proven here
+           (the walk above only proves at-least-3), then the TxInfo
+           envelope on the already-walked context fields, before the
+           ScriptInfo checks below — the same order as the separate
+           pre-walk it replaces. [c_fields] is proven non-empty by the
+           first step above, so the heads cannot fault. *)
         let after_txinfo =
           if payload then
             let tx_h = fresh () and tx_h_k = fresh () in
@@ -432,8 +451,12 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
               (Cps_builder.prim sp C.PHeadList [ v sp c_fields ] tx_h_k)
           else si_head
         in
+        let after_arity =
+          if payload then check_ctx_arity c_t2 after_txinfo
+          else after_txinfo
+        in
         Cps_builder.letcont sp si_hn_k [ si_hn ]
-          (Cps_builder.if_ sp (v sp si_hn) reject_term after_txinfo)
+          (Cps_builder.if_ sp (v sp si_hn) reject_term after_arity)
           (Cps_builder.prim sp C.PNullList [ v sp c_t2 ] si_hn_k)
       in
       (* The context walk takes two tails and heads the rest (extra
@@ -444,9 +467,14 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
         step c_n1_k c_n1 c_t1_k c_t1 c_fields
           (step c_n2_k c_n2 c_t2_k c_t2 c_t1 si_head_null)
       in
-      let c_snd =
+      let c_snd_plain =
         Cps_builder.letcont sp c_snd_k [ c_fields ] c_tails
           (Cps_builder.prim sp C.PSndPair [ v sp c_pair ] c_snd_k)
+      in
+      (* Lane 63: with [payload] the context tag is proven right after
+         the unwrap, before the field walk below. *)
+      let c_snd =
+        if payload then check_ctx_tag c_pair c_snd_plain else c_snd_plain
       in
       let c_uncons =
         Cps_builder.letcont sp c_uc_k [ c_pair ] c_snd
