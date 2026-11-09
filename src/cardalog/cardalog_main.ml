@@ -52,7 +52,9 @@ let usage () =
     \  --family-diagnostic switches the failure output to the machine-readable\n\
     \  cabol.family.diagnostic/v1 JSON; it may appear before or after FILE\n\
     \  --unchecked=CLASS[,CLASS...] and --checked=CLASS|all select run-time\n\
-    \  check classes (ledger-context, fault-guards, purpose); --checked wins"
+    \  check classes (ledger-context, fault-guards, purpose, payload-shape,\n\
+    \  purpose-tag, scriptinfo-payload, txinfo-arity, txoutref-walk,\n\
+    \  field-kinds); --checked wins"
 
 let default_uplc_path (src : string) : string =
   let base =
@@ -473,7 +475,8 @@ let validate_public_profile_artifact artifact =
                       (Cabol_backend.Source_map_v3_reader.error_to_string
                          error)))
 
-let run_with_check_policy ~where ~input_file ~family_diagnostic check_cli k =
+let run_with_check_policy ?requested_optimization ~where ~input_file
+    ~family_diagnostic check_cli k =
   let status = match where with `Public -> 2 | `Product -> 1 in
   match Cardalog_tooling.read_file input_file with
   | Error message ->
@@ -489,6 +492,14 @@ let run_with_check_policy ~where ~input_file ~family_diagnostic check_cli k =
           emit_structured_failure ~command:"compile" failure ~family_diagnostic;
           status
       | Ok (policy, refusal) ->
+          (* D2 (user decision 2026-11-05) keys off the effective level:
+             requested, else the O3 backend default. *)
+          let policy =
+            Cabol_common.Check_policy.with_d2_for_level
+              (Option.value requested_optimization
+                 ~default:Cabol_common.Optimization_level.default)
+              policy
+          in
           Cabol_common.Check_policy.report policy;
           match refusal with
           | Some failure ->
@@ -502,8 +513,9 @@ let run_with_check_policy ~where ~input_file ~family_diagnostic check_cli k =
 let cmd_compile_public_profile ?requested_optimization
     ?(check_cli = Cabol_common.Check_policy.empty_cli)
     (profile : public_compile_profile) =
-  run_with_check_policy ~where:`Public ~input_file:profile.source
-    ~family_diagnostic:true check_cli (fun check_policy ->
+  run_with_check_policy ?requested_optimization ~where:`Public
+    ~input_file:profile.source ~family_diagnostic:true check_cli
+    (fun check_policy ->
   match public_profile_preflight profile with
   | Error message ->
       prerr_endline ("cardalog compile: " ^ message);
@@ -650,8 +662,8 @@ let cmd_compile_native ?requested_optimization
     ?(check_cli = Cabol_common.Check_policy.empty_cli) (path : string)
     (out_opt : string option) ~(source_map : bool) ~(params_sidecar : string option)
     ~(blueprint_opt : string option) ~family_diagnostic : int =
-  run_with_check_policy ~where:`Product ~input_file:path ~family_diagnostic
-    check_cli (fun check_policy ->
+  run_with_check_policy ?requested_optimization ~where:`Product
+    ~input_file:path ~family_diagnostic check_cli (fun check_policy ->
   match
     Cardalog_tooling.compile_bounded_auth_structured_with
       ~requested_optimization ~params_sidecar ~input_file:path

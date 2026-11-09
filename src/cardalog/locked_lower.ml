@@ -56,8 +56,12 @@ let walk_list scope ?(check_kind = true) ?(checked_elem = true) (span : Builder.
              (Builder.app span (Builder.var span loop) [ converted ])))
   in
   if check_kind then
-    expect_data_tag scope ~fault:true span Bool list_data data_tag_list (fun () ->
-        enter ())
+    expect_data_tag scope ~fault:true span Bool list_data data_tag_list
+      (fun converted ->
+        Ok
+          (Builder.let_ span loop
+             (fix_app span (lambda self (lambda lst body)))
+             (Builder.app span (Builder.var span loop) [ converted ])))
   else enter ()
 
 (* Membership in a list of a declared-width byte scalar. Every element
@@ -97,13 +101,12 @@ let walk_width_list scope (span : Builder.span) (loc : Syntax.span) bound
         in
         Ok (Builder.if_ span is_null (Builder.var span sat) nonempty))
   in
-  expect_data_tag scope ~fault:true span Bool list_data data_tag_list (fun () ->
-      with_prim scope span C.PUnListData [ list_data ] (fun converted ->
-          Ok
-            (Builder.let_ span loop
-               (fix_app span (lambda self (lambda lst (lambda sat body))))
-               (Builder.app span (Builder.var span loop)
-                  [ converted; false_term span ]))))
+  expect_data_tag scope ~fault:true span Bool list_data data_tag_list (fun converted ->
+      Ok
+        (Builder.let_ span loop
+           (fix_app span (lambda self (lambda lst (lambda sat body))))
+           (Builder.app span (Builder.var span loop)
+              [ converted; false_term span ])))
 
 (* Bind-or-test one member position inside a walk row: unbound
    variables bind, bound variables and literals test (a miss tries the
@@ -184,7 +187,7 @@ let walk_map scope ?(user_data = false) (span : Builder.span) key_rep val_rep ma
   let unwrap () = with_prim scope span C.PUnMapData [ map_data ] start in
   (* A map projected from datum or redeemer Data misses on the wrong
      kind. A ledger mint or value map keeps the bare unwrap. *)
-  if user_data then expect_data_tag scope span Bool map_data data_tag_map unwrap
+  if user_data then expect_data_tag scope span Bool map_data data_tag_map (fun _ -> unwrap ())
   else unwrap ()
 
 (* EP-F1 M3: the `map_member` builtin enumerates key/value pairs,
@@ -479,10 +482,9 @@ let branch_zero_ctor scope (span : Builder.span) scrutinee alts ~fatal =
   let fatal = owned && checks_ledger scope in
   let reject = if fatal then malformed else miss in
   let owned_open = owned && not (checks_ledger scope) in
-  let after_kind () =
-    with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
-        with_prim scope span C.PFstPair [ pair ] (fun tag ->
-            with_prim scope span C.PSndPair [ pair ] (fun fields ->
+  let after_kind pair =
+    with_prim scope span C.PFstPair [ pair ] (fun tag ->
+        with_prim scope span C.PSndPair [ pair ] (fun fields ->
                 (* Take the field-check continuation names before the tag
                    selection lowers, in [with_prim]'s own order: whether or
                    not the check below is emitted, later fresh names - and
@@ -522,7 +524,7 @@ let branch_zero_ctor scope (span : Builder.span) scrutinee alts ~fatal =
                   Ok
                     (Builder.letcont span check_k [ check_r ]
                        (Builder.if_ span (Builder.var span check_r) body reject)
-                       (Builder.prim span C.PNullList [ fields ] check_k)))))
+                       (Builder.prim span C.PNullList [ fields ] check_k))))
   in
   (* The tag tests are clause selection and stay. The kind test is a
      ledger shape check and a fault guard: either class off drops it.
@@ -530,7 +532,12 @@ let branch_zero_ctor scope (span : Builder.span) scrutinee alts ~fatal =
      [unConstrData] follows on every path; the empty-field and
      unknown-tag checks are not fault guards. *)
   if fatal then
-    if !(scope.terminal) && not (checks_fault scope) then after_kind ()
+    (* D2 (user decision 2026-11-05): drop at default/O3 too — the
+       terminal gate stays and [unConstrData] follows on every path. *)
+    if
+      !(scope.terminal)
+      && (not (checks_fault scope) || CP.d2_on scope.policy)
+    then with_prim scope span C.PUnConstrData [ scrutinee ] after_kind
     else
       with_prim scope span C.PChooseData
         [
@@ -543,12 +550,11 @@ let branch_zero_ctor scope (span : Builder.span) scrutinee alts ~fatal =
           Builder.bool span false;
         ]
         (fun is_constr ->
-          let* yes = after_kind () in
+          let* yes = with_prim scope span C.PUnConstrData [ scrutinee ] after_kind in
           Ok (Builder.if_ span is_constr yes malformed))
   else if checks_ledger scope then
-    expect_data_tag scope ~fault:true span Bool scrutinee data_tag_constr (fun () ->
-        after_kind ())
-  else after_kind ()
+    expect_data_tag scope ~fault:true span Bool scrutinee data_tag_constr after_kind
+  else with_prim scope span C.PUnConstrData [ scrutinee ] after_kind
 
 let rec lower_goals scope (goals : T.goal list) bound k =
   match goals with

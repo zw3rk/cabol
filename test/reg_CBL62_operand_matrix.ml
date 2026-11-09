@@ -596,7 +596,15 @@ let run_cli ?(extra_env = []) exe args =
 
 let totprec_env = [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ]
 
-let cli_compile_o1 ?(totprec = false) ?(extra_args = []) exe source =
+(** D2 bisection switch: [CABOL_DEBUG_D2_DISABLE=1] keeps the D2 kind
+    probes on the HEAD side, restoring the pre-D2 bytes for the
+    byte-identity comparisons below (user decision 2026-11-05 drops
+    them at default/O3). Threaded per-run through [run_cli], like
+    [totprec_env]; the test process environment is never mutated. *)
+let no_d2_env = [ "CABOL_DEBUG_D2_DISABLE=1" ]
+
+let cli_compile_o1 ?(totprec = false) ?(no_d2 = false) ?(extra_args = [])
+    exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -609,8 +617,9 @@ let cli_compile_o1 ?(totprec = false) ?(extra_args = []) exe source =
           let status, out =
             run_cli exe
               ~extra_env:
-                (if totprec then [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ]
-                 else [])
+                ((if totprec then [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ]
+                  else [])
+                @ (if no_d2 then no_d2_env else []))
               ([ "compile"; path; "-O"; "1"; "-o"; uplc_path ]
               @ extra_args)
           in
@@ -628,7 +637,8 @@ let cli_compile_o1_sw exe source =
 
 (* Default optimization level (no -O flag): the invariant test pins
    base outcomes at both -O1 and default, so HEAD must match at both. *)
-let cli_compile_default ?(totprec = false) ?(extra_args = []) exe source =
+let cli_compile_default ?(totprec = false) ?(no_d2 = false) ?(extra_args = [])
+    exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -640,7 +650,9 @@ let cli_compile_default ?(totprec = false) ?(extra_args = []) exe source =
         (fun () ->
           let status, out =
             run_cli exe
-              ~extra_env:(if totprec then totprec_env else [])
+              ~extra_env:
+                ((if totprec then totprec_env else [])
+                @ (if no_d2 then no_d2_env else []))
               ([ "compile"; path; "-o"; uplc_path ] @ extra_args)
           in
           if status = 0 then (status, read_file uplc_path)
@@ -648,8 +660,8 @@ let cli_compile_default ?(totprec = false) ?(extra_args = []) exe source =
 
 (* Copybook variant: the source and its COPY book live in one fresh
    directory (COPY resolves next to the source file). *)
-let cli_compile_opt_copybook ?(totprec = false) ?(extra_args = []) exe ~opt
-    source ~copy_name ~copy_content =
+let cli_compile_opt_copybook ?(totprec = false) ?(no_d2 = false)
+    ?(extra_args = []) exe ~opt source ~copy_name ~copy_content =
   let dir =
     Filename.concat (Filename.get_temp_dir_name ())
       (Printf.sprintf "cbl62inv_%d_%d" (Unix.getpid ())
@@ -678,7 +690,9 @@ let cli_compile_opt_copybook ?(totprec = false) ?(extra_args = []) exe ~opt
         (fun () ->
           let status, out =
             run_cli exe
-              ~extra_env:(if totprec then totprec_env else [])
+              ~extra_env:
+                ((if totprec then totprec_env else [])
+                @ (if no_d2 then no_d2_env else []))
               ([ "compile"; src_path; "-o"; uplc_path ] @ opt @ extra_args)
           in
           if status = 0 then (status, read_file uplc_path)
@@ -7123,29 +7137,33 @@ let run_inv_cell c _ =
             rules_on "dflt" head_dflt base_dflt;
             (* Byte identity with the switches set: HEAD must reproduce
                the pre-lane-34 base bytes exactly. Lane 48 adds
-               [--unchecked=payload-shape] to the totprec switch: the
-               payload-shape gate is the only post-base codegen delta,
-               so with both switches HEAD matches the base bytes while
-               the rules-on comparison above keeps pinning the
-               gate-on behavior. *)
+               [--unchecked=payload-shape] to the totprec switch, and
+               lane 57 (D2, user decision 2026-11-05) adds the D2
+               bisection switch: the payload-shape gate and the D2
+               kind-probe drops are the only post-base codegen deltas,
+               so with all three switches HEAD matches the base bytes
+               while the rules-on comparison above keeps pinning the
+               gate-on behavior. The D2 switch is a no-op at -O1 (D2
+               is inert there); it is set on both levels so the switch
+               set stays uniform. *)
             let no_payload = [ "--unchecked=payload-shape" ] in
             let head_sw_o1 =
               match c.icopy with
               | None ->
-                  cli_compile_o1 ~totprec:true ~extra_args:no_payload
-                    new_exe source
+                  cli_compile_o1 ~totprec:true ~no_d2:true
+                    ~extra_args:no_payload new_exe source
               | Some (copy_name, copy_content) ->
-                  cli_compile_opt_copybook ~totprec:true
+                  cli_compile_opt_copybook ~totprec:true ~no_d2:true
                     ~extra_args:no_payload new_exe ~opt:[ "-O"; "1" ]
                     source ~copy_name ~copy_content
             in
             let head_sw_dflt =
               match c.icopy with
               | None ->
-                  cli_compile_default ~totprec:true ~extra_args:no_payload
-                    new_exe source
+                  cli_compile_default ~totprec:true ~no_d2:true
+                    ~extra_args:no_payload new_exe source
               | Some (copy_name, copy_content) ->
-                  cli_compile_opt_copybook ~totprec:true
+                  cli_compile_opt_copybook ~totprec:true ~no_d2:true
                     ~extra_args:no_payload new_exe ~opt:[] source
                     ~copy_name ~copy_content
             in

@@ -167,20 +167,56 @@ let karda_arts ~label ~path src =
             ^ String.concat "; "
                 (List.map Diagnostic.to_string outcome.diagnostics)))
 
-let pascard_arts =
-  let outcome = Cabol_pascard.Pascard.compile_file locked_pascard in
+let pascard_arts_of ~label outcome =
   match outcome.Compile.artifacts with
   | Some arts ->
-      assert_bool "pascard fixture: no Error diagnostics"
+      assert_bool (label ^ ": no Error diagnostics")
         (not (Diagnostic.has_error outcome.Compile.diagnostics));
       arts
   | None ->
       assert_failure
-        ("pascard fixture: no artifacts: "
+        (label ^ ": no artifacts: "
         ^ String.concat "; "
             (List.map Diagnostic.to_string outcome.Compile.diagnostics))
 
+let pascard_arts =
+  pascard_arts_of ~label:"pascard fixture"
+    (Cabol_pascard.Pascard.compile_file locked_pascard)
+
+let pascard_arts_o1 =
+  pascard_arts_of ~label:"pascard fixture o1"
+    (Cabol_pascard.Pascard.compile_file_with
+       ~requested_optimization:Cabol_common.Optimization_level.O1
+       locked_pascard)
+
+let karda_arts_o1 ~label ~path src =
+  match
+    (try
+       Ok
+         (Cabol_karda.Surface.compile_auto_with
+            ~requested_optimization:Cabol_common.Optimization_level.O1 ~path
+            src)
+     with
+    | Invalid_argument message -> Error message)
+  with
+  | Error message -> assert_failure (label ^ ": compile refused: " ^ message)
+  | Ok (outcome : Compile.compile_outcome) -> (
+      match outcome.artifacts with
+      | Some arts ->
+          assert_bool (label ^ ": no Error diagnostics")
+            (not (Diagnostic.has_error outcome.diagnostics));
+          arts
+      | None ->
+          assert_failure
+            (label ^ ": no artifacts: "
+            ^ String.concat "; "
+                (List.map Diagnostic.to_string outcome.diagnostics)))
+
 let fixture_arts = karda_arts ~label:"fixture" ~path:locked_karda (read_file locked_karda)
+
+let fixture_arts_o1 =
+  karda_arts_o1 ~label:"fixture-o1" ~path:locked_karda
+    (read_file locked_karda)
 
 let second_src =
   "imports:`PlutusV3`VestingDatumV1;\n"
@@ -196,6 +232,12 @@ let second_arts =
     Filename.concat (Filename.dirname locked_karda) "boundary_second.karda"
   in
   karda_arts ~label:"second" ~path second_src
+
+let second_arts_o1 =
+  let path =
+    Filename.concat (Filename.dirname locked_karda) "boundary_second.karda"
+  in
+  karda_arts_o1 ~label:"second-o1" ~path second_src
 
 type kind = Accept | Explicit
 
@@ -355,6 +397,9 @@ let malformed =
     ("scriptinfo_wrong_kind",
      context ~tx_fields:good_tx_fields ~redeemer:(i 0) ~script_info:(i 0)) ]
 
+let outcome_string arts ctx =
+  Eval.string_of_outcome (Eval.evaluate_validator_with_data arts ctx)
+
 (* Tags other than 0 and 1 are the error term on the fixture and on the
    second program. Tag 0 and tag 1 stay in the agreement list above. *)
 let test_strict_closure _ =
@@ -367,20 +412,55 @@ let test_strict_closure _ =
       assert_kind ~label:("second-" ^ name) second_arts ctx Explicit)
     [ ("tag3", 3); ("tag200", 200) ]
 
+(** D2 reject-kind rule (2026-11-05): every malformed row keeps its
+    verdict at both levels, but a wrong kind at an immediately-unwrapped
+    position drops the probe at the default level, so the guarded
+    builtin faults (same fault on all three arts); at -O1 every row
+    keeps the named check. *)
+let default_fault name =
+  match name with
+  | "datum_integer" | "datum_wrong_kind" | "maybe_integer"
+  | "finite_wrong_kind" | "closure_wrong_kind" | "bound_wrong_kind"
+  | "interval_wrong_kind" | "txinfo_wrong_kind" | "context_wrong_kind"
+  | "scriptinfo_wrong_kind" ->
+      Some "Failure(\"unConstrData: expected Constr Data\")"
+  | "deadline_wrong_kind" | "finite_integer_wrong_kind" ->
+      Some "Failure(\"unIData: expected I Data\")"
+  | "signatories_extra_field" | "signatory_wrong_kind" ->
+      Some "Failure(\"unBData: expected B Data\")"
+  | "signatories_wrong_kind" ->
+      Some "Failure(\"unListData: expected Data (DataList _)\")"
+  | _ -> None
+
 let test_positive_agree _ =
   List.iter
     (fun (name, expected, ctx) ->
       assert_kind ~label:("karda-" ^ name) fixture_arts ctx expected;
       assert_kind ~label:("pascard-" ^ name) pascard_arts ctx expected;
-      assert_kind ~label:("second-" ^ name) second_arts ctx expected)
+      assert_kind ~label:("second-" ^ name) second_arts ctx expected;
+      assert_kind ~label:("karda-o1-" ^ name) fixture_arts_o1 ctx expected;
+      assert_kind ~label:("pascard-o1-" ^ name) pascard_arts_o1 ctx expected;
+      assert_kind ~label:("second-o1-" ^ name) second_arts_o1 ctx expected)
     positive
 
 let test_malformed_explicit _ =
   List.iter
     (fun (name, ctx) ->
-      assert_kind ~label:("karda-" ^ name) fixture_arts ctx Explicit;
-      assert_kind ~label:("pascard-" ^ name) pascard_arts ctx Explicit;
-      assert_kind ~label:("second-" ^ name) second_arts ctx Explicit)
+      (match default_fault name with
+      | None ->
+          assert_kind ~label:("karda-" ^ name) fixture_arts ctx Explicit;
+          assert_kind ~label:("pascard-" ^ name) pascard_arts ctx Explicit;
+          assert_kind ~label:("second-" ^ name) second_arts ctx Explicit
+      | Some fault ->
+          assert_equal ~msg:("karda-" ^ name) ~printer:(fun s -> s) fault
+            (outcome_string fixture_arts ctx);
+          assert_equal ~msg:("pascard-" ^ name) ~printer:(fun s -> s) fault
+            (outcome_string pascard_arts ctx);
+          assert_equal ~msg:("second-" ^ name) ~printer:(fun s -> s) fault
+            (outcome_string second_arts ctx));
+      assert_kind ~label:("karda-o1-" ^ name) fixture_arts_o1 ctx Explicit;
+      assert_kind ~label:("pascard-o1-" ^ name) pascard_arts_o1 ctx Explicit;
+      assert_kind ~label:("second-o1-" ^ name) second_arts_o1 ctx Explicit)
     malformed
 
 let suite =

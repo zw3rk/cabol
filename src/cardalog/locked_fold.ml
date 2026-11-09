@@ -56,7 +56,7 @@ let walk_list_fold scope ?(user_data = false) (span : Builder.span) mode elem_re
   let unwrap () = with_prim scope span C.PUnListData [ list_data ] start in
   (* A list projected from datum or redeemer Data misses on the wrong
      kind. A ledger output or signatory list keeps the bare unwrap. *)
-  if user_data then expect_data_tag scope span mode list_data data_tag_list unwrap
+  if user_data then expect_data_tag scope span mode list_data data_tag_list (fun _ -> unwrap ())
   else unwrap ()
 
 (* A bounded map walk threading the seen-list. *)
@@ -90,7 +90,7 @@ let walk_map_fold scope ?(user_data = false) (span : Builder.span) mode key_rep 
          (Builder.app span (Builder.var span loop) [ converted; init ]))
   in
   let unwrap () = with_prim scope span C.PUnMapData [ map_data ] start in
-  if user_data then expect_data_tag scope span mode map_data data_tag_map unwrap
+  if user_data then expect_data_tag scope span mode map_data data_tag_map (fun _ -> unwrap ())
   else unwrap ()
 
 (* The `list_member` builtin in a fold row. *)

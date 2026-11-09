@@ -109,6 +109,43 @@ let direct_fence =
     (compile ~label:"upper-direct-fence"
        "  require[\"upper\";tx[`validity;`to]>=1000];\n  1b\n")
 
+let compile_o1 ~label body =
+  let src = source ~body in
+  match
+    (try
+       Ok
+         (Cabol_karda.Surface.compile_auto_with
+            ~requested_optimization:Cabol_common.Optimization_level.O1
+            ~path:(label ^ ".karda") src)
+     with
+    | Invalid_argument message -> Error message)
+  with
+  | Error message -> assert_failure (label ^ ": compile refused: " ^ message)
+  | Ok (outcome : Compile.compile_outcome) -> (
+      match outcome.artifacts with
+      | Some arts ->
+          assert_bool (label ^ ": no Error diagnostics")
+            (not (Diagnostic.has_error outcome.diagnostics));
+          arts
+      | None ->
+          assert_failure
+            (label ^ ": no artifacts: "
+            ^ String.concat "; "
+                (List.map Diagnostic.to_string outcome.diagnostics)))
+
+let false_fence_o1 =
+  lazy
+    (compile_o1 ~label:"upper-false-fence-o1"
+       "  require[\"upper\";0b=(tx[`validity;`to]>=1000)];\n  1b\n")
+
+let direct_fence_o1 =
+  lazy
+    (compile_o1 ~label:"upper-direct-fence-o1"
+       "  require[\"upper\";tx[`validity;`to]>=1000];\n  1b\n")
+
+let outcome_string arts ctx =
+  Eval.string_of_outcome (Eval.evaluate_validator_with_data arts ctx)
+
 let finite t = constr P.Interval.Extended.finite_tag [ i t ]
 let neg_inf = constr P.Interval.Extended.neg_inf_tag []
 
@@ -138,20 +175,25 @@ let test_infinite_neg_is_false _ =
     (context (interval ~upper_ext:neg_inf ~upper_clos:closed))
     Explicit
 
+(** D2 reject-kind rule (2026-11-05): a non-constructor upper bound
+    drops the kind probe at the default level, so the guarded
+    unConstrData faults; at -O1 the named check stays. *)
 let test_non_constructor_rejects _ =
+  let fault = "Failure(\"unConstrData: expected Constr Data\")" in
   let bad =
-    [ ("integer", i 0);
-      ("list", dlist []);
-      ("map", U.Map []);
-      ("bytes", b "") ]
+    [ ("integer", i 0); ("list", dlist []); ("map", U.Map []); ("bytes", b "") ]
   in
   List.iter
     (fun (name, ext) ->
       let ctx = context (interval ~upper_ext:ext ~upper_clos:closed) in
-      assert_kind ~label:("false-fence-" ^ name) (Lazy.force false_fence) ctx
-        Explicit;
-      assert_kind ~label:("direct-" ^ name) (Lazy.force direct_fence) ctx
-        Explicit)
+      assert_equal ~msg:("false-fence-" ^ name) ~printer:(fun s -> s) fault
+        (outcome_string (Lazy.force false_fence) ctx);
+      assert_equal ~msg:("direct-" ^ name) ~printer:(fun s -> s) fault
+        (outcome_string (Lazy.force direct_fence) ctx);
+      assert_kind ~label:("false-fence-o1-" ^ name) (Lazy.force false_fence_o1)
+        ctx Explicit;
+      assert_kind ~label:("direct-o1-" ^ name) (Lazy.force direct_fence_o1)
+        ctx Explicit)
     bad
 
 let suite =

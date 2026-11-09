@@ -503,8 +503,8 @@ let validity_starts b ~context_var ~strict ~deadline_term ~reject ~success :
     let open_k = VP.fresh b "od_val_openk" in
     let is_open = VP.fresh b "od_val_open" in
     let eff_producer =
-      Ep_decode.expect_data_tag b ~d:cl_d ~want:0 ~reject (fun () ->
-        VP.un_constr b ~scrut:cl_d (fun cl_tag cl_fields ->
+      Ep_decode.expect_data_tag b ~d:cl_d ~want:0 ~reject (fun pair ->
+        VP.un_constr_pair b ~pair (fun cl_tag cl_fields ->
           Ep_decode.check_list_len b ~xs:cl_fields ~n:0 ~reject (fun () ->
         C.TLetCont (clo_k, [ is_closed ],
           C.TIf (VP.v b is_closed,

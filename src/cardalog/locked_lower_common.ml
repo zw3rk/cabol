@@ -403,24 +403,69 @@ let script_info_scalar_record (env : Locked_schema.env) ~boundary ~type_head fie
 let terminal_bool scope mode =
   match mode with Bool -> !(scope.terminal) | Fold _ | Count _ -> false
 
+(* D2 (user decision 2026-11-05): with the D2 bit set (default/O3
+   level) a [~fault:true] kind test drops the same way — the terminal
+   gate stays (a fault at a non-terminal point would preempt clause
+   selection); -O0/-O1 keep every named check.
+   B1 structural rule (2026-11-05): the drop must not trust the
+   continuation to unwrap. The helper emits the matching strict unwrap
+   itself — discarded but evaluated — so a wrong-kind scrutinee faults
+   on exactly the inputs the probe rejected. Drops fire only at Bool
+   terminal points, where the continuation's named miss is already the
+   script reject, so the earlier fault cannot change an accept into a
+   reject or vice versa on well-typed inputs. *)
+let forced_unwrap_op want =
+  if want = data_tag_constr then C.PUnConstrData
+  else if want = data_tag_map then C.PUnMapData
+  else if want = data_tag_list then C.PUnListData
+  else if want = data_tag_int then C.PUnIData
+  else C.PUnBData
+
+(** B1 structural rule (2026-11-05): when [fault] is set, the helper
+    binds the matching strict unwrap itself — on the drop path bare, on
+    the named path wrapping that same binding — and passes the unwrapped
+    value to [k]. The continuation uses it instead of unwrapping the
+    scrutinee again, so there is exactly one faulting operation. When
+    [fault] is not set the helper never unwraps: [k] receives the raw
+    scrutinee (already kind-proven by the named check, which never
+    drops) and must not use it as an unwrapped value. *)
 let expect_data_tag scope ?(fault = false) (span : Builder.span) mode scrutinee want k =
-  if fault && terminal_bool scope mode && not (checks_fault scope) then k ()
+  if
+    fault && terminal_bool scope mode
+    && (not (checks_fault scope) || CP.d2_on scope.policy)
+  then with_prim scope span (forced_unwrap_op want) [ scrutinee ] k
+  else if fault then
+    let fail = fail_term mode span in
+    with_prim scope span C.PChooseData
+      [
+        scrutinee;
+        Builder.int span 0;
+        Builder.int span 1;
+        Builder.int span 2;
+        Builder.int span 3;
+        Builder.int span 4;
+        Builder.int span 5;
+      ]
+      (fun tag ->
+        with_prim scope span C.PEq [ tag; Builder.int span want ] (fun ok ->
+            let* yes = with_prim scope span (forced_unwrap_op want) [ scrutinee ] k in
+            Ok (Builder.if_ span ok yes fail)))
   else
-  let fail = fail_term mode span in
-  with_prim scope span C.PChooseData
-    [
-      scrutinee;
-      Builder.int span 0;
-      Builder.int span 1;
-      Builder.int span 2;
-      Builder.int span 3;
-      Builder.int span 4;
-      Builder.int span 5;
-    ]
-    (fun tag ->
-      with_prim scope span C.PEq [ tag; Builder.int span want ] (fun ok ->
-          let* yes = k () in
-          Ok (Builder.if_ span ok yes fail)))
+    let fail = fail_term mode span in
+    with_prim scope span C.PChooseData
+      [
+        scrutinee;
+        Builder.int span 0;
+        Builder.int span 1;
+        Builder.int span 2;
+        Builder.int span 3;
+        Builder.int span 4;
+        Builder.int span 5;
+      ]
+      (fun tag ->
+        with_prim scope span C.PEq [ tag; Builder.int span want ] (fun ok ->
+            let* yes = k scrutinee in
+            Ok (Builder.if_ span ok yes fail)))
 
 (* A constructor read of Data whose kind the program did not choose
    (a redeemer, an inline datum). A non-constructor is the mode's
@@ -453,7 +498,7 @@ let expect_scalar_record scope (span : Builder.span) mode ~scrutinee ~tag ~kinds
     match (terms, kinds_left) with
     | [], [] -> k ()
     | term :: rest, kind :: kinds_rest ->
-        expect_data_tag scope span mode term (kind_tag kind) (fun () ->
+        expect_data_tag scope span mode term (kind_tag kind) (fun _ ->
             check_kinds rest kinds_rest)
     | _ -> failwith "cardalog: scalar-record field count drifted"
   in
@@ -470,15 +515,14 @@ let expect_scalar_record scope (span : Builder.span) mode ~scrutinee ~tag ~kinds
           in
           Ok (Builder.if_ span is_null fail longer))
   in
-  expect_data_tag scope ~fault:true span mode scrutinee data_tag_constr (fun () ->
-      with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
-          with_prim scope span C.PFstPair [ pair ] (fun found ->
-              with_prim scope span C.PEq [ found; Builder.int span tag ] (fun tag_ok ->
-                  let* yes =
-                    with_prim scope span C.PSndPair [ pair ] (fun fields ->
-                        take (List.length kinds) fields [])
-                  in
-                  Ok (Builder.if_ span tag_ok yes fail)))))
+  expect_data_tag scope ~fault:true span mode scrutinee data_tag_constr (fun pair ->
+      with_prim scope span C.PFstPair [ pair ] (fun found ->
+          with_prim scope span C.PEq [ found; Builder.int span tag ] (fun tag_ok ->
+              let* yes =
+                with_prim scope span C.PSndPair [ pair ] (fun fields ->
+                    take (List.length kinds) fields [])
+              in
+              Ok (Builder.if_ span tag_ok yes fail))))
 
 (* A named scalar as the schema that owns [owner] declares it. The
    owner's declaration wins over a same-named scalar in another import.
@@ -658,12 +702,10 @@ let decode_to scope ?(mode = Bool) ?(user_data = false) ?width (span : Builder.s
       match rep with
       | RData -> f scrutinee
       | RInt ->
-          expect_data_tag scope ~fault:true span mode scrutinee data_tag_int (fun () ->
-              with_prim scope span C.PUnIData [ scrutinee ] f)
+          expect_data_tag scope ~fault:true span mode scrutinee data_tag_int f
       | RBytes ->
-          expect_data_tag scope ~fault:true span mode scrutinee data_tag_bytes (fun () ->
-              with_prim scope span C.PUnBData [ scrutinee ] (fun bytes ->
-                  with_width bytes f))
+          expect_data_tag scope ~fault:true span mode scrutinee data_tag_bytes (fun bytes ->
+              with_width bytes f)
 
 (* [Constr index] with exactly [arity] fields. On a boolean goal, and
    on user datum or redeemer Data in a fold, the kind is tested before
@@ -708,9 +750,11 @@ let constr_skips scope mode type_head =
   let skip_arity = ledger_off && (not purpose_keeps) && (not closure) && not extended in
   (* The fault-guards kind drop needs a terminal point, as in
      [expect_data_tag]. The ledger-context kind drop is that class's own
-     verdict-allowed change on ledger-built shapes. *)
+     verdict-allowed change on ledger-built shapes. D2 widens only the
+     fault-guards disjunct, at default/O3. *)
   let skip_kind =
-    (!(scope.terminal) && not (checks_fault scope))
+    (!(scope.terminal)
+    && (not (checks_fault scope) || CP.d2_on scope.policy))
     || ((ledger || closure) && not (checks_ledger scope))
   in
   (skip_kind, skip_tag, skip_arity)
@@ -788,24 +832,26 @@ let decode_constr scope ?(mode = Bool) ?(user_data = false) ?type_head
       let fields_of current =
         if skip_arity then project arity current [] else take arity current []
       in
+      let unwrap_pair pair =
+        if skip_tag then
+          with_prim scope span C.PSndPair [ pair ] (fun fields -> fields_of fields)
+        else
+          with_prim scope span C.PFstPair [ pair ] (fun tag ->
+              with_prim scope span C.PEq [ tag; Builder.int span index ]
+                (fun tag_ok ->
+                  let* yes =
+                    with_prim scope span C.PSndPair [ pair ] (fun fields ->
+                        fields_of fields)
+                  in
+                  Ok (Builder.if_ span tag_ok yes fail)))
+      in
       let unwrap () =
-        with_prim scope span C.PUnConstrData [ scrutinee ] (fun pair ->
-            if skip_tag then
-              with_prim scope span C.PSndPair [ pair ] (fun fields -> fields_of fields)
-            else
-              with_prim scope span C.PFstPair [ pair ] (fun tag ->
-                  with_prim scope span C.PEq [ tag; Builder.int span index ]
-                    (fun tag_ok ->
-                      let* yes =
-                        with_prim scope span C.PSndPair [ pair ] (fun fields ->
-                            fields_of fields)
-                      in
-                      Ok (Builder.if_ span tag_ok yes fail))))
+        with_prim scope span C.PUnConstrData [ scrutinee ] unwrap_pair
       in
       if skip_kind then unwrap ()
       else
         expect_data_tag scope ~fault:true span mode scrutinee data_tag_constr
-          (fun () -> unwrap ())
+          unwrap_pair
 
 (* A literal uses the field's resolved scalar. A kind or a byte width
    that the literal cannot have is a located refusal. A matching literal
@@ -1363,12 +1409,12 @@ let lower_data_constr_field scope ?(mode = Bool) (span : Builder.span)
                                 match val_rep with
                                 | RInt ->
                                     expect_data_tag scope span mode field
-                                      data_tag_int (fun () ->
+                                      data_tag_int (fun _ ->
                                         decode_unchecked scope span val_rep field
                                           use)
                                 | RBytes ->
                                     expect_data_tag scope span mode field
-                                      data_tag_bytes (fun () ->
+                                      data_tag_bytes (fun _ ->
                                         decode_unchecked scope span val_rep field
                                           use)
                                 | RData ->

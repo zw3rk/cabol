@@ -1,16 +1,43 @@
 (** See [check_policy.mli]. *)
 
-type klass = Ledger_context | Fault_guards | Purpose | Payload_shape
+type klass =
+  | Ledger_context
+  | Fault_guards
+  | Purpose
+  | Payload_shape
+  | Purpose_tag
+  | Scriptinfo_payload
+  | Txinfo_arity
+  | Txoutref_walk
+  | Field_kinds
 
-let all = [ Ledger_context; Fault_guards; Purpose; Payload_shape ]
+let all =
+  [
+    Ledger_context;
+    Fault_guards;
+    Purpose;
+    Payload_shape;
+    Purpose_tag;
+    Scriptinfo_payload;
+    Txinfo_arity;
+    Txoutref_walk;
+    Field_kinds;
+  ]
 
 let name = function
   | Ledger_context -> "ledger-context"
   | Fault_guards -> "fault-guards"
   | Purpose -> "purpose"
   | Payload_shape -> "payload-shape"
+  | Purpose_tag -> "purpose-tag"
+  | Scriptinfo_payload -> "scriptinfo-payload"
+  | Txinfo_arity -> "txinfo-arity"
+  | Txoutref_walk -> "txoutref-walk"
+  | Field_kinds -> "field-kinds"
 
-let known_list = "ledger-context, fault-guards, purpose, payload-shape"
+let known_list =
+  "ledger-context, fault-guards, purpose, payload-shape, purpose-tag, \
+   scriptinfo-payload, txinfo-arity, txoutref-walk, field-kinds"
 
 let parse_class s =
   match s with
@@ -18,6 +45,11 @@ let parse_class s =
   | "fault-guards" -> Ok Fault_guards
   | "purpose" -> Ok Purpose
   | "payload-shape" -> Ok Payload_shape
+  | "purpose-tag" -> Ok Purpose_tag
+  | "scriptinfo-payload" -> Ok Scriptinfo_payload
+  | "txinfo-arity" -> Ok Txinfo_arity
+  | "txoutref-walk" -> Ok Txoutref_walk
+  | "field-kinds" -> Ok Field_kinds
   | other ->
       Error
         (Printf.sprintf "unknown check class %S (known: %s)" other known_list)
@@ -57,6 +89,12 @@ type t = {
   fault_guards : bool;
   purpose : bool;
   payload_shape : bool;
+  purpose_tag : bool;
+  scriptinfo_payload : bool;
+  txinfo_arity : bool;
+  txoutref_walk : bool;
+  field_kinds : bool;
+  d2 : bool;
   suppressed : (klass * origin) list;
 }
 
@@ -66,14 +104,42 @@ let all_on =
     fault_guards = true;
     purpose = true;
     payload_shape = true;
+    purpose_tag = true;
+    scriptinfo_payload = true;
+    txinfo_arity = true;
+    txoutref_walk = true;
+    field_kinds = true;
+    d2 = false;
     suppressed = [];
   }
+
+let d2_on policy = policy.d2
+
+(** Debug-only cross-version bisection: [CABOL_DEBUG_D2_DISABLE=1] keeps
+    the D2 bit clear at every level, restoring the pre-D2 bytes. Only the
+    byte-identity comparisons use it (never shipped builds); like
+    [CABOL_DEBUG_UPLC_DISABLE] it affects only the process that sets it. *)
+let d2_disabled_by_env () =
+  Sys.getenv_opt "CABOL_DEBUG_D2_DISABLE" = Some "1"
+
+let with_d2_for_level level policy =
+  if d2_disabled_by_env () then { policy with d2 = false }
+  else
+    match level with
+    | Optimization_level.O3 -> { policy with d2 = true }
+    | Optimization_level.O0 | Optimization_level.O1 | Optimization_level.O2 ->
+        { policy with d2 = false }
 
 let class_on policy = function
   | Ledger_context -> policy.ledger_context
   | Fault_guards -> policy.fault_guards
   | Purpose -> policy.purpose
   | Payload_shape -> policy.payload_shape
+  | Purpose_tag -> policy.purpose_tag
+  | Scriptinfo_payload -> policy.scriptinfo_payload
+  | Txinfo_arity -> policy.txinfo_arity
+  | Txoutref_walk -> policy.txoutref_walk
+  | Field_kinds -> policy.field_kinds
 
 let any_off policy = policy.suppressed <> []
 
@@ -101,6 +167,12 @@ let merge ~cli ~source =
     fault_guards = not (off Fault_guards);
     purpose = not (off Purpose);
     payload_shape = not (off Payload_shape);
+    purpose_tag = not (off Purpose_tag);
+    scriptinfo_payload = not (off Scriptinfo_payload);
+    txinfo_arity = not (off Txinfo_arity);
+    txoutref_walk = not (off Txoutref_walk);
+    field_kinds = not (off Field_kinds);
+    d2 = false;
     suppressed;
   }
 

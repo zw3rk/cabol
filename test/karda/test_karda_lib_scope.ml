@@ -85,15 +85,16 @@ let goods =
     ("empty-id", constr 0 [ b ""; i 0 ]);
     ("index-minus-one", constr 0 [ b "in_tx"; i (-1) ]) ]
 
-let bads =
-  [ ("tag-1", constr 1 [ b "in_tx"; i 0 ]);
-    ("extra-field", constr 0 [ b "in_tx"; i 0; i 1 ]);
-    ("integer", i 0);
-    ("id-integer", constr 0 [ i 0; i 0 ]);
-    ("index-bytes", constr 0 [ b "in_tx"; b "" ]) ]
-
 let compile_auto ~path src =
   try Ok (Surface.compile_auto ~path src) with
+  | Invalid_argument message -> Error message
+
+let compile_auto_o1 ~path src =
+  try
+    Ok
+      (Surface.compile_auto_with
+         ~requested_optimization:Cabol_common.Optimization_level.O1 ~path src)
+  with
   | Invalid_argument message -> Error message
 
 let artifacts_of ~label = function
@@ -124,15 +125,34 @@ let assert_explicit ~label arts ctx =
     "Failure(\"error term\")"
     (Eval.string_of_outcome outcome)
 
-let check_reference ~label arts =
+let outcome_string arts ctx =
+  Eval.string_of_outcome (Eval.evaluate_validator_with_data arts ctx)
+
+(** D2 reject-kind rule (2026-11-05): a non-constructor reference drops
+    the kind probe at the default level, so the guarded unConstrData
+    faults; every other shape keeps the named check at both levels, and
+    -O1 keeps every named check. *)
+let check_reference ~label arts arts_o1 =
   List.iter
     (fun (name, out_ref) ->
-      assert_accept ~label:(label ^ "/" ^ name) arts (spending_ctx out_ref))
+      assert_accept ~label:(label ^ "/" ^ name) arts (spending_ctx out_ref);
+      assert_accept ~label:(label ^ "-o1/" ^ name) arts_o1
+        (spending_ctx out_ref))
     goods;
+  let named = "Failure(\"error term\")" in
+  let fault = "Failure(\"unConstrData: expected Constr Data\")" in
   List.iter
-    (fun (name, out_ref) ->
-      assert_explicit ~label:(label ^ "/" ^ name) arts (spending_ctx out_ref))
-    bads
+    (fun (name, out_ref, default_expected) ->
+      let ctx = spending_ctx out_ref in
+      assert_equal ~msg:(label ^ "/" ^ name) ~printer:(fun s -> s)
+        default_expected
+        (outcome_string arts ctx);
+      assert_explicit ~label:(label ^ "-o1/" ^ name) arts_o1 ctx)
+    [ ("tag-1", constr 1 [ b "in_tx"; i 0 ], named);
+      ("extra-field", constr 0 [ b "in_tx"; i 0; i 1 ], named);
+      ("integer", i 0, fault);
+      ("id-integer", constr 0 [ i 0; i 0 ], named);
+      ("index-bytes", constr 0 [ b "in_tx"; b "" ], named) ]
 
 let compile_src ~label src =
   let path =
@@ -140,6 +160,13 @@ let compile_src ~label src =
       ("test/family/locked_fc01/" ^ label ^ ".karda")
   in
   artifacts_of ~label (compile_auto ~path src)
+
+let compile_src_o1 ~label src =
+  let path =
+    Filename.concat karda_project_root
+      ("test/family/locked_fc01/" ^ label ^ ".karda")
+  in
+  artifacts_of ~label:(label ^ "-o1") (compile_auto_o1 ~path src)
 
 (* Helpers that are wrong if a library call resolves to them. The
    policy does not call them. Each name is one primitive the shipped
@@ -230,7 +257,10 @@ let test_library_primitives_are_the_helpers _ =
 
 let test_unused_helper name helper _ =
   let arts = compile_src ~label:("unused-" ^ name) (always_src helper) in
-  check_reference ~label:("unused-" ^ name) arts
+  let arts_o1 =
+    compile_src_o1 ~label:("unused-" ^ name) (always_src helper)
+  in
+  check_reference ~label:("unused-" ^ name) arts arts_o1
 
 (* The program's own call of [count] inlines the helper (it returns 7).
    The real primitive would refuse a nominal datum at compile time, and
@@ -245,7 +275,8 @@ let test_program_shadows_its_own_call _ =
     ^ "PlutusV3.exportValidator[`c;c];\n"
   in
   let arts = compile_src ~label:"own-shadow-count" src in
-  check_reference ~label:"own-shadow-count" arts
+  let arts_o1 = compile_src_o1 ~label:"own-shadow-count" src in
+  check_reference ~label:"own-shadow-count" arts arts_o1
 
 let collision_module =
   "module Collision;\n" ^ "imports:`PlutusV3;\n"
@@ -289,7 +320,11 @@ let test_imported_txoutref imports_line label _ =
         artifacts_of ~label
           (compile_auto ~path (collision_src imports_line))
       in
-      check_reference ~label arts)
+      let arts_o1 =
+        artifacts_of ~label:(label ^ "-o1")
+          (compile_auto_o1 ~path (collision_src imports_line))
+      in
+      check_reference ~label arts arts_o1)
 
 let suite =
   "karda-lib-scope"

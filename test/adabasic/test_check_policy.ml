@@ -131,6 +131,11 @@ let test_default_identical _ =
   in
   assert_equal ~printer:(fun s -> s) (uplc_of plain) (uplc_of forced)
 
+let o1 = Cabol_common.Optimization_level.O1
+
+let uplc_o1 ?check_policy ~filename src =
+  uplc_of (Cli.compile_source_with ?check_policy ~requested_optimization:o1 ~filename src)
+
 let test_classes_change_uplc _ =
   let base = uplc_of (Cli.compile_source_with ~filename:fixture (read fixture)) in
   List.iter
@@ -141,8 +146,31 @@ let test_classes_change_uplc _ =
              (read fixture))
       in
       assert_bool (name ^ " UPLC unchanged") (got <> base))
-    [ "ledger-context"; "fault-guards"; "purpose" ]
+    [ "ledger-context"; "purpose" ]
 
+(** D2 reject-kind rule (2026-11-05): at the default O3 level the rule
+    already drops every probe [fault-guards off] would drop, so turning
+    that class off is a no-op there; at -O1 (D2 off) it still changes the
+    output. *)
+let test_fault_guards_off_noop_at_default _ =
+  let base = uplc_of (Cli.compile_source_with ~filename:fixture (read fixture)) in
+  let off =
+    uplc_of
+      (Cli.compile_source_with ~check_policy:(policy_off "fault-guards") ~filename:fixture
+         (read fixture))
+  in
+  assert_equal ~printer:(fun s -> s) base off;
+  let base_o1 = uplc_o1 ~filename:fixture (read fixture) in
+  let off_o1 =
+    uplc_o1 ~check_policy:(policy_off "fault-guards") ~filename:fixture
+      (read fixture)
+  in
+  assert_bool "fault-guards off at O1 changed nothing" (off_o1 <> base_o1)
+
+(** D2 reject-kind rule (2026-11-05): at the default O3 level the plain
+    source's probes are dropped by the rule, so it coincides with the
+    suppress-pragma source; at -O1 the pragma still restores the named
+    checks. *)
 let test_directive_changes_uplc _ =
   let src = read fixture in
   let off_src = insert_after_target "PRAGMA SUPPRESS FAULT_GUARD_CHECK" src in
@@ -150,7 +178,10 @@ let test_directive_changes_uplc _ =
   let off_uplc =
     uplc_of (Cli.compile_source_with ~filename:"fault.abas" off_src)
   in
-  assert_bool "directive dropped a guard" (on_uplc <> off_uplc)
+  assert_equal ~printer:(fun s -> s) on_uplc off_uplc;
+  let on_o1 = uplc_o1 ~filename:fixture src in
+  let off_o1 = uplc_o1 ~filename:"fault.abas" off_src in
+  assert_bool "directive dropped a guard at O1" (on_o1 <> off_o1)
 
 let suite =
   "adabasic check policy"
@@ -163,6 +194,7 @@ let suite =
          "command line origin" >:: test_command_line_origin;
          "default identical" >:: test_default_identical;
          "classes change uplc" >:: test_classes_change_uplc;
+         "fault-guards off noop at default" >:: test_fault_guards_off_noop_at_default;
          "directive changes uplc" >:: test_directive_changes_uplc;
        ]
 
