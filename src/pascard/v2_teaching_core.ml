@@ -406,11 +406,12 @@ let admit_teaching_locs ~filename ~output_file ~(program_span : S.span)
       let _ = with_program_loc ~filename ~program_span source_map_locs in
       []
 
-(** Lane 48r2 S3: the payload gate for pure gate programs (no legs).
+(** Finish a teaching fragment: discharge the recorded guard with
+    [F.term] — fusing the ScriptInfo payload checks into its walk when
+    the program carries a payload span — then compile the residual.
     Lane 48r3 B3: the gate applies independently of the legs on every
     teaching program. The teaching route refuses [--unchecked] outright,
-    so the check runs under default checks alone. Lane 63: the fused
-    guard discharges the payload in its own walk. *)
+    so the check runs under default checks alone. *)
 
 let finish_teaching_fragment_with ?requested_optimization ?config ~filename ~output_file ~source ~purpose
     ~(program_span : S.span) ?(payload_span : S.span option = None)

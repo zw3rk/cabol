@@ -12,11 +12,19 @@
     - field 0 is bytes data (no length check; PasCard has none);
     - field 1 is integer data.
 
-    Anything else ends in the script's reject path ([TError]), never in a
-    later builtin fault. The prefix runs first, before the shared purpose
-    gate, and is verdict-neutral on a context that is not a spending one:
-    the ScriptInfo tag is tested explicitly first, so a non-spending
-    ScriptInfo still reaches its own explicit purpose rejection. *)
+    A reference failing those field checks ends in the script's reject
+    path ([TError]). The envelope unwraps around them are less guarded:
+    the context and ScriptInfo [unConstrData] steps kind-test their input
+    only with [~fault_guards:true], and the context-field list walk (two
+    tails and a head over field 2) plus the [si_fields] head assume a
+    three-field context and a non-empty ScriptInfo, faulting a raw
+    builtin on a short envelope. The prefix is still verdict-neutral on
+    a context that is not a spending one: the ScriptInfo tag is tested
+    explicitly, so a non-spending ScriptInfo reaches its own explicit
+    purpose rejection. Lane 63r2: the narrowing route no longer applies
+    this prefix — the fused payload gate proves the same reference law
+    with null-proven steps — so the remaining callers are the GEN-7 core
+    spending route and the other readers above, all with legacy walks. *)
 
 module Builder = Cabol_backend.Cps_builder
 module Cps = Cabol_cps.Cps_ast
@@ -135,10 +143,12 @@ let supply_avoiding (taken : (string, unit) Hashtbl.t) : unit -> string =
     has proven the ScriptInfo tag and arity, so the tag test is skipped.
     [fault_guards] (default false) kind-tests the context and the
     ScriptInfo before their unwraps, so a non-constructor there ends in
-    the explicit reject instead of faulting a builtin. Pass it where the
-    fused payload gate runs inside this prefix (it used to run outside
-    it); anywhere else the legacy fault behavior is preserved
-    byte-for-byte. *)
+    the explicit reject instead of faulting a builtin (the list steps
+    stay raw either way). Lane 63r2: no spending route passes [true]
+    today — the narrowing route relies on the fused payload gate's
+    envelope checks instead, and GEN-7 core spending keeps the legacy
+    walks — so the flag only matters to a future caller that nests a
+    fused gate inside this prefix again. *)
 let guard ?(gated = false) ?(fault_guards = false) ~context_var
     (body : Cps.term) : Cps.term =
   let taken = term_names body in
