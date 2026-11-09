@@ -292,17 +292,16 @@ type occurs_parent_info = {
   group_result : resolution_result;
       (** Resolution to the outermost static OCCURS group strictly
           above the leaf. For a leaf directly under a single OCCURS
-          group this is the group [find_occurs_parent] used to return. *)
+          group this is that group. *)
   sub_field_position : int;
       (** Leaf's raw 0-based position within its direct parent group
-          (DATA DESCRIPTION siblings only), as [find_occurs_parent]
-          reported it. *)
+          (DATA DESCRIPTION siblings only). *)
   steps : occurs_descent_step list;
       (** From the group element to the leaf: [Field] selects walk one
           Constr level; each [Table] consumes one more subscript.
           Ends with [Field] (or a [Table] when the leaf itself carries
           a static OCCURS); a single [[Field p]] step is the
-          direct-child shape [find_occurs_parent] handled. *)
+          direct-child shape. *)
 }
 
 (** How a subscripted read resolves against the OCCURS structure. *)
@@ -318,8 +317,8 @@ type occurs_resolution =
           group, or a declared-type item between the table and the
           leaf). Carries the CBL-82 diagnostic body. *)
 
-(** [find_occurs_descent] replaces [find_occurs_parent] (lane 64): the
-    old search matched only DIRECT children of an OCCURS group, so a
+(** [find_occurs_descent] (lane 64): the old direct-child search
+    matched only DIRECT children of an OCCURS group, so a
     leaf under an intermediate group fell through to the flat path,
     which descends the OCCURS list itself with unConstrData (runtime
     fault on every datum). This search walks each record pre-order,
@@ -526,16 +525,6 @@ let find_occurs_descent linkage_records linkage_param_names field_name =
     | _ -> No_occurs_above
   in
   walk_records linkage_records linkage_param_names
-
-(** Find if a field is a direct child of an OCCURS group.
-    Kept for compatibility; implemented through [find_occurs_descent]
-    restricted to the direct-child shape. *)
-let find_occurs_parent linkage_records linkage_param_names field_name =
-  match
-    find_occurs_descent linkage_records linkage_param_names field_name
-  with
-  | Supported ({ steps = [ Field _ ]; _ } as info) -> Some info
-  | Supported _ | Unsupported _ | No_occurs_above -> None
 
 (** Convert old-style flat field info to be used with hierarchical resolver *)
 let flatten_linkage_fields linkage_records =

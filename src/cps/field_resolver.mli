@@ -113,15 +113,6 @@ val find_occurs_descent :
   string ->
   occurs_resolution
 
-(** Find if a field is a direct child of an OCCURS group.
-    Kept for compatibility; implemented through [find_occurs_descent]
-    restricted to the direct-child shape. *)
-val find_occurs_parent :
-  (string * loc * data_entry node list) list ->
-  string list ->
-  string ->
-  occurs_parent_info option
-
 (** Convert old-style flat field info to be used with hierarchical resolver *)
 val flatten_linkage_fields :
   (string * loc * data_entry node list) list ->
