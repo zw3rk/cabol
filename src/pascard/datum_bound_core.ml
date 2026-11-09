@@ -199,11 +199,16 @@ let compile ?bounds ?requested_optimization ?config ?(filename = "pascard-datum-
   in
   (* One shared datum walk, then one decoded context. The checked envelope
      runs the old per-field checks (the Maybe Nothing test, then the
-     element decodes) once plus the datum constructor tag and exact arity
-     (the B1 record boundary). Field projections stay outside the context
-     decode, matching the baseline order of bindings before legs. *)
+     element decodes) once plus the datum constructor tag and the record
+     boundary of the pinned VestingDatumV1 type (tag 0, width 2). A
+     program may read a subset of the datum (prefix reads of the pinned
+     type accept the full ledger datum); [specs] wider than the pinned
+     type keeps its own width. Field projections stay outside the
+     context decode, matching the baseline order of bindings before
+     legs. *)
   let arity =
-    List.fold_left (fun acc (_, index, _) -> max acc (index + 1)) 1 specs
+    max 2
+      (List.fold_left (fun acc (_, index, _) -> max acc (index + 1)) 1 specs)
   in
   let envelope_site, envelope_reject =
     match specs with
@@ -234,9 +239,12 @@ let compile ?bounds ?requested_optimization ?config ?(filename = "pascard-datum-
   let inner =
     get
       (* Lane 61: the checked walk proves the datum constructor tag and
-         exact arity (the B1 record boundary), not just Just-vs-Nothing,
-         so a wrong-tag, short or long datum carrying a readable signer
-         field rejects here instead of deciding by its projections. *)
+         the record boundary of the pinned VestingDatumV1 type (tag 0,
+         width 2), not just Just-vs-Nothing, so a wrong-tag datum, or
+         one shorter or longer than the pinned type, rejects here
+         instead of deciding by its projections -- while a program
+         reading a subset of the datum still accepts the full ledger
+         datum. *)
       (F.with_spending_datum_checked ~scope ~context_var:"ctx"
          ~constr_tag:0 ~constr_arity:arity ~site:envelope_site
          ~reject:envelope_reject

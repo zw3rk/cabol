@@ -948,13 +948,16 @@ let compile_program ~policy ~filename (program : T.program) =
          kinds, TxOutRef / Credential / Maybe envelopes, TxCert / Voter /
          GovernanceAction tag bounds and the full ProposalProcedure shape;
          with ledger-context off only the purpose tag is checked, matching
-         the family. Datum contents inside Just stay readers' business, as
-         do per-variant arities (the envelope-only law). *)
+         the family. The gate never decodes TxInfo (a head binding the
+         transaction to [_] never reads it; bodies that bind it run
+         their own TxInfo checks). Datum contents inside Just stay
+         readers' business, as do per-variant arities (the
+         envelope-only law). *)
       let body =
         match backend_purpose program with
         | Some purpose ->
             Purpose_shape_gate.gate_term ~policy:scope.policy ~purpose
-              ~context_var
+              ~skip_txinfo_envelope:true ~context_var
               ~reject:
                 (Printf.sprintf
                    "%s: malformed ScriptContext or ScriptInfo"

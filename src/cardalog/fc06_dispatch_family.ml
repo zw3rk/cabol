@@ -653,28 +653,19 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
     | Ok fragment -> Ok fragment
     | Error e -> fragment_failure span "FC06 dispatch context" e
   in
-  (* Lane 61: the arms read datum fields but never the spent TxOutRef, so
-     prove the Spending ScriptInfo payload shape here. The policy-aware
-     gate checks first-level Data kinds, the TxOutRef / Credential / Maybe
-     envelopes and the TxCert tag bound; this dispatch route does not
-     thread check policy today (it emits full checks under every flag),
-     so the gate runs under [all_on], matching the route contract. Datum
-     contents inside Just stay readers' business, as do per-variant TxCert
-     arities (the envelope-only law). *)
+  (* Lane 61: no payload pre-gate on this route. The shared datum
+     envelope below already proves the Maybe wrapper and the datum
+     record boundary once for both arms, and the F1/F2/count pins
+     (test_fc06_datum_envelope.ml) forbid a second decode walk: exactly
+     one Nothing test on the shared tag, envelope-before-TxInfo order
+     with builtin-fault kinds, and pinned decode-site counts. The
+     outref-subtree hole class is presumed here by analogy with FC05
+     but unsurveyed; threading it into the single shared envelope
+     (rather than a pre-gate re-walk) is future work. *)
   let term = Fragment.term fragment in
-  let gate_names = Purpose_shape_gate.binder_names term in
-  let gate_term =
-    Purpose_shape_gate.gate_term
-      ~policy:Cabol_common.Check_policy.all_on
-      ~purpose:Cabol_kernel.Script_context.Spending ~context_var:"ctx"
-      ~reject:"FC06 dispatch: malformed Spending ScriptInfo" ~body:term
-      ~sp:(Backend.Cps_builder.synthetic_span ())
-      ()
-  in
-  let gate_locs = List.map (fun name -> (name, projection_site.loc)) gate_names in
   let cps_program =
     Backend.Cps_builder.program ~name:"CardaLog-FC06-claim-refund-dispatch"
-      ~params:[ "ctx" ] ~body:gate_term ()
+      ~params:[ "ctx" ] ~body:term ()
   in
   let* source_map_locs =
     match
@@ -684,15 +675,6 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
     with
     | Ok locs -> Ok locs
     | Error e -> fragment_failure span "FC06 dispatch source map" e
-  in
-  let source_map_locs =
-    Backend.Backend_input.
-      {
-        source_map_locs with
-        loc_map = gate_locs @ source_map_locs.loc_map;
-        use_locs = gate_locs @ source_map_locs.use_locs;
-        use_site_names = gate_names @ source_map_locs.use_site_names;
-      }
   in
   Ok { claim_tag; refund_tag; program = cps_program; source_map_locs }
 

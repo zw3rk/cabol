@@ -362,6 +362,7 @@ let try_compile_with ?requested_optimization
               let term =
                 Decode.with_context ~policy:check_policy supply span
                   ~purpose:validator.Core.purpose ~ctx_var:"ctx"
+                  ~check_payload:(needs.datum <> None)
                   ~body:(fun decoded ->
                     with_datum decoded (fun field_vars ->
                         with_signers decoded (fun signers_var ->

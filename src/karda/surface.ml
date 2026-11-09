@@ -1813,13 +1813,16 @@ let compile_family_datum_bound_impl ?requested_optimization
      pair value per read. Lane 61: [with_spending_datum_checked] runs that
      walk once -- like [with_datum_field] it rejects a [Nothing] datum
      (once, shared, with the first field's reject) and additionally proves
-     the datum constructor tag and exact arity (the B1 record boundary),
-     so a wrong-tag, short or long datum carrying a readable field rejects
-     here instead of deciding by its projections -- and every stated field
-     projects from the one decoded field list. The signer and validity legs
-     then read the one [with_decoded_context] instead of decoding again.
-     Binder names, sites, rejects, order (envelope, then context decode,
-     then legs) and the non-strict validity comparison are unchanged. *)
+     the datum constructor tag and the record boundary of the pinned
+     VestingDatumV1 type (tag 0, width 2), so a wrong-tag datum, or one
+     shorter or longer than the pinned type, rejects here instead of
+     deciding by its projections -- while a program reading a subset of
+     the datum still accepts the full ledger datum -- and every stated
+     field projects from the one decoded field list. The signer and
+     validity legs then read the one [with_decoded_context] instead of
+     decoding again. Binder names, sites, rejects, order (envelope, then
+     context decode, then legs) and the non-strict validity comparison
+     are unchanged. *)
   let envelope_site = site "datum-vesting-envelope" 1 in
   let context_site = site "datum-vesting-context" 1 in
   let envelope_reject =
@@ -1827,8 +1830,16 @@ let compile_family_datum_bound_impl ?requested_optimization
     | (_, _, name) :: _ -> Printf.sprintf "karda: datum %s unreadable" name
     | [] -> "karda: datum field unreadable"
   in
+  (* Lane 61: the walk proves the datum record boundary of the route's
+     pinned datum type (VestingDatumV1: tag 0, exactly the two fields the
+     ledger builds), never the needed-field count. A program may read a
+     subset of the datum (prefix reads of the pinned type accept the full
+     ledger datum); a short, long, or wrong-tag datum is malformed for
+     this route and rejects. [needed] wider than the pinned type keeps
+     its own width: the program then declares a wider record. *)
   let arity =
-    List.fold_left (fun acc (index, _, _) -> max acc (index + 1)) 1 needed
+    max 2
+      (List.fold_left (fun acc (index, _, _) -> max acc (index + 1)) 1 needed)
   in
   let context_reject =
     match validity_name with
@@ -1912,7 +1923,7 @@ let compile_family_datum_bound_impl ?requested_optimization
            "datum-vesting-envelope" vs "datum-<name>"). *)
         get
           (Fragment.with_spending_datum_checked ~scope ~context_var:"ctx"
-             ~constr_tag:0 ~constr_arity:1
+             ~constr_tag:0 ~constr_arity:2
              ~site:(site "datum-field-envelope" 1)
              ~reject:"karda: datum field unreadable"
              ~body:(fun datum ->
