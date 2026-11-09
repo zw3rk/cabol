@@ -113,7 +113,11 @@ val d2_on : t -> bool
     kind probes, -O0/-O1/-O2 keep every named check. Pass the
     compilation's effective level (requested level, else backend
     default): a policy resolved for one level must never gate a
-    compile running at another. *)
+    compile running at another. Debug-only override:
+    [CABOL_DEBUG_D2_DISABLE=1] in the process environment keeps the
+    bit clear at every level, restoring the pre-D2 bytes for
+    cross-version byte-identity comparisons; shipped builds never set
+    it. *)
 val with_d2_for_level : Optimization_level.t -> t -> t
 
 (** [--checked] and [--checked=all] beat source and [--unchecked].

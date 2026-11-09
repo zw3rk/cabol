@@ -115,11 +115,20 @@ let all_on =
 
 let d2_on policy = policy.d2
 
+(** Debug-only cross-version bisection: [CABOL_DEBUG_D2_DISABLE=1] keeps
+    the D2 bit clear at every level, restoring the pre-D2 bytes. Only the
+    byte-identity comparisons use it (never shipped builds); like
+    [CABOL_DEBUG_UPLC_DISABLE] it affects only the process that sets it. *)
+let d2_disabled_by_env () =
+  Sys.getenv_opt "CABOL_DEBUG_D2_DISABLE" = Some "1"
+
 let with_d2_for_level level policy =
-  match level with
-  | Optimization_level.O3 -> { policy with d2 = true }
-  | Optimization_level.O0 | Optimization_level.O1 | Optimization_level.O2 ->
-      { policy with d2 = false }
+  if d2_disabled_by_env () then { policy with d2 = false }
+  else
+    match level with
+    | Optimization_level.O3 -> { policy with d2 = true }
+    | Optimization_level.O0 | Optimization_level.O1 | Optimization_level.O2 ->
+        { policy with d2 = false }
 
 let class_on policy = function
   | Ledger_context -> policy.ledger_context
