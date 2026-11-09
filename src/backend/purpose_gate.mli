@@ -52,6 +52,7 @@ val gate_term_core :
   sp:Cps_builder.span ->
   context_var:string ->
   reject:string ->
+  reject_tag:string ->
   purpose:purpose ->
   payload:bool ->
   body:Cabol_cps.Cps_ast.term ->
@@ -59,7 +60,12 @@ val gate_term_core :
 (** Lane 63: [gate_term] with an explicit payload switch. [payload] is
     required (not optional) so no unerasable optional stands before the
     labeled body; [gate_term] fixes it to [false], and the term
-    finalizer's [~payload:true] selects the fused payload walk. *)
+    finalizer's [~payload:true] selects the fused payload walk. Lane
+    63r2: [reject] is the payload-leg error text (the lane-61 pre-walk's
+    set: context tag/arity, TxInfo envelope, payload fields);
+    [reject_tag] is the tag-leg error text (the old outer tag gate's
+    set: context kind/walk, ScriptInfo kind/tag/arity). Pass the same
+    text twice for a single-message gate. *)
 
 val gate_program :
   reject:string ->

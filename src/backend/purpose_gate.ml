@@ -85,15 +85,26 @@ let of_kernel_purpose (p : Cabol_kernel.Script_context.purpose) : purpose =
     order relative to the body, with every failure the same error term;
     only the duplicate context and ScriptInfo walks are gone. [payload]
     is required (not optional) so no unerasable optional stands before
-    the labeled body (warning 16); the thin wrappers below fix it. *)
-let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
+    the labeled body (warning 16); the thin wrappers below fix it. Call
+    sites pass [~payload:true] to the term finalizer instead of wrapping
+    the discharged program in the removed pre-walk. *)
+let gate_term_core ~sp ~context_var ~reject ~reject_tag ~purpose ~payload
     ~(body : C.term) =
   let reject_term = Cps_builder.error sp reject in
+  (* Lane 63r2 N3: the tag legs (the old outer tag gate's check set) reject
+     with [reject_tag]; the payload legs (the old pre-walk's set) with
+     [reject]. Same text shares one node, so single-text callers are
+     byte-identical to before. *)
+  let reject_tag_term =
+    if reject_tag = reject then reject_term
+    else Cps_builder.error sp reject_tag
+  in
   let table = PP.spec (pp_purpose purpose) in
   (* Lane 63: binder pool for the payload section below. The tag walk
-     above draws exactly the 38 [for_body] names in the same order as
-     before, so tag-gate evidence is unchanged; the payload section draws
-     from this disjoint [pz] pool, exactly as the old pre-walk did. *)
+     further below draws exactly the 38 [for_body] names in the same
+     order as before, so tag-gate evidence is unchanged; the payload
+     section draws from this disjoint [pz] pool, exactly as the old
+     pre-walk did. *)
   let pool = ref (for_payload_body ~body) in
   let fresh () =
     match !pool with
@@ -122,22 +133,24 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
          k)
   in
   (* Null-proven exact walk: [fields] has exactly [n] elements, binding
-     each head; [k] receives their names. *)
-  let rec take_fields fields n k =
+     each head; [k] receives their names. [rej] is the error term a
+     short/long list ends in: the payload legs pass the payload reject,
+     the ScriptInfo-arity leg the tag reject. *)
+  let rec take_fields rej fields n k =
     if n = 0 then
       let kk = fresh () and is_null = fresh () in
       Cps_builder.letcont sp kk [ is_null ]
-        (Cps_builder.if_ sp (pv is_null) (k []) reject_term)
+        (Cps_builder.if_ sp (pv is_null) (k []) rej)
         (Cps_builder.prim sp C.PNullList [ pv fields ] kk)
     else
       let null_k = fresh () and is_null = fresh () in
       Cps_builder.letcont sp null_k [ is_null ]
-        (Cps_builder.if_ sp (pv is_null) reject_term
+        (Cps_builder.if_ sp (pv is_null) rej
            (let head = fresh () and head_k = fresh () in
             let tail = fresh () and tail_k = fresh () in
             Cps_builder.letcont sp head_k [ head ]
               (Cps_builder.letcont sp tail_k [ tail ]
-                 (take_fields tail (n - 1) (fun rest -> k (head :: rest)))
+                 (take_fields rej tail (n - 1) (fun rest -> k (head :: rest)))
                  (Cps_builder.prim sp C.PTailList [ pv fields ] tail_k))
               (Cps_builder.prim sp C.PHeadList [ pv fields ] head_k)))
         (Cps_builder.prim sp C.PNullList [ pv fields ] null_k)
@@ -191,7 +204,7 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
                 Cps_builder.letcont sp tag_k [ tagv ]
                   (Cps_builder.letcont sp fields_k [ fields ]
                      (expect_tag_on tagv PP.txoutref_tag
-                        (take_fields fields PP.txoutref_arity
+                        (take_fields reject_term fields PP.txoutref_arity
                            (function
                              | [ txid; idx ] ->
                                  expect_kind txid
@@ -209,7 +222,7 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
                 Cps_builder.letcont sp tag_k [ tagv ]
                   (Cps_builder.letcont sp fields_k [ fields ]
                      (expect_tag_in_on tagv PP.credential_tags
-                        (take_fields fields PP.credential_arity
+                        (take_fields reject_term fields PP.credential_arity
                            (function
                              | [ hash ] ->
                                  expect_kind hash
@@ -229,11 +242,11 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
                   (Cps_builder.letcont sp fields_k [ fields ]
                      (Cps_builder.letcont sp just_eq_k [ is_just ]
                         (Cps_builder.if_ sp (pv is_just)
-                           (take_fields fields PP.maybe_just_arity (fun _ ->
+                           (take_fields reject_term fields PP.maybe_just_arity (fun _ ->
                                 next ()))
                            (Cps_builder.letcont sp nothing_eq_k [ is_nothing ]
                               (Cps_builder.if_ sp (pv is_nothing)
-                                 (take_fields fields PP.maybe_nothing_arity
+                                 (take_fields reject_term fields PP.maybe_nothing_arity
                                     (fun _ -> next ()))
                                  reject_term)
                               (Cps_builder.prim sp C.PEq
@@ -278,7 +291,7 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
                 Cps_builder.letcont sp tag_k [ tagv ]
                   (Cps_builder.letcont sp fields_k [ fields ]
                      (expect_tag_on tagv PP.proposal_procedure_tag
-                        (take_fields fields PP.proposal_procedure_arity
+                        (take_fields reject_term fields PP.proposal_procedure_arity
                            (function
                              | [ deposit; return_addr; action ] ->
                                  expect_kind deposit
@@ -343,7 +356,7 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
             Cps_builder.letcont sp tag_k [ tagv ]
               (Cps_builder.letcont sp fields_k [ fields ]
                  (expect_tag_on tagv PP.txinfo_tag
-                    (take_fields fields PP.txinfo_arity (fun _ -> next ())))
+                    (take_fields reject_term fields PP.txinfo_arity (fun _ -> next ())))
                  (Cps_builder.prim sp C.PSndPair [ pv tx_pair ] fields_k))
               (Cps_builder.prim sp C.PFstPair [ pv tx_pair ] tag_k)))
   in
@@ -360,7 +373,7 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
          builtin); then step the tail and continue. *)
       let step null_k is_null tail_k tail current continue =
         Cps_builder.letcont sp null_k [ is_null ]
-          (Cps_builder.if_ sp (v sp is_null) reject_term
+          (Cps_builder.if_ sp (v sp is_null) reject_tag_term
              (Cps_builder.letcont sp tail_k [ tail ] continue
                 (Cps_builder.prim sp C.PTailList [ v sp current ] tail_k)))
           (Cps_builder.prim sp C.PNullList [ v sp current ] null_k)
@@ -372,7 +385,7 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
         let rec walk current = function
           | [] ->
               Cps_builder.letcont sp two_k [ two ]
-                (Cps_builder.if_ sp (v sp two) finish reject_term)
+                (Cps_builder.if_ sp (v sp two) finish reject_tag_term)
                 (Cps_builder.prim sp C.PNullList [ v sp current ] two_k)
           | (null_k, is_null, tail_k, tail) :: rest ->
               step null_k is_null tail_k tail current (walk tail rest)
@@ -393,7 +406,7 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
          Without [payload] the walk above stands unchanged. *)
       let si_tails =
         if payload then
-          take_fields si_fields
+          take_fields reject_tag_term si_fields
             (List.length table.PP.fields)
             (fun si_values -> check_all table.PP.fields si_values)
         else si_tails_plain
@@ -404,7 +417,7 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
       in
       let tag_check =
         Cps_builder.letcont sp tag_eq_k [ tag_eq ]
-          (Cps_builder.if_ sp (v sp tag_eq) si_snd reject_term)
+          (Cps_builder.if_ sp (v sp tag_eq) si_snd reject_tag_term)
           (Cps_builder.prim sp C.PEq
              [ v sp si_tag; i sp expected_tag ] tag_eq_k)
       in
@@ -421,7 +434,7 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
       in
       let si_kind_check =
         Cps_builder.letcont sp si_kind_k [ si_kind ]
-          (Cps_builder.if_ sp (v sp si_kind) si_uncons_body reject_term)
+          (Cps_builder.if_ sp (v sp si_kind) si_uncons_body reject_tag_term)
           (Cps_builder.prim sp C.PChooseData
              [ v sp si;
                Cps_builder.bool sp true;
@@ -456,7 +469,7 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
           else after_txinfo
         in
         Cps_builder.letcont sp si_hn_k [ si_hn ]
-          (Cps_builder.if_ sp (v sp si_hn) reject_term after_arity)
+          (Cps_builder.if_ sp (v sp si_hn) reject_tag_term after_arity)
           (Cps_builder.prim sp C.PNullList [ v sp c_t2 ] si_hn_k)
       in
       (* The context walk takes two tails and heads the rest (extra
@@ -484,7 +497,7 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
          [unConstrData] runs; anything else is the error term, never a
          builtin fault. *)
       Cps_builder.letcont sp c_kind_k [ c_kind ]
-        (Cps_builder.if_ sp (v sp c_kind) c_uncons reject_term)
+        (Cps_builder.if_ sp (v sp c_kind) c_uncons reject_tag_term)
         (Cps_builder.prim sp C.PChooseData
            [ v sp context_var;
              Cps_builder.bool sp true;
@@ -502,7 +515,8 @@ let gate_term_core ~sp ~context_var ~reject ~purpose ~payload
 (** Lane 63: the tag-and-arity-only gate. Same signature as before;
     delegates to the core with [[payload]] fixed to [false]. *)
 let gate_term ~sp ~context_var ~reject ~purpose ~(body : C.term) =
-  gate_term_core ~sp ~context_var ~reject ~purpose ~payload:false ~body
+  gate_term_core ~sp ~context_var ~reject ~reject_tag:reject ~purpose
+    ~payload:false ~body
 
 let gate_program ~reject ~purpose (program : C.program) : C.program =
   match program.params with
@@ -511,10 +525,3 @@ let gate_program ~reject ~purpose (program : C.program) : C.program =
       let sp = Cps_builder.synthetic_span ~filename:"purpose-gate" () in
       { program with
         body = gate_term ~sp ~context_var ~reject ~purpose ~body:program.body }
-
-(** Lane 63: the separate pre-walk is gone. [gate_term_core] with
-    [~payload:true] proves exactly its old check set (tag, arity, TxInfo
-    envelope, every payload field) fused into the discharged guard's own
-    walk; call sites pass [~payload:true] to the term finalizer instead
-    of wrapping. [for_payload_body] above remains the payload
-    section's binder pool. *)

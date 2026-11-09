@@ -7761,8 +7761,8 @@ let purpose_of_guard = function
   | Guard_proposing -> Purpose_gate.Proposing
 
 let spending_gate ~sp ~context_var ~reject ~purpose ~payload ~(body : C.term) =
-  Purpose_gate.gate_term_core ~sp ~context_var ~reject ~payload
-    ~purpose:(purpose_of_guard purpose) ~body
+  Purpose_gate.gate_term_core ~sp ~context_var ~reject ~reject_tag:reject
+    ~payload ~purpose:(purpose_of_guard purpose) ~body
 
 (* Lane 63: [~payload:true] discharges the recorded guard with the
    ScriptInfo payload checks fused into the same walk (the lane-61

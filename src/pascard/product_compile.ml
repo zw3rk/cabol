@@ -217,6 +217,11 @@ let gate_written_purpose prog cps =
                 ~reject:
                   (Printf.sprintf "pascard: malformed %s ScriptInfo payload"
                      (Cabol_kernel.Script_context.purpose_to_string declared))
+                ~reject_tag:
+                  (Printf.sprintf
+                     "pascard: the ScriptContext purpose does not match the \
+                      declared %s gate"
+                     (Cabol_kernel.Script_context.purpose_to_string declared))
                 ~purpose ~payload:true ~body:cps.Cabol_cps.Cps_ast.body;
           })
   | Some _, None | None, _ -> cps
