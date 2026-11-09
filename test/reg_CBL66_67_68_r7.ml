@@ -34,11 +34,10 @@ let head_exe =
   | None ->
       failwith "reg_CBL66_67_68_r7 requires CABOL_REVIEW_CLI (the HEAD exe)"
 
-let base_exe =
-  match Sys.getenv_opt "CABOL_LANE37_F" with
-  | Some e -> e
-  | None ->
-      failwith "reg_CBL66_67_68_r7 requires CABOL_LANE37_F (the L37F exe)"
+(** Base exe: the lane-37 final compiler at the pinned commit, via
+    test/ref_exe.ml ($CABOL_LANE37_F override, else the `make
+    reference-exes` cache). *)
+let base_exe = Ref_exe.resolve Ref_exe.Lane37_f
 
 let raw_tmp = Filename.get_temp_dir_name ()
 

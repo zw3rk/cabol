@@ -44,10 +44,10 @@ let head_exe =
   | Some exe -> exe
   | None -> failwith "reg_CBL38_r7_read_site requires CABOL_REVIEW_CLI"
 
-let base_exe =
-  match Sys.getenv_opt "CABOL_L38_BASE" with
-  | Some exe -> exe
-  | None -> failwith "reg_CBL38_r7_read_site requires CABOL_L38_BASE"
+(** Base exe: the lane-36 final compiler at the pinned commit, via
+    test/ref_exe.ml ($CABOL_L38_BASE override, else the `make
+    reference-exes` cache). *)
+let base_exe = Ref_exe.resolve Ref_exe.L38_base
 
 let shell_quote s =
   let buf = Buffer.create (String.length s + 2) in

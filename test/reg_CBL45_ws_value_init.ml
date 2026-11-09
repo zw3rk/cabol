@@ -16,14 +16,19 @@
     (CABOL_CBL45_MAIN, the pre-fix exe) outcomes are recorded alongside
     and never gate HEAD. Repaired cells pin the COBOL value on HEAD and
     the old behavior on MAIN; control cells pin identical behavior.
-    Without a MAIN exe its assertions SKIP, never pass. Run with
-    CABOL_REVIEW_CLI, CABOL_CBL45_MAIN and pluc on PATH. *)
+    MAIN resolves via test/ref_exe.ml ($CABOL_CBL45_MAIN override, else
+    the `make reference-exes` cache); a missing MAIN FAILS the cell.
+    Run with CABOL_REVIEW_CLI and pluc on PATH. *)
 
 open OUnit2
 
 let head_exe = Sys.getenv_opt "CABOL_REVIEW_CLI"
 
-let main_exe = Sys.getenv_opt "CABOL_CBL45_MAIN"
+(** MAIN exe: the pre-fix compiler at the pinned commit, via
+    test/ref_exe.ml ($CABOL_CBL45_MAIN override, else the `make
+    reference-exes` cache). Resolved per cell so HEAD assertions run
+    first; a missing MAIN FAILS the cell (never silently passes). *)
+let main_exe () = Ref_exe.resolve Ref_exe.Cbl45_main
 
 let require_pluc () =
   if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
@@ -235,11 +240,9 @@ let check_cell name ~source ~datum ~head ~main _ =
       let tag = name ^ "-" ^ lname in
       let h = run_exe _head ~label:(name ^ "-h") source level datum in
       check_outcome ("HEAD " ^ tag) (head, h);
-      match main_exe with
-      | None -> skip_if true (tag ^ ": CABOL_CBL45_MAIN not provided")
-      | Some exe ->
-          let m = run_exe exe ~label:(name ^ "-m") source level datum in
-          check_outcome ("MAIN " ^ tag) (main, m))
+      let exe = main_exe () in
+      let m = run_exe exe ~label:(name ^ "-m") source level datum in
+      check_outcome ("MAIN " ^ tag) (main, m))
     levels
 
 (** [IF item IS EQUAL TO lit ACCEPT ELSE REJECT] cell body. *)
