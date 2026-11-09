@@ -133,6 +133,15 @@ let check result =
   | Ok () -> ()
   | Error msg -> assert_failure msg
 
+
+let check_rejects name outcome =
+  match outcome with
+  | `Rejected _ -> ()
+  | `Accepted ->
+      assert_failure (name ^ ": expected rejection, but accepted")
+  | `Compile_failed ->
+      assert_failure (name ^ ": expected rejection, but failed to compile")
+
 (* B-04 / D-7: dynamic index 3 addresses element 3 (30) on the flat
    path; pre-fix it silently read the head (10). *)
 let test_b04_flat_dynamic_index _ =
@@ -244,6 +253,388 @@ let test_b05_optimizer_no_stack_overflow _ =
   (* success = no exception; pre-fix this recursed [generate_access
      (idx-1)] forever *)
 
+(* ---------- Lane 64: leaf under a group under OCCURS ---------- *)
+(* Contract (language spec section 4.1 table row; the CBL52 group-table
+   accept; the [sc_group] datum above): an OCCURS item is a List of
+   elements; each element is Constr 0 [subordinate fields]; a group
+   subordinate is itself Constr 0 [fields]. The pre-lane-64 reader
+   applied unConstrData to the list itself (it never indexed the table
+   before descending into the group), so every datum faulted. *)
+
+let nested_elem v =
+  let open Cabol_uplc.Uplc_ast in
+  Constr (Z.zero, [ Constr (Z.zero, [ int_elem v ]) ])
+
+let sc_nested values idx expected =
+  with_datum (List.map nested_elem values) idx expected (default_sc ())
+
+let nested_hdr =
+  hdr "15 G OCCURS 2 TIMES.\n   20 H.\n      25 INPUT-N PIC 9(10)."
+
+let nested_src read =
+  nested_hdr
+  ^ Printf.sprintf
+      "        IF %s = EXPECTED ACCEPT ELSE REJECT END-IF.\n\
+      \          END CONTRACT REG-WOB-OCCURS."
+      read
+
+let test_lane64_nested_literal _ =
+  check
+    (run "lane64 nested idx=1"
+       ~sc:(sc_nested [ 5; 7 ] 1 5)
+       (nested_src "INPUT-N(1)")
+       "accept");
+  (* the read is value-real: a different expected value rejects *)
+  check_rejects "lane64 nested idx=1, expected 99"
+    (compile_and_eval_data
+       ~level:Cabol_common.Optimization_level.O0
+       ~sc:(sc_nested [ 5; 7 ] 1 99)
+       (nested_src "INPUT-N(1)"));
+  check
+    (run "lane64 nested idx=2"
+       ~sc:(sc_nested [ 5; 7 ] 2 7)
+       (nested_src "INPUT-N(2)")
+       "accept")
+
+let test_lane64_nested_dynamic _ =
+  check
+    (run "lane64 nested dynamic idx=2"
+       ~sc:(sc_nested [ 5; 7 ] 2 7)
+       (nested_src "INPUT-N(IDX)")
+       "accept");
+  check
+    (run "lane64 nested dynamic idx=1"
+       ~sc:(sc_nested [ 5; 7 ] 1 5)
+       (nested_src "INPUT-N(IDX)")
+       "accept")
+
+(* A short list or a wrong-kind element rejects, like the flat-leaf
+   reader: faults, never a silent value. *)
+let test_lane64_nested_reject_twins _ =
+  check_rejects "lane64 nested empty list"
+    (compile_and_eval_data
+       ~level:Cabol_common.Optimization_level.O0
+       ~sc:(sc_nested [] 1 5)
+       (nested_src "INPUT-N(1)"));
+  check_rejects "lane64 nested short for idx=2"
+    (compile_and_eval_data
+       ~level:Cabol_common.Optimization_level.O0
+       ~sc:(sc_nested [ 5 ] 2 5)
+       (nested_src "INPUT-N(2)"));
+  (* wrong kind: elements missing the intermediate H wrapper *)
+  let open Cabol_uplc.Uplc_ast in
+  let sc_wrong_kind =
+    with_datum
+      [ Constr (Z.zero, [ int_elem 5 ]); Constr (Z.zero, [ int_elem 7 ]) ]
+      1 5 (default_sc ())
+  in
+  check_rejects "lane64 nested wrong kind"
+    (compile_and_eval_data
+       ~level:Cabol_common.Optimization_level.O0
+       ~sc:sc_wrong_kind
+       (nested_src "INPUT-N(1)"));
+  (* G field is not a list at all *)
+  let sc_not_a_list =
+    let datum =
+      Constr
+        (Z.zero,
+         [ Constr (Z.zero, [ int_elem 5 ]); I (Z.of_int 1); I (Z.of_int 5) ])
+    in
+    match default_sc () with
+    | Constr (t, [ txinfo; red; Constr (t2, [ oref; _old ]) ]) ->
+        Constr
+          (t, [ txinfo; red; Constr (t2, [ oref; Constr (Z.zero, [ datum ]) ]) ])
+    | _ -> failwith "c01 fixture shape changed"
+  in
+  check_rejects "lane64 nested G not a list"
+    (compile_and_eval_data
+       ~level:Cabol_common.Optimization_level.O0
+       ~sc:sc_not_a_list
+       (nested_src "INPUT-N(1)"))
+
+(* Two intermediate groups: G OCCURS 2 > H > J > leaf. The table sits
+   directly under SCRIPT-INFO (level tokens stop at 25), so the datum
+   slot holds the list itself and IDX/EXPECTED live in WORKING-STORAGE
+   to keep the datum piece a single table. *)
+let depth3_elem v =
+  let open Cabol_uplc.Uplc_ast in
+  Constr
+    (Z.zero, [ Constr (Z.zero, [ Constr (Z.zero, [ int_elem v ]) ]) ])
+
+let sc_depth3 values =
+  let open Cabol_uplc.Uplc_ast in
+  let datum = DataList (List.map depth3_elem values) in
+  match default_sc () with
+  | Constr (t, [ txinfo; red; Constr (t2, [ oref; _old ]) ]) ->
+      Constr
+        (t, [ txinfo; red; Constr (t2, [ oref; Constr (Z.zero, [ datum ]) ]) ])
+  | _ -> failwith "c01 fixture shape changed"
+
+let depth3_src ~exp =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. REG-WOB-OCCURS.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-EXP PIC 9(10) VALUE %d.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 G OCCURS 2 TIMES.
+   15 H.
+      20 J.
+         25 INPUT-N PIC 9(10).
+PROCEDURE DIVISION.
+    MAIN-LOGIC.
+        IF INPUT-N(1) = WS-EXP ACCEPT ELSE REJECT END-IF.
+          END CONTRACT REG-WOB-OCCURS.
+|}
+    exp
+
+let test_lane64_depth3 _ =
+  check
+    (run "lane64 depth3 idx=1"
+       ~sc:(sc_depth3 [ 5; 7 ])
+       (depth3_src ~exp:5)
+       "accept");
+  check_rejects "lane64 depth3 idx=1, expected 99"
+    (compile_and_eval_data
+       ~level:Cabol_common.Optimization_level.O0
+       ~sc:(sc_depth3 [ 5; 7 ])
+       (depth3_src ~exp:99))
+
+(* OCCURS inside OCCURS: G OCCURS 2 > H OCCURS 3 > leaf, one subscript
+   per level. *)
+let oo_elem hvals =
+  let open Cabol_uplc.Uplc_ast in
+  Constr
+    (Z.zero,
+     [ DataList
+         (List.map (fun v -> Constr (Z.zero, [ int_elem v ])) hvals) ])
+
+let oo_hdr =
+  hdr
+    "15 G OCCURS 2 TIMES.\n   20 H OCCURS 3 TIMES.\n      25 INPUT-N PIC \
+     9(10)."
+
+let oo_src read =
+  oo_hdr
+  ^ Printf.sprintf
+      "        IF %s = EXPECTED ACCEPT ELSE REJECT END-IF.\n\
+      \          END CONTRACT REG-WOB-OCCURS."
+      read
+
+let sc_oo gvals idx expected =
+  with_datum (List.map oo_elem gvals) idx expected (default_sc ())
+
+let test_lane64_occurs_in_occurs _ =
+  check
+    (run "lane64 occurs-in-occurs (1,2)"
+       ~sc:(sc_oo [ [ 11; 12; 13 ]; [ 21; 22; 23 ] ] 0 12)
+       (oo_src "INPUT-N(1, 2)")
+       "accept");
+  check
+    (run "lane64 occurs-in-occurs (2,3)"
+       ~sc:(sc_oo [ [ 11; 12; 13 ]; [ 21; 22; 23 ] ] 0 23)
+       (oo_src "INPUT-N(2, 3)")
+       "accept");
+  check_rejects "lane64 occurs-in-occurs (1,2), expected 99"
+    (compile_and_eval_data
+       ~level:Cabol_common.Optimization_level.O0
+       ~sc:(sc_oo [ [ 11; 12; 13 ]; [ 21; 22; 23 ] ] 0 99)
+       (oo_src "INPUT-N(1, 2)"));
+  (* short inner table for the addressed outer element rejects *)
+  check_rejects "lane64 occurs-in-occurs short inner"
+    (compile_and_eval_data
+       ~level:Cabol_common.Optimization_level.O0
+       ~sc:(sc_oo [ [ 11 ]; [ 21; 22; 23 ] ] 0 12)
+       (oo_src "INPUT-N(1, 2)"))
+
+(* CBL-82: the wrong subscript count for the descent is a located
+   compile error, never a runtime fault. *)
+let check_cbl82 ~label ~source ~need ~levels ~got =
+  let expected =
+    Printf.sprintf
+      "error: [CBL-82] INPUT-N needs %d subscript%s (one per OCCURS level: \
+       %s); got %d"
+      need
+      (if need = 1 then "" else "s")
+      levels got
+  in
+  match
+    Cabol_parser.Parse.parse_string ~filename:(label ^ ".cabol") source
+  with
+  | Error err ->
+      assert_failure
+        (label ^ ": parse failed: " ^ Cabol_parser.Parse.format_error err)
+  | Ok ast -> (
+      match
+        (try
+           ignore (Cabol_cps.Transform.transform_program ast);
+           None
+         with Cabol_cps.Transform_error.Error err -> Some err)
+      with
+      | None ->
+          assert_failure
+            (label ^ ": expected CBL-82 refusal, but compiled clean")
+      | Some (Cabol_cps.Transform_error.Located (Some _, msg)) ->
+          assert_equal ~msg:(label ^ " message") expected msg
+      | Some err ->
+          assert_failure
+            (label ^ ": expected a located CBL-82, got "
+            ^ Cabol_cps.Transform_error.to_string err))
+
+let test_lane64_cbl82_arity _ =
+  check_cbl82 ~label:"lane64-cbl82-under" ~source:(oo_src "INPUT-N(1)") ~need:2
+    ~levels:"G, H" ~got:1;
+  check_cbl82 ~label:"lane64-cbl82-over"
+    ~source:(oo_src "INPUT-N(1, 2, 3)") ~need:2 ~levels:"G, H" ~got:3;
+  check_cbl82 ~label:"lane64-cbl82-over-single"
+    ~source:(nested_src "INPUT-N(1, 2)") ~need:1 ~levels:"G" ~got:2
+
+(* The shared-PERFORM path lowers through the same reader: force it
+   with a zero call budget in a forked child (the budget override must
+   never touch this process's environment), evaluate in-process, and
+   require the shared-function marker in the child's UPLC. The ambient
+   (pasted) path is covered by the cells above. *)
+let test_lane64_shared_perform _ =
+  let source =
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. REG-WOB-OCCURS.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-X PIC 9(10) VALUE 0.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 ARRAY-DATUM.
+15 G OCCURS 2 TIMES.
+   20 H.
+      25 INPUT-N PIC 9(10).
+15 IDX PIC 9(10).
+15 EXPECTED PIC 9(10).
+PROCEDURE DIVISION.
+    MAIN-LOGIC.
+        PERFORM MEASURE.
+        PERFORM MEASURE.
+        IF WS-X = EXPECTED ACCEPT ELSE REJECT END-IF.
+    MEASURE.
+        COMPUTE WS-X = INPUT-N(1).
+          END CONTRACT REG-WOB-OCCURS.
+|}
+  in
+  let sc = sc_nested [ 5; 7 ] 1 5 in
+  let out_path = Filename.temp_file "reg_wob64_" ".txt" in
+  let pid = Unix.fork () in
+  if pid = 0 then
+    (* child: force the shared path, compile, evaluate, report *)
+    let () = Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET" "0" in
+    let verdict =
+      match
+        Cabol_parser.Parse.parse_string ~filename:"reg-wob-occurs.cabol"
+          source
+      with
+      | Error err ->
+          "PARSE-FAIL: " ^ Cabol_parser.Parse.format_error err
+      | Ok ast -> (
+          match
+            (try Ok (Cabol_cps.Transform.transform_program ast) with
+             | Cabol_cps.Transform_error.Error e -> Error e)
+          with
+          | Error e ->
+              "COMPILE-FAIL: " ^ Cabol_cps.Transform_error.to_string e
+          | Ok cps_prog -> (
+              let field_info =
+                Cabol_cps.Field_analysis.analyze_program ast cps_prog
+              in
+              let input : Cabol_backend.Backend_input.t =
+                {
+                  program = cps_prog;
+                  source_files = [];
+                  field_strategy =
+                    Cabol_backend.Backend_input.Cabol_fields field_info;
+                  language_id = "cabol";
+                  language_version = "0.0.0";
+                  purpose = None;
+                  source_map_locs = None;
+                }
+              in
+              let c = Cabol_backend.Backend_config.default () in
+              let config =
+                {
+                  c with
+                  Cabol_backend.Backend_config.optimization =
+                    Cabol_common.Optimization_level.O0;
+                }
+              in
+              match
+                (Cabol_backend.Compile.compile_from_cps config input)
+                  .artifacts
+              with
+              | None -> "NO-ARTIFACTS"
+              | Some arts -> (
+                  let marker =
+                    let needle = "__cabol_perf_fn_" in
+                    let hay =
+                      arts.Cabol_backend.Backend_artifacts.uplc_text
+                    in
+                    let n = String.length needle
+                    and h = String.length hay in
+                    let rec go i =
+                      if i + n > h then false
+                      else if String.sub hay i n = needle then true
+                      else go (i + 1)
+                    in
+                    go 0
+                  in
+                  match
+                    Cabol_backend.Eval_reference
+                    .evaluate_validator_with_data arts sc
+                  with
+                  | Cabol_backend.Eval_reference.Success _ ->
+                      if marker then "ACCEPT-SHARED" else "ACCEPT-PASTED"
+                  | Cabol_backend.Eval_reference.Failure msg ->
+                      "REJECT: " ^ msg
+                  | Cabol_backend.Eval_reference.Unsupported msg ->
+                      "UNSUPPORTED: " ^ msg)))
+    in
+    let oc = open_out_bin out_path in
+    output_string oc verdict;
+    close_out_noerr oc;
+    exit 0
+  else
+    let _, status = Unix.waitpid [] pid in
+    let verdict =
+      match open_in_bin out_path with
+      | ic ->
+          let n = in_channel_length ic in
+          let buf = Bytes.create n in
+          really_input ic buf 0 n;
+          close_in_noerr ic;
+          (try Sys.remove out_path with Sys_error _ -> ());
+          Bytes.to_string buf
+      | exception Sys_error _ -> "NO-OUTPUT"
+    in
+    (match status with
+     | Unix.WEXITED 0 -> ()
+     | _ ->
+         assert_failure
+           "lane64 shared-perform: budget-0 child did not exit cleanly");
+    assert_equal ~msg:"lane64 shared-perform: nested read at budget 0"
+      "ACCEPT-SHARED" verdict
+
 let () =
   run_test_tt_main
     ("reg-wob-occurs-index"
@@ -258,4 +649,18 @@ let () =
              >:: test_b05_qualified_array_read;
            "B-05: O2 array pass tolerates idx-0 terms"
              >:: test_b05_optimizer_no_stack_overflow;
+           "lane64: nested read idx=1/2 is value-real"
+             >:: test_lane64_nested_literal;
+           "lane64: nested dynamic index reads element N"
+             >:: test_lane64_nested_dynamic;
+           "lane64: nested short/wrong-kind datums reject"
+             >:: test_lane64_nested_reject_twins;
+           "lane64: depth-3 descent is value-real"
+             >:: test_lane64_depth3;
+           "lane64: occurs-in-occurs (1,2)/(2,3) is value-real"
+             >:: test_lane64_occurs_in_occurs;
+           "lane64: CBL-82 arity refusals are located"
+             >:: test_lane64_cbl82_arity;
+           "lane64: shared-PERFORM path reads the nested leaf"
+             >:: test_lane64_shared_perform;
          ])
