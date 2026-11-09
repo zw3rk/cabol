@@ -357,6 +357,17 @@ val resolve_operand_decl :
     through it. *)
 val collect_data_index_names : Transform_context.context -> string list
 
+(** Lane 65 (ITEM A): the INDEXED BY index name declared on the
+    table's own OCCURS clause ([None] when absent or unknown). *)
+val first_indexed_by_name :
+  Transform_context.context -> string -> string option
+
+(** Lane 65 (ITEM A): every index a SEARCH over the table steps,
+    primary first (see implementation note for the VARYING and
+    implicit-index rules). *)
+val search_stepped_indices :
+  Transform_context.context -> string -> string option -> string list
+
 (** The declared picture an [EVALUATE MATCHING] arm bind converts by
     (round 12, F3): the picture of the declaration the shared bare
     resolution binds; [None] when the bind shadows no declared

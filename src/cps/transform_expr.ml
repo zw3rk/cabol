@@ -434,6 +434,70 @@ let is_iteration_binder ctx name =
 let filter_cbl62_kind ctx name kind =
   if is_cbl62_exempt ctx name then K_unknown else kind
 
+(** Lane 65 (ITEM A): the INDEXED BY index name declared on
+    [table_name]'s own OCCURS clause over explicit entry lists (the
+    context-based [first_indexed_by_name] below wraps this).
+    [None] for tables without INDEXED BY and for unknown names. *)
+let first_indexed_by_name_entries working_storage_entries linkage_records
+    table_name =
+  let rec scan entries =
+    List.find_map
+      (fun entry ->
+        match entry.node with
+        | DataDescription d when same_ident d.name table_name -> (
+            match d.occurs with
+            | Some (_, Some idx) -> Some (Some idx)
+            | _ -> Some None)
+        | DataDescription d -> scan d.subordinates
+        | ConditionName _ -> None)
+      entries
+  in
+  match scan working_storage_entries with
+  | Some found -> found
+  | None -> (
+      match
+        List.find_map (fun (_, _, entries) -> scan entries) linkage_records
+      with
+      | Some found -> found
+      | None -> None)
+
+(** Lane 65 (ITEM A): [search_stepped_indices] over explicit entry
+    lists (see the context-based wrapper below for the rule). *)
+let search_stepped_indices_entries working_storage_entries linkage_records
+    table_name varying =
+  let implicit = table_name ^ "_IDX" in
+  let add_uniq acc name =
+    if List.exists (fun u -> same_ident u name) acc then acc
+    else acc @ [ name ]
+  in
+  match
+    first_indexed_by_name_entries working_storage_entries linkage_records
+      table_name
+  with
+  | None -> (
+      match varying with
+      | Some v -> [ v ]
+      | None -> [ implicit ])
+  | Some idx -> (
+      let base =
+        match varying with
+        | Some v -> [ v ]
+        | None -> [ idx ]
+      in
+      let base =
+        if List.exists (fun u -> same_ident u idx) base then base
+        else base @ [ idx ]
+      in
+      add_uniq base implicit)
+
+let first_indexed_by_name ctx table_name =
+  first_indexed_by_name_entries ctx.working_storage_entries
+    ctx.linkage_records table_name
+
+let search_stepped_indices ctx table_name varying =
+  search_stepped_indices_entries ctx.working_storage_entries
+    ctx.linkage_records table_name varying
+
 (** Pre-pass: collect the multiply-bound names of a program
     (case-insensitive: the result holds uppercase spellings bound
     twice or more). Sources: every [DataDescription] name in
@@ -442,9 +506,10 @@ let filter_cbl62_kind ctx name kind =
     LINKAGE record names themselves; every condition name (88);
     every SELECT-bound name in the ENVIRONMENT DIVISION; every
     SCRIPT-PARAMETERS name; every EVALUATE MATCHING arm bind (["_"]
-    excluded, like the lowering); every SEARCH binder (the VARYING
-    index, or the synthesized [<table>_IDX] when no VARYING names
-    one) and every PERFORM VARYING MAP key/value; the PROCEDURE
+    excluded, like the lowering); every SEARCH binder (the stepped
+    set — VARYING name and/or first INDEXED BY index and/or the
+    synthesized [<table>_IDX]; lane 65 ITEM A) and every PERFORM
+    VARYING MAP key/value; the PROCEDURE
     USING name and every entry USING name. Accumulators, LINKAGE
     leaf caches and threaded function-paragraph parameters carry the
     SAME item's value (exactly like PERFORM VARYING accumulators),
@@ -523,13 +588,16 @@ let compute_cbl62_multiply_bound (prog : Cabol_common.Ast.program) : string list
         (match on_size_error with Some s -> walk_stmts s | None -> ());
         (match not_on_size_error with Some s -> walk_stmts s | None -> ())
     | SearchStmt (SearchBasic { varying; table_name; at_end; when_clauses }) ->
-        (match varying with
-        | Some v -> bump v
-        | None -> bump (table_name ^ "_IDX"));
+        (* Lane 65 (ITEM A): every index the lowering steps binds. *)
+        List.iter bump
+          (search_stepped_indices_entries data.working_storage
+             data.linkage_records table_name varying);
         walk_stmts at_end;
         List.iter (fun (_, s) -> walk_stmts s) when_clauses
     | SearchStmt (SearchAll { table_name; at_end; when_clause }) ->
-        bump (table_name ^ "_IDX");
+        List.iter bump
+          (search_stepped_indices_entries data.working_storage
+             data.linkage_records table_name None);
         walk_stmts at_end;
         walk_stmts (snd when_clause)
     | _ -> ()
@@ -3700,18 +3768,18 @@ let check_cbl77_program ctx prog =
       | SearchStmt
           (SearchBasic { table_name; varying; at_end; when_clauses }) ->
           check_cbl77_bare ctx ~loc:(id_loc sloc table_name) table_name;
-          let index_var =
-            match varying with
-            | Some v -> v
-            | None -> table_name ^ "_IDX"
-          in
+          (* Lane 65 (ITEM A): the WHEN conditions observe every
+             stepped index through the binders (the lowering
+             evaluates them in [inner_ctx] with each stepped
+             override installed). *)
+          let stepped = search_stepped_indices ctx table_name varying in
           let ctx' =
             {
               ctx with
               local_overrides =
-                (index_var, (index_var, K_element))
-                :: ctx.local_overrides;
-              iteration_binders = index_var :: ctx.iteration_binders;
+                List.map (fun v -> (v, (v, K_element))) stepped
+                @ ctx.local_overrides;
+              iteration_binders = stepped @ ctx.iteration_binders;
             }
           in
           (* CBL-77 (lane 39): the WHEN conditions observe the SEARCH
@@ -3727,14 +3795,14 @@ let check_cbl77_program ctx prog =
           stmts ctx' at_end
       | SearchStmt (SearchAll { table_name; at_end; when_clause }) ->
           check_cbl77_bare ctx ~loc:(id_loc sloc table_name) table_name;
+          let stepped = search_stepped_indices ctx table_name None in
           let ctx' =
             {
               ctx with
               local_overrides =
-                (table_name ^ "_IDX", (table_name ^ "_IDX", K_element))
-                :: ctx.local_overrides;
-              iteration_binders =
-                (table_name ^ "_IDX") :: ctx.iteration_binders;
+                List.map (fun v -> (v, (v, K_element))) stepped
+                @ ctx.local_overrides;
+              iteration_binders = stepped @ ctx.iteration_binders;
             }
           in
           let w, body = when_clause in
@@ -5928,23 +5996,24 @@ let lane37_search_homonym_int ctx v =
     positions the WHEN bodies are absent from the term and walked
     not at all. *)
 let lane37_search_scopes ctx scope table_name varying =
-  let entry_opt =
-    match varying with
-    | None -> Some (ScopeSearch (table_name ^ "_IDX"))
-    | Some v -> Some (ScopeSearch v)
+  (* Lane 65 (ITEM A): one entry per stepped index — the WHEN
+     bodies (and, on the exhausted path, AT END) observe every
+     stepped spelling through the lowering's position TLets. *)
+  let entries =
+    List.map
+      (fun v -> ScopeSearch v)
+      (search_stepped_indices ctx table_name varying)
   in
   let positions = lane37_search_has_positions ctx table_name in
-  let when_scope =
-    match entry_opt with
-    | Some e when positions -> e :: scope
-    | _ -> scope
-  in
+  let when_scope = if positions then entries @ scope else scope in
   let at_end_scope =
-    match entry_opt with
-    | Some (ScopeSearch v as e)
-      when positions || lane37_search_homonym_int ctx v ->
-        e :: scope
-    | _ -> scope
+    List.filter
+      (function
+        | ScopeSearch v ->
+            positions || lane37_search_homonym_int ctx v
+        | _ -> false)
+      entries
+    @ scope
   in
   (when_scope, at_end_scope, positions)
 
@@ -6105,12 +6174,15 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
       let when_scope, at_end_scope, positions =
         lane37_search_scopes ctx scope table_name varying
       in
-      let index_var =
-        match varying with Some v -> v | None -> table_name ^ "_IDX"
-      in
+      (* Lane 65 (ITEM A): every stepped index binds a surviving
+         [Int] write (one position TLet per spelling). *)
+      let stepped = search_stepped_indices ctx table_name varying in
       (if positions then
-         at_here ~binder:true (lane37_write_keys ctx index_var)
-           (W_always `Int) (Some index_var)
+         List.concat_map
+           (fun index_var ->
+             at_here ~binder:true (lane37_write_keys ctx index_var)
+               (W_always `Int) (Some index_var))
+           stepped
        else [])
       @ lane37_writes_of_stmts ctx at_end_scope at_end
       @ (if positions then
@@ -6123,13 +6195,16 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
       let when_scope, at_end_scope, positions =
         lane37_search_scopes ctx scope table_name None
       in
-      (* Z1: same surviving index binding as SearchBasic (the
-         synthesized [<table>_IDX]; usually unreferenceable, hence a
+      (* Z1: same surviving index binding as SearchBasic (lane 65:
+         every stepped spelling; usually unreferenceable, hence a
          no-op write, but exact when a homonym names it). *)
-      let index_var = table_name ^ "_IDX" in
+      let stepped = search_stepped_indices ctx table_name None in
       (if positions then
-         at_here ~binder:true (lane37_write_keys ctx index_var)
-           (W_always `Int) (Some index_var)
+         List.concat_map
+           (fun index_var ->
+             at_here ~binder:true (lane37_write_keys ctx index_var)
+               (W_always `Int) (Some index_var))
+           stepped
        else [])
       @ lane37_writes_of_stmts ctx at_end_scope at_end
       @ (if positions then lane37_writes_of_stmts ctx when_scope body
@@ -6251,7 +6326,9 @@ and lane37_writes_of_opt_list ctx (scope : lane37_scope) = function
 (** Lane 34 round 11 (Z1, controller decision "shrink the seam"):
     every spelling a binder form binds, anywhere in the program — one
     uppercase entry per binder occurrence, so multiplicity counts.
-    SEARCH VARYING index (gated on unrolled positions exactly like
+    SEARCH stepped indices (lane 65 ITEM A: the VARYING name and/or
+    first INDEXED BY index and/or [<table>_IDX]; gated on unrolled
+    positions exactly like
     the write walk: with no position the lowering emits no index
     TLet), EVALUATE MATCHING arm bind (["_" ] binds nothing), PERFORM
     VARYING ... IN key/value install and PERFORM VARYING counter.
@@ -6270,11 +6347,10 @@ let rec lane34_binds_of_stmt ctx st =
   match st.node with
   | SearchStmt (SearchBasic { table_name; varying; at_end; when_clauses; _ })
     ->
-      let index_var =
-        match varying with Some v -> v | None -> table_name ^ "_IDX"
-      in
+      (* Lane 65 (ITEM A): every stepped spelling binds. *)
+      let stepped = search_stepped_indices ctx table_name varying in
       (if lane37_search_has_positions ctx table_name then
-         [ String.uppercase_ascii index_var ]
+         List.map String.uppercase_ascii stepped
        else [])
       @ lane34_binds_of_stmts ctx at_end
       @ List.concat_map
@@ -6282,9 +6358,10 @@ let rec lane34_binds_of_stmt ctx st =
           when_clauses
   | SearchStmt
       (SearchAll { table_name; at_end; when_clause = (_, body); _ }) ->
-      let index_var = table_name ^ "_IDX" in
+      (* Lane 65 (ITEM A): every stepped spelling binds. *)
+      let stepped = search_stepped_indices ctx table_name None in
       (if lane37_search_has_positions ctx table_name then
-         [ String.uppercase_ascii index_var ]
+         List.map String.uppercase_ascii stepped
        else [])
       @ lane34_binds_of_stmts ctx at_end
       @ lane34_binds_of_stmts ctx body
