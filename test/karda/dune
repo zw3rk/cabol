@@ -707,3 +707,16 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Lane 61: ledger-shape payload regressions (value level, real pluc).
+(test
+ (name test_ledgershape_payload)
+ (modules test_ledgershape_payload)
+ (libraries cabol.karda cabol.common cabol.backend unix ounit2)
+ (deps ../../examples/family/contracts/FC01-vesting/karda/port.karda)
+ (package cabol)
+ (action
+  (setenv KARDA_FC01_PORT
+    %{dep:../../examples/family/contracts/FC01-vesting/karda/port.karda}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))

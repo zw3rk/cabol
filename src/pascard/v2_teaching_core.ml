@@ -884,6 +884,17 @@ let compile_legs ?bounds ?requested_optimization ?config ?(records : P.v2_record
             match (legs, shortcut_datum_indices ~records) with
             | [ { span = signer_span; _ }; { span = validity_span; _ } ],
               Ok (beneficiary, deadline) ->
+                (* B1 (ledger-shape review r1): the datum envelope must
+                   prove the DECLARED record width, not a pinned width 2.
+                   [Some [record]] is the only [Some] shape that reaches
+                   this arm ([shortcut_datum_indices] refuses the rest);
+                   [None] is the public-legs bridge whose fixture datum
+                   shape is fixed at [beneficiary; deadline] (width 2). *)
+                let record_width =
+                  match records with
+                  | Some [ record ] -> List.length record.P.fields
+                  | _ -> 2
+                in
                 let sites : Datum_bound_core.sites =
                   {
                     beneficiary_field =
@@ -898,7 +909,7 @@ let compile_legs ?bounds ?requested_optimization ?config ?(records : P.v2_record
                   }
                 in
                 Datum_bound_core.compile ?bounds ?requested_optimization ?config ~filename ~output_file ~source
-                  ~sites ~program_span
+                  ~sites ~program_span ~record_width
                   ~beneficiary:(Some beneficiary)
                   ~deadline:(Some deadline) ()
             | _ -> unsupported_at (datum_refusal_span legs))

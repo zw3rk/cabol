@@ -1018,6 +1018,18 @@ def _htlc_cabol(action: bytes, signer: bytes, preimage: bytes, *, lower: int) ->
 
 NAMED_CONTEXTS = {
     "vesting_claim": lambda: vesting_context(),
+    # Lane 61r2: wider/narrower datum variants for the B1 survey rows.
+    # The datum is user data; only the program's own declared shape
+    # decides. A 3-field datum exercises the declared-width envelope;
+    # a 1-field datum exercises subset reads.
+    "vesting_claim_datum3": lambda: vesting_context(
+        datum=Constr(
+            0, (b(VESTING_BENEFICIARY), i(VESTING_DEADLINE), i(7))
+        )
+    ),
+    "vesting_claim_datum1": lambda: vesting_context(
+        datum=Constr(0, (b(VESTING_BENEFICIARY),))
+    ),
     "vesting_unsigned": lambda: vesting_context(signatories=(VESTING_OTHER,)),
     "vesting_early": lambda: vesting_context(lower=999),
     "vesting_at_deadline": lambda: vesting_context(lower=VESTING_DEADLINE),

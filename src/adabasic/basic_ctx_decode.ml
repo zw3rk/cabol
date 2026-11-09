@@ -24,6 +24,7 @@ module Core = Basic_core
 module Builder = Cabol_backend.Cps_builder
 module Cps = Cabol_cps.Cps_ast
 module Pv3 = Cabol_common.Plutus_v3
+module PP = Cabol_common.Purpose_payload
 module Runtime = Basic_signer_runtime
 module Pure = Basic_pure_cps
 module Policy = Cabol_common.Check_policy
@@ -210,6 +211,34 @@ let check_tag supply span tag_var expected reject body =
     (Builder.if_ sp (v sp ok) body (Builder.error sp reject))
     (Builder.prim sp Cps.PEq [ v sp tag_var; zint sp expected ] k)
 
+(* Lane 61: tag upper bound for the open variant families (TxCert,
+   Voter, GovernanceAction). Like [check_tag] this is a named check at
+   every level: no builtin follows the bound test on an unread payload,
+   so D2 keeps it at default/O3 as well as -O0/-O1. *)
+let check_tag_lt supply span tag_var bound reject body =
+  let sp = Runtime.builder_span span in
+  let k = Pure.fresh supply "tag_lt_k" span in
+  let ok = Pure.fresh supply "tag_lt_ok" span in
+  Builder.letcont sp k [ ok ]
+    (Builder.if_ sp (v sp ok) body (Builder.error sp reject))
+    (Builder.prim sp Cps.PLt [ v sp tag_var; zint sp bound ] k)
+
+(* Lane 61: one tag of a closed set (Credential 0|1, Maybe Just|Nothing).
+   Named at every level for the same reason as [check_tag_lt]. *)
+let check_tag_in supply span tag_var tags reject body =
+  let sp = Runtime.builder_span span in
+  let rec go = function
+    | [] -> Builder.error sp reject
+    | [ expected ] -> check_tag supply span tag_var expected reject body
+    | expected :: rest ->
+        let k = Pure.fresh supply "tag_in_k" span in
+        let ok = Pure.fresh supply "tag_in_ok" span in
+        Builder.letcont sp k [ ok ]
+          (Builder.if_ sp (v sp ok) body (go rest))
+          (Builder.prim sp Cps.PEq [ v sp tag_var; zint sp expected ] k)
+  in
+  go tags
+
 let purpose_tag_arity = function
   | Core.Spending -> (Pv3.ScriptInfo.spending_tag, 2)
   | Core.Minting -> (Pv3.ScriptInfo.minting_tag, 1)
@@ -270,6 +299,216 @@ let with_spent_ref ?(fault = true) supply span purpose si_fields body =
         ~si_fields body
   | _ -> body
 
+(* Lane 61: per-purpose ScriptInfo payload validation for a named
+   purpose, run when [check_payload] holds. The general lowering passes
+   [true] (B3, ledger-shape review r1; user decision 2026-11-09), so an
+   unread wrong-kind payload rejects by default there too; the
+   [--unchecked=ledger-context] path never reaches this check. (The WITH
+   narrowing route proves unread payloads unconditionally through the
+   shared backend gate instead.) [with_spent_ref]
+   already proves the spending TxOutRef; what remains is every other
+   payload shape of the shared table: the spending datum Maybe envelope,
+   the minting currency kind, the rewarding credential envelope, the
+   certifying index kind and TxCert envelope, the voting Voter envelope,
+   and the proposing index/procedure shapes. Scalar leaf kinds
+   (currency, indices, deposit, credential hashes) are named checks with
+   no unwrap following them: dropping one would turn a reject into an
+   accept, so they stay whenever ledger-context is on (they are not
+   fault-guards). Nested constructor envelopes reuse the D2-aware
+   unwrap probes ([with_unconstr] faults at default/O3 where the
+   guarded builtin rejects the same input and named-checks at -O1),
+   so no separate kind probe stands in front of them; their tags,
+   arities and variant bounds are named checks that stay at
+   default/O3 and -O0/-O1. Datum contents inside Just stay readers'
+   business, as do per-variant TxCert/Voter/GovernanceAction arities
+   (the envelope-only law). With scriptinfo-payload off the whole block
+   is skipped, matching the dropped outer arity proof. *)
+let pp_kind_code : PP.kind -> int = function
+  | PP.Data_constr -> 0
+  | PP.Data_map -> 1
+  | PP.Data_list -> 2
+  | PP.Data_int -> 3
+  | PP.Data_bytes -> 4
+
+let require_payload_kind ?(policy = Policy.all_on) supply span data_var
+    (want : PP.kind) reject body =
+  if not (Policy.class_on policy Policy.Ledger_context) then body
+  else
+    let sp = Runtime.builder_span span in
+    let k = Pure.fresh supply "pp_kind_k" span in
+    let ok = Pure.fresh supply "pp_kind_ok" span in
+    let branch i = Builder.bool sp (i = pp_kind_code want) in
+    Builder.letcont sp k [ ok ]
+      (Builder.if_ sp (v sp ok) body (Builder.error sp reject))
+      (Builder.prim sp Cps.PChooseData
+         [ v sp data_var; branch 0; branch 1; branch 2; branch 3; branch 4;
+           branch 5 ]
+         k)
+
+let require_credential_shape ?(policy = Policy.all_on) supply span ~si_on
+    cred_var reject body =
+  (* No separate kind probe: [with_unconstr] is D2-aware (builtin fault
+     at default/O3, named check at -O1). *)
+  with_unconstr ~policy ~ledger:true supply span cred_var (fun pair ->
+      with_fst supply span pair (fun tag ->
+          with_snd supply span pair (fun fields ->
+              (if si_on then fun b ->
+                check_tag_in supply span tag PP.credential_tags reject b
+               else fun b -> b)
+                ((if si_on then fun b ->
+                   exact supply span fields PP.credential_arity reject b
+                  else fun b -> b)
+                   (nth supply span fields 0 (fun hash ->
+                      require_payload_kind ~policy supply span hash
+                        PP.credential_field_kind reject body))))))
+
+let require_maybe_datum_shape ?(policy = Policy.all_on) supply span
+    ~si_on maybe_var reject body =
+  (* No separate kind probe: [with_unconstr] is D2-aware (builtin fault
+     at default/O3, named check at -O1). *)
+  with_unconstr ~policy ~ledger:true supply span maybe_var (fun pair ->
+      with_fst supply span pair (fun tag ->
+          with_snd supply span pair (fun fields ->
+              if not si_on then body
+              else
+                check_tag_in supply span tag
+                  [ PP.maybe_just_tag; PP.maybe_nothing_tag ]
+                  reject
+                     (let k = Pure.fresh supply "pp_just_k" span in
+                      let is_just =
+                        Pure.fresh supply "pp_is_just" span
+                      in
+                      Builder.letcont
+                        (Runtime.builder_span span)
+                        k [ is_just ]
+                        (Builder.if_ (Runtime.builder_span span)
+                           (v (Runtime.builder_span span) is_just)
+                           (exact supply span fields PP.maybe_just_arity
+                              reject body)
+                           (exact supply span fields
+                              PP.maybe_nothing_arity reject body))
+                        (Builder.prim
+                           (Runtime.builder_span span)
+                           Cps.PEq
+                           [ v (Runtime.builder_span span) tag;
+                             zint (Runtime.builder_span span)
+                               PP.maybe_just_tag ]
+                           k)))))
+
+let require_payload_shape ?(policy = Policy.all_on) supply span named
+    si_fields body =
+  let si_on =
+    Policy.class_on policy Policy.Ledger_context
+    && Policy.class_on policy Policy.Scriptinfo_payload
+  in
+  if not si_on then body
+  else
+    match named with
+    | Core.Spending ->
+        nth supply span si_fields Pv3.ScriptInfo.Spending.maybe_datum_idx
+          (fun maybe ->
+            require_maybe_datum_shape ~policy supply span ~si_on maybe
+              "AdaBasic spending datum option is malformed" body)
+    | Core.Minting ->
+        nth supply span si_fields Pv3.ScriptInfo.Minting.currency_symbol_idx
+          (fun currency ->
+            require_payload_kind ~policy supply span currency
+              PP.Data_bytes "AdaBasic minting currency symbol is malformed"
+              body)
+    | Core.Rewarding ->
+        nth supply span si_fields Pv3.ScriptInfo.Rewarding.credential_idx
+          (fun cred ->
+            require_credential_shape ~policy supply span ~si_on cred
+              "AdaBasic rewarding credential is malformed" body)
+    | Core.Certifying ->
+        nth supply span si_fields Pv3.ScriptInfo.Certifying.index_idx
+          (fun index ->
+            require_payload_kind ~policy supply span index PP.index_kind
+              "AdaBasic certifying index is malformed"
+              (nth supply span si_fields
+                 Pv3.ScriptInfo.Certifying.certificate_idx
+                 (fun cert ->
+                   (* No separate kind probe: [with_unconstr] below
+                      is D2-aware. *)
+                   with_unconstr ~policy ~ledger:true supply span cert
+                     (fun pair ->
+                       with_fst supply span pair (fun tag ->
+                           check_tag_lt supply span tag
+                             PP.txcert_tag_bound
+                             "AdaBasic certifying certificate is malformed"
+                             body)))))
+    | Core.Voting ->
+        nth supply span si_fields Pv3.ScriptInfo.Voting.voter_idx
+          (fun voter ->
+            (* No separate kind probe: [with_unconstr] below is
+               D2-aware. *)
+            with_unconstr ~policy ~ledger:true supply span voter
+              (fun pair ->
+                with_fst supply span pair (fun tag ->
+                    check_tag_lt supply span tag PP.voter_tag_bound
+                      "AdaBasic voting voter is malformed" body)))
+    | Core.Proposing ->
+        nth supply span si_fields Pv3.ScriptInfo.Proposing.index_idx
+          (fun index ->
+            require_payload_kind ~policy supply span index PP.index_kind
+              "AdaBasic proposing index is malformed"
+              (nth supply span si_fields
+                 Pv3.ScriptInfo.Proposing.procedure_idx
+                 (fun proposal ->
+                   (* No separate kind probe: [with_unconstr] below
+                      is D2-aware. *)
+                   with_unconstr ~policy ~ledger:true supply span
+                     proposal
+                     (fun pair ->
+                       with_fst supply span pair (fun tag ->
+                           with_snd supply span pair (fun fields ->
+                                  check_tag supply span tag
+                                    PP.proposal_procedure_tag
+                                    "AdaBasic proposing procedure is malformed"
+                                    (exact supply span fields
+                                       PP.proposal_procedure_arity
+                                       "AdaBasic proposing procedure is malformed"
+                                       (nth supply span fields 0
+                                          (fun deposit ->
+                                            require_payload_kind ~policy
+                                              supply span deposit
+                                              PP.proposal_deposit_kind
+                                              "AdaBasic proposing procedure is malformed"
+                                              (nth supply span fields 1
+                                                 (fun return_addr ->
+                                                   require_credential_shape
+                                                     ~policy supply span
+                                                     ~si_on return_addr
+                                                     "AdaBasic proposing procedure is malformed"
+                                                     (nth supply span
+                                                        fields 2
+                                                        (fun action ->
+                                                          (* No separate kind
+                                                             probe:
+                                                             [with_unconstr]
+                                                             below is
+                                                             D2-aware. *)
+                                                          with_unconstr
+                                                            ~policy
+                                                            ~ledger:true
+                                                            supply span
+                                                            action
+                                                            (fun apair ->
+                                                              with_fst
+                                                                supply
+                                                                span
+                                                                apair
+                                                                (fun atag ->
+                                                                  check_tag_lt
+                                                                    supply
+                                                                    span
+                                                                    atag
+                                                                    PP.gov_action_tag_bound
+                                                                    "AdaBasic proposing procedure is malformed"
+                                                                    body)))))))))))))))
+    | Core.Any ->
+        invalid_arg "basic_ctx_decode: ANY has no payload shape"
+
 (* Ledger shape is off. Project the fields the body reads: no tag, arity,
    or spent-reference check. A named purpose still exposes [si_fields]. *)
 let project_context_unchecked supply span ~policy ~purpose ~ctx_var ~body =
@@ -320,9 +559,14 @@ let project_context_unchecked supply span ~policy ~purpose ~ctx_var ~body =
    purpose tag and exact arity once. R2 decodes with no purpose check.
    The envelope is strict: exactly three context fields (A-2).
    Ledger-context off projects without those shape checks. Purpose off
-   drops only the ScriptInfo tag; the arity and the spent reference stay. *)
-let with_context ?(policy = Policy.all_on) supply span ~purpose ~ctx_var ~body
-    =
+   drops only the ScriptInfo tag; the arity and the spent reference stay.
+   Lane 61: [check_payload] gates the per-purpose payload proof on the
+   program actually reading datum fields through the payload. The
+   general route decodes only what the program reads; the WITH
+   narrowing route proves unread payloads through the shared backend
+   gate instead. *)
+let with_context ?(policy = Policy.all_on) supply span ~purpose ~ctx_var
+    ~check_payload ~body =
   (* Lane 57: txinfo-arity off drops the envelope proofs the same way
      ledger-context off does; the purpose tag still follows purpose. *)
   if
@@ -422,6 +666,25 @@ let with_context ?(policy = Policy.all_on) supply span ~purpose ~ctx_var ~body
                                                              si_maybe_tail =
                                                                List.assoc 1
                                                                  si_tails }
+                                                       in
+                                                       (* Lane 61: prove the
+                                                          per-purpose
+                                                          payload shape
+                                                          when
+                                                          [check_payload]
+                                                          holds, before
+                                                          the body (and
+                                                          the
+                                                          spent-reference
+                                                          walk) runs. *)
+                                                       let cont =
+                                                         if not check_payload
+                                                         then cont
+                                                         else
+                                                           require_payload_shape
+                                                             ~policy supply
+                                                             span named
+                                                             si_fields cont
                                                        in
                                                        if
                                                          not

@@ -1048,11 +1048,40 @@ let span_from_legs ?(builder_span = None) (legs : vector_sc_legs) :
 
 (** Compile a fragment with an owning Source Map v3 stamped to [output_file]. *)
 let compile_owned_fragment ?requested_optimization ~path ~output_file ~program_name ~purpose
-    ~residual_mode ~get fragment =
+    ~residual_mode ~get ?(payload_gate : (Purpose_gate.purpose * string) option = None) fragment =
   let locs = get (Fragment.to_source_map_locs ~output_file fragment) in
+  let term = Fragment.term fragment in
+  (* Lane 61: optional shared ScriptInfo payload gate for routes whose
+     legs may leave the payload unread. The gate is unconditional; only
+     routes that refuse [--unchecked] outright may pass one. Gate binder
+     evidence is mapped to line 1 like every other generated name on
+     this route. *)
+  let term, locs =
+    match payload_gate with
+    | None -> (term, locs)
+    | Some (gate_purpose, reject) ->
+        let gate_sp = Cps_builder.synthetic_span ~filename:path () in
+        let gated =
+          Purpose_gate.gate_payload_term ~sp:gate_sp ~context_var:"ctx"
+            ~reject ~purpose:gate_purpose ~body:term
+        in
+        let gate_loc : Cabol_common.Ast.loc =
+          { filename = path; line_start = 1; line_end = 1; col_start = 0;
+            col_end = 0 }
+        in
+        let gate_names = Purpose_gate.payload_binder_names ~body:term in
+        let gate_locs = List.map (fun name -> (name, gate_loc)) gate_names in
+        ( gated,
+          Backend_input.
+            {
+              locs with
+              loc_map = gate_locs @ locs.loc_map;
+              use_locs = gate_locs @ locs.use_locs;
+              use_site_names = gate_names @ locs.use_site_names;
+            } )
+  in
   let program =
-    Cps_builder.program ~name:program_name ~params:[ "ctx" ]
-      ~body:(Fragment.term fragment) ()
+    Cps_builder.program ~name:program_name ~params:[ "ctx" ] ~body:term ()
   in
   let config =
     let c = Backend_config.default () in
@@ -1783,13 +1812,17 @@ let compile_family_datum_bound_impl ?requested_optimization
      paid one unConstrData per envelope level and one fstPair/sndPair per
      pair value per read. [with_spending_datum_unchecked] runs that walk
      once -- like [with_datum_field] it rejects a [Nothing] datum (once,
-     shared, with the first field's reject) and checks no constructor tag or
-     arity, so a datum with extra fields still accepts exactly as before --
-     and every stated field projects from the one decoded field list. The
-     signer and validity legs then read the one [with_decoded_context]
-     instead of decoding again. Binder names, sites, rejects, order
-     (envelope, then context decode, then legs) and the non-strict validity
-     comparison are unchanged. *)
+     shared, with the first field's reject) and checks no constructor tag
+     or arity, so a datum with extra fields still accepts exactly as the
+     baseline did (B1, ledger-shape review r1: this array route declares no
+     datum type, so no width may be pinned; datum contents are user data).
+     The spent TxOutRef / Maybe payload gate below (not the datum walk)
+     is what proves the ledger-built ScriptInfo payload. Every stated
+     field projects from the one decoded field list. The signer and
+     validity legs then read the one [with_decoded_context] instead of
+     decoding again. Binder names, sites, rejects, order (envelope, then
+     context decode, then legs) and the non-strict validity comparison
+     are unchanged. *)
   let envelope_site = site "datum-vesting-envelope" 1 in
   let context_site = site "datum-vesting-context" 1 in
   let envelope_reject =
@@ -1797,6 +1830,9 @@ let compile_family_datum_bound_impl ?requested_optimization
     | (_, _, name) :: _ -> Printf.sprintf "karda: datum %s unreadable" name
     | [] -> "karda: datum field unreadable"
   in
+  (* B1 (ledger-shape review r1): [arity] feeds only the bounds check
+     for the projected indices -- one more than the highest projected
+     index -- never a pinned width. *)
   let arity =
     List.fold_left (fun acc (index, _, _) -> max acc (index + 1)) 1 needed
   in
@@ -1906,9 +1942,19 @@ let compile_family_datum_bound_impl ?requested_optimization
                          ~success ()))))
     | _ -> vesting_legs
   in
+  (* Lane 61: the legs may leave the ScriptInfo payload unread, so prove
+     the Spending payload shape (spent TxOutRef subtree and Maybe
+     envelope) here. The array vesting route refuses [--unchecked]
+     outright, so the unconditional shared gate matches the route
+     contract. Datum contents inside Just stay readers' business. *)
   compile_owned_fragment ?requested_optimization ~path ~output_file
     ~program_name:"karda-datum-vesting"
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
+    ~payload_gate:
+      (Some
+         ( Purpose_gate.of_kernel_purpose
+             Cabol_kernel.Script_context.Spending,
+           "karda: malformed Spending ScriptInfo payload" ))
     fragment
 
 let compile_minting_legs_with ?requested_optimization ~path ~residual_mode legs =

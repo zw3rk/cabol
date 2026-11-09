@@ -423,8 +423,12 @@ let baseline_interfaces =
        of the installed
        _build/install/default/lib/cabol/cardalog/purpose_shape_gate.mli,
        which equals the source src/cardalog/purpose_shape_gate.mli (the
-       request-variant strip is identity for this file). *)
-    ("purpose_shape_gate.mli", "a1b5262efc3cfe140d6c5fc64b72fdaa");
+       request-variant strip is identity for this file).
+       Lane 61 (2026-11-09): the gate gains the optional
+       [~skip_txinfo_envelope] flag for routes that never decode the
+       transaction (locked _Tx-unbound heads); behavior otherwise
+       unchanged. Digest re-derived through the same pipeline. *)
+    ("purpose_shape_gate.mli", "24851ca7edfb2d4bdb5fef3ce4dc50e8");
     ("reference_executor.mli", "bc9fb139af63e39832d3e0f7964b13af");
     ("syntax.mli", "9048a43c043fe8ac49ec36df4c86f98e") ]
 

@@ -1038,3 +1038,16 @@
     (setenv PASCARD_OPTFLAG_PUBLIC_SRC %{dep:../../test/family/locked_fc01/family_vesting_claim.pascard}
      (setenv OUNIT_RUNNER sequential
       (run %{test})))))))
+
+; Lane 61: ledger-shape payload regressions (value level, real pluc).
+(test
+ (name test_ledgershape_payload)
+ (modules test_ledgershape_payload)
+ (libraries cabol.pascard cabol.common cabol.backend unix ounit2)
+ (deps ../../examples/family/contracts/FC01-vesting/pascard/port.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_FC01_PORT
+    %{dep:../../examples/family/contracts/FC01-vesting/pascard/port.pascard}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))

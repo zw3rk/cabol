@@ -9,6 +9,7 @@ val binder_names : Cabol_cps.Cps_ast.term -> string list
 (** All gate binders in a gate term, for source-map evidence. *)
 
 val gate_term :
+  ?skip_txinfo_envelope:bool ->
   policy:Cabol_common.Check_policy.t ->
   purpose:K.purpose ->
   context_var:string ->
@@ -21,4 +22,6 @@ val gate_term :
     validates the ScriptInfo at field 2 of [context_var] and runs
     [body]. Every failure is [reject] (the script error term) when
     [policy] keeps the checks; with [ledger-context] off only the
-    purpose tag is checked. *)
+    purpose tag is checked. With [~skip_txinfo_envelope:true] the
+    TxInfo envelope is not proven (for routes that never decode the
+    transaction); the ScriptContext triple and the payload still are. *)

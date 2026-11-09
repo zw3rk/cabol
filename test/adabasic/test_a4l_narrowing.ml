@@ -106,12 +106,14 @@ let with_no_datum = function
             fields )
   | other -> other
 
-(* A Rewarding context: ScriptInfo = Constr 2 [Credential], by way of the
-   same Plutus_v3 tag the backend's gate walks. *)
+(* A Rewarding context: ScriptInfo = Constr 2 [Credential], with a
+   well-formed PubKey credential (the lane-61 payload gate walks past
+   the tag into the credential envelope). *)
 let rewarding_script_info =
   U.Constr
     ( Z.of_int Cabol_common.Plutus_v3.ScriptInfo.rewarding_tag,
-      [ U.B (Bytes.of_string "cred") ] )
+      [ U.Constr
+          (Z.of_int 0, [ U.B (Bytes.of_string (String.make 28 'c')) ]) ] )
 
 let as_rewarding = with_script_context_field ~index:2 rewarding_script_info
 
