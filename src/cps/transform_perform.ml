@@ -5008,11 +5008,15 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
   in
   (* Lane 58 (K1): an OCCURS table is a table capture, never a scalar
      one — PIC-bearing or not. Unwrapping its whole Data list with
-     unIData/unBData faults at the call site. Only non-table linkage
-     reads take the PIC-directed unwrap; K_table names pass raw chains
+     unIData/unBData faults at the call site. Lane 62: the table name
+     must still be a capture — the shared body reads it, so dropping
+     it from the parameters leaves a free variable. Every PIC-bearing
+     linkage read hence stays a parameter; only non-table reads take
+     the PIC-directed unwrap, while K_table names pass raw chains
      exactly like the no-PIC twin already does. *)
+  let is_linkage_scalar_read m = is_linkage m && has_scalar_pic m in
   let is_unwrapped_linkage_read m =
-    is_linkage m && has_scalar_pic m
+    is_linkage_scalar_read m
     && (match Transform_expr.binding_kind_of ctx m with
         | K_table _ -> false
         | K_element | K_unknown -> true)
@@ -5139,7 +5143,7 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
               let writes = trans_writes_of name in
               let mentions = trans_mentions_of name in
               let link_mentions =
-                List.filter is_unwrapped_linkage_read mentions
+                List.filter is_linkage_scalar_read mentions
               in
               let link_writes = List.filter is_linkage writes in
               let direct_link_writes = direct_linkage_writes_of name in
@@ -5154,7 +5158,9 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
               in
               let linkage_unwrap =
                 List.filter
-                  (fun m -> not (is_direct_write m))
+                  (fun m ->
+                    (not (is_direct_write m))
+                    && is_unwrapped_linkage_read m)
                   link_mentions
               in
               let ws_params =
