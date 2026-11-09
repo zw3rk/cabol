@@ -1,0 +1,5 @@
+:- module(ls_unused_proposing, [main/1]).
+:- use_module(cardano_plutus_v3).
+:- plutus(v3).
+:- export_validator(main/1).
+main(script_context(_Tx, _R, proposing_script(_I, _P))).
