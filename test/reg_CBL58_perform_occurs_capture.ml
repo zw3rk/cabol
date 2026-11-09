@@ -409,42 +409,87 @@ let occurs_leaf_linkage =
 
 let occurs_leaf_ws = "       01 L PIC 9(3) VALUE 0.\n"
 
-let occurs_leaf_measure_body pads =
+let occurs_leaf_linkage_redef =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES.\n                20 INPUT-N PIC 9(3).\n                20 INPUT-R REDEFINES INPUT-N PIC X(3).\n"
+
+let occurs_leaf_measure_body pads tail =
   String.concat "\n"
     ([ "           PERFORM MEASURE."; "           PERFORM MEASURE.";
        "           GOBACK RETURNING L."; "           MEASURE." ]
     @ List.map (fun s -> "           " ^ s) pads
-    @ [ "           COMPUTE L = LENGTH OF INPUT-N." ])
+    @ List.map (fun s -> "           " ^ s) tail)
 
-let occurs_leaf_prog ~id ~pads =
+let occurs_leaf_prog ~id ~linkage ~pads ~tail =
   Printf.sprintf
     "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n%s%s       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n%s       END CONTRACT %s.\n"
-    id occurs_leaf_ws occurs_leaf_linkage (occurs_leaf_measure_body pads) id
+    id occurs_leaf_ws linkage (occurs_leaf_measure_body pads tail) id
 
-let occurs_leaf_small = occurs_leaf_prog ~id:"REG-C62-LEAF" ~pads:[]
+(* Well-formed datum: two table elements holding 5 and 7. Short datum:
+   one element holding 5 (index-2 reads fault exactly as pasted). *)
+let occurs_leaf_datum_well = "Constr 0 [List [Constr 0 [I 5], Constr 0 [I 7]]]"
+let occurs_leaf_datum_short = "Constr 0 [List [Constr 0 [I 5]]]"
 
-let occurs_leaf_big =
-  occurs_leaf_prog ~id:"REG-C62-LEAF-BIG"
-    ~pads:(List.init 800 (fun _ -> "COMPUTE L = L + 1."))
+(* One value shape: the MEASURE tail, the wanted first stdout line on
+   the well-formed datum, the short-datum verdict, and whether the
+   ambient (default-budget) run must take the shared path. All verdicts
+   are pinned to the pasted path and MAIN. *)
+type occurs_leaf_value_shape = {
+  vname : string;
+  vlinkage : string;
+  vpads : string list;
+  vtail : string list;
+  vwell : string;
+  vshort : [ `Value of string | `Fault of string ];
+  vambient_shared : bool;
+}
 
-let occurs_leaf_datum_zero = "Constr 0 [I 0]"
-let occurs_leaf_datum_42 = "Constr 0 [I 42]"
+let occurs_leaf_short_headlist = "Evaluation error: headList: empty list"
 
-(* Pinned first stderr lines on the datum shapes the DATUM.G.INPUT-N
-   chain cannot navigate (the unfixed compiler died one stage
-   earlier, refusing to compile at all). *)
-let occurs_leaf_fault_zero =
-  "Type mismatch: unConstrData() failed: empty Data"
-let occurs_leaf_fault_42 =
-  "Type mismatch: unConstrData((I 42)) failed: expected Constr, got \
-   non-tagged data"
+let occurs_leaf_value_shapes =
+  [ { vname = "sub1"; vlinkage = occurs_leaf_linkage; vpads = [];
+      vtail = [ "COMPUTE L = INPUT-N(1)." ];
+      vwell = "(program 1.1.0 (con integer 5))";
+      vshort = `Value "(program 1.1.0 (con integer 5))";
+      vambient_shared = false };
+    { vname = "sub2"; vlinkage = occurs_leaf_linkage; vpads = [];
+      vtail = [ "COMPUTE L = INPUT-N(2)." ];
+      vwell = "(program 1.1.0 (con integer 7))";
+      vshort = `Fault occurs_leaf_short_headlist;
+      vambient_shared = false };
+    { vname = "sum"; vlinkage = occurs_leaf_linkage; vpads = [];
+      vtail = [ "COMPUTE L = INPUT-N(1) + INPUT-N(2)." ];
+      vwell = "(program 1.1.0 (con integer 12))";
+      vshort = `Fault occurs_leaf_short_headlist;
+      vambient_shared = false };
+    { vname = "redef"; vlinkage = occurs_leaf_linkage_redef; vpads = [];
+      vtail = [ "COMPUTE L = INPUT-N(1)." ];
+      vwell = "(program 1.1.0 (con integer 5))";
+      vshort = `Value "(program 1.1.0 (con integer 5))";
+      vambient_shared = false };
+    { vname = "cmp-big"; vlinkage = occurs_leaf_linkage;
+      vpads = List.init 800 (fun _ -> "COMPUTE L = L + 1.");
+      vtail =
+        [ "IF INPUT-N(2) = 7"; "COMPUTE L = 1"; "ELSE"; "COMPUTE L = 2";
+          "END-IF." ];
+      vwell = "(program 1.1.0 (con integer 1))";
+      vshort = `Fault occurs_leaf_short_headlist;
+      vambient_shared = true } ]
 
 let assert_shared_path ~label uplc =
   assert_bool
     (label ^ ": expected the shared PERFORM function in the output")
     (count_sub "__cabol_perf_fn_" uplc > 0)
 
-let check_fault ~label ~uplc ~arg ~want =
+let check_stdout_first ~label ~uplc ~arg ~want =
+  let status, out = eval_uplc uplc arg in
+  assert_bool
+    (Printf.sprintf "%s: expected ACCEPT (status 0), got %d out %s" label
+       status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status = 0);
+  assert_equal ~msg:(label ^ ": value") want (first_line out)
+
+let check_stderr_first ~label ~uplc ~arg ~want =
   let status, out = eval_uplc uplc arg in
   assert_bool
     (Printf.sprintf "%s: expected FAULT (status <> 0), got %d" label
@@ -463,65 +508,210 @@ let check_fault ~label ~uplc ~arg ~want =
   assert_equal ~msg:(label ^ ": fault first line") want
     (after_marker lines)
 
-let test_occurs_leaf_shared ~big _ =
+let test_occurs_leaf_value shape _ =
   require_pluc ();
-  let source = if big then occurs_leaf_big else occurs_leaf_small in
-  let sname = if big then "over-budget" else "small" in
+  let source =
+    occurs_leaf_prog
+      ~id:("REG-C62-" ^ String.uppercase_ascii shape.vname)
+      ~linkage:shape.vlinkage ~pads:shape.vpads ~tail:shape.vtail
+  in
   List.iter
     (fun (level_name, level) ->
       let forced =
         compile_isolated
-          ~label:("c62-occurs-leaf-" ^ sname ^ "-" ^ level_name)
+          ~label:("c62-leaf-" ^ shape.vname ^ "-forced-" ^ level_name)
           ~source ~budget:(Some 0) level
       in
       (* The forced budget must actually take the function path, or
          the verdict parity below proves nothing. *)
       assert_shared_path
-        ~label:(sname ^ " " ^ level_name ^ " forced")
+        ~label:(shape.vname ^ " " ^ level_name ^ " forced")
         forced;
       let ambient =
-        if big then
-          let uplc =
-            compile_isolated
-              ~label:("c62-occurs-leaf-" ^ sname ^ "-ambient-"
-                     ^ level_name)
-              ~source ~budget:None level
-          in
-          (* The over-budget twin must share with no override at all. *)
-          assert_shared_path
-            ~label:(sname ^ " " ^ level_name ^ " ambient")
-            uplc;
-          Some uplc
-        else None
+        compile_isolated
+          ~label:("c62-leaf-" ^ shape.vname ^ "-ambient-" ^ level_name)
+          ~source ~budget:None level
       in
-      let zero = spending_arg occurs_leaf_datum_zero in
-      let fortytwo = spending_arg occurs_leaf_datum_42 in
-      check_fault
-        ~label:(sname ^ " " ^ level_name ^ " forced zero")
-        ~uplc:forced ~arg:zero ~want:occurs_leaf_fault_zero;
-      check_fault
-        ~label:(sname ^ " " ^ level_name ^ " forced 42")
-        ~uplc:forced ~arg:fortytwo ~want:occurs_leaf_fault_42;
-      (match ambient with
-      | None -> ()
-      | Some uplc ->
-          check_fault
-            ~label:(sname ^ " " ^ level_name ^ " ambient zero")
-            ~uplc ~arg:zero ~want:occurs_leaf_fault_zero;
-          check_fault
-            ~label:(sname ^ " " ^ level_name ^ " ambient 42")
-            ~uplc ~arg:fortytwo ~want:occurs_leaf_fault_42))
+      if shape.vambient_shared then
+        (* The over-budget twin must share with no override at all. *)
+        assert_shared_path
+          ~label:(shape.vname ^ " " ^ level_name ^ " ambient")
+          ambient
+      else
+        assert_bool
+          (shape.vname ^ " " ^ level_name
+         ^ " ambient: expected the pasted path")
+          (count_sub "__cabol_perf_fn_" ambient = 0);
+      let well = spending_arg occurs_leaf_datum_well in
+      let short = spending_arg occurs_leaf_datum_short in
+      check_stdout_first
+        ~label:(shape.vname ^ " " ^ level_name ^ " forced well")
+        ~uplc:forced ~arg:well ~want:shape.vwell;
+      check_stdout_first
+        ~label:(shape.vname ^ " " ^ level_name ^ " ambient well")
+        ~uplc:ambient ~arg:well ~want:shape.vwell;
+      (match shape.vshort with
+      | `Value want ->
+          check_stdout_first
+            ~label:(shape.vname ^ " " ^ level_name ^ " forced short")
+            ~uplc:forced ~arg:short ~want;
+          check_stdout_first
+            ~label:(shape.vname ^ " " ^ level_name ^ " ambient short")
+            ~uplc:ambient ~arg:short ~want
+      | `Fault want ->
+          check_stderr_first
+            ~label:(shape.vname ^ " " ^ level_name ^ " forced short")
+            ~uplc:forced ~arg:short ~want;
+          check_stderr_first
+            ~label:(shape.vname ^ " " ^ level_name ^ " ambient short")
+            ~uplc:ambient ~arg:short ~want))
+    levels
+
+(* Forked-child compile expecting a refusal: the child sets the budget
+   override, runs the transform, and reports the outcome back as text;
+   the parent asserts the located CBL-81 refusal. Mirrors
+   compile_isolated, which asserts success instead. *)
+let compile_isolated_refusal ~label ~source ~budget level =
+  let out_path = Filename.temp_file "reg_c62_ref_" ".txt" in
+  let err_path = Filename.temp_file "reg_c62_ref_" ".err" in
+  (match Unix.fork () with
+  | 0 -> (
+      (match budget with
+      | Some n ->
+          Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
+            (string_of_int n)
+      | None -> ());
+      let verdict =
+        match Parse.parse_string ~filename:(label ^ ".cabol") source with
+        | Error err -> "PARSE-ERROR: " ^ Parse.format_error err
+        | Ok program -> (
+            (try
+               let cps, _ =
+                 Transform.transform_program_with_locations program
+               in
+                 let field_info =
+                   Field_analysis.analyze_program program cps
+                 in
+                 let input : Backend.Backend_input.t =
+                   { program = cps;
+                     source_files =
+                       [ { path = label ^ ".cabol";
+                           content = Some source } ];
+                     field_strategy =
+                       Backend.Backend_input.Cabol_fields field_info;
+                     language_id = "cabol";
+                     language_version = "0.0.0";
+                     purpose = None;
+                     source_map_locs = None }
+                 in
+                 let config =
+                   { (Backend.Backend_config.default ()) with
+                     optimization = level }
+                 in
+                 let outcome =
+                   Backend.Compile.compile_from_cps config input
+                 in
+                 match outcome.artifacts with
+                 | Some _ -> "COMPILED"
+                 | None ->
+                     "BACKEND-REFUSAL: "
+                     ^ String.concat "; "
+                         (List.map Backend.Diagnostic.to_string
+                            outcome.diagnostics)
+               with
+              | Transform_error.Error err ->
+                  "REFUSAL: " ^ Transform_error.to_string err
+              | exn -> "EXN: " ^ Printexc.to_string exn))
+      in
+      (try
+         let oc = open_out_bin out_path in
+         Fun.protect
+           ~finally:(fun () -> close_out_noerr oc)
+           (fun () -> output_string oc verdict)
+       with Sys_error _ -> ());
+      exit 0)
+  | pid ->
+      let _, status = Unix.waitpid [] pid in
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ ->
+          (try Sys.remove out_path with Sys_error _ -> ());
+          (try Sys.remove err_path with Sys_error _ -> ());
+          assert_failure
+            (Printf.sprintf "%s: refusal child failed" label)));
+  let verdict = read_file out_path in
+  (try Sys.remove out_path with Sys_error _ -> ());
+  (try Sys.remove err_path with Sys_error _ -> ());
+  verdict
+
+let index_sub needle hay =
+  let n = String.length needle and h = String.length hay in
+  let rec go i =
+    if i + n > h then None
+    else if String.sub hay i n = needle then Some i
+    else go (i + 1)
+  in
+  go 0
+
+(* 1-based (line, col) of [needle] in [source]. *)
+let locate_in_source ~label source needle =
+  let lines = String.split_on_char '\n' source in
+  let rec go n = function
+    | [] -> assert_failure (label ^ ": needle not in source: " ^ needle)
+    | l :: rest -> (
+        match index_sub needle l with
+        | Some i -> (n, i + 1)
+        | None -> go (n + 1) rest)
+  in
+  go 1 lines
+
+let occurs_leaf_bare_source =
+  occurs_leaf_prog ~id:"REG-C62-BARE" ~linkage:occurs_leaf_linkage
+    ~pads:[] ~tail:[ "COMPUTE L = LENGTH OF INPUT-N." ]
+
+let occurs_leaf_bare_message =
+  "error: [CBL-81] INPUT-N is an element of the table G (OCCURS 2 \
+   TIMES); use a subscript, e.g. INPUT-N(1)"
+
+let test_occurs_leaf_bare_refusal ~budget_name ~budget _ =
+  List.iter
+    (fun (level_name, level) ->
+      let label = "c62-leaf-bare-" ^ budget_name ^ "-" ^ level_name in
+      let verdict =
+        compile_isolated_refusal ~label ~source:occurs_leaf_bare_source
+          ~budget level
+      in
+      (* The diagnostic locates at the LENGTH OF expression. *)
+      let line, col =
+        locate_in_source ~label occurs_leaf_bare_source "LENGTH OF"
+      in
+      let want =
+        Printf.sprintf "REFUSAL: %s.cabol:%d:%d: %s" label line col
+          occurs_leaf_bare_message
+      in
+      assert_equal ~msg:(label ^ ": refusal") want verdict)
     levels
 
 let () =
   run_test_tt_main
     ("reg_CBL58_perform_occurs_capture"
-    >::: [
-           "PIC 9 USAGE BYTE-STRING table capture" >:: test_shape bytes_shape;
-           "PIC X(3) USAGE INTEGER table capture" >:: test_shape int_shape;
-           "no-PIC table capture control" >:: test_shape nopick_shape;
-           "lane62 OCCURS-leaf LENGTH shared capture (budget 0)"
-           >:: test_occurs_leaf_shared ~big:false;
-           "lane62 OCCURS-leaf LENGTH shared capture (over budget, ambient)"
-           >:: test_occurs_leaf_shared ~big:true;
-         ])
+    >::: (([
+             "PIC 9 USAGE BYTE-STRING table capture"
+             >:: test_shape bytes_shape;
+             "PIC X(3) USAGE INTEGER table capture"
+             >:: test_shape int_shape;
+             "no-PIC table capture control" >:: test_shape nopick_shape;
+           ]
+           @ List.map
+               (fun shape ->
+                 ("lane62 shared PERFORM subscripted OCCURS-leaf value: "
+                ^ shape.vname)
+                 >:: test_occurs_leaf_value shape)
+               occurs_leaf_value_shapes
+           @ [ "lane62 bare OCCURS-leaf LENGTH refusal (default budget)"
+               >:: test_occurs_leaf_bare_refusal ~budget_name:"default"
+                    ~budget:None;
+               "lane62 bare OCCURS-leaf LENGTH refusal (budget 0)"
+               >:: test_occurs_leaf_bare_refusal ~budget_name:"b0"
+                    ~budget:(Some 0);
+             ])))
