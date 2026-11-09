@@ -638,17 +638,21 @@ def _argv_opts_below_o3(argv: object) -> bool:
     D2 (user decision 2026-11-05) drops kind probes only at default/O3:
     ``-O0``/``-O1``/``-O2`` (and ``--no-optimize``) keep every named
     check, so a kind change on such a row is never the D2 rule. An
-    unreadable argv stays strict.
+    unreadable argv stays strict, and so do an empty argv (real
+    compiles always record the program and its subcommand) and a
+    trailing bare ``-O`` whose level is unknown.
     """
-    if not isinstance(argv, list) or not all(
-        isinstance(item, str) for item in argv
+    if (
+        not isinstance(argv, list)
+        or not argv
+        or not all(isinstance(item, str) for item in argv)
     ):
         return True
     for index, token in enumerate(argv):
         if token == "--no-optimize":
             return True
         if token == "-O":
-            if index + 1 < len(argv) and argv[index + 1].strip() in (
+            if index + 1 >= len(argv) or argv[index + 1].strip() in (
                 "0",
                 "1",
                 "2",

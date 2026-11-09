@@ -161,6 +161,24 @@ class D2CompareTest(unittest.TestCase):
         self.assertEqual(len(flips), 1)
         self.assertEqual(reported, [])
 
+    def test_empty_argv_stays_strict(self) -> None:
+        flips, reported = compare(
+            [row("r", "reject", "check")],
+            [row("r", "reject", "evaluator")],
+            compile_argv=[],
+        )
+        self.assertEqual(len(flips), 1)
+        self.assertEqual(reported, [])
+
+    def test_trailing_bare_o_stays_strict(self) -> None:
+        flips, reported = compare(
+            [row("r", "reject", "check")],
+            [row("r", "reject", "evaluator")],
+            compile_argv=O3_ARGV + ["-O"],
+        )
+        self.assertEqual(len(flips), 1)
+        self.assertEqual(reported, [])
+
     def test_default_compare_still_flags_kind_change(self) -> None:
         base = document("case", [row("r", "reject", "check")])
         changed_doc = document("case", [row("r", "reject", "evaluator")])
