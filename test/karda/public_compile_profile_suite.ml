@@ -968,9 +968,16 @@ let test_source_mutation_changes_public_artifact _ =
          Maybe and datum record boundary are proven before the legs;
          valid vesting claims still accept and every mutated payload
          row rejects per the ledgershape survey and the
+         test_ledgershape_payload suite).
+         Lane 61r2 B1 (2026-11-10): baseline
+         55576de6f48796a960dca8d8da5947f9 ->
+         80b6f099a57542eef4147d8c643e10eb (the array route restores the
+         baseline unchecked datum walk -- no pinned tag/width, datum
+         contents stay user data; the spent-TxOutRef/Maybe payload gate
+         is unchanged; verdicts per the ledgershape survey and the
          test_ledgershape_payload suite). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "55576de6f48796a960dca8d8da5947f9"
+        ~printer:(fun s -> s) "80b6f099a57542eef4147d8c643e10eb"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -1014,9 +1021,14 @@ let test_source_mutation_changes_public_artifact _ =
          d28fbaade927b9e154489dfee96c452f (the mutant reads only the
          beneficiary, so the S1 subset-read fix moves its datum walk
          from width 1 to the pinned VestingDatumV1 width 2; verdicts
-         per the route suites). *)
+         per the route suites).
+         Lane 61r2 B1 (2026-11-10): mutant
+         d28fbaade927b9e154489dfee96c452f ->
+         b1d813c6709aa40aa35dd152966012df (same unchecked-walk
+         restoration as the baseline above; verdicts per the route
+         suites). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "d28fbaade927b9e154489dfee96c452f"
+        ~printer:(fun s -> s) "b1d813c6709aa40aa35dd152966012df"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =

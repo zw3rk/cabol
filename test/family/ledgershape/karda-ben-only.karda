@@ -1,0 +1,3 @@
+% subset read: beneficiary only
+signed: datum`beneficiary in tx`signatories
+require["vesting port failed"] signed

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Ledger-shape conformance survey (lane 61): ScriptInfo payload and spent reference.
 
-For each program (locked fixtures, canonical family ports, and the
-purpose-specific unused-payload programs in test/family/ledgershape/),
-build a ledger-valid context, then mutate each ScriptInfo payload field
-(and the spending TxOutRef's txid/index) to every other Data kind and to
-wrong Constr tag/arity. Evaluate at default and -O1, with and without
+For each program (locked fixtures, canonical family ports, the
+purpose-specific unused-payload programs in test/family/ledgershape/,
+the AdaBasic general-fallback programs, the CardaLog FC06 dispatch, and
+the wider/narrower-datum vesting programs), build a ledger-valid
+context, then mutate each ScriptInfo payload field (and the spending
+TxOutRef's txid/index) to every other Data kind and to wrong Constr
+tag/arity. Evaluate at default and -O1, with and without
 --unchecked=ledger-context.
 
 Expected: the valid context accepts; every mutated row rejects unless
@@ -277,6 +279,38 @@ def programs() -> list[Program]:
         Program(
             "port-cardalog-fc05", "cardalog", "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog",
             "named:vault_family_claim",
+        )
+    )
+    # Lane 61r2: routes and datum widths the round-1 survey missed (it
+    # would not have caught review-r1 B1-B3). The general-route programs
+    # are the public fallback for every named purpose; the FC06 dispatch
+    # is the second spending dispatch route; rec3/ben_only pin the
+    # declared-width (width-3 valid) and subset-read (width-1 valid)
+    # datum handling.
+    for purpose in PURPOSES:
+        progs.append(
+            Program(
+                f"adabasic-general-{purpose}", "adabasic",
+                f"{ledge}/adabasic-general-{purpose}.abas",
+                f"purpose:{purpose}",
+            )
+        )
+    progs.append(
+        Program(
+            "port-cardalog-fc06", "cardalog", "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog",
+            "named:htlc_family_claim",
+        )
+    )
+    progs.append(
+        Program(
+            "pascard-rec3", "pascard", f"{ledge}/pascard-rec3.pascard",
+            "named:vesting_claim_datum3",
+        )
+    )
+    progs.append(
+        Program(
+            "karda-ben-only", "karda", f"{ledge}/karda-ben-only.karda",
+            "named:vesting_claim_datum1",
         )
     )
     return progs
