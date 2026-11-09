@@ -1401,6 +1401,26 @@ scripts/test_pluc_integration.sh
 | `scripts/regression_test.sh` | Compile test/contracts and compare to goldens (manual) |
 | `make test-golden-uplc` | Fail-closed recompile+diff of `test/golden/*.uplc` (H6; also in `make test`) |
 
+### Reference compilers for regression suites
+
+Some regression suites compare HEAD against a reference ("base") compiler
+built at a pinned old commit (reg_CBL37_binder_scope, reg_CBL45_ws_value_init,
+reg_CBL66_67_68_r7, reg_CBL38_r7_read_site). The pins live in one place:
+the `info_of_pin` table in `test/ref_exe.ml` (pin name, env override, commit).
+
+```bash
+make reference-exes   # build every pinned compiler once (idempotent)
+```
+
+This creates a detached worktree per commit under the stable cache
+`${CABOL_REF_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/cabol-ref}/<commit>`
+and builds `src/cabol.exe` there (`-j 1`, `DUNE_CACHE=disabled`, bounded by
+`timeout`). The suites resolve each exe through `test/ref_exe.ml`: the
+per-suite env override first (`CABOL_CBL37_BASE`, `CABOL_CBL45_MAIN`,
+`CABOL_LANE37_F`, `CABOL_L38_BASE`), then the cache path. A missing
+reference exe FAILS the suite with a message naming `make reference-exes`
+(it never silently passes).
+
 ## Blaster theorem verification
 
 Generate a Lean/Lake proof project alongside the UPLC:
