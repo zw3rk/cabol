@@ -1810,14 +1810,14 @@ let compile_family_datum_bound_impl ?requested_optimization
      re-walked ScriptContext/ScriptInfo/Maybe per field and the signer and
      validity legs each re-decoded ScriptContext/TxInfo, so the vesting paths
      paid one unConstrData per envelope level and one fstPair/sndPair per
-     pair value per read. Lane 61: [with_spending_datum_checked] runs that
-     walk once -- like [with_datum_field] it rejects a [Nothing] datum
-     (once, shared, with the first field's reject) and additionally proves
-     the datum constructor tag and the record boundary of the pinned
-     VestingDatumV1 type (tag 0, width 2), so a wrong-tag datum, or one
-     shorter or longer than the pinned type, rejects here instead of
-     deciding by its projections -- while a program reading a subset of
-     the datum still accepts the full ledger datum -- and every stated
+     pair value per read. [with_spending_datum_unchecked] runs that walk
+     once -- like [with_datum_field] it rejects a [Nothing] datum (once,
+     shared, with the first field's reject) and checks no constructor tag
+     or arity, so a datum with extra fields still accepts exactly as the
+     baseline did (B1, ledger-shape review r1: this array route declares no
+     datum type, so no width may be pinned; datum contents are user data).
+     The spent TxOutRef / Maybe payload gate below (not the datum walk)
+     is what proves the ledger-built ScriptInfo payload. Every stated
      field projects from the one decoded field list. The signer and
      validity legs then read the one [with_decoded_context] instead of
      decoding again. Binder names, sites, rejects, order (envelope, then
@@ -1830,16 +1830,11 @@ let compile_family_datum_bound_impl ?requested_optimization
     | (_, _, name) :: _ -> Printf.sprintf "karda: datum %s unreadable" name
     | [] -> "karda: datum field unreadable"
   in
-  (* Lane 61: the walk proves the datum record boundary of the route's
-     pinned datum type (VestingDatumV1: tag 0, exactly the two fields the
-     ledger builds), never the needed-field count. A program may read a
-     subset of the datum (prefix reads of the pinned type accept the full
-     ledger datum); a short, long, or wrong-tag datum is malformed for
-     this route and rejects. [needed] wider than the pinned type keeps
-     its own width: the program then declares a wider record. *)
+  (* B1 (ledger-shape review r1): [arity] feeds only the bounds check
+     for the projected indices -- one more than the highest projected
+     index -- never a pinned width. *)
   let arity =
-    max 2
-      (List.fold_left (fun acc (index, _, _) -> max acc (index + 1)) 1 needed)
+    List.fold_left (fun acc (index, _, _) -> max acc (index + 1)) 1 needed
   in
   let context_reject =
     match validity_name with
@@ -1902,9 +1897,8 @@ let compile_family_datum_bound_impl ?requested_optimization
   in
   let vesting_legs =
     get
-      (Fragment.with_spending_datum_checked ~scope ~context_var:"ctx"
-         ~constr_tag:0 ~constr_arity:arity ~site:envelope_site
-         ~reject:envelope_reject
+      (Fragment.with_spending_datum_unchecked ~scope ~context_var:"ctx" ~arity
+         ~site:envelope_site ~reject:envelope_reject
          ~body:(fun datum ->
            project_fields datum needed [] (fun binders ->
              let lookup name = List.assoc name binders in
@@ -1922,9 +1916,8 @@ let compile_family_datum_bound_impl ?requested_optimization
            program (the vesting route already splits them as
            "datum-vesting-envelope" vs "datum-<name>"). *)
         get
-          (Fragment.with_spending_datum_checked ~scope ~context_var:"ctx"
-             ~constr_tag:0 ~constr_arity:2
-             ~site:(site "datum-field-envelope" 1)
+          (Fragment.with_spending_datum_unchecked ~scope ~context_var:"ctx"
+             ~arity:1 ~site:(site "datum-field-envelope" 1)
              ~reject:"karda: datum field unreadable"
              ~body:(fun datum ->
                Fragment.with_datum_field_in_decoded ~datum ~index:0

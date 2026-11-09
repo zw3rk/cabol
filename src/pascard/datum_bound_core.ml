@@ -116,7 +116,7 @@ type sites = {
 }
 
 let compile ?bounds ?requested_optimization ?config ?(filename = "pascard-datum-bound.pascard") ?output_file
-    ?source ?sites ?program_span ~(beneficiary : (string * int) option)
+    ?source ?sites ?program_span ~record_width ~(beneficiary : (string * int) option)
     ~(deadline : (string * int) option) () : Compile.compile_outcome =
   let fail message = invalid_arg ("pascard datum-bound: " ^ message) in
   if beneficiary = None && deadline = None then
@@ -199,15 +199,17 @@ let compile ?bounds ?requested_optimization ?config ?(filename = "pascard-datum-
   in
   (* One shared datum walk, then one decoded context. The checked envelope
      runs the old per-field checks (the Maybe Nothing test, then the
-     element decodes) once plus the datum constructor tag and the record
-     boundary of the pinned VestingDatumV1 type (tag 0, width 2). A
-     program may read a subset of the datum (prefix reads of the pinned
-     type accept the full ledger datum); [specs] wider than the pinned
-     type keeps its own width. Field projections stay outside the
-     context decode, matching the baseline order of bindings before
-     legs. *)
+     element decodes) once plus the datum constructor tag and the
+     DECLARED record boundary (tag 0, exactly [record_width] fields, as
+     the canonical route proves at canonical_v2.ml): datum contents are
+     user data, so the lane must not pin a fixed width — a record
+     [beneficiary; deadline; memo] accepts [Constr 0 [B; I; I 7]] exactly
+     as the baseline did. [specs] indices always lie inside the declared
+     record; the [max] keeps the fold as a defensive floor. Field
+     projections stay outside the context decode, matching the baseline
+     order of bindings before legs. *)
   let arity =
-    max 2
+    max record_width
       (List.fold_left (fun acc (_, index, _) -> max acc (index + 1)) 1 specs)
   in
   let envelope_site, envelope_reject =

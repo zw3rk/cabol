@@ -300,12 +300,12 @@ let with_spent_ref ?(fault = true) supply span purpose si_fields body =
   | _ -> body
 
 (* Lane 61: per-purpose ScriptInfo payload validation for a named
-   purpose, run only when the program reads datum fields through the
-   payload ([check_payload] from the general lowering's datum need).
-   The general route decodes only what the program reads: a program
-   that never touches the datum accepts an unread malformed payload,
-   exactly as before. (The WITH narrowing route proves unread payloads
-   unconditionally through the shared backend gate instead.) [with_spent_ref]
+   purpose, run when [check_payload] holds. The general lowering passes
+   [true] (B3, ledger-shape review r1; user decision 2026-11-09), so an
+   unread wrong-kind payload rejects by default there too; the
+   [--unchecked=ledger-context] path never reaches this check. (The WITH
+   narrowing route proves unread payloads unconditionally through the
+   shared backend gate instead.) [with_spent_ref]
    already proves the spending TxOutRef; what remains is every other
    payload shape of the shared table: the spending datum Maybe envelope,
    the minting currency kind, the rewarding credential envelope, the
@@ -670,17 +670,13 @@ let with_context ?(policy = Policy.all_on) supply span ~purpose ~ctx_var
                                                        (* Lane 61: prove the
                                                           per-purpose
                                                           payload shape
-                                                          when the program
-                                                          reads datum
-                                                          fields through
-                                                          it, before the
-                                                          body (and the
+                                                          when
+                                                          [check_payload]
+                                                          holds, before
+                                                          the body (and
+                                                          the
                                                           spent-reference
-                                                          walk) runs.
-                                                          Unread payloads
-                                                          stay projected
-                                                          but unchecked on
-                                                          this route. *)
+                                                          walk) runs. *)
                                                        let cont =
                                                          if not check_payload
                                                          then cont
