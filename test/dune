@@ -548,7 +548,7 @@
 (test
  (name reg_CBL62_table_field)
  (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
-   cabol.kernel ounit2 unix)
+   cabol.kernel ounit2 unix ref_exe)
  (modules reg_CBL62_table_field)
  (deps ../src/cabol.exe)
  (package cabol)
@@ -564,7 +564,7 @@
 (test
  (name reg_CBL77_ambiguous_names)
  (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
-   cabol.kernel ounit2 unix)
+   cabol.kernel ounit2 unix ref_exe)
  (modules reg_CBL77_ambiguous_names)
  (deps ../src/cabol.exe)
  (package cabol)
@@ -583,7 +583,7 @@
 (test
  (name reg_CBL62_operand_matrix)
  (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
-   cabol.kernel ounit2 unix)
+   cabol.kernel ounit2 unix ref_exe)
  (modules reg_CBL62_operand_matrix)
  (deps ../src/cabol.exe)
  (package cabol)
@@ -800,7 +800,7 @@
 ; assertions SKIP, never pass.
 (test
  (name reg_CBL41_loop_boundaries)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_CBL41_loop_boundaries)
  (deps ../src/cabol.exe)
  (action
@@ -816,7 +816,7 @@
 ; pass. Plus one mechanism cell asserting the sweep fires.
 (test
  (name reg_CBL42_continuation_sharing)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_CBL42_continuation_sharing)
  (deps ../src/cabol.exe)
  (action
@@ -831,7 +831,7 @@
 ; Without a base exe its assertions SKIP, never pass.
 (test
  (name reg_CBL41b_branch_continuations)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_CBL41b_branch_continuations)
  (deps ../src/cabol.exe)
  (action
@@ -892,7 +892,7 @@
 ; never pass.
 (test
  (name reg_ws_databind_lift)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_ws_databind_lift)
  (deps ../src/cabol.exe)
  (action
@@ -909,7 +909,7 @@
 ; SKIP, never pass.
 (test
  (name reg_ws_databind_flows)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_ws_databind_flows)
  (deps ../src/cabol.exe)
  (action
@@ -1033,7 +1033,7 @@
 ; rc / diagnostic / UPLC at -O1 and default; fails closed without either.
 (test
  (name reg_CBL66_67_68_homonyms)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_CBL66_67_68_homonyms)
  (deps ../src/cabol.exe)
  (action

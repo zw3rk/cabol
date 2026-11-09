@@ -41,34 +41,53 @@ let head_exe =
       failwith
         "reg_CBL66_67_68_homonyms requires CABOL_REVIEW_CLI (the HEAD exe)"
 
-let main_exe =
-  match Sys.getenv_opt "CABOL_MATRIX_BASE" with
-  | Some e -> e
-  | None ->
-      failwith
-        "reg_CBL66_67_68_homonyms requires CABOL_MATRIX_BASE (the MAIN exe)"
+(** Base exe: the pre-lane-34 MAIN compiler at the pinned commit, via
+    test/ref_exe.ml ($CABOL_MATRIX_BASE override, else the `make
+    reference-exes` cache). *)
+let main_exe = Ref_exe.resolve Ref_exe.Homonyms_main
 
 let raw_tmp = Filename.get_temp_dir_name ()
 
-(** Lane 34 round 7 (controller decision Y2): [~totprec:true]
-    compiles the child with the lane-34 precision rules off
-    ([CABOL_DEBUG_UPLC_DISABLE=totprec] as a per-command [env]
-    prefix), so the byte-identity assertions below compare the
-    pre-lane-34 optimizer bytes. The test process environment is
-    never mutated (OUnit2 fails tests that change it). *)
+(** Byte-identity switch set (controller decision, lane 60 round 3):
+    the CBL62 set, as in reg_CBL62_operand_matrix.ml and
+    reg_CBL66_67_68_r7.ml: the totprec switch
+    ([CABOL_DEBUG_UPLC_DISABLE=totprec], lane 34),
+    [--unchecked=payload-shape] (lane 48 payload-shape gate, passed
+    as an argument), [CABOL_DEBUG_D2_DISABLE=1] (lane 57 D2 kind-probe
+    drops) and [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] (lane 57 P4
+    roundtrip removals). Only the byte-identity leg of an [Identical]
+    comparison compiles the HEAD side with the set; the MAIN side,
+    every refusal pin and every other assertion stay unswitched. The
+    env assignments are threaded per child process ([~extra_env]);
+    the test process environment is never mutated (OUnit2 fails tests
+    that change it). *)
 
-let compile_with ?(totprec = false) exe ~source ~opt =
+let head_sw_args = [ "--unchecked=payload-shape" ]
+
+let compile_with ?(totprec = false) ?(no_d2 = false) ?(keep_p4 = false)
+    ?(extra_args = []) exe ~source ~opt =
   let path = Filename.temp_file ~temp_dir:raw_tmp "h68" ".cabol" in
   let out = path ^ ".uplc" in
   let oc = open_out path in
   output_string oc source;
   close_out oc;
+  let env_names =
+    (if totprec then [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ] else [])
+    @ (if no_d2 then [ "CABOL_DEBUG_D2_DISABLE=1" ] else [])
+    @ (if keep_p4 then [ "CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1" ] else [])
+  in
   let cmd =
-    Printf.sprintf "%s%s compile %s -o %s%s"
-      (if totprec then "env CABOL_DEBUG_UPLC_DISABLE=totprec " else "")
+    Printf.sprintf "%s%s compile %s -o %s%s%s"
+      (if env_names = [] then ""
+       else
+         "env "
+         ^ String.concat " " (List.map Filename.quote env_names)
+         ^ " ")
       (Filename.quote exe)
       (Filename.quote path) (Filename.quote out)
       (if opt = "o1" then " -O 1" else "")
+      (if extra_args = [] then ""
+       else " " ^ String.concat " " (List.map Filename.quote extra_args))
   in
   let ic = Unix.open_process_in (cmd ^ " 2>&1") in
   let buf = Buffer.create 1024 in
@@ -882,9 +901,12 @@ let run_cell (c : cell) _ =
           let h_verdict = eval_verdict h_uplc in
           let m_verdict = eval_verdict m_uplc in
           (* Byte identity with the switch set: HEAD must reproduce
-             the pre-lane-34 MAIN bytes exactly. *)
+             the pre-lane-34 MAIN bytes exactly (the payload-shape
+             gate and the D2/P4 drops are the only other post-base
+             codegen deltas). *)
           let _, _, s_uplc =
-            compile_with head_exe ~source ~opt ~totprec:true
+            compile_with head_exe ~source ~opt ~totprec:true ~no_d2:true
+              ~keep_p4:true ~extra_args:head_sw_args
           in
           let eq = uplc_equal s_uplc m_uplc in
           unlink_quiet h_uplc;

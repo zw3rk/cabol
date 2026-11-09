@@ -17,17 +17,24 @@
     Each cell pins HEAD (CABOL_REVIEW_CLI) at -O 1 and default and
     records BASE3 (CABOL_CBL41B_BASE3, lane-39 base) and R4
     (CABOL_CBL41B_R4, the lane-41 round-4 exe) outcomes. Run with
-    CABOL_REVIEW_CLI (HEAD exe), CABOL_CBL41B_BASE3, CABOL_CBL41B_R4
-    and pluc on PATH; without a base exe its assertions SKIP, never
-    pass. *)
+    CABOL_REVIEW_CLI (HEAD exe) and pluc on PATH; the BASE3/R4 exes
+    resolve via test/ref_exe.ml ($CABOL_CBL41B_BASE3 / $CABOL_CBL41B_R4
+    override, else the `make reference-exes` cache), failing closed
+    without either. *)
 
 open OUnit2
 
 let head_exe = Sys.getenv_opt "CABOL_REVIEW_CLI"
 
-let base3_exe = Sys.getenv_opt "CABOL_CBL41B_BASE3"
+(** BASE3 exe: the lane-39 base compiler at the pinned commit, via
+    test/ref_exe.ml ($CABOL_CBL41B_BASE3 override, else the `make
+    reference-exes` cache). *)
+let base3_exe = Ref_exe.resolve Ref_exe.Cbl41b_base3
 
-let baseR4_exe = Sys.getenv_opt "CABOL_CBL41B_R4"
+(** R4 exe: the lane-41 round-4 compiler at the pinned commit, via
+    test/ref_exe.ml ($CABOL_CBL41B_R4 override, else the `make
+    reference-exes` cache). *)
+let baseR4_exe = Ref_exe.resolve Ref_exe.Cbl41b_r4
 
 let require_pluc () =
   if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
@@ -234,16 +241,13 @@ let contains s ~sub =
     (substring of the normalised first line), [`EvalErr sub] pins a
     runtime evaluator error (substring of the eval first line),
     [`Compiled] pins compile success. *)
-let check_base label level base_opt desc outcome =
-  match base_opt with
-  | None -> skip_if true (label ^ ": base exe not provided")
-  | Some exe -> (
-      let tag =
-        Printf.sprintf "%s-%s" label
-          (match level with `O1 -> "o1" | `Default -> "default")
-      in
-      ignore exe;
-      match (desc, outcome) with
+let check_base label level base_exe desc outcome =
+  (let tag =
+     Printf.sprintf "%s-%s" label
+       (match level with `O1 -> "o1" | `Default -> "default")
+   in
+   ignore base_exe;
+   match (desc, outcome) with
       | `Value prefix, `Eval line ->
           assert_bool
             (Printf.sprintf "%s: base value %S lacks prefix %S" tag line prefix)
@@ -291,16 +295,10 @@ let check_value name ~source ~datum ~head ~base3 ~baseR4 _ =
           assert_failure
             (Printf.sprintf "%s: HEAD refused (%s), want value %S" tag line
                head));
-      (match base3_exe with
-      | None -> skip_if true (tag ^ ": BASE3 not provided")
-      | Some exe ->
-          check_base tag level base3_exe base3
-            (run_exe exe ~label:(name ^ "-b3") source level datum));
-      match baseR4_exe with
-      | None -> skip_if true (tag ^ ": R4 not provided")
-      | Some exe ->
-          check_base tag level baseR4_exe baseR4
-            (run_exe exe ~label:(name ^ "-bR") source level datum))
+      check_base tag level base3_exe base3
+        (run_exe base3_exe ~label:(name ^ "-b3") source level datum);
+      check_base tag level baseR4_exe baseR4
+        (run_exe baseR4_exe ~label:(name ^ "-bR") source level datum))
     levels
 
 (** Reject cell: HEAD fails evaluation (the eval line carries the
@@ -322,16 +320,10 @@ let check_reject name ~source ~datum ~base3 ~baseR4 _ =
           assert_failure
             (Printf.sprintf "%s: HEAD refused at compile (%s), want runtime error"
                tag line));
-      (match base3_exe with
-      | None -> skip_if true (tag ^ ": BASE3 not provided")
-      | Some exe ->
-          check_base tag level base3_exe base3
-            (run_exe exe ~label:(name ^ "-b3") source level datum));
-      match baseR4_exe with
-      | None -> skip_if true (tag ^ ": R4 not provided")
-      | Some exe ->
-          check_base tag level baseR4_exe baseR4
-            (run_exe exe ~label:(name ^ "-bR") source level datum))
+      check_base tag level base3_exe base3
+        (run_exe base3_exe ~label:(name ^ "-b3") source level datum);
+      check_base tag level baseR4_exe baseR4
+        (run_exe baseR4_exe ~label:(name ^ "-bR") source level datum))
     levels
 
 (** Shared WORKING-STORAGE / LINKAGE prelude for the branch cells. *)

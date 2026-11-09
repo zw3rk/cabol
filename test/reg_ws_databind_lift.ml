@@ -15,15 +15,19 @@
     Each cell compiles with HEAD (CABOL_REVIEW_CLI) at -O 1 and default
     and evaluates with pluc under a ledger-shaped minting context;
     MAIN (CABOL_CBL59_MAIN, the pre-fix exe) outcomes are recorded
-    alongside and never gate HEAD. Without a MAIN exe its assertions
-    SKIP, never pass. Run with CABOL_REVIEW_CLI, CABOL_CBL59_MAIN and
-    pluc on PATH. *)
+    alongside and never gate HEAD. The MAIN exe resolves via
+    test/ref_exe.ml ($CABOL_CBL59_MAIN override, else the `make
+    reference-exes` cache), failing closed without either. Run with
+    CABOL_REVIEW_CLI and pluc on PATH. *)
 
 open OUnit2
 
 let head_exe = Sys.getenv_opt "CABOL_REVIEW_CLI"
 
-let main_exe = Sys.getenv_opt "CABOL_CBL59_MAIN"
+(** MAIN exe: the pre-fix compiler at the pinned commit, via
+    test/ref_exe.ml ($CABOL_CBL59_MAIN override, else the `make
+    reference-exes` cache). *)
+let main_exe = Ref_exe.resolve Ref_exe.Cbl59_main
 
 let require_pluc () =
   if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
@@ -232,11 +236,10 @@ let check_cell name ~datum ~head ~main _ =
       let tag = name ^ "-" ^ lname in
       let h = run_exe _head ~label:(name ^ "-h") probe_src level datum in
       check_outcome ("HEAD " ^ tag) (head, h);
-      match main_exe with
-      | None -> skip_if true (tag ^ ": CABOL_CBL59_MAIN not provided")
-      | Some exe ->
-          let m = run_exe exe ~label:(name ^ "-m") probe_src level datum in
-          check_outcome ("MAIN " ^ tag) (main, m))
+      let m =
+        run_exe main_exe ~label:(name ^ "-m") probe_src level datum
+      in
+      check_outcome ("MAIN " ^ tag) (main, m))
     levels
 
 let accept_unit = Value "(program 1.1.0 (con unit"

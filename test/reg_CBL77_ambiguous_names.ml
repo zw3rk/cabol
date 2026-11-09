@@ -53,16 +53,11 @@ let require_cli () =
         "reg_CBL77_ambiguous_names CLI tests require CABOL_REVIEW_CLI; \
          refusing to silently skip"
 
-let base_skip_msg =
-  "base-compare check skipped: set CABOL_MATRIX_BASE to the read-only \
-   base cabol.exe to run it"
-
-let require_base () =
-  match Sys.getenv_opt "CABOL_MATRIX_BASE" with
-  | Some exe when exe <> "" -> exe
-  | _ ->
-      skip_if true ("reg_CBL77_ambiguous_names " ^ base_skip_msg);
-      assert false
+(* The base compiler is the pinned pre-lane-39 exe (lane-36 final
+   88ab611f4), via test/ref_exe.ml ($CABOL_MATRIX_BASE override,
+   else the `make reference-exes` cache). Without either, the
+   base-vector test FAILs naming `make reference-exes`. *)
+let require_base () = Ref_exe.resolve Ref_exe.Cbl77_base
 
 let require_pluc () =
   if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
