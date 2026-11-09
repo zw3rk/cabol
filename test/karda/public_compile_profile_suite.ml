@@ -975,9 +975,17 @@ let test_source_mutation_changes_public_artifact _ =
          baseline unchecked datum walk -- no pinned tag/width, datum
          contents stay user data; the spent-TxOutRef/Maybe payload gate
          is unchanged; verdicts per the ledgershape survey and the
-         test_ledgershape_payload suite). *)
+         test_ledgershape_payload suite).
+         Lane 63 (2026-11-10): baseline
+         80b6f099a57542eef4147d8c643e10eb ->
+         6b04d0520813c756fd4669118c77acb9 (the lane-61 gates move into
+         the array route's own decode -- no separate pre-walk, so the
+         duplicate context/ScriptInfo unwraps are gone and the program
+         shrinks; verdicts unchanged per the ledgershape survey, 212
+         records 0 diffs vs MAIN, and the cost-matrix guard compare, no
+         flips at --profile d2). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "80b6f099a57542eef4147d8c643e10eb"
+        ~printer:(fun s -> s) "6b04d0520813c756fd4669118c77acb9"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -1026,9 +1034,14 @@ let test_source_mutation_changes_public_artifact _ =
          d28fbaade927b9e154489dfee96c452f ->
          b1d813c6709aa40aa35dd152966012df (same unchecked-walk
          restoration as the baseline above; verdicts per the route
-         suites). *)
+         suites).
+         Lane 63 (2026-11-10): mutant
+         b1d813c6709aa40aa35dd152966012df ->
+         ab7e4d1f263701928448f16095327c43 (same fused-guard cause as
+         the baseline above: the lane-61 gates move into the array
+         route's own decode; verdicts per the route suites). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "b1d813c6709aa40aa35dd152966012df"
+        ~printer:(fun s -> s) "ab7e4d1f263701928448f16095327c43"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =
@@ -1366,11 +1379,16 @@ let unwrap_double_cbor_compiled_code hex =
     proves the shared TxInfo envelope and payload law, so the
     always-accept identity grows to 524 bytes (verdict unchanged
     per the route suites and the family matrix: own-ok accepts,
-    malformed rejects). *)
-let fc00_aiken_flat_byte_length = 524
+    malformed rejects).
+    Lane 63 (2026-11-10): the lane-61 gates move into the route's
+    own decode (no separate pre-walk), so the always-accept identity
+    shrinks to 468 bytes (verdict unchanged per the ledgershape
+    survey and the family matrix: own-ok accepts, malformed
+    rejects). *)
+let fc00_aiken_flat_byte_length = 468
 
 let fc00_aiken_flat_sha256 =
-  "0188c7d46b2988fc0e0179a4eb31014bc95d1a2188dd90b6ab41cff570863e92"
+  "783f631db7e4b1f6bf72940a2654acf3f93672083580843e85683a7f19293ca8"
 
 (** R3 HIGH2: published five-file bytes must equal API artifacts exactly
     (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)
