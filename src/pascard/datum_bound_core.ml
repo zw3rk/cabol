@@ -266,10 +266,13 @@ let compile ?bounds ?requested_optimization ?config ?(filename = "pascard-datum-
          ~reject:"pascard: the script does not run for this purpose"
          ~success:inner)
   in
-  (* Lane 61: the payload-gate binders below are predicted from the exact
-     wrapped body. *)
-  let term = F.term fragment in
-  let gate_names = Purpose_gate.payload_binder_names ~body:term in
+  (* Lane 63: the discharged guard proves the Spending ScriptInfo payload
+     shape the legs leave unread (the spent TxOutRef subtree and the Maybe
+     envelope) in its own walk, instead of a separate pre-walk ahead of it.
+     The fused gate is unconditional; the teaching datum-bound route
+     refuses [--unchecked] outright, so it matches the route contract.
+     Datum contents inside Just stay readers' business. *)
+  let term = F.term ~payload:true fragment in
   let source_map_locs =
     match F.to_source_map_locs ~output_file fragment with
     | Ok locs -> locs
@@ -288,43 +291,20 @@ let compile ?bounds ?requested_optimization ?config ?(filename = "pascard-datum-
             col_end = span.Surface_ast.end_pos.column;
           }
         in
-        (* Lane 61: map the payload-gate binders to the program span like
-           every other generated name on this route. *)
-        let gate_locs =
-          List.map (fun name -> (name, loc)) gate_names
-        in
         {
           source_map_locs with
           loc_map =
             ("_program", loc)
-            :: (gate_locs
-               @ List.filter
-                   (fun (n, _) -> not (String.equal n "_program"))
-                   source_map_locs.loc_map);
-          use_locs = gate_locs @ source_map_locs.use_locs;
-          use_site_names =
-            gate_names @ source_map_locs.use_site_names;
+            :: List.filter
+                 (fun (n, _) -> not (String.equal n "_program"))
+                 source_map_locs.loc_map;
         }
-  in
-  (* Lane 61: prove the Spending ScriptInfo payload shape the legs leave
-     unread (the spent TxOutRef subtree and the Maybe envelope) before the
-     body runs. The shared backend gate is unconditional; the teaching
-     datum-bound route refuses [--unchecked] outright, so the wrapper
-     matches the route contract. Datum contents inside Just stay readers'
-     business. *)
-  let gate_sp = Cps_builder.synthetic_span ~filename:"pascard-datum-bound" () in
-  let gated =
-    Purpose_gate.gate_payload_term ~sp:gate_sp ~context_var:"ctx"
-      ~reject:"pascard: malformed Spending ScriptInfo payload"
-      ~purpose:
-        (Purpose_gate.of_kernel_purpose Cabol_kernel.Script_context.Spending)
-      ~body:term
   in
   let program =
     Cps_builder.program ~name:"pascard-datum-bound"
       ~params:[ "ctx" ]
       ~body:(with_context_origins ~context_var:"ctx" ~filename
-        ~source:(Option.value source ~default:"") gated) ()
+        ~source:(Option.value source ~default:"") term) ()
   in
   let base = Option.value config ~default:(Backend_config.default ()) in
   let config =

@@ -1231,48 +1231,25 @@ let compile_narrowing_program_with ?requested_optimization ?(residual_mode = Art
   in
   (* Spending boundary: the spent output reference is checked explicitly
      before any body or REF.ID / REF.INDEX projection, also when the
-     program never reads it (Basic_spent_ref). *)
-  let ungated_body =
-    let body = Fragment.term fragment in
+     program never reads it (Basic_spent_ref). Lane 63: the discharged
+     guard proves the per-purpose ScriptInfo payload shape the program
+     may leave unread in its own walk, instead of a separate pre-walk
+     ahead of it. The fused gate checks first-level Data kinds, TxOutRef /
+     Credential / Maybe envelopes, TxCert / Voter / GovernanceAction tag
+     bounds and the full ProposalProcedure shape; datum contents inside
+     Just stay readers' business, as do per-variant arities (the
+     envelope-only law). The narrowing route refuses [--unchecked]
+     outright, so the unconditional gate matches the route contract. *)
+  let gated_body =
+    let body = Fragment.term ~payload:true fragment in
     if rs.rs_purpose = Cabol_kernel.Script_context.Spending then
       Basic_spent_ref.guard ~context_var:"ctx" body
     else body
   in
-  (* Lane 61: source-map evidence for the payload-gate binders below,
-     predicted from the exact wrapped body and mapped to the purpose
-     line like every other generated name on this route. *)
-  let gate_names =
-    Cabol_backend.Purpose_gate.payload_binder_names ~body:ungated_body
-  in
-  let gate_loc = loc rs.rs_purpose_line in
   let raw_program =
     Cabol_backend.Cps_builder.program ~name:"adabasic-scriptcontext-narrowing"
       ~params:[ "ctx" ]
-      ~body:
-        (* Lane 61: prove the per-purpose ScriptInfo payload shape the
-           program may leave unread, before the body runs. The shared
-           backend gate checks first-level Data kinds, TxOutRef /
-           Credential / Maybe envelopes, TxCert / Voter / GovernanceAction
-           tag bounds and the full ProposalProcedure shape; datum
-           contents inside Just stay readers' business, as do per-variant
-           arities (the envelope-only law). The narrowing route refuses
-           [--unchecked] outright, so the unconditional gate matches the
-           route contract. *)
-        (let gate_sp =
-           Cabol_backend.Cps_builder.synthetic_span
-             ~filename:
-               (Option.value filename ~default:"adabasic-residual-sc.abas")
-             ()
-         in
-         Cabol_backend.Purpose_gate.gate_payload_term ~sp:gate_sp
-           ~context_var:"ctx"
-           ~reject:
-             (Printf.sprintf "adabasic: malformed %s ScriptInfo payload"
-                (Cabol_kernel.Script_context.purpose_to_string
-                   rs.rs_purpose))
-           ~purpose:
-             (Cabol_backend.Purpose_gate.of_kernel_purpose rs.rs_purpose)
-           ~body:ungated_body)
+      ~body:gated_body
       ()
   in
   let program, source_map_locs =
@@ -1280,21 +1257,6 @@ let compile_narrowing_program_with ?requested_optimization ?(residual_mode = Art
     | None -> raw_program, None
     | Some output_file ->
         let explicit = get (Fragment.to_source_map_locs ~output_file fragment) in
-        (* Lane 61: the payload-gate binders above are generated names like
-           every other name on this route; map them to the purpose line. *)
-        let explicit =
-          let open Cabol_backend.Backend_input in
-          {
-            explicit with
-            loc_map =
-              List.map (fun name -> (name, gate_loc)) gate_names
-              @ explicit.loc_map;
-            use_locs =
-              List.map (fun name -> (name, gate_loc)) gate_names
-              @ explicit.use_locs;
-            use_site_names = gate_names @ explicit.use_site_names;
-          }
-        in
         match filename, source with
         | Some path, Some content ->
             let program_loc : Cabol_common.Ast.loc =

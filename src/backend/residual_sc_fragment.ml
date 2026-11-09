@@ -7760,11 +7760,19 @@ let purpose_of_guard = function
   | Guard_voting -> Purpose_gate.Voting
   | Guard_proposing -> Purpose_gate.Proposing
 
-let spending_gate ~sp ~context_var ~reject ~purpose ~(body : C.term) =
-  Purpose_gate.gate_term ~sp ~context_var ~reject
+let spending_gate ~sp ~context_var ~reject ~purpose ~payload ~(body : C.term) =
+  Purpose_gate.gate_term_core ~sp ~context_var ~reject ~payload
     ~purpose:(purpose_of_guard purpose) ~body
 
-let term (fragment : fragment) =
+(* Lane 63: [~payload:true] discharges the recorded guard with the
+   ScriptInfo payload checks fused into the same walk (the lane-61
+   separate pre-walk, removed at the call site), instead of wrapping the
+   discharged program in a second walk. [~skip_guard:true] discharges
+   nothing: the caller proves the purpose through an outer policy gate
+   that already covers tag, arity and payload (CardaLog FC05/FC06), so
+   the inner walk would be dead code. Both default to the established
+   single-gate discharge. *)
+let term ?(payload = false) ?(skip_guard = false) (fragment : fragment) =
   match fragment.owner with
   | None -> (
       (* S-02: discharge the recorded Spending guard exactly once, here, where
@@ -7782,10 +7790,11 @@ let term (fragment : fragment) =
              from a silently permissive validator into a build failure. *)
           invalid_arg "A4G-E-UNGATED-CONTEXT"
       | None -> fragment.body
+      | Some _ when skip_guard -> fragment.body
       | Some guard ->
           spending_gate ~sp:(span guard.guard_site)
             ~context_var:guard.guard_context_var ~reject:guard.guard_reject
-            ~purpose:guard.guard_purpose ~body:fragment.body)
+            ~purpose:guard.guard_purpose ~payload ~body:fragment.body)
   | Some _ -> invalid_arg "A4G-E-UNWRAPPED-CONTEXT"
 
 let to_source_map_locs ~output_file (fragment : fragment) =

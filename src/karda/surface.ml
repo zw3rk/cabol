@@ -1048,38 +1048,13 @@ let span_from_legs ?(builder_span = None) (legs : vector_sc_legs) :
 
 (** Compile a fragment with an owning Source Map v3 stamped to [output_file]. *)
 let compile_owned_fragment ?requested_optimization ~path ~output_file ~program_name ~purpose
-    ~residual_mode ~get ?(payload_gate : (Purpose_gate.purpose * string) option = None) fragment =
+    ~residual_mode ~get ?(payload : bool = false) fragment =
   let locs = get (Fragment.to_source_map_locs ~output_file fragment) in
-  let term = Fragment.term fragment in
-  (* Lane 61: optional shared ScriptInfo payload gate for routes whose
-     legs may leave the payload unread. The gate is unconditional; only
-     routes that refuse [--unchecked] outright may pass one. Gate binder
-     evidence is mapped to line 1 like every other generated name on
-     this route. *)
-  let term, locs =
-    match payload_gate with
-    | None -> (term, locs)
-    | Some (gate_purpose, reject) ->
-        let gate_sp = Cps_builder.synthetic_span ~filename:path () in
-        let gated =
-          Purpose_gate.gate_payload_term ~sp:gate_sp ~context_var:"ctx"
-            ~reject ~purpose:gate_purpose ~body:term
-        in
-        let gate_loc : Cabol_common.Ast.loc =
-          { filename = path; line_start = 1; line_end = 1; col_start = 0;
-            col_end = 0 }
-        in
-        let gate_names = Purpose_gate.payload_binder_names ~body:term in
-        let gate_locs = List.map (fun name -> (name, gate_loc)) gate_names in
-        ( gated,
-          Backend_input.
-            {
-              locs with
-              loc_map = gate_locs @ locs.loc_map;
-              use_locs = gate_locs @ locs.use_locs;
-              use_site_names = gate_names @ locs.use_site_names;
-            } )
-  in
+  (* Lane 63: with [payload] the discharged guard proves the unread
+     ScriptInfo payload in its own walk, instead of a separate pre-walk
+     ahead of it. The fused gate is unconditional; only routes that
+     refuse [--unchecked] outright may pass [true]. *)
+  let term = Fragment.term ~payload fragment in
   let program =
     Cps_builder.program ~name:program_name ~params:[ "ctx" ] ~body:term ()
   in
@@ -1674,37 +1649,12 @@ let compile_family_always_accept_impl ?requested_optimization
   let locs =
     get (Fragment.to_source_map_locs ~output_file fragment)
   in
-  (* Lane 48r3 B2/B3: the shared payload gate proves the TxInfo envelope
-     (tag 0, 16 fields) and the ScriptInfo payload shapes on top of the
-     discharged tag gate, identically on both branches. The non-spending
-     branch otherwise checks neither; the spending decoded-context branch
-     checks no payload shapes. The wrapper's binders are deterministic in
-     [term0], so the evidence recomputes the same names the wrapper
-     bound. *)
-  let term0 = Fragment.term fragment in
-  let term1 =
-    Purpose_gate.gate_payload_term
-      ~sp:(Cps_builder.synthetic_span ~filename:"karda-payload-gate" ())
-      ~context_var:"ctx"
-      ~reject:
-        (Printf.sprintf "karda: malformed %s ScriptInfo payload"
-           (Cabol_kernel.Script_context.purpose_to_string purpose))
-      ~purpose:(Purpose_gate.of_kernel_purpose purpose)
-      ~body:term0
-  in
-  let gate_names = Purpose_gate.payload_binder_names ~body:term0 in
-  let gate_loc = ast_loc purpose_span in
-  let locs =
-    { locs with
-      Backend_input.loc_map =
-        List.map (fun name -> (name, gate_loc)) gate_names
-        @ locs.Backend_input.loc_map;
-      Backend_input.use_locs =
-        List.map (fun name -> (name, gate_loc)) gate_names
-        @ locs.Backend_input.use_locs;
-      Backend_input.use_site_names =
-        gate_names @ locs.Backend_input.use_site_names }
-  in
+  (* Lane 63: the discharged guard proves the TxInfo envelope (tag 0, 16
+     fields) and the ScriptInfo payload shapes in its own walk,
+     identically on both branches. The non-spending branch otherwise
+     checks neither; the spending decoded-context branch checks no
+     payload shapes itself. *)
+  let term1 = Fragment.term ~payload:true fragment in
   let program =
     Cps_builder.program ~name:"karda-fc00-accept" ~params:[ "ctx" ]
       ~body:term1 ()
@@ -1942,19 +1892,16 @@ let compile_family_datum_bound_impl ?requested_optimization
                          ~success ()))))
     | _ -> vesting_legs
   in
-  (* Lane 61: the legs may leave the ScriptInfo payload unread, so prove
-     the Spending payload shape (spent TxOutRef subtree and Maybe
-     envelope) here. The array vesting route refuses [--unchecked]
-     outright, so the unconditional shared gate matches the route
-     contract. Datum contents inside Just stay readers' business. *)
+  (* Lane 63: the legs may leave the ScriptInfo payload unread, so the
+     discharged guard proves the Spending payload shape (spent TxOutRef
+     subtree and Maybe envelope) in its own walk. The array vesting
+     route refuses [--unchecked] outright, so the unconditional fused
+     gate matches the route contract. Datum contents inside Just stay
+     readers' business. *)
   compile_owned_fragment ?requested_optimization ~path ~output_file
     ~program_name:"karda-datum-vesting"
     ~purpose:(Some Cabol_kernel.Script_context.Spending) ~residual_mode ~get
-    ~payload_gate:
-      (Some
-         ( Purpose_gate.of_kernel_purpose
-             Cabol_kernel.Script_context.Spending,
-           "karda: malformed Spending ScriptInfo payload" ))
+    ~payload:true
     fragment
 
 let compile_minting_legs_with ?requested_optimization ~path ~residual_mode legs =

@@ -48,6 +48,19 @@ val gate_term :
     kind-tested before their unwraps, so a non-constructor there ends in
     the error term instead of faulting a builtin. *)
 
+val gate_term_core :
+  sp:Cps_builder.span ->
+  context_var:string ->
+  reject:string ->
+  purpose:purpose ->
+  payload:bool ->
+  body:Cabol_cps.Cps_ast.term ->
+  Cabol_cps.Cps_ast.term
+(** Lane 63: [gate_term] with an explicit payload switch. [payload] is
+    required (not optional) so no unerasable optional stands before the
+    labeled body; [gate_term] fixes it to [false], [gate_payload_term]
+    to [true]. *)
+
 val gate_program :
   reject:string ->
   purpose:purpose ->
