@@ -379,6 +379,140 @@ let test_shape shape _ =
         ~uplc:shared ~arg:short)
     levels
 
+(** Lane 62: a shared PERFORM must capture an OCCURS *leaf* read as
+    a raw table parameter.
+
+    Lane 58 K1 dropped every PIC-bearing K_table mention from the
+    shared-function capture set, so a shared body reading an OCCURS
+    leaf (here [LENGTH OF INPUT-N], where [INPUT-N] sits under
+    [G OCCURS 2 TIMES]) kept a bare reference with no binder and the
+    compile died with [[BE-CPS-WF] Free variable INPUT-N] — at
+    [CABOL_DEBUG_PERFORM_CALL_BUDGET=0], and in any paragraph large
+    enough to exceed the ambient call budget with no override at all.
+    The fixed selector keeps every PIC-bearing LINKAGE read a
+    parameter and only withholds the PIC-directed unwrap from K_table
+    names, so the call site passes the raw chain.
+
+    Each case compiles a two-PERFORM program in-process at O3 and O1
+    and evaluates it with the real [pluc] on PATH (fail closed when
+    absent). The pasted form of this shape never compiles (the same
+    bare reference is free there too — pinned Identical by
+    reg_CBL37's [f2-len-occ-thr]), so there is no pasted twin to
+    compare against: the test pins that the forced function path
+    compiles (it died at compile time before the fix) and faults
+    identically in every mode on datum shapes the chain cannot
+    navigate. The over-budget twin shares naturally at the ambient
+    budget and must agree with the forced run verdict for verdict. *)
+
+let occurs_leaf_linkage =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES.\n                20 INPUT-N PIC 9(3).\n"
+
+let occurs_leaf_ws = "       01 L PIC 9(3) VALUE 0.\n"
+
+let occurs_leaf_measure_body pads =
+  String.concat "\n"
+    ([ "           PERFORM MEASURE."; "           PERFORM MEASURE.";
+       "           GOBACK RETURNING L."; "           MEASURE." ]
+    @ List.map (fun s -> "           " ^ s) pads
+    @ [ "           COMPUTE L = LENGTH OF INPUT-N." ])
+
+let occurs_leaf_prog ~id ~pads =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n%s%s       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n%s       END CONTRACT %s.\n"
+    id occurs_leaf_ws occurs_leaf_linkage (occurs_leaf_measure_body pads) id
+
+let occurs_leaf_small = occurs_leaf_prog ~id:"REG-C62-LEAF" ~pads:[]
+
+let occurs_leaf_big =
+  occurs_leaf_prog ~id:"REG-C62-LEAF-BIG"
+    ~pads:(List.init 800 (fun _ -> "COMPUTE L = L + 1."))
+
+let occurs_leaf_datum_zero = "Constr 0 [I 0]"
+let occurs_leaf_datum_42 = "Constr 0 [I 42]"
+
+(* Pinned first stderr lines on the datum shapes the DATUM.G.INPUT-N
+   chain cannot navigate (the unfixed compiler died one stage
+   earlier, refusing to compile at all). *)
+let occurs_leaf_fault_zero =
+  "Type mismatch: unConstrData() failed: empty Data"
+let occurs_leaf_fault_42 =
+  "Type mismatch: unConstrData((I 42)) failed: expected Constr, got \
+   non-tagged data"
+
+let assert_shared_path ~label uplc =
+  assert_bool
+    (label ^ ": expected the shared PERFORM function in the output")
+    (count_sub "__cabol_perf_fn_" uplc > 0)
+
+let check_fault ~label ~uplc ~arg ~want =
+  let status, out = eval_uplc uplc arg in
+  assert_bool
+    (Printf.sprintf "%s: expected FAULT (status <> 0), got %d" label
+       status)
+    (status <> 0);
+  let lines = String.split_on_char '\n' out in
+  let rec after_marker = function
+    | [] -> assert_failure (label ^ ": no [stderr] section in pluc output")
+    | l :: rest ->
+        if String.trim l = "[stderr]" then (
+          match rest with
+          | f :: _ -> String.trim f
+          | [] -> assert_failure (label ^ ": empty [stderr] section"))
+        else after_marker rest
+  in
+  assert_equal ~msg:(label ^ ": fault first line") want
+    (after_marker lines)
+
+let test_occurs_leaf_shared ~big _ =
+  require_pluc ();
+  let source = if big then occurs_leaf_big else occurs_leaf_small in
+  let sname = if big then "over-budget" else "small" in
+  List.iter
+    (fun (level_name, level) ->
+      let forced =
+        compile_isolated
+          ~label:("c62-occurs-leaf-" ^ sname ^ "-" ^ level_name)
+          ~source ~budget:(Some 0) level
+      in
+      (* The forced budget must actually take the function path, or
+         the verdict parity below proves nothing. *)
+      assert_shared_path
+        ~label:(sname ^ " " ^ level_name ^ " forced")
+        forced;
+      let ambient =
+        if big then
+          let uplc =
+            compile_isolated
+              ~label:("c62-occurs-leaf-" ^ sname ^ "-ambient-"
+                     ^ level_name)
+              ~source ~budget:None level
+          in
+          (* The over-budget twin must share with no override at all. *)
+          assert_shared_path
+            ~label:(sname ^ " " ^ level_name ^ " ambient")
+            uplc;
+          Some uplc
+        else None
+      in
+      let zero = spending_arg occurs_leaf_datum_zero in
+      let fortytwo = spending_arg occurs_leaf_datum_42 in
+      check_fault
+        ~label:(sname ^ " " ^ level_name ^ " forced zero")
+        ~uplc:forced ~arg:zero ~want:occurs_leaf_fault_zero;
+      check_fault
+        ~label:(sname ^ " " ^ level_name ^ " forced 42")
+        ~uplc:forced ~arg:fortytwo ~want:occurs_leaf_fault_42;
+      (match ambient with
+      | None -> ()
+      | Some uplc ->
+          check_fault
+            ~label:(sname ^ " " ^ level_name ^ " ambient zero")
+            ~uplc ~arg:zero ~want:occurs_leaf_fault_zero;
+          check_fault
+            ~label:(sname ^ " " ^ level_name ^ " ambient 42")
+            ~uplc ~arg:fortytwo ~want:occurs_leaf_fault_42))
+    levels
+
 let () =
   run_test_tt_main
     ("reg_CBL58_perform_occurs_capture"
@@ -386,4 +520,8 @@ let () =
            "PIC 9 USAGE BYTE-STRING table capture" >:: test_shape bytes_shape;
            "PIC X(3) USAGE INTEGER table capture" >:: test_shape int_shape;
            "no-PIC table capture control" >:: test_shape nopick_shape;
+           "lane62 OCCURS-leaf LENGTH shared capture (budget 0)"
+           >:: test_occurs_leaf_shared ~big:false;
+           "lane62 OCCURS-leaf LENGTH shared capture (over budget, ambient)"
+           >:: test_occurs_leaf_shared ~big:true;
          ])
