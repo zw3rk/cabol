@@ -567,6 +567,60 @@ let test_occurs_leaf_value shape _ =
             ~uplc:ambient ~arg:short ~want))
     levels
 
+(** Lane 64: the combination — a nested read [INPUT-N(1)] ([G OCCURS
+    2 TIMES] > [H] > leaf) in an over-budget shared paragraph that also
+    contains a lane-62 subscripted flat read [F-LEAF(2)]. The paragraph
+    is padded past the ambient call budget so both the default and the
+    budget-0 compile take the shared-PERFORM path (asserted by marker);
+    both must evaluate to 9 on the well-formed datum ([INPUT-N(1)] = 5
+    through the [H] wrapper, [F-LEAF(2)] = 4 direct). On MAIN the same
+    program compiles and faults on every datum (probed r2:
+    [unConstrData] on the table list at default and budget 0). *)
+
+let combo_linkage =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES.\n                20 H.\n                   25 INPUT-N PIC 9(3).\n             15 F OCCURS 2 TIMES.\n                20 F-LEAF PIC 9(3).\n"
+
+(* G elements hold 5 and 7 through the H wrapper; F elements hold 3
+   and 4 directly: 5 + 4 = 9. *)
+let combo_datum_well =
+  "Constr 0 [List [Constr 0 [Constr 0 [I 5]], Constr 0 [Constr 0 [I 7]]], \
+   List [Constr 0 [I 3], Constr 0 [I 4]]]"
+
+let test_combo_nested_flat _ =
+  require_pluc ();
+  let source =
+    occurs_leaf_prog ~id:"REG-C64-COMBO" ~linkage:combo_linkage
+      ~pads:(List.init 800 (fun _ -> "COMPUTE L = L + 1."))
+      ~tail:[ "COMPUTE L = INPUT-N(1) + F-LEAF(2)." ]
+  in
+  List.iter
+    (fun (level_name, level) ->
+      let forced =
+        compile_isolated
+          ~label:("c64-combo-forced-" ^ level_name)
+          ~source ~budget:(Some 0) level
+      in
+      assert_shared_path
+        ~label:("combo " ^ level_name ^ " forced")
+        forced;
+      let ambient =
+        compile_isolated
+          ~label:("c64-combo-ambient-" ^ level_name)
+          ~source ~budget:None level
+      in
+      (* The over-budget twin shares with no override at all. *)
+      assert_shared_path
+        ~label:("combo " ^ level_name ^ " ambient")
+        ambient;
+      let well = spending_arg combo_datum_well in
+      check_stdout_first
+        ~label:("combo " ^ level_name ^ " forced well")
+        ~uplc:forced ~arg:well ~want:"(program 1.1.0 (con integer 9))";
+      check_stdout_first
+        ~label:("combo " ^ level_name ^ " ambient well")
+        ~uplc:ambient ~arg:well ~want:"(program 1.1.0 (con integer 9))")
+    levels
+
 (* Forked-child compile expecting a refusal: the child sets the budget
    override, runs the transform, and reports the outcome back as text;
    the parent asserts the located CBL-81 refusal. Mirrors
@@ -708,7 +762,9 @@ let () =
                 ^ shape.vname)
                  >:: test_occurs_leaf_value shape)
                occurs_leaf_value_shapes
-           @ [ "lane62 bare OCCURS-leaf LENGTH refusal (default budget)"
+           @ [ "lane64 nested+flat combo in shared paragraph"
+                 >:: test_combo_nested_flat;
+               "lane62 bare OCCURS-leaf LENGTH refusal (default budget)"
                >:: test_occurs_leaf_bare_refusal ~budget_name:"default"
                     ~budget:None;
                "lane62 bare OCCURS-leaf LENGTH refusal (budget 0)"
