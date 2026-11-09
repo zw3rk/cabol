@@ -148,25 +148,43 @@ let guard ?(gated = false) ~context_var (body : Cps.term) : Cps.term =
   (* ScriptContext field 2 is the ScriptInfo; only a Spending one carries a
      TxOutRef. Any other tag is rejected explicitly, as the purpose gate
      would. *)
-  bind Cps.PUnConstrData [ v context_var ] (fun ctx_pair ->
-      bind Cps.PSndPair [ v ctx_pair ] (fun ctx_fields ->
-          bind Cps.PTailList [ v ctx_fields ] (fun t1 ->
-              bind Cps.PTailList [ v t1 ] (fun t2 ->
-                  bind Cps.PHeadList [ v t2 ] (fun si ->
-                      bind Cps.PUnConstrData [ v si ] (fun si_pair ->
-                          if gated then
-                            bind Cps.PSndPair [ v si_pair ] (fun si_fields ->
-                                with_reference ~fresh ~si_fields body)
-                          else
-                            bind Cps.PFstPair [ v si_pair ] (fun si_tag ->
-                                bind Cps.PEq
-                                  [ v si_tag;
-                                    Builder.int sp
-                                      Pv3.ScriptInfo.spending_tag ]
-                                  (fun is_spending ->
-                                    Builder.if_ sp (v is_spending)
-                                      (bind Cps.PSndPair [ v si_pair ]
-                                         (fun si_fields ->
-                                           with_reference ~fresh ~si_fields
-                                             body))
-                                      reject))))))))
+  (* Lane 63: kind-test the context and the ScriptInfo before their
+     unwraps, so a non-constructor there ends in the explicit reject
+     instead of faulting a builtin. The fused payload gate now runs
+     inside this prefix (it used to run outside it), so without these
+     probes a malformed ScriptInfo would fault here before the gate's
+     named checks run. *)
+  let when_data_kind d want then_ =
+    let branch i = Builder.bool sp (i = want) in
+    bind Cps.PChooseData
+      [ v d; branch 0; branch 1; branch 2; branch 3; branch 4; branch 5 ]
+      (fun ok -> Builder.if_ sp (v ok) (then_ ()) reject)
+  in
+  when_data_kind context_var 0 (fun () ->
+      bind Cps.PUnConstrData [ v context_var ] (fun ctx_pair ->
+          bind Cps.PSndPair [ v ctx_pair ] (fun ctx_fields ->
+              bind Cps.PTailList [ v ctx_fields ] (fun t1 ->
+                  bind Cps.PTailList [ v t1 ] (fun t2 ->
+                      bind Cps.PHeadList [ v t2 ] (fun si ->
+                          when_data_kind si 0 (fun () ->
+                              bind Cps.PUnConstrData [ v si ] (fun si_pair ->
+                                  if gated then
+                                    bind Cps.PSndPair [ v si_pair ]
+                                      (fun si_fields ->
+                                        with_reference ~fresh ~si_fields
+                                          body)
+                                  else
+                                    bind Cps.PFstPair [ v si_pair ]
+                                      (fun si_tag ->
+                                        bind Cps.PEq
+                                          [ v si_tag;
+                                            Builder.int sp
+                                              Pv3.ScriptInfo.spending_tag
+                                          ]
+                                          (fun is_spending ->
+                                            Builder.if_ sp (v is_spending)
+                                              (bind Cps.PSndPair [ v si_pair ]
+                                                 (fun si_fields ->
+                                                   with_reference ~fresh
+                                                     ~si_fields body))
+                                              reject))))))))))
