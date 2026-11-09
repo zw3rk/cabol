@@ -155,17 +155,24 @@ let contains needle hay =
 
 (** Byte-identity switch set (controller decision on the round-1 blocker;
     same situation as the CBL62 matrix byte-identity invariants, lanes 48
-    and 57): the HEAD side of an [Identical] comparison compiles with the
-    totprec switch ([CABOL_DEBUG_UPLC_DISABLE=totprec], lane 34),
-    [--unchecked=payload-shape] (lane 48 payload-shape gate) and
+    and 57, plus lane 60 round 3 P4): the HEAD side of an [Identical]
+    comparison compiles with the totprec switch
+    ([CABOL_DEBUG_UPLC_DISABLE=totprec], lane 34),
+    [--unchecked=payload-shape] (lane 48 payload-shape gate),
     [CABOL_DEBUG_D2_DISABLE=1] (lane 57 D2 kind-probe drops, user decision
-    2026-11-05), so the switched HEAD bytes reproduce the pre-delta L37F
-    bytes. The L37F side stays unswitched, and every refusal-message pin
-    and every other assertion is untouched. The env assignments are
-    threaded per child process ([~extra_env]); the test process
-    environment is never mutated. *)
+    2026-11-05) and [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] (lane 57 P4
+    roundtrip removals, controller decision lane 60 round 3), so the
+    switched HEAD bytes reproduce the pre-delta L37F bytes. The L37F
+    side stays unswitched, and every refusal-message pin and every
+    other assertion is untouched. The env assignments are threaded per
+    child process ([~extra_env]); the test process environment is never
+    mutated. *)
 let head_sw_env =
-  [ "CABOL_DEBUG_UPLC_DISABLE=totprec"; "CABOL_DEBUG_D2_DISABLE=1" ]
+  [
+    "CABOL_DEBUG_UPLC_DISABLE=totprec";
+    "CABOL_DEBUG_D2_DISABLE=1";
+    "CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1";
+  ]
 
 let head_sw_args = [ "--unchecked=payload-shape" ]
 

@@ -63,6 +63,11 @@ size tables report the default level with this rule and `-O1` strict.
 Debug-only bisection: `CABOL_DEBUG_D2_DISABLE=1` keeps every named
 check at every level, restoring the pre-D2 bytes; only cross-version
 byte-identity comparisons use it, never shipped builds.
+`CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1` restores the pre-P4
+(`333fe80be`) mint-currency `unBData`/`bData`/`equalsData`/error arm and
+the certifying/proposing `unIData`/`iData`/`equalsData`/error arms in the
+CABOL preamble, recovering the pre-P4 bytes; same scope (byte-identity
+comparisons only, never shipped builds).
 ```bash
 pascard   compile FILE.pascard [-o OUT.uplc] [-O LEVEL | --no-optimize]
 adabasic  compile FILE.abas    [-o OUT.uplc] [-O LEVEL | --no-optimize]

@@ -59,17 +59,50 @@ let shell_quote s =
   Buffer.add_char buf '\'';
   Buffer.contents buf
 
-let compile exe src opt =
+(** Byte-identity switch set (controller decision, lane 60 round 3):
+    the CBL62 set, as in reg_CBL62_operand_matrix.ml and
+    reg_CBL66_67_68_r7.ml: the totprec switch
+    ([CABOL_DEBUG_UPLC_DISABLE=totprec]), [CABOL_DEBUG_D2_DISABLE=1]
+    (lane 57 D2 kind-probe drops) and
+    [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] (lane 57 P4 roundtrip removals),
+    plus [--unchecked=payload-shape] (lane 48 payload-shape gate,
+    passed as an argument). Only the HEAD side of [assert_same_outcome]
+    compiles with the set; the BASE side, every refusal pin and every
+    other assertion stay unswitched. Threaded per child process
+    ([~extra_env]/[~extra_args]); the test process environment is never
+    mutated. *)
+let head_sw_env =
+  [
+    "CABOL_DEBUG_UPLC_DISABLE=totprec";
+    "CABOL_DEBUG_D2_DISABLE=1";
+    "CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1";
+  ]
+
+let head_sw_args = [ "--unchecked=payload-shape" ]
+
+let compile ?(extra_env = []) ?(extra_args = []) exe src opt =
   let dir = Filename.get_temp_dir_name () in
   let cabol = Filename.temp_file ~temp_dir:dir "r7cell" ".cabol" in
   let uplc = Filename.temp_file ~temp_dir:dir "r7cell" ".uplc" in
   let oc = open_out cabol in
   output_string oc src;
   close_out oc;
+  let env_prefix =
+    match extra_env with
+    | [] -> ""
+    | assigns ->
+        "env " ^ String.concat " " (List.map shell_quote assigns) ^ " "
+  in
+  let arg_suffix =
+    match extra_args with
+    | [] -> ""
+    | args -> " " ^ String.concat " " (List.map shell_quote args)
+  in
   let cmd =
-    Printf.sprintf "%s compile %s -o %s%s" (shell_quote exe)
-      (shell_quote cabol) (shell_quote uplc)
+    Printf.sprintf "%s%s compile %s -o %s%s%s" env_prefix
+      (shell_quote exe) (shell_quote cabol) (shell_quote uplc)
       (if opt = "1" then " -O 1" else if opt = "0" then " -O 0" else "")
+      arg_suffix
   in
   let ic = Unix.open_process_in (cmd ^ " 2>&1") in
   let buf = Buffer.create 256 in
@@ -139,9 +172,14 @@ let assert_head_refuses ~rule ~src ~opt ~message =
 
 (* HEAD and BASE both compile with byte-identical UPLC (BASE's value
    is probe-verified: 1/-1 for ADD/SUBTRACT, policy bytes for the
-   no-write bare COMPUTE). *)
+   no-write bare COMPUTE). The HEAD side compiles with the
+   byte-identity switch set above; the BASE side stays unswitched. *)
 let assert_same_outcome ~rule ~src ~opt =
-  match (compile head_exe src opt, compile base_exe src opt) with
+  match
+    ( compile head_exe src opt ~extra_env:head_sw_env
+        ~extra_args:head_sw_args,
+      compile base_exe src opt )
+  with
   | (0, _, Some h), (0, _, Some b) ->
       assert_equal h b
         ~printer:(fun s -> string_of_int (String.length s))
