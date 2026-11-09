@@ -497,6 +497,25 @@ and a negative `VALUE` on a signed picture whose digits fit.
 `Midnight` targets are unaffected. Register entry: CBL-80
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## Nested OCCURS reads index each level (CBL-82)
+
+On the Cardano target, a subscripted read of a `LINKAGE` leaf under
+one or more `OCCURS` groups lowers by indexing the table at each
+`OCCURS` level, then walking the intermediate groups to the leaf
+(`INPUT-N(1)` under `G OCCURS 2 TIMES > H` reads element 1's `H`
+field). A read needs exactly one subscript per `OCCURS` level above
+the leaf; any other count, or a descent crossing a `DYNAMIC` table,
+a `MAP` group, or a `TAG`/`REDEFINES`/`OPTIONAL` group, is a located
+compile error instead of a runtime fault:
+
+```
+prog.cabol:27:24: error: [CBL-82] INPUT-N needs 2 subscripts (one per OCCURS level: G, H); got 1
+```
+
+The code number stays clear of the concurrent lane 62 `CBL-81`.
+`Midnight` targets are unaffected. Register entry: CBL-82
+in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## Conditions must be Bool (CBL-66)
 
 On the Cardano target, every condition position — `IF`,
