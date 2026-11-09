@@ -498,6 +498,79 @@ let test_lane64_cbl82_arity _ =
   check_cbl82 ~label:"lane64-cbl82-over-single"
     ~source:(nested_src "INPUT-N(1, 2)") ~need:1 ~levels:"G" ~got:2
 
+(* CBL-82: a descent crossing an unsupported table shape is a located
+   compile error naming the kind. Each shape below was probed on MAIN
+   13d1e16ea first: it compiles there and faults on valid data with
+   [Type mismatch: unConstrData((List ...))] — no working value on any
+   compiler — so the refusal takes nothing away. *)
+let check_cbl82_blocked ~label ~source ~want =
+  match Cabol_parser.Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Error err ->
+      assert_failure
+        (label ^ ": parse failed: " ^ Cabol_parser.Parse.format_error err)
+  | Ok ast -> (
+      match
+        (try
+           ignore (Cabol_cps.Transform.transform_program ast);
+           None
+         with Cabol_cps.Transform_error.Error err -> Some err)
+      with
+      | None ->
+          assert_failure
+            (label ^ ": expected CBL-82 refusal, but compiled clean")
+      | Some (Cabol_cps.Transform_error.Located (Some _, msg)) ->
+          assert_equal ~msg:(label ^ " message") want msg
+      | Some err ->
+          assert_failure
+            (label ^ ": expected a located CBL-82, got "
+            ^ Cabol_cps.Transform_error.to_string err))
+
+let blocked_src occurs_decl =
+  hdr occurs_decl
+  ^ "        IF INPUT-N(1) = EXPECTED ACCEPT ELSE REJECT END-IF.\n\
+    \          END CONTRACT REG-WOB-OCCURS."
+
+let blocked_msg name kind =
+  Printf.sprintf
+    "error: [CBL-82] %s cannot be read through %s group %s; subscripted \
+     reads through it are not supported"
+    name kind name
+
+let test_lane64_cbl82_blocked_descents _ =
+  let cases =
+    [
+      ( "dynamic",
+        "15 G OCCURS 2 TIMES.\n   20 DYN OCCURS DYNAMIC.\n      25 INPUT-N \
+         PIC 9(10).",
+        blocked_msg "DYN" "DYNAMIC" );
+      ( "tag",
+        "15 G OCCURS 2 TIMES.\n   20 H USAGE DATA TAG 1.\n      25 INPUT-N \
+         PIC 9(10).",
+        blocked_msg "H" "TAG" );
+      ( "map",
+        "15 G OCCURS 2 TIMES.\n   20 H MAP-OF INTEGER TO INTEGER.\n      25 \
+         INPUT-N PIC 9(10).",
+        blocked_msg "H" "MAP-OF" );
+      ( "redefines",
+        "15 G OCCURS 2 TIMES.\n   20 BASE-GRP.\n      25 FILLER-X PIC \
+         9(10).\n   20 H REDEFINES BASE-GRP.\n      25 INPUT-N PIC 9(10).",
+        blocked_msg "H" "REDEFINES" );
+      ( "optional",
+        "15 G OCCURS 2 TIMES.\n   20 H USAGE DATA OPTIONAL.\n      25 INPUT-N \
+         PIC 9(10).",
+        blocked_msg "H" "OPTIONAL" );
+      ( "typed",
+        "15 G OCCURS 2 TIMES.\n   20 H USAGE INTEGER.\n      25 INPUT-N PIC \
+         9(10).",
+        blocked_msg "H" "typed-USAGE" );
+    ]
+  in
+  List.iter
+    (fun (name, decl, want) ->
+      check_cbl82_blocked ~label:("lane64-cbl82-blocked-" ^ name)
+        ~source:(blocked_src decl) ~want)
+    cases
+
 (* The shared-PERFORM path lowers through the same reader: force it
    with a zero call budget in a forked child (the budget override must
    never touch this process's environment), evaluate in-process, and
@@ -661,6 +734,8 @@ let () =
              >:: test_lane64_occurs_in_occurs;
            "lane64: CBL-82 arity refusals are located"
              >:: test_lane64_cbl82_arity;
+           "lane64: CBL-82 blocked descents refuse by kind"
+             >:: test_lane64_cbl82_blocked_descents;
            "lane64: shared-PERFORM path reads the nested leaf"
              >:: test_lane64_shared_perform;
          ])
