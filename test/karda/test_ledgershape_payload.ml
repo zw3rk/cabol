@@ -154,4 +154,65 @@ let suite =
              actual)
          cases
 
-let () = run_test_tt_main suite
+(* B1 (lane 61r2, review r1): the array route declares no datum type,
+   so no tag/width pin applies -- the baseline unchecked walk stands.
+   A beneficiary-only program accepts width-1, width-2 and width-3
+   datums exactly as the baseline did (the width-2 pin false-rejected
+   the width-1 and width-3 ones); the spent-TxOutRef gate still rejects
+   a wrong-kind outref. Default and -O1. *)
+let ben_only_source =
+  "% subset read: beneficiary only\n\
+   signed: datum`beneficiary in tx`signatories\n\
+   require[\"vesting port failed\"] signed\n"
+
+let compile_ben_only ?opt () =
+  let out =
+    match opt with
+    | None -> M.compile_located ~path:"ben_only.karda" ben_only_source
+    | Some requested_optimization ->
+        M.compile_located_with ~requested_optimization ~path:"ben_only.karda"
+          ben_only_source
+  in
+  match out.Compile.artifacts with
+  | Some arts when not (Diagnostic.has_error out.diagnostics) ->
+      arts.Backend_artifacts.uplc_text
+  | _ ->
+      assert_failure
+        (Printf.sprintf "ben_only: compile failed: %s"
+           (String.concat "; "
+              (List.map Diagnostic.to_string out.diagnostics)))
+
+let ben_only_datum1 =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262]]]]))"
+
+let ben_only_datum3 =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000, I 7]]]]))"
+
+let ben_only_datum_tag1 =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 1 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let ben_only_cases =
+  [ ("ben-only-datum1", ben_only_datum1, Accept);
+    ("ben-only-datum2", vesting_claim, Accept);
+    ("ben-only-datum3", ben_only_datum3, Accept);
+    ("ben-only-datum-tag1", ben_only_datum_tag1, Accept);
+    ("ben-only-outref-int", vesting_outref_int, Reject) ]
+
+let ben_only_suite =
+  "karda datum-vesting subset reads"
+  >::: List.concat_map
+         (fun (opt_label, opt) ->
+           List.map
+             (fun (name, arg, expected) ->
+               (opt_label ^ "/" ^ name) >:: fun _ ->
+               let uplc = compile_ben_only ?opt () in
+               let actual =
+                 eval_arg uplc ("karda/" ^ opt_label ^ "/" ^ name) arg
+               in
+               assert_equal
+                 ~msg:("karda/" ^ opt_label ^ "/" ^ name)
+                 ~printer:show expected actual)
+             ben_only_cases)
+         [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
+
+let () = run_test_tt_main ("all" >::: [ suite; ben_only_suite ])

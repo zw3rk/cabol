@@ -154,4 +154,63 @@ let suite =
              actual)
          cases
 
-let () = run_test_tt_main suite
+(* B1 (lane 61r2, review r1): the datum-bound shortcut proves the
+   DECLARED record width. A three-field record
+   [beneficiary; deadline; memo] accepts [Constr 0 [B; I; I 7]] exactly
+   as the baseline did (the width-2 pin false-rejected it); a short
+   datum the baseline rejected still rejects. Default and -O1. *)
+let rec3_source =
+  "program FamilyVesting3;\nparams Context;\ntype VestingDatum record\n\
+   \  beneficiary: PaymentKeyHash;\n  deadline: Integer;\n  memo: Integer;\n\
+   end;\nbegin\n\
+   \  require Context.Tx.SignedBy(Datum.beneficiary);\n\
+   \  require Context.Validity.StartsAtOrAfter(Datum.deadline);\n  accept\n\
+   end.\n"
+
+let compile_rec3 ?opt () =
+  let outcome =
+    match opt with
+    | None -> Cabol_pascard.Pascard.compile_source rec3_source
+    | Some requested_optimization ->
+        Cabol_pascard.Pascard.compile_source_with ~requested_optimization
+          rec3_source
+  in
+  match outcome.Cabol_backend.Compile.artifacts with
+  | Some arts
+    when not
+           (Cabol_backend.Diagnostic.has_error
+              outcome.Cabol_backend.Compile.diagnostics) ->
+      arts.Cabol_backend.Backend_artifacts.uplc_text
+  | _ ->
+      assert_failure
+        (Printf.sprintf "rec3: compile failed: %s"
+           (String.concat "; "
+              (List.map Cabol_backend.Diagnostic.to_string
+                 outcome.Cabol_backend.Compile.diagnostics)))
+
+let vesting_datum3 =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000, I 7]]]]))"
+
+let vesting_datum1 =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262]]]]))"
+
+let rec3_cases =
+  [ ("rec3-datum3", vesting_datum3, Accept);
+    ("rec3-datum1", vesting_datum1, Reject) ]
+
+let rec3_suite =
+  "pascard datum-bound declared record width"
+  >::: List.concat_map
+         (fun (opt_label, opt) ->
+           List.map
+             (fun (name, arg, expected) ->
+               (opt_label ^ "/" ^ name) >:: fun _ ->
+               let uplc = compile_rec3 ?opt () in
+               let actual = eval_arg uplc ("pascard/" ^ opt_label ^ "/" ^ name) arg in
+               assert_equal
+                 ~msg:("pascard/" ^ opt_label ^ "/" ^ name)
+                 ~printer:show expected actual)
+             rec3_cases)
+         [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
+
+let () = run_test_tt_main ("all" >::: [ suite; rec3_suite ])

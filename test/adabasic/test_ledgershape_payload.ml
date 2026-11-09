@@ -1,5 +1,7 @@
 (* Lane 61: ledger-shape payload regressions for the AdaBasic narrowing
-   route (the public [adabasic compile] route for WITH programs).
+   route (the public [adabasic compile] route for WITH programs), plus
+   lane 61r2 B3 regressions for the general route (the public fallback
+   for every named purpose).
 
    Every case compiles a purpose-specific validator whose body reads
    nothing from the ScriptInfo payload, then evaluates it with the real
@@ -245,4 +247,75 @@ let suite =
            String.lowercase_ascii purpose >:: (fun _ -> test_case case))
          cases
 
-let () = run_test_tt_main suite
+(* B3 (lane 61r2, review r1; user decision 2026-11-09): the general
+   lowering is the public fallback for every named purpose, so it must
+   prove the payload shape too -- an unread wrong-kind payload rejects
+   by default. Each case compiles a purpose validator whose body reads
+   nothing (a constant IF), then evaluates it against the valid context
+   (must accept) and the same single-node payload mutations as the WITH
+   route above (must reject). Default and -O1. This corrects the round-1
+   report statement that the fallback "already validates". *)
+let general_source_of_purpose purpose =
+  Printf.sprintf
+    "CONTRACT T\nTARGET PlutusV3\nVALIDATOR V\n  %s CONTEXT Ctx\n\
+     IF 1 < 2 THEN\n    ACCEPT\n  ELSE\n    REJECT \"no\"\n  END IF\n\
+     END VALIDATOR\nEND CONTRACT\n"
+    purpose
+
+let compile_general_source ?opt label src =
+  let out =
+    match opt with
+    | None -> Cabol_adabasic.Surface.parse_and_compile src
+    | Some requested_optimization ->
+        Cabol_adabasic.Surface.parse_and_compile_with ~requested_optimization
+          src
+  in
+  match out.Cabol_backend.Compile.artifacts with
+  | Some arts
+    when not
+           (Cabol_backend.Diagnostic.has_error
+              out.Cabol_backend.Compile.diagnostics) ->
+      arts.Cabol_backend.Backend_artifacts.uplc_text
+  | _ ->
+      assert_failure
+        (Printf.sprintf "%s: compile failed: %s" label
+           (String.concat "; "
+              (List.map Cabol_backend.Diagnostic.to_string
+                 out.Cabol_backend.Compile.diagnostics)))
+
+let eval_general_source ?opt label src arg =
+  let uplc = compile_general_source ?opt label src in
+  let uplc_path = Filename.temp_file "ledgershape-uplc" ".uplc" in
+  write_file uplc_path uplc;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () -> classify label (run_pluc uplc_path arg))
+
+let test_general_case opt_label opt (purpose, base, mutated) =
+  let label =
+    "adabasic-general/" ^ opt_label ^ "/" ^ String.lowercase_ascii purpose
+  in
+  let source =
+    general_source_of_purpose (String.uppercase_ascii purpose)
+  in
+  assert_verdict (label ^ "/valid") Accept
+    (eval_general_source ?opt (label ^ "/valid") source (data_text base));
+  List.iter
+    (fun (name, mutate) ->
+      assert_verdict (label ^ "/" ^ name) Reject
+        (eval_general_source ?opt (label ^ "/" ^ name) source
+           (data_text (mutate base))))
+    mutated
+
+let general_suite =
+  "adabasic general-route ledger-shape payload"
+  >::: List.concat_map
+         (fun (opt_label, opt) ->
+           List.map
+             (fun (((purpose, _, _) as case) : string * _ * _) ->
+               (opt_label ^ "/" ^ String.lowercase_ascii purpose)
+               >:: (fun _ -> test_general_case opt_label opt case))
+             cases)
+         [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
+
+let () = run_test_tt_main ("all" >::: [ suite; general_suite ])

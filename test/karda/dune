@@ -712,7 +712,7 @@
 (test
  (name test_ledgershape_payload)
  (modules test_ledgershape_payload)
- (libraries cabol.karda cabol.backend unix ounit2)
+ (libraries cabol.karda cabol.common cabol.backend unix ounit2)
  (deps ../../examples/family/contracts/FC01-vesting/karda/port.karda)
  (package cabol)
  (action
