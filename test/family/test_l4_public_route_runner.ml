@@ -438,7 +438,10 @@ let test_generation_layout_is_logically_reproducible _ = with_temp @@ fun root -
 let test_stage_rejects_unsafe_workspace _ = with_temp @@ fun root ->
   let loaded = Runner.load_file ~repo_root coverage_path |> get_ok in
   let wrong_mode = Filename.concat root "wrong-mode" in
-  Unix.mkdir wrong_mode 0o755;
+  (* mkdir alone is umask-sensitive (0o755 & ~077 = 0o700, which would pass
+     the mode check); chmod pins the intended wrong mode either way. *)
+  Unix.mkdir wrong_mode 0o700;
+  Unix.chmod wrong_mode 0o755;
   assert_error "workspace-mode" "$workspace"
     (Runner.stage_generation ~workspace:wrong_mode loaded);
   let nonempty = Filename.concat root "nonempty" in

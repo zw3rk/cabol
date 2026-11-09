@@ -63,6 +63,11 @@ size tables report the default level with this rule and `-O1` strict.
 Debug-only bisection: `CABOL_DEBUG_D2_DISABLE=1` keeps every named
 check at every level, restoring the pre-D2 bytes; only cross-version
 byte-identity comparisons use it, never shipped builds.
+`CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1` restores the pre-P4
+(`333fe80be`) mint-currency `unBData`/`bData`/`equalsData`/error arm and
+the certifying/proposing `unIData`/`iData`/`equalsData`/error arms in the
+CABOL preamble, recovering the pre-P4 bytes; same scope (byte-identity
+comparisons only, never shipped builds).
 ```bash
 pascard   compile FILE.pascard [-o OUT.uplc] [-O LEVEL | --no-optimize]
 adabasic  compile FILE.abas    [-o OUT.uplc] [-O LEVEL | --no-optimize]
@@ -1415,6 +1420,45 @@ scripts/test_pluc_integration.sh
 | `scripts/compile_all_contracts.sh` | Batch compile all test contracts |
 | `scripts/regression_test.sh` | Compile test/contracts and compare to goldens (manual) |
 | `make test-golden-uplc` | Fail-closed recompile+diff of `test/golden/*.uplc` (H6; also in `make test`) |
+
+### Reference compilers for regression suites
+
+Some regression suites compare HEAD against a reference ("base") compiler
+built at a pinned old commit. The pins live in one place:
+the `info_of_pin` table in `test/ref_exe.ml` (pin name, env override, commit);
+the table below is generated from it so the two always match.
+
+```bash
+make reference-exes   # build every pinned compiler once (idempotent)
+```
+
+This creates a detached worktree per commit under the stable cache
+`${CABOL_REF_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/cabol-ref}/<commit>`
+and builds `src/cabol.exe` there (`-j 1`, `DUNE_CACHE=disabled`, bounded by
+`timeout`). The suites resolve each exe through `test/ref_exe.ml`: the
+per-suite env override first (see table), then the cache path. A missing
+reference exe FAILS the suite with a message naming `make reference-exes`
+(it never silently passes).
+
+| pin-name | env override | commit | used by |
+|---|---|---|---|
+| `binder-scope` | `CABOL_CBL37_BASE` | `0a2b269ac` | reg_CBL37_binder_scope.ml |
+| `cbl45-main` | `CABOL_CBL45_MAIN` | `3b46a4858` | reg_CBL45_ws_value_init.ml |
+| `lane37-f` | `CABOL_LANE37_F` | `5a5cb013e` | reg_CBL66_67_68_r10.ml, reg_CBL66_67_68_r7.ml, reg_CBL66_67_68_r8.ml, reg_CBL66_67_68_r9.ml |
+| `l38-base` | `CABOL_L38_BASE` | `88ab611f4` | reg_CBL38_r7_read_site.ml |
+| `cbl40-base3` | `CABOL_CBL40_BASE3` | `6bc8f3e79` | (parked: no suite yet) |
+| `cbl40-base2` | `CABOL_CBL40_BASE2` | `2eca8c67b` | (parked: no suite yet) |
+| `cbl41-base3` | `CABOL_CBL41_BASE3` | `02e6dc552` | reg_CBL41_loop_boundaries.ml |
+| `cbl41-l40` | `CABOL_CBL41_L40` | `28097b952` | reg_CBL41_loop_boundaries.ml |
+| `cbl41b-base3` | `CABOL_CBL41B_BASE3` | `9f2f437af` | reg_CBL41b_branch_continuations.ml |
+| `cbl41b-r4` | `CABOL_CBL41B_R4` | `296e470ee` | reg_CBL41b_branch_continuations.ml |
+| `cbl42-l41` | `CABOL_CBL42_L41` | `3b46a4858` | reg_CBL42_continuation_sharing.ml |
+| `cbl59-main` | `CABOL_CBL59_MAIN` | `859baa83d` | reg_ws_databind_flows.ml, reg_ws_databind_lift.ml |
+| `cbl62-matrix` | `CABOL_MATRIX_BASE` | `02e6dc552` | reg_CBL62_operand_matrix.ml |
+| `cbl62-table` | `CABOL_MATRIX_BASE` | `02e6dc552` | reg_CBL62_table_field.ml |
+| `homonyms-main` | `CABOL_MATRIX_BASE` | `618f03406` | reg_CBL66_67_68_homonyms.ml |
+| `cbl77-base` | `CABOL_MATRIX_BASE` | `88ab611f4` | reg_CBL77_ambiguous_names.ml |
+| `unknown-main` | `CABOL_MATRIX_BASE` | `618f03406` | (parked: no suite yet) |
 
 ## Blaster theorem verification
 

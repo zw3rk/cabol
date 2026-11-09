@@ -191,6 +191,10 @@ setup: ## Show how to enter the devshell (dune init would scaffold a new project
 	@echo "This repository uses a Nix flake devshell, not 'dune init'."
 	@echo "Run 'direnv allow' (or 'nix develop') to load the OCaml toolchain."
 
+.PHONY: reference-exes
+reference-exes: ## Build pinned reference compilers into the stable cache (CABOL_REF_DIR)
+	@timeout 14400 bash scripts/reference-exes.sh
+
 build: ## Build the CABOL compiler
 	@echo "Building CABOL compiler..."
 	@dune build

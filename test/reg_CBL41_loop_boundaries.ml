@@ -14,17 +14,24 @@
     Each cell pins HEAD (CABOL_REVIEW_CLI) at -O 1 and default and
     records BASE3 (CABOL_CBL41_BASE3, r13 weight baseline) and L40
     (CABOL_CBL41_L40, lane-40 base) outcomes. Run with
-    CABOL_REVIEW_CLI (HEAD exe), CABOL_CBL41_BASE3, CABOL_CBL41_L40
-    and pluc on PATH; without a base exe its assertions SKIP, never
-    pass. *)
+    CABOL_REVIEW_CLI (HEAD exe) and pluc on PATH; the BASE3/L40 exes
+    resolve via test/ref_exe.ml ($CABOL_CBL41_BASE3 / $CABOL_CBL41_L40
+    override, else the `make reference-exes` cache), failing closed
+    without either. *)
 
 open OUnit2
 
 let head_exe = Sys.getenv_opt "CABOL_REVIEW_CLI"
 
-let base3_exe = Sys.getenv_opt "CABOL_CBL41_BASE3"
+(** BASE3 exe: the r13 weight-baseline compiler at the pinned commit,
+    via test/ref_exe.ml ($CABOL_CBL41_BASE3 override, else the `make
+    reference-exes` cache). *)
+let base3_exe = Ref_exe.resolve Ref_exe.Cbl41_base3
 
-let baseL40_exe = Sys.getenv_opt "CABOL_CBL41_L40"
+(** L40 exe: the lane-40 base compiler at the pinned commit, via
+    test/ref_exe.ml ($CABOL_CBL41_L40 override, else the `make
+    reference-exes` cache). *)
+let baseL40_exe = Ref_exe.resolve Ref_exe.Cbl41_l40
 
 let require_pluc () =
   if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
@@ -241,16 +248,13 @@ let contains s ~sub =
     line (prefix match), [`Refuse sub] pins a compile refusal
     (substring of the normalised first line), [`Compiled] pins
     compile success. *)
-let check_base label level base_opt desc outcome =
-  match base_opt with
-  | None -> skip_if true (label ^ ": base exe not provided")
-  | Some exe -> (
-      let tag =
-        Printf.sprintf "%s-%s" label
-          (match level with `O1 -> "o1" | `Default -> "default")
-      in
-      ignore exe;
-      match (desc, outcome) with
+let check_base label level base_exe desc outcome =
+  (let tag =
+     Printf.sprintf "%s-%s" label
+       (match level with `O1 -> "o1" | `Default -> "default")
+   in
+   ignore base_exe;
+   match (desc, outcome) with
       | `Value prefix, `Eval line ->
           assert_bool
             (Printf.sprintf "%s: base value %S lacks prefix %S" tag line prefix)
@@ -297,16 +301,10 @@ let check_value name ~source ~datum ~head ~base3 ~baseL40
           assert_failure
             (Printf.sprintf "%s: HEAD refused (%s), want value %S" tag line
                head));
-      (match base3_exe with
-      | None -> skip_if true (tag ^ ": BASE3 not provided")
-      | Some exe ->
-          check_base tag level base3_exe base3
-            (run exe ~label:(name ^ "-b3") source level datum));
-      (match baseL40_exe with
-      | None -> skip_if true (tag ^ ": L40 not provided")
-      | Some exe ->
-          check_base tag level baseL40_exe baseL40
-            (run exe ~label:(name ^ "-bL") source level datum)))
+      check_base tag level base3_exe base3
+        (run base3_exe ~label:(name ^ "-b3") source level datum);
+      check_base tag level baseL40_exe baseL40
+        (run baseL40_exe ~label:(name ^ "-bL") source level datum))
     levels
 
 (** Refusal cell: HEAD refuses with [sub]; BASE3/L40 outcomes are
@@ -327,16 +325,10 @@ let check_refuse name ~source ~sub ~base3 ~baseL40 _ =
           assert_failure
             (Printf.sprintf "%s: HEAD evaluated (%s), want refusal with %S" tag
                line sub));
-      (match base3_exe with
-      | None -> skip_if true (tag ^ ": BASE3 not provided")
-      | Some exe ->
-          check_base tag level base3_exe base3
-            (run_exe exe ~label:(name ^ "-b3") source level ""));
-      (match baseL40_exe with
-      | None -> ()
-      | Some exe ->
-          check_base tag level baseL40_exe baseL40
-            (run_exe exe ~label:(name ^ "-bL") source level "")))
+      check_base tag level base3_exe base3
+        (run_exe base3_exe ~label:(name ^ "-b3") source level "");
+      check_base tag level baseL40_exe baseL40
+        (run_exe baseL40_exe ~label:(name ^ "-bL") source level ""))
     levels
 
 (** Shared WORKING-STORAGE / LINKAGE prelude for the loop cells. *)
