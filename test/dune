@@ -750,6 +750,13 @@
    (setenv CABOL_REVIEW_CLI %{dep:../src/cabol.exe}
     (run %{test})))))
 
+; Shared resolution of pinned reference compilers (test/ref_exe.ml):
+; env override ($CABOL_*_BASE/MAIN) first, then the `make reference-exes`
+; cache; a missing reference exe FAILS the suite (never silently passes).
+(library
+ (name ref_exe)
+ (modules ref_exe))
+
 ; Lane 37 round 8 D1 (controller decision 1): binder-scope
 ; resolution uses exactly the lowering's name equality and
 ; qualification — one test per binder kind (SEARCH VARYING, PERFORM
@@ -760,7 +767,7 @@
 ; default, through the real exes and the real pluc on PATH.
 (test
  (name reg_CBL37_binder_scope)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_CBL37_binder_scope)
  (deps ../src/cabol.exe)
  (action
@@ -852,11 +859,11 @@
 ; DATA/BINARY honor VALUE, D3 picture test, A-width fix). Same
 ; value-level route (real exes, real pluc on PATH), at O1 and default.
 ; HEAD pins the COBOL value plus recorded MAIN (CABOL_CBL45_MAIN,
-; pre-fix exe) outcomes. Without a MAIN exe its MAIN assertions SKIP,
-; never pass.
+; pre-fix exe) outcomes. MAIN resolves via test/ref_exe.ml ($CABOL_CBL45_MAIN
+; override, else the `make reference-exes` cache); a missing MAIN FAILS.
 (test
  (name reg_CBL45_ws_value_init)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_CBL45_ws_value_init)
  (deps ../src/cabol.exe)
  (action
@@ -1041,7 +1048,7 @@
 ; without either.
 (test
  (name reg_CBL66_67_68_r7)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_CBL66_67_68_r7)
  (deps ../src/cabol.exe)
  (action
@@ -1231,12 +1238,13 @@
 ; Lane 38 round 7 (review R4 blocker 1): read-site cells — ADD/SUBTRACT
 ; direct reads see the write (Other, HEAD compiles like BASE), COMPUTE
 ; bare-operand and binary reads of dropped built-ins ignore it (Arith,
-; HEAD refuses where BASE faults). Both exes supplied by the lane runner
-; (CABOL_REVIEW_CLI=HEAD, CABOL_L38_BASE=BASE).
+; HEAD refuses where BASE faults). HEAD is CABOL_REVIEW_CLI; BASE resolves
+; via test/ref_exe.ml ($CABOL_L38_BASE override, else the `make reference-exes`
+; cache); a missing BASE FAILS.
 (test
  (name reg_CBL38_r7_read_site)
  (libraries cabol.parser cabol.common cabol.validation cabol.cps
-  cabol.lsp lsp ounit2 str unix)
+  cabol.lsp lsp ounit2 str unix ref_exe)
  (modules reg_CBL38_r7_read_site)
  (deps ../src/cabol.exe)
  (action
