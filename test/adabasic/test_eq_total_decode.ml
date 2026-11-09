@@ -139,7 +139,10 @@ let assert_malformed_both arts arts_o1 label ctx =
 (* ------------------------------------------------------------------ *)
 (* The malformed side: each class of value the route decodes.           *)
 
-(* (label, context, read by a validity-only program?) *)
+(* (label, context, must the validity-only program reject it? -- true
+   when the program reads the value, plus the ledger-built Maybe
+   envelope rows that reject even unread per user decision
+   2026-11-09.) *)
 let malformed =
   let c = accepting in
   [ ("context is an integer", int 0, true);
@@ -164,8 +167,11 @@ let malformed =
     ("a signatory is 27 bytes", set [ 0; 8 ] (U.DataList [ bytes (String.make 27 'x') ]) c, false);
     ("a later signatory is an integer",
      set [ 0; 8 ] (U.DataList [ bytes ben; int 0 ]) c, false);
-    ("the datum option is an integer", set [ 2; 1 ] (int 0) c, false);
-    ("Just has no payload", set [ 2; 1 ] (constr 0 []) c, false);
+    (* B3: the Maybe envelope is ledger-built ScriptInfo payload, so it
+       rejects even unread (user decision 2026-11-09). The datum CONTENTS
+       rows below stay unread-accepted. *)
+    ("the datum option is an integer", set [ 2; 1 ] (int 0) c, true);
+    ("Just has no payload", set [ 2; 1 ] (constr 0 []) c, true);
     ("the datum is an integer", set [ 2; 1; 0 ] (int 0) c, false);
     ("the datum has one field", set [ 2; 1; 0 ] (constr 0 [ bytes ben ]) c, false);
     ("the beneficiary is an integer", set [ 2; 1; 0; 0 ] (int 0) c, false);
@@ -184,9 +190,13 @@ let test_fixture_malformed _ =
     malformed
 
 (* A second program on the same (general) route: it reads the validity
-   lower bound only. The classes of values it decodes reject explicitly;
-   values it never reads are not checked (PasCard decodes only what the
-   program reads). *)
+   lower bound only. The classes of values it decodes reject explicitly.
+   Values it never reads are not checked -- except the ledger-built
+   ScriptInfo payload envelope (user decision 2026-11-09, lane 61r2 B3):
+   the general route proves the per-purpose payload shape for every
+   purpose, so a malformed Maybe envelope rejects even though the
+   program never reads the datum. Datum CONTENTS and TxInfo field
+   contents stay readers' business and are still ignored when unread. *)
 let time_lock =
   String.concat "\n"
     [ "CONTRACT Second"; "TARGET PlutusV3"; "VALIDATOR V"; "  SPENDING CONTEXT Ctx";
