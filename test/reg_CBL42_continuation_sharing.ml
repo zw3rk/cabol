@@ -7,9 +7,10 @@
     [CABOL_CBL42_L41]) at -O 1 and default, evaluates both with the
     real [pluc] on PATH, and requires identical outcomes — full
     first-line equality of evaluated values, or identical refusal
-    first lines — plus the pinned HEAD value. Without the L41 exe
-    the equality assertions SKIP, never pass (same discipline as
-    reg_CBL41_loop_boundaries).
+    first lines — plus the pinned HEAD value. The L41 exe resolves
+    via test/ref_exe.ml ($CABOL_CBL42_L41 override, else the `make
+    reference-exes` cache), failing closed without either (same
+    discipline as reg_CBL41_loop_boundaries).
 
     Cells: four lane-41 controller shapes (the [c42_gm_loop] cell is
     the at-push-time regression canary: the rejected W4 design
@@ -39,7 +40,10 @@ open OUnit2
 
 let head_exe = Sys.getenv_opt "CABOL_REVIEW_CLI"
 
-let l41_exe = Sys.getenv_opt "CABOL_CBL42_L41"
+(** L41 exe: the frozen lane-41 base compiler at the pinned commit,
+    via test/ref_exe.ml ($CABOL_CBL42_L41 override, else the `make
+    reference-exes` cache). *)
+let l41_exe = Ref_exe.resolve Ref_exe.Cbl42_l41
 
 let require_pluc () =
   if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
@@ -396,10 +400,7 @@ let check_equal name ~source ~datum ~head _ =
           assert_failure
             (Printf.sprintf "%s: HEAD refused (%s), want value %S" tag line
                head));
-      match l41_exe with
-      | None -> skip_if true (tag ^ ": L41 not provided")
-      | Some exe ->
-          let b = run_exe exe ~label:(name ^ "-bL") source level datum in
+      let b = run_exe l41_exe ~label:(name ^ "-bL") source level datum in
           let show = function
             | `Eval line -> "eval:" ^ line
             | `Refuse line -> "refuse:" ^ line
@@ -877,10 +878,7 @@ let check_gate_cell name ~source ~cases _ =
               assert_failure
                 (Printf.sprintf "%s: HEAD refused (%s), want value %S" tag line
                    head));
-          (match l41_exe with
-          | None -> skip_if true (tag ^ ": L41 not provided")
-          | Some exe ->
-              let b = run_exe exe ~label:(name ^ "-bL") source level datum in
+          (let b = run_exe l41_exe ~label:(name ^ "-bL") source level datum in
               let show_b = function
                 | `Eval line -> "eval:" ^ line
                 | `Refuse line -> "refuse:" ^ line
@@ -946,10 +944,7 @@ let check_exact_cell name ~source ~cases _ =
           assert_bool
             (Printf.sprintf "%s: HEAD value %S lacks prefix %S" tag line head)
             (starts_with line ~prefix:head);
-          (match l41_exe with
-          | None -> skip_if true (tag ^ ": L41 not provided")
-          | Some exe ->
-              let b = run_exe exe ~label:(name ^ "-bL") source level datum in
+          (let b = run_exe l41_exe ~label:(name ^ "-bL") source level datum in
               let show_b = function
                 | `Eval line -> "eval:" ^ line
                 | `Refuse line -> "refuse:" ^ line
@@ -1188,10 +1183,7 @@ let check_firing_equal name ~source ~cases _ =
               assert_failure
                 (Printf.sprintf "%s: HEAD refused (%s), want value %S" tag line
                    head));
-          (match l41_exe with
-          | None -> skip_if true (tag ^ ": L41 not provided")
-          | Some exe ->
-              let b = run_exe exe ~label:(name ^ "-bL") source level datum in
+          (let b = run_exe l41_exe ~label:(name ^ "-bL") source level datum in
               let show_b = function
                 | `Eval line -> "eval:" ^ line
                 | `Refuse line -> "refuse:" ^ line

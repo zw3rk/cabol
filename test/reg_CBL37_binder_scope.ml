@@ -23,8 +23,9 @@ let head_exe =
         "reg_CBL37_binder_scope requires CABOL_REVIEW_CLI (the HEAD \
          cabol.exe); refusing to pass without the real compiler"
 
-let base_exe =
-  "/private/tmp/claude-501/-Users-angerman-Projects-zw3rk-cabol/bbcabe46-94cd-43d2-81e9-ce97af61ae02/scratchpad/takeover/cost-run/baseline-r12-wt/_build/default/src/cabol.exe"
+(** Base exe: pinned commit 0a2b269ac via test/ref_exe.ml ($CABOL_CBL37_BASE
+    override, else the `make reference-exes` cache). *)
+let base_exe = Ref_exe.resolve Ref_exe.Binder_scope
 
 let require_pluc () =
   if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
@@ -35,8 +36,8 @@ let require_pluc () =
 let require_base () =
   if not (Sys.file_exists base_exe) then
     failwith
-      "reg_CBL37_binder_scope requires the read-only base exe; \
-       refusing to pass without it"
+      "reg_CBL37_binder_scope: the resolved base exe vanished; run `make \
+       reference-exes` and retry"
 
 let txinfo =
   "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], \

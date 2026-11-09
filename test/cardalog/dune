@@ -844,3 +844,16 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Lane 61: ledger-shape payload regressions (value level, real pluc).
+(test
+ (name test_ledgershape_payload)
+ (modules test_ledgershape_payload)
+ (libraries cabol.cardalog cabol.backend unix ounit2)
+ (deps ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog)
+ (package cabol)
+ (action
+  (setenv CARDALOG_FC05_DISPATCH
+    %{dep:../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))

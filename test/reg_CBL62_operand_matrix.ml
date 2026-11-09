@@ -153,24 +153,15 @@ let require_cli () =
         "reg_CBL62_operand_matrix CLI tests require CABOL_REVIEW_CLI; \
          refusing to silently skip"
 
-(* The base compiler is review-time evidence outside the repository.
-   Without CABOL_MATRIX_BASE a base-compare check is reported as
-   SKIPPED (visible in the OUnit summary), never as a pass; every
-   check of HEAD against pinned outcomes still runs. Review runs set
-   CABOL_MATRIX_BASE and execute everything. The base is main before
-   lane 29, 02e6dc552 (it includes lane 35's O3 factor sharing). The
-   lane's original base 0a2b269ac predates lane 35 and fails the
-   default-level byte-identity checks on every multiply-bound cell. *)
-let base_skip_msg =
-  "base-compare check skipped: set CABOL_MATRIX_BASE to the read-only \
-   base cabol.exe to run it"
-
-let require_base () =
-  match Sys.getenv_opt "CABOL_MATRIX_BASE" with
-  | Some exe when exe <> "" -> exe
-  | _ ->
-      skip_if true ("reg_CBL62_operand_matrix " ^ base_skip_msg);
-      assert false
+(* The base compiler is the pinned main-before-lane-29 exe (02e6dc552;
+   it includes lane 35's O3 factor sharing; the lane's original base
+   0a2b269ac predates lane 35 and fails the default-level
+   byte-identity checks on every multiply-bound cell), via
+   test/ref_exe.ml ($CABOL_MATRIX_BASE override, else the `make
+   reference-exes` cache). Without either, the base-compare checks
+   FAIL naming `make reference-exes`; every check of HEAD against
+   pinned outcomes still runs. *)
+let require_base () = Ref_exe.resolve Ref_exe.Cbl62_matrix
 
 let read_file path =
   let ic = open_in_bin path in
@@ -603,8 +594,15 @@ let totprec_env = [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ]
     [totprec_env]; the test process environment is never mutated. *)
 let no_d2_env = [ "CABOL_DEBUG_D2_DISABLE=1" ]
 
-let cli_compile_o1 ?(totprec = false) ?(no_d2 = false) ?(extra_args = [])
-    exe source =
+(** P4 bisection switch (controller decision, lane 60 round 3):
+    [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] restores the pre-P4 (333fe80be)
+    SI payload roundtrips on the HEAD side, recovering the pre-P4
+    base bytes. Threaded per-run through [run_cli], like the D2
+    switch above; the test process environment is never mutated. *)
+let keep_p4_env = [ "CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1" ]
+
+let cli_compile_o1 ?(totprec = false) ?(no_d2 = false) ?(keep_p4 = false)
+    ?(extra_args = []) exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -619,26 +617,28 @@ let cli_compile_o1 ?(totprec = false) ?(no_d2 = false) ?(extra_args = [])
               ~extra_env:
                 ((if totprec then [ "CABOL_DEBUG_UPLC_DISABLE=totprec" ]
                   else [])
-                @ (if no_d2 then no_d2_env else []))
+                @ (if no_d2 then no_d2_env else [])
+                @ (if keep_p4 then keep_p4_env else []))
               ([ "compile"; path; "-O"; "1"; "-o"; uplc_path ]
               @ extra_args)
           in
           if status = 0 then (status, read_file uplc_path)
           else (status, out)))
 
-(* Byte-identity against the BASE compiler: HEAD with totprec and the
-   narrow payload-shape kill-switch, restoring the pre-lane-48 bytes.
-   Used only where a test asserts byte identity with base; the gate-on
-   artifact is exercised elsewhere (check_accept on unswitched -O1
-   output, or separate eval-parity cells). *)
+(* Byte-identity against the BASE compiler: HEAD with totprec, the D2
+   switch, the P4 roundtrip-keep switch and the narrow payload-shape
+   kill-switch, restoring the pre-lane-48 base bytes. Used only where
+   a test asserts byte identity with base; the gate-on artifact is
+   exercised elsewhere (check_accept on unswitched -O1 output, or
+   separate eval-parity cells). *)
 let cli_compile_o1_sw exe source =
-  cli_compile_o1 ~totprec:true ~extra_args:[ "--unchecked=payload-shape" ]
-    exe source
+  cli_compile_o1 ~totprec:true ~no_d2:true ~keep_p4:true
+    ~extra_args:[ "--unchecked=payload-shape" ] exe source
 
 (* Default optimization level (no -O flag): the invariant test pins
    base outcomes at both -O1 and default, so HEAD must match at both. *)
-let cli_compile_default ?(totprec = false) ?(no_d2 = false) ?(extra_args = [])
-    exe source =
+let cli_compile_default ?(totprec = false) ?(no_d2 = false)
+    ?(keep_p4 = false) ?(extra_args = []) exe source =
   let path = write_temp_cabol ~label:"cbl62mx" source in
   Fun.protect
     ~finally:(fun () -> try Sys.remove path with Sys_error _ -> ())
@@ -652,7 +652,8 @@ let cli_compile_default ?(totprec = false) ?(no_d2 = false) ?(extra_args = [])
             run_cli exe
               ~extra_env:
                 ((if totprec then totprec_env else [])
-                @ (if no_d2 then no_d2_env else []))
+                @ (if no_d2 then no_d2_env else [])
+                @ (if keep_p4 then keep_p4_env else []))
               ([ "compile"; path; "-o"; uplc_path ] @ extra_args)
           in
           if status = 0 then (status, read_file uplc_path)
@@ -661,7 +662,8 @@ let cli_compile_default ?(totprec = false) ?(no_d2 = false) ?(extra_args = [])
 (* Copybook variant: the source and its COPY book live in one fresh
    directory (COPY resolves next to the source file). *)
 let cli_compile_opt_copybook ?(totprec = false) ?(no_d2 = false)
-    ?(extra_args = []) exe ~opt source ~copy_name ~copy_content =
+    ?(keep_p4 = false) ?(extra_args = []) exe ~opt source ~copy_name
+    ~copy_content =
   let dir =
     Filename.concat (Filename.get_temp_dir_name ())
       (Printf.sprintf "cbl62inv_%d_%d" (Unix.getpid ())
@@ -692,7 +694,8 @@ let cli_compile_opt_copybook ?(totprec = false) ?(no_d2 = false)
             run_cli exe
               ~extra_env:
                 ((if totprec then totprec_env else [])
-                @ (if no_d2 then no_d2_env else []))
+                @ (if no_d2 then no_d2_env else [])
+                @ (if keep_p4 then keep_p4_env else []))
               ([ "compile"; src_path; "-o"; uplc_path ] @ opt @ extra_args)
           in
           if status = 0 then (status, read_file uplc_path)
@@ -7084,12 +7087,8 @@ let run_inv_cell c _ =
   (* Live base cross-check: pins never go stale silently. Exempt-only
      cells (ibytes) additionally assert byte-identical UPLC: the
      evaluation then matches by construction. *)
-  (match Sys.getenv_opt "CABOL_MATRIX_BASE" with
-  | None | Some "" ->
-      (* HEAD pins above ran; only the base comparison is skipped. *)
-      skip_if c.ibytes ("inv-" ^ c.iname ^ ": byte identity " ^ base_skip_msg)
-  | Some base_exe ->
-      let check_base ~tag ~cli ~pin =
+  (let base_exe = require_base () in
+   let check_base ~tag ~cli ~pin =
         let pin_c, pin_e = pin in
         let label = Printf.sprintf "inv-%s-%s-base" c.iname tag in
         let rc, out =
@@ -7137,35 +7136,41 @@ let run_inv_cell c _ =
             rules_on "dflt" head_dflt base_dflt;
             (* Byte identity with the switches set: HEAD must reproduce
                the pre-lane-34 base bytes exactly. Lane 48 adds
-               [--unchecked=payload-shape] to the totprec switch, and
-               lane 57 (D2, user decision 2026-11-05) adds the D2
-               bisection switch: the payload-shape gate and the D2
-               kind-probe drops are the only post-base codegen deltas,
-               so with all three switches HEAD matches the base bytes
-               while the rules-on comparison above keeps pinning the
-               gate-on behavior. The D2 switch is a no-op at -O1 (D2
-               is inert there); it is set on both levels so the switch
-               set stays uniform. *)
+               [--unchecked=payload-shape] to the totprec switch, lane
+               57 (D2, user decision 2026-11-05) adds the D2 bisection
+               switch, and lane 60 round 3 (controller decision) adds
+               the P4 roundtrip-keep switch: the payload-shape gate,
+               the D2 kind-probe drops and the P4 roundtrip removals
+               are the post-base codegen deltas reachable by these
+               cells' shapes (other certifying/proposing programs
+               differ even with the set; review r1 N2), so with all
+               four switches HEAD matches the base bytes while the
+               rules-on comparison above keeps pinning the gate-on
+               behavior.
+               The D2 switch is a no-op at -O1 (D2 is inert there)
+               while the P4 switch restores the roundtrip at every
+               level; both are set on both levels so the switch set
+               stays uniform. *)
             let no_payload = [ "--unchecked=payload-shape" ] in
             let head_sw_o1 =
               match c.icopy with
               | None ->
-                  cli_compile_o1 ~totprec:true ~no_d2:true
+                  cli_compile_o1 ~totprec:true ~no_d2:true ~keep_p4:true
                     ~extra_args:no_payload new_exe source
               | Some (copy_name, copy_content) ->
                   cli_compile_opt_copybook ~totprec:true ~no_d2:true
-                    ~extra_args:no_payload new_exe ~opt:[ "-O"; "1" ]
-                    source ~copy_name ~copy_content
+                    ~keep_p4:true ~extra_args:no_payload new_exe
+                    ~opt:[ "-O"; "1" ] source ~copy_name ~copy_content
             in
             let head_sw_dflt =
               match c.icopy with
               | None ->
                   cli_compile_default ~totprec:true ~no_d2:true
-                    ~extra_args:no_payload new_exe source
+                    ~keep_p4:true ~extra_args:no_payload new_exe source
               | Some (copy_name, copy_content) ->
                   cli_compile_opt_copybook ~totprec:true ~no_d2:true
-                    ~extra_args:no_payload new_exe ~opt:[] source
-                    ~copy_name ~copy_content
+                    ~keep_p4:true ~extra_args:no_payload new_exe ~opt:[]
+                    source ~copy_name ~copy_content
             in
             let cmp tag (head_rc, head_uplc) (base_rc, base_uplc) =
               if head_rc = 0 && base_rc = 0 then

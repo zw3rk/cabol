@@ -653,9 +653,33 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
     | Ok fragment -> Ok fragment
     | Error e -> fragment_failure span "FC06 dispatch context" e
   in
+  (* B2 (ledger-shape review r1; user decision 2026-11-09): the arms
+     read datum fields but never the spent TxOutRef, so prove the
+     Spending ScriptInfo payload shape here -- the outref tag, arity and
+     field kinds plus the Maybe envelope. The gate wraps the shared
+     fragment term, so the Maybe/datum envelope still rejects a malformed
+     datum first (the F2 envelope-before-TxInfo order pin is unchanged);
+     [~skip_txinfo_envelope:true] skips the TxInfo walk the shared
+     envelope already decoded, proving only the ScriptContext triple and
+     the ScriptInfo payload. This dispatch route does not thread check
+     policy today (it emits full checks under every flag), so the gate
+     runs under [all_on], matching the route contract. Datum contents
+     inside Just stay readers' business, as do per-variant TxCert
+     arities (the envelope-only law). *)
+  let term = Fragment.term fragment in
+  let gate_names = Purpose_shape_gate.binder_names term in
+  let gate_term =
+    Purpose_shape_gate.gate_term ~skip_txinfo_envelope:true
+      ~policy:Cabol_common.Check_policy.all_on
+      ~purpose:Cabol_kernel.Script_context.Spending ~context_var:"ctx"
+      ~reject:"FC06 dispatch: malformed Spending ScriptInfo" ~body:term
+      ~sp:(Backend.Cps_builder.synthetic_span ())
+      ()
+  in
+  let gate_locs = List.map (fun name -> (name, projection_site.loc)) gate_names in
   let cps_program =
     Backend.Cps_builder.program ~name:"CardaLog-FC06-claim-refund-dispatch"
-      ~params:[ "ctx" ] ~body:(Fragment.term fragment) ()
+      ~params:[ "ctx" ] ~body:gate_term ()
   in
   let* source_map_locs =
     match
@@ -665,6 +689,15 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
     with
     | Ok locs -> Ok locs
     | Error e -> fragment_failure span "FC06 dispatch source map" e
+  in
+  let source_map_locs =
+    Backend.Backend_input.
+      {
+        source_map_locs with
+        loc_map = gate_locs @ source_map_locs.loc_map;
+        use_locs = gate_locs @ source_map_locs.use_locs;
+        use_site_names = gate_names @ source_map_locs.use_site_names;
+      }
   in
   Ok { claim_tag; refund_tag; program = cps_program; source_map_locs }
 

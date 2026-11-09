@@ -942,6 +942,29 @@ let compile_program ~policy ~filename (program : T.program) =
           (Builder.error span "rejected")
           clauses
       in
+      (* Lane 61: when every entry clause agrees on a named purpose, prove
+         the ScriptInfo payload shape the clauses may leave unread before
+         dispatch runs. The policy-aware gate checks first-level Data
+         kinds, TxOutRef / Credential / Maybe envelopes, TxCert / Voter /
+         GovernanceAction tag bounds and the full ProposalProcedure shape;
+         with ledger-context off only the purpose tag is checked, matching
+         the family. The gate never decodes TxInfo (a head binding the
+         transaction to [_] never reads it; bodies that bind it run
+         their own TxInfo checks). Datum contents inside Just stay
+         readers' business, as do per-variant arities (the
+         envelope-only law). *)
+      let body =
+        match backend_purpose program with
+        | Some purpose ->
+            Purpose_shape_gate.gate_term ~policy:scope.policy ~purpose
+              ~skip_txinfo_envelope:true ~context_var
+              ~reject:
+                (Printf.sprintf
+                   "%s: malformed ScriptContext or ScriptInfo"
+                   program.T.module_name)
+              ~body ~sp:span ()
+        | None -> body
+      in
       Ok (Builder.program ~name:program.T.module_name ~params:[ context_var ] ~body ()))
 
 (** Lane 48 (G3): when the module declares no entry clauses the

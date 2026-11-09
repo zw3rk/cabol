@@ -166,7 +166,8 @@ let bound_names term =
   walk term;
   bound
 
-let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
+let gate_term ?(skip_txinfo_envelope = false) ~policy ~purpose
+    ~context_var ~reject ~body ~sp () =
   let shared = shared_of_purpose purpose in
   let tag, payload = spec_of_purpose purpose in
   let si_arity = List.length (PP.spec shared).PP.fields in
@@ -431,7 +432,11 @@ let gate_term ~policy ~purpose ~context_var ~reject ~body ~sp () =
   check_script_context (fun ctx_fields ->
       take_fields ~strict:check_envelope_arity ctx_fields PP.script_context_arity [] (function
         | [ tx_info; _redeemer; script_info ] ->
-            check_tx_info tx_info (fun () ->
+            (* A route that binds the transaction to [_] never decodes
+               TxInfo: only the ScriptInfo payload is proven here. *)
+            (if skip_txinfo_envelope then fun k -> k ()
+             else check_tx_info tx_info)
+              (fun () ->
                 with_pair script_info (fun si_pair ->
                 bind1 C.PFstPair [ var si_pair ] (fun si_tag_n ->
                     bind1 C.PSndPair [ var si_pair ] (fun si_fields_n ->

@@ -231,11 +231,16 @@ let bare_var_equals uplc int =
   in
   go 0 []
 
-(* F1: exactly one integer-1 comparison on the shared Maybe wrapper tag —
-   the checked envelope's [maybe_tag] binder at the fc06_datum_constr site.
+(* F1: the integer-1 comparisons on the shared Maybe wrapper tag — the
+   checked envelope's [maybe_tag] binder at the fc06_datum_constr site.
    Every Just check compares against integer 0, so the integer-1 filter
    admits only Nothing predicates.
-   lane 33 beta2 (2026-10-26): single-use redex inlined at O3; intent asserted by position/count; positions and decode counts verified unchanged against CABOL_DEBUG_UPLC_DISABLE=beta2. *)
+   lane 33 beta2 (2026-10-26): single-use redex inlined at O3; intent asserted by position/count; positions and decode counts verified unchanged against CABOL_DEBUG_UPLC_DISABLE=beta2.
+   Lane 61r2 B2: one per gate-Maybe branch at O0 (2), merged to one at
+   O1-O3. The Spending payload gate splices the whole fragment body
+   once per Maybe arm (Just / Nothing); the two arms are exclusive, so
+   the envelope still runs once per execution -- the same O0 splicing
+   the PasCard/Karda/FC05 payload gates have. O1+ merge the copies. *)
 let test_shared_nothing_prefix _ =
   let uplc_default = dispatch_uplc "f1/predicate" in
   List.iter
@@ -260,13 +265,20 @@ let test_shared_nothing_prefix _ =
           (fun (_, var) -> contains var shared_tag)
           (bare_var_equals uplc 1)
       in
+      (* B2: the gate-Maybe splice duplicates the envelope's Nothing
+         test at O0 (one per exclusive arm); O1+ merge them. *)
+      let expected_nothing =
+        match level with
+        | OL.O0 -> 2
+        | OL.O1 | OL.O2 | OL.O3 -> 1
+      in
       (match on_shared with
-      | [ _ ] -> ()
+      | found when List.length found = expected_nothing -> ()
       | found ->
           assert_failure
             (Printf.sprintf
-               "f1/envelope keeps one Nothing test on the shared tag: found %d"
-               (List.length found)));
+               "f1/envelope keeps %d Nothing test(s) on the shared tag: found %d"
+               expected_nothing (List.length found)));
       (* The Maybe pair is decoded once. The TxInfo single-site case shape
          ((case <txinfo pair var> (lam pv11_pair_a_ ...))) exists at no lane
          level — beta2 inlines the single-use txinfo_pair redex at O3, and the
@@ -283,11 +295,21 @@ let test_shared_nothing_prefix _ =
          Lane 48r3 C1(b) (2026-11-03): dropping the redundant
          field-level kind test on nested payload fields removes one
          headList descent at O3 (14/2/22 -> 14/2/21); O0-O2 unchanged.
-         The dual-invalid verdicts still pin the behavior. *)
+         The dual-invalid verdicts still pin the behavior.
+         Lane 61r2 B2 (2026-11-10): the Spending payload gate proves
+         the ScriptContext triple (tag 0, 3 fields) plus the ScriptInfo
+         tag, arity, spent-TxOutRef and Maybe shapes; the TxInfo walk is
+         skipped (the shared envelope already decoded it). Value-level
+         evidence: the valid claim still accepts and every mutated row
+         still rejects exactly as before except the five closed
+         wrong-kind outref rows (new test below); F2 verdicts unchanged.
+         (14,2,20)/(14,2,21) -> O0 (32,4,48) with the gate-Maybe body
+         splice, O1/O2 (18,2,28), O3 (18,2,24). *)
       let expected_counts =
         match level with
-        | OL.O0 | OL.O1 | OL.O2 -> (14, 2, 20)
-        | OL.O3 -> (14, 2, 21)
+        | OL.O0 -> (32, 4, 48)
+        | OL.O1 | OL.O2 -> (18, 2, 28)
+        | OL.O3 -> (18, 2, 24)
       in
       assert_equal ~msg:"f1/envelope/decode sites pin the shared decode"
         ~printer:(fun (a, b, c) -> Printf.sprintf "%d/%d/%d" a b c)
@@ -296,10 +318,73 @@ let test_shared_nothing_prefix _ =
         (contains uplc (encode_token "fc06_datum_constr")))
     [ OL.O0; OL.O1; OL.O2; OL.O3 ]
 
+(* B2 (lane 61r2, user decision 2026-11-09): the dispatch arms read
+   datum fields but never the spent TxOutRef, so a wrong-kind outref
+   (or wrong-kind txid/index) must reject by default. The reviewer probe
+   arguments below are the htlc_family_claim base with single-node
+   ScriptInfo mutations; the valid claim accepts, all five outref rows
+   reject, at default and -O1. *)
+let arg_b2_valid =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #6333322d72362d707265696d616765], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6, B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24, B #33905a1932ad0b35c24569969bdf7a75aeb53246685533755f9eb8d414f9a8cd, I 1000]]]]))"
+
+let arg_b2_outref_int =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #6333322d72362d707265696d616765], Constr 1 [I 0, Constr 0 [Constr 0 [B #a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6, B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24, B #33905a1932ad0b35c24569969bdf7a75aeb53246685533755f9eb8d414f9a8cd, I 1000]]]]))"
+
+let arg_b2_outref_tag1 =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #6333322d72362d707265696d616765], Constr 1 [Constr 1 [B #6330317478, I 0], Constr 0 [Constr 0 [B #a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6, B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24, B #33905a1932ad0b35c24569969bdf7a75aeb53246685533755f9eb8d414f9a8cd, I 1000]]]]))"
+
+let arg_b2_outref_arity1 =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #6333322d72362d707265696d616765], Constr 1 [Constr 0 [B #6330317478], Constr 0 [Constr 0 [B #a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6, B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24, B #33905a1932ad0b35c24569969bdf7a75aeb53246685533755f9eb8d414f9a8cd, I 1000]]]]))"
+
+let arg_b2_txid_int =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #6333322d72362d707265696d616765], Constr 1 [Constr 0 [I 0, I 0], Constr 0 [Constr 0 [B #a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6, B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24, B #33905a1932ad0b35c24569969bdf7a75aeb53246685533755f9eb8d414f9a8cd, I 1000]]]]))"
+
+let arg_b2_index_bytes =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #6333322d72362d707265696d616765], Constr 1 [Constr 0 [B #6330317478, B #], Constr 0 [Constr 0 [B #a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6, B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24, B #33905a1932ad0b35c24569969bdf7a75aeb53246685533755f9eb8d414f9a8cd, I 1000]]]]))"
+
+let assert_accept ~label program arg =
+  let result = pluc_run ~label program arg in
+  let output = pluc_blob result in
+  assert_bool
+    (Printf.sprintf "%s: expected accept, output %s" label
+       (String.escaped output))
+    (result.Pluc.status = Pluc.Exited 0)
+
+let assert_reject ~label program arg =
+  let result = pluc_run ~label program arg in
+  let output = pluc_blob result in
+  assert_bool
+    (Printf.sprintf "%s: expected reject, output %s" label
+       (String.escaped output))
+    (result.Pluc.status <> Pluc.Exited 0
+    && (contains output "Encountered error term"
+       || contains output "Type mismatch"))
+
+let test_spent_outref_gate _ =
+  let cfgs =
+    [ ("default", dispatch_uplc "b2/outref");
+      ( "o1",
+        (dispatch_artifacts ~level:OL.O1 "b2/outref")
+          .Cabol_backend.Backend_artifacts.uplc_text ) ]
+  in
+  List.iter
+    (fun (cfg, uplc) ->
+      assert_accept ~label:("b2/" ^ cfg ^ "/valid-claim") uplc arg_b2_valid;
+      List.iter
+        (fun (name, arg) ->
+          assert_reject ~label:("b2/" ^ cfg ^ "/" ^ name) uplc arg)
+        [ ("outref-int", arg_b2_outref_int);
+          ("outref-tag1", arg_b2_outref_tag1);
+          ("outref-arity1", arg_b2_outref_arity1);
+          ("txid-int", arg_b2_txid_int);
+          ("index-bytes", arg_b2_index_bytes) ])
+    cfgs
+
 let suite =
   "fc06 datum envelope"
   >::: [ "dual-invalid order rejects by kind" >:: test_dual_invalid_order;
-         "shared prefix keeps one Nothing test" >:: test_shared_nothing_prefix
+         "shared prefix keeps one Nothing test" >:: test_shared_nothing_prefix;
+         "spent outref gate rejects wrong kinds" >:: test_spent_outref_gate
        ]
 
 let () = run_test_tt_main suite

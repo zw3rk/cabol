@@ -7,7 +7,7 @@
     [Cabol_backend.Residual_sc_fragment]:
 
     {v
-    with_spending_datum_unchecked          -- one datum walk (Nothing test once)
+    with_spending_datum_checked             -- one datum walk (Just tag + arity)
       with_datum_field_in_decoded (i)      -- beneficiary PubKeyHash
         with_datum_field_in_decoded (j)    -- deadline PosixTime
           with_decoded_context             -- one ScriptContext/TxInfo decode
@@ -15,6 +15,9 @@
               signer_present_bound_in_context
                 unit_success
     v}
+    Lane 61 wraps the whole body in the shared ScriptInfo payload gate
+    (spent TxOutRef subtree and Maybe envelope), so an ill-typed outref
+    rejects even when no leg reads it.
 
     Datum-field bindings go outermost (ascending field index), legs
     innermost (signer outer of validity), matching the fragment-composition
@@ -83,12 +86,13 @@ let compile_with ?requested_optimization ~(beneficiary : (string * int) option)
        | None -> [])
     |> List.stable_sort (fun (_, i, _) (_, j, _) -> compare i j)
   in
-  (* One shared datum walk, then one decoded context. The unchecked envelope
-     runs exactly the old per-field checks (the Maybe Nothing test, then the
-     element decodes) once: no datum tag or arity check is added, so datums
-     the baseline accepted with a foreign tag or extra fields decide the
-     same. Field projections stay outside the context decode, matching the
-     baseline order of bindings before legs. *)
+  (* One shared datum walk, then one decoded context. Lane 61: the
+     checked walk proves the datum constructor tag and exact arity (the
+     B1 record boundary), not just Just-vs-Nothing, so a wrong-tag, short
+     or long datum carrying a readable signer field rejects here instead
+     of deciding by its projections. Field projections stay outside the
+     context decode, matching the baseline order of bindings before
+     legs. *)
   let arity =
     List.fold_left (fun acc (_, index, _) -> max acc (index + 1)) 1 specs
   in
@@ -120,8 +124,9 @@ let compile_with ?requested_optimization ~(beneficiary : (string * int) option)
   in
   let fragment =
     get
-      (F.with_spending_datum_unchecked ~scope ~context_var:"ctx" ~arity
-         ~site:envelope_site ~reject:envelope_reject
+      (F.with_spending_datum_checked ~scope ~context_var:"ctx"
+         ~constr_tag:0 ~constr_arity:arity ~site:envelope_site
+         ~reject:envelope_reject
          ~body:(fun datum ->
            project_fields datum specs ~ben_var:None ~ddl_var:None
              ~leaf:(fun ~ben_var ~ddl_var ->
@@ -131,9 +136,28 @@ let compile_with ?requested_optimization ~(beneficiary : (string * int) option)
                  ~reject:"pascard: script context unreadable"
                  ~body:(fun context -> legs context ~ben_var ~ddl_var))))
   in
+  (* Lane 61: prove the Spending ScriptInfo payload shape the legs leave
+     unread (the spent TxOutRef subtree and the Maybe envelope) before
+     the body runs. The shared backend gate is unconditional; this legacy
+     route refuses [--unchecked] outright, so the wrapper matches the
+     route contract. Datum contents inside Just stay readers' business. *)
+  let term = F.term fragment in
+  let gate_sp =
+    Cabol_backend.Cps_builder.synthetic_span ~filename:"pascard-datum-bound"
+      ()
+  in
+  let gated =
+    Cabol_backend.Purpose_gate.gate_payload_term ~sp:gate_sp
+      ~context_var:"ctx"
+      ~reject:"pascard: malformed Spending ScriptInfo payload"
+      ~purpose:
+        (Cabol_backend.Purpose_gate.of_kernel_purpose
+           Cabol_kernel.Script_context.Spending)
+      ~body:term
+  in
   let program =
     Cabol_backend.Cps_builder.program ~name:"pascard-datum-bound"
-      ~params:[ "ctx" ] ~body:(F.term fragment) ()
+      ~params:[ "ctx" ] ~body:gated ()
   in
   let config =
     let c = Backend_config.default () in

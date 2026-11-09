@@ -9241,6 +9241,13 @@ let generate_v3_preamble ctx (purpose : program_purpose)
   (* Lane 48r2 S2: one shared-table payload field checked against its
      bound Data value. *)
   let policy = ctx.check_policy in
+  (* Debug-only cross-version bisection (controller decision, lane 60
+     round 3): [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] restores the pre-P4
+     (333fe80be) SI payload roundtrips in the Minting/Certifying/Proposing
+     arms below, recovering the pre-P4 bytes for byte-identity
+     comparisons. Read once per preamble from [Check_policy] (next to the
+     D2 switch); never set in shipped builds. *)
+  let p4_keep = Cabol_common.Check_policy.p4_roundtrip_keep () in
   let check_ledger_field ~reject (field : PP.field) data_var body =
     (* Lane 48 payload-shape checks own this gate: with
        [--unchecked=payload-shape] the preamble keeps the legacy
@@ -9478,18 +9485,43 @@ let generate_v3_preamble ctx (purpose : program_purpose)
              ~kind:H.KBytes
              ~reject:"S-02A: invalid Minting currency symbol payload"
              "v3_mint_currency_data"
-             (TLet ("CURRENT-POLICY-ID",
-               TVar "v3_mint_currency_data",
-                         (if si_is_tagged then
-                            walk_si_children ~purpose_name:"Minting"
-                              ~fields_var:"v3_mint_fields" body
-                          else
-                            (* Positional payload: re-extract field 0
-                               structurally (an alias would inline into
-                               TSelect roots the backend cannot resolve). *)
-                            bind_payload_if_read body (fun body ->
-                              bind_primop PHeadList
-                                [TVar "v3_mint_fields"] datum_var body))))))
+             (if p4_keep then
+                (* Pre-P4 lowering (333fe80be^): check and re-wrap the
+                   bytestring payload, binding the roundtrip value. *)
+                (bind_primop PUnBData [TVar "v3_mint_currency_data"]
+                   "v3_mint_currency_bytes"
+                   (bind_primop PBData [TVar "v3_mint_currency_bytes"]
+                      "v3_mint_currency_roundtrip"
+                      (bind_primop PEqualsData
+                         [TVar "v3_mint_currency_data";
+                          TVar "v3_mint_currency_roundtrip"]
+                         "v3_mint_currency_valid"
+                         (TIf (TVar "v3_mint_currency_valid",
+                            (TLet ("CURRENT-POLICY-ID",
+                               TVar "v3_mint_currency_roundtrip",
+                               (if si_is_tagged then
+                                  walk_si_children ~purpose_name:"Minting"
+                                    ~fields_var:"v3_mint_fields" body
+                                else
+                                  bind_payload_if_read body (fun body ->
+                                    bind_primop PHeadList
+                                      [TVar "v3_mint_fields"] datum_var
+                                      body)))),
+                            TError
+                              "S-02A: invalid Minting currency symbol payload")))))
+              else
+                (TLet ("CURRENT-POLICY-ID",
+                   TVar "v3_mint_currency_data",
+                   (if si_is_tagged then
+                      walk_si_children ~purpose_name:"Minting"
+                        ~fields_var:"v3_mint_fields" body
+                    else
+                      (* Positional payload: re-extract field 0
+                         structurally (an alias would inline into
+                         TSelect roots the backend cannot resolve). *)
+                      bind_payload_if_read body (fun body ->
+                        bind_primop PHeadList
+                          [TVar "v3_mint_fields"] datum_var body)))))))
     | Certifying ->
       (* CertifyingScript = Constr 3 [Integer cert_index, TxCert]
          Bind CURRENT-CERT-INDEX as a raw (already-unwrapped) integer so
@@ -9511,26 +9543,56 @@ let generate_v3_preamble ctx (purpose : program_purpose)
              ~kind:H.KInt
              ~reject:"S-02A: invalid Certifying certificate index payload"
              "v3_cert_idx_data"
-          (bind_primop PUnIData [TVar "v3_cert_idx_data"]
-             "v3_cert_idx"
-             (TLet ("CURRENT-CERT-INDEX",
-               TVar "v3_cert_idx",
-                         (* Lane 48r2 S2: the TxCert payload shape
-                            (table field 1). *)
-                         (check_ledger_field
-                            ~reject:"S-02A: invalid Certifying certificate payload"
-                            (List.nth (PP.spec PP.Certifying).PP.fields 1)
-                            "CURRENT-CERTIFICATE"
-                         (if si_is_tagged then
-                            walk_si_children ~purpose_name:"Certifying"
-                              ~fields_var:"v3_cert_fields" body
-                          else
-                            (* Positional payload: field 1, structurally. *)
-                            bind_payload_if_read body (fun body ->
-                              bind_primop PTailList [TVar "v3_cert_fields"]
-                                "v3_cert_datum_tail"
-                                (bind_primop PHeadList
-                                   [TVar "v3_cert_datum_tail"] datum_var body)))))))))
+             (if p4_keep then
+                (* Pre-P4 lowering (333fe80be^): validate the integer
+                   Data roundtrip, binding the unwrapped value. *)
+                (bind_primop PUnIData [TVar "v3_cert_idx_data"]
+                   "v3_cert_idx"
+                   (bind_primop PIData [TVar "v3_cert_idx"]
+                      "v3_cert_idx_roundtrip"
+                      (bind_primop PEqualsData
+                         [TVar "v3_cert_idx_data";
+                          TVar "v3_cert_idx_roundtrip"]
+                         "v3_cert_idx_valid"
+                         (TIf (TVar "v3_cert_idx_valid",
+                            (TLet ("CURRENT-CERT-INDEX",
+                               TVar "v3_cert_idx",
+                               (check_ledger_field
+                                  ~reject:"S-02A: invalid Certifying certificate payload"
+                                  (List.nth (PP.spec PP.Certifying).PP.fields 1)
+                                  "CURRENT-CERTIFICATE"
+                               (if si_is_tagged then
+                                  walk_si_children ~purpose_name:"Certifying"
+                                    ~fields_var:"v3_cert_fields" body
+                                else
+                                  bind_payload_if_read body (fun body ->
+                                    bind_primop PTailList
+                                      [TVar "v3_cert_fields"]
+                                      "v3_cert_datum_tail"
+                                      (bind_primop PHeadList
+                                         [TVar "v3_cert_datum_tail"] datum_var
+                                         body)))))),
+                            TError
+                              "S-02A: invalid Certifying certificate index payload")))))
+              else
+                (bind_primop PUnIData [TVar "v3_cert_idx_data"]
+                   "v3_cert_idx"
+                   (TLet ("CURRENT-CERT-INDEX",
+                     TVar "v3_cert_idx",
+                     (check_ledger_field
+                        ~reject:"S-02A: invalid Certifying certificate payload"
+                        (List.nth (PP.spec PP.Certifying).PP.fields 1)
+                        "CURRENT-CERTIFICATE"
+                     (if si_is_tagged then
+                        walk_si_children ~purpose_name:"Certifying"
+                          ~fields_var:"v3_cert_fields" body
+                      else
+                        (* Positional payload: field 1, structurally. *)
+                        bind_payload_if_read body (fun body ->
+                          bind_primop PTailList [TVar "v3_cert_fields"]
+                            "v3_cert_datum_tail"
+                            (bind_primop PHeadList
+                               [TVar "v3_cert_datum_tail"] datum_var body))))))))))
     | Rewarding ->
       (* RewardingScript = Constr 2 [Credential]
          Bind CURRENT-STAKE-CRED (Data, holding the Credential Constr
@@ -9600,26 +9662,56 @@ let generate_v3_preamble ctx (purpose : program_purpose)
              ~kind:H.KInt
              ~reject:"S-02A: invalid Proposing proposal index payload"
              "v3_prop_idx_data"
-          (bind_primop PUnIData [TVar "v3_prop_idx_data"]
-             "v3_prop_idx"
-             (TLet ("CURRENT-PROPOSAL-INDEX",
-               TVar "v3_prop_idx",
-                         (* Lane 48r2 S2: the ProposalProcedure payload shape
-                            (table field 1). *)
-                         (check_ledger_field
-                            ~reject:"S-02A: invalid Proposing proposal payload"
-                            (List.nth (PP.spec PP.Proposing).PP.fields 1)
-                            "CURRENT-PROPOSAL"
-                         (if si_is_tagged then
-                            walk_si_children ~purpose_name:"Proposing"
-                              ~fields_var:"v3_prop_fields" body
-                          else
-                            (* Positional payload: field 1, structurally. *)
-                            bind_payload_if_read body (fun body ->
-                              bind_primop PTailList [TVar "v3_prop_fields"]
-                                "v3_prop_datum_tail"
-                                (bind_primop PHeadList
-                                   [TVar "v3_prop_datum_tail"] datum_var body)))))))))
+             (if p4_keep then
+                (* Pre-P4 lowering (333fe80be^): validate the integer
+                   Data roundtrip, binding the unwrapped value. *)
+                (bind_primop PUnIData [TVar "v3_prop_idx_data"]
+                   "v3_prop_idx"
+                   (bind_primop PIData [TVar "v3_prop_idx"]
+                      "v3_prop_idx_roundtrip"
+                      (bind_primop PEqualsData
+                         [TVar "v3_prop_idx_data";
+                          TVar "v3_prop_idx_roundtrip"]
+                         "v3_prop_idx_valid"
+                         (TIf (TVar "v3_prop_idx_valid",
+                            (TLet ("CURRENT-PROPOSAL-INDEX",
+                               TVar "v3_prop_idx",
+                               (check_ledger_field
+                                  ~reject:"S-02A: invalid Proposing proposal payload"
+                                  (List.nth (PP.spec PP.Proposing).PP.fields 1)
+                                  "CURRENT-PROPOSAL"
+                               (if si_is_tagged then
+                                  walk_si_children ~purpose_name:"Proposing"
+                                    ~fields_var:"v3_prop_fields" body
+                                else
+                                  bind_payload_if_read body (fun body ->
+                                    bind_primop PTailList
+                                      [TVar "v3_prop_fields"]
+                                      "v3_prop_datum_tail"
+                                      (bind_primop PHeadList
+                                         [TVar "v3_prop_datum_tail"] datum_var
+                                         body)))))),
+                            TError
+                              "S-02A: invalid Proposing proposal index payload")))))
+              else
+                (bind_primop PUnIData [TVar "v3_prop_idx_data"]
+                   "v3_prop_idx"
+                   (TLet ("CURRENT-PROPOSAL-INDEX",
+                     TVar "v3_prop_idx",
+                     (check_ledger_field
+                        ~reject:"S-02A: invalid Proposing proposal payload"
+                        (List.nth (PP.spec PP.Proposing).PP.fields 1)
+                        "CURRENT-PROPOSAL"
+                     (if si_is_tagged then
+                        walk_si_children ~purpose_name:"Proposing"
+                          ~fields_var:"v3_prop_fields" body
+                      else
+                        (* Positional payload: field 1, structurally. *)
+                        bind_payload_if_read body (fun body ->
+                          bind_primop PTailList [TVar "v3_prop_fields"]
+                            "v3_prop_datum_tail"
+                            (bind_primop PHeadList
+                               [TVar "v3_prop_datum_tail"] datum_var body))))))))))
   in
 
   (* R2 tail: the script-info item is bound raw, but the position

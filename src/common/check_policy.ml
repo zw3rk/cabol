@@ -122,6 +122,16 @@ let d2_on policy = policy.d2
 let d2_disabled_by_env () =
   Sys.getenv_opt "CABOL_DEBUG_D2_DISABLE" = Some "1"
 
+(** Debug-only cross-version bisection: [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1]
+    restores the pre-P4 (333fe80be) SI payload roundtrips in the CABOL
+    preamble (the mint-currency unBData/bData/equalsData/error arm and the
+    certifying/proposing unIData/iData/equalsData/error arms), recovering
+    the pre-P4 bytes. Only the byte-identity comparisons use it (never
+    shipped builds); like [CABOL_DEBUG_UPLC_DISABLE] it affects only the
+    process that sets it. *)
+let p4_roundtrip_keep () =
+  Sys.getenv_opt "CABOL_DEBUG_P4_ROUNDTRIP_KEEP" = Some "1"
+
 let with_d2_for_level level policy =
   if d2_disabled_by_env () then { policy with d2 = false }
   else

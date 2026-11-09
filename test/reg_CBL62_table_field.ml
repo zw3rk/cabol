@@ -144,19 +144,12 @@ let require_cli () =
         "reg_CBL62_table_field CLI tests require CABOL_REVIEW_CLI; \
          refusing to silently skip"
 
-(* The base compiler is review-time evidence outside the repository.
-   Without CABOL_MATRIX_BASE a base-compare test is reported as SKIPPED
-   (visible in the OUnit summary), never as a pass. Review runs set
-   CABOL_MATRIX_BASE and execute it. The base is main before lane 29,
-   02e6dc552; see reg_CBL62_operand_matrix.ml. *)
-let require_base () =
-  match Sys.getenv_opt "CABOL_MATRIX_BASE" with
-  | Some exe when exe <> "" -> exe
-  | _ ->
-      skip_if true
-        "reg_CBL62_table_field base-compare check skipped: set \
-         CABOL_MATRIX_BASE to the read-only base cabol.exe to run it";
-      assert false
+(* The base compiler is the pinned main-before-lane-29 exe (02e6dc552;
+   see reg_CBL62_operand_matrix.ml), via test/ref_exe.ml
+   ($CABOL_MATRIX_BASE override, else the `make reference-exes`
+   cache). Without either, the base-compare tests FAIL naming `make
+   reference-exes`. *)
+let require_base () = Ref_exe.resolve Ref_exe.Cbl62_table
 
 let write_temp_cabol ~label source =
   let path = Filename.temp_file label ".cabol" in

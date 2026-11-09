@@ -120,6 +120,15 @@ val d2_on : t -> bool
     it. *)
 val with_d2_for_level : Optimization_level.t -> t -> t
 
+(** [p4_roundtrip_keep ()] is [true] exactly when
+    [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] is in the process environment: the
+    CABOL preamble then keeps the pre-P4 (333fe80be) SI payload roundtrips
+    (mint-currency unBData/bData/equalsData/error and the
+    certifying/proposing unIData/iData/equalsData/error arms), restoring
+    the pre-P4 bytes for cross-version byte-identity comparisons; shipped
+    builds never set it. *)
+val p4_roundtrip_keep : unit -> bool
+
 (** [--checked] and [--checked=all] beat source and [--unchecked].
     The first source directive for a class supplies the warning location.
     [suppressed] is in [all] order. *)

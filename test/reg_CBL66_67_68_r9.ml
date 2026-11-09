@@ -40,11 +40,10 @@ let head_exe =
   | None ->
       failwith "reg_CBL66_67_68_r9 requires CABOL_REVIEW_CLI (the HEAD exe)"
 
-let base_exe =
-  match Sys.getenv_opt "CABOL_LANE37_F" with
-  | Some e -> e
-  | None ->
-      failwith "reg_CBL66_67_68_r9 requires CABOL_LANE37_F (the L37F exe)"
+(** Base exe: the lane-37 final compiler at the pinned commit, via
+    test/ref_exe.ml ($CABOL_LANE37_F override, else the `make
+    reference-exes` cache). *)
+let base_exe = Ref_exe.resolve Ref_exe.Lane37_f
 
 let raw_tmp = Filename.get_temp_dir_name ()
 
@@ -54,17 +53,42 @@ let raw_tmp = Filename.get_temp_dir_name ()
     `dune exec`, so ambient inheritance alone is not reliable. *)
 let hook_env = "CABOL_DEBUG_OPERAND_KIND=CURRENT-POLICY-ID,DATUM"
 
-let compile_with exe ~source ~opt =
+(** Byte-identity switch set (controller decision, lane 60 round 3):
+    the CBL62 set, as in reg_CBL62_operand_matrix.ml and
+    reg_CBL66_67_68_r7.ml: the totprec switch
+    ([CABOL_DEBUG_UPLC_DISABLE=totprec]), [CABOL_DEBUG_D2_DISABLE=1]
+    (lane 57 D2 kind-probe drops) and
+    [CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1] (lane 57 P4 roundtrip removals),
+    plus [--unchecked=payload-shape] (lane 48 payload-shape gate,
+    passed as an argument). Only the HEAD side of an [Identical]
+    comparison compiles with the set; every refusal pin and every
+    other assertion stay unswitched. Threaded per child process
+    ([~extra_env]/[~extra_args]); the test process environment is never
+    mutated. *)
+let head_sw_env =
+  [
+    "CABOL_DEBUG_UPLC_DISABLE=totprec";
+    "CABOL_DEBUG_D2_DISABLE=1";
+    "CABOL_DEBUG_P4_ROUNDTRIP_KEEP=1";
+  ]
+
+let head_sw_args = [ "--unchecked=payload-shape" ]
+
+let compile_with ?(extra_env = []) ?(extra_args = []) exe ~source ~opt =
   let path = Filename.temp_file ~temp_dir:raw_tmp "r9" ".cabol" in
   let out = path ^ ".uplc" in
   let oc = open_out path in
   output_string oc source;
   close_out oc;
   let cmd =
-    Printf.sprintf "env %s %s compile %s -o %s%s"
-      (Filename.quote hook_env) (Filename.quote exe)
+    Printf.sprintf "env %s %s %s compile %s -o %s%s%s"
+      (Filename.quote hook_env)
+      (String.concat " " (List.map Filename.quote extra_env))
+      (Filename.quote exe)
       (Filename.quote path) (Filename.quote out)
       (if opt = "o1" then " -O 1" else "")
+      (if extra_args = [] then ""
+       else " " ^ String.concat " " (List.map Filename.quote extra_args))
   in
   let ic = Unix.open_process_in (cmd ^ " 2>&1") in
   let buf = Buffer.create 1024 in
@@ -286,7 +310,17 @@ let run_cell (c : cell) _ =
   let source = prog ~purpose:c.purpose ~ws:c.ws ~linkage:c.linkage ~body:c.body in
   List.iter
     (fun opt ->
-      let h_rc, h_out, h_uplc = compile_with head_exe ~source ~opt in
+      (* Only the byte-identity comparison uses the switch set, on the
+         HEAD side only; refusal cells and every other assertion keep
+         the plain command so their pins still exercise gate-on
+         behavior. *)
+      let h_rc, h_out, h_uplc =
+        match c.expect with
+        | Identical ->
+            compile_with head_exe ~source ~opt ~extra_env:head_sw_env
+              ~extra_args:head_sw_args
+        | _ -> compile_with head_exe ~source ~opt
+      in
       let b_rc, b_out, b_uplc = compile_with base_exe ~source ~opt in
       let tag = Printf.sprintf "%s@%s" c.cname opt in
       (match c.expect with

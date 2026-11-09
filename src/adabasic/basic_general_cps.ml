@@ -360,8 +360,15 @@ let try_compile_with ?requested_optimization
                 else body_of ""
               in
               let term =
+                (* B3 (ledger-shape review r1; user decision 2026-11-09):
+                   the payload shape is proven for every purpose whether
+                   or not the program reads datum fields through it -- an
+                   unread wrong-kind payload must reject by default.
+                   [require_payload_shape] still honours the check policy,
+                   so [--unchecked=ledger-context] keeps the old path. *)
                 Decode.with_context ~policy:check_policy supply span
                   ~purpose:validator.Core.purpose ~ctx_var:"ctx"
+                  ~check_payload:true
                   ~body:(fun decoded ->
                     with_datum decoded (fun field_vars ->
                         with_signers decoded (fun signers_var ->

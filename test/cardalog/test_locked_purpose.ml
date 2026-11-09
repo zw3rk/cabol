@@ -35,7 +35,7 @@ let shapes =
     ("rewarding", constr 2 [ cred ]);
     ("certifying", constr 3 [ i 0; constr 0 [ cred ] ]);
     ("voting", constr 4 [ constr 0 [ cred ] ]);
-    ("proposing", constr 5 [ i 0; constr 0 [ i 0; cred ] ]);
+    ("proposing", constr 5 [ i 0; constr 0 [ i 0; cred; constr 6 [] ] ]);
     ("bad-tag-7", constr 7 []);
     ("not-constr", i 3);
     ("spending-3-fields", constr 1 [ outref; constr 1 []; i 0 ]) ]

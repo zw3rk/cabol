@@ -1,0 +1,12 @@
+program FamilyVesting3;
+params Context;
+type VestingDatum record
+  beneficiary: PaymentKeyHash;
+  deadline: Integer;
+  memo: Integer;
+end;
+begin
+  require Context.Tx.SignedBy(Datum.beneficiary);
+  require Context.Validity.StartsAtOrAfter(Datum.deadline);
+  accept
+end.
