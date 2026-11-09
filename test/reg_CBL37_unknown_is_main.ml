@@ -1998,7 +1998,7 @@ let cells =
       cbody = ind [ "PERFORM MEASURE."; "PERFORM MEASURE."; "GOBACK RETURNING L.";
         "MEASURE."; len_line "INPUT-N" ]; cdatum = default_datum; chook = "INPUT-N";
       ckind = KInt; cout = Identical;
-      crule = "F2 OCCURS leaf threaded: MAIN behavior"; cbudgets = bthread };
+      crule = "F2 OCCURS leaf threaded: MAIN behavior at default (both refuse BE-CPS-WF); lane 62: the budget-0 shared form now compiles via the raw table capture, so it is no longer Identical — covered by the reg_CBL58 lane62 value cells"; cbudgets = b1 };
     (* Exclusions: rejected before lowering with the same message. *)
     { cname = "x01-syntax"; cws = out_ws; clinkage = linkage_unused;
       cbody = ind [ "FROBNICATE X." ]; cdatum = default_datum; chook = "";
