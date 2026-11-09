@@ -197,12 +197,11 @@ let compile ?bounds ?requested_optimization ?config ?(filename = "pascard-datum-
        | None -> [])
     |> List.stable_sort (fun (_, i, _) (_, j, _) -> compare i j)
   in
-  (* One shared datum walk, then one decoded context. The unchecked envelope
-     runs exactly the old per-field checks (the Maybe Nothing test, then the
-     element decodes) once: no datum tag or arity check is added, so datums
-     the baseline accepted with a foreign tag or extra fields decide the
-     same. Field projections stay outside the context decode, matching the
-     baseline order of bindings before legs. *)
+  (* One shared datum walk, then one decoded context. The checked envelope
+     runs the old per-field checks (the Maybe Nothing test, then the
+     element decodes) once plus the datum constructor tag and exact arity
+     (the B1 record boundary). Field projections stay outside the context
+     decode, matching the baseline order of bindings before legs. *)
   let arity =
     List.fold_left (fun acc (_, index, _) -> max acc (index + 1)) 1 specs
   in
@@ -234,8 +233,13 @@ let compile ?bounds ?requested_optimization ?config ?(filename = "pascard-datum-
   in
   let inner =
     get
-      (F.with_spending_datum_unchecked ~scope ~context_var:"ctx" ~arity
-         ~site:envelope_site ~reject:envelope_reject
+      (* Lane 61: the checked walk proves the datum constructor tag and
+         exact arity (the B1 record boundary), not just Just-vs-Nothing,
+         so a wrong-tag, short or long datum carrying a readable signer
+         field rejects here instead of deciding by its projections. *)
+      (F.with_spending_datum_checked ~scope ~context_var:"ctx"
+         ~constr_tag:0 ~constr_arity:arity ~site:envelope_site
+         ~reject:envelope_reject
          ~body:(fun datum ->
            project_fields datum specs ~ben_var:None ~ddl_var:None
              ~leaf:(fun ~ben_var ~ddl_var ->
@@ -252,6 +256,10 @@ let compile ?bounds ?requested_optimization ?config ?(filename = "pascard-datum-
          ~reject:"pascard: the script does not run for this purpose"
          ~success:inner)
   in
+  (* Lane 61: the payload-gate binders below are predicted from the exact
+     wrapped body. *)
+  let term = F.term fragment in
+  let gate_names = Purpose_gate.payload_binder_names ~body:term in
   let source_map_locs =
     match F.to_source_map_locs ~output_file fragment with
     | Ok locs -> locs
@@ -270,20 +278,43 @@ let compile ?bounds ?requested_optimization ?config ?(filename = "pascard-datum-
             col_end = span.Surface_ast.end_pos.column;
           }
         in
+        (* Lane 61: map the payload-gate binders to the program span like
+           every other generated name on this route. *)
+        let gate_locs =
+          List.map (fun name -> (name, loc)) gate_names
+        in
         {
           source_map_locs with
           loc_map =
             ("_program", loc)
-            :: List.filter
-                 (fun (n, _) -> not (String.equal n "_program"))
-                 source_map_locs.loc_map;
+            :: (gate_locs
+               @ List.filter
+                   (fun (n, _) -> not (String.equal n "_program"))
+                   source_map_locs.loc_map);
+          use_locs = gate_locs @ source_map_locs.use_locs;
+          use_site_names =
+            gate_names @ source_map_locs.use_site_names;
         }
   in
+  (* Lane 61: prove the Spending ScriptInfo payload shape the legs leave
+     unread (the spent TxOutRef subtree and the Maybe envelope) before the
+     body runs. The shared backend gate is unconditional; the teaching
+     datum-bound route refuses [--unchecked] outright, so the wrapper
+     matches the route contract. Datum contents inside Just stay readers'
+     business. *)
+  let gate_sp = Cps_builder.synthetic_span ~filename:"pascard-datum-bound" () in
+  let gated =
+    Purpose_gate.gate_payload_term ~sp:gate_sp ~context_var:"ctx"
+      ~reject:"pascard: malformed Spending ScriptInfo payload"
+      ~purpose:
+        (Purpose_gate.of_kernel_purpose Cabol_kernel.Script_context.Spending)
+      ~body:term
+  in
   let program =
-    Cabol_backend.Cps_builder.program ~name:"pascard-datum-bound"
+    Cps_builder.program ~name:"pascard-datum-bound"
       ~params:[ "ctx" ]
       ~body:(with_context_origins ~context_var:"ctx" ~filename
-        ~source:(Option.value source ~default:"") (F.term fragment)) ()
+        ~source:(Option.value source ~default:"") gated) ()
   in
   let base = Option.value config ~default:(Backend_config.default ()) in
   let config =
