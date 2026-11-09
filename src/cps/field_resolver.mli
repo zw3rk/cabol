@@ -74,14 +74,48 @@ val resolve_qualified_field :
   string list ->
   resolution_result option
 
-(** Info about a field that is a direct child of an OCCURS group *)
+(** One step of the descent from an OCCURS-group element to a nested leaf. *)
+type occurs_descent_step =
+  | Field of int
+      (** Select the subordinate at this 0-based Constr position. *)
+  | Table of string * int option
+      (** Index into a nested static OCCURS group (name, static count). *)
+
+(** Descent from an OCCURS-group element to a nested leaf. *)
 type occurs_parent_info = {
-  group_result : resolution_result;  (** Resolution to the OCCURS group *)
-  sub_field_position : int;          (** Leaf's 0-based position within group *)
+  group_result : resolution_result;
+      (** Resolution to the outermost static OCCURS group strictly
+          above the leaf. *)
+  sub_field_position : int;
+      (** Leaf's raw 0-based position within its direct parent group. *)
+  steps : occurs_descent_step list;
+      (** From the group element to the leaf: [Field] selects walk one
+          Constr level; each [Table] consumes one more subscript. *)
 }
 
+(** How a subscripted read resolves against the OCCURS structure. *)
+type occurs_resolution =
+  | No_occurs_above
+      (** No static OCCURS group strictly above the read name: the
+          legacy flat path applies. *)
+  | Supported of occurs_parent_info
+  | Unsupported of string
+      (** A static OCCURS group sits above the leaf but the descent is
+          not supportable. Carries the CBL-82 diagnostic body. *)
+
+(** Descent from the outermost static OCCURS group above [field_name]
+    to its first same-named leaf occurrence. For a leaf directly under
+    a single static OCCURS group the answer is the group, raw position
+    and single [Field] step the old direct-child search returned. *)
+val find_occurs_descent :
+  (string * loc * data_entry node list) list ->
+  string list ->
+  string ->
+  occurs_resolution
+
 (** Find if a field is a direct child of an OCCURS group.
-    Returns the group resolution and child's 0-based position within the group. *)
+    Kept for compatibility; implemented through [find_occurs_descent]
+    restricted to the direct-child shape. *)
 val find_occurs_parent :
   (string * loc * data_entry node list) list ->
   string list ->

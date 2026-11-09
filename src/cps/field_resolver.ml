@@ -274,61 +274,268 @@ let resolve_qualified_field linkage_records linkage_param_names field_name quali
             (linkage_declarations linkage_records linkage_param_names
                field_name)
 
-(** Info about a field that is a direct child of an OCCURS group *)
+(** One step of the descent from an OCCURS-group element to a nested leaf. *)
+type occurs_descent_step =
+  | Field of int
+      (** Select the subordinate at this 0-based Constr position.
+          Positions count DATA DESCRIPTION entries only (ConditionName
+          entries never occupy a Constr slot); an explicit FIELD-INDEX
+          on the selected child takes precedence, mirroring
+          [position_chain_for_result]. *)
+  | Table of string * int option
+      (** Index into a nested static OCCURS group (name, static count).
+          Only static OCCURS levels produce this step; a DYNAMIC table
+          between the group and the leaf is unsupported (see below). *)
+
+(** Descent from an OCCURS-group element to a nested leaf. *)
 type occurs_parent_info = {
-  group_result : resolution_result;  (** Resolution to the OCCURS group *)
-  sub_field_position : int;          (** Leaf's 0-based position within group *)
+  group_result : resolution_result;
+      (** Resolution to the outermost static OCCURS group strictly
+          above the leaf. For a leaf directly under a single OCCURS
+          group this is the group [find_occurs_parent] used to return. *)
+  sub_field_position : int;
+      (** Leaf's raw 0-based position within its direct parent group
+          (DATA DESCRIPTION siblings only), as [find_occurs_parent]
+          reported it. *)
+  steps : occurs_descent_step list;
+      (** From the group element to the leaf: [Field] selects walk one
+          Constr level; each [Table] consumes one more subscript.
+          Ends with [Field] (or a [Table] when the leaf itself carries
+          a static OCCURS); a single [[Field p]] step is the
+          direct-child shape [find_occurs_parent] handled. *)
 }
 
-(** Find if a field is a direct child of an OCCURS group.
-    Searches linkage records for a group with occurs <> None that contains
-    field_name as a subordinate. Returns the group resolution and child position. *)
-let find_occurs_parent linkage_records linkage_param_names field_name =
-  let rec search_entries entries parent_path param_name =
-    List.fold_left (fun acc entry ->
-      match acc with
-      | Some _ -> acc
-      | None ->
+(** How a subscripted read resolves against the OCCURS structure. *)
+type occurs_resolution =
+  | No_occurs_above
+      (** No static OCCURS group strictly above the read name: the
+          legacy flat path applies (a leaf carrying its own OCCURS, a
+          whole-table read, or no table at all). *)
+  | Supported of occurs_parent_info
+  | Unsupported of string
+      (** A static OCCURS group sits above the leaf but the descent is
+          not supportable (a DYNAMIC table, MAP/TAG/REDEFINES/OPTIONAL
+          group, or a declared-type item between the table and the
+          leaf). Carries the CBL-82 diagnostic body. *)
+
+(** [find_occurs_descent] replaces [find_occurs_parent] (lane 64): the
+    old search matched only DIRECT children of an OCCURS group, so a
+    leaf under an intermediate group fell through to the flat path,
+    which descends the OCCURS list itself with unConstrData (runtime
+    fault on every datum). This search walks each record pre-order,
+    tracking the ancestor chain, and returns the descent from the
+    OUTERMOST static OCCURS group above the first same-named leaf
+    occurrence to that leaf.
+
+    Compatibility: for a leaf directly under a single static OCCURS
+    group the answer is the old one (same group, same raw position,
+    single [Field] step), so the lowering keeps the old codegen
+    bit-for-bit there. Name matching is case-insensitive (COBOL names
+    are), where the old search used exact equality. *)
+let find_occurs_descent linkage_records linkage_param_names field_name =
+  let is_static_table d = d.occurs <> None in
+  (* Blocker on the descent below the outermost group: anything whose
+     runtime value is not a plain Constr nesting. *)
+  let blocker desc =
+    if desc.occurs_dynamic then Some "DYNAMIC"
+    else if desc.map_of <> None then Some "MAP-OF"
+    else if desc.tag <> None then Some "TAG"
+    else if desc.redefines <> None then Some "REDEFINES"
+    else if desc.optional_item then Some "OPTIONAL"
+    else if desc.declared_type <> None then Some "typed-USAGE"
+    else None
+  in
+  let unsupported_here (leaf_desc : data_description) what =
+    Printf.sprintf
+      "%s cannot be read through %s group %s; subscripted reads \
+       through it are not supported"
+      leaf_desc.name what leaf_desc.name
+  in
+  (* The description of the OCCURS group a root triple is named
+     for, when the triple's own name carries a static OCCURS (a table
+     sitting directly under SCRIPT-INFO, whose datum param holds the
+     table list itself). Searched in record order like the walk. *)
+  let record_group_desc record_name =
+    let rec scan_entries = function
+      | [] -> None
+      | entry :: rest -> (
+          match entry.node with
+          | ConditionName _ -> scan_entries rest
+          | DataDescription d ->
+              if same_ident d.name record_name && is_static_table d then
+                Some d
+              else (
+                match scan_entries d.subordinates with
+                | Some _ as found -> found
+                | None -> scan_entries rest))
+    in
+    let rec scan_records = function
+      | [] -> None
+      | (_, _, entries) :: rest -> (
+          match scan_entries entries with
+          | Some _ as found -> found
+          | None -> scan_records rest)
+    in
+    scan_records linkage_records
+  in
+  let consider_leaf param_name base stack leaf_desc leaf_pos =
+    (* [stack]: ancestors innermost-first as [(desc, sibling_pos)];
+       [leaf_pos]: the leaf's own sibling position. [base]: the
+       record-name group description, when the triple itself is a
+       table (its param holds the table list); then the group path is
+       empty and the stack's elements all sit below the group. *)
+    let above = List.rev stack in
+    let static_above =
+      List.filter (fun (d, _) -> is_static_table d) above
+    in
+    let outermost, is_base =
+      match static_above with
+      | [] -> (
+          match base with
+          | None -> (leaf_desc, false)
+          | Some b -> (b, true))
+      | _ -> (fst (List.hd static_above), false)
+    in
+    if (not is_base) && static_above = [] then No_occurs_above
+    else (
+        (* Split the innermost-first ancestor stack at the outermost
+           group: [below] runs from the leaf's parent down to the
+           group (inclusive); [above] holds the ancestors strictly
+           above the group (innermost-first). For a base group the
+           whole stack sits below it. *)
+        let rec take_to_outer = function
+          | [] -> []
+          | (d, p) :: tl ->
+              (d, p) :: (if d == outermost then [] else take_to_outer tl)
+        in
+        let below = if is_base then stack else take_to_outer stack in
+        let above =
+          let rec drop n xs =
+            if n <= 0 then xs
+            else match xs with [] -> [] | _ :: tl -> drop (n - 1) tl
+          in
+          drop (List.length below) stack
+        in
+        (* Field path from the record's children down through the
+           outermost group; empty when the record param holds the
+           table itself. *)
+        let group_path =
+          if is_base then []
+          else List.rev_map (fun ((d : data_description), _) -> d.name) above
+               @ [ outermost.name ]
+        in
+        (* Elements from the outermost group down to the leaf,
+           outermost-first, each with its sibling position. In the
+           base case [below] holds only the elements under the group,
+           so the group heads the path explicitly. *)
+        let path =
+          if is_base then
+            (outermost, 0) :: List.rev below @ [ (leaf_desc, leaf_pos) ]
+          else
+            let below_outermost_first = List.rev below in
+            let outer_pos =
+              match below_outermost_first with
+              | (_, p) :: _ -> p
+              | [] -> 0
+            in
+            let rest =
+              match below_outermost_first with [] -> [] | _ :: tl -> tl
+            in
+            (outermost, outer_pos) :: rest @ [ (leaf_desc, leaf_pos) ]
+        in
+        let sub_field_position = leaf_pos in
+        (* Steps from the group element to the leaf, outermost-first:
+           one [Field] per level below the group, plus a [Table] after
+           the field selecting a nested static OCCURS group. Returns
+           [Error msg] at the first blocker. *)
+        let rec build acc = function
+          | [] | [ _ ] -> Ok (List.rev acc)
+          | _ :: (((child, child_pos) :: _) as tl) ->
+              let pos =
+                Option.value child.Cabol_common.Ast.field_index
+                  ~default:child_pos
+              in
+              let acc = Field pos :: acc in
+              (match tl with
+               | [] | [ _ ] -> Ok (List.rev acc)
+               | (mid, _) :: _ -> (
+                   match blocker mid with
+                   | Some what -> Error (unsupported_here mid what)
+                   | None -> (
+                       let acc =
+                         match mid.Cabol_common.Ast.occurs with
+                         | Some (n, _) ->
+                             Table
+                               ( mid.Cabol_common.Ast.name,
+                                 Some n )
+                             :: acc
+                         | None -> acc
+                       in
+                       build acc tl)))
+        in
+        let leaf_table =
+          match leaf_desc.Cabol_common.Ast.occurs with
+          | Some (n, _) ->
+              (* A leaf carrying its own static OCCURS consumes one
+                 more subscript after its field is selected. *)
+              [ Table (leaf_desc.Cabol_common.Ast.name, Some n) ]
+          | None -> []
+        in
+        (match build [] path with
+         | Error msg -> Unsupported msg
+         | Ok steps ->
+             Supported
+               {
+                 group_result = { param_name; field_path = group_path };
+                 sub_field_position;
+                 steps = steps @ leaf_table;
+               }))
+  in
+  let rec walk_siblings param_name base stack siblings pos =
+    match siblings with
+    | [] -> No_occurs_above
+    | entry :: rest -> (
         match entry.node with
+        | ConditionName _ -> walk_siblings param_name base stack rest pos
         | DataDescription desc ->
-            if desc.occurs <> None then
-              (* Check if field_name is a subordinate of this OCCURS group *)
-              let found = ref None in
-              let pos = ref 0 in
-              List.iter (fun sub ->
-                match sub.node with
-                | DataDescription sub_desc ->
-                    if sub_desc.name = field_name then
-                      found := Some !pos;
-                    incr pos
-                | ConditionName _ -> ()
-              ) desc.subordinates;
-              (match !found with
-               | Some p ->
-                   let group_path = parent_path @ [desc.name] in
-                   Some { group_result = { param_name; field_path = group_path };
-                          sub_field_position = p }
-               | None ->
-                   (* Recurse into subordinates *)
-                   search_entries desc.subordinates
-                     (parent_path @ [desc.name]) param_name)
-            else
-              search_entries desc.subordinates
-                (parent_path @ [desc.name]) param_name
-        | ConditionName _ -> None
-    ) None entries
+            let this =
+              if same_ident desc.name field_name then
+                consider_leaf param_name base stack desc pos
+              else No_occurs_above
+            in
+            (match this with
+             | No_occurs_above -> (
+                 match
+                   walk_siblings param_name base
+                     ((desc, pos) :: stack)
+                     desc.subordinates 0
+                 with
+                 | No_occurs_above ->
+                     walk_siblings param_name base stack rest (pos + 1)
+                 | other -> other)
+             | other -> other))
   in
-  let rec check_records records params =
+  let rec walk_records records params =
     match records, params with
-    | (_record_name, _, entries) :: rest_records, param_name :: rest_params ->
-        (* Start with empty parent_path — field_analysis.collect_field_info also
-           uses [] as the initial parent_path, so paths must be consistent. *)
-        (match search_entries entries [] param_name with
-         | Some info -> Some info
-         | None -> check_records rest_records rest_params)
-    | _ -> None
+    | (record_name, _, entries) :: rest_records, param_name :: rest_params
+      -> (
+        let base = record_group_desc record_name in
+        match walk_siblings param_name base [] entries 0 with
+        | No_occurs_above -> walk_records rest_records rest_params
+        | other -> other)
+    | _ -> No_occurs_above
   in
-  check_records linkage_records linkage_param_names
+  walk_records linkage_records linkage_param_names
+
+(** Find if a field is a direct child of an OCCURS group.
+    Kept for compatibility; implemented through [find_occurs_descent]
+    restricted to the direct-child shape. *)
+let find_occurs_parent linkage_records linkage_param_names field_name =
+  match
+    find_occurs_descent linkage_records linkage_param_names field_name
+  with
+  | Supported ({ steps = [ Field _ ]; _ } as info) -> Some info
+  | Supported _ | Unsupported _ | No_occurs_above -> None
 
 (** Convert old-style flat field info to be used with hierarchical resolver *)
 let flatten_linkage_fields linkage_records =
