@@ -960,9 +960,17 @@ let test_source_mutation_changes_public_artifact _ =
          d0837cd7680e3d99f94729f0ddc20734 ->
          3b4d9466987d25097bf316b947de366e (shared TxInfo envelope
          and payload law on the Karda array route; verdicts unchanged
-         per the route suites and the family matrix). *)
+         per the route suites and the family matrix).
+         Lane 61 (2026-11-09): baseline
+         3b4d9466987d25097bf316b947de366e ->
+         55576de6f48796a960dca8d8da5947f9 (checked datum walk plus
+         payload gate on the datum-vesting route: the spent TxOutRef,
+         Maybe and datum record boundary are proven before the legs;
+         valid vesting claims still accept and every mutated payload
+         row rejects per the ledgershape survey and the
+         test_ledgershape_payload suite). *)
       assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "3b4d9466987d25097bf316b947de366e"
+        ~printer:(fun s -> s) "55576de6f48796a960dca8d8da5947f9"
         (read baseline.fingerprint);
       (* PV11 case+dropList, 2026-10-19: mutant
          18c6e02279727d4a3a7b55f7dcccd17c ->
@@ -1000,9 +1008,15 @@ let test_source_mutation_changes_public_artifact _ =
          Lane 48r3 B2/B3 (2026-11-03): mutant
          b056b0f443f80f9d8bed4296ec473656 ->
          dc57180229a2e1e9ed5085a754bc7900 (same gate cause as the
-         baseline above). *)
+         baseline above).
+         Lane 61 (2026-11-09): mutant
+         dc57180229a2e1e9ed5085a754bc7900 ->
+         d28fbaade927b9e154489dfee96c452f (the mutant reads only the
+         beneficiary, so the S1 subset-read fix moves its datum walk
+         from width 1 to the pinned VestingDatumV1 width 2; verdicts
+         per the route suites). *)
       assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "dc57180229a2e1e9ed5085a754bc7900"
+        ~printer:(fun s -> s) "d28fbaade927b9e154489dfee96c452f"
         (read changed.fingerprint);
       let artifacts label text =
         let outcome =

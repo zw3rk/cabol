@@ -1438,9 +1438,13 @@ let test_teaching_source_map_filename_and_uplc _ =
                      payload gate): purpose-site mappings 23 -> 27.
                      Lane 48r3 (N1 kind guards + B2 TxInfo envelope + B3
                      always-payload on the teaching route): purpose-site
-                     mappings 27 -> 43. *)
+                     mappings 27 -> 43.
+                     Lane 61 (checked datum walk + payload gate on the
+                     datum-bound route): purpose-site mappings 43 -> 52;
+                     the map still validates and every new mapping
+                     resolves to the real purpose site. *)
                   assert_equal ~msg:"purpose site still maps at O3"
-                    ~printer:string_of_int 43
+                    ~printer:string_of_int 52
                     (List.length at_purpose))
             [ OL.O0; OL.O1; OL.O2; OL.O3 ])
 
