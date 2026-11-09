@@ -1204,9 +1204,12 @@ def equal_cases(
                 f"{_verdict_cell(diff['reference_verdict'], diff['reference_reject_kind'])} -> "
                 f"{_verdict_cell(diff['verdict'], diff['reject_kind'])}"
             )
-        result = {"case": case_id, "count": len(diffs), "rows": diffs}
-        if off is not None:
-            result["reported"] = reported
+        result = {
+            "case": case_id,
+            "count": len(diffs),
+            "rows": diffs,
+            "reported": reported,
+        }
         results.append(result)
     if reported_count:
         noun = "row" if reported_count == 1 else "rows"
