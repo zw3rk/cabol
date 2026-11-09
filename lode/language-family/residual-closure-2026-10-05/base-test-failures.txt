@@ -1,13 +1,5 @@
-CPS producer seams:0
-CPS producer seams:1
-CPS producer seams:10
-CPS producer seams:11
-CPS producer seams:12
-CPS producer seams:13
-flagship-envelope:5
 lsp_compile_helper:5
 reg-c07-lexer-columns:15
-test_blaster_theorem_keywords:2
 # RESIDUAL-CLOSURE 2026-10-05 stage-0 base failure record (R0).
 #
 # Re-confirmation of gap-closure-2026-10-03/base-test-failures.txt at the
@@ -79,3 +71,15 @@ test_blaster_theorem_keywords:2
 # longer fail -- the O3 lane regenerated the provenance goldens and re-pinned
 # the FC03 envelope at the new default; removed. reg-c07-lexer-columns:15
 # passed again and stays (temp-directory contention, ruling above).
+#
+# 2026-11-09 (lane 60 test-harness hygiene, gate evidence T/hygiene/r1/test.log
+# plus the gate-r71 capture): CPS producer seams :0/:1/:10-:13,
+# flagship-envelope:5 and test_blaster_theorem_keywords:2 no longer fail --
+# two consecutive full forced runs (lane-57 gate r71: 546 suites; lane-60 HEAD
+# 66f0d1833 on base fda5feb4a: 548 suites, 14,144 tests) agree they are gone, and
+# the three suites rerun green standalone (CPS 18/18, flagship 16/16, blaster
+# keywords 7/7); removed (8 entries). reg-c07-lexer-columns:15 passed in both
+# runs but stays: its ruling records it as deterministic-in-environment
+# (temp-directory contention), so one passing run is not removal evidence.
+# lsp_compile_helper:5 still fails (midnight map-lookup evidence, expected
+# rowCount 1 got 0 at test/lsp/test_compile_helper.ml:1063) and stays.
