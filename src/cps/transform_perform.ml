@@ -4601,16 +4601,28 @@ let transitive_reads paragraph_names para_stmts raw_bodies ctx =
   done;
   reads
 
-(** Every identifier mentioned anywhere in a statement list: operands
-    (either side), conditions, destinations, counters, keys, call
-    arguments, and every other identifier position — a superset of
-    true reads. PERFORM targets are paragraph names, not values, and
-    are excluded structurally; locally-bound names (loop counters,
-    arm binds, SEARCH indexes) are included — harmless, since inner
-    binders still shadow parameters structurally. Used to compute
-    transitive LINKAGE reads, where the CPS level only shows
-    preamble-rooted field chains that name no leaf. *)
-let mentioned_identifiers statements =
+(** Every identifier mentioned anywhere in a statement list, with the
+    subscripted positions split out: operands (either side),
+    conditions, destinations, counters, keys, call arguments, and
+    every other identifier position — a superset of true reads.
+    PERFORM targets are paragraph names, not values, and are excluded
+    structurally; locally-bound names (loop counters, arm binds,
+    SEARCH indexes) are included — harmless, since inner binders
+    still shadow parameters structurally. Used to compute transitive
+    LINKAGE reads, where the CPS level only shows preamble-rooted
+    field chains that name no leaf.
+
+    Lane 62 (round 2): the array/table position of a subscripted
+    access ([OpArrayAccess]'s array, [OpQualifiedArray]'s field) is
+    NOT an ordinary mention — the read resolves through the enclosing
+    table chain with an index and never needs a leaf binder — so it
+    is collected in the second component only (indices still read
+    their own names ordinarily; the qualifier stays an ordinary
+    mention). A K_table leaf seen only in such positions stays out of
+    the shared-function capture; everything else keeps a parameter
+    exactly as before. *)
+let mentioned_identifier_occurrences statements =
+  let subscripted = ref [] in
   let rec operands acc = function
     | [] -> acc
     | op :: rest -> operands (one_op acc op) rest
@@ -4619,8 +4631,12 @@ let mentioned_identifiers statements =
     | OpQualified (f, r) -> f :: r :: acc
     | OpQualifiedMulti (f, rs) -> f :: rs @ acc
     | OpLiteral _ | OpInteger _ | OpBool _ -> acc
-    | OpArrayAccess (arr, idxs) -> operands (arr :: acc) idxs
-    | OpQualifiedArray (f, r, idxs) -> operands (f :: r :: acc) idxs
+    | OpArrayAccess (arr, idxs) ->
+        subscripted := arr :: !subscripted;
+        operands acc idxs
+    | OpQualifiedArray (f, r, idxs) ->
+        subscripted := f :: !subscripted;
+        operands (r :: acc) idxs
     | OpFunctionCall (_, args) -> operands acc args
   and arith acc = function
     | AEOperand o -> one_op acc o
@@ -4807,7 +4823,18 @@ let mentioned_identifiers statements =
     | Some ss -> stmts acc ss
     | None -> acc
   in
-  List.sort_uniq String.compare (stmts [] statements)
+  ( List.sort_uniq String.compare (stmts [] statements),
+    List.sort_uniq String.compare !subscripted )
+
+(** Ordinary (non-subscripted-position) mentions; the historical
+    single-list view over [mentioned_identifier_occurrences]. *)
+let mentioned_identifiers statements =
+  fst (mentioned_identifier_occurrences statements)
+
+(** Names occurring as the array/table position of a subscripted
+    access; the second view over [mentioned_identifier_occurrences]. *)
+let mentioned_array_positions statements =
+  snd (mentioned_identifier_occurrences statements)
 
 (** Transitive mentions per paragraph (authored spellings): its own
     mentioned identifiers plus everything its callees mention,
@@ -4852,6 +4879,50 @@ let transitive_mentions paragraph_names para_stmts =
       names
   done;
   mentions
+
+(** Transitive subscripted positions per paragraph (authored
+    spellings): its own array/table positions plus everything its
+    callees subscript, through pasted and selected callees alike.
+    Iterated to a fixpoint exactly like [transitive_mentions]. *)
+let transitive_array_positions paragraph_names para_stmts =
+  let direct name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> mentioned_array_positions stmts
+    | None -> []
+  in
+  let names = List.map fst para_stmts in
+  let callees name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> direct_callees paragraph_names stmts
+    | None -> []
+  in
+  let positions = Hashtbl.create (max 16 (List.length names)) in
+  List.iter (fun n -> Hashtbl.replace positions n (direct n)) names;
+  let max_iters = max 4 (4 * List.length names) in
+  let iter = ref 0 in
+  let changed = ref true in
+  while !changed && !iter < max_iters do
+    changed := false;
+    incr iter;
+    List.iter
+      (fun name ->
+        let cur = Hashtbl.find positions name in
+        let add =
+          List.concat_map
+            (fun c ->
+              match Hashtbl.find_opt positions c with
+              | Some r -> r
+              | None -> [])
+            (callees name)
+        in
+        let merged = List.sort_uniq String.compare (cur @ add) in
+        if merged <> cur then begin
+          Hashtbl.replace positions name merged;
+          changed := true
+        end)
+      names
+  done;
+  positions
 
 (** Parameters of a function paragraph: every name its raw body reads
     free (these resolve to definition-site or outer bindings, so they
@@ -4997,6 +5068,10 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
   let trans_mentions_of name =
     match Hashtbl.find_opt trans_m name with Some m -> m | None -> []
   in
+  let trans_a = transitive_array_positions paragraph_names para_stmts in
+  let trans_array_pos_of name =
+    match Hashtbl.find_opt trans_a name with Some m -> m | None -> []
+  in
   let cyclic = cyclic_paragraphs paragraph_names para_stmts in
   let linkage = linkage_declared_names ctx in
   let mem_ident v vs =
@@ -5008,11 +5083,15 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
   in
   (* Lane 58 (K1): an OCCURS table is a table capture, never a scalar
      one — PIC-bearing or not. Unwrapping its whole Data list with
-     unIData/unBData faults at the call site. Only non-table linkage
-     reads take the PIC-directed unwrap; K_table names pass raw chains
+     unIData/unBData faults at the call site. Lane 62: the table name
+     must still be a capture — the shared body reads it, so dropping
+     it from the parameters leaves a free variable. Every PIC-bearing
+     linkage read hence stays a parameter; only non-table reads take
+     the PIC-directed unwrap, while K_table names pass raw chains
      exactly like the no-PIC twin already does. *)
+  let is_linkage_scalar_read m = is_linkage m && has_scalar_pic m in
   let is_unwrapped_linkage_read m =
-    is_linkage m && has_scalar_pic m
+    is_linkage_scalar_read m
     && (match Transform_expr.binding_kind_of ctx m with
         | K_table _ -> false
         | K_element | K_unknown -> true)
@@ -5138,8 +5217,44 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
       | Some raw_body -> (
               let writes = trans_writes_of name in
               let mentions = trans_mentions_of name in
+              let array_pos = trans_array_pos_of name in
+              (* Lane 62 (round 2): a K_table leaf whose every mention
+                 is a subscripted array/table position stays out of
+                 the capture — the read resolves through the enclosing
+                 table chain (MAIN/K1 behaviour) and a raw-chain
+                 argument would fault strictly on every well-formed
+                 datum. Tables (their own declaration carries the
+                 OCCURS) and bare-mentioned leaves keep a parameter
+                 exactly as before, as do multiply-bound names. *)
+              let is_strict_subscripted_leaf m =
+                is_linkage_scalar_read m
+                && (not
+                      (List.exists
+                         (fun u -> Transform_expr.same_ident u m)
+                         mentions))
+                && List.exists
+                     (fun u -> Transform_expr.same_ident u m)
+                     array_pos
+                && (match Transform_expr.binding_kind_of ctx m with
+                    | K_table _ -> true
+                    | K_element | K_unknown -> false)
+                && not (Transform_expr.is_cbl62_exempt ctx m)
+                && (match Transform_expr.find_data_desc ctx m with
+                    | Some d -> (
+                        match d.Cabol_common.Ast.occurs with
+                        | Some (n, _) when n > 0 -> false
+                        | _ -> not d.Cabol_common.Ast.occurs_dynamic)
+                    | None -> false)
+              in
               let link_mentions =
-                List.filter is_unwrapped_linkage_read mentions
+                List.filter
+                  (fun m ->
+                    is_linkage_scalar_read m
+                    && not (is_strict_subscripted_leaf m))
+                  (mentions
+                   @ List.filter
+                       (fun m -> not (is_strict_subscripted_leaf m))
+                       array_pos)
               in
               let link_writes = List.filter is_linkage writes in
               let direct_link_writes = direct_linkage_writes_of name in
@@ -5154,7 +5269,9 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
               in
               let linkage_unwrap =
                 List.filter
-                  (fun m -> not (is_direct_write m))
+                  (fun m ->
+                    (not (is_direct_write m))
+                    && is_unwrapped_linkage_read m)
                   link_mentions
               in
               let ws_params =

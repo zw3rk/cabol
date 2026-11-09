@@ -1962,8 +1962,10 @@ let cells =
       crule = "F2 S9 leaf: width 3"; cbudgets = b1 };
     { cname = "f2-len-occ"; cws = l_ws; clinkage = linkage_datum_occ;
       cbody = len_body "INPUT-N"; cdatum = default_datum; chook = "INPUT-N";
-      ckind = KInt; cout = Identical;
-      crule = "F2 OCCURS leaf: MAIN behavior (BE-CPS-WF)"; cbudgets = b1 };
+      ckind = KInt;
+      cout = RefuseBothMsg { head_message = "22:24: error: [CBL-81] INPUT-N is an element of the table G (OCCURS 2 TIMES); use a subscript, e.g. INPUT-N(1)";
+        main_message = "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N" };
+      crule = "F2 OCCURS leaf: located CBL-81 on HEAD (no defined value); MAIN keeps the unlocated BE-CPS-WF"; cbudgets = b1 };
     { cname = "f2-len-grp"; cws = l_ws; clinkage = lk_n "9(3)";
       cbody = len_body "DATUM"; cdatum = default_datum; chook = "DATUM";
       ckind = KUnknown; cout = Refuse "CBL-71";
@@ -1997,8 +1999,10 @@ let cells =
     { cname = "f2-len-occ-thr"; cws = l_ws; clinkage = linkage_datum_occ;
       cbody = ind [ "PERFORM MEASURE."; "PERFORM MEASURE."; "GOBACK RETURNING L.";
         "MEASURE."; len_line "INPUT-N" ]; cdatum = default_datum; chook = "INPUT-N";
-      ckind = KInt; cout = Identical;
-      crule = "F2 OCCURS leaf threaded: MAIN behavior"; cbudgets = bthread };
+      ckind = KInt;
+      cout = RefuseBothMsg { head_message = "26:24: error: [CBL-81] INPUT-N is an element of the table G (OCCURS 2 TIMES); use a subscript, e.g. INPUT-N(1)";
+        main_message = "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N" };
+      crule = "F2 OCCURS leaf threaded: decided located CBL-81 refusal at default (pasted) and budget 0 (shared — the same LENGTH OF site lowers on both paths); MAIN refuses BE-CPS-WF on both"; cbudgets = b0 @ b1 };
     (* Exclusions: rejected before lowering with the same message. *)
     { cname = "x01-syntax"; cws = out_ws; clinkage = linkage_unused;
       cbody = ind [ "FROBNICATE X." ]; cdatum = default_datum; chook = "";

@@ -497,6 +497,25 @@ and a negative `VALUE` on a signed picture whose digits fit.
 `Midnight` targets are unaffected. Register entry: CBL-80
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+An unsubscripted `LENGTH OF` a `LINKAGE` item subordinate to an
+`OCCURS` table is a located compile error (CBL-81), reported at the
+`LENGTH OF` expression on the Cardano target. Such a read has no
+defined value: the table holds a list, not one element, so neither
+an element count (that is `LENGTH OF` the table itself) nor a scalar
+width can stand:
+
+```
+prog.cabol:26:24: error: [CBL-81] INPUT-N is an element of the table G (OCCURS 2 TIMES); use a subscript, e.g. INPUT-N(1)
+```
+
+Still legal: `LENGTH OF` the table itself (`LENGTH OF G` counts the
+elements), `LENGTH OF` a `WORKING-STORAGE` leaf, a subscripted read
+(`INPUT-N(1)`), a no-`PIC` leaf, reads the language already resolves
+through `PERFORM VARYING` / `SEARCH` binders, and multiply-bound
+names (which keep base behaviour). `Midnight` targets are unaffected.
+Register entry: CBL-81
+in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## Nested OCCURS reads index each level (CBL-82)
 
 On the Cardano target, a subscripted read of a `LINKAGE` leaf under
@@ -505,14 +524,14 @@ one or more `OCCURS` groups lowers by indexing the table at each
 (`INPUT-N(1)` under `G OCCURS 2 TIMES > H` reads element 1's `H`
 field). A read needs exactly one subscript per `OCCURS` level above
 the leaf; any other count, or a descent crossing a `DYNAMIC` table,
-a `MAP` group, or a `TAG`/`REDEFINES`/`OPTIONAL` group, is a located
+a `TAG` group, a `MAP` group, a `REDEFINES` group, an `OPTIONAL`
+group, or a declared-type (`USAGE`-typed) item, is a located
 compile error instead of a runtime fault:
 
 ```
 prog.cabol:27:24: error: [CBL-82] INPUT-N needs 2 subscripts (one per OCCURS level: G, H); got 1
 ```
 
-The code number stays clear of the concurrent lane 62 `CBL-81`.
 `Midnight` targets are unaffected. Register entry: CBL-82
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
