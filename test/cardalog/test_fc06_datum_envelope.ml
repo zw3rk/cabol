@@ -304,12 +304,22 @@ let test_shared_nothing_prefix _ =
          still rejects exactly as before except the five closed
          wrong-kind outref rows (new test below); F2 verdicts unchanged.
          (14,2,20)/(14,2,21) -> O0 (32,4,48) with the gate-Maybe body
-         splice, O1/O2 (18,2,28), O3 (18,2,24). *)
+         splice, O1/O2 (18,2,28), O3 (18,2,24).
+         Lane 63 (2026-11-10): the fused guard proves the same payload
+         shapes in the discharged tag walk instead of a separate
+         pre-walk (the dead inner tag walk is skipped: the outer policy
+         gate covers it). Value-level evidence: the valid claim still
+         accepts and every mutated row still rejects exactly as before
+         per the ledgershape survey (212 records, 0 diffs vs MAIN) and
+         the cost-matrix guard compare (no flips at --profile d2); F2
+         verdicts unchanged. O0 (28,4,46), O1/O2 (16,2,27), O3 (16,2,24):
+         the duplicate context/ScriptInfo unwraps and their headList
+         descents are gone. *)
       let expected_counts =
         match level with
-        | OL.O0 -> (32, 4, 48)
-        | OL.O1 | OL.O2 -> (18, 2, 28)
-        | OL.O3 -> (18, 2, 24)
+        | OL.O0 -> (28, 4, 46)
+        | OL.O1 | OL.O2 -> (16, 2, 27)
+        | OL.O3 -> (16, 2, 24)
       in
       assert_equal ~msg:"f1/envelope/decode sites pin the shared decode"
         ~printer:(fun (a, b, c) -> Printf.sprintf "%d/%d/%d" a b c)
