@@ -132,8 +132,15 @@ let supply_avoiding (taken : (string, unit) Hashtbl.t) : unit -> string =
     with exactly [bytes; integer]); otherwise the script rejects explicitly.
     [context_var] is the program's ScriptContext binder. [gated] (default
     false) says the body already sits inside the shared purpose gate, which
-    has proven the ScriptInfo tag and arity, so the tag test is skipped. *)
-let guard ?(gated = false) ~context_var (body : Cps.term) : Cps.term =
+    has proven the ScriptInfo tag and arity, so the tag test is skipped.
+    [fault_guards] (default false) kind-tests the context and the
+    ScriptInfo before their unwraps, so a non-constructor there ends in
+    the explicit reject instead of faulting a builtin. Pass it where the
+    fused payload gate runs inside this prefix (it used to run outside
+    it); anywhere else the legacy fault behavior is preserved
+    byte-for-byte. *)
+let guard ?(gated = false) ?(fault_guards = false) ~context_var
+    (body : Cps.term) : Cps.term =
   let taken = term_names body in
   Hashtbl.replace taken context_var ();
   let fresh = supply_avoiding taken in
@@ -148,26 +155,36 @@ let guard ?(gated = false) ~context_var (body : Cps.term) : Cps.term =
   (* ScriptContext field 2 is the ScriptInfo; only a Spending one carries a
      TxOutRef. Any other tag is rejected explicitly, as the purpose gate
      would. *)
-  (* Lane 63: kind-test the context and the ScriptInfo before their
-     unwraps, so a non-constructor there ends in the explicit reject
-     instead of faulting a builtin. The fused payload gate now runs
-     inside this prefix (it used to run outside it), so without these
-     probes a malformed ScriptInfo would fault here before the gate's
-     named checks run. *)
+  (* Lane 63: with [fault_guards], kind-test the context and the
+     ScriptInfo before their unwraps, so a non-constructor there ends in
+     the explicit reject instead of faulting a builtin. The fused payload
+     gate runs inside this prefix (it used to run outside it), so without
+     these probes a malformed ScriptInfo would fault here before the
+     gate's named checks run. Without [fault_guards] the raw walks stand
+     unchanged. *)
   let when_data_kind d want then_ =
     let branch i = Builder.bool sp (i = want) in
     bind Cps.PChooseData
       [ v d; branch 0; branch 1; branch 2; branch 3; branch 4; branch 5 ]
       (fun ok -> Builder.if_ sp (v ok) (then_ ()) reject)
   in
-  when_data_kind context_var 0 (fun () ->
-      bind Cps.PUnConstrData [ v context_var ] (fun ctx_pair ->
-          bind Cps.PSndPair [ v ctx_pair ] (fun ctx_fields ->
-              bind Cps.PTailList [ v ctx_fields ] (fun t1 ->
-                  bind Cps.PTailList [ v t1 ] (fun t2 ->
-                      bind Cps.PHeadList [ v t2 ] (fun si ->
-                          when_data_kind si 0 (fun () ->
-                              bind Cps.PUnConstrData [ v si ] (fun si_pair ->
+  let uncons_ctx k =
+    if fault_guards then
+      when_data_kind context_var 0 (fun () ->
+          bind Cps.PUnConstrData [ v context_var ] k)
+    else bind Cps.PUnConstrData [ v context_var ] k
+  in
+  let uncons_si si k =
+    if fault_guards then
+      when_data_kind si 0 (fun () -> bind Cps.PUnConstrData [ v si ] k)
+    else bind Cps.PUnConstrData [ v si ] k
+  in
+  uncons_ctx (fun ctx_pair ->
+      bind Cps.PSndPair [ v ctx_pair ] (fun ctx_fields ->
+          bind Cps.PTailList [ v ctx_fields ] (fun t1 ->
+              bind Cps.PTailList [ v t1 ] (fun t2 ->
+                  bind Cps.PHeadList [ v t2 ] (fun si ->
+                      uncons_si si (fun si_pair ->
                                   if gated then
                                     bind Cps.PSndPair [ v si_pair ]
                                       (fun si_fields ->
@@ -187,4 +204,4 @@ let guard ?(gated = false) ~context_var (body : Cps.term) : Cps.term =
                                                  (fun si_fields ->
                                                    with_reference ~fresh
                                                      ~si_fields body))
-                                              reject))))))))))
+                                              reject))))))))

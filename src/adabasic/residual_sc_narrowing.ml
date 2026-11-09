@@ -1243,7 +1243,7 @@ let compile_narrowing_program_with ?requested_optimization ?(residual_mode = Art
   let gated_body =
     let body = Fragment.term ~payload:true fragment in
     if rs.rs_purpose = Cabol_kernel.Script_context.Spending then
-      Basic_spent_ref.guard ~context_var:"ctx" body
+      Basic_spent_ref.guard ~fault_guards:true ~context_var:"ctx" body
     else body
   in
   let raw_program =

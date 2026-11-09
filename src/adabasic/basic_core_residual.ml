@@ -81,10 +81,12 @@ let compile_fragment_with ?requested_optimization ?(payload_gate = false)
      pre-walk ahead of the discharged tag gate. *)
   let body = Fragment.term ~payload:payload_gate fragment in
   (* Spending boundary: a SPENDING CONTEXT validator checks the spent
-     output reference explicitly (Basic_spent_ref). *)
+     output reference explicitly (Basic_spent_ref). The fault guards
+     match the payload gate: explicit where the fused checks used to run
+     outside this prefix, legacy faults elsewhere. *)
   let body =
     if validator.purpose = Some Core.Spending && validator.context <> None
-    then Basic_spent_ref.guard ~context_var:"ctx" body
+    then Basic_spent_ref.guard ~fault_guards:payload_gate ~context_var:"ctx" body
     else body
   in
   let program =
