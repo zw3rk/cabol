@@ -1,5 +1,8 @@
 (** Lane 65 regression: SEARCH honours INDEXED BY, and LENGTH OF a
     PIC X/A USAGE BYTE-STRING LINKAGE leaf measures run-time bytes.
+    Round 2 adds the COBOL-rule cells: SEARCH ALL ignoring the entry
+    index (B1), VARYING stepping in parallel (B2), nested SEARCH in a
+    shared paragraph (B3), and SEARCH inside inline loops (B4).
 
     Every value case compiles a program in-process and evaluates it
     with the real [pluc] on PATH (fail closed when absent), at the
@@ -236,6 +239,46 @@ let sall_prog ~id ~returns =
     ~search:
       "           SEARCH ALL G\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n"
 
+(* Lane 65 r2: single-table programs with a VARYING item. [jval] is
+   the VALUE of the WS item J; [setup]/[search] are the procedure
+   body before GOBACK RETURNING R. *)
+let vary_prog ~id ~jval ~setup ~search =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       01 R PIC 9(5) VALUE 0.\n       01 J PIC 9(3) VALUE %d.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES INDEXED BY GI.\n                20 INPUT-N PIC 9(3).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n%s%s           GOBACK RETURNING R.\n       END CONTRACT %s.\n"
+    id jval setup search id
+
+(* Lane 65 r2: two tables G (INPUT-N) and H (INPUT-M) with their own
+   indexes GI and HI. *)
+let twotable_prog ~id ~setup ~search =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       01 R PIC 9(5) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES INDEXED BY GI.\n                20 INPUT-N PIC 9(3).\n             15 H OCCURS 2 TIMES INDEXED BY HI.\n                20 INPUT-M PIC 9(3).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n%s%s           GOBACK RETURNING R.\n       END CONTRACT %s.\n"
+    id setup search id
+
+(* Lane 65 r2: nested SEARCH in a shared paragraph (B3), performed
+   twice so budget 0 takes the shared path. *)
+let nested_shared_prog =
+  "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. REG-SIDX-NEST.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       01 R PIC 9(5) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES INDEXED BY GI.\n                20 INPUT-N PIC 9(3).\n             15 H OCCURS 2 TIMES INDEXED BY HI.\n                20 INPUT-M PIC 9(3).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           SET HI TO 1.\n           PERFORM M.\n           PERFORM M.\n           COMPUTE R = L * 100 + GI * 10 + HI.\n           GOBACK RETURNING R.\n       M.\n           SET GI TO 1.\n           SEARCH G\n               WHEN INPUT-N(GI) = 7\n                   SEARCH H\n                       WHEN INPUT-M(HI) = 5\n                           ADD 1 TO L\n                   END-SEARCH\n           END-SEARCH.\n       END CONTRACT REG-SIDX-NEST.\n"
+
+(* Lane 65 r2: SEARCH inside an inline loop (B4); GI must hold its
+   last value after END-PERFORM. *)
+let loop_varying_prog =
+  "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. REG-SIDX-LPV.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       01 R PIC 9(5) VALUE 0.\n       01 K PIC 9(3) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES INDEXED BY GI.\n                20 INPUT-N PIC 9(3).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           SET GI TO 1.\n           PERFORM VARYING K FROM 1 BY 1 UNTIL K > 1\n               SEARCH G\n                   WHEN INPUT-N(GI) = 7\n                       ADD 1 TO L\n               END-SEARCH\n           END-PERFORM.\n           COMPUTE R = L * 10 + GI.\n           GOBACK RETURNING R.\n       END CONTRACT REG-SIDX-LPV.\n"
+
+let loop_times_prog =
+  "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. REG-SIDX-LPT.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       01 R PIC 9(5) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES INDEXED BY GI.\n                20 INPUT-N PIC 9(3).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           SET GI TO 1.\n           PERFORM 1 TIMES\n               SEARCH G\n                   WHEN INPUT-N(GI) = 7\n                       ADD 1 TO L\n               END-SEARCH\n           END-PERFORM.\n           COMPUTE R = L * 10 + GI.\n           GOBACK RETURNING R.\n       END CONTRACT REG-SIDX-LPT.\n"
+
+(* Lane 65 r2: a WHEN body that modifies the index; the body runs
+   inside the position binding, so GI reads 9 after the search.
+   (Built on [vary_prog] for the declared R; J is unused here.) *)
+let bodyset_prog =
+  vary_prog ~id:"REG-SIDX-BSET" ~jval:0
+    ~setup:"           SET GI TO 1.\n"
+    ~search:
+      "           SEARCH G\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n                   SET GI TO 9\n           END-SEARCH.\n           COMPUTE R = L * 10 + GI.\n"
+
+let datum_G57_H75 =
+  "Constr 0 [List [Constr 0 [I 5], Constr 0 [I 7]], List [Constr 0 [I 7], Constr 0 [I 5]]]"
+
 let len_prog ~id =
   Printf.sprintf
     "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G.\n                20 TX-ID PIC X(32) USAGE BYTE-STRING.\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           PERFORM MEASURE.\n           PERFORM MEASURE.\n           GOBACK RETURNING L.\n       MEASURE.\n           COMPUTE L = LENGTH OF TX-ID.\n       END CONTRACT %s.\n"
@@ -316,10 +359,102 @@ let suite =
          "search-all-gi" >:: test_value ~label:"search-all-gi"
            ~source:(sall_prog ~id:"REG-SIDX-SAG" ~returns:"GI")
            ~datum:datum57 ~want:"(program 1.1.0 (con integer 2))";
+         (* Lane 65 r2 B1: SEARCH ALL ignores the entry index.
+            (Built on [vary_prog] for the declared R; J is unused.) *)
+         "search-all-start2" >:: test_value ~label:"search-all-start2"
+           ~source:
+             (vary_prog ~id:"REG-SIDX-SA2" ~jval:0
+                ~setup:"           SET GI TO 2.\n"
+                ~search:
+                  "           SEARCH ALL G\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n           COMPUTE R = L * 10 + GI.\n"
+             )
+           ~datum:datum75 ~want:"(program 1.1.0 (con integer 11))";
+         (* Lane 65 r2 B2: VARYING steps in parallel with the table
+            index (offset from the entry values). *)
+         "vary-off" >:: test_value ~label:"vary-off"
+           ~source:
+             (vary_prog ~id:"REG-SIDX-VOFF" ~jval:1
+                ~setup:"           SET GI TO 2.\n"
+                ~search:
+                  "           SEARCH G VARYING J\n               WHEN INPUT-N(J) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n           COMPUTE R = L * 100 + GI * 10 + J.\n"
+             )
+           ~datum:datum75 ~want:"(program 1.1.0 (con integer 121))";
+         "vary-par" >:: test_value ~label:"vary-par"
+           ~source:
+             (vary_prog ~id:"REG-SIDX-VPAR" ~jval:5
+                ~setup:"           SET GI TO 1.\n"
+                ~search:
+                  "           SEARCH G VARYING J\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n           COMPUTE R = L * 100 + GI * 10 + J.\n"
+             )
+           ~datum:datum57 ~want:"(program 1.1.0 (con integer 126))";
+         "vary-same-index" >:: test_value ~label:"vary-same-index"
+           ~source:
+             (vary_prog ~id:"REG-SIDX-VGI" ~jval:0
+                ~setup:"           SET GI TO 1.\n"
+                ~search:
+                  "           SEARCH G VARYING GI\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n           COMPUTE R = L * 10 + GI.\n"
+             )
+           ~datum:datum57 ~want:"(program 1.1.0 (con integer 12))";
+         (* Exhaustion steps the VARYING item too: entry GI = 2,
+            J = 1, [5, 5] misses, so GI = 3 and J = 1 + (3 - 2). *)
+         "vary-miss" >:: test_value ~label:"vary-miss"
+           ~source:
+             (vary_prog ~id:"REG-SIDX-VMISS" ~jval:1
+                ~setup:"           SET GI TO 2.\n"
+                ~search:
+                  "           SEARCH G VARYING J\n               WHEN INPUT-N(J) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n           COMPUTE R = L * 100 + GI * 10 + J.\n"
+             )
+           ~datum:datum55 ~want:"(program 1.1.0 (con integer 32))";
+         (* Lane 65 r2 B2: VARYING an index of another table. *)
+         "vary-other-index" >:: test_value ~label:"vary-other-index"
+           ~source:
+             (twotable_prog ~id:"REG-SIDX-VHI"
+                ~setup:"           SET GI TO 1.\n           SET HI TO 5.\n"
+                ~search:
+                  "           SEARCH G VARYING HI\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n           COMPUTE R = L * 100 + GI * 10 + HI.\n"
+             )
+           ~datum:datum_G57_H75
+           ~want:"(program 1.1.0 (con integer 126))";
+         (* Lane 65 r2: entry above the size runs AT END with the
+            entry value untouched (L = 9, GI = 3). *)
+         "start-above" >:: test_value ~label:"start-above"
+           ~source:
+             (vary_prog ~id:"REG-SIDX-SAB" ~jval:0
+                ~setup:"           SET GI TO 3.\n"
+                ~search:
+                  "           SEARCH G\n               AT END COMPUTE L = 9\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n           COMPUTE R = L * 10 + GI.\n"
+             )
+           ~datum:datum57 ~want:"(program 1.1.0 (con integer 93))";
          (* Shared paragraph at budget 0. *)
          "shared" >:: test_value ~label:"shared" ~source:shared_prog
            ~shares:true ~datum:datum57
            ~want:"(program 1.1.0 (con integer 1))";
+         (* Lane 65 r2: two tables with their own indexes. *)
+         "two-tables" >:: test_value ~label:"two-tables"
+           ~source:
+             (twotable_prog ~id:"REG-SIDX-2T"
+                ~setup:"           SET GI TO 1.\n           SET HI TO 1.\n"
+                ~search:
+                  "           SEARCH G\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n           SEARCH H\n               WHEN INPUT-M(HI) = 7\n                   ADD 1 TO L\n           END-SEARCH.\n           COMPUTE R = GI * 10 + HI.\n"
+             )
+           ~datum:datum_G57_H75
+           ~want:"(program 1.1.0 (con integer 21))";
+         (* Lane 65 r2 B3: nested SEARCH in a shared paragraph. *)
+         "nested-shared" >:: test_value ~label:"nested-shared"
+           ~source:nested_shared_prog ~shares:true ~datum:datum_G57_H75
+           ~want:"(program 1.1.0 (con integer 222))";
+         (* Lane 65 r2 B4: SEARCH inside an inline loop leaves the
+            last value in GI after END-PERFORM. *)
+         "loop-varying" >:: test_value ~label:"loop-varying"
+           ~source:loop_varying_prog ~datum:datum57
+           ~want:"(program 1.1.0 (con integer 12))";
+         "loop-times" >:: test_value ~label:"loop-times"
+           ~source:loop_times_prog ~datum:datum57
+           ~want:"(program 1.1.0 (con integer 12))";
+         (* Lane 65 r2: a WHEN body that modifies the index. *)
+         "when-sets-gi" >:: test_value ~label:"when-sets-gi"
+           ~source:bodyset_prog ~datum:datum57
+           ~want:"(program 1.1.0 (con integer 19))";
          (* LENGTH OF a BYTE-STRING LINKAGE leaf: run-time bytes. *)
          "len-bytes-3" >:: test_value ~label:"len-bytes-3"
            ~source:(len_prog ~id:"REG-SIDX-LEN")
