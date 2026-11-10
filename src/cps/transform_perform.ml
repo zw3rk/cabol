@@ -737,7 +737,15 @@ let rec kernel_params t =
     into the exits on its name alone would rebind the rest's reading
     to the in-flight iteration value (lane 41 r8 merge: lane-34 Z1
     voids a paragraph counter rebind precisely so the outer binder
-    is read). Accumulator parameters are threaded only through call
+    is read). The machinery increment computes through a
+    continuation ([TLet (p, TLetCont _, self-app)]); a body write
+    rebound by [TLet] around the same call rebinds an
+    already-computed variable and is accumulator state, so only the
+    continuation-computed shape counts. Lest a TEST BEFORE
+    ([PerformUntil]/[PerformTimes]) loop whose body ends in an
+    accumulator write lose the accumulator from the dataflow gate:
+    its second copy then restarts from the stale outer binding.
+    Accumulator parameters are otherwise threaded only through call
     arguments and are never rebound this way; nested loops carry
     their own [self], so only this spine's drivers match. *)
 let rebound_drivers self params t =
@@ -748,8 +756,10 @@ let rebound_drivers self params t =
           match strip_located_term b with
           | TApp (f, _) -> (
               match strip_located_term f with
-              | TVar s when s = self && List.mem x params ->
-                  VarSet.add x acc
+              | TVar s when s = self && List.mem x params -> (
+                  match strip_located_term e with
+                  | TLetCont _ -> VarSet.add x acc
+                  | _ -> acc)
               | _ -> acc)
           | _ -> acc
         in
@@ -2009,6 +2019,30 @@ let append_after_loop_exits ?(site = "stmt-join") ?(force_gate = false)
      lane-41 value). Sharing happens in the end-of-transform
      hash-cons sweep over the final tree. *)
   result
+
+(** Lane 68: sequence a function body's return continuation after the
+    statements following an inline loop.
+
+    A chunk lowering reaches the loop lowerings with both [rest_stmts]
+    (the statements after the loop in the chunk) and [cps_rest] (the
+    chunk's tail, usually the return application) exactly when the
+    loop is a non-final statement of a shared-function body. The
+    lowerings run [rest_stmts] inside the loop's accumulator scope
+    (as the normal-completion exit), which sits in an argument
+    position of the fix spine, so the chunk-level terminal-unit
+    splice cannot see it and the return continuation would be
+    dropped — the call evaluates to the body's value and the caller
+    never resumes. Threading [k] after the lowered rest keeps every
+    existing mechanism intact: a rest that already ends in [k] (a
+    trailing loop threaded it), a trailing paragraph call (resolved
+    with [k] as its hole) or a halt keeps today's shape, since none
+    of those ends in a terminal unit. *)
+let thread_tail_kapp ~site ?(exit_conts = []) rest_term k =
+  if has_terminal_unit rest_term then
+    match append_after_loop_exits ~site ~exit_conts rest_term k with
+    | Some t -> t
+    | None -> Utils.CpsPatterns.sequence [ rest_term; k ]
+  else rest_term
 
 (** Extend a loop body with the recursive call by sequencing it after
     every completion point: plain terminals as before
@@ -3320,6 +3354,20 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
          is at the end of [Transform.transform_program_unlocked]. *)
       rest_stmts_fn body_ctx_pre rest_stmts
   in
+  (* Lane 68: a non-final loop of a shared-function body runs the
+     chunk's tail continuation after its rest (see
+     [thread_tail_kapp]). Pasted and entry lowerings pass
+     [cps_rest=None], so their output is unchanged. *)
+  let rest_term =
+    match cps_rest with
+    | Some k when rest_stmts <> [] ->
+        thread_tail_kapp ~site:"loop-tail-rest"
+          ~exit_conts:
+            (List.map fst ctx.current_loop_exits
+           @ List.map fst ctx.current_loop_cycles)
+          rest_term k
+    | _ -> rest_term
+  in
 
   (* Lane 44: the exit join carries the counter plus every
      accumulator, in kernel-parameter order. *)
@@ -3519,6 +3567,20 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
          error propagates (discarding the record) and the final raise
          is at the end of [Transform.transform_program_unlocked]. *)
       rest_stmts_fn body_ctx_pre rest_stmts
+  in
+  (* Lane 68: a non-final loop of a shared-function body runs the
+     chunk's tail continuation after its rest (see
+     [thread_tail_kapp]). Pasted and entry lowerings pass
+     [cps_rest=None], so their output is unchanged. *)
+  let rest_term =
+    match cps_rest with
+    | Some k when rest_stmts <> [] ->
+        thread_tail_kapp ~site:"loop-tail-rest"
+          ~exit_conts:
+            (List.map fst ctx.current_loop_exits
+           @ List.map fst ctx.current_loop_cycles)
+          rest_term k
+    | _ -> rest_term
   in
 
   (* Lane 44: the exit join carries every accumulator, in
@@ -3793,6 +3855,20 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
       } in
       rest_stmts_fn rest_ctx rest_stmts
   in
+  (* Lane 68: a non-final loop of a shared-function body runs the
+     chunk's tail continuation after its rest (see
+     [thread_tail_kapp]). Pasted and entry lowerings pass
+     [cps_rest=None], so their output is unchanged. *)
+  let rest_term =
+    match cps_rest with
+    | Some k when rest_stmts <> [] ->
+        thread_tail_kapp ~site:"loop-tail-rest"
+          ~exit_conts:
+            (List.map fst ctx.current_loop_exits
+           @ List.map fst ctx.current_loop_cycles)
+          rest_term k
+    | _ -> rest_term
+  in
   (* Lane 44: EXIT PERFORM in a MAP loop body completes the loop at
      once (the exit join carries every accumulator, in
      kernel-parameter order). The rest above keeps the outer stack:
@@ -4030,6 +4106,20 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
       match cps_rest with Some t -> t | None -> mk_value VUnit
     else
       rest_stmts_fn body_ctx_pre rest_stmts
+  in
+  (* Lane 68: a non-final loop of a shared-function body runs the
+     chunk's tail continuation after its rest (see
+     [thread_tail_kapp]). Pasted and entry lowerings pass
+     [cps_rest=None], so their output is unchanged. *)
+  let rest_term =
+    match cps_rest with
+    | Some k when rest_stmts <> [] ->
+        thread_tail_kapp ~site:"loop-tail-rest"
+          ~exit_conts:
+            (List.map fst ctx.current_loop_exits
+           @ List.map fst ctx.current_loop_cycles)
+          rest_term k
+    | _ -> rest_term
   in
 
   let (exit_entry_opt, wrap_with_exit_join) =
