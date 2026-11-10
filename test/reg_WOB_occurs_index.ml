@@ -715,6 +715,80 @@ let test_lane64_base_root_reject_twins _ =
        ~sc:sc_wrong_kind
        (base_src ~decl:base2_decl ~exp:5 ~read:"INPUT-N(1, 1)"))
 
+(* ---------- Lane 64r4: a qualifier selects the declaration (B1) ----------
+   `INPUT-N OF REC2 (2)` where REC2's INPUT-N is a flat table (it carries
+   its own OCCURS, nothing above it) and another INPUT-N sits under a
+   nested OCCURS group: the qualifier selects REC2's declaration, so the
+   read keeps the legacy flat lowering instead of refusing with CBL-82.
+   QDUP2 declares the groups in the other order (the nested same-named
+   leaf comes first in the walk); QDUPCTL renames the nested leaf
+   (control). Before the fix all but the control refused; now all three
+   compile clean. The value (I 2, via COMPUTE plus GOBACK RETURNING) is
+   covered by the r4 probe matrix on real pluc at default, -O1 and
+   budget 0 with HEAD-vs-MAIN byte identity: a bare `IF <qualified
+   read> = ...` comparison faults identically on both compilers (the
+   legacy qualified lowering yields Data and no unIData is emitted),
+   so no IF-shaped value cell can accept. *)
+let check_compiles_clean ~label ~source =
+  match Cabol_parser.Parse.parse_string ~filename:(label ^ ".cbl") source with
+  | Error err ->
+      assert_failure
+        (label ^ ": parse failed: " ^ Cabol_parser.Parse.format_error err)
+  | Ok ast -> (
+      match
+        (try
+           ignore (Cabol_cps.Transform.transform_program ast);
+           None
+         with Cabol_cps.Transform_error.Error err -> Some err)
+      with
+      | None -> ()
+      | Some err ->
+          assert_failure
+            (label ^ ": expected clean compile, got "
+            ^ Cabol_cps.Transform_error.to_string err))
+
+let test_lane64_qualified_selects_flat _ =
+  let decl_qdup =
+    "10 DATUM.\n   15 REC2.\n      20 INPUT-N PIC 9(10) OCCURS 3 TIMES.\n   15 G OCCURS 2 TIMES.\n      20 H.\n         25 INPUT-N PIC 9(10)."
+  in
+  let decl_qdup2 =
+    "10 DATUM.\n   15 G OCCURS 2 TIMES.\n      20 H.\n         25 INPUT-N PIC 9(10).\n   15 REC2.\n      20 INPUT-N PIC 9(10) OCCURS 3 TIMES."
+  in
+  let decl_qdupctl =
+    "10 DATUM.\n   15 REC2.\n      20 INPUT-N PIC 9(10) OCCURS 3 TIMES.\n   15 G OCCURS 2 TIMES.\n      20 H.\n         25 OTHER-N PIC 9(10)."
+  in
+  List.iter
+    (fun (name, decl) ->
+      check_compiles_clean
+        ~label:("lane64-qualified-selects-flat-" ^ name)
+        ~source:(base_src ~decl ~exp:2 ~read:"INPUT-N OF REC2 (2)"))
+    [ ("qdup", decl_qdup); ("qdup2", decl_qdup2); ("qdupctl", decl_qdupctl) ]
+
+(* Lane 64r4 (R2-1): a DYNAMIC table above a static inner table refuses:
+   `G OCCURS DYNAMIC > H OCCURS 2 TIMES > INPUT-N`, read INPUT-N(1, 2).
+   The scan used to see only the groups below the outermost static
+   group toward the leaf and missed the DYNAMIC ancestor above it, so
+   the read compiled and faulted. *)
+let test_lane64_cbl82_dynamic_above_static _ =
+  check_cbl82_blocked ~label:"lane64-cbl82-blocked-dynamic-above-static"
+    ~source:
+      (hdr
+         "15 G OCCURS DYNAMIC.\n   20 H OCCURS 2 TIMES.\n      25 INPUT-N PIC 9(10)."
+      ^ "        IF INPUT-N(1, 2) = EXPECTED ACCEPT ELSE REJECT END-IF.\n\
+        \          END CONTRACT REG-WOB-OCCURS.")
+    ~want:(blocked_msg "G" "DYNAMIC")
+
+(* Lane 64r4: a leaf carrying its own OCCURS DYNAMIC still reads (7 on
+   both compilers); only descents crossing a DYNAMIC table refuse. *)
+let test_lane64_dynamic_leaf_still_reads _ =
+  check
+    (run "lane64 dynamic leaf idx=2"
+       ~sc:(sc_flat [ 5; 7 ] 2 7)
+       (hdr "15 INPUT-N PIC 9(10) OCCURS DYNAMIC."
+       ^ "        IF INPUT-N(2) = EXPECTED ACCEPT ELSE REJECT END-IF.\n\
+         \          END CONTRACT REG-WOB-OCCURS.")
+       "accept")
+
 (* R1 arity cells: the base root counts as an OCCURS level, at both
    the base root and an inner root. *)
 let test_lane64_cbl82_arity_base_root _ =
@@ -943,6 +1017,12 @@ let () =
              >:: test_lane64_cbl82_outer_dynamic;
            "lane64r3: CBL-82 qualified nested reads refuse located"
              >:: test_lane64_cbl82_qualified_nested;
+           "lane64r4: qualifier selects the flat declaration (B1)"
+             >:: test_lane64_qualified_selects_flat;
+           "lane64r4: CBL-82 DYNAMIC above a static inner table refuses"
+             >:: test_lane64_cbl82_dynamic_above_static;
+           "lane64r4: dynamic leaf still reads"
+             >:: test_lane64_dynamic_leaf_still_reads;
            "lane64: CBL-82 blocked descents refuse by kind"
              >:: test_lane64_cbl82_blocked_descents;
            "lane64: shared-PERFORM path reads the nested leaf"

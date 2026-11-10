@@ -141,52 +141,52 @@ let base_record_exists linkage_records linkage_param_names record =
   in
   go linkage_records linkage_param_names
 
+(** Outer ancestors of a linkage record: when a record in the list is an
+    exploded root (a script-info child lifted to a record of its own),
+    its ancestors in the declared tree sit above it, in the 01 record
+    that nests it. Lane 40 P5: an exploded container is itself
+    transparent — the ancestry continues through the container's own
+    outer ancestors, so two qualifications denoting the same
+    declaration (C1 rule) resolve to the same read. *)
+let outer_ancestors_of linkage_records name =
+  (* [target] is explicit: the inner [outer] recursion shadows
+     [name], so a closure over it would keep searching for the
+     original record at every level. *)
+  let rec search target ancestors entries =
+    List.find_map
+      (fun entry ->
+         match entry.node with
+         | ConditionName _ -> None
+         | DataDescription desc ->
+             if same_ident desc.name target then Some (List.rev ancestors)
+             else search target (desc.name :: ancestors) desc.subordinates)
+      entries
+  in
+  let rec outer visited target =
+    let container =
+      List.find_map
+        (fun (record_name, _, entries) ->
+           if same_ident record_name target then None
+           else
+             match search target [ record_name ] entries with
+             | Some _ -> Some record_name
+             | None -> None)
+        linkage_records
+    in
+    match container with
+    | None -> []
+    | Some r when List.exists (same_ident r) visited -> [ r ]
+    | Some r -> outer (target :: visited) r @ [ r ]
+  in
+  outer [] name
+
 (** Every declaration of [field_name] in the LINKAGE records, in source
     order, with its ancestor names (outermost first, the 01 record
     included) and the path from the record's children. *)
 let linkage_declarations linkage_records linkage_param_names field_name =
-  (* A record in the list can be an exploded root (a script-info
-     child lifted to a record of its own): its ancestors in the
-     declared tree sit above it, in the 01 record that nests it.
-     Lane 40 P5: an exploded container is itself transparent — the
-     ancestry continues through the container's own outer ancestors,
-     so two qualifications denoting the same declaration (C1 rule)
-     resolve to the same read. Stopping at the first containing
-     exploded record routed `N OF G OF SCRIPT-CONTEXT` through the
-     script-info parameter (whose runtime layout differs) instead of
-     the datum parameter `N OF G` reads. *)
-  let outer_ancestors name =
-    (* [target] is explicit: the inner [outer] recursion shadows
-       [name], so a closure over it would keep searching for the
-       original record at every level. *)
-    let rec search target ancestors entries =
-      List.find_map
-        (fun entry ->
-           match entry.node with
-           | ConditionName _ -> None
-           | DataDescription desc ->
-               if same_ident desc.name target then Some (List.rev ancestors)
-               else search target (desc.name :: ancestors) desc.subordinates)
-        entries
-    in
-    let rec outer visited target =
-      let container =
-        List.find_map
-          (fun (record_name, _, entries) ->
-             if same_ident record_name target then None
-             else
-               match search target [ record_name ] entries with
-               | Some _ -> Some record_name
-               | None -> None)
-          linkage_records
-      in
-      match container with
-      | None -> []
-      | Some r when List.exists (same_ident r) visited -> [ r ]
-      | Some r -> outer (target :: visited) r @ [ r ]
-    in
-    outer [] name
-  in
+  (* See [outer_ancestors_of] for why the ancestry continues through
+     exploded containers. *)
+  let outer_ancestors name = outer_ancestors_of linkage_records name in
   let rec walk_entries ~param_name ~ancestors ~path_rev entries acc =
     List.fold_left
       (fun acc entry ->
@@ -317,21 +317,36 @@ type occurs_resolution =
           group, or a declared-type item between the table and the
           leaf). Carries the CBL-82 diagnostic body. *)
 
-(** [find_occurs_descent] (lane 64): the old direct-child search
-    matched only DIRECT children of an OCCURS group, so a
-    leaf under an intermediate group fell through to the flat path,
-    which descends the OCCURS list itself with unConstrData (runtime
-    fault on every datum). This search walks each record pre-order,
-    tracking the ancestor chain, and returns the descent from the
-    OUTERMOST static OCCURS group above the first same-named leaf
-    occurrence to that leaf.
+(** [find_occurs_descent_qualified] (lane 64, lane 64 r4): the old
+    direct-child search matched only DIRECT children of an OCCURS
+    group, so a leaf under an intermediate group fell through to the
+    flat path, which descends the OCCURS list itself with unConstrData
+    (runtime fault on every datum). This search walks each record
+    pre-order, tracking the ancestor chain, and returns the descent
+    from the OUTERMOST static OCCURS group above the first same-named
+    leaf occurrence to that leaf.
+
+    [qualifiers] (nearest first, as COBOL writes them; empty means no
+    qualification) selects among same-named declarations: only an
+    occurrence whose ancestor chain contains the qualifiers is
+    considered, and the search continues past the rest. Lane 64 r4
+    (B1): resolving a qualified subscripted read by the field name
+    alone picked the first same-named occurrence with an OCCURS above
+    it even when the qualifier named a different, flat declaration
+    (e.g. `INPUT-N OF REC2 (2)` where another `INPUT-N` sits under a
+    nested OCCURS group), refusing a program that works. The qualifier
+    now selects the declaration; a qualified read whose declaration is
+    a flat leaf keeps the legacy lowering, while the nested descent or
+    the CBL-82 refusal applies only when THAT declaration has a nested
+    OCCURS group above it.
 
     Compatibility: for a leaf directly under a single static OCCURS
     group the answer is the old one (same group, same raw position,
     single [Field] step), so the lowering keeps the old codegen
     bit-for-bit there. Name matching is case-insensitive (COBOL names
     are), where the old search used exact equality. *)
-let find_occurs_descent linkage_records linkage_param_names field_name =
+let find_occurs_descent_qualified linkage_records linkage_param_names
+    field_name qualifiers =
   let is_static_table d = d.occurs <> None in
   (* Blocker on the descent below the outermost group: anything whose
      runtime value is not a plain Constr nesting. *)
@@ -417,10 +432,16 @@ let find_occurs_descent linkage_records linkage_param_names field_name =
           | _ -> (o, false))
     in
     (* A DYNAMIC table above the outermost static group — the dynamic
-       base root, or a dynamic ancestor above it — refuses the same way
-       as one below it. Base roots need no check here: a static base is
-       the top of the descent, and a dynamic base never reaches the
-       body below (it refuses in the empty-static branch above). *)
+       base root, a dynamic ancestor above the outermost group, or a
+       DYNAMIC table between the outermost group and the leaf — refuses
+       the same way as one below it. Base roots need no check here: a
+       static base is the top of the descent, and a dynamic base never
+       reaches the body below (it refuses in the empty-static branch
+       above). Lane 64 r4 (R2-1): [drop_through] used to return only
+       the groups below the outermost group toward the leaf, never the
+       ancestors above it, so a DYNAMIC table above a static inner
+       table compiled and faulted. Scan the prefix above the outermost
+       group too. *)
     let dyn_above_outermost =
       if is_base || static_above = [] then None
       else
@@ -428,13 +449,18 @@ let find_occurs_descent linkage_records linkage_param_names field_name =
           | [] -> []
           | (d, _) :: tl -> if d == outermost then tl else drop_through tl
         in
+        let rec take_before = function
+          | [] -> []
+          | (d, pos) :: tl ->
+              if d == outermost then [] else (d, pos) :: take_before tl
+        in
         (match base with
          | Some b when b.occurs_dynamic -> Some b
          | _ -> (
              match
                List.find_opt
                  (fun (d, _) -> d.occurs_dynamic)
-                 (drop_through above)
+                 (take_before above @ drop_through above)
              with
              | Some (d, _) -> Some d
              | None -> None))
@@ -554,27 +580,53 @@ let find_occurs_descent linkage_records linkage_param_names field_name =
                  steps = steps @ leaf_table;
                }))
   in
-  let rec walk_siblings param_name base stack siblings pos =
+  (* Lane 64 r4 (B1): does the qualifier chain select this
+     occurrence? [stack] is innermost-first, so the ancestor names
+     run from the record's outer ancestors through the record itself
+     down to the leaf's parent. An empty [qualifiers] list (the bare
+     read) matches every occurrence, preserving the old first-match
+     walk exactly. *)
+  let occurrence_matches record_name
+      (stack : (Cabol_common.Ast.data_description * int) list) =
+    match qualifiers with
+    | [] -> true
+    | _ ->
+        let ancestors =
+          outer_ancestors_of linkage_records record_name
+          @ (record_name
+             :: List.rev_map
+                  (fun
+                    ((d : Cabol_common.Ast.data_description), _) ->
+                      d.Cabol_common.Ast.name)
+                  (List.rev stack))
+        in
+        qualifiers_match ~ancestors qualifiers
+  in
+  let rec walk_siblings record_name param_name base stack siblings pos =
     match siblings with
     | [] -> No_occurs_above
     | entry :: rest -> (
         match entry.node with
-        | ConditionName _ -> walk_siblings param_name base stack rest pos
+        | ConditionName _ ->
+            walk_siblings record_name param_name base stack rest pos
         | DataDescription desc ->
             let this =
-              if same_ident desc.name field_name then
-                consider_leaf param_name base stack desc pos
+              if
+                same_ident desc.name field_name
+                && occurrence_matches record_name stack
+              then consider_leaf param_name base stack desc pos
               else No_occurs_above
             in
             (match this with
              | No_occurs_above -> (
                  match
-                   walk_siblings param_name base
+                   walk_siblings record_name param_name base
                      ((desc, pos) :: stack)
                      desc.subordinates 0
                  with
                  | No_occurs_above ->
-                     walk_siblings param_name base stack rest (pos + 1)
+                     walk_siblings record_name param_name base stack rest
+                       (pos + 1)
                  | other -> other)
              | other -> other))
   in
@@ -583,12 +635,18 @@ let find_occurs_descent linkage_records linkage_param_names field_name =
     | (record_name, _, entries) :: rest_records, param_name :: rest_params
       -> (
         let base = record_group_desc record_name in
-        match walk_siblings param_name base [] entries 0 with
+        match walk_siblings record_name param_name base [] entries 0 with
         | No_occurs_above -> walk_records rest_records rest_params
         | other -> other)
     | _ -> No_occurs_above
   in
   walk_records linkage_records linkage_param_names
+
+(** [find_occurs_descent] is the unqualified entry point: the bare
+    read keeps the first-match walk. *)
+let find_occurs_descent linkage_records linkage_param_names field_name =
+  find_occurs_descent_qualified linkage_records linkage_param_names field_name
+    []
 
 (** Convert old-style flat field info to be used with hierarchical resolver *)
 let flatten_linkage_fields linkage_records =

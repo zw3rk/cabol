@@ -113,6 +113,21 @@ val find_occurs_descent :
   string ->
   occurs_resolution
 
+(** Descent from the outermost static OCCURS group above the
+    qualifier-selected declaration of [field_name] to that leaf.
+    [qualifiers] (nearest first, as COBOL writes them; empty selects
+    the first same-named occurrence, as [find_occurs_descent]) must
+    match the occurrence's ancestor chain (see [qualifiers_match]);
+    non-matching same-named occurrences are skipped. A qualified read
+    whose declaration is a flat leaf resolves to [No_occurs_above],
+    keeping the legacy lowering. *)
+val find_occurs_descent_qualified :
+  (string * loc * data_entry node list) list ->
+  string list ->
+  string ->
+  string list ->
+  occurs_resolution
+
 (** Convert old-style flat field info to be used with hierarchical resolver *)
 val flatten_linkage_fields :
   (string * loc * data_entry node list) list ->

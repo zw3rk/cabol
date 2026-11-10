@@ -10251,15 +10251,20 @@ and transform_operand ?(whole = None) ?loc ctx op =
   | OpQualifiedArray (field, record, indices) -> (
       (* Lane 64r3 (review note N2): a qualified subscripted read over a
          nested OCCURS descent used to bypass the resolver and fault at
-         run time. Consult the same descent: a blocked shape refuses
-         with the same located CBL-82; a multi-step nested descent has
-         no qualified lowering (the qualifier cannot select among
-         same-named declarations here), so it refuses with a located
-         CBL-82 instead of faulting. A direct-child single step and a
-         flat (no OCCURS above) shape keep the legacy codegen. *)
+         run time. Consult the same descent, resolved through the
+         qualifier: lane 64 r4 (B1) used to resolve [field OF record]
+         by the field name alone, which picked a same-named nested
+         declaration even when the qualifier names a different, flat
+         declaration that works. The descent is now consulted with the
+         qualifier: a blocked shape refuses with the same located
+         CBL-82; a multi-step nested descent has no qualified lowering,
+         so it refuses with a located CBL-82 instead of faulting. A
+         direct-child single step and a flat (no OCCURS above the
+         qualifier-selected declaration) shape keep the legacy codegen
+         byte-for-byte. *)
       match
-        Field_resolver.find_occurs_descent
-          ctx.linkage_records ctx.linkage_param_names field
+        Field_resolver.find_occurs_descent_qualified
+          ctx.linkage_records ctx.linkage_param_names field [ record ]
       with
       | Field_resolver.Unsupported msg ->
           raise_cbl82 ctx ?loc msg;

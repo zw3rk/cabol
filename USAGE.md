@@ -533,7 +533,9 @@ middle `DYNAMIC` group, or a `DYNAMIC` table sitting directly under
 an `OPTIONAL` group, or a declared-type (`USAGE`-typed) item, is a
 located compile error instead of a runtime fault. A qualified
 subscripted read through a nested descent (`INPUT-N OF H(1)`) refuses
-the same way at the read:
+the same way at the read. The qualifier selects the declaration: a
+qualified read whose declaration is a flat leaf (`INPUT-N OF REC2 (2)`
+where REC2's `INPUT-N` carries its own `OCCURS`) keeps the flat read:
 
 ```
 prog.cabol:27:24: error: [CBL-82] INPUT-N needs 2 subscripts (one per OCCURS level: G, H); got 1
