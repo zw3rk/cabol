@@ -1440,6 +1440,36 @@ scripts/test_pluc_integration.sh
 | `scripts/regression_test.sh` | Compile test/contracts and compare to goldens (manual) |
 | `make test-golden-uplc` | Fail-closed recompile+diff of `test/golden/*.uplc` (H6; also in `make test`) |
 
+### Midnight gate skip
+
+Midnight is owned by a separate team. The family staging gate may skip the
+Midnight-owned test stanzas when the batch does not touch code Midnight
+links:
+
+```bash
+CABOL_GATE_SKIP_MIDNIGHT=1 dune test
+```
+
+With the variable set to `1`, each Midnight stanza prints exactly one line
+`SKIPPED (CABOL_GATE_SKIP_MIDNIGHT=1): <suite>` and exits 0. When it is
+unset, the suites run unchanged (same suites, same output). The skipped
+stanzas are `test_midnight` (773 tests, ~22 min in gate-r76),
+`reg_M49_bounded_tool_invocations` (3 tests, ~5 s),
+`reg_C07_lexer_columns` (21 tests, ~3 s) and the Midnight-only seeded
+properties `test_generated_properties` under `test/property`. The switch
+lives only in the stanza actions (`test/dune`, `test/property/dune`,
+via `scripts/test/skip_unless.sh`); no Midnight source or test file changes.
+
+```bash
+scripts/test/midnight_affected.sh BASE HEAD
+```
+
+exits 0 (printing the matching paths) when `git diff --name-only BASE HEAD`
+touches `src/common/`, `src/parser/`, `src/validation/`, `src/midnight*`,
+`test/test_midnight*`, `test/golden/midnight/` or the Midnight stanzas'
+dune files — otherwise it exits 1. The gate may set
+`CABOL_GATE_SKIP_MIDNIGHT=1` only when the helper exits 1.
+
 ### Reference compilers for regression suites
 
 Some regression suites compare HEAD against a reference ("base") compiler
