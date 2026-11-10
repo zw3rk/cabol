@@ -547,7 +547,7 @@
 (test
  (name reg_search_indexed)
  (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
-   cabol.kernel ounit2 unix)
+   cabol.kernel cabol.validation ounit2 unix)
  (modules reg_search_indexed)
  (action
   (setenv OUNIT_RUNNER sequential
