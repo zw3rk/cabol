@@ -8471,6 +8471,65 @@ let refuse_group_length_of expr ws_desc =
                 (members are separate values); %s." hint))
   | _ -> ()
 
+(** Lane 62 round 2 (controller decision perfbudget-r2 B1): a
+    located CBL-81 refusal for [LENGTH OF] an unsubscripted OCCURS
+    leaf. Such a read has no defined value on any compiler: the
+    shared path faults on valid data (the raw-chain argument applies
+    [unConstrData] to the whole table list) and the pasted path dies
+    with the unlocated [[BE-CPS-WF] Free variable]. Every other bare
+    element position already refuses with CBL-62; [LENGTH OF] is the
+    one that escapes it, so the refusal lives here, at the
+    [AELengthOf] site both paths lower through, located at the
+    operand through [length_operand_loc].
+
+    Fires only when the measured LINKAGE chain carries OCCURS strictly
+    above the referenced item (the table itself — [LENGTH OF G] —
+    keeps the element-count value, as do WORKING-STORAGE leaves,
+    no-PIC leaves, reads the language resolves through VARYING/SEARCH
+    binders, and multiply-bound names, which keep base behaviour).
+    Cardano target only (same gate as CBL-62/CBL-79); Midnight keeps
+    its own [AELengthOf] lowering untouched. *)
+let refuse_bare_occurs_leaf_length_of ctx expr id linkage_chain =
+  if ctx.cbl57_active && not (is_cbl62_exempt ctx id) then
+    match linkage_chain with
+    | Some chain -> (
+        match List.rev chain with
+        | leaf :: rest_rev -> (
+            let leaf_has_occurs =
+              match leaf.occurs with
+              | Some (n, _) when n > 0 -> true
+              | _ -> leaf.occurs_dynamic
+            in
+            if leaf_has_occurs then ()
+            else
+              match nearest_occurs_desc (List.rev rest_rev) with
+              | None -> ()
+              | Some occ -> (
+                  let at = length_operand_loc expr () in
+                  match occ.occurs with
+                  | Some (n, _) when n > 0 ->
+                      Error.raise
+                        (Error.StringRule
+                           ( at,
+                             "CBL-81",
+                             Printf.sprintf
+                               "%s is an element of the table %s (OCCURS \
+                                %d TIMES); use a subscript, e.g. %s(1)"
+                               id occ.name n id ))
+                  | _ when occ.occurs_dynamic ->
+                      Error.raise
+                        (Error.StringRule
+                           ( at,
+                             "CBL-81",
+                             Printf.sprintf
+                               "%s is an element of the variable-length \
+                                table %s (OCCURS DYNAMIC); use a \
+                                subscript, e.g. %s(1)"
+                               id occ.name id ))
+                  | _ -> ()))
+        | [] -> ())
+    | None -> ()
+
 (** Speculative CBL-71 pre-check for a LENGTH OF name: lane 36's
     check-only target query ([lane37_length_of_target], built from the
     same lane-37 declarations and linkage fast path the lowering
@@ -11627,6 +11686,12 @@ and transform_arith_expr_body ~statement ctx expr =
         | Some chain -> nearest_occurs_desc chain <> None
         | None -> false
       in
+      (* Lane 62 round 2: an unsubscripted OCCURS leaf has no defined
+         value — refuse located on both paths before the list-count
+         lowering can go free-variable (pasted) or fault
+         (shared). Tables, WS leaves and exempt names keep today's
+         lowering. *)
+      refuse_bare_occurs_leaf_length_of ctx expr id linkage_chain;
       let linkage_width =
         if linkage_occurs then None
         else
