@@ -12143,6 +12143,56 @@ let refuse_undeclared_compare_operand ctx loc side =
         | _ -> ())
     | _ -> ()
 
+(** Lane 65 r3 (N1): whether [SEARCH ... VARYING v] over [table_name]
+    uses a name nothing declares. COBOL rejects an undeclared
+    identifier in VARYING position; the legacy literal binding hides
+    the mistake and (on an INDEXED BY table, where the scan starts
+    from the entry index) changes the value against MAIN. True only
+    on an INDEXED BY table — tables without one keep the legacy
+    binding byte-for-byte — and only when [v] would otherwise take
+    the legacy literal path ([search_varying_reads_as_integer] is
+    false) yet denotes no DATA DIVISION item ([find_data_desc] misses
+    WORKING-STORAGE and LINKAGE alike, so groups and alphanumeric
+    items keep their legacy binding), no flow-local binding sits in
+    [local_overrides] (loop counters, accumulators, outer SEARCH
+    positions, MAP binders — the [K_table] case reads as a table, not
+    an integer, but is still bound), [v] is not a spelled INDEXED BY
+    index or ScriptInfo identity name (both preamble- or
+    declaration-bound), and [v] is not the table's own first index
+    (which steps itself) or its implicit [<table>_IDX] compatibility
+    alias. Cardano target only (same gate as CBL-81); Midnight keeps
+    the legacy binding. The whole-program binder lists gate the check
+    (as in [refuse_undeclared_compare_operand]): a lowering-API
+    context with no program keeps MAIN's behavior. *)
+let search_varying_is_undeclared ctx table_name v =
+  ctx.cbl57_active
+  && ctx.program_binders_available
+  && (match first_indexed_by_name ctx table_name with
+  | None -> false
+  | Some first_idx when same_ident v first_idx -> false
+  | Some _ ->
+      (not (search_varying_reads_as_integer ctx v))
+      && find_data_desc ctx v = None
+      && (not (List.mem_assoc v ctx.local_overrides))
+      && (not (same_ident v (table_name ^ "_IDX")))
+      && not (is_scriptinfo_name v))
+
+(** Lane 65 r3 (N1): located CBL-82 refusal for an undeclared
+    [SEARCH ... VARYING] name on an INDEXED BY table (see
+    [search_varying_is_undeclared]), raised at the VARYING operand
+    (write_spans target 0, recorded by the parser). *)
+let refuse_undeclared_search_varying ctx table_name v =
+  if search_varying_is_undeclared ctx table_name v then
+    Error.raise
+      (Error.StringRule
+         ( write_operand_loc ctx ~target:0,
+           "CBL-82",
+           Printf.sprintf
+             "%s is not declared (no DATA DIVISION item, INDEXED BY \
+              index, or flow-local binder spells it); SEARCH VARYING \
+              needs a declared data item or index name."
+             v ))
+
 let rec transform_condition ?(position = "IF") ctx cond =
   TLocated (cond.loc, transform_condition_body ~position ctx cond)
 

@@ -4797,6 +4797,30 @@ and transform_search_stmt ctx = function
     combinator accumulator plumbing. *)
 and transform_search_unrolled ?(ignore_entry = false) ctx table_name
     varying when_clauses at_end =
+  (* Lane 65 r3 (B5, controller ruling): SEARCH VARYING writes its
+     VARYING item, and LINKAGE items are read-only in CABOL (CBL-57)
+     — the pasted path otherwise dies with the unlocated
+     [BE-CPS-WF] free-variable crash below. Refuse a LINKAGE-denoting
+     VARYING name here, before the stepped-index binders install
+     (which would shadow it), at the VARYING operand (write_spans
+     target 0, recorded by the parser). Both the pasted and the
+     shared path lower through here, at every budget, and SEARCH ALL
+     passes [None] so it never refuses. WS-first, like the PERFORM
+     VARYING counter: a WS item of that name is a WS write (allowed,
+     including the WS/LINKAGE shadow); otherwise a LINKAGE-denoting
+     name is refused, unless it is a genuine iteration binder
+     shadowing consistently within the body. *)
+  (match varying with
+  | Some v -> Transform_expr.check_write_target ctx ~target:0 v
+  | None -> ());
+  (* Lane 65 r3 (N1): VARYING an undeclared name on an INDEXED BY
+     table silently kept the legacy literal with a MAIN value change;
+     COBOL rejects it. Located CBL-82 refusal (no-op on tables
+     without INDEXED BY, for groups/alphanumeric items, for declared
+     and bound names, and off the Cardano target). *)
+  (match varying with
+  | Some v -> Transform_expr.refuse_undeclared_search_varying ctx table_name v
+  | None -> ());
   let stepped =
     Transform_expr.search_stepped_indices ctx table_name varying
   in
