@@ -4797,22 +4797,6 @@ and transform_search_stmt ctx = function
     combinator accumulator plumbing. *)
 and transform_search_unrolled ?(ignore_entry = false) ctx table_name
     varying when_clauses at_end =
-  (* Lane 65 r3 (B5, controller ruling): SEARCH VARYING writes its
-     VARYING item, and LINKAGE items are read-only in CABOL (CBL-57)
-     — the pasted path otherwise dies with the unlocated
-     [BE-CPS-WF] free-variable crash below. Refuse a LINKAGE-denoting
-     VARYING name here, before the stepped-index binders install
-     (which would shadow it), at the VARYING operand (write_spans
-     target 0, recorded by the parser). Both the pasted and the
-     shared path lower through here, at every budget, and SEARCH ALL
-     passes [None] so it never refuses. WS-first, like the PERFORM
-     VARYING counter: a WS item of that name is a WS write (allowed,
-     including the WS/LINKAGE shadow); otherwise a LINKAGE-denoting
-     name is refused, unless it is a genuine iteration binder
-     shadowing consistently within the body. *)
-  (match varying with
-  | Some v -> Transform_expr.check_write_target ctx ~target:0 v
-  | None -> ());
   (* Lane 65 r3 (N1): VARYING an undeclared name on an INDEXED BY
      table silently kept the legacy literal with a MAIN value change;
      COBOL rejects it. Located CBL-82 refusal (no-op on tables
@@ -4845,6 +4829,27 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
         else None
     | _ -> None
   in
+  (* Lane 65 r3 (B5, controller ruling): SEARCH VARYING writes its
+     VARYING item, and LINKAGE items are read-only in CABOL (CBL-57)
+     — the pasted path otherwise dies with the unlocated
+     [BE-CPS-WF] free-variable crash below. Refuse a LINKAGE-denoting
+     VARYING name exactly where the offset rule would otherwise read
+     its entry value from storage (the [with_entry] unwrap below):
+     before the stepped-index binders install (which would shadow
+     it), at the VARYING operand (write_spans target 0, recorded by
+     the parser). Both the pasted and the shared path lower through
+     here, at every budget, and SEARCH ALL passes [None] so it never
+     refuses. Where the offset rule does not apply the VARYING name
+     binds locally like the implicit index (the pinned
+     [search_local] shape: a LINKAGE VARYING name over a table
+     without INDEXED BY keeps compiling). WS-first, like the PERFORM
+     VARYING counter: a WS item of that name is a WS write (allowed,
+     including the WS/LINKAGE shadow); otherwise a LINKAGE-denoting
+     name is refused, unless it is a genuine iteration binder
+     shadowing consistently within the body. *)
+  (match offset_varying with
+  | Some v -> Transform_expr.check_write_target ctx ~target:0 v
+  | None -> ());
   (* Base offset [voff_var = VARYING_entry - INDEX_entry], bound once
      at SEARCH entry whenever the offset rule applies. Minted lazily:
      minting unconditionally would renumber downstream binders on
