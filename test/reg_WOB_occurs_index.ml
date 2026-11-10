@@ -571,6 +571,203 @@ let test_lane64_cbl82_blocked_descents _ =
         ~source:(blocked_src decl) ~want)
     cases
 
+(* ---------- Lane 64r3: base-root tables with a nested OCCURS below ----------
+   A table sitting directly under SCRIPT-INFO (the datum slot holds the
+   table list itself) with a nested OCCURS below it: one subscript per
+   OCCURS level above the leaf, counting the base root. R1: the legal
+   3-subscript read was refused with a 2-subscript message naming only
+   the inner levels, and the 2-subscript read it asked for compiled and
+   faulted. *)
+
+let base2_decl =
+  "10 G OCCURS 2 TIMES.\n   15 H OCCURS 3 TIMES.\n      20 INPUT-N PIC 9(10)."
+
+let base3_decl =
+  "10 G OCCURS 2 TIMES.\n   15 H OCCURS 2 TIMES.\n      20 J OCCURS 2 TIMES.\n         25 INPUT-N PIC 9(10)."
+
+(* Base-root sources: the table is the datum piece itself, so the
+   expected value lives in WORKING-STORAGE (cf. depth3 above). *)
+let base_src ~decl ~exp ~read =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. REG-WOB-OCCURS.
+SCRIPT-PURPOSE. SPENDING.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-EXP PIC 9(10) VALUE %d.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 FILLER PIC X(1).
+05 FILLER PIC X(1).
+05 SCRIPT-INFO.
+%s
+PROCEDURE DIVISION.
+    MAIN-LOGIC.
+        IF %s = WS-EXP ACCEPT ELSE REJECT END-IF.
+          END CONTRACT REG-WOB-OCCURS.
+|}
+    exp decl read
+
+(* Base-root datum: the script-info slot holds the table list itself
+   (no ARRAY-DATUM wrapper). Element shapes match the inner-root
+   [oo_elem] above. *)
+let base2_gelem hvals =
+  let open Cabol_uplc.Uplc_ast in
+  Constr
+    (Z.zero,
+     [ DataList
+         (List.map (fun v -> Constr (Z.zero, [ int_elem v ])) hvals) ])
+
+let sc_base2 gvals =
+  let open Cabol_uplc.Uplc_ast in
+  let datum = DataList (List.map base2_gelem gvals) in
+  match default_sc () with
+  | Constr (t, [ txinfo; red; Constr (t2, [ oref; _old ]) ]) ->
+      Constr
+        (t, [ txinfo; red; Constr (t2, [ oref; Constr (Z.zero, [ datum ]) ]) ])
+  | _ -> failwith "c01 fixture shape changed"
+
+let base3_jelem v =
+  let open Cabol_uplc.Uplc_ast in
+  Constr (Z.zero, [ int_elem v ])
+
+let base3_helem jvals =
+  let open Cabol_uplc.Uplc_ast in
+  Constr (Z.zero, [ DataList (List.map base3_jelem jvals) ])
+
+let base3_gelem hvals =
+  let open Cabol_uplc.Uplc_ast in
+  Constr (Z.zero, [ DataList (List.map base3_helem hvals) ])
+
+let sc_base3 gvals =
+  let open Cabol_uplc.Uplc_ast in
+  let datum = DataList (List.map base3_gelem gvals) in
+  match default_sc () with
+  | Constr (t, [ txinfo; red; Constr (t2, [ oref; _old ]) ]) ->
+      Constr
+        (t, [ txinfo; red; Constr (t2, [ oref; Constr (Z.zero, [ datum ]) ]) ])
+  | _ -> failwith "c01 fixture shape changed"
+
+let base3_vals =
+  [ [ [ 1; 2 ]; [ 3; 4 ] ]; [ [ 11; 12 ]; [ 13; 14 ] ] ]
+
+(* R1 value cells: (2,1,2) = 12, (1,2,1) = 3 with the datum above. *)
+let test_lane64_base_root_oo3 _ =
+  check
+    (run "lane64 base-root (2,1,2)=12"
+       ~sc:(sc_base3 base3_vals)
+       (base_src ~decl:base3_decl ~exp:12 ~read:"INPUT-N(2, 1, 2)")
+       "accept");
+  check
+    (run "lane64 base-root (1,2,1)=3"
+       ~sc:(sc_base3 base3_vals)
+       (base_src ~decl:base3_decl ~exp:3 ~read:"INPUT-N(1, 2, 1)")
+       "accept");
+  check_rejects "lane64 base-root (2,1,2), expected 99"
+    (compile_and_eval_data
+       ~level:Cabol_common.Optimization_level.O0
+       ~sc:(sc_base3 base3_vals)
+       (base_src ~decl:base3_decl ~exp:99 ~read:"INPUT-N(2, 1, 2)"))
+
+let test_lane64_base_root_oo2 _ =
+  check
+    (run "lane64 base-root (1,3)=13"
+       ~sc:(sc_base2 [ [ 11; 12; 13 ]; [ 21; 22; 23 ] ])
+       (base_src ~decl:base2_decl ~exp:13 ~read:"INPUT-N(1, 3)")
+       "accept");
+  check
+    (run "lane64 base-root (2,2)=22"
+       ~sc:(sc_base2 [ [ 11; 12; 13 ]; [ 21; 22; 23 ] ])
+       (base_src ~decl:base2_decl ~exp:22 ~read:"INPUT-N(2, 2)")
+       "accept");
+  check_rejects "lane64 base-root (1,3), expected 99"
+    (compile_and_eval_data
+       ~level:Cabol_common.Optimization_level.O0
+       ~sc:(sc_base2 [ [ 11; 12; 13 ]; [ 21; 22; 23 ] ])
+       (base_src ~decl:base2_decl ~exp:99 ~read:"INPUT-N(1, 3)"))
+
+(* Base-root strictness twins: a short inner table and a wrong-kind
+   element reject, like the flat-leaf reader. *)
+let test_lane64_base_root_reject_twins _ =
+  check_rejects "lane64 base-root short inner for (1,2)"
+    (compile_and_eval_data
+       ~level:Cabol_common.Optimization_level.O0
+       ~sc:(sc_base2 [ [ 11 ]; [ 21; 22; 23 ] ])
+       (base_src ~decl:base2_decl ~exp:12 ~read:"INPUT-N(1, 2)"));
+  let open Cabol_uplc.Uplc_ast in
+  let sc_wrong_kind =
+    let datum =
+      DataList [ Constr (Z.zero, [ int_elem 5 ]); base2_gelem [ 21; 22; 23 ] ]
+    in
+    match default_sc () with
+    | Constr (t, [ txinfo; red; Constr (t2, [ oref; _old ]) ]) ->
+        Constr
+          (t,
+           [ txinfo; red; Constr (t2, [ oref; Constr (Z.zero, [ datum ]) ]) ])
+    | _ -> failwith "c01 fixture shape changed"
+  in
+  check_rejects "lane64 base-root wrong kind"
+    (compile_and_eval_data
+       ~level:Cabol_common.Optimization_level.O0
+       ~sc:sc_wrong_kind
+       (base_src ~decl:base2_decl ~exp:5 ~read:"INPUT-N(1, 1)"))
+
+(* R1 arity cells: the base root counts as an OCCURS level, at both
+   the base root and an inner root. *)
+let test_lane64_cbl82_arity_base_root _ =
+  check_cbl82 ~label:"lane64-cbl82-base-under"
+    ~source:(base_src ~decl:base3_decl ~exp:0 ~read:"INPUT-N(1, 2)")
+    ~need:3 ~levels:"G, H, J" ~got:2;
+  check_cbl82 ~label:"lane64-cbl82-base-over"
+    ~source:(base_src ~decl:base3_decl ~exp:0 ~read:"INPUT-N(1, 2, 1, 1)")
+    ~need:3 ~levels:"G, H, J" ~got:4
+
+(* Outer DYNAMIC tables refuse at any level: an outermost DYNAMIC
+   table below the datum (inner root) and a DYNAMIC base root. Both
+   shapes compiled and faulted before (no working value anywhere). *)
+let test_lane64_cbl82_outer_dynamic _ =
+  check_cbl82_blocked ~label:"lane64-cbl82-blocked-outer-dynamic"
+    ~source:
+      (blocked_src
+         "15 G OCCURS DYNAMIC.\n   20 H.\n      25 INPUT-N PIC 9(10).")
+    ~want:(blocked_msg "G" "DYNAMIC");
+  check_cbl82_blocked ~label:"lane64-cbl82-blocked-dynamic-base"
+    ~source:
+      (base_src
+         ~decl:"10 G OCCURS DYNAMIC.\n   15 H.\n      20 INPUT-N PIC 9(10)."
+         ~exp:0 ~read:"INPUT-N(1)")
+    ~want:(blocked_msg "G" "DYNAMIC")
+
+(* Qualified subscripted nested reads (review note N2): the OF form
+   bypassed the resolver and faulted. A multi-step nested descent now
+   refuses with a located CBL-82; a blocked shape refuses with the
+   same message as the bare read. *)
+let qual_nested_src decl read =
+  hdr decl
+  ^ Printf.sprintf
+      "        IF %s = EXPECTED ACCEPT ELSE REJECT END-IF.\n\
+      \          END CONTRACT REG-WOB-OCCURS."
+      read
+
+let test_lane64_cbl82_qualified_nested _ =
+  check_cbl82_blocked ~label:"lane64-cbl82-qualified-nested"
+    ~source:
+      (qual_nested_src "15 G OCCURS 2 TIMES.\n   20 H.\n      25 INPUT-N PIC 9(10)."
+         "INPUT-N OF H(1)")
+    ~want:
+      "error: [CBL-82] INPUT-N OF H with subscripts cannot be read \
+       through nested OCCURS levels; qualified subscripted reads \
+       through nested groups are not supported";
+  check_cbl82_blocked ~label:"lane64-cbl82-qualified-blocked"
+    ~source:
+      (qual_nested_src
+         "15 G OCCURS 2 TIMES.\n   20 H USAGE DATA TAG 1.\n      25 INPUT-N PIC 9(10)."
+         "INPUT-N OF H(1)")
+    ~want:(blocked_msg "H" "TAG")
+
 (* The shared-PERFORM path lowers through the same reader: force it
    with a zero call budget in a forked child (the budget override must
    never touch this process's environment), evaluate in-process, and
@@ -734,6 +931,18 @@ let () =
              >:: test_lane64_occurs_in_occurs;
            "lane64: CBL-82 arity refusals are located"
              >:: test_lane64_cbl82_arity;
+           "lane64r3: base-root occurs-in-occurs reads values"
+             >:: test_lane64_base_root_oo2;
+           "lane64r3: base-root 3-level reads values"
+             >:: test_lane64_base_root_oo3;
+           "lane64r3: base-root short/wrong-kind datums reject"
+             >:: test_lane64_base_root_reject_twins;
+           "lane64r3: CBL-82 base-root arity refusals are located"
+             >:: test_lane64_cbl82_arity_base_root;
+           "lane64r3: CBL-82 outer/dynamic-base refusals are located"
+             >:: test_lane64_cbl82_outer_dynamic;
+           "lane64r3: CBL-82 qualified nested reads refuse located"
+             >:: test_lane64_cbl82_qualified_nested;
            "lane64: CBL-82 blocked descents refuse by kind"
              >:: test_lane64_cbl82_blocked_descents;
            "lane64: shared-PERFORM path reads the nested leaf"
