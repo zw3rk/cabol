@@ -6649,6 +6649,23 @@ let lane37_linkage_desc_kind (d : data_description) =
     | _ -> `Unknown
   else `Unknown
 
+(** Lane 65 (ITEM B): a [PIC X]/[PIC A] LINKAGE leaf declared
+    [USAGE BYTE-STRING] holds raw bytes at runtime exactly like a
+    DISPLAY alphanumeric leaf, so LENGTH OF measures its run-time
+    byte length through the same arm. [declared_type] preserves the
+    BYTE-STRING spelling; the [usage] itself is [Data], shared with
+    USAGE DATA, which keeps today's lowering. The OCCURS and
+    group gates at the use site apply unchanged (a bare OCCURS
+    leaf still refuses CBL-81, a group CBL-71). *)
+let lane37_linkage_is_byte_string_leaf (d : data_description) =
+  (not (has_data_children d))
+  && d.occurs = None && (not d.occurs_dynamic)
+  && d.map_of = None && (not d.optional_item)
+  && d.declared_type = Some DtByteString
+  && (match d.picture with
+     | Some pic -> lane37_pic_is_alpha pic
+     | None -> false)
+
 let lane37_linkage_kind ctx name =
   (* F3: the datum's own resolved chain — the same hierarchical
      resolution the read binds — never a bare scan. *)
@@ -11807,12 +11824,15 @@ and transform_arith_expr_body ~statement ctx expr =
                      the member hint reads the group's own members. *)
                   lower_length_of ctx expr kind (Some leaf) read_scalar id
               | leaf :: _
-                when lane37_linkage_desc_kind leaf = `Bytes ->
+                when lane37_linkage_desc_kind leaf = `Bytes
+                  || lane37_linkage_is_byte_string_leaf leaf ->
                   (* F2: a proven Bytes leaf measures the run-time
                      byte length of the lowering's own LINKAGE read —
                      unwrapping first only when that read binds Data
                      (direct access or read cache); a threaded
-                     paragraph parameter already holds the native. *)
+                     paragraph parameter already holds the native.
+                     Lane 65 (ITEM B): a PIC X/A USAGE BYTE-STRING
+                     leaf measures the same way. *)
                   let k = fresh_cont "len" in
                   let len_result = fresh_var "len_result" in
                   let v = fresh_var "len_bs" in
