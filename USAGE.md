@@ -919,18 +919,47 @@ above); when the scan never starts (entry above the size) the
 entry value is untouched. Tables without `INDEXED BY` keep the
 historical implicit `<table>_IDX` index, byte-for-byte.
 
-`SEARCH ... VARYING` follows COBOL too: `VARYING` the table's
-own index name steps that index; `VARYING` another index or item
-steps it in parallel with the first `INDEXED BY` index (before,
-only the `VARYING` name stepped). `SEARCH ALL` is the same
-single-`WHEN` linear scan with the found position in the table
-index (CABOL has no `ASCENDING`/`DESCENDING KEY`). This holds on
-the pasted (inlined) path and the shared-`PERFORM` path, and for
-`LINKAGE` (datum) tables as well as `WORKING-STORAGE` tables.
+`SEARCH ... VARYING` follows the COBOL parallel rule: `VARYING`
+the table's own index name steps that index; `VARYING` an index of
+another table, or a numeric data item, increments it by the same
+amount and at the same time as the searched table's index — it is
+never assigned the position. With entry values `GI = 2`, `J = 1`
+on `[7, 5]`, `SEARCH G VARYING J WHEN INPUT-N(J) = 7` examines
+position 2 with `J = 1`, finds `7`, and ends with `GI = 2`,
+`J = 1`; on exhaustion an item that started at `J0` with index
+entry `G0` holds `J0 + (n + 1 - G0)`. A `VARYING` name that does
+not read as an integer at entry (undeclared, a group, or
+alphanumeric) keeps the historical position-literal binding, as do
+tables without `INDEXED BY`.
+
+`SEARCH ALL` is the same single-`WHEN` linear scan with the found
+position in the table index (CABOL has no `ASCENDING`/`DESCENDING
+KEY`), except the entry index is ignored: the scan always starts
+at position 1. On a miss the index holds the table size plus one
+(COBOL leaves the index unpredictable there; CABOL pins the
+serial-scan value deterministically). This holds on the pasted
+(inlined) path and the shared-`PERFORM` path, and for `LINKAGE`
+(datum) tables as well as `WORKING-STORAGE` tables — including a
+`SEARCH` nested in another `SEARCH`'s `WHEN`/`AT END` arm. A
+`SEARCH` inside an inline `PERFORM` loop (`VARYING`, `UNTIL`,
+`n TIMES`, `WITH TEST AFTER`, `VARYING ... IN` a map) leaves the
+stepped indices holding their last value after `END-PERFORM`, as
+in COBOL.
 As a compatibility alias, the implicit `<table>_IDX` steps
 alongside on `INDEXED BY` tables, so `WHEN`s written against it
 keep examining each position; the decided index is the
 `INDEXED BY` one.
+
+COBOL references: ISO/IEC 1989:2002 section 14.8.33 (format 1
+serial `SEARCH`, format 2 `SEARCH ALL`); IBM Enterprise COBOL for
+z/OS Language Reference, `SEARCH` statement (serial start from the
+index setting, "`VARYING` ... incremented by the same amount as,
+and at the same time as" the search index, "`SEARCH ALL` ...
+the initial setting of the index-name ... is ignored"). Index
+spelling is case-sensitive as in the rest of the compiler: `SET gi
+TO 2` with `INDEXED BY GI` binds a different spelling than the
+declared index the scan starts from. `SET` only assigns (`SET id
+TO operand`); use `COMPUTE GI = GI + 1` to step an index.
 
 ## FUNCTION argument kinds (CBL-74)
 
