@@ -379,30 +379,30 @@ let test_shape shape _ =
         ~uplc:shared ~arg:short)
     levels
 
-(** Lane 62: a shared PERFORM must capture an OCCURS *leaf* read as
-    a raw table parameter.
+(** Lane 62 round 2: subscripted OCCURS-leaf reads navigate the
+    table chain identically pasted and shared, so the capture keeps
+    a subscripted-only leaf OUT of the linkage params (no leaf
+    parameter is passed); a bare (unsubscripted) OCCURS leaf has no
+    defined value on either path and refuses located CBL-81
+    instead (pinned below at both budgets).
 
     Lane 58 K1 dropped every PIC-bearing K_table mention from the
     shared-function capture set, so a shared body reading an OCCURS
-    leaf (here [LENGTH OF INPUT-N], where [INPUT-N] sits under
+    leaf (here [INPUT-N(1)], where [INPUT-N] sits under
     [G OCCURS 2 TIMES]) kept a bare reference with no binder and the
     compile died with [[BE-CPS-WF] Free variable INPUT-N] — at
     [CABOL_DEBUG_PERFORM_CALL_BUDGET=0], and in any paragraph large
     enough to exceed the ambient call budget with no override at all.
-    The fixed selector keeps every PIC-bearing LINKAGE read a
-    parameter and only withholds the PIC-directed unwrap from K_table
-    names, so the call site passes the raw chain.
 
-    Each case compiles a two-PERFORM program in-process at O3 and O1
-    and evaluates it with the real [pluc] on PATH (fail closed when
-    absent). The pasted form of this shape never compiles (the same
-    bare reference is free there too — pinned Identical by
-    reg_CBL37's [f2-len-occ-thr]), so there is no pasted twin to
-    compare against: the test pins that the forced function path
-    compiles (it died at compile time before the fix) and faults
-    identically in every mode on datum shapes the chain cannot
-    navigate. The over-budget twin shares naturally at the ambient
-    budget and must agree with the forced run verdict for verdict. *)
+    Each value case compiles a two-PERFORM program in-process at O3
+    and O1 and evaluates it with the real [pluc] on PATH (fail
+    closed when absent): the forced-shared run must agree with the
+    ambient-pasted run value-for-value on the well-formed datum
+    (5, 7, 12 across the sub1/sub2/sum/redef shapes) and
+    fault-for-fault on the short datum ([headList: empty list] for
+    the index-2 shapes). The over-budget twin (800 pads) shares
+    naturally at the ambient budget and must agree with the forced
+    run for verdict. *)
 
 let occurs_leaf_linkage =
   "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES.\n                20 INPUT-N PIC 9(3).\n"

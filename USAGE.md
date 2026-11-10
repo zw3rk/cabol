@@ -508,6 +508,14 @@ width can stand:
 prog.cabol:26:24: error: [CBL-81] INPUT-N is an element of the table G (OCCURS 2 TIMES); use a subscript, e.g. INPUT-N(1)
 ```
 
+When the refused name is itself a group, the hint names a
+subscripted `PIC` leaf under it (a bare `H(1)` would still be a
+group):
+
+```
+prog.cabol:26:24: error: [CBL-81] H is a group element of the table G (OCCURS 2 TIMES); use a subscripted PIC leaf, e.g. INPUT-N(1)
+```
+
 Still legal: `LENGTH OF` the table itself (`LENGTH OF G` counts the
 elements), `LENGTH OF` a `WORKING-STORAGE` leaf, a subscripted read
 (`INPUT-N(1)`), a no-`PIC` leaf, reads the language already resolves
@@ -872,6 +880,57 @@ prog.cabol:16:30: error: [CBL-71] LENGTH OF a group item is not defined in CABOL
 
 Register entries: CBL-69, CBL-70, CBL-71, CBL-72, CBL-73, CBL-76 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+`LENGTH OF` a `PIC X`/`PIC A` `LINKAGE` leaf declared
+`USAGE BYTE-STRING` is its run-time byte length, exactly like a
+`DISPLAY` alphanumeric leaf (a 3-byte datum gives `3`, a 5-byte
+datum gives `5`, at every budget and optimization level). Plain
+`USAGE DATA` keeps its previous behaviour.
+
+## SEARCH steps INDEXED BY indices
+
+On the Cardano target, `SEARCH` over a table declared with
+`OCCURS ... INDEXED BY` steps the first `INDEXED BY` index,
+following COBOL. The scan starts from the index's current value,
+so the program `SET`s the index first, as in COBOL (an index that
+is never `SET` starts at `1`):
+
+```cobol
+       15 G OCCURS 2 TIMES INDEXED BY GI.
+          20 INPUT-N PIC 9(3).
+       ...
+           SET GI TO 1.
+           SEARCH G
+               WHEN INPUT-N(GI) = 7
+                   COMPUTE L = 1
+           END-SEARCH.
+```
+
+`WHEN` conditions are tested in order at each position, starting
+from the index's entry value (positions below it are skipped). On
+the first true `WHEN`, its statements run and the search ends
+with the index holding that position: on datum `[5, 7]` the
+search above stores `L = 1` with `GI = 2`; on `[7, 5]` it stores
+`L = 1` with `GI = 1`. If the index passes the table size (or
+starts above it), `AT END` runs when present, otherwise control
+continues after `END-SEARCH`. After an exhausted scan the index
+holds the table size plus one (`GI = 3` for the 2-element table
+above); when the scan never starts (entry above the size) the
+entry value is untouched. Tables without `INDEXED BY` keep the
+historical implicit `<table>_IDX` index, byte-for-byte.
+
+`SEARCH ... VARYING` follows COBOL too: `VARYING` the table's
+own index name steps that index; `VARYING` another index or item
+steps it in parallel with the first `INDEXED BY` index (before,
+only the `VARYING` name stepped). `SEARCH ALL` is the same
+single-`WHEN` linear scan with the found position in the table
+index (CABOL has no `ASCENDING`/`DESCENDING KEY`). This holds on
+the pasted (inlined) path and the shared-`PERFORM` path, and for
+`LINKAGE` (datum) tables as well as `WORKING-STORAGE` tables.
+As a compatibility alias, the implicit `<table>_IDX` steps
+alongside on `INDEXED BY` tables, so `WHEN`s written against it
+keep examining each position; the decided index is the
+`INDEXED BY` one.
 
 ## FUNCTION argument kinds (CBL-74)
 

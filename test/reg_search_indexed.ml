@@ -1,0 +1,334 @@
+(** Lane 65 regression: SEARCH honours INDEXED BY, and LENGTH OF a
+    PIC X/A USAGE BYTE-STRING LINKAGE leaf measures run-time bytes.
+
+    Every value case compiles a program in-process and evaluates it
+    with the real [pluc] on PATH (fail closed when absent), at the
+    ambient budget (pasted path) and at
+    [CABOL_DEBUG_PERFORM_CALL_BUDGET=0] (shared path). Datum
+    [5, 7] is [Constr 0 [List [Constr 0 [I 5], Constr 0 [I 7]]]:
+    each table element is a one-field group holding the integer. *)
+
+open OUnit2
+
+module Parse = Cabol_parser.Parse
+module Transform = Cabol_cps.Transform
+module Field_analysis = Cabol_cps.Field_analysis
+module Backend = Cabol_backend
+module Opt = Cabol_common.Optimization_level
+
+let require_pluc () =
+  match Sys.getenv_opt "PATH" with
+  | None -> assert_failure "PATH is not set; cannot find pluc"
+  | Some _ -> (
+      match Unix.system "command -v pluc >/dev/null 2>&1" with
+      | Unix.WEXITED 0 -> ()
+      | _ -> assert_failure "pluc is not on PATH")
+
+let txinfo =
+  "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], \
+   Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 \
+   [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map \
+   [], List [], Constr 1 [], I 0]"
+
+let spending_arg datum_data =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I \
+     0], Constr 0 [%s]]]))"
+    txinfo datum_data
+
+let datum57 = "Constr 0 [List [Constr 0 [I 5], Constr 0 [I 7]]]"
+let datum75 = "Constr 0 [List [Constr 0 [I 7], Constr 0 [I 5]]]"
+let datum55 = "Constr 0 [List [Constr 0 [I 5], Constr 0 [I 5]]]"
+let datum_filler = "Constr 0 [B #00]"
+let datum_3bytes = "Constr 0 [Constr 0 [B #616263]]"
+let datum_5bytes = "Constr 0 [Constr 0 [B #6162636465]]"
+
+let compile_source ~label ~source =
+  match Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse error: %s" label
+           (Parse.format_error err))
+  | Ok program -> (
+      let cps, _synthetic_locs =
+        Transform.transform_program_with_locations program
+      in
+      let field_info = Field_analysis.analyze_program program cps in
+      let input : Backend.Backend_input.t =
+        {
+          program = cps;
+          source_files =
+            [ { path = label ^ ".cabol"; content = Some source } ];
+          field_strategy = Backend.Backend_input.Cabol_fields field_info;
+          language_id = "cabol";
+          language_version = "0.0.0";
+          purpose = None;
+          source_map_locs = None;
+        }
+      in
+      let config =
+        { (Backend.Backend_config.default ()) with optimization = Opt.O3 }
+      in
+      let outcome = Backend.Compile.compile_from_cps config input in
+      match outcome.artifacts with
+      | Some arts -> arts.Backend.Backend_artifacts.uplc_text
+      | None ->
+          assert_failure
+            (Printf.sprintf "%s: compile failed: %s" label
+               (String.concat "; "
+                  (List.map Backend.Diagnostic.to_string
+                     outcome.diagnostics))))
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let n = in_channel_length ic in
+      let buf = Bytes.create n in
+      really_input ic buf 0 n;
+      Bytes.to_string buf)
+
+(** Compile with [CABOL_DEBUG_PERFORM_CALL_BUDGET] set to [budget] in
+    a forked child only (OUnit2 fails tests that mutate their own
+    environment). Mirrors reg_CBL58_perform_occurs_capture. *)
+let compile_isolated ~label ~source ~budget =
+  let out_path = Filename.temp_file "reg_sidx_uplc_" ".uplc" in
+  let err_path = Filename.temp_file "reg_sidx_err_" ".txt" in
+  match Unix.fork () with
+  | 0 -> (
+      (try
+         (match budget with
+         | Some n ->
+             Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
+               (string_of_int n)
+         | None -> ())
+       with _ -> ());
+      (try
+         let uplc = compile_source ~label ~source in
+         let oc = open_out_bin out_path in
+         Fun.protect
+           ~finally:(fun () -> close_out_noerr oc)
+           (fun () -> output_string oc uplc);
+         exit 0
+       with exn ->
+         (try
+            let oc = open_out_bin err_path in
+            Fun.protect
+              ~finally:(fun () -> close_out_noerr oc)
+              (fun () -> output_string oc (Printexc.to_string exn))
+          with Sys_error _ -> ());
+         exit 1))
+  | pid -> (
+      let _, status = Unix.waitpid [] pid in
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ ->
+          let msg =
+            try read_file err_path with Sys_error _ -> "child failed"
+          in
+          (try Sys.remove out_path with Sys_error _ -> ());
+          (try Sys.remove err_path with Sys_error _ -> ());
+          assert_failure
+            (Printf.sprintf "%s: isolated compile failed: %s" label msg));
+      let uplc = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ());
+      uplc)
+  | exception _ -> assert_failure (label ^ ": fork failed")
+
+let eval_uplc uplc_text arg =
+  let uplc_path = Filename.temp_file "reg_sidx_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove uplc_path with Sys_error _ -> ())
+    (fun () ->
+      let output = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr output)
+        (fun () -> output_string output uplc_text);
+      let stdout_path = Filename.temp_file "reg_sidx_" ".out" in
+      let stderr_path = Filename.temp_file "reg_sidx_" ".err" in
+      Fun.protect
+        ~finally:(fun () ->
+          (try Sys.remove stdout_path with Sys_error _ -> ());
+          (try Sys.remove stderr_path with Sys_error _ -> ()))
+        (fun () ->
+          let status =
+            Sys.command
+              (Printf.sprintf "pluc --timeout 60 %s --arg %s > %s 2>%s"
+                 (Filename.quote uplc_path) (Filename.quote arg)
+                 (Filename.quote stdout_path)
+                 (Filename.quote stderr_path))
+          in
+          let err =
+            try read_file stderr_path with Sys_error _ -> ""
+          in
+          (status, read_file stdout_path ^ "\n[stderr]\n" ^ err)))
+
+let first_line s =
+  match String.split_on_char '\n' (String.trim s) with
+  | first :: _ -> String.trim first
+  | [] -> ""
+
+let check_value ~label ~uplc ~arg ~want =
+  let status, out = eval_uplc uplc arg in
+  assert_bool
+    (Printf.sprintf "%s: expected ACCEPT (status 0), got %d out %s" label
+       status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status = 0);
+  assert_equal ~msg:(label ^ ": value") want (first_line out)
+
+let count_sub needle haystack =
+  let n = String.length needle and h = String.length haystack in
+  let rec go i acc =
+    if i + n > h then acc
+    else if String.sub haystack i n = needle then go (i + 1) (acc + 1)
+    else go (i + 1) acc
+  in
+  go 0 0
+
+let linkage_table_prog ~id ~returns ~setup ~search =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES INDEXED BY GI.\n                20 INPUT-N PIC 9(3).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n%s%s           GOBACK RETURNING %s.\n       END CONTRACT %s.\n"
+    id setup search returns id
+
+let find_l_prog ~id ~set_to =
+  linkage_table_prog ~id ~returns:"L"
+    ~setup:(Printf.sprintf "           SET GI TO %d.\n" set_to)
+    ~search:
+      "           SEARCH G\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n"
+
+let find_gi_prog ~id ~set_to =
+  linkage_table_prog ~id ~returns:"GI"
+    ~setup:(Printf.sprintf "           SET GI TO %d.\n" set_to)
+    ~search:
+      "           SEARCH G\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n"
+
+let atend_prog ~id ~set_to ~returns =
+  linkage_table_prog ~id ~returns
+    ~setup:(Printf.sprintf "           SET GI TO %d.\n" set_to)
+    ~search:
+      "           SEARCH G\n               AT END COMPUTE L = 9\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n"
+
+let twowhen_prog =
+  linkage_table_prog ~id:"REG-SIDX-TWO" ~returns:"L"
+    ~setup:"           SET GI TO 1.\n"
+    ~search:
+      "           SEARCH G\n               WHEN INPUT-N(GI) = 9\n                   COMPUTE L = 1\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 2\n           END-SEARCH.\n"
+
+let ws_prog ~id ~returns =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       01 G OCCURS 2 TIMES INDEXED BY GI.\n          05 INPUT-N PIC 9(3) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 FILLER PIC X(1).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           MOVE 5 TO INPUT-N(1).\n           MOVE 7 TO INPUT-N(2).\n           SET GI TO 1.\n           SEARCH G\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n           GOBACK RETURNING %s.\n       END CONTRACT %s.\n"
+    id returns id
+
+let implicit_prog =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. REG-SIDX-IMPL.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES INDEXED BY GI.\n                20 INPUT-N PIC 9(3).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           SET GI TO 1.\n           SEARCH G\n               WHEN INPUT-N(G_IDX) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n           GOBACK RETURNING L.\n       END CONTRACT REG-SIDX-IMPL.\n"
+
+let shared_prog =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. REG-SIDX-SHARED.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES INDEXED BY GI.\n                20 INPUT-N PIC 9(3).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           PERFORM MEASURE.\n           PERFORM MEASURE.\n           GOBACK RETURNING L.\n       MEASURE.\n           SET GI TO 1.\n           SEARCH G\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n       END CONTRACT REG-SIDX-SHARED.\n"
+
+let sall_prog ~id ~returns =
+  linkage_table_prog ~id ~returns
+    ~setup:"           SET GI TO 1.\n"
+    ~search:
+      "           SEARCH ALL G\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n"
+
+let len_prog ~id =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G.\n                20 TX-ID PIC X(32) USAGE BYTE-STRING.\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           PERFORM MEASURE.\n           PERFORM MEASURE.\n           GOBACK RETURNING L.\n       MEASURE.\n           COMPUTE L = LENGTH OF TX-ID.\n       END CONTRACT %s.\n"
+    id id
+
+(* Budget modes: ambient (pasted path) and 0 (shared path). *)
+let budgets = [ ("default", None); ("b0", Some 0) ]
+
+(* [~shares]: the program PERFORMs a paragraph twice, so budget 0
+   must take the shared path (asserted); straight-line programs
+   paste at every budget. *)
+let test_value ~label ~source ~datum ~want ?(shares = false) _ =
+  require_pluc ();
+  List.iter
+    (fun (budget_name, budget) ->
+      let uplc =
+        compile_isolated
+          ~label:(label ^ "-" ^ budget_name)
+          ~source ~budget
+      in
+      (if shares && budget = Some 0 then
+         assert_bool
+           (label ^ ": budget 0 must take the shared path")
+           (count_sub "__cabol_perf_fn_" uplc > 0));
+      check_value
+        ~label:(label ^ " " ^ budget_name)
+        ~uplc ~arg:(spending_arg datum) ~want)
+    budgets
+
+let suite =
+  "reg_search_indexed"
+  >::: [
+         (* [5,7] found at 2. *)
+         "found-at-2" >:: test_value ~label:"found-at-2"
+           ~source:(find_l_prog ~id:"REG-SIDX-F2" ~set_to:1)
+           ~datum:datum57 ~want:"(program 1.1.0 (con integer 1))";
+         "gi-after-found" >:: test_value ~label:"gi-after-found"
+           ~source:(find_gi_prog ~id:"REG-SIDX-GI2" ~set_to:1)
+           ~datum:datum57 ~want:"(program 1.1.0 (con integer 2))";
+         (* [7,5] found at 1. *)
+         "found-at-1" >:: test_value ~label:"found-at-1"
+           ~source:(find_l_prog ~id:"REG-SIDX-F1" ~set_to:1)
+           ~datum:datum75 ~want:"(program 1.1.0 (con integer 1))";
+         "gi-after-found-1" >:: test_value ~label:"gi-after-found-1"
+           ~source:(find_gi_prog ~id:"REG-SIDX-GI1" ~set_to:1)
+           ~datum:datum75 ~want:"(program 1.1.0 (con integer 1))";
+         (* [5,5] AT END, GI one past the end. *)
+         "at-end" >:: test_value ~label:"at-end"
+           ~source:(atend_prog ~id:"REG-SIDX-AE" ~set_to:1 ~returns:"L")
+           ~datum:datum55 ~want:"(program 1.1.0 (con integer 9))";
+         "gi-after-at-end" >:: test_value ~label:"gi-after-at-end"
+           ~source:(atend_prog ~id:"REG-SIDX-AEG" ~set_to:1 ~returns:"GI")
+           ~datum:datum55 ~want:"(program 1.1.0 (con integer 3))";
+         (* SET GI TO 2 with [7,5]: position 1 skipped, no retreat. *)
+         "start-at-2" >:: test_value ~label:"start-at-2"
+           ~source:(find_l_prog ~id:"REG-SIDX-S2" ~set_to:2)
+           ~datum:datum75 ~want:"(program 1.1.0 (con integer 0))";
+         (* Two WHENs tested in order at each position. *)
+         "two-when" >:: test_value ~label:"two-when" ~source:twowhen_prog
+           ~datum:datum57 ~want:"(program 1.1.0 (con integer 2))";
+         (* WORKING-STORAGE table. *)
+         "ws-found" >:: test_value ~label:"ws-found"
+           ~source:(ws_prog ~id:"REG-SIDX-WS" ~returns:"L")
+           ~datum:datum_filler
+           ~want:"(program 1.1.0 (con integer 1))";
+         "ws-gi" >:: test_value ~label:"ws-gi"
+           ~source:(ws_prog ~id:"REG-SIDX-WSG" ~returns:"GI")
+           ~datum:datum_filler
+           ~want:"(program 1.1.0 (con integer 2))";
+         (* Implicit G_IDX compatibility alias. *)
+         "implicit-idx" >:: test_value ~label:"implicit-idx"
+           ~source:implicit_prog ~datum:datum57
+           ~want:"(program 1.1.0 (con integer 1))";
+         (* SEARCH ALL: found position in GI. *)
+         "search-all" >:: test_value ~label:"search-all"
+           ~source:(sall_prog ~id:"REG-SIDX-SA" ~returns:"L")
+           ~datum:datum57 ~want:"(program 1.1.0 (con integer 1))";
+         "search-all-gi" >:: test_value ~label:"search-all-gi"
+           ~source:(sall_prog ~id:"REG-SIDX-SAG" ~returns:"GI")
+           ~datum:datum57 ~want:"(program 1.1.0 (con integer 2))";
+         (* Shared paragraph at budget 0. *)
+         "shared" >:: test_value ~label:"shared" ~source:shared_prog
+           ~shares:true ~datum:datum57
+           ~want:"(program 1.1.0 (con integer 1))";
+         (* LENGTH OF a BYTE-STRING LINKAGE leaf: run-time bytes. *)
+         "len-bytes-3" >:: test_value ~label:"len-bytes-3"
+           ~source:(len_prog ~id:"REG-SIDX-LEN")
+           ~shares:true ~datum:datum_3bytes
+           ~want:"(program 1.1.0 (con integer 3))";
+         "len-bytes-5" >:: test_value ~label:"len-bytes-5"
+           ~source:(len_prog ~id:"REG-SIDX-LEN")
+           ~shares:true ~datum:datum_5bytes
+           ~want:"(program 1.1.0 (con integer 5))";
+       ]
+
+let () = run_test_tt_main suite

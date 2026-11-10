@@ -8594,32 +8594,78 @@ let refuse_bare_occurs_leaf_length_of ctx expr id linkage_chain =
               | Some (n, _) when n > 0 -> true
               | _ -> leaf.occurs_dynamic
             in
+            (* Lane 65 (ITEM C, N4): when the refused name is itself a
+               group, the hint names a subscripted PIC leaf under it
+               (a bare [H(1)] would still be a group and hit CBL-71);
+               leaves keep today's message. *)
+            let rec first_pic_leaf subs =
+              List.find_map
+                (fun (entry : data_entry node) ->
+                  match entry.node with
+                  | DataDescription d -> (
+                      match d.picture with
+                      | Some _ when not (has_data_children d) -> Some d.name
+                      | _ -> first_pic_leaf d.subordinates)
+                  | ConditionName _ -> None)
+                subs
+            in
+            let group_hint occ_name table_phrase =
+              match first_pic_leaf leaf.subordinates with
+              | Some leaf_name ->
+                  Printf.sprintf
+                    "%s is a group element of the table %s %s; use a \
+                     subscripted PIC leaf, e.g. %s(1)"
+                    id occ_name table_phrase leaf_name
+              | None ->
+                  Printf.sprintf
+                    "%s is a group element of the table %s %s; \
+                     subscript the table to a PIC leaf"
+                    id occ_name table_phrase
+            in
+            let is_group = has_data_children leaf in
             if leaf_has_occurs then ()
             else
               match nearest_occurs_desc (List.rev rest_rev) with
               | None -> ()
               | Some occ -> (
                   let at = length_operand_loc expr () in
+                  let occ_name = occ.name in
                   match occ.occurs with
                   | Some (n, _) when n > 0 ->
+                      let message =
+                        if is_group then
+                          group_hint occ_name
+                            (Printf.sprintf "(OCCURS %d TIMES)" n)
+                        else
+                          Printf.sprintf
+                            "%s is an element of the table %s (OCCURS \
+                             %d TIMES); use a subscript, e.g. %s(1)"
+                            id occ_name n id
+                      in
                       Error.raise
-                        (Error.StringRule
-                           ( at,
-                             "CBL-81",
-                             Printf.sprintf
-                               "%s is an element of the table %s (OCCURS \
-                                %d TIMES); use a subscript, e.g. %s(1)"
-                               id occ.name n id ))
+                        (Error.StringRule (at, "CBL-81", message))
                   | _ when occ.occurs_dynamic ->
+                      let message =
+                        if is_group then
+                          Printf.sprintf
+                            "%s is a group element of the variable-length \
+                             table %s (OCCURS DYNAMIC); %s"
+                            id occ_name
+                            (match first_pic_leaf leaf.subordinates with
+                            | Some leaf_name ->
+                                Printf.sprintf
+                                  "use a subscripted PIC leaf, e.g. %s(1)"
+                                  leaf_name
+                            | None -> "subscript the table to a PIC leaf")
+                        else
+                          Printf.sprintf
+                            "%s is an element of the variable-length \
+                             table %s (OCCURS DYNAMIC); use a subscript, \
+                             e.g. %s(1)"
+                            id occ_name id
+                      in
                       Error.raise
-                        (Error.StringRule
-                           ( at,
-                             "CBL-81",
-                             Printf.sprintf
-                               "%s is an element of the variable-length \
-                                table %s (OCCURS DYNAMIC); use a \
-                                subscript, e.g. %s(1)"
-                               id occ.name id ))
+                        (Error.StringRule (at, "CBL-81", message))
                   | _ -> ()))
         | [] -> ())
     | None -> ()
