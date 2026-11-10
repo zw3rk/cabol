@@ -614,14 +614,7 @@
  (name reg_C07_lexer_columns)
  (libraries cabol.parser cabol.common cabol_cps cabol.backend cabol.uplc
    cabol.kernel cabol.midnight ounit2)
- (modules reg_C07_lexer_columns)
- ; Lane 66: links cabol.midnight, so the family gate may skip it with
- ; CABOL_GATE_SKIP_MIDNIGHT=1 (wrapper prints one SKIPPED line, exit 0).
- (deps
-  (env_var CABOL_GATE_SKIP_MIDNIGHT)
-  ../scripts/test/skip_unless.sh)
- (action
-  (run %{dep:../scripts/test/skip_unless.sh} reg_C07_lexer_columns %{test})))
+ (modules reg_C07_lexer_columns))
 
 ; DEF-C-02: CIP-57 blueprint PIC category — X/A checked before 9.
 (test
