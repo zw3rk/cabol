@@ -368,6 +368,16 @@ val first_indexed_by_name :
 val search_stepped_indices :
   Transform_context.context -> string -> string option -> string list
 
+(** Lane 65 r2 (B2/B4): whether a [SEARCH ... VARYING] name reads as
+    a plain integer in the pre-SEARCH context (flow-local binder,
+    declared [INDEXED BY] name, or numeric-picture data item). *)
+val search_varying_reads_as_integer :
+  Transform_context.context -> string -> bool
+
+(** Lane 65 r2 (B2): whether the [VARYING] entry read arrives as Data
+    (LINKAGE-denoting, unshadowed) and needs a [PUnIData] unwrap. *)
+val search_varying_is_data : Transform_context.context -> string -> bool
+
 (** The declared picture an [EVALUATE MATCHING] arm bind converts by
     (round 12, F3): the picture of the declaration the shared bare
     resolution binds; [None] when the bind shadows no declared

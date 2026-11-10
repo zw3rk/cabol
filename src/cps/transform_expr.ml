@@ -498,6 +498,63 @@ let search_stepped_indices ctx table_name varying =
   search_stepped_indices_entries ctx.working_storage_entries
     ctx.linkage_records table_name varying
 
+(** Lane 65 r2 (B2/B4): whether a [SEARCH ... VARYING] name reads as
+    a plain integer in the pre-SEARCH context, so the COBOL
+    parallel-increment offset — and inline-loop accumulator threading
+    — can be computed from its entry value. True for flow-local
+    bindings (an outer SEARCH position [TLet], a loop counter or
+    accumulator: integers by construction; tables excluded), for
+    declared [INDEXED BY] names of any table (the program-outermost
+    [TLet] binds 1 and [SET] rebinds an integer), and for declared
+    data items with a numeric-storage picture (a LINKAGE one arrives
+    as Data and is unwrapped by the caller — see
+    [search_varying_is_data]). Anything else (undeclared names,
+    groups, alphanumeric items) keeps the legacy position-literal
+    binding, so those programs still compile exactly as before. *)
+let search_varying_reads_as_integer ctx v =
+  match List.assoc_opt v ctx.local_overrides with
+  | Some (_, K_table _) -> false
+  | Some _ -> true
+  | None ->
+      (* Declared [INDEXED BY] on any table (self-contained scan:
+         [collect_data_index_names] is defined later in this file). *)
+      let rec is_index entries =
+        List.exists
+          (fun entry ->
+            match entry.node with
+            | DataDescription d -> (
+                (match d.occurs with
+                | Some (_, Some idx) -> same_ident idx v
+                | _ -> false)
+                || is_index d.subordinates)
+            | ConditionName _ -> false)
+          entries
+      in
+      if
+        is_index ctx.working_storage_entries
+        || List.exists
+             (fun (_, _, entries) -> is_index entries)
+             ctx.linkage_records
+      then true
+      else (
+        match find_data_desc ctx v with
+        | None -> false
+        | Some _ -> (
+            match find_pic ctx v with
+            | Some pic -> Transform_perf.pic_is_numeric_storage pic
+            | None -> false))
+
+(** Lane 65 r2 (B2): whether the [VARYING] entry read needs a Data
+    unwrap — exactly the dynamic-subscript rule ([transform_operand]'s
+    [OpArrayAccess] arm): a LINKAGE-denoting name not shadowed by a
+    flow-local binding arrives as Data. Callers unwrap with
+    [PUnIData]; every other readable name reads as a raw integer. *)
+let search_varying_is_data ctx v =
+  (not (List.mem_assoc v ctx.local_overrides))
+  && Field_resolver.find_field_hierarchical ctx.linkage_records
+       ctx.linkage_param_names v
+     <> None
+
 (** Pre-pass: collect the multiply-bound names of a program
     (case-insensitive: the result holds uppercase spellings bound
     twice or more). Sources: every [DataDescription] name in

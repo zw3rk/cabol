@@ -4744,8 +4744,11 @@ and transform_search_stmt ctx = function
       transform_search_unrolled ctx table_name varying when_clauses at_end
   | SearchAll { table_name; at_end; when_clause } ->
       (* Linear scan — the CABOL grammar carries no sort key so binary
-         search isn't safe. Treat as a single-WHEN SearchBasic. *)
-      transform_search_unrolled ctx table_name None [when_clause] at_end
+         search isn't safe. Treat as a single-WHEN SearchBasic, but
+         COBOL ignores the entry index (lane 65 r2 B1): the ALL path
+         always starts at 1. *)
+      transform_search_unrolled ~ignore_entry:true ctx table_name None
+        [when_clause] at_end
 
 (** SEARCH compiles into an unrolled TIf chain over the static OCCURS
     count of [table_name]. At each index position the WHEN conditions
@@ -4768,11 +4771,32 @@ and transform_search_stmt ctx = function
     step exactly today's single index with no guard, so that path
     is byte-identical.
 
+    Lane 65 r2 (B1): SEARCH ALL ignores the entry index (ISO 2002
+    14.8.33.3 format 2; IBM LRM: "the initial setting of the
+    index-name ... is ignored") — the ALL path ([ignore_entry])
+    always scans from 1; a hit still lands the found position in
+    the table index, and an exhausted scan pins [occurs + 1]
+    (COBOL leaves the index unpredictable there; CABOL pins the
+    serial value deterministically).
+
+    Lane 65 r2 (B2): when VARYING names an index of another table
+    or a data item, COBOL increments it by the same amount and at
+    the same time as the searched table's index (ISO 2002 14.8.33.3
+    format 1; IBM LRM VARYING rules) — it is never assigned the
+    position. The entry captures the base offset
+    [voff = VARYING_entry - INDEX_entry] once, and each position
+    binds [VARYING = position + voff]. Only when the VARYING name
+    reads as an integer in the pre-SEARCH context (see
+    [Transform_expr.search_varying_reads_as_integer]) — anything
+    else, and tables without INDEXED BY, keep the legacy
+    position-literal binding byte-for-byte.
+
     Unrolling keeps SEARCH a pure sequence of statements — mutations
     (MOVE / ADD / etc.) flow forward through the surrounding sequence
     combinator's terminal-VUnit threading without needing fix-
     combinator accumulator plumbing. *)
-and transform_search_unrolled ctx table_name varying when_clauses at_end =
+and transform_search_unrolled ?(ignore_entry = false) ctx table_name
+    varying when_clauses at_end =
   let stepped =
     Transform_expr.search_stepped_indices ctx table_name varying
   in
@@ -4782,6 +4806,29 @@ and transform_search_unrolled ctx table_name varying when_clauses at_end =
      guards positions. *)
   let indexed_by =
     Transform_expr.first_indexed_by_name ctx table_name
+  in
+  (* Lane 65 r2 (B2): [Some v] exactly when the COBOL offset rule
+     applies — INDEXED BY table, VARYING names something other than
+     the table's own index, and the name reads as an integer at
+     entry. [None] keeps the legacy position-literal binding for
+     every stepped name. *)
+  let offset_varying =
+    match indexed_by, varying with
+    | Some first_idx, Some v
+      when not (Transform_expr.same_ident v first_idx) ->
+        if Transform_expr.search_varying_reads_as_integer ctx v then
+          Some v
+        else None
+    | _ -> None
+  in
+  (* Base offset [voff_var = VARYING_entry - INDEX_entry], bound once
+     at SEARCH entry whenever the offset rule applies. Minted lazily:
+     minting unconditionally would renumber downstream binders on
+     every other path, breaking their byte identity. *)
+  let voff_var =
+    match offset_varying with
+    | Some _ -> fresh_var "search_voffbase"
+    | None -> ""
   in
   let inner_ctx =
     { ctx with
@@ -4814,13 +4861,35 @@ and transform_search_unrolled ctx table_name varying when_clauses at_end =
         TIf (TVar holds, yes, no),
         TPrimApp (PLte, [ TVar var; mk_value (VInt bound) ], k) )
   in
+  (* [bind_at value body] binds every stepped index for a position
+     holding [value]: the offset VARYING name (if any) binds
+     [value + voff], every other stepped name binds the literal.
+     With no offset rule this is exactly the historical fold, so
+     those paths are byte-identical. *)
+  let bind_at value body =
+    match offset_varying with
+    | None ->
+        List.fold_right
+          (fun v acc -> TLet (v, value, acc))
+          stepped body
+    | Some vv ->
+        let k = fresh_cont "search_voff" in
+        let others =
+          List.fold_right
+            (fun v acc ->
+              if Transform_expr.same_ident v vv then acc
+              else TLet (v, value, acc))
+            stepped body
+        in
+        TLetCont
+          (k, [ vv ], others, TPrimApp (PAdd, [ value; mk_var voff_var ], k))
+  in
   (* [start_opt] carries the entry-index binder on the INDEXED BY
      path ([None] keeps the legacy path minting nothing new, so its
      bytes are untouched). *)
   let test_at start_opt index continue =
-    (* Bind every stepped index to the position literal and build a
-       TIf-chain over the WHEN clauses, falling through to
-       [continue] when nothing matches. *)
+    (* Bind every stepped index and build a TIf-chain over the WHEN
+       clauses, falling through to [continue] when nothing matches. *)
     let body_ctx = inner_ctx in
     let rec test_clauses = function
       | [] -> continue
@@ -4833,13 +4902,41 @@ and transform_search_unrolled ctx table_name varying when_clauses at_end =
           TIf (cond_term, then_branch, test_clauses rest)
     in
     let at_position =
-      List.fold_right
-        (fun v acc -> TLet (v, mk_value (VInt index), acc))
-        stepped (test_clauses when_clauses)
+      bind_at (mk_value (VInt index)) (test_clauses when_clauses)
     in
     match start_opt with
     | None -> at_position
     | Some start_var -> guard_le start_var index at_position continue
+  in
+  (* Capture the entry values on the serial INDEXED BY path: the
+     table index into [start_var] always, plus the offset base
+     [voff_var = VARYING_entry - INDEX_entry] when the offset rule
+     applies (a LINKAGE VARYING entry arrives as Data and is
+     unwrapped, exactly like a dynamic subscript index). *)
+  let with_entry start_var first_idx body =
+    let after_index =
+      match offset_varying with
+      | None -> body
+      | Some vv ->
+          let vent = fresh_var "search_ventry" in
+          let koff = fresh_cont "search_voffbase" in
+          let bind_voff rest =
+            TLetCont
+              ( koff,
+                [ voff_var ],
+                rest,
+                TPrimApp (PSub, [ mk_var vent; mk_var start_var ], koff) )
+          in
+          if Transform_expr.search_varying_is_data ctx vv then
+            let k = fresh_cont "search_ventry" in
+            TLetCont
+              ( k,
+                [ vent ],
+                bind_voff body,
+                TPrimApp (PUnIData, [ mk_var vv ], k) )
+          else TLet (vent, mk_var vv, bind_voff body)
+    in
+    TLet (start_var, TVar first_idx, after_index)
   in
   match indexed_by with
   | None ->
@@ -4848,6 +4945,20 @@ and transform_search_unrolled ctx table_name varying when_clauses at_end =
         else test_at None i (build (i + 1))
       in
       build 1
+  | Some _ when ignore_entry ->
+      (* Lane 65 r2 (B1): the entry index is ignored — the scan
+         always runs positions 1..occurs. A hit binds the found
+         position; exhaustion pins [occurs + 1]. *)
+      let at_end_all =
+        bind_at
+          (mk_value (VInt (occurs_count + 1)))
+          not_found_branch
+      in
+      let rec rebuild i =
+        if i > occurs_count then at_end_all
+        else test_at None i (rebuild (i + 1))
+      in
+      rebuild 1
   | Some first_idx ->
       (* Start from the table index's entry value (the first
          INDEXED BY name — never the VARYING name, which merely
@@ -4857,16 +4968,16 @@ and transform_search_unrolled ctx table_name varying when_clauses at_end =
       let start_var = fresh_var "search_start" in
       let at_end_indexed =
         guard_le start_var occurs_count
-          (List.fold_right
-             (fun v acc -> TLet (v, mk_value (VInt (occurs_count + 1)), acc))
-             stepped not_found_branch)
+          (bind_at
+             (mk_value (VInt (occurs_count + 1)))
+             not_found_branch)
           not_found_branch
       in
       let rec rebuild i =
         if i > occurs_count then at_end_indexed
         else test_at (Some start_var) i (rebuild (i + 1))
       in
-      TLet (start_var, TVar first_idx, rebuild 1)
+      with_entry start_var first_idx (rebuild 1)
 
 (** Look up the OCCURS count for a table identifier — first in
     working_storage_entries, then in linkage_records. Defaults to 0
