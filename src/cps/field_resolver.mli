@@ -78,8 +78,8 @@ val resolve_qualified_field :
 type occurs_descent_step =
   | Field of int
       (** Select the subordinate at this 0-based Constr position. *)
-  | Table of string * int option
-      (** Index into a nested static OCCURS group (name, static count). *)
+  | Table of string
+      (** Index into a nested static OCCURS group (name). *)
 
 (** Descent from an OCCURS-group element to a nested leaf. *)
 type occurs_parent_info = {

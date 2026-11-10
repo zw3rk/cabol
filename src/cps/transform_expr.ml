@@ -10249,7 +10249,24 @@ and transform_operand ?(whole = None) ?loc ctx op =
             refuse_returned_kind ctx ?loc field kind);
           term)
   | OpQualifiedArray (field, record, indices) -> (
-      (* DEF-B-05: this read used to emit [TPrimApp (PListNth, [list;
+      (* Lane 64r3 (review note N2): a qualified subscripted read over a
+         nested OCCURS descent used to bypass the resolver and fault at
+         run time. Consult the same descent: a blocked shape refuses
+         with the same located CBL-82; a multi-step nested descent has
+         no qualified lowering (the qualifier cannot select among
+         same-named declarations here), so it refuses with a located
+         CBL-82 instead of faulting. A direct-child single step and a
+         flat (no OCCURS above) shape keep the legacy codegen. *)
+      match
+        Field_resolver.find_occurs_descent
+          ctx.linkage_records ctx.linkage_param_names field
+      with
+      | Field_resolver.Unsupported msg ->
+          raise_cbl82 ctx ?loc msg;
+          TError "CBL-82: unsupported OCCURS descent"
+      | Field_resolver.Supported { steps = [ Field_resolver.Field _ ]; _ }
+      | Field_resolver.No_occurs_above -> (
+          (* DEF-B-05: this read used to emit [TPrimApp (PListNth, [list;
          idx], fresh_cont "array") with the continuation never bound —
          the CPS validator rejected every program using it — with the
          args swapped against the codegen's [index; list] order, and the
@@ -10369,6 +10386,14 @@ and transform_operand ?(whole = None) ?loc ctx op =
       | [idx] -> access idx field_term
       | _ -> List.fold_left (fun acc_term idx -> access idx acc_term)
                field_term indices)
+      | Field_resolver.Supported _ ->
+          raise_cbl82 ctx ?loc
+            (Printf.sprintf
+               "%s OF %s with subscripts cannot be read through \
+                nested OCCURS levels; qualified subscripted reads \
+                through nested groups are not supported"
+               field record);
+          TError "CBL-82: qualified nested OCCURS read")
   | OpFunctionCall (fname, args) as call_op ->
       (* FUNCTION fname(args) — pure-value operand form. COBOL's
          intrinsic-function shape, complementary to CALL (which
@@ -11502,15 +11527,18 @@ and transform_nested_occurs_read ?loc ctx arr indices
      fails in a builtin (unListData/unConstrData/headList/tailList),
      never reads silently. *)
   let group_term = field_access_from_result ctx info.group_result in
+  (* Lane 64r3 (R1): a base-root descent has an empty group path — the
+     record param holds the table itself — so the outermost level is
+     the param (record) name, which is the table's own name. *)
   let outer_name =
     match List.rev info.group_result.field_path with
     | last :: _ -> last
-    | [] -> arr
+    | [] -> info.group_result.param_name
   in
   let table_names =
     List.filter_map
       (function
-        | Field_resolver.Table (name, _) -> Some name
+        | Field_resolver.Table name -> Some name
         | Field_resolver.Field _ -> None)
       info.steps
   in
@@ -11667,7 +11695,7 @@ and transform_nested_occurs_read ?loc ctx arr indices
       | Field_resolver.Field pos :: rest ->
           nselect_field elem_term pos (fun selected ->
             descend selected rest idxs)
-      | Field_resolver.Table (name, _) :: rest -> (
+      | Field_resolver.Table name :: rest -> (
           match idxs with
           | [] -> TError "CBL-82: too few subscripts"
           | idx :: rest_idx -> (

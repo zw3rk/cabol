@@ -282,10 +282,10 @@ type occurs_descent_step =
           entries never occupy a Constr slot); an explicit FIELD-INDEX
           on the selected child takes precedence, mirroring
           [position_chain_for_result]. *)
-  | Table of string * int option
-      (** Index into a nested static OCCURS group (name, static count).
-          Only static OCCURS levels produce this step; a DYNAMIC table
-          between the group and the leaf is unsupported (see below). *)
+  | Table of string
+      (** Index into a nested static OCCURS group (name). Only static
+          OCCURS levels produce this step; a DYNAMIC table between the
+          group and the leaf is unsupported (see below). *)
 
 (** Descent from an OCCURS-group element to a nested leaf. *)
 type occurs_parent_info = {
@@ -351,9 +351,10 @@ let find_occurs_descent linkage_records linkage_param_names field_name =
       leaf_desc.name what leaf_desc.name
   in
   (* The description of the OCCURS group a root triple is named
-     for, when the triple's own name carries a static OCCURS (a table
-     sitting directly under SCRIPT-INFO, whose datum param holds the
-     table list itself). Searched in record order like the walk. *)
+     for, when the triple's own name carries an OCCURS clause, static
+     or DYNAMIC (a table sitting directly under SCRIPT-INFO, whose
+     datum param holds the table itself). Searched in record order
+     like the walk. *)
   let record_group_desc record_name =
     let rec scan_entries = function
       | [] -> None
@@ -361,7 +362,8 @@ let find_occurs_descent linkage_records linkage_param_names field_name =
           match entry.node with
           | ConditionName _ -> scan_entries rest
           | DataDescription d ->
-              if same_ident d.name record_name && is_static_table d then
+              if same_ident d.name record_name
+                 && (is_static_table d || d.occurs_dynamic) then
                 Some d
               else (
                 match scan_entries d.subordinates with
@@ -384,18 +386,83 @@ let find_occurs_descent linkage_records linkage_param_names field_name =
        table (its param holds the table list); then the group path is
        empty and the stack's elements all sit below the group. *)
     let above = List.rev stack in
-    let static_above =
+    let statics =
       List.filter (fun (d, _) -> is_static_table d) above
+    in
+    (* Lane 64r3 (R1): the base root is itself an OCCURS level above
+       the leaf, so it seeds the static chain: the root table is the
+       outermost level and the steps start with its element. Without
+       this the root table was consulted only when no static group
+       sat below it, and a base-root table with a nested OCCURS below
+       it misresolved (wrong arity, faulting read). *)
+    let static_above, seeded_base =
+      match base with
+      | Some b when is_static_table b ->
+          if List.exists (fun (d, _) -> d == b) statics then (statics, false)
+          else ((b, 0) :: statics, true)
+      | _ -> (statics, false)
     in
     let outermost, is_base =
       match static_above with
       | [] -> (
           match base with
-          | None -> (leaf_desc, false)
-          | Some b -> (b, true))
-      | _ -> (fst (List.hd static_above), false)
+          | Some b when is_static_table b -> (b, true)
+          | _ -> (leaf_desc, false))
+      | (o, _) :: _ -> (
+          (* A seeded base is the outermost level with the whole stack
+             below it, so it lowers exactly like a base root: empty
+             group path, path headed by the base element. *)
+          match base with
+          | Some _ when seeded_base -> (o, true)
+          | _ -> (o, false))
     in
-    if (not is_base) && static_above = [] then No_occurs_above
+    (* A DYNAMIC table above the outermost static group — the dynamic
+       base root, or a dynamic ancestor above it — refuses the same way
+       as one below it. Base roots need no check here: a static base is
+       the top of the descent, and a dynamic base never reaches the
+       body below (it refuses in the empty-static branch above). *)
+    let dyn_above_outermost =
+      if is_base || static_above = [] then None
+      else
+        let rec drop_through = function
+          | [] -> []
+          | (d, _) :: tl -> if d == outermost then tl else drop_through tl
+        in
+        (match base with
+         | Some b when b.occurs_dynamic -> Some b
+         | _ -> (
+             match
+               List.find_opt
+                 (fun (d, _) -> d.occurs_dynamic)
+                 (drop_through above)
+             with
+             | Some (d, _) -> Some d
+             | None -> None))
+    in
+    if (not is_base) && static_above = [] then
+      (* No static OCCURS above the leaf: a DYNAMIC table at any level
+         above it — outermost in the stack, or the dynamic base root
+         itself — is a located CBL-82 refusal, not a flat-path fault. *)
+      let dyn_above =
+        List.filter (fun (d, _) -> d.occurs_dynamic) above
+      in
+      (match dyn_above, base with
+       | [], (None | Some { occurs_dynamic = false; _ }) ->
+           No_occurs_above
+       | _ ->
+           let blocker =
+             match base with
+             | Some b when b.occurs_dynamic -> b
+             | _ -> fst (List.hd dyn_above)
+           in
+           Unsupported (unsupported_here blocker "DYNAMIC"))
+    else if (not is_base) && dyn_above_outermost <> None then
+      let dyn =
+        match dyn_above_outermost with
+        | Some d -> d
+        | None -> leaf_desc
+      in
+      Unsupported (unsupported_here dyn "DYNAMIC")
     else (
         (* Split the innermost-first ancestor stack at the outermost
            group: [below] runs from the leaf's parent down to the
@@ -463,21 +530,18 @@ let find_occurs_descent linkage_records linkage_param_names field_name =
                    | None -> (
                        let acc =
                          match mid.Cabol_common.Ast.occurs with
-                         | Some (n, _) ->
-                             Table
-                               ( mid.Cabol_common.Ast.name,
-                                 Some n )
-                             :: acc
+                         | Some _ ->
+                             Table mid.Cabol_common.Ast.name :: acc
                          | None -> acc
                        in
                        build acc tl)))
         in
         let leaf_table =
           match leaf_desc.Cabol_common.Ast.occurs with
-          | Some (n, _) ->
+          | Some _ ->
               (* A leaf carrying its own static OCCURS consumes one
                  more subscript after its field is selected. *)
-              [ Table (leaf_desc.Cabol_common.Ast.name, Some n) ]
+              [ Table leaf_desc.Cabol_common.Ast.name ]
           | None -> []
         in
         (match build [] path with
