@@ -215,4 +215,109 @@ let ben_only_suite =
              ben_only_cases)
          [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
 
-let () = run_test_tt_main ("all" >::: [ suite; ben_only_suite ])
+(* Lane 67 (ruling 18, D2): the FC04 one-shot-mint route proves the
+   TxInfo envelope and the Minting currency in the discharged fused
+   guard. Every case compiles the FC04 port in-process and evaluates
+   the UPLC with the real [pluc] against the ledger-valid mint
+   context (must accept) and against envelope/currency mutations
+   (must reject). The mutated rows are the fixed G2b holes: the
+   context tag/arity, the TxInfo kind/tag/15/17/0 forms and the
+   wrong-kind currency. Default and -O1. *)
+let fc04_port_path =
+  match Sys.getenv_opt "KARDA_FC04_PORT" with
+  | Some path when Sys.file_exists path -> path
+  | _ ->
+      let rel = "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda" in
+      let from_cwd = Filename.concat (Sys.getcwd ()) rel in
+      if Sys.file_exists from_cwd then from_cwd
+      else
+        Filename.concat
+          (Filename.dirname Sys.argv.(0))
+          (Filename.concat "../../../../" rel)
+
+let compile_fc04_port ?opt () =
+  let source = read_file fc04_port_path in
+  let out =
+    match opt with
+    | None -> M.compile_located ~path:fc04_port_path source
+    | Some requested_optimization ->
+        M.compile_located_with ~requested_optimization ~path:fc04_port_path
+          source
+  in
+  match out.Compile.artifacts with
+  | Some arts when not (Diagnostic.has_error out.Compile.diagnostics) ->
+      arts.Backend_artifacts.uplc_text
+  | _ ->
+      assert_failure
+        (Printf.sprintf "fc04 port %s: compile failed: %s" fc04_port_path
+           (String.concat "; "
+              (List.map Diagnostic.to_string out.Compile.diagnostics)))
+
+let mint_ctx3 tx si =
+  Printf.sprintf "(con data (Constr 0 [%s, I 0, %s]))" tx si
+let mint_ctx_tag1 tx si =
+  Printf.sprintf "(con data (Constr 1 [%s, I 0, %s]))" tx si
+let mint_ctx_arity4 tx si =
+  Printf.sprintf "(con data (Constr 0 [%s, I 0, %s, I 0]))" tx si
+let mint_tx_valid = "Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #6e6674, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []]"
+let mint_tx_kind_int = "I 0"
+let mint_tx_kind_bytes = "B #"
+let mint_tx_kind_list = "List []"
+let mint_tx_kind_map = "Map []"
+let mint_tx_tag1 = "Constr 1 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #6e6674, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []]"
+let mint_tx_f15 = "Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #6e6674, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 []]"
+let mint_tx_f17 = "Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #6e6674, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 [], I 0]"
+let mint_tx_f0 = "Constr 0 []"
+let mint_si_curint = "Constr 0 [I 0]"
+let mint_si_curlist = "Constr 0 [List []]"
+let mint_si_curmap = "Constr 0 [Map []]"
+let mint_si_curconstr = "Constr 0 [Constr 0 []]"
+let mint_si_valid = "Constr 0 [B #70707070707070707070707070707070707070707070707070707070]"
+
+let fc04_cells =
+  [ ("valid", mint_ctx3 mint_tx_valid mint_si_valid, Accept);
+    ("ctx-tag1",
+     mint_ctx_tag1 mint_tx_valid mint_si_valid, Reject);
+    ("ctx-arity4",
+     mint_ctx_arity4 mint_tx_valid mint_si_valid, Reject);
+    ("txinfo-int", mint_ctx3 mint_tx_kind_int mint_si_valid, Reject);
+    ("txinfo-bytes", mint_ctx3 mint_tx_kind_bytes mint_si_valid, Reject);
+    ("txinfo-list", mint_ctx3 mint_tx_kind_list mint_si_valid, Reject);
+    ("txinfo-map", mint_ctx3 mint_tx_kind_map mint_si_valid, Reject);
+    ("txinfo-tag1", mint_ctx3 mint_tx_tag1 mint_si_valid, Reject);
+    ("txinfo-15", mint_ctx3 mint_tx_f15 mint_si_valid, Reject);
+    ("txinfo-17", mint_ctx3 mint_tx_f17 mint_si_valid, Reject);
+    ("txinfo-0", mint_ctx3 mint_tx_f0 mint_si_valid, Reject);
+    ("currency-int", mint_ctx3 mint_tx_valid mint_si_curint, Reject);
+    ("currency-list", mint_ctx3 mint_tx_valid mint_si_curlist, Reject);
+    ("currency-map", mint_ctx3 mint_tx_valid mint_si_curmap, Reject);
+    ("currency-constr", mint_ctx3 mint_tx_valid mint_si_curconstr, Reject)
+  ]
+
+let fc04_cache : (string, string) Hashtbl.t = Hashtbl.create 4
+let uplc_for opt_label opt =
+  match Hashtbl.find_opt fc04_cache opt_label with
+  | Some uplc -> uplc
+  | None ->
+      let uplc = compile_fc04_port ?opt () in
+      Hashtbl.add fc04_cache opt_label uplc;
+      uplc
+
+let fc04_suite =
+  "karda fc04-mint TxInfo envelope and currency"
+  >::: List.concat_map
+         (fun (opt_label, opt) ->
+           List.map
+             (fun (name, arg, expected) ->
+               (opt_label ^ "/" ^ name) >:: (fun _ ->
+                 let uplc = uplc_for opt_label opt in
+                 let actual =
+                   eval_arg uplc ("karda-fc04/" ^ opt_label ^ "/" ^ name)
+                     arg
+                 in
+                 assert_equal
+                   ~msg:("karda-fc04/" ^ opt_label ^ "/" ^ name)
+                   ~printer:show expected actual))
+             fc04_cells)
+         [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
+let () = run_test_tt_main ("all" >::: [ suite; ben_only_suite; fc04_suite ])
