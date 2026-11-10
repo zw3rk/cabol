@@ -13,7 +13,8 @@ test_guard_flags_eval on 2026-10-17, the adabasic-decode-reuse keep added
 test_adabasic_context_evidence the same day, and the
 adabasic-context-once-no-fc07 keep added test_a4o_context_once_order on
 2026-10-19, lane 61 added test_ledgershape_payload on 2026-11-10); a new
-registration must be added there too.
+registration must be added there too. Lane 67 re-pinned
+test_ledgershape_payload on 2026-11-10 (added the FC04 port.abas dep).
 """
 
 from collections import Counter
@@ -115,7 +116,7 @@ LATER_REGISTRATIONS = {
     '89123173f0a9871735b092ffd5c5926dba20d49a841cbb8fbbf8f16b4e8cb921': 'test name test_guard_flags_eval',
     'afadd0e714c1fa7a0352ae3ee8c9ee9a028c83e82c80a1476f8fcbe2a0b8976a': 'test name test_adabasic_context_evidence',
     'b1db52b9dcdadfbc0074e7adf2624ff70db208f46b3d11beec6a6019f4a655a0': 'test name test_a4o_context_once_order',
-    '50b38960e3d2f36c7369ea653c3112a03145038cabb3f6b333c2c40803eb3306': 'test name test_ledgershape_payload',
+    '3811fb562e9a232b8bf2073a52cdf19cca50b773e457b1992274755d21ad6198': 'test name test_ledgershape_payload',
 }
 
 
