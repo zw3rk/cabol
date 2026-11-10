@@ -487,9 +487,18 @@ let lower_requirement_body_with ?requested_optimization ~output_file ~filename ~
   in
   (* Lane 48r3 B2/B3: GEN-7 empty ACCEPT (no legs) proves the TxInfo
      envelope and the payload shapes through the shared payload gate.
-     Bodies with legs keep their established decode. *)
+     Bodies with legs keep their established decode.
+     Lane 67 (ruling 18, D2): the enrolled mint legs (GEN-5/GEN-10) read
+     the TxInfo mint/inputs fields and the currency through raw walks, so
+     the discharged guard proves the TxInfo envelope and the Minting
+     payload in its own walk here as well; without it a malformed
+     envelope or currency faulted builtins instead of the named check,
+     and long/tagged envelopes accepted. The fused gate is unconditional;
+     this route refuses [--unchecked] outright, so the route contract is
+     unchanged. *)
   let payload_gate =
-    requirements = [] && purpose_gated_always_accept validator.purpose
+    (requirements = [] && purpose_gated_always_accept validator.purpose)
+    || has_mints_exactly_one requirements
   in
   compile_fragment_with ?requested_optimization ~payload_gate ~output_file
     ~filename ~source contract validator fragment
