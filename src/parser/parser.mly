@@ -222,7 +222,7 @@ let r4p1c_reset_params () = Hashtbl.reset r4p1c_params_by_division
    transform and are never refused, so they contribute no entry.
    SEARCH VARYING records its operand (lane 65 r3: a LINKAGE item
    there is a CBL-57 refusal, an undeclared name on an INDEXED BY
-   table a CBL-82 refusal). *)
+   table a CBL-83 refusal). *)
 let cbl57_write_spans : (loc * loc list) list ref = ref []
 
 (* CBL-57 finding 5: the same entries keyed by the statement node the

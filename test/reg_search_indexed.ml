@@ -283,7 +283,7 @@ let vary_link_prog ~id ~shared =
     id body id
 
 (* Lane 65 r3: undeclared VARYING name on an INDEXED BY table (N1).
-   Refused CBL-82 at the VARYING operand. *)
+   Refused CBL-83 at the VARYING operand. *)
 let vary_undecl_prog ~id =
   Printf.sprintf
     "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       01 R PIC 9(5) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES INDEXED BY GI.\n                20 INPUT-N PIC 9(3).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           SET GI TO 2.\n           SEARCH G VARYING Q\n               WHEN INPUT-N(Q) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n           COMPUTE R = L * 10 + GI.\n           GOBACK RETURNING R.\n       END CONTRACT %s.\n"
@@ -635,11 +635,11 @@ let suite =
            ~source:(vary_link_prog ~id:"REG-SIDX-VLINKS" ~shared:true)
            ~code:"CBL-57" ~name:"JJ";
          (* Lane 65 r3 N1: VARYING an undeclared name on an INDEXED BY
-            table refuses CBL-82, at default and b0. *)
+            table refuses CBL-83, at default and b0. *)
          "vary-undeclared-refuses" >:: test_refusal
            ~label:"REG-SIDX-VUNDECL"
            ~source:(vary_undecl_prog ~id:"REG-SIDX-VUNDECL")
-           ~code:"CBL-82" ~name:"Q";
+           ~code:"CBL-83" ~name:"Q";
          (* Lane 65 r3: exact refusal text and VARYING-operand
             location, in-process with clean validation. *)
          "vary-link-located" >:: check_refused
@@ -652,7 +652,7 @@ let suite =
          "vary-undeclared-located" >:: check_refused
            ~label:"REG-SIDX-VUNDECLLOC"
            ~source:(vary_undecl_prog ~id:"REG-SIDX-VUNDECLLOC")
-           ~varying:"Q" ~code:"CBL-82"
+           ~varying:"Q" ~code:"CBL-83"
            ~message:
              "Q is not declared (no DATA DIVISION item, INDEXED BY index, \
               or flow-local binder spells it); SEARCH VARYING needs a \

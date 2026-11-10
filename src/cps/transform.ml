@@ -4799,7 +4799,7 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
     varying when_clauses at_end =
   (* Lane 65 r3 (N1): VARYING an undeclared name on an INDEXED BY
      table silently kept the legacy literal with a MAIN value change;
-     COBOL rejects it. Located CBL-82 refusal (no-op on tables
+     COBOL rejects it. Located CBL-83 refusal (no-op on tables
      without INDEXED BY, for groups/alphanumeric items, for declared
      and bound names, and off the Cardano target). *)
   (match varying with

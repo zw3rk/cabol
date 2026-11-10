@@ -527,7 +527,7 @@ names (which keep base behaviour). `Midnight` targets are unaffected.
 Register entry: CBL-81
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
-## Undeclared SEARCH VARYING names are errors (CBL-82)
+## Undeclared SEARCH VARYING names are errors (CBL-83)
 
 On the Cardano target, `SEARCH ... VARYING` over a table declared
 with `OCCURS ... INDEXED BY` names a data item or index the program
@@ -547,7 +547,7 @@ value differs from a compiler that scans from 1:
 fails with, for example (the `VARYING` operand's location)
 
 ```
-prog.cabol:26:24: error: [CBL-82] Q is not declared (no DATA DIVISION item, INDEXED BY index, or flow-local binder spells it); SEARCH VARYING needs a declared data item or index name.
+prog.cabol:26:24: error: [CBL-83] Q is not declared (no DATA DIVISION item, INDEXED BY index, or flow-local binder spells it); SEARCH VARYING needs a declared data item or index name.
 ```
 
 instead. The refusal fires only on `INDEXED BY` tables and only for
@@ -558,7 +558,7 @@ BY` index, a flow-local binder (loop counter or accumulator, outer
 `SEARCH` position, `MAP` binder), the table's own index or implicit
 `<table>_IDX` compatibility alias, and a ScriptInfo identity name
 all keep their bindings. `Midnight` targets are unaffected.
-Register entry: CBL-82
+Register entry: CBL-83
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Conditions must be Bool (CBL-66)
@@ -972,7 +972,7 @@ examines position 2 with `J = 1`, finds `7`, and ends with `GI =
 2`, `J = 1`; on exhaustion an item that started at `J0` with index
 entry `G0` holds `J0 + (n + 1 - G0)`. A `VARYING` name that names
 nothing declared — no `DATA DIVISION` item, `INDEXED BY` index, or
-flow-local binder — on an `INDEXED BY` table is a located CBL-82
+flow-local binder — on an `INDEXED BY` table is a located CBL-83
 refusal (COBOL rejects the undeclared name; the silent literal is
 gone). A group or an alphanumeric item (declared, but not an
 integer at entry) keeps the historical position-literal binding,

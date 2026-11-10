@@ -12177,7 +12177,7 @@ let search_varying_is_undeclared ctx table_name v =
       && (not (same_ident v (table_name ^ "_IDX")))
       && not (is_scriptinfo_name v))
 
-(** Lane 65 r3 (N1): located CBL-82 refusal for an undeclared
+(** Lane 65 r3 (N1): located CBL-83 refusal for an undeclared
     [SEARCH ... VARYING] name on an INDEXED BY table (see
     [search_varying_is_undeclared]), raised at the VARYING operand
     (write_spans target 0, recorded by the parser). *)
@@ -12186,7 +12186,7 @@ let refuse_undeclared_search_varying ctx table_name v =
     Error.raise
       (Error.StringRule
          ( write_operand_loc ctx ~target:0,
-           "CBL-82",
+           "CBL-83",
            Printf.sprintf
              "%s is not declared (no DATA DIVISION item, INDEXED BY \
               index, or flow-local binder spells it); SEARCH VARYING \

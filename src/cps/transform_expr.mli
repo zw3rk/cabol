@@ -384,7 +384,7 @@ val search_varying_is_data : Transform_context.context -> string -> bool
 val search_varying_is_undeclared :
   Transform_context.context -> string -> string -> bool
 
-(** Lane 65 r3 (N1): located CBL-82 refusal for an undeclared
+(** Lane 65 r3 (N1): located CBL-83 refusal for an undeclared
     [SEARCH ... VARYING] name on an INDEXED BY table. *)
 val refuse_undeclared_search_varying :
   Transform_context.context -> string -> string -> unit
