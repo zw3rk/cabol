@@ -12,11 +12,19 @@
     - field 0 is bytes data (no length check; PasCard has none);
     - field 1 is integer data.
 
-    Anything else ends in the script's reject path ([TError]), never in a
-    later builtin fault. The prefix runs first, before the shared purpose
-    gate, and is verdict-neutral on a context that is not a spending one:
-    the ScriptInfo tag is tested explicitly first, so a non-spending
-    ScriptInfo still reaches its own explicit purpose rejection. *)
+    A reference failing those field checks ends in the script's reject
+    path ([TError]). The envelope unwraps around them are less guarded:
+    the context and ScriptInfo [unConstrData] steps kind-test their input
+    only with [~fault_guards:true], and the context-field list walk (two
+    tails and a head over field 2) plus the [si_fields] head assume a
+    three-field context and a non-empty ScriptInfo, faulting a raw
+    builtin on a short envelope. The prefix is still verdict-neutral on
+    a context that is not a spending one: the ScriptInfo tag is tested
+    explicitly, so a non-spending ScriptInfo reaches its own explicit
+    purpose rejection. Lane 63r2: the narrowing route no longer applies
+    this prefix — the fused payload gate proves the same reference law
+    with null-proven steps — so the remaining callers are the GEN-7 core
+    spending route and the other readers above, all with legacy walks. *)
 
 module Builder = Cabol_backend.Cps_builder
 module Cps = Cabol_cps.Cps_ast
@@ -132,8 +140,17 @@ let supply_avoiding (taken : (string, unit) Hashtbl.t) : unit -> string =
     with exactly [bytes; integer]); otherwise the script rejects explicitly.
     [context_var] is the program's ScriptContext binder. [gated] (default
     false) says the body already sits inside the shared purpose gate, which
-    has proven the ScriptInfo tag and arity, so the tag test is skipped. *)
-let guard ?(gated = false) ~context_var (body : Cps.term) : Cps.term =
+    has proven the ScriptInfo tag and arity, so the tag test is skipped.
+    [fault_guards] (default false) kind-tests the context and the
+    ScriptInfo before their unwraps, so a non-constructor there ends in
+    the explicit reject instead of faulting a builtin (the list steps
+    stay raw either way). Lane 63r2: no spending route passes [true]
+    today — the narrowing route relies on the fused payload gate's
+    envelope checks instead, and GEN-7 core spending keeps the legacy
+    walks — so the flag only matters to a future caller that nests a
+    fused gate inside this prefix again. *)
+let guard ?(gated = false) ?(fault_guards = false) ~context_var
+    (body : Cps.term) : Cps.term =
   let taken = term_names body in
   Hashtbl.replace taken context_var ();
   let fresh = supply_avoiding taken in
@@ -148,25 +165,53 @@ let guard ?(gated = false) ~context_var (body : Cps.term) : Cps.term =
   (* ScriptContext field 2 is the ScriptInfo; only a Spending one carries a
      TxOutRef. Any other tag is rejected explicitly, as the purpose gate
      would. *)
-  bind Cps.PUnConstrData [ v context_var ] (fun ctx_pair ->
+  (* Lane 63: with [fault_guards], kind-test the context and the
+     ScriptInfo before their unwraps, so a non-constructor there ends in
+     the explicit reject instead of faulting a builtin. The fused payload
+     gate runs inside this prefix (it used to run outside it), so without
+     these probes a malformed ScriptInfo would fault here before the
+     gate's named checks run. Without [fault_guards] the raw walks stand
+     unchanged. *)
+  let when_data_kind d want then_ =
+    let branch i = Builder.bool sp (i = want) in
+    bind Cps.PChooseData
+      [ v d; branch 0; branch 1; branch 2; branch 3; branch 4; branch 5 ]
+      (fun ok -> Builder.if_ sp (v ok) (then_ ()) reject)
+  in
+  let uncons_ctx k =
+    if fault_guards then
+      when_data_kind context_var 0 (fun () ->
+          bind Cps.PUnConstrData [ v context_var ] k)
+    else bind Cps.PUnConstrData [ v context_var ] k
+  in
+  let uncons_si si k =
+    if fault_guards then
+      when_data_kind si 0 (fun () -> bind Cps.PUnConstrData [ v si ] k)
+    else bind Cps.PUnConstrData [ v si ] k
+  in
+  uncons_ctx (fun ctx_pair ->
       bind Cps.PSndPair [ v ctx_pair ] (fun ctx_fields ->
           bind Cps.PTailList [ v ctx_fields ] (fun t1 ->
               bind Cps.PTailList [ v t1 ] (fun t2 ->
                   bind Cps.PHeadList [ v t2 ] (fun si ->
-                      bind Cps.PUnConstrData [ v si ] (fun si_pair ->
-                          if gated then
-                            bind Cps.PSndPair [ v si_pair ] (fun si_fields ->
-                                with_reference ~fresh ~si_fields body)
-                          else
-                            bind Cps.PFstPair [ v si_pair ] (fun si_tag ->
-                                bind Cps.PEq
-                                  [ v si_tag;
-                                    Builder.int sp
-                                      Pv3.ScriptInfo.spending_tag ]
-                                  (fun is_spending ->
-                                    Builder.if_ sp (v is_spending)
-                                      (bind Cps.PSndPair [ v si_pair ]
-                                         (fun si_fields ->
-                                           with_reference ~fresh ~si_fields
-                                             body))
-                                      reject))))))))
+                      uncons_si si (fun si_pair ->
+                                  if gated then
+                                    bind Cps.PSndPair [ v si_pair ]
+                                      (fun si_fields ->
+                                        with_reference ~fresh ~si_fields
+                                          body)
+                                  else
+                                    bind Cps.PFstPair [ v si_pair ]
+                                      (fun si_tag ->
+                                        bind Cps.PEq
+                                          [ v si_tag;
+                                            Builder.int sp
+                                              Pv3.ScriptInfo.spending_tag
+                                          ]
+                                          (fun is_spending ->
+                                            Builder.if_ sp (v is_spending)
+                                              (bind Cps.PSndPair [ v si_pair ]
+                                                 (fun si_fields ->
+                                                   with_reference ~fresh
+                                                     ~si_fields body))
+                                              reject))))))))

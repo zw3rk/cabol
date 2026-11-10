@@ -666,7 +666,10 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
      runs under [all_on], matching the route contract. Datum contents
      inside Just stay readers' business, as do per-variant TxCert
      arities (the envelope-only law). *)
-  let term = Fragment.term fragment in
+  (* Lane 63: the outer policy gate already proves tag, arity and the
+     payload, so the discharged backend tag walk would be dead code;
+     skip it. *)
+  let term = Fragment.term ~skip_guard:true fragment in
   let gate_names = Purpose_shape_gate.binder_names term in
   let gate_term =
     Purpose_shape_gate.gate_term ~skip_txinfo_envelope:true

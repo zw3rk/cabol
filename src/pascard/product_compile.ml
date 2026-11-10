@@ -193,10 +193,10 @@ let effective_purpose ?purpose (prog : Ast.program) :
    ScriptInfo shape, so the artifact checks it instead of ignoring its
    argument. The [plutus …] line is part of the WO's state; teaching
    scalars without it (and undeclared programs) keep prior behavior.
-   Lane 48r2 S3: the tag gate composes with the shared payload gate.
-   [gate_program] leaves param-less programs alone and gates on the
-   first program parameter; the payload check runs on that same
-   parameter, behind the tag gate, so a wrong-tagged ScriptInfo never
+   Lane 63: one fused gate proves tag, arity and payload in a single
+   walk (instead of the tag gate composed with the shared payload
+   gate). Param-less programs stay unchanged; otherwise the gate runs on
+   the first program parameter, so a wrong-tagged ScriptInfo never
    reaches the payload projection. Every malformed ScriptInfo ends in
    the error term. The menhir route refuses [--unchecked], so the
    wrapper is unconditional. *)
@@ -204,29 +204,25 @@ let gate_written_purpose prog cps =
   match (prog.Ast.purpose, prog.Ast.target) with
   | Some declared, Some _ ->
       let purpose = Purpose_gate.of_kernel_purpose declared in
-      let tagged =
-        Purpose_gate.gate_program
-          ~reject:
-            (Printf.sprintf
-               "pascard: the ScriptContext purpose does not match the \
-                declared %s gate"
-               (Cabol_kernel.Script_context.purpose_to_string declared))
-          ~purpose cps
-      in
-      (match tagged.Cabol_cps.Cps_ast.params with
-      | [] -> tagged
+      (match cps.Cabol_cps.Cps_ast.params with
+      | [] -> cps
       | context_var :: _ ->
           let sp =
             Cps_builder.synthetic_span ~filename:"purpose-gate" ()
           in
           {
-            tagged with
+            cps with
             Cabol_cps.Cps_ast.body =
-              Purpose_gate.gate_payload_term ~sp ~context_var
+              Purpose_gate.gate_term_core ~sp ~context_var
                 ~reject:
                   (Printf.sprintf "pascard: malformed %s ScriptInfo payload"
                      (Cabol_kernel.Script_context.purpose_to_string declared))
-                ~purpose ~body:tagged.Cabol_cps.Cps_ast.body;
+                ~reject_tag:
+                  (Printf.sprintf
+                     "pascard: the ScriptContext purpose does not match the \
+                      declared %s gate"
+                     (Cabol_kernel.Script_context.purpose_to_string declared))
+                ~purpose ~payload:true ~body:cps.Cabol_cps.Cps_ast.body;
           })
   | Some _, None | None, _ -> cps
 

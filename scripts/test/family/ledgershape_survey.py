@@ -7,8 +7,10 @@ the AdaBasic general-fallback programs, the CardaLog FC06 dispatch, and
 the wider/narrower-datum vesting programs), build a ledger-valid
 context, then mutate each ScriptInfo payload field (and the spending
 TxOutRef's txid/index) to every other Data kind and to wrong Constr
-tag/arity. Evaluate at default and -O1, with and without
---unchecked=ledger-context.
+tag/arity, plus the ScriptContext-envelope rows (ctx tag, ctx arity
+0/1/2/4, wrong-kind ctx) and TxInfo-envelope rows (15/17/0 fields,
+wrong-kind TxInfo) for every route. Evaluate at default and -O1, with
+and without --unchecked=ledger-context.
 
 Expected: the valid context accepts; every mutated row rejects unless
 ledger-context is off. A mutated row that accepts at default/-O1 with the
@@ -179,6 +181,65 @@ def payload_rows(base) -> list[Row]:
             name = f"payload.{label}:wrong_kind_{kind}"
             if not any(r.name == name for r in rows):
                 add(name, replace(base, leaf, rep))
+    return rows
+
+
+def envelope_rows(base) -> list[Row]:
+    """ScriptContext-envelope and TxInfo-envelope mutations (lane 63r2 N1).
+
+    ``payload_rows`` mutates only root field 2 (the ScriptInfo) and its
+    subtree, so it never covers the fused walk's envelope section: the
+    context tag/arity and the TxInfo envelope the gate re-homed
+    (``purpose_gate.ml`` ctx tag, exact arity, TxInfo legs). Every route
+    gets these rows: the context node itself at every wrong Data kind,
+    tag 1, arities 0/1/2/4 (both 2-field splits), and the TxInfo node at
+    every wrong kind, tag 1, and 15/17/0 fields, plus the ScriptInfo
+    envelope (wrong kind/tag/arity, covering B1's si arity 0 row).
+    Names match the review r1 adversarial probe so the two instruments
+    compare row for row.
+    """
+    rows: list[Row] = []
+    if not isinstance(base, Constr) or len(base.fields) != 3:
+        return rows
+    info, red, si = base.fields
+
+    def add(name, ctx):
+        rows.append(Row(name, ctx))
+
+    def set_field(node, i, sub):
+        fields = list(node.fields)
+        fields[i] = sub
+        return Constr(node.tag, tuple(fields))
+
+    for kind, rep in wrong_kinds(base):
+        add(f"ctx:kind_{kind}", rep)
+    add("ctx:tag1", Constr(1, base.fields))
+    add("ctx:arity0", Constr(0, ()))
+    add("ctx:arity1_info", Constr(0, (info,)))
+    add("ctx:arity2_info_red", Constr(0, (info, red)))
+    add("ctx:arity2_red_si", Constr(0, (red, si)))
+    add("ctx:arity4", Constr(0, base.fields + (Integer(0),)))
+    for kind, rep in wrong_kinds(info):
+        add(f"txinfo:kind_{kind}", set_field(base, 0, rep))
+    add("txinfo:tag1", set_field(base, 0, Constr(1, info.fields)))
+    add("txinfo:15", set_field(base, 0, Constr(0, info.fields[:-1])))
+    add("txinfo:17", set_field(base, 0, Constr(0, info.fields + (Integer(0),))))
+    add("txinfo:0", set_field(base, 0, Constr(0, ())))
+    # ScriptInfo envelope: the fused walk proves si kind/tag/exact arity
+    # before the payload, and the spent-ref prefix unwraps si_fields raw,
+    # so si arity 0 faults there (B1's fifth row). Same names as the
+    # review r1 adversarial probe.
+    for kind, rep in wrong_kinds(si):
+        add(f"si:kind_{kind}", set_field(base, 2, rep))
+    for tag in range(0, 7):
+        if isinstance(si, Constr) and tag != si.tag:
+            add(f"si:tag{tag}_same_fields", set_field(base, 2, Constr(tag, si.fields)))
+    if isinstance(si, Constr):
+        add("si:arity0", set_field(base, 2, Constr(si.tag, ())))
+        if si.fields:
+            add("si:arity_minus1", set_field(base, 2, Constr(si.tag, si.fields[:-1])))
+        add("si:arity_plus1", set_field(base, 2, Constr(si.tag, si.fields + (Integer(0),))))
+        add("si:arity_plus1_dup", set_field(base, 2, Constr(si.tag, si.fields + (si.fields[0],))))
     return rows
 
 
@@ -378,7 +439,7 @@ def run_one(
         "cpu": valid.get("cpu"), "memory": valid.get("memory"),
     }
     rows = []
-    for row in payload_rows(base):
+    for row in payload_rows(base) + envelope_rows(base):
         result = evaluate_arg(out, render_arg(row.context), pluc=PLUC, timeout=timeout)
         rows.append(
             {
