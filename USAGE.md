@@ -262,17 +262,45 @@ that names that route and the classes left off. `--checked=all`
 leaves every class on, so those routes compile.
 `compare --profile unchecked` is under Cost measurement and guard.
 
-The FC06 dispatch route
-(`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`)
-does not thread the check policy (pre-existing): it emits the full
-`ledger-context` checks under every flag, so `--unchecked=ledger-context`
-leaves its output byte-identical to the checked output (verified with
-`cmp`). Disclosed cost of the ignored flag, measured on the valid claim
-with the pinned fee rule (44·flat + 0.0577·mem + 0.0000721·cpu), MAIN vs
-HEAD: default 717 → 802 flat bytes (fee 35620.38 → 40595.25,
-+4974.87 lovelace); -O1 1477 → 1887 flat bytes (fee 74902.23 →
-96990.64, +22088.41 lovelace). Threading the policy into this route is
-out of scope.
+The CardaLog FC05 and FC06 dispatch routes
+(`examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog`,
+`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`)
+thread the effective policy into the shared purpose-shape gate (D2-off,
+matching the checked baseline): `--unchecked=ledger-context` drops the
+envelope kind/arity checks there exactly as on the sibling FC05 exact
+ports and locked routes (tags and the arms' own exact-shape reads stay,
+so those rows still reject by name). The CardaLog bounded-auth port
+threads no policy, so it refuses `ledger-context` and `fault-guards`
+with `CLOG-E2840` (`route typed refuses ...`) instead of compiling the
+checked program silently; `--unchecked=purpose` stays refused there, as
+on the whole typed route.
+
+Per-route treatment (same at default and `-O1`; every refusal is a
+located `file:line:col` diagnostic naming the route):
+
+- CABOL cardano backend: honours all three classes. R1 (no purpose)
+  compiles under every flag with identical output (no ledger shape to
+  read). Midnight: refuses (`[CABOL-CHECK-ROUTE] route midnight`).
+- PasCard locked surface: honours (all three; `fault-guards` at default
+  O3 is a no-op by the D2 rule, changes output at `-O1`). Canonical,
+  menhir, legacy, nongoal: refuse (`[PASC-CHECK-ROUTE] route ...`).
+  Legacy is retired and fails without the flag too.
+- AdaBasic general route (locked fixture, general programs, R2):
+  honours (same D2 note). Pure, core, value, datum, validity-end,
+  rewarding, minting, governance, context, structural, parameters,
+  narrowing: refuse (`[ABAS-CHECK-ROUTE] route ...`). Legacy is retired
+  and fails identically with and without the flag.
+- Karda locked route: honours (same D2 note). Canonical, constr,
+  narrowing, script-argument: refuse (`KARD-E2840 route ...`).
+- CardaLog locked route and typed exact ports: honour `ledger-context`
+  (`fault-guards` is a documented no-op on the purpose-gated path).
+  Dispatch routes: honour `ledger-context` (gate above).
+  Bounded-auth: refuses `ledger-context`/`fault-guards`.
+  Surface, legacy, narrowing-outside-`compile`: refuse or fail closed.
+  `--unchecked=purpose` is refused on the whole typed route.
+
+An unknown class is an error listing the known classes, in all five
+compilers.
 
 ## LINKAGE items are read-only (CBL-57)
 
