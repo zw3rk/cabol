@@ -192,7 +192,7 @@ let test_supported_sets _ =
   List.iter
     (fun v ->
       assert_bool ("zkir supported: " ^ v) (O.is_supported_zkir_version v))
-    [ "2.0"; "2.1"; "2.1.0"; "3.0"; "3.0.0"; "3.1"; "3.1.0" ];
+    [ "2.0"; "2.0.0"; "2.1"; "2.1.0"; "3.0"; "3.0.0"; "3.1"; "3.1.0" ];
   List.iter
     (fun v ->
       assert_bool ("ledger supported: " ^ v) (O.is_supported_ledger_version v))
@@ -201,7 +201,7 @@ let test_supported_sets _ =
     (not (O.is_supported_zkir_version "2.2.0"));
   assert_bool "9.9.9 is not a supported ledger"
     (not (O.is_supported_ledger_version "9.9.9"));
-  assert_equal [ "2.0"; "2.1"; "2.1.0"; "3.0"; "3.0.0"; "3.1"; "3.1.0" ]
+  assert_equal [ "2.0"; "2.0.0"; "2.1"; "2.1.0"; "3.0"; "3.0.0"; "3.1"; "3.1.0" ]
     O.supported_zkir_versions;
   assert_equal
     [ "8.0.3"; "8.1.0"; "8.1.2"; "8.1.3"; "9.1.0"; "9.1.0.0"; "9.1.0.1" ]
@@ -214,7 +214,7 @@ let test_eras _ =
       (fun v -> assert_equal ~msg:("zkir era " ^ v) era (O.era_of_zkir_version v))
       versions
   in
-  zkir (Some O.V2_ledger8) [ "2.0"; "2.1"; "2.1.0" ];
+  zkir (Some O.V2_ledger8) [ "2.0"; "2.0.0"; "2.1"; "2.1.0" ];
   zkir (Some O.V3_ledger9) [ "3.0"; "3.0.0"; "3.1"; "3.1.0" ];
   assert_equal None (O.era_of_zkir_version "2.2.0");
   assert_equal None (O.era_of_zkir_version "9.9.9");
@@ -651,41 +651,120 @@ let ready_v3_candidate_row rows =
 let circuits_of_text json =
   json |> json_field "circuits" |> json_list
 
+let assert_invalid_arg ~msg f =
+  match (try f (); None with Invalid_argument detail -> Some detail) with
+  | Some _ -> ()
+  | None -> assert_failure (msg ^ ": expected Invalid_argument")
+
 let test_ir_major_env _ =
   let module E = Cabol_midnight.Direct_zkir_emit in
+  let module O = Cabol_midnight.Official_external_contract in
   clear_version_env (fun () ->
       assert_equal ~msg:"default major" 2 (E.ir_major_version_from_env ()));
   with_env [ ("CABOL_MIDNIGHT_IR_MAJOR", "3") ] (fun () ->
       assert_equal ~msg:"ir_major=3" 3 (E.ir_major_version_from_env ()));
   with_env [ ("CABOL_MIDNIGHT_ZKIR_VERSION", "3.1.0") ] (fun () ->
       assert_equal ~msg:"zkir 3.1 selects 3" 3 (E.ir_major_version_from_env ()));
+  (* The single authority fails closed on ZKIR/IR_MAJOR conflicts instead
+     of silently letting one side win. *)
   with_env
     [
       ("CABOL_MIDNIGHT_IR_MAJOR", "3");
       ("CABOL_MIDNIGHT_ZKIR_VERSION", "2.1.0");
     ]
     (fun () ->
-      assert_equal ~msg:"zkir version wins" 2 (E.ir_major_version_from_env ()));
+      assert_invalid_arg ~msg:"zkir 2.1 + major 3 fails closed" (fun () ->
+          ignore (E.ir_major_version_from_env ())));
+  with_env
+    [
+      ("CABOL_MIDNIGHT_IR_MAJOR", "3");
+      ("CABOL_MIDNIGHT_ZKIR_VERSION", "3.0.0");
+    ]
+    (fun () ->
+      assert_equal ~msg:"agreeing zkir 3.0 + major 3" 3
+        (E.ir_major_version_from_env ()));
+  with_env
+    [
+      ("CABOL_MIDNIGHT_IR_MAJOR", "3");
+      ("CABOL_MIDNIGHT_LEDGER_VERSION", "8.0.3");
+    ]
+    (fun () ->
+      assert_invalid_arg ~msg:"ledger 8.0.3 + major 3 fails closed"
+        (fun () -> ignore (E.ir_major_version_from_env ())));
+  with_env
+    [
+      ("CABOL_MIDNIGHT_ZKIR_VERSION", "2.1.0");
+      ("CABOL_MIDNIGHT_LEDGER_VERSION", "9.1.0.1");
+    ]
+    (fun () ->
+      assert_invalid_arg ~msg:"zkir 2.1 + ledger 9 cross-era fails closed"
+        (fun () -> ignore (E.ir_major_version_from_env ())));
   with_env [ ("CABOL_MIDNIGHT_IR_MAJOR", "4") ] (fun () ->
-      assert_raises ~msg:"ir_major=4 fails closed" (Invalid_argument "Unsupported CABOL_MIDNIGHT_IR_MAJOR (want 2 or 3)")
-        (fun () -> ignore (E.ir_major_version_from_env ())));
+      assert_invalid_arg ~msg:"ir_major=4 fails closed" (fun () ->
+          ignore (E.ir_major_version_from_env ())));
   with_env [ ("CABOL_MIDNIGHT_ZKIR_VERSION", "9.9.9") ] (fun () ->
-      assert_raises ~msg:"unknown zkir fails closed"
-        (Invalid_argument "Unsupported CABOL_MIDNIGHT_ZKIR_VERSION")
-        (fun () -> ignore (E.ir_major_version_from_env ())));
+      assert_invalid_arg ~msg:"unknown zkir fails closed" (fun () ->
+          ignore (E.ir_major_version_from_env ())));
+  (* Normalization: short and long spellings resolve to one release. *)
+  assert_equal "2.0.0" (O.canonical_zkir_version "2.0");
+  assert_equal "2.1.0" (O.canonical_zkir_version "2.1");
+  assert_equal "3.1.0" (O.canonical_zkir_version "3.1");
+  assert_equal "3.0.0" (O.canonical_zkir_version "3.0.0");
+  assert_equal "9.1.0.1" (O.canonical_ledger_version "9.1.0");
+  assert_equal "9.1.0.1" (O.canonical_ledger_version "9.1.0.1");
+  assert_equal "8.0.3" (O.canonical_ledger_version "8.0.3");
   assert_equal "2.1" (E.ir_source_version_string 2 1);
   assert_equal "3.0" (E.ir_source_version_string 3 0);
   assert_equal "3.1" (E.ir_source_version_string 3 1)
 
 let test_v3_formatting _ =
   let module E = Cabol_midnight.Direct_zkir_emit in
-  assert_equal "%v0" (E.v3_ssa 0);
-  assert_equal "%v12" (E.v3_ssa 12);
+  (* Indices below num_inputs name circuit inputs; temporaries count from
+     the end of the input block. *)
+  assert_equal "%in0" (E.v3_var ~num_inputs:3 0);
+  assert_equal "%in2" (E.v3_var ~num_inputs:3 2);
+  assert_equal "%v0" (E.v3_var ~num_inputs:3 3);
+  assert_equal "%v12" (E.v3_var ~num_inputs:3 15);
   assert_equal "0x01" (E.v3_canonical_imm "01");
   assert_equal "0x01" (E.v3_canonical_imm "0100");
   assert_equal "0x00" (E.v3_canonical_imm "00");
   assert_equal "-0x01" (E.v3_canonical_imm "-01");
   assert_equal "0xab" (E.v3_canonical_imm "AB")
+
+(* Every %-operand of a v3 instruction, in textual order. *)
+let v3_operands instructions =
+  let refs = ref [] in
+  let push = function
+    | `String s when String.length s > 1 && s.[0] = '%' -> refs := s :: !refs
+    | _ -> ()
+  in
+  List.iter
+    (fun instruction ->
+      let fields = json_assoc instruction in
+      List.iter
+        (fun key ->
+          match List.assoc_opt key fields with
+          | Some (`String _ as v) -> push v
+          | Some (`List items) -> List.iter push items
+          | _ -> ())
+        [ "var"; "a"; "b"; "bit"; "cond"; "a_x"; "a_y"; "b_x"; "b_y"; "scalar";
+          "divisor"; "modulus"; "guard"; "inputs"; "vals" ])
+    instructions;
+  List.rev !refs
+
+let is_v3_operand = function
+  | `String s -> (
+      let is_in =
+        String.length s > 3
+        && String.sub s 0 3 = "%in"
+        &&
+        (try
+           ignore (int_of_string (String.sub s 3 (String.length s - 3)));
+           true
+         with Failure _ -> false)
+      in
+      is_in || is_v3_var (`String s))
+  | _ -> false
 
 let test_v3_envelope _ =
   let module E = Cabol_midnight.Direct_zkir_emit in
@@ -711,16 +790,43 @@ let test_v3_envelope _ =
   (match List.assoc_opt "num_inputs" (json_assoc candidate) with
   | Some _ -> assert_failure "v3 must not carry positional num_inputs"
   | None -> ());
+  (* Typed inputs: one framed declaration per slot, named %inK, carrying
+     the wire's v3 type plus its encoded length. *)
   let inputs = json_field "inputs" candidate |> json_list in
   assert_bool "v3 inputs nonempty" (inputs <> []);
   List.iteri
     (fun index input ->
       let name = json_field "name" input |> json_string in
       assert_equal (Printf.sprintf "%%in%d" index) name;
-      assert_equal "Scalar<BLS12-381>" (json_field "type" input |> json_string))
+      let typ = json_field "type" input |> json_string in
+      assert_bool ("v3 input type nonempty: " ^ name) (typ <> "");
+      let encoded = json_field "encodedLen" input |> json_int in
+      assert_bool ("v3 input encodedLen positive: " ^ name) (encoded >= 1))
     inputs;
+  (* Outputs mirror the emitted output instructions exactly: the board
+     entry points return nothing, so outputs is the empty list. *)
+  let text2 = E.official_text_json ~ir_major:2 ir in
+  let row2 = ready_v3_candidate_row (circuits_of_text text2) in
+  let candidate2 =
+    match json_field "officialIrSourceJsonCandidate" row2 with
+    | `Null -> assert_failure "ready v2 candidate must carry JSON"
+    | json -> json
+  in
+  let instructions2 = json_field "instructions" candidate2 |> json_list in
+  let outputs2 =
+    List.filter
+      (fun i -> json_field "op" i |> json_string = "output")
+      instructions2
+  in
   let outputs = json_field "outputs" candidate |> json_list in
-  assert_bool "v3 outputs nonempty" (outputs <> []);
+  assert_equal ~msg:"v3 outputs match emitted output instructions"
+    (List.length outputs2) (List.length outputs);
+  List.iter
+    (fun output ->
+      assert_bool "v3 output type nonempty" (json_string output <> ""))
+    outputs;
+  (* Instructions: supported opcodes, canonical immediates, and no raw
+     numeric references in any operand position. *)
   let instructions = json_field "instructions" candidate |> json_list in
   assert_bool "v3 instructions nonempty" (instructions <> []);
   List.iter
@@ -748,32 +854,14 @@ let test_v3_envelope _ =
   assert_bool "no declare_pub_input in v3" (not (List.mem "declare_pub_input" ops));
   assert_bool "no pi_skip in v3" (not (List.mem "pi_skip" ops));
   (* Fused impact appears exactly when the v2 path declares transcript inputs. *)
-  let text2 = E.official_text_json ~ir_major:2 ir in
-  let row2 = ready_v3_candidate_row (circuits_of_text text2) in
-  let candidate2 =
-    match json_field "officialIrSourceJsonCandidate" row2 with
-    | `Null -> assert_failure "ready v2 candidate must carry JSON"
-    | json -> json
-  in
   let ops2 =
     List.map
       (fun instruction -> json_field "op" instruction |> json_string)
-      (json_field "instructions" candidate2 |> json_list)
+      instructions2
   in
   if List.mem "declare_pub_input" ops2 || List.mem "pi_skip" ops2 then
     assert_bool "v3 fuses impact" (List.mem "impact" ops)
   else assert_bool "v3 has no stray impact" (not (List.mem "impact" ops));
-  (* Multi-value output matches the circuit signature. *)
-  let outputs2 =
-    List.filter (fun i -> json_field "op" i |> json_string = "output")
-      (json_field "instructions" candidate2 |> json_list)
-  in
-  let outputs3 =
-    List.filter (fun i -> json_field "op" i |> json_string = "output") instructions
-  in
-  assert_equal (List.length outputs2) (List.length outputs3);
-  assert_equal (List.length instructions)
-    (json_int (`Int (List.length instructions)));
   let text3 =
     match json_field "officialIrSourceJsonCandidateText" row with
     | `String text -> text
@@ -781,17 +869,280 @@ let test_v3_envelope _ =
   in
   if List.mem "impact" ops then
     assert_contains "v3 text fuses impact" "impact" text3
-  else assert_not_contains "v3 text has no impact" "impact" text3;
+  else assert_not_contains "v3 text has no impact" "impact" text3
+
+(* §5.1: SSA well-formedness on a compiled CABOL contract under ir_major=3.
+   Building the v3 text runs validate_v3_ssa_ir over the exact
+   emission-time destination slots and fails closed on any violation, so a
+   successful build already proves defined-before-use and
+   single-assignment on real data. The structural checks below pin the
+   observable naming contract: inputs as %inK, temporaries as %vJ within
+   the allocated slot range, and %in0 genuinely referenced. *)
+let test_v3_ssa_on_board _ =
+  let module E = Cabol_midnight.Direct_zkir_emit in
+  let ir = lower_board () in
+  let text3 = E.official_text_json ~ir_major:3 ir in
+  let row = ready_v3_candidate_row (circuits_of_text text3) in
+  let candidate =
+    match json_field "officialIrSourceJsonCandidate" row with
+    | `Null -> assert_failure "ready v3 candidate must carry JSON"
+    | json -> json
+  in
+  let inputs = json_field "inputs" candidate |> json_list in
+  let num_inputs = List.length inputs in
+  let map =
+    match json_field "officialIrSourceJsonCandidateMap" row with
+    | `Null -> assert_failure "ready v3 candidate must carry a map"
+    | json -> json
+  in
+  let memory_slots = json_field "memorySlotCount" map |> json_int in
+  assert_bool "slots cover inputs" (memory_slots >= num_inputs);
+  let num_temps = memory_slots - num_inputs in
+  let instructions = json_field "instructions" candidate |> json_list in
+  let operands = v3_operands instructions in
+  assert_bool "v3 has operands" (operands <> []);
+  assert_bool "%in0 is referenced by instructions" (List.mem "%in0" operands);
   List.iter
-    (fun instruction ->
-      match List.assoc_opt "vals" (json_assoc instruction) with
-      | Some (`List vals) ->
-          assert_bool "output vals nonempty" (vals <> []);
-          List.iter
-            (fun v -> assert_bool "output val is SSA" (is_v3_var v))
-            vals
-      | _ -> assert_failure "v3 output carries vals")
-    outputs3
+    (fun name ->
+      assert_bool ("v3 operand well-formed: " ^ name) (is_v3_operand (`String name));
+      if String.length name > 3 && String.sub name 0 3 = "%in" then (
+        let k =
+          int_of_string (String.sub name 3 (String.length name - 3))
+        in
+        assert_bool ("input index in range: " ^ name) (k < num_inputs))
+      else (
+        let j =
+          int_of_string (String.sub name 2 (String.length name - 2))
+        in
+        assert_bool ("temp index in allocated range: " ^ name) (j < num_temps)))
+    operands
+
+(* The validator is load-bearing, not vacuous: unbound operands, double
+   definitions, and dest/stream length mismatches all fail closed, while a
+   well-formed stream passes. *)
+let test_v3_ssa_validator_unit _ =
+  let module E = Cabol_midnight.Direct_zkir_emit in
+  (* Value producers carry no operand-naming field: their destination
+     slots come from the emission-time log, so the JSON only names uses. *)
+  let load_in0 =
+    `Assoc [ ("op", `String "load_constant"); ("imm", `String "0x01") ]
+  in
+  let add_in1_v0 =
+    `Assoc
+      [ ("op", `String "add"); ("a", `String "%in1"); ("b", `String "%v0") ]
+  in
+  (* Well-formed: %in0/%in1 bound by inputs, %v0/%v1 defined once in order. *)
+  E.validate_v3_ssa_ir ~num_inputs:2 ~dests:[ [ 2 ]; [ 3 ] ]
+    [ load_in0; add_in1_v0 ];
+  (* Unbound operand fails closed. *)
+  (try
+     E.validate_v3_ssa_ir ~num_inputs:2 ~dests:[ [ 2 ] ]
+       [
+         `Assoc
+           [
+             ("op", `String "add");
+             ("a", `String "%in1");
+             ("b", `String "%v9");
+           ];
+       ];
+     assert_failure "unbound operand must fail closed"
+   with Invalid_argument _ -> ());
+  (* Double definition fails closed. *)
+  (try
+     E.validate_v3_ssa_ir ~num_inputs:1 ~dests:[ [ 1 ]; [ 1 ] ]
+       [ load_in0; load_in0 ];
+     assert_failure "double definition must fail closed"
+   with Invalid_argument _ -> ());
+  (* Dest log / stream length mismatch fails closed. *)
+  (try
+     E.validate_v3_ssa_ir ~num_inputs:1 ~dests:[ [ 1 ] ]
+       [ load_in0; load_in0 ];
+     assert_failure "dest length mismatch must fail closed"
+   with Invalid_argument _ -> ())
+
+(* §5.2: in-place impact fusion preserves instruction order and keeps guard
+   groups separate. A contiguous declare/skip run fuses at its own
+   position; a guard change mid-run closes the impact and opens a new one;
+   any other instruction breaks the run. *)
+let test_v3_fusion_unit _ =
+  let module E = Cabol_midnight.Direct_zkir_emit in
+  let declare name =
+    `Assoc [ ("op", `String "declare_pub_input"); ("var", `String name) ]
+  in
+  let skip guard count =
+    `Assoc
+      [
+        ("op", `String "pi_skip");
+        ("guard", `String guard);
+        ("count", `Int count);
+      ]
+  in
+  let load name =
+    `Assoc
+      [ ("op", `String "load_constant"); ("var", `String name); ("imm", `String "0x01") ]
+  in
+  let fused =
+    E.v3_fuse_impact
+      [
+        load "%v0";
+        declare "%v1";
+        skip "%v0" 1;
+        declare "%v2";
+        skip "%v0" 2;
+        load "%v3";
+        declare "%v4";
+        skip "%v5" 1;
+      ]
+  in
+  let ops =
+    List.map (fun i -> json_field "op" i |> json_string) fused
+  in
+  assert_equal [ "load_constant"; "impact"; "load_constant"; "impact" ] ops;
+  (match List.nth fused 1 with
+  | `Assoc fields ->
+      assert_equal (`String "%v0") (List.assoc "guard" fields);
+      assert_equal
+        (`List [ `String "%v1"; `String "%v2" ])
+        (List.assoc "vals" fields);
+      assert_equal (`Int 3) (List.assoc "skipped" fields)
+  | _ -> assert_failure "first fused impact shape");
+  (match List.nth fused 3 with
+  | `Assoc fields ->
+      assert_equal (`String "%v5") (List.assoc "guard" fields);
+      assert_equal (`List [ `String "%v4" ]) (List.assoc "vals" fields);
+      assert_equal (`Int 1) (List.assoc "skipped" fields)
+  | _ -> assert_failure "second fused impact shape");
+  (* A guard change mid-run splits the impact in place. *)
+  let split =
+    E.v3_fuse_impact [ declare "%v1"; skip "%v0" 1; skip "%v5" 2 ]
+  in
+  assert_equal 2 (List.length split);
+  (match List.nth split 0 with
+  | `Assoc fields ->
+      assert_equal (`String "%v0") (List.assoc "guard" fields);
+      assert_equal (`List [ `String "%v1" ]) (List.assoc "vals" fields);
+      assert_equal (`Int 1) (List.assoc "skipped" fields)
+  | _ -> assert_failure "split impact head shape");
+  (match List.nth split 1 with
+  | `Assoc fields ->
+      assert_equal (`String "%v5") (List.assoc "guard" fields);
+      assert_equal (`List []) (List.assoc "vals" fields);
+      assert_equal (`Int 2) (List.assoc "skipped" fields)
+  | _ -> assert_failure "split impact tail shape")
+
+(* In-place fusion on the real contract: dropping annotations must not move
+   any value instruction. The v3 non-impact opcode sequence equals the v2
+   opcode sequence with declare_pub_input/pi_skip removed (load_constant
+   maps back to load_imm), and one impact is emitted per v2 annotation
+   run. *)
+let test_v3_fusion_order_on_board _ =
+  let module E = Cabol_midnight.Direct_zkir_emit in
+  let ir = lower_board () in
+  let text2 = E.official_text_json ~ir_major:2 ir in
+  let row2 = ready_v3_candidate_row (circuits_of_text text2) in
+  let candidate2 =
+    match json_field "officialIrSourceJsonCandidate" row2 with
+    | `Null -> assert_failure "ready v2 candidate must carry JSON"
+    | json -> json
+  in
+  let text3 = E.official_text_json ~ir_major:3 ir in
+  let row3 = ready_v3_candidate_row (circuits_of_text text3) in
+  let candidate3 =
+    match json_field "officialIrSourceJsonCandidate" row3 with
+    | `Null -> assert_failure "ready v3 candidate must carry JSON"
+    | json -> json
+  in
+  let norm2 = function "load_imm" -> "load_constant" | op -> op in
+  let ops2 =
+    List.filter_map
+      (fun i ->
+        let op = json_field "op" i |> json_string in
+        if op = "declare_pub_input" || op = "pi_skip" then None
+        else Some (norm2 op))
+      (json_field "instructions" candidate2 |> json_list)
+  in
+  let runs2 =
+    let runs = ref 0 and open_run = ref false in
+    List.iter
+      (fun i ->
+        let op = json_field "op" i |> json_string in
+        if op = "declare_pub_input" || op = "pi_skip" then (
+          if not !open_run then (
+            incr runs;
+            open_run := true))
+        else open_run := false)
+      (json_field "instructions" candidate2 |> json_list);
+    !runs
+  in
+  let ops3 =
+    List.filter_map
+      (fun i ->
+        let op = json_field "op" i |> json_string in
+        if op = "impact" then None else Some op)
+      (json_field "instructions" candidate3 |> json_list)
+  in
+  let impacts3 =
+    List.filter
+      (fun i -> json_field "op" i |> json_string = "impact")
+      (json_field "instructions" candidate3 |> json_list)
+  in
+  assert_equal ~msg:"fusion preserves value-instruction order" ops2 ops3;
+  assert_equal ~msg:"one impact per v2 annotation run" runs2
+    (List.length impacts3)
+
+(* The single version authority resolves CLI/env/defaults with CLI winning
+   over env and env over the deployed defaults; short and long spellings
+   agree; every conflict and unknown version fails closed. *)
+let test_unified_selection _ =
+  let module O = Cabol_midnight.Official_external_contract in
+  let ok ?zkir_version ?ledger_version ?ir_major () =
+    match O.resolve_version_selection ?zkir_version ?ledger_version ?ir_major () with
+    | Ok selection -> selection
+    | Error detail -> assert_failure ("expected Ok: " ^ detail)
+  in
+  let err ?zkir_version ?ledger_version ?ir_major () =
+    match O.resolve_version_selection ?zkir_version ?ledger_version ?ir_major () with
+    | Ok _ -> assert_failure "expected Error"
+    | Error _ -> ()
+  in
+  let defaults = ok () in
+  assert_equal "2.1.0" defaults.O.sel_zkir_version;
+  assert_equal "8.0.3" defaults.O.sel_ledger_version;
+  assert_equal 2 defaults.O.sel_ir_major;
+  let v3 = ok ~ir_major:3 () in
+  assert_equal "3.0.0" v3.O.sel_zkir_version;
+  assert_equal "9.1.0.1" v3.O.sel_ledger_version;
+  assert_equal 3 v3.O.sel_ir_major;
+  let short =
+    ok ~zkir_version:"3.1" ~ledger_version:"9.1.0" ~ir_major:3 ()
+  in
+  assert_equal "3.1.0" short.O.sel_zkir_version;
+  assert_equal "9.1.0.1" short.O.sel_ledger_version;
+  assert_equal 3 short.O.sel_ir_major;
+  let v2short = ok ~zkir_version:"2.1" ~ledger_version:"8.0.3" ~ir_major:2 () in
+  assert_equal "2.1.0" v2short.O.sel_zkir_version;
+  (* Conflicts and unknown versions fail closed. *)
+  err ~zkir_version:"2.1.0" ~ir_major:3 ();
+  err ~zkir_version:"3.0.0" ~ir_major:2 ();
+  err ~zkir_version:"2.1.0" ~ledger_version:"9.1.0.1" ();
+  err ~zkir_version:"3.1.0" ~ledger_version:"8.0.3" ();
+  err ~ledger_version:"8.0.3" ~ir_major:3 ();
+  err ~ledger_version:"9.1.0.1" ~ir_major:2 ();
+  err ~zkir_version:"9.9.9" ();
+  err ~ledger_version:"7.0.0" ();
+  err ~ir_major:4 ();
+  (* Version selection through the process environment fails closed too. *)
+  clear_version_env (fun () ->
+      let defaults =
+        match O.version_selection_of_env () with
+        | Ok selection -> selection
+        | Error detail -> assert_failure ("expected Ok: " ^ detail)
+      in
+      assert_equal 2 defaults.O.sel_ir_major);
+  with_env [ ("CABOL_MIDNIGHT_IR_MAJOR", "3") ] (fun () ->
+      match O.version_selection_of_env () with
+      | Ok selection -> assert_equal 3 selection.O.sel_ir_major
+      | Error detail -> assert_failure ("expected Ok: " ^ detail))
 
 let test_v3_transform_golden _ =
   let module E = Cabol_midnight.Direct_zkir_emit in
@@ -799,9 +1150,19 @@ let test_v3_transform_golden _ =
     Yojson.Safe.from_file
       (project_file "test/golden/midnight/zkir_v3/instructions.json")
   in
+  let num_inputs = json_field "num_inputs" golden |> json_int in
+  let dests =
+    json_field "dests" golden |> json_list
+    |> List.map (function
+        | `List slots ->
+            List.map
+              (function `Int n -> n | _ -> assert_failure "dest slot int")
+              slots
+        | _ -> assert_failure "dests entries are lists")
+  in
   let v2 = json_field "v2" golden |> json_list in
   let expected = json_field "v3" golden |> json_list in
-  let actual = E.v3_instructions_of_v2 v2 in
+  let actual = E.v3_instructions_of_v2 ~num_inputs ~dests v2 in
   assert_equal ~msg:"v3 instruction transform"
     ~printer:Yojson.Safe.to_string (`List expected)
     (`List actual)
@@ -832,7 +1193,13 @@ let test_v3_schema_tags _ =
     (json_field "communicationCommitment" map);
   assert_equal
     (`List [ `String "P.inputs"; `String "encode(omega)" ])
-    (json_field "communicationCommitmentInputOrder" map)
+    (json_field "communicationCommitmentInputOrder" map);
+  (* The v3 map carries the ledger-v9 era descriptor; the v2 map does not. *)
+  (match List.assoc_opt "eraDescriptor" (json_assoc map) with
+  | None -> assert_failure "v3 map carries the v9 era descriptor"
+  | Some (`Assoc era) ->
+      assert_equal (`String "3.0.0") (List.assoc "zkirCrateVersion" era)
+  | Some _ -> assert_failure "eraDescriptor is an object")
 
 let test_byte_identity _ =
   let module E = Cabol_midnight.Direct_zkir_emit in
@@ -845,6 +1212,253 @@ let test_byte_identity _ =
       let default_files = E.official_ir_source_candidate_files ir in
       let explicit_files = E.official_ir_source_candidate_files ~ir_major:2 ir in
       assert_equal ~msg:"candidate files byte-identical" default_files explicit_files)
+
+(* §5.5: the default v2 route keeps the historical node-2.0.0-alpha.1
+   pre-release observation byte-identical: the legacy v2 record still
+   observes zkir 2.2.0, never the 3.x line, and the v2 candidate map
+   carries no v9 era descriptor. *)
+let test_legacy_manifest_pins _ =
+  let module E = Cabol_midnight.Direct_zkir_emit in
+  let ir = lower_board () in
+  clear_version_env (fun () ->
+      let text =
+        E.official_text_json ir |> Cabol_midnight.Midnight_ir.pp_json
+      in
+      assert_contains "legacy pre-release observes zkir 2.2.0"
+        {|"zkirCrateVersion": "2.2.0"|} text;
+      assert_not_contains "legacy record has no 3.0.0 zkirCrateVersion"
+        {|"zkirCrateVersion": "3.0.0"|} text;
+      assert_not_contains "legacy record has no 3.1.0 zkirCrateVersion"
+        {|"zkirCrateVersion": "3.1.0"|} text;
+      let rows = E.official_text_json ir |> circuits_of_text in
+      List.iter
+        (fun row ->
+          let map = json_field "officialIrSourceJsonCandidateMap" row in
+          (match map with
+          | `Null -> ()
+          | json -> (
+              match List.assoc_opt "eraDescriptor" (json_assoc json) with
+              | None -> ()
+              | Some _ ->
+                  assert_failure "v2 candidate map has no eraDescriptor")))
+        rows)
+
+(* §5.3: emitted candidate filenames follow the IR major: v2 candidates
+   keep their historical names, v3 candidates are distinctly named. *)
+let test_v3_filenames _ =
+  let module E = Cabol_midnight.Direct_zkir_emit in
+  let ir = lower_board () in
+  clear_version_env (fun () ->
+      let v2_files = E.official_ir_source_candidate_files ~ir_major:2 ir in
+      assert_bool "v2 has candidates" (v2_files <> []);
+      List.iter
+        (fun (_, path, _) ->
+          assert_bool ("v2 path: " ^ path)
+            (let suffix = ".ir-source-v2.zkir" in
+             let n = String.length path and m = String.length suffix in
+             n >= m && String.sub path (n - m) m = suffix))
+        v2_files;
+      let v2_maps = E.official_ir_source_candidate_map_files ~ir_major:2 ir in
+      List.iter
+        (fun (_, path, _) ->
+          assert_bool ("v2 map path: " ^ path)
+            (let suffix = ".ir-source-v2.zkir.map.json" in
+             let n = String.length path and m = String.length suffix in
+             n >= m && String.sub path (n - m) m = suffix))
+        v2_maps;
+      let v3_files = E.official_ir_source_candidate_files ~ir_major:3 ir in
+      assert_bool "v3 has candidates" (v3_files <> []);
+      List.iter
+        (fun (_, path, _) ->
+          assert_bool ("v3 path: " ^ path)
+            (let suffix = ".ir-source-v3.zkir" in
+             let n = String.length path and m = String.length suffix in
+             n >= m && String.sub path (n - m) m = suffix))
+        v3_files;
+      let v3_maps = E.official_ir_source_candidate_map_files ~ir_major:3 ir in
+      List.iter
+        (fun (_, path, _) ->
+          assert_bool ("v3 map path: " ^ path)
+            (let suffix = ".ir-source-v3.zkir.map.json" in
+             let n = String.length path and m = String.length suffix in
+             n >= m && String.sub path (n - m) m = suffix))
+        v3_maps)
+
+(* §5.3: the legacy --midnight-summary-json route fails closed on
+   conflicting/cross-era CABOL_MIDNIGHT_* versions before writing any
+   artifact, and names v3 candidates distinctly end to end. *)
+let cabol_binary () =
+  let bin = project_file "_build/default/src/cabol.exe" in
+  if Sys.file_exists bin then bin
+  else assert_failure "cabol binary missing: run dune build -j 1 @install first"
+
+let read_all path =
+  let channel = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr channel)
+    (fun () -> really_input_string channel (in_channel_length channel))
+
+let run_legacy_summary contract_path output_dir =
+  let bin = cabol_binary () in
+  let stdout_path = Filename.temp_file "caboltest" ".stdout" in
+  let stderr_path = Filename.temp_file "caboltest" ".stderr" in
+  let stdout_fd = Unix.openfile stdout_path [ Unix.O_WRONLY ] 0o600 in
+  let stderr_fd = Unix.openfile stderr_path [ Unix.O_WRONLY ] 0o600 in
+  let argv =
+    [| bin; "compile"; "--midnight-summary-json"; contract_path; "-o"; output_dir |]
+  in
+  let pid = Unix.create_process bin argv Unix.stdin stdout_fd stderr_fd in
+  Unix.close stdout_fd;
+  Unix.close stderr_fd;
+  let _, status = Unix.waitpid [] pid in
+  let exit_code =
+    match status with
+    | Unix.WEXITED code -> code
+    | Unix.WSIGNALED signal -> -1000 - signal
+    | Unix.WSTOPPED signal -> -2000 - signal
+  in
+  (exit_code, read_all stdout_path, read_all stderr_path)
+
+let rec list_files_recursive dir =
+  let entries = Sys.readdir dir in
+  Array.fold_left
+    (fun acc entry ->
+      let path = Filename.concat dir entry in
+      if Sys.is_directory path then acc @ list_files_recursive path
+      else path :: acc)
+    [] entries
+
+let test_legacy_cli_fail_closed _ =
+  let contract = project_file "examples/midnight/privacy_bulletin_board.cabol" in
+  (* IR_MAJOR=3 with a v8 ledger is a cross-era conflict: fail closed with
+     the machine-token diagnostic and write no artifacts. *)
+  with_env
+    [
+      ("CABOL_MIDNIGHT_IR_MAJOR", "3");
+      ("CABOL_MIDNIGHT_LEDGER_VERSION", "8.0.3");
+    ]
+    (fun () ->
+      let output_dir = Filename.temp_dir "caboltest" "conflict" in
+      let exit_code, _, stderr = run_legacy_summary contract output_dir in
+      assert_bool "conflict exits nonzero" (exit_code <> 0);
+      assert_contains "conflict diagnostic" "MIDNIGHT-VERSION-001" stderr;
+      assert_equal ~msg:"conflict writes no artifacts" []
+        (list_files_recursive output_dir));
+  (* ZKIR 2.1 with IR_MAJOR=3 conflicts the same way. *)
+  with_env
+    [
+      ("CABOL_MIDNIGHT_IR_MAJOR", "3");
+      ("CABOL_MIDNIGHT_ZKIR_VERSION", "2.1.0");
+    ]
+    (fun () ->
+      let output_dir = Filename.temp_dir "caboltest" "conflict" in
+      let exit_code, _, stderr = run_legacy_summary contract output_dir in
+      assert_bool "conflict exits nonzero" (exit_code <> 0);
+      assert_contains "conflict diagnostic" "MIDNIGHT-VERSION-001" stderr;
+      assert_equal ~msg:"conflict writes no artifacts" []
+        (list_files_recursive output_dir));
+  (* IR_MAJOR=3 alone selects the v3 line end to end and names v3 files. *)
+  with_env [ ("CABOL_MIDNIGHT_IR_MAJOR", "3") ] (fun () ->
+      let output_dir = Filename.temp_dir "caboltest" "v3" in
+      let _, _, stderr = run_legacy_summary contract output_dir in
+      assert_not_contains "no version diagnostic" "MIDNIGHT-VERSION-001" stderr;
+      let text_dir = Filename.concat output_dir "direct-zkir/official-text" in
+      assert_bool "official text written" (Sys.file_exists text_dir);
+      let v3 =
+        List.filter
+          (fun path ->
+            let suffix = ".ir-source-v3.zkir" in
+            let n = String.length path and m = String.length suffix in
+            n >= m && String.sub path (n - m) m = suffix)
+          (list_files_recursive text_dir)
+      in
+      assert_bool "v3 candidate files written" (v3 <> []))
+
+(* The ledger-v9 map-key gate rejects nested Vector/Map keys on the v3
+   emission path while scalar/bytes keys pass silently. *)
+let test_circuit wires =
+  let module E = Cabol_midnight.Direct_zkir_emit in
+  {
+    E.source_name = None;
+    compact_name = Some "gate";
+    return_type = None;
+    ready_for_raw_encoder = true;
+    public_input_wire_ids = [];
+    ledger_read_wire_ids = [];
+    ledger_write_wire_ids = [];
+    witness_callback_argument_wire_ids = [];
+    witness_callback_return_wire_ids = [];
+    witness_storage_wire_ids = [];
+    return_wire_ids = [];
+    wires;
+    instructions = [];
+    structural_blockers = [];
+  }
+
+let test_wire typ =
+  let module E = Cabol_midnight.Direct_zkir_emit in
+  {
+    E.wire_id = "w";
+    source_kind = E.Value;
+    role = None;
+    typ = Some typ;
+    usage = None;
+    value_name = None;
+    source_name = None;
+    occurs_count = None;
+    vector_element_type = None;
+    expression_id = None;
+    constant_value = None;
+  }
+
+let test_v9_map_key_gate _ =
+  let module E = Cabol_midnight.Direct_zkir_emit in
+  assert_equal [] (E.v3_map_key_blockers (test_circuit []));
+  assert_equal []
+    (E.v3_map_key_blockers (test_circuit [ test_wire "Field" ]));
+  assert_equal []
+    (E.v3_map_key_blockers
+       (test_circuit [ test_wire "Map<Bytes<32>, Field>" ]));
+  let blocked typ =
+    match E.v3_map_key_blockers (test_circuit [ test_wire typ ]) with
+    | [ blocker ] ->
+        assert_contains "nested key blocked"
+          "official-irsource-v9-map-key-unsupported" blocker
+    | blockers ->
+        assert_failure
+          ("expected one map-key blocker for " ^ typ ^ ", got "
+         ^ string_of_int (List.length blockers))
+  in
+  blocked "Map<Vector<Field>, Field>";
+  blocked "Map<Map<Field, Field>, Field>";
+  (* A live map contract compiles on the v3 path with valid keys: the gate
+     passes silently. *)
+  let source =
+    read_all (project_file "test/midnight_family/fixtures/map_transfer.cabol")
+  in
+  let program = parse_source ~filename:"map_transfer.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  let text3 = E.official_text_json ~ir_major:3 ir in
+  List.iter
+    (fun row ->
+      let blockers =
+        match json_field "officialIrSourceJsonCandidateBlockers" row with
+        | `List items ->
+            List.filter_map
+              (function `String s -> Some s | _ -> None)
+              items
+        | _ -> assert_failure "blockers list"
+      in
+      assert_bool "no v9 map-key blocker on valid keys"
+        (not
+           (List.exists
+              (fun blocker ->
+                let prefix = "official-irsource-v9-map-key-unsupported" in
+                let n = String.length blocker
+                and m = String.length prefix in
+                n >= m && String.sub blocker 0 m = prefix)
+              blockers)))
+    (circuits_of_text text3)
 
 (* ------------------------------------------------------------------ *)
 (* WP5: ledger-v9 transcript conformance                               *)
@@ -983,6 +1597,207 @@ let test_valid_transcripts_v8_v9 _ =
          assert_failure (name ^ " must satisfy v9: " ^ detail)))
     (transcript_c1_c8 ())
 
+(* §5.4: Transcript_repr.of_json rejects the v9 non-conformances at the
+   boundary: {"noop": 0}, non-canonical field integers (>= modulus),
+   arrays longer than 16, and programs over 65536 public inputs. *)
+let test_transcript_v9_of_json _ =
+  let module T = Cabol_midnight.Transcript_repr in
+  let parse_v9 json =
+    match T.of_json ~ledger_v9:true json with
+    | Ok ops -> `Ok ops
+    | Error detail -> `Error detail
+  in
+  (* {"noop": 0} is rejected at parse time in both modes. *)
+  let noop n = `List [ `Assoc [ ("noop", `Int n) ] ] in
+  (match T.of_json (noop 0) with
+  | Ok _ -> assert_failure "noop 0 parses in default mode"
+  | Error _ -> ());
+  (match parse_v9 (noop 0) with
+  | `Ok _ -> assert_failure "noop 0 parses in v9 mode"
+  | `Error _ -> ());
+  (* A positive count parses, and v9 accepts it. *)
+  (match T.of_json (noop 5) with
+  | Ok [ T.Noop 5 ] -> ()
+  | _ -> assert_failure "noop 5 parses in default mode");
+  (match parse_v9 (noop 5) with
+  | `Ok [ T.Noop 5 ] -> ()
+  | _ -> assert_failure "noop 5 accepted in v9 mode");
+  (* Non-bytes noop payloads stay malformed. *)
+  (match T.of_json (`List [ `Assoc [ ("noop", `String "x") ] ]) with
+  | Ok _ -> assert_failure "non-int noop parses"
+  | Error _ -> ());
+  (* A 32-byte 0xff leaf (>= modulus) parses by default but is rejected
+     in v9 as non-canonical (InvalidBuiltinDecode). *)
+  let atom length =
+    `Assoc
+      [
+        ("tag", `String "atom");
+        ( "value",
+          `Assoc [ ("tag", `String "bytes"); ("length", `Int length) ] );
+      ]
+  in
+  let push leaves atoms =
+    `List
+      [
+        `Assoc
+          [
+            ("push", `Assoc [ ("storage", `Bool false); ("value", `Assoc [ ("tag", `String "cell"); ("content", `Assoc [ ("value", `List leaves); ("alignment", `List atoms) ]) ]) ]);
+          ]
+      ]
+  in
+  let leaf bytes = `List (List.map (fun b -> `Int b) bytes) in
+  let big_push =
+    push [ leaf (List.init 32 (fun _ -> 255)) ] [ atom 32 ]
+  in
+  (match T.of_json big_push with
+  | Ok _ -> ()
+  | Error detail -> assert_failure ("default accepts raw magnitudes: " ^ detail));
+  (match parse_v9 big_push with
+  | `Ok _ -> assert_failure "non-canonical leaf accepted in v9 mode"
+  | `Error _ -> ());
+  (* A canonical small leaf passes in both modes. *)
+  let small_push = push [ leaf [ 7 ] ] [ atom 1 ] in
+  (match T.of_json small_push with
+  | Ok _ -> ()
+  | Error detail -> assert_failure ("canonical parses by default: " ^ detail));
+  (match parse_v9 small_push with
+  | `Ok _ -> ()
+  | `Error detail -> assert_failure ("canonical passes v9: " ^ detail));
+  (* A value with more than 16 atoms exceeds the array bound in v9 only. *)
+  let wide_push =
+    push
+      (List.init 17 (fun _ -> leaf [ 0 ]))
+      (List.init 17 (fun _ -> atom 1))
+  in
+  (match T.of_json wide_push with
+  | Ok _ -> ()
+  | Error detail -> assert_failure ("wide parses by default: " ^ detail));
+  (match parse_v9 wide_push with
+  | `Ok _ -> assert_failure "wide value accepted in v9 mode"
+  | `Error _ -> ());
+  (* > 65536 public inputs are rejected in v9 only. *)
+  let huge =
+    `List (List.init (T.max_call_public_inputs + 1) (fun _ -> `String "size"))
+  in
+  (match T.of_json huge with
+  | Ok _ -> ()
+  | Error detail -> assert_failure ("huge parses by default: " ^ detail));
+  (match parse_v9 huge with
+  | `Ok _ -> assert_failure "huge program accepted in v9 mode"
+  | `Error _ -> ())
+
+(* The Backend replay parser enforces the same v9 bundle when ledger-v9
+   is active: a non-canonical key parses by default but fails the v9
+   parse, and a successfully parsed v9-offending program fails the
+   per-row conformance check with its own failure code. *)
+let test_backend_v9_replay _ =
+  let module B = Cabol_midnight.Backend in
+  let atom length =
+    `Assoc
+      [
+        ("tag", `String "atom");
+        ( "value",
+          `Assoc [ ("tag", `String "bytes"); ("length", `Int length) ] );
+      ]
+  in
+  let leaf bytes = `List (List.map (fun b -> `Int b) bytes) in
+  let aligned leaves atoms =
+    `Assoc [ ("value", `List leaves); ("alignment", `List atoms) ]
+  in
+  let big_key = aligned [ leaf (List.init 32 (fun _ -> 255)) ] [ atom 32 ] in
+  let stack_entry = `Assoc [ ("tag", `String "stack") ] in
+  let value_entry v = `Assoc [ ("tag", `String "value"); ("value", v) ] in
+  let program =
+    `List
+      [
+        `Assoc [ ("dup", `Assoc [ ("n", `Int 0) ]) ];
+        `Assoc
+          [
+            ( "idx",
+              `Assoc
+                [
+                  ("cached", `Bool true);
+                  ("pushPath", `Bool false);
+                  ("path", `List [ stack_entry ]);
+                ] );
+          ];
+        `Assoc
+          [
+            ( "idx",
+              `Assoc
+                [
+                  ("cached", `Bool false);
+                  ("pushPath", `Bool false);
+                  ("path", `List [ value_entry big_key ]);
+                ] );
+          ];
+        `Assoc
+          [
+            ( "popeq",
+              `Assoc
+                [
+                  ("cached", `Bool false);
+                  ( "result",
+                    aligned [ leaf [ 7 ] ] [ atom 1 ] );
+                ] );
+          ];
+      ]
+  in
+  let replay = `Assoc [ ("transcriptOps", `List [ program ]) ] in
+  let fail name code = name ^ ":" ^ code in
+  let has_code code failures =
+    List.exists
+      (fun failure ->
+        let prefix = ":" ^ code in
+        let n = String.length failure
+        and m = String.length prefix in
+        n >= m && String.sub failure (n - m) m = prefix)
+      failures
+  in
+  (* Parse level: v9 rejects the non-canonical key as malformed. *)
+  let parsed_v2, failures_v2 =
+    B.replay_transcript_programs ~fail ~row_names:[ "m" ] replay
+  in
+  (match parsed_v2 with
+  | Some [ Ok _ ] -> ()
+  | _ -> assert_failure "non-canonical key parses by default");
+  assert_equal [] failures_v2;
+  let parsed_v9, failures_v9 =
+    B.replay_transcript_programs ~ledger_v9:true ~fail ~row_names:[ "m" ] replay
+  in
+  (match parsed_v9 with
+  | None -> ()
+  | Some _ -> assert_failure "v9 parse must fail the program");
+  assert_bool "v9 parse fails the row"
+    (has_code "official-proof-runner-replay-transcript-ops-malformed"
+       failures_v9);
+  (* Row level: the parsed program fails v9 conformance with its own code,
+     while the default line reports no conformance failure. *)
+  let ops =
+    match parsed_v2 with
+    | Some [ Ok ops ] -> ops
+    | _ -> assert_failure "unreachable"
+  in
+  let fail_row name code = name ^ ":" ^ code in
+  let _, failures_default =
+    B.replay_transcript_program_failures ~fail:fail_row ~map_name:"m"
+      (Ok ops) ~expected_cell:None ~expected_key:None ~expected_claimed:None
+  in
+  assert_bool "default reports no v9 conformance failure"
+    (not
+       (has_code
+          "official-proof-runner-replay-transcript-ops-ledger-v9-conformance"
+          failures_default));
+  let _, failures_conformance =
+    B.replay_transcript_program_failures ~ledger_v9:true ~fail:fail_row
+      ~map_name:"m" (Ok ops) ~expected_cell:None ~expected_key:None
+      ~expected_claimed:None
+  in
+  assert_bool "v9 conformance failure present"
+    (has_code
+       "official-proof-runner-replay-transcript-ops-ledger-v9-conformance"
+       failures_conformance)
+
 let test_control_flow_refusals _ =
   (* Lane 44 r7 / Fable note #5: explicit non-goals, deterministically refused. *)
   assert_refusal "PERFORM TIMES" "PERFORM 3 TIMES\n        MOVE 1 TO COUNTER\n    END-PERFORM." "MIDNIGHT-PERFORM-011";
@@ -1010,15 +1825,26 @@ let suite =
         "v3-ir-types" >:: test_v3_ir_types;
         "control-flow-refusals" >:: test_control_flow_refusals;
         "ir-major-env" >:: test_ir_major_env;
+        "unified-selection" >:: test_unified_selection;
         "v3-formatting" >:: test_v3_formatting;
         "v3-envelope" >:: test_v3_envelope;
+        "v3-ssa-on-board" >:: test_v3_ssa_on_board;
+        "v3-ssa-validator-unit" >:: test_v3_ssa_validator_unit;
+        "v3-fusion-unit" >:: test_v3_fusion_unit;
+        "v3-fusion-order-on-board" >:: test_v3_fusion_order_on_board;
         "v3-transform-golden" >:: test_v3_transform_golden;
         "v3-schema-tags" >:: test_v3_schema_tags;
         "byte-identity" >:: test_byte_identity;
+        "legacy-manifest-pins" >:: test_legacy_manifest_pins;
+        "v3-filenames" >:: test_v3_filenames;
+        "legacy-cli-fail-closed" >:: test_legacy_cli_fail_closed;
+        "v9-map-key-gate" >:: test_v9_map_key_gate;
         "noop-rejection" >:: test_noop_rejection;
         "canonical-field" >:: test_canonical_field;
         "public-inputs-backstop" >:: test_public_inputs_backstop;
         "array-type-bound" >:: test_array_type_bound;
+        "transcript-v9-of-json" >:: test_transcript_v9_of_json;
+        "backend-v9-replay" >:: test_backend_v9_replay;
         "v9-transcript-tags" >:: test_v9_transcript_tags;
         "value-only-commitment" >:: test_value_only_commitment;
         "valid-transcripts-v8-v9" >:: test_valid_transcripts_v8_v9;
