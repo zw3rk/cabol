@@ -7162,14 +7162,24 @@ let rec lane76_writes_of_stmt ctx cond st : lane76_write list =
   | Cabol_common.Ast.MoveDisclosureStmt (src, dst) ->
       let _ = src in
       dest_sp dst
-  | Cabol_common.Ast.MoveCorresponding _ ->
-      (* The shared pairing ([corr_match_pairs]) needs linkage
-         tables this check-only walk must not rebuild: a
-         group-to-group MOVE never feeds the CALL proof (its
-         destinations are groups, and group sources never count),
-         so observing nothing here is proof-dropping, hence
-         safe. *)
-      []
+  | Cabol_common.Ast.MoveCorresponding (src_rec, dst_rec, _) -> (
+      (* The same shared pairing the [lane37_writes_of_stmt]
+         MoveCorresponding arm moves ([corr_match_pairs] over
+         [corr_leaf_paths]): a moved dest leaf is a real procedure
+         write to that spelling, so it observes [false] — ignoring
+         it would let a corresponded value keep a CALL proof that
+         no longer describes it. *)
+      match (corr_find_group ctx src_rec, corr_find_group ctx dst_rec) with
+      | Some src_g, Some dst_g ->
+          let pairs =
+            corr_match_pairs
+              (corr_leaf_paths (corr_group_subs src_g))
+              (corr_leaf_paths (corr_group_subs dst_g))
+          in
+          List.concat_map
+            (fun ((_, _), (dname, _)) -> other (Some dname))
+            pairs
+      | _ -> [])
   | Cabol_common.Ast.AddStmt { dest = d; on_size_error; not_on_size_error; _ }
   | Cabol_common.Ast.SubtractStmt
       { dest = d; on_size_error; not_on_size_error; _ } ->
@@ -7184,8 +7194,27 @@ let rec lane76_writes_of_stmt ctx cond st : lane76_write list =
       @ nested_opt not_on_size_error
   | Cabol_common.Ast.SetStmt (Cabol_common.Ast.SetIndex (id, _)) ->
       other (Some id)
-  | Cabol_common.Ast.SetStmt (Cabol_common.Ast.SetCondition (cn, _)) ->
-      other (Some cn)
+  | Cabol_common.Ast.SetStmt (Cabol_common.Ast.SetCondition (cn, _)) -> (
+      (* Mirror the [lane37_writes_of_stmt] 88 arm: the write targets
+         the parent flag's binding (or nothing when the condition
+         value is not found), never the condition name itself — a
+         CALL-proven parent must not keep its proof through an 88
+         SET, while the condition name keeps whatever proof it has. *)
+      match lane37_88_parent ctx cn with
+      | None -> other (Some cn)
+      | Some parent -> (
+          match
+            List.find_map
+              (fun sub ->
+                match sub.Cabol_common.Ast.node with
+                | Cabol_common.Ast.ConditionName cnm
+                  when same_ident cnm.Cabol_common.Ast.cn_name cn ->
+                    Some cnm.Cabol_common.Ast.cn_value
+                | _ -> None)
+              parent.Cabol_common.Ast.subordinates
+          with
+          | None -> []
+          | Some _ -> other (Some parent.Cabol_common.Ast.name)))
   | Cabol_common.Ast.StringStmt s ->
       other (Some s.Cabol_common.Ast.target)
       @ (match s.Cabol_common.Ast.string_pointer with
