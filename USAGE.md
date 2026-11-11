@@ -631,13 +631,35 @@ and the later exact-spelled read saw the initial value). The same
 refusal covers every reference position the CBL-77 pre-pass walks —
 reads and writes, `OF`/`IN` qualifiers (field and qualifier sides),
 88 condition names (bare and qualified), `INDEXED BY` index uses
-(`SET`, `SEARCH VARYING`, subscripts), `PERFORM VARYING` counters,
-`SEARCH` tables, paragraph targets, and `REDEFINES` targets (refused
-at the alias declaration). A name nothing declares keeps today's
-diagnostic (`CBL-83` for `SEARCH VARYING`, `UndefinedCondition` for
-88s, the paragraph/lowering errors otherwise). `Midnight` targets
-are unaffected. Register entry: CBL-84
+(`SET`, `SEARCH VARYING`, subscripts), `PERFORM VARYING` counters
+(declared or not), `SEARCH` tables, paragraph targets (refused at
+the target name), `REDEFINES` targets (refused at the alias
+declaration), `SCRIPT-PARAMETERS` items, `SELECT` binder names
+(reads, writes, and `SEARCH VARYING`), flow-local binders
+(`EVALUATE MATCHING` / `WHEN CONSTR` binds, `MAP-OF` key/value,
+`SEARCH` stepped names — a case-variant use names the binding
+statement), a `SEARCH VARYING` name over a table without
+`INDEXED BY` matching a declaration or in-scope binder, and
+`PROCEDURE DIVISION USING` names (through the `LINKAGE` item they
+must denote). A name nothing declares keeps today's diagnostic
+(`CBL-83` for `SEARCH VARYING`, `UndefinedCondition` for 88s, the
+paragraph/lowering errors otherwise). `Midnight` targets are
+unaffected. Register entry: CBL-84
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+What stays tolerant, and why: a name no declaration or binder
+spells in any letter case is outside the decision — it keeps the
+legacy diagnostic (an undeclared `SEARCH VARYING` name still
+refuses `CBL-83` on `INDEXED BY` tables and still takes the legacy
+position-literal binder on other tables; an undeclared
+`PERFORM VARYING` counter still binds; procedure-write-bound
+implicit locals such as `MOVE 1 TO ZZZ` still compile; anything
+under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` is unchanged, including
+`ENTRY-POINT ... USING`). Location notes: a `SELECT` binding has
+no per-clause source span, so its "declared at" is the
+`ENVIRONMENT DIVISION` holding the clause; an `INDEXED BY`
+"declared at" points at the index name in the clause; a paragraph
+refusal sits at the target name in every `PERFORM` form.
 
 ## Conditions must be Bool (CBL-66)
 
@@ -801,10 +823,9 @@ well-typed: a `USAGE DATA` item with mixed-kind or unproven writes, a
 `LINKAGE` `USAGE DATA` item, `LINKAGE` items without a proven `PIC`
 rule, `SCRIPT-PARAMETERS` reads, unproven `FUNCTION` results,
 binder/`SELECT` names written or re-bound anywhere in the program
-(spelling compared case-insensitively, like `SELECT` resolution —
-conservative under case-sensitive resolution (CBL-84), where a
-different-case write binds a different item, so voiding is a safe
-over-approximation; the
+(spelling compared case-insensitively — conservative: a
+different-case write is refused as `CBL-84` before lowering, so
+treating the binder as written is a safe over-approximation; the
 void is flow-insensitive: a write after the read still ends the fact),
 `WS` group items compared as a whole (groups bind no scalar), binder
 names read inside a performed paragraph (the pasted paragraph captures
@@ -1086,8 +1107,8 @@ index setting, "`VARYING` ... incremented by the same amount as,
 and at the same time as" the search index, "`SEARCH ALL` ...
 the initial setting of the index-name ... is ignored"). Index
 spelling is case-sensitive as in the rest of the compiler: `SET gi
-TO 2` with `INDEXED BY GI` binds a different spelling than the
-declared index the scan starts from. `SET` only assigns (`SET id
+TO 2` with `INDEXED BY GI` is a located `CBL-84` naming the declared
+index (see "Case-only name mismatches are errors"). `SET` only assigns (`SET id
 TO operand`); use `COMPUTE GI = GI + 1` to step an index.
 
 ## FUNCTION argument kinds (CBL-74)
