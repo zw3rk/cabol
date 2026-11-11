@@ -3163,18 +3163,39 @@ scalar works (`q3-fn-arg-wsdata`: 1 on both). The element-read path
 for FUNCTION arguments must follow the ITEM B write kind instead of
 the integer fallback.
 
-### DEBT-CBL85-MARK-FLOW-LENIENCY: the CBL-85 mark rule is flow-insensitive (open, accepted)
+### DEBT-CBL85-MARK-FLOW-LENIENCY: the CBL-85 CALL/binder proof is flow-insensitive (open, accepted)
 
-**OPEN (recorded 2026-11-12, lane 76 r2; the B1 cheap-analysis
-fallback).** `Transform_expr.lane76_data_mark_live` ends a
-Data-bound mark on ANY plain (non-`CALL`, non-binder) procedure
-write to the spelling anywhere in the program, so a `MOVE` on a path
-where the name still holds Data stays lenient when another path
-rewrites it (for example a `CALL ... RETURNING` Data bind in one arm
-of an `IF` and a `MOVE` of bytes in the other, read after the join:
-the post-join `MOVE` to a group compiles). The refused direction is
-exact — a refusal fires only when the source holds Data on every
-path the facts distinguish — so no valid program is refused; the gap
-is accepted leniency, never a false refusal. Close by replacing the
-program-global plain-write fact with a per-`MOVE`-site last-write
-analysis over the single lowering path.
+**OPEN (rewritten 2026-11-12, lane 76 r3; controller ruling).**
+The mark-based rule (`lane76_data_mark_live`, the `is_data_bound`
+consult, the `W_call` marking) is removed after review r2 B1/B2/B3.
+A `MOVE` source counts as Data only when proven at the `MOVE`:
+declared `USAGE DATA` (incl. `SCRIPT-PARAMETERS`), the active
+lane-34 binder fact (`Data`/`Utxo`), a Data `FUNCTION` result,
+`CURRENT-SPENDING-UTXO`, or a name whose every procedure write is
+an unconditional Data-returning `CALL` typed by the callee's own
+signature (`ctx.lane76_data_call_names`). Exactly these forms stay
+lenient (accepted gap, never a false refusal — the proof is sound,
+`Unknown` never refuses):
+- a `PIC`-declared name written by a `CALL RETURNING` Data value
+  with a competing write anywhere in the program — a plain rewrite
+  (`q1-call-rewrite`), a rewrite in a never-performed paragraph
+  (`x-leniency-call`), or an integer-returning `CALL`
+  (`data-equals`, `x-call-integer-call`): the proof needs EVERY
+  write to be an unconditional Data `CALL`;
+- a `PIC`-declared name whose only Data `CALL` production is
+  conditional (`x-call-conditional`): the initial value may still
+  be live at the `MOVE`, so the proof needs unconditional
+  (straight-line) production;
+- a raw `EVALUATE MATCHING` arm bind moved into a group
+  (`q2-match` shape, `x-leniency-match`): `lane34_binder_kind`
+  proves nothing for a pure arm bind, so it stays lenient
+  (`PIC`-converted binds unwrap and are not Data either way);
+- order blindness across paragraphs: the proof is flow-insensitive,
+  so an unconditional Data `CALL` in one paragraph proves a `MOVE`
+  in a paragraph that may run before the `CALL` executes.
+Every lenient form above is a silent no-op on BASE too (BASE never
+refuses; the lowering path is untouched when no proof fires), so
+none is a regression: `x-leniency-call` and `x-leniency-match`
+produce byte-identical UPLC on BASE and HEAD and return 1 in pluc.
+Close by replacing the program-wide write facts with a per-`MOVE`-site
+last-write analysis over the single lowering path.
