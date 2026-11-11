@@ -1926,6 +1926,55 @@ let find_exact_decl decls spelling =
     (fun (d : cbl77_decl) -> d.c77_spelling = spelling)
     decls
 
+(** CBL-84 for a VARYING name (SEARCH, and any future VARYING
+    position): the position introduces a stepping binder, so an
+    ambiguous (multi-candidate) name stays with the declaration
+    checks (CBL-61 for a WS/LINKAGE clash — the WHEN bodies observe
+    the name through the binder, never as an ambiguous reference).
+    Only a UNIQUE denotation spelled case-differently refuses here;
+    undeclared names keep the CBL-83/legacy path. *)
+let check_cbl84_varying ctx ?loc v =
+  if ctx.cbl57_active then
+    let decls = cbl77_decls_of_ctx ctx in
+    let at =
+      match loc with
+      | Some l -> l
+      | None -> (
+          match resolve_id_loc ctx v with
+          | Some l -> l
+          | None -> (
+              match !Utils.current_stmt_loc with
+              | Some l -> l
+              | None -> dummy_loc))
+    in
+    let single () =
+      match cbl77_data_named decls v with
+      | [ d ] when d.c77_spelling <> v -> refuse_case_mismatch_at at v d
+      | _ -> ()
+    in
+    match resolve_bare_decl ctx v with
+    | R_override _ -> (
+        match override_holding_of ctx v with
+        | H_other -> ()
+        | H_ws_item _ | H_alias _ | H_linkage_item _ -> single ())
+    | R_ws _ | R_redefines _
+      when pattern_reads_scalar_shadow ctx v ->
+        ()
+    | R_ws _ | R_redefines _ | R_linkage _ -> single ()
+    | R_select _ | R_script_param _ -> ()
+    | R_unknown -> (
+        match
+          List.find_opt
+            (fun (idx, _) -> same_ident idx v && idx <> v)
+            (indexed_by_tables ctx)
+        with
+        | None -> ()
+        | Some (idx, table) -> (
+            match find_exact_decl (cbl77_decls_of_ctx ctx) table with
+            | Some t ->
+                refuse_case_mismatch_at at v { t with c77_spelling = idx }
+            | None -> ()))
+
 (** Refuse a bare VALUE reference naming more than one DATA DIVISION
     declaration. Binder-bound references are scoping, not ambiguity
     (A2): a genuine iteration binder or pattern shadow ([H_other]), a
@@ -4053,13 +4102,14 @@ let check_cbl77_program ctx prog =
       | SearchStmt
           (SearchBasic { table_name; varying; at_end; when_clauses }) ->
           check_cbl77_bare ctx ~loc:(id_loc sloc table_name) table_name;
-          (* CBL-84: the VARYING name is checked like any bare
-             reference (a declared item or index spelled
-             case-differently is refused here, at the VARYING
-             operand); an undeclared name keeps the CBL-83/legacy
-             path at lowering. *)
+          (* CBL-84: the VARYING name introduces a stepping binder,
+             so only a UNIQUE denotation spelled case-differently
+             refuses here, at the VARYING operand; ambiguous names
+             stay with the declaration checks (CBL-61) and
+             undeclared names keep the CBL-83/legacy path at
+             lowering. *)
           (match varying with
-          | Some v -> check_cbl77_bare ctx ~loc:(write_loc st 0) v
+          | Some v -> check_cbl84_varying ctx ~loc:(write_loc st 0) v
           | None -> ());
           (* Lane 65 (ITEM A): the WHEN conditions observe every
              stepped index through the binders (the lowering
@@ -12666,10 +12716,11 @@ let search_varying_is_undeclared ctx table_name v =
     (write_spans target 0, recorded by the parser). *)
 let refuse_undeclared_search_varying ctx table_name v =
   (* CBL-84 backstop (the pre-pass already refused): a VARYING name
-     spelled case-differently from a declared item or index is
-     refused at the VARYING operand before the undeclared (CBL-83)
-     rule below, which only sees names nothing declares. *)
-  check_cbl77_bare ctx ~loc:(write_operand_loc ctx ~target:0) v;
+     with a UNIQUE denotation spelled case-differently is refused at
+     the VARYING operand before the undeclared (CBL-83) rule below,
+     which only sees names nothing declares. Ambiguous names stay
+     with the declaration checks. *)
+  check_cbl84_varying ctx ~loc:(write_operand_loc ctx ~target:0) v;
   if search_varying_is_undeclared ctx table_name v then
     Error.raise
       (Error.StringRule
