@@ -123,10 +123,81 @@ let test_head (label, own) _ =
      TxInfo here), so malformed TxInfo rejects on every named head. *)
   List.iter (fun (n, c) -> check (label ^ " / " ^ n) arts c false) tx_contexts
 
+module CP = Cabol_common.Check_policy
+module OL = Cabol_common.Optimization_level
+
+let policy_off name =
+  match CP.add_unchecked CP.empty_cli name with
+  | Error message -> assert_failure message
+  | Ok cli -> CP.merge ~cli ~source:[]
+
+type kind = Accept | Reject_check | Reject_evaluator
+
+let show_kind = function
+  | Accept -> "accept"
+  | Reject_check -> "reject/check"
+  | Reject_evaluator -> "reject/evaluator"
+
+(* The named checks lower to the error term; a dropped structural guard
+   lets the following builtin fault instead. *)
+let classify label = function
+  | Eval.Success (Eval.VConst U.Unit) -> Accept
+  | Eval.Failure "error term" -> Reject_check
+  | Eval.Failure _ -> Reject_evaluator
+  | Eval.Success _ | Eval.Unsupported _ ->
+      assert_failure (label ^ ": unexpected evaluation outcome")
+
+let arts_o1 label policy source =
+  let out =
+    LL.with_policy policy (fun () ->
+        LL.compile_with ~requested_optimization:OL.O1 ~filename:"purpose.clog"
+          source)
+  in
+  match out with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "%s refused: %s: %s" label e.LL.code e.LL.message)
+  | Ok compiled -> (
+      match compiled.LL.outcome.Cabol_backend.Compile.artifacts with
+      | Some arts -> arts
+      | None -> assert_failure (label ^ ": no artifacts"))
+
+let check_kind label arts c expected =
+  assert_equal ~msg:label ~printer:show_kind expected
+    (classify label (Eval.evaluate_validator_with_data arts c))
+
+(* Lane 78r3 (controller ruling on review r2 B3): on the locked route
+   --unchecked=fault-guards at -O1 drops the shared purpose-shape
+   gate's structural guards. A non-Constr or short-list context still
+   rejects, but by builtin fault instead of the named check; a valid
+   context keeps accepting. The checked twin rejects the same
+   malformed contexts by the named check. *)
+let test_locked_o1_fault_guards_kind _ =
+  let source = find "spending head" in
+  let checked = arts_o1 "checked" CP.all_on source in
+  let unchecked = arts_o1 "fault-guards off" (policy_off "fault-guards") source in
+  assert_bool "fault-guards off changes the locked -O1 UPLC"
+    (checked.Cabol_backend.Backend_artifacts.uplc_text
+    <> unchecked.Cabol_backend.Backend_artifacts.uplc_text);
+  let non_constr = List.assoc "ctx-not-constr" bad_contexts in
+  let short = List.assoc "ctx-2-fields" bad_contexts in
+  check_kind "checked valid accepts" checked (ctx spending_info) Accept;
+  check_kind "unchecked valid accepts" unchecked (ctx spending_info) Accept;
+  check_kind "checked non-constr rejects by named check" checked non_constr
+    Reject_check;
+  check_kind "unchecked non-constr rejects by builtin fault" unchecked
+    non_constr Reject_evaluator;
+  check_kind "checked short list rejects by named check" checked short
+    Reject_check;
+  check_kind "unchecked short list rejects by builtin fault" unchecked short
+    Reject_evaluator
+
 let suite =
   "epf1-purpose" >::: (
     [ "no purpose accepts everything" >:: test_no_purpose;
-      "variable script info reads only the context shape" >:: test_variable_info ]
+      "variable script info reads only the context shape" >:: test_variable_info;
+      "locked -O1 fault-guards moves malformed rejects to builtin fault"
+      >:: test_locked_o1_fault_guards_kind ]
     @ List.map (fun ((l, _) as h) -> l >:: test_head h) heads)
 
 let () = run_test_tt_main suite
