@@ -276,7 +276,9 @@ let cbl58_take_call_spans () =
    here, and every production binding a bare-identifier read position
    (VALIDATE/ASSERT identifiers, the CALL target, 88 condition names,
    the EVALUATE MATCHING scrutinee, MOVE CORRESPONDING group names,
-   PERFORM paragraph targets, INDEXED BY index names)
+   PERFORM paragraph targets, INDEXED BY index names, the PROCEDURE
+   DIVISION USING record name, and the MAP-OF key/value binder names
+   (PERFORM VARYING ... IN ... and FOR EACH ... IN ...))
    records an [OpIdentifier]-wrapped entry for the token; the [program]
    rule consumes the list into [program.read_operand_spans]. Lookup is
    by physical identity ([==]): each reduction builds a fresh operand
@@ -2475,7 +2477,8 @@ procedure_division:
      record (PURP004). *)
   | PROCEDURE DIVISION USING record = IDENTIFIER DOT
     items = list(procedure_item)
-    { let paragraphs, entry_points =
+    { cbl62_note_id_span record $startpos(record) $endpos(record);
+      let paragraphs, entry_points =
         List.fold_right
           (fun item (ps, es) ->
              match item with
@@ -2735,6 +2738,10 @@ perform_statement:
     { (* WITH TEST BEFORE on a MAP loop is the default iteration and
          parses to the unwrapped form; WITH TEST AFTER has no UNTIL
          test to defer and is a located lowering refusal. *)
+      (* CBL-84 (lane 69 r3): record the binder token spans so a
+         case-variant use can name the binding itself. *)
+      cbl62_note_id_span key_var $startpos(key_var) $endpos(key_var);
+      cbl62_note_id_span val_var $startpos(val_var) $endpos(val_var);
       let inner = PerformVaryingMap {
         key_var; value_var = val_var; map_name; body
       } in
@@ -2762,7 +2769,10 @@ for_each_statement:
     IN map_name = IDENTIFIER
     body = nonempty_list(statement)
     END_FOR
-    { mk_node (PerformStmt (PerformVaryingMap {
+    { (* CBL-84 (lane 69 r3): record the binder token spans, as above. *)
+      cbl62_note_id_span key_var $startpos(key_var) $endpos(key_var);
+      cbl62_note_id_span val_var $startpos(val_var) $endpos(val_var);
+      mk_node (PerformStmt (PerformVaryingMap {
         key_var; value_var = val_var; map_name; body
       })) $startpos $endpos }
 

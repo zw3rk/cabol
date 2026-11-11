@@ -648,14 +648,11 @@ let empty_context =
     reads its 05s as Constr fields. *)
 
 (** Look up a variable in context, falling back to the original name.
-    DEF-B-10: COBOL identifiers are case-insensitive and the lexer
-    preserves authored case, so the assoc must not depend on spelling. *)
+    Lane 69 r3 (user decision 2026-11-11, "names are case-sensitive"):
+    the match is exact — a case-variant reference must never resolve
+    through this fallback (the CBL-84 pre-pass refuses it first). *)
 let lookup_var ctx id =
-  match
-    List.find_opt
-      (fun (k, _) -> String.uppercase_ascii k = String.uppercase_ascii id)
-      ctx.vars
-  with
+  match List.find_opt (fun (k, _) -> String.equal k id) ctx.vars with
   | Some (_, v) -> v
   | None -> id
 

@@ -4086,9 +4086,89 @@ let check_cbl77_program ctx prog =
       | Some l -> l
       | None -> stmt_loc
     in
-    let rec stmts ctx = function
-      | [] -> ()
-      | st :: rest -> stmt ctx st; stmts ctx rest
+    (* CBL-84 (lane 69 r3): the binder's own token span when the
+       parser recorded one (MAP-OF key/value, keyed by physical
+       identity of the binder string, like the USING clause);
+       otherwise the fallback site. *)
+    let binder_span ctx fallback name =
+      match
+        List.find_opt
+          (fun (op, _) ->
+            match op with
+            | Cabol_common.Ast.OpIdentifier s -> s == name
+            | _ -> false)
+          ctx.read_operand_spans
+      with
+      | Some (_, loc) -> loc
+      | None -> fallback
+    in
+    (* CBL-84 (lane 69 r2): the stepped names a SEARCH statement
+       binds, each with its binding-site span (the VARYING operand
+       for the VARYING name, this statement otherwise). Shared with
+       the SearchBasic/SearchAll arms below and the escaping rule. *)
+    let stepped_binder_locs ctx st table_name varying =
+      let sloc = st.loc in
+      let stepped = search_stepped_indices ctx table_name varying in
+      List.map
+        (fun v ->
+          let bloc =
+            match varying with
+            | Some w when w = v -> write_loc st 0
+            | _ -> sloc
+          in
+          (v, bloc))
+        stepped
+    in
+    let rec stmts ctx ss = ignore (stmts_thread ctx ss)
+    (* Threading twin of [stmts]: returns the scope at the end of the
+       list, so the paragraph/entry-point fold below carries binder
+       scope across sentences. Nested lists use [stmts] and keep
+       their own scope. *)
+    and stmts_thread ctx = function
+      | [] -> ctx
+      | st :: rest ->
+          stmt ctx st;
+          stmts_thread (after_stmt ctx st) rest
+    and after_stmt ctx st =
+      match escaping_binders ctx st with
+      | [] -> ctx
+      | binds ->
+          { ctx with cbl84_binder_locs = binds @ ctx.cbl84_binder_locs }
+    (* CBL-84 (lane 69 r3, user decision 2026-11-11): a case-variant
+       reference to a flow-local binder after its loop is still a
+       reference to that binder, so the binder's spelling and site
+       stay in [cbl84_binder_locs] for the remainder of the enclosing
+       statement list. Without this the reference falls through to
+       the legacy paths (an unlocated [BE-CPS-WF] free variable when
+       the read is live, silent elimination when it is dead). Exact
+       uses are unaffected ([refuse_cbl84_unknown_binder] is a no-op
+       on exact spellings); MATCHING arm binds do not escape (they
+       are arm-scoped in the lowering). Each paragraph and entry
+       point is walked with a fresh scope, so nothing leaks across
+       them. *)
+    and escaping_binders ctx st =
+      match st.node with
+      | PerformStmt (PerformVarying { varying; _ }) ->
+          [ (varying, write_loc st 0) ]
+      | PerformStmt (PerformVaryingMap { key_var; value_var; _ }) ->
+          [
+            (key_var, binder_span ctx st.loc key_var);
+            (value_var, binder_span ctx st.loc value_var);
+          ]
+      | PerformStmt (PerformTestAfter inner) -> (
+          match inner with
+          | PerformVarying { varying; _ } -> [ (varying, write_loc st 0) ]
+          | PerformVaryingMap { key_var; value_var; _ } ->
+              [
+                (key_var, binder_span ctx st.loc key_var);
+                (value_var, binder_span ctx st.loc value_var);
+              ]
+          | _ -> [])
+      | SearchStmt (SearchBasic { table_name; varying; _ }) ->
+          stepped_binder_locs ctx st table_name varying
+      | SearchStmt (SearchAll { table_name; _ }) ->
+          stepped_binder_locs ctx st table_name None
+      | _ -> []
     and stmt ctx st =
       let sloc = st.loc in
       match st.node with
@@ -4221,11 +4301,10 @@ let check_cbl77_program ctx prog =
           check_cbl77_bare ctx ~loc:(id_loc sloc table_name) table_name;
           (* CBL-84: the VARYING name introduces a stepping binder,
              so only a UNIQUE denotation spelled case-differently
-             refuses here, at the VARYING operand, and only over an
-             INDEXED BY table (other tables keep the legacy
-             position-literal binder); ambiguous names stay with the
-             declaration checks (CBL-61) and undeclared names keep
-             the CBL-83/legacy path at lowering. *)
+             refuses here, at the VARYING operand, on every table;
+             ambiguous names stay with the declaration checks (CBL-61)
+             and undeclared names keep the CBL-83/legacy path at
+             lowering (CBL-83 fires only over an INDEXED BY table). *)
           (match varying with
           | Some v -> check_cbl84_varying ctx ~loc:(write_loc st 0) v
           | None -> ());
@@ -4246,15 +4325,7 @@ let check_cbl77_program ctx prog =
                  body names the VARYING operand for the VARYING
                  name and this SEARCH statement otherwise. *)
               cbl84_binder_locs =
-                List.map
-                  (fun v ->
-                    let bloc =
-                      match varying with
-                      | Some w when w = v -> write_loc st 0
-                      | _ -> sloc
-                    in
-                    (v, bloc))
-                  stepped
+                stepped_binder_locs ctx st table_name varying
                 @ ctx.cbl84_binder_locs;
             }
           in
@@ -4282,7 +4353,7 @@ let check_cbl77_program ctx prog =
               (* CBL-84 (lane 69 r2): the stepped names are
                  flow-local binders at this SEARCH statement. *)
               cbl84_binder_locs =
-                List.map (fun v -> (v, sloc)) stepped
+                stepped_binder_locs ctx st table_name None
                 @ ctx.cbl84_binder_locs;
             }
           in
@@ -4344,9 +4415,10 @@ let check_cbl77_program ctx prog =
               iteration_binders =
                 key_var :: value_var :: ctx.iteration_binders;
               (* CBL-84 (lane 69 r2): the MAP key/value names are
-                 flow-local binders at this PERFORM statement. *)
+                 flow-local binders (binder token spans). *)
               cbl84_binder_locs =
-                (key_var, st.loc) :: (value_var, st.loc)
+                (key_var, binder_span ctx st.loc key_var)
+                :: (value_var, binder_span ctx st.loc value_var)
                 :: ctx.cbl84_binder_locs;
             }
           in
@@ -4392,9 +4464,10 @@ let check_cbl77_program ctx prog =
                   iteration_binders =
                     key_var :: value_var :: ctx.iteration_binders;
                   (* CBL-84 (lane 69 r2): the MAP key/value names are
-                     flow-local binders at this PERFORM statement. *)
+                     flow-local binders (binder token spans). *)
                   cbl84_binder_locs =
-                    (key_var, st.loc) :: (value_var, st.loc)
+                    (key_var, binder_span ctx st.loc key_var)
+                    :: (value_var, binder_span ctx st.loc value_var)
                     :: ctx.cbl84_binder_locs;
                 }
               in
@@ -4514,10 +4587,18 @@ let check_cbl77_program ctx prog =
             clauses
     in
     let proc = prog.procedure.node in
-    List.iter (fun para -> List.iter (stmts ctx) para.node.sentences)
+    (* CBL-84 (lane 69 r3): the binder scope threads across the
+       sentences of one paragraph or entry point (the lowering
+       flattens them), so an after-loop case-variant reference in a
+       later sentence still names its binder. Nested lists keep their
+       own scope (their [stmts] result is discarded). *)
+    List.iter
+      (fun para ->
+        ignore (List.fold_left stmts_thread ctx para.node.sentences))
       proc.paragraphs;
     List.iter
-      (fun ep -> List.iter (stmts ctx) ep.node.entry_sentences)
+      (fun ep ->
+        ignore (List.fold_left stmts_thread ctx ep.node.entry_sentences))
       proc.entry_points)
 
 (** CBL-61 (user decision 2026-10-25): a data name declared in both
@@ -12963,8 +13044,8 @@ let search_varying_is_undeclared ctx table_name v =
 let refuse_undeclared_search_varying ctx table_name v =
   (* CBL-84 backstop (the pre-pass already refused): a VARYING name
      with a UNIQUE denotation spelled case-differently is refused at
-     the VARYING operand before the undeclared (CBL-83) rule below,
-     which only sees names nothing declares, and only over an INDEXED
+     the VARYING operand on every table. The undeclared (CBL-83) rule
+     below only sees names nothing declares, and only over an INDEXED
      BY table. Ambiguous names stay with the declaration checks. *)
   check_cbl84_varying ctx ~loc:(write_operand_loc ctx ~target:0) v;
   if search_varying_is_undeclared ctx table_name v then
