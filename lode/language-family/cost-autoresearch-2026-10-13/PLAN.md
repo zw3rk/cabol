@@ -372,6 +372,13 @@ after the evaluator defect was found, rulings 15 to 17 later the same day):
    the redeemer, the parameters and the program's own checks (REQUIRE,
    VALIDATE, clauses) always stay. CardaLog's clause-selection tests stay
    (a failed test there picks the next clause).
+
+   Scope (user decision 2026-11-11): ruling 18 applies to scripts that
+   declare or read a purpose. A script that declares no purpose (R1 in
+   all five languages) compiles to `(lam ctx (con unit ()))` and accepts
+   any argument, unchecked, under every flag; the `ledger-context`
+   checks are not emitted for it because there is no ledger shape for
+   the script to read.
 19. **Spelling: `--unchecked=CLASS[,CLASS...]`**, the same in all five
    compilers, independent of `-O`; an unknown class is an error that lists
    the known ones.
