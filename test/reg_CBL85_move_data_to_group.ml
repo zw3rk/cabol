@@ -732,6 +732,8 @@ let d_mm = "Constr 0 [Constr 0 [I 42]]"
 
 let seven = "(program 1.1.0 (con integer 7))"
 
+let zero = "(program 1.1.0 (con integer 0))"
+
 (* Lane 76 r2 (N1): a SELECT ... TO UTXO-REFERENCE binder holds a
    TxOutRef Data term, so MOVE of it into a group is CBL-85, inside
    its scope. *)
@@ -824,8 +826,13 @@ let test_map_int_to_group_ok _ =
   check_accept_value ~label:"d76-mapi" ~uplc
     ~arg:(spending_arg d_mapi) ~want:seven
 
-(* EVALUATE MATCHING no-PIC arm bind (raw Data) into a group. *)
-let test_match_data_to_group _ =
+(* Lane 76 r3: a raw EVALUATE MATCHING arm bind (no-PIC) into a
+   group stays lenient — [lane34_binder_kind] proves nothing for a
+   pure arm bind, so this compiles on HEAD and BASE with the same
+   silent no-op behaviour (L keeps 0). Dropped refusal, review r2
+   q2-match shape. *)
+let test_match_data_to_group_ok _ =
+  require_pluc ();
   let src =
     prog ~id:"REG-D76-MATP" ~ws:gd_ws ~link:linkage_mm
       ("           EVALUATE MATCHING MM\n\
@@ -836,11 +843,13 @@ let test_match_data_to_group _ =
        \           END-EVALUATE.\n"
       ^ goback)
   in
-  check_refusal ~label:"d76-matp" ~source:src ~needle:"MOVE MBIND TO GD"
-    ~group:"GD" ~budget:None
+  let uplc = compile_source ~label:"d76-matp" ~source:src Opt.default in
+  check_accept_value ~label:"d76-matp" ~uplc ~arg:(spending_arg d_mm)
+    ~want:zero
 
 (* Shared twin at budget 0. *)
 let test_match_data_to_group_shared_b0 _ =
+  require_pluc ();
   let src =
     shared_prog ~id:"REG-D76-MATS" ~ws:gd_ws ~link:linkage_mm
       ("           EVALUATE MATCHING MM\n\
@@ -851,8 +860,15 @@ let test_match_data_to_group_shared_b0 _ =
        \           END-EVALUATE.\n")
       goback
   in
-  check_refusal ~label:"d76-mats-b0" ~source:src
-    ~needle:"MOVE MBIND2 TO GD" ~group:"GD" ~budget:(Some 0)
+  let uplc =
+    match fork_compile ~label:"d76-mats-b0" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("d76-mats-b0: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("d76-mats-b0: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"d76-mats-b0" ~uplc ~arg:(spending_arg d_mm)
+    ~want:zero
 
 (* CALL ... RETURNING a Data-marked name (declared PIC X) into a group. *)
 let test_call_data_to_group _ =
@@ -1410,7 +1426,7 @@ let suite =
          "map_data_to_group_shared_b0"
          >:: test_map_data_to_group_shared_b0;
          "map_int_to_group_ok" >:: test_map_int_to_group_ok;
-         "match_data_to_group" >:: test_match_data_to_group;
+         "match_data_to_group_ok" >:: test_match_data_to_group_ok;
          "match_data_to_group_shared_b0"
          >:: test_match_data_to_group_shared_b0;
          "call_data_to_group" >:: test_call_data_to_group;
