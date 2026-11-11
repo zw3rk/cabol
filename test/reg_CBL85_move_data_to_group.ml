@@ -1059,6 +1059,30 @@ let test_map_homonym_to_group_ok _ =
   check_accept_value ~label:"d76-maphm" ~uplc ~arg:(spending_arg d_mapd)
     ~want:one
 
+(* Shared twin of the homonym accept at budget 0. *)
+let test_map_homonym_to_group_shared_b0 _ =
+  require_pluc ();
+  let src =
+    shared_prog ~id:"REG-D76-MAPHMS"
+      ~ws:("       01 VD PIC X(3) VALUE \"zzz\".\n" ^ gd_ws)
+      ~link:linkage_map
+      ("           PERFORM VARYING KD, VD IN MD\n\
+       \               MOVE 1 TO K\n\
+       \           END-PERFORM.\n\
+       \           MOVE VD TO GD.\n\
+       \           IF VD = \"zzz\" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.\n")
+      ret1
+  in
+  let uplc =
+    match fork_compile ~label:"d76-maphms-b0" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("d76-maphms-b0: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("d76-maphms-b0: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"d76-maphms-b0" ~uplc ~arg:(spending_arg d_mapd)
+    ~want:one
+
 (* A MATCHING-bound name rewritten with an integer holds the integer
    at the group MOVE: no CBL-85. The IF pins the moved value
    (review r1 q1-match-binary). *)
@@ -1080,6 +1104,34 @@ let test_match_rewritten_to_group_ok _ =
   in
   let uplc = compile_source ~label:"d76-matrb" ~source:src Opt.default in
   check_accept_value ~label:"d76-matrb" ~uplc ~arg:(spending_arg d_mm)
+    ~want:one
+
+(* Shared twin of the match-rewrite accept at budget 0. *)
+let test_match_rewritten_to_group_shared_b0 _ =
+  require_pluc ();
+  let src =
+    shared_prog ~id:"REG-D76-MATRBS"
+      ~ws:("       01 MB USAGE BINARY VALUE 5.\n" ^ gd_ws)
+      ~link:linkage_mm
+      ("           EVALUATE MATCHING MM\n\
+       \               WHEN CONSTR 0 (MB)\n\
+       \                   MOVE 1 TO K\n\
+       \               WHEN OTHER\n\
+       \                   MOVE 0 TO K\n\
+       \           END-EVALUATE.\n\
+       \           MOVE 5 TO MB.\n\
+       \           MOVE MB TO GD.\n\
+       \           IF MB = 5 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.\n")
+      ret1
+  in
+  let uplc =
+    match fork_compile ~label:"d76-matrbs-b0" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("d76-matrbs-b0: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("d76-matrbs-b0: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"d76-matrbs-b0" ~uplc ~arg:(spending_arg d_mm)
     ~want:one
 
 (* A rewritten CALL ... RETURNING name moved into a DATA table
@@ -1347,7 +1399,11 @@ let suite =
          "call_rewritten_to_group_shared_b0"
          >:: test_call_rewritten_to_group_shared_b0;
          "map_homonym_to_group_ok" >:: test_map_homonym_to_group_ok;
+         "map_homonym_to_group_shared_b0"
+         >:: test_map_homonym_to_group_shared_b0;
          "match_rewritten_to_group_ok" >:: test_match_rewritten_to_group_ok;
+         "match_rewritten_to_group_shared_b0"
+         >:: test_match_rewritten_to_group_shared_b0;
          "call_rewritten_to_data_elem_ok"
          >:: test_call_rewritten_to_data_elem_ok;
          "map_data_to_group" >:: test_map_data_to_group;

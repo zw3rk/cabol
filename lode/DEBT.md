@@ -3050,3 +3050,47 @@ AdaBasic ANY CONTEXT, Karda anyValidator. Whether they emit the
 ruling-18 ledger-context checks, and at what fee, is unknown. Extend the
 lane-73 survey (`T/nopurpose/r1/work/survey_nopurpose.py`) to those three
 routes at default, -O1 and `--unchecked=ledger-context` before closing.
+
+## Data-group lane 76 (2026-11-11, branch family/data-group-20261111)
+
+### DEBT-CBL85-DATA-ELEM-FUNCTION-ARG: a DATA table element at a typed FUNCTION position always unwraps with unIData (open)
+
+**OPEN (recorded 2026-11-12, lane 76 r2; review r1 N3, pre-existing).**
+Lane 76 ITEM B stores a `USAGE DATA` table element in its writes'
+kind (bytes writes as `bData`), but the FUNCTION-argument read path
+(`prepare_native_args` in `src/cps/transform_expr.ml`) unwraps every
+OCCURS element with `unIData` (the integer fallback: a PIC-less DATA
+element has no PIC X/A to select `unBData`), so a bytes-holding
+element faults at run time:
+
+```cobol
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+           MOVE "abc" TO WS-T(2).
+           MOVE FUNCTION LENGTH-BYTESTRING(WS-T(2)) TO K.
+```
+
+pluc: `Type mismatch: unIData((B #616263)) failed: expected I
+(integer), got major type 2 (bytestring)`. Probe:
+`T/datagroup/r2/n3-bytes-fn-arg-ws-elem.cabol` (from review r1
+`q3-bytes-fn-arg.cabol`). Pre-existing and independent of lane 76: a
+LINKAGE DATA element holding bytes faults the same way on BASE and
+HEAD (review r1 `q3-fn-arg-linkage`, byte-identical), while a WS DATA
+scalar works (`q3-fn-arg-wsdata`: 1 on both). The element-read path
+for FUNCTION arguments must follow the ITEM B write kind instead of
+the integer fallback.
+
+### DEBT-CBL85-MARK-FLOW-LENIENCY: the CBL-85 mark rule is flow-insensitive (open, accepted)
+
+**OPEN (recorded 2026-11-12, lane 76 r2; the B1 cheap-analysis
+fallback).** `Transform_expr.lane76_data_mark_live` ends a
+Data-bound mark on ANY plain (non-`CALL`, non-binder) procedure
+write to the spelling anywhere in the program, so a `MOVE` on a path
+where the name still holds Data stays lenient when another path
+rewrites it (for example a `CALL ... RETURNING` Data bind in one arm
+of an `IF` and a `MOVE` of bytes in the other, read after the join:
+the post-join `MOVE` to a group compiles). The refused direction is
+exact — a refusal fires only when the source holds Data on every
+path the facts distinguish — so no valid program is refused; the gap
+is accepted leniency, never a false refusal. Close by replacing the
+program-global plain-write fact with a per-`MOVE`-site last-write
+analysis over the single lowering path.
