@@ -988,12 +988,62 @@ let cbl77_message ?(all : cbl77_decl list option) ref_spelling cands =
     (if cbl77_any_qualifiable ?all cands then "; qualify it"
      else "; rename one")
 
+(** Render a declaration location the CBL-61 way (D4 1-based columns):
+    [line:col] in the reference's own file, [file:line:col] across files
+    (COPY-expanded declarations carry their copybook filename). *)
+let cbl84_decl_at here loc =
+  if String.equal loc.filename here then
+    Printf.sprintf "%d:%d" loc.line_start (loc.col_start + 1)
+  else
+    Printf.sprintf "%s:%d:%d" loc.filename loc.line_start
+      (loc.col_start + 1)
+
+(** CBL-84 (user decision 2026-11-11, "names are case-sensitive"): a
+    reference spelled [ref_spelling] at [loc] matches no declaration
+    exactly but matches the denotable DATA DIVISION declaration [d]
+    case-insensitively. Raised through the generic located-refusal
+    constructor like CBL-83 (same Cardano gate; Midnight unaffected). *)
+let refuse_case_mismatch loc ref_spelling decl_spelling decl_at =
+  Error.raise
+    (Error.StringRule
+       ( loc,
+         "CBL-84",
+         Printf.sprintf "%s is not declared; did you mean %s (declared at %s)? \
+                          Names are case-sensitive."
+           ref_spelling decl_spelling decl_at ))
+
+let refuse_case_mismatch_at loc ref_spelling (d : cbl77_decl) =
+  refuse_case_mismatch loc ref_spelling d.c77_spelling
+    (cbl84_decl_at loc.filename d.c77_loc)
+
+(** CBL-84 for paragraph targets (exact-only: [List.assoc_opt] over
+    [paragraph_stmts], [thru_range_names]' case-sensitive comparison):
+    a case-only mismatch leaves an unresolved marker and dies
+    unlocated downstream. [paragraphs] carries label locations. *)
+let check_cbl84_paragraph paragraphs st name =
+  if List.exists (fun (n, _) -> n = name) paragraphs then ()
+  else
+    match List.find_opt (fun (n, _) -> same_ident n name) paragraphs with
+    | None -> ()
+    | Some (decl, dloc) ->
+        refuse_case_mismatch st.loc name decl
+          (cbl84_decl_at st.loc.filename dloc)
+
 (** Raise [Transform_error.AmbiguousName] at [loc] when [cands] holds
-    more than one declaration; otherwise return unit. *)
+    more than one declaration; otherwise return unit. CBL-84: exactly
+    one candidate spelled differently than the reference is a
+    case-only mismatch (the declarations-kept-CI rule means two
+    declarations differing only by case still arrive here as two
+    candidates and keep their CBL-77). *)
 let refuse_ambiguous_at ?(all : cbl77_decl list option) loc ref_spelling cands =
   if List.length cands > 1 then
     Error.raise
       (Error.AmbiguousName (loc, cbl77_message ?all ref_spelling cands))
+  else
+    match cands with
+    | [ d ] when (not d.c77_cond) && d.c77_spelling <> ref_spelling ->
+        refuse_case_mismatch_at loc ref_spelling d
+    | _ -> ()
 
 (** E3: candidates for a scoped REPLACING selector [field] scoped to
     source record [source] (ASSERT OUTPUT ... FROM [source] REPLACING
@@ -1844,6 +1894,38 @@ let cbl77_loc_of_operand ctx ?loc op =
           | Some l -> l
           | None -> dummy_loc))
 
+(** Every (INDEXED BY index spelling, table item spelling) pair in the
+    DATA DIVISION, WORKING-STORAGE then LINKAGE, recursing into
+    subordinates (nested tables nest). Mirrors lane-44
+    [collect_indexed_by_entries] but keeps the owning table for the
+    CBL-84 declaration location. *)
+let indexed_by_tables ctx =
+  let rec walk entries acc =
+    List.fold_left
+      (fun acc entry ->
+        match entry.node with
+        | DataDescription desc ->
+            let acc =
+              match desc.occurs with
+              | Some (_, Some idx) -> (idx, desc.name) :: acc
+              | _ -> acc
+            in
+            walk desc.subordinates acc
+        | ConditionName _ -> acc)
+      acc entries
+  in
+  List.rev
+    (walk ctx.working_storage_entries []
+    @ List.concat_map
+        (fun (_, _, entries) -> walk entries [])
+        ctx.linkage_records)
+
+(** The denotable declaration spelled exactly [spelling], if any. *)
+let find_exact_decl decls spelling =
+  List.find_opt
+    (fun (d : cbl77_decl) -> d.c77_spelling = spelling)
+    decls
+
 (** Refuse a bare VALUE reference naming more than one DATA DIVISION
     declaration. Binder-bound references are scoping, not ambiguity
     (A2): a genuine iteration binder or pattern shadow ([H_other]), a
@@ -1878,7 +1960,27 @@ let check_cbl77_bare ctx ?loc name =
       when pattern_reads_scalar_shadow ctx name ->
         ()
     | R_ws _ | R_redefines _ | R_linkage _ -> refuse ()
-    | R_select _ | R_script_param _ | R_unknown -> ()
+    | R_select _ | R_script_param _ -> ()
+    | R_unknown -> (
+        (* CBL-84: an INDEXED BY index is declaration-bound (lane-44 G1
+           exempts it from the undeclared-comparison refusal); a
+           case-only mismatch against one would bind a different
+           spelling (SET), step a different spelling (VARYING), or miss
+           the binder and die unlocated downstream (subscripts). The
+           table carries the declaration location (its OCCURS line
+           holds the INDEXED BY clause). *)
+        match
+          List.find_opt
+            (fun (idx, _) -> same_ident idx name && idx <> name)
+            (indexed_by_tables ctx)
+        with
+        | None -> ()
+        | Some (idx, table) -> (
+            match find_exact_decl (cbl77_decls_of_ctx ctx) table with
+            | Some t ->
+                refuse_case_mismatch_at at name
+                  { t with c77_spelling = idx }
+            | None -> ()))
 
 (** Every WORKING-STORAGE declaration chain carrying [name]
     (case-insensitive, pre-order, outermost group first, the named
@@ -2071,7 +2173,33 @@ let check_cbl77_qualified ctx ?loc op field records ref_spelling =
       (* E4: suggestions judged among ALL declarations of the name. *)
       let all = cbl77_data_named decls field in
       refuse_ambiguous_at ~all at ref_spelling qualified
-    else if List.length qualified = 1 then ()
+    else if List.length qualified = 1 then
+      (* CBL-84: one declaration matches case-insensitively — the field
+         and every qualifier must be spelled exactly, else the lowering
+         would bind a different (or no) spelling downstream. *)
+      let d = List.hd qualified in
+      if field <> d.c77_spelling then refuse_case_mismatch_at at field d
+      else
+        let rec first_inexact = function
+          | [] -> None
+          | r :: rest ->
+              if List.exists (fun a -> a = r) d.c77_path then
+                first_inexact rest
+              else Some r
+        in
+        (match first_inexact records with
+        | None -> ()
+        | Some r -> (
+            match List.find_opt (fun a -> same_ident a r) d.c77_path with
+            | None -> ()
+            | Some a -> (
+                match
+                  List.find_opt
+                    (fun (dd : cbl77_decl) -> dd.c77_spelling = a)
+                    decls
+                with
+                | Some g -> refuse_case_mismatch_at at r g
+                | None -> refuse_case_mismatch_at at r { d with c77_spelling = a })))
     else
       (* No declaration matches the qualifiers: the lowering falls back
          (LINKAGE fault keeps its own diagnostic; otherwise the bare
@@ -2159,8 +2287,35 @@ let check_cbl77_cond ctx ?loc cond var_name =
           | Some l -> l
           | None -> dummy_loc)
     in
-    if var_name = "" then
-      refuse_ambiguous_at at cond (cbl77_cond_named decls cond)
+    let refuse_cond_case_mismatch cond var_name exact =
+      (* CBL-84 for 88s (exact-only in the lowering,
+         [transform_condition_identifier]): no exact match, but a
+         case-insensitive 88 exists — the lowering would miss it and
+         die unlocated ([UndefinedCondition]). *)
+      if exact <> [] then ()
+      else
+        let ci =
+          List.filter
+            (fun d ->
+              d.c77_cond && same_ident d.c77_spelling cond
+              && (var_name = ""
+                 || match d.c77_parent with
+                    | Some p -> same_ident p var_name
+                    | None -> false))
+            decls
+        in
+        match ci with
+        | [] -> ()
+        | d :: _ ->
+            let ref_spelling =
+              if var_name = "" then cond else cond ^ " OF " ^ var_name
+            in
+            refuse_case_mismatch_at at ref_spelling d
+    in
+    if var_name = "" then (
+      let exact = cbl77_cond_named decls cond in
+      refuse_ambiguous_at at cond exact;
+      refuse_cond_case_mismatch cond "" exact)
     else if
       same_ident cond "OMITTED"
       &&
@@ -2172,10 +2327,10 @@ let check_cbl77_cond ctx ?loc cond var_name =
                conds)
       | None -> true
     then ()
-    else
-      refuse_ambiguous_at at
-        (cond ^ " OF " ^ var_name)
-        (cbl77_cond_qualified decls cond var_name)
+    else (
+      let exact = cbl77_cond_qualified decls cond var_name in
+      refuse_ambiguous_at at (cond ^ " OF " ^ var_name) exact;
+      refuse_cond_case_mismatch cond var_name exact)
 
 (** CBL-77/A3: the picture of the declaration the shared resolution
     finds for [op] — the ONE picture every operator/kind dispatch on
@@ -3672,6 +3827,50 @@ let check_cbl77_declarations ctx =
     | None -> ()
     | Some (loc, msg) -> Error.raise (Error.AmbiguousName (loc, msg)))
 
+(** CBL-84 declaration check for REDEFINES targets (user decision
+    2026-11-11): the REDEFINES map ([Redefines_utils], [is_redefines_field])
+    resolves the target with an exact assoc, so a case-only mismatch
+    silently degrades the alias to a plain item. A target with no
+    exact denotable declaration but a case-insensitive one is a
+    located CBL-84 at the alias entry (the clause sits on its line);
+    a target nothing declares keeps today's behavior. Runs with the
+    declaration checks, before any reference check. No-op off the
+    Cardano target. *)
+let check_cbl84_redefines_targets ctx =
+  if ctx.cbl57_active then (
+    let decls = cbl77_decls_of_ctx ctx in
+    let check_desc loc (desc : data_description) =
+      match desc.redefines with
+      | None -> ()
+      | Some target -> (
+          match find_exact_decl decls target with
+          | Some _ -> ()
+          | None -> (
+              match
+                List.find_opt
+                  (fun (d : cbl77_decl) -> same_ident d.c77_spelling target)
+                  decls
+              with
+              | None -> ()
+              | Some d ->
+                  refuse_case_mismatch loc target d.c77_spelling
+                    (cbl84_decl_at loc.filename d.c77_loc)))
+    in
+    let rec walk entries =
+      List.iter
+        (fun entry ->
+          match entry.node with
+          | DataDescription desc ->
+              check_desc entry.loc desc;
+              walk desc.subordinates
+          | ConditionName _ -> ())
+        entries
+    in
+    walk ctx.working_storage_entries;
+    List.iter
+      (fun (_, _, entries) -> walk entries)
+      ctx.linkage_records)
+
 (** CBL-77 reference pre-pass (decision A4): walk every PROCEDURE
     DIVISION statement in source order with the binder scopes the
     lowering itself will see, refusing the first ambiguous reference
@@ -3687,16 +3886,28 @@ let check_cbl77_declarations ctx =
     with the reference's own span (operand nodes carry theirs; bare
     identifiers resolve through the parser's span tables, else the
     enclosing statement span). Paragraph and section names
-    ([PerformParagraph]/[PerformThru] targets) are not values and are
-    excluded structurally; [MoveDisclosureStmt] keeps the lowering's
-    own Midnight-only refusal (the walk skips it); [CallIdentifier]
-    names a function, not data, and is excluded. No-op off the
-    Cardano target. *)
+    ([PerformParagraph]/[PerformThru] targets) are not values: they
+    stay excluded from CBL-77 structurally, but a case-only mismatch
+    against a declared paragraph is a CBL-84 ([check_cbl84_paragraph]);
+    [MoveDisclosureStmt] keeps the lowering's own Midnight-only
+    refusal (the walk skips it); [CallIdentifier] names a function,
+    not data, and is excluded. No-op off the Cardano target. *)
 let check_cbl77_program ctx prog =
   if ctx.cbl57_active then (
     (* G1 (user decision 2026-10-30 "Restrict WS duplicates"): the
        declaration rule precedes every reference check. *)
     check_cbl77_declarations ctx;
+    (* CBL-84: REDEFINES targets are declaration-side (exact-only
+       assoc); a case-only mismatch silently degrades the alias, so it
+       is refused with the declarations, before any reference check. *)
+    check_cbl84_redefines_targets ctx;
+    (* CBL-84 paragraph targets: label locations for the "declared
+       at" rendering (the node span starts at the label). *)
+    let paragraphs =
+      List.map
+        (fun (p : paragraph node) -> (p.node.name, p.loc))
+        prog.procedure.node.paragraphs
+    in
     let write_loc stmt target =
       match
         List.find_opt (fun (n, _) -> n == stmt) prog.write_span_stmts
@@ -3842,6 +4053,14 @@ let check_cbl77_program ctx prog =
       | SearchStmt
           (SearchBasic { table_name; varying; at_end; when_clauses }) ->
           check_cbl77_bare ctx ~loc:(id_loc sloc table_name) table_name;
+          (* CBL-84: the VARYING name is checked like any bare
+             reference (a declared item or index spelled
+             case-differently is refused here, at the VARYING
+             operand); an undeclared name keeps the CBL-83/legacy
+             path at lowering. *)
+          (match varying with
+          | Some v -> check_cbl77_bare ctx ~loc:(write_loc st 0) v
+          | None -> ());
           (* Lane 65 (ITEM A): the WHEN conditions observe every
              stepped index through the binders (the lowering
              evaluates them in [inner_ctx] with each stepped
@@ -3898,7 +4117,10 @@ let check_cbl77_program ctx prog =
       | Some s -> stmts ctx s
       | None -> ()
     and perform ctx st = function
-      | PerformParagraph _ | PerformThru _ -> ()
+      | PerformParagraph name -> check_cbl84_paragraph paragraphs st name
+      | PerformThru { from_para; to_para } ->
+          check_cbl84_paragraph paragraphs st from_para;
+          check_cbl84_paragraph paragraphs st to_para
       | PerformVarying { varying; from; by; until; body } ->
           check_cbl77_bare ctx ~loc:(write_loc st 0) varying;
           check_cbl77_operand ctx ~loc:(op_loc st.loc from.node)
@@ -12443,6 +12665,11 @@ let search_varying_is_undeclared ctx table_name v =
     [search_varying_is_undeclared]), raised at the VARYING operand
     (write_spans target 0, recorded by the parser). *)
 let refuse_undeclared_search_varying ctx table_name v =
+  (* CBL-84 backstop (the pre-pass already refused): a VARYING name
+     spelled case-differently from a declared item or index is
+     refused at the VARYING operand before the undeclared (CBL-83)
+     rule below, which only sees names nothing declares. *)
+  check_cbl77_bare ctx ~loc:(write_operand_loc ctx ~target:0) v;
   if search_varying_is_undeclared ctx table_name v then
     Error.raise
       (Error.StringRule
