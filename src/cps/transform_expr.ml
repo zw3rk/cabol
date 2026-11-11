@@ -2040,13 +2040,9 @@ let refuse_cbl84_index_case ctx at name =
     INDEXED BY tables and other tables alike — on other tables the
     legacy position-literal binder is kept only for names nothing
     declares (lane-65 CBL-83 register text) and for exact spellings;
-    a VARYING name matching a declaration only by letter case is a
-    reference to it (lane 69 r5, user decision 2026-11-12: the
-    introduction itself is not a reference, so an undeclared VARYING
-    name is never checked against in-scope flow-local binders — it
-    introduces a NEW, separate stepping binder). An exact-spelling
-    program is unaffected (every arm below is a no-op on exact
-    matches). *)
+    a VARYING name matching a declaration or an in-scope binder only
+    by letter case is a reference to it. An exact-spelling program
+    is unaffected (every arm below is a no-op on exact matches). *)
 let check_cbl84_varying ctx ?loc v =
   if ctx.cbl57_active then begin
     let decls = cbl77_decls_of_ctx ctx in
@@ -2082,13 +2078,7 @@ let check_cbl84_varying ctx ?loc v =
         refuse_cbl84_script_param ctx at v decl
     | R_script_param _ -> ()
     | R_unknown ->
-        (* Lane 69 r5 (user decision 2026-11-12): SEARCH VARYING is a
-           binder introduction, not a reference — an undeclared
-           stepping name is not checked against live flow-local
-           binders (declared INDEXED BY storage still refuses below).
-           The lowering backstop shares this function with the
-           pre-pass; the lowering never populates [cbl84_binder_locs],
-           so it is unaffected. *)
+        refuse_cbl84_unknown_binder ctx at v;
         refuse_cbl84_index_case ctx at v
   end
 
