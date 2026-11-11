@@ -14,7 +14,11 @@
     - pinned hook answer [ckind] must be observed (drift fails);
     - [Identical]: HEAD is byte-identical to MAIN at both levels
       (rc; equal UPLC bytes when both compile, same diagnostic
-      code+message when both refuse);
+      code+message when both refuse). Lane-75 r2 note: the 19 cells
+      that keep [Identical] all refuse on both compilers at both
+      levels (38 refuse/refuse events, byte-compare leg never taken),
+      so their byte leg is nominal — no UPLC bytes are pinned
+      against MAIN any more;
     - [ValueSame] (lane 75): HEAD agrees with MAIN at value level
       (same rc; same pluc eval rc and result value when both
       compile, same refusal when both refuse) without asserting
@@ -1058,6 +1062,14 @@ let ws_redef = "       01 A PIC 9(3) VALUE 42.\n       01 R REDEFINES A PIC 9(3)
 let ws_b1t =
   "       01 G.\n          05 T PIC X(3) OCCURS 2 TIMES VALUE \"ABC\".\n       01 H.\n          05 T PIC X(3) OCCURS 2 TIMES VALUE \"ABC\".\n       01 X PIC X(3).\n"
 let ws_b1x = ws_b1t ^ out_ws ^ l_ws
+(* Lane 75 r2 (review r1 N3): like [ws_b1t] but H.T has OCCURS 3 TIMES
+   while G.T keeps OCCURS 2 TIMES, so the value of
+   [l07-b1-move-qual] (LENGTH OF the moved table) depends on which
+   table the qualifier resolves to: T OF G gives 2, T OF H gives 3,
+   on both compilers at both levels. *)
+let ws_b1t_diffH =
+  "       01 G.\n          05 T PIC X(3) OCCURS 2 TIMES VALUE \"ABC\".\n       01 H.\n          05 T PIC X(3) OCCURS 3 TIMES VALUE \"ABC\".\n       01 X PIC X(3).\n"
+let ws_b1x_diffH = ws_b1t_diffH ^ out_ws ^ l_ws
 (* Round 14 (controller decision H1): alias-shadow WORKING-STORAGE
    fragments -- a nested REDEFINES alias in group G and a same-named
    plain item in group H, PIC classes crossed. *)
@@ -1125,7 +1137,12 @@ let lk_mapM =
    \             15 M MAP-OF BYTESTRING TO BYTESTRING.\n"
 let ws_mapK_S9 = "       01 K PIC S9(3) VALUE -5.\n       01 V PIC X(3) VALUE \"XYZ\".\n"
 let ws_mapK_9 = "       01 K PIC 9(3) VALUE 42.\n       01 V PIC X(3) VALUE \"XYZ\".\n"
-let ws_mapK_X = "       01 K PIC X(3) VALUE \"ABC\".\n       01 V PIC X(3) VALUE \"XYZ\".\n"
+(* Lane 75 r2 (review r1 N3): WS K is "QQQ", deliberately different from
+   the datum map key (#414243 = "ABC"), so the value of [j-mapK-X-src]
+   depends on reading the loop binder K rather than the WS homonym: a
+   binder read gives "ABC", a WS read would give "QQQ", on both
+   compilers at both levels. *)
+let ws_mapK_X = "       01 K PIC X(3) VALUE \"QQQ\".\n       01 V PIC X(3) VALUE \"XYZ\".\n"
 let ws_mapV_S9 = "       01 K PIC X(3) VALUE \"ABC\".\n       01 V PIC S9(3) VALUE -5.\n"
 let ws_mapV_9 = "       01 K PIC X(3) VALUE \"ABC\".\n       01 V PIC 9(3) VALUE 42.\n"
 let ws_mapV_X = "       01 K PIC X(3) VALUE \"ABC\".\n       01 V PIC X(3) VALUE \"XYZ\".\n"
@@ -1438,10 +1455,10 @@ let cells =
       cbody = ind [ "MOVE T TO X."; "COMPUTE L = LENGTH OF X."; "GOBACK RETURNING L." ];
       cdatum = default_datum; chook = ""; ckind = KUnknown;
       cout = RefuseMsg { code = "CBL-77"; message = "18:17: error: [CBL-77] T is ambiguous (T OF G, T OF H); qualify it" }; crule = "lane39 CBL-77 re-pin: B1 whole-table MOVE"; cbudgets = b1 };
-    { cname = "l07-b1-move-qual"; cws = ws_b1x; clinkage = linkage_unused;
+    { cname = "l07-b1-move-qual"; cws = ws_b1x_diffH; clinkage = linkage_unused;
       cbody = ind [ "MOVE T OF G TO X."; "COMPUTE L = LENGTH OF X."; "GOBACK RETURNING L." ];
       cdatum = default_datum; chook = "T OF G"; ckind = KUnknown; cout = ValueSame;
-      crule = "lane39 A3: qualified whole-table MOVE reads G.T; value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
+      crule = "lane39 A3: qualified whole-table MOVE reads G.T; H.T OCCURS 3 (G.T OCCURS 2) so a wrong resolution would give L=3, not 2 (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "l08-redefines"; cws = ws_redef ^ l_ws; clinkage = linkage_unused;
       cbody = len_body "R"; cdatum = default_datum; chook = "R"; ckind = KInt;
       cout = ValueSame; crule = "redefines alias: same value (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
@@ -2125,9 +2142,9 @@ let cells =
     { cname = "x02-syntax-ws";
       cws = "       01 N PIC 9(.\n" ^ out_ws;
       clinkage = linkage_unused;
-      cbody = ind [ "GOBACK RETURNING OUT." ]; cdatum = default_datum; chook = "";
+      cbody = ind [ "GOBACK RETURNING N." ]; cdatum = default_datum; chook = "";
       ckind = KUnknown; cout = ValueSame;
-      crule = "base behavior: truncated PIC accepted with the same value on both (lane 75: bytes drifted post-pin)";
+      crule = "base behavior: truncated PIC declaration is load-bearing (N reads 0 on both; removing the line refuses on both) (lane 75: bytes drifted post-pin)";
       cbudgets = b1 };
     (* Round 15 (controller decision J4): alias-vs-alias, group-leaf,
        MAP/loop-binder homonyms — crossed PICs at lane-37 sites.
@@ -2309,7 +2326,7 @@ let cells =
         "STRING K DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
         "GOBACK RETURNING OUT." ];
       cdatum = datum_map; chook = ""; ckind = KUnknown; cout = ValueSame;
-      crule = "J4 MAP binder K shadows WS X, Unknown, value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
+      crule = "J4 MAP binder K shadows WS X (WS K is QQQ, map key is ABC: value pins the binder read; lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-ownB-del-N"; cws = ws_ownB ^ out_ws; clinkage = linkage_unused;
       cbody = ss_del "N"; cdatum = default_datum; chook = ""; ckind = KInt;
       cout = RefuseMsg { code = "CBL-77"; message = "12:11: error: [CBL-77] N is a REDEFINES item and is also declared as N OF G; rename one" };
