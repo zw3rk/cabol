@@ -1695,9 +1695,17 @@ scripts/test/midnight_affected.sh BASE HEAD
 
 exits 0 (printing the matching paths) when `git diff --name-only BASE HEAD`
 touches `src/common/`, `src/parser/`, `src/validation/`, `src/midnight*`,
-`test/test_midnight*`, `test/golden/midnight/` or the Midnight stanzas'
-dune files — otherwise it exits 1. The gate may set
-`CABOL_GATE_SKIP_MIDNIGHT=1` only when the helper exits 1.
+`test/test_midnight*`, `test/golden/midnight/`, or a Midnight stanza of
+`test/dune` / `test/property/dune` — otherwise it exits 1. A dune-file
+edit counts only when the diff touches a Midnight stanza
+(`test_midnight`, `reg_M49_bounded_tool_invocations`,
+`test_generated_properties`, or any stanza linking `cabol.midnight` or
+`midnight_test_support`); edits to other stanzas (e.g. the CABOL
+regression suites) do not mark the batch Midnight-affected. Stanza
+boundaries are parsed from the BASE and HEAD versions of the file. A git
+failure, or a dune file that cannot be parsed, exits 0 (fail closed).
+The gate may set `CABOL_GATE_SKIP_MIDNIGHT=1` only when the helper exits
+1. Covered by `scripts/test/midnight_affected_test.sh`.
 
 ### Reference compilers for regression suites
 
