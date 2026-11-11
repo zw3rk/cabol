@@ -13,7 +13,14 @@
     ambient budget (pasted path) and at
     [CABOL_DEBUG_PERFORM_CALL_BUDGET=0], pasted and twice-performed
     ([shared]: the refusal fires in the reference pre-pass, before the
-    pasted/shared split, on both routes). Twins pin the kept behavior:
+    pasted/shared split, on both routes). Round 2 adds the
+    controller-ruling classes (SCRIPT-PARAMETERS read, SELECT read
+    and SELECT SEARCH VARYING, undeclared PERFORM VARYING counter
+    UNTIL use, MATCHING arm bind use, MAP-OF key write, SEARCH
+    VARYING over a table without INDEXED BY, PROCEDURE DIVISION
+    USING use) with the same four cells each, plus exact-spelling
+    compile controls. Paragraph refusals sit at the target name;
+    index "declared at" points at the INDEXED BY index name. Twins pin the kept behavior:
     declarations differing only by case still refuse CBL-77, an
     undeclared SEARCH VARYING name still refuses CBL-83, and a
     case-variant name under MIDNIGHT-ZKIR-V1 lowers with no CBL-84.
@@ -355,7 +362,10 @@ let para_cells =
     (fun (tag, label, source, budget) ->
       tag >:: (fun _ ->
           let text = refusal_text_isolated ~label ~source ~budget in
-          let ref_idx = index_of ~label source "PERFORM my-para" in
+          (* Lane 69 r2: the refusal sits at the target NAME (past
+             "PERFORM "), so the plain, THRU, and TIMES forms all
+             locate at the name — review N4. *)
+          let ref_idx = index_of ~label source "PERFORM my-para" + 8 in
           let line, col0 = line_col_of_index source ref_idx in
           let lab_idx = index_of ~label source "MY-PARA." in
           let lab_line, lab_col0 = line_col_of_index source lab_idx in
@@ -423,9 +433,12 @@ let classes =
       ~mk:(fun _ -> "           COMPUTE L = N OF g + 1.\n")
       ~ref_needle:"N OF g" ~ref_offset:0 ~ref_name:"g" ~decl_name:"G"
       ~decl_at:"11:11" ();
+    (* Lane 69 r2: "declared at" points at the INDEXED BY index NAME
+       (19:41, the TI of the INDEXED BY clause), not the table entry
+       start — user decision 2026-11-11 round 2, review N5. *)
     refusal_cells ~tag:"IDX-SET" ~mk:(fun _ -> idx_set_key)
       ~ref_needle:"SET ti" ~ref_offset:4 ~ref_name:"ti" ~decl_name:"TI"
-      ~decl_at:"19:11" ();
+      ~decl_at:"19:41" ();
     refusal_cells ~tag:"SEARCH-VARYING" ~mk:(fun _ -> search_varying_key)
       ~ref_needle:"VARYING j" ~ref_offset:8 ~ref_name:"j" ~decl_name:"J"
       ~decl_at:"18:11" ();
@@ -447,6 +460,291 @@ let classes =
       ~ref_needle:"A-ALIAS REDEFINES" ~ref_offset:0 ~ref_name:"a-base"
       ~decl_name:"A-BASE" ~decl_at:"15:11" ();
   ]
+
+(** Lane 69 r2 builders and cells: SCRIPT-PARAMETERS, SELECT, MAP-OF,
+    non-INDEXED search tables, and PROCEDURE DIVISION USING. Each
+    builder fixes its own line numbers; each class pins its reference
+    and "declared at" rendering pasted/shared x default/budget-0. *)
+
+let prog_sp ~id ~main_body ~extra_paras =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       SCRIPT-PARAMETERS SECTION.\n"
+  ^ "       05 K USAGE DATA.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ linkage_epilogue
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ main_body ^ extra_paras
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let prog_sel ~id ~main_body ~extra_paras =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       ON-CHAIN-IO SECTION.\n"
+  ^ "       REFERENCE-SCRIPT-CONTROL.\n"
+  ^ "       SELECT SLX ASSIGN TO KEY-HASH \"4142\".\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       01 T OCCURS 2 TIMES.\n"
+  ^ "          05 TV PIC 9(3) VALUE 0.\n"
+  ^ linkage_epilogue
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ main_body ^ extra_paras
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let prog_map ~id ~main_body ~extra_paras =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       01 WS-B PIC X(4).\n"
+  ^ "       LINKAGE SECTION.\n"
+  ^ "       01 SCRIPT-CONTEXT.\n"
+  ^ "       05 TX.\n"
+  ^ "          10 FILLER PIC X.\n"
+  ^ "       05 RDM.\n"
+  ^ "          10 FILLER PIC X.\n"
+  ^ "       05 SCRIPT-INFO.\n"
+  ^ "       10 DATUM.\n"
+  ^ "          15 M MAP-OF BYTESTRING TO BYTESTRING.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ main_body ^ extra_paras
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let prog_t2 ~id ~main_body ~extra_paras =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       01 WS-I PIC 9(3) VALUE 0.\n"
+  ^ "       01 T2 OCCURS 2 TIMES.\n"
+  ^ "          05 F PIC 9(3) VALUE 0.\n"
+  ^ linkage_epilogue
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ main_body ^ extra_paras
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let prog_using ~id ~main_body ~extra_paras =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ linkage_epilogue
+  ^ "       PROCEDURE DIVISION USING SCRIPT-CONTEXT.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ main_body ^ extra_paras
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+(** Four cells per class on a custom builder: pasted/shared x
+    default/budget-0. [build] takes the test id, main body, and extra
+    paragraphs; [decl_at]/[decl_at_shared] are the "declared at"
+    renderings on the pasted and shared routes (binder sites move
+    into M on the shared route; DATA and ENVIRONMENT sites stay). *)
+let custom_cells ~tag ~build ~key ~ref_needle ~ref_offset ~ref_name
+    ~decl_name ~decl_at ~decl_at_shared () =
+  let goback = "           GOBACK RETURNING L.\n" in
+  let cases =
+    [
+      ("-pasted", `Pasted, None);
+      ("-pasted-b0", `Pasted, Some 0);
+      ("-shared", `Shared, None);
+      ("-shared-b0", `Shared, Some 0);
+    ]
+  in
+  List.map
+    (fun (suffix, which, budget) ->
+      let main_body, extra_paras =
+        match which with
+        | `Pasted -> (key ^ goback, "")
+        | `Shared -> shared_of ~main_tail:goback key
+      in
+      let id = "REG-C84-" ^ tag ^ suffix in
+      let source = build ~id ~main_body ~extra_paras in
+      let label = id in
+      let expect_at =
+        match which with `Pasted -> decl_at | `Shared -> decl_at_shared
+      in
+      (tag ^ suffix) >:: (fun _ ->
+          let text =
+            refusal_text_isolated ~label ~source ~budget
+          in
+          let ref_idx = index_of ~label source ref_needle + ref_offset in
+          let line, col0 = line_col_of_index source ref_idx in
+          let expected =
+            Printf.sprintf
+              "%s.cabol:%d:%d: error: [CBL-84] %s is not declared; did \
+               you mean %s (declared at %s)? Names are case-sensitive."
+              label line (col0 + 1) ref_name decl_name expect_at
+          in
+          assert_equal expected text
+            ~msg:(Printf.sprintf "%s: refusal text and location" label)))
+    cases
+
+(** Lane 69 r2 refusal classes (controller ruling: SCRIPT-PARAMETERS,
+    SELECT binders, and flow-local binders are user-defined names).
+    An undeclared PERFORM VARYING counter, a MATCHING arm bind, a
+    MAP-OF key, a SELECT name, and a SCRIPT-PARAMETERS item used with
+    a case-differing spelling refuse; so does a SEARCH VARYING name
+    over a table without INDEXED BY matching a declaration. *)
+let r2_classes =
+  [
+    custom_cells ~tag:"SP-READ" ~build:prog_sp
+      ~key:"           IF k = K COMPUTE L = 1 END-IF.\n"
+      ~ref_needle:"IF k =" ~ref_offset:3 ~ref_name:"k" ~decl_name:"K"
+      ~decl_at:"9:11" ~decl_at_shared:"9:11" ();
+    custom_cells ~tag:"SELECT-READ" ~build:prog_sel
+      ~key:"           IF slx = SLX COMPUTE L = 1 END-IF.\n"
+      ~ref_needle:"IF slx =" ~ref_offset:3 ~ref_name:"slx"
+      ~decl_name:"SLX" ~decl_at:"4:8" ~decl_at_shared:"4:8" ();
+    custom_cells ~tag:"SELECT-VARYING" ~build:prog_sel
+      ~key:
+        ("           SEARCH T VARYING slx\n"
+        ^ "           AT END CONTINUE\n"
+        ^ "           WHEN TV(slx) = 7 CONTINUE\n"
+        ^ "           END-SEARCH.\n")
+      ~ref_needle:"VARYING slx" ~ref_offset:8 ~ref_name:"slx"
+      ~decl_name:"SLX" ~decl_at:"4:8" ~decl_at_shared:"4:8" ();
+    custom_cells ~tag:"PERF-UNDECL"
+      ~build:(fun ~id ~main_body ~extra_paras ->
+        prog ~id ~main_body ~extra_paras ())
+      ~key:
+        ("           PERFORM VARYING QQ FROM 1 BY 1 UNTIL qq > 3\n"
+        ^ "               COMPUTE L = L + QQ\n"
+        ^ "           END-PERFORM.\n")
+      ~ref_needle:"UNTIL qq" ~ref_offset:6 ~ref_name:"qq" ~decl_name:"QQ"
+      ~decl_at:"32:28" ~decl_at_shared:"36:28" ();
+    custom_cells ~tag:"MATCH-BIND"
+      ~build:(fun ~id ~main_body ~extra_paras ->
+        prog ~id ~main_body ~extra_paras ())
+      ~key:
+        ("           EVALUATE MATCHING RDM\n"
+        ^ "               WHEN CONSTR 0 (amt) COMPUTE L = AMT\n"
+        ^ "               WHEN OTHER CONTINUE\n"
+        ^ "           END-EVALUATE.\n")
+      ~ref_needle:"= AMT" ~ref_offset:2 ~ref_name:"AMT" ~decl_name:"amt"
+      ~decl_at:"32:12" ~decl_at_shared:"36:12" ();
+    custom_cells ~tag:"MAP-BIND" ~build:prog_map
+      ~key:
+        ("           PERFORM VARYING k, v IN M\n"
+        ^ "               MOVE K TO WS-B\n"
+        ^ "           END-PERFORM.\n")
+      ~ref_needle:"MOVE K TO" ~ref_offset:5 ~ref_name:"K" ~decl_name:"k"
+      ~decl_at:"22:12" ~decl_at_shared:"26:12" ();
+    custom_cells ~tag:"SEARCH-NONIDX" ~build:prog_t2
+      ~key:
+        ("           SEARCH T2 VARYING ws-i\n"
+        ^ "           AT END CONTINUE\n"
+        ^ "           WHEN F(ws-i) = 7 CONTINUE\n"
+        ^ "           END-SEARCH.\n")
+      ~ref_needle:"VARYING ws-i" ~ref_offset:8 ~ref_name:"ws-i"
+      ~decl_name:"WS-I" ~decl_at:"10:11" ~decl_at_shared:"10:11" ();
+    custom_cells ~tag:"USING-PROC" ~build:prog_using
+      ~key:"           DISPLAY script-context.\n"
+      ~ref_needle:"DISPLAY script-context" ~ref_offset:8
+      ~ref_name:"script-context" ~decl_name:"SCRIPT-CONTEXT"
+      ~decl_at:"11:11" ~decl_at_shared:"11:11" ();
+  ]
+
+(** Lane 69 r2 exact-spelling controls: the twin of each new refusal
+    class compiles (pasted, default budget). Byte identity against
+    the base compiler is shown by the tracked-source sweep; these
+    cells pin that exact uses keep compiling. *)
+let r2_exact_sources =
+  [
+    ( "SP-EXACT",
+      prog_sp ~id:"REG-C84-SP-EXACT"
+        ~main_body:
+          ("           IF K = K COMPUTE L = 1 ELSE COMPUTE L = 2 END-IF.\n"
+          ^ "           GOBACK RETURNING L.\n")
+        ~extra_paras:"" );
+    ( "SELECT-EXACT",
+      prog_sel ~id:"REG-C84-SELECT-EXACT"
+        ~main_body:
+          ("           IF SLX = SLX COMPUTE L = 1 END-IF.\n"
+          ^ "           GOBACK RETURNING L.\n")
+        ~extra_paras:"" );
+    ( "PERF-UNDECL-EXACT",
+      prog ~id:"REG-C84-PERF-UNDECL-EXACT"
+        ~main_body:
+          ("           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+          ^ "               COMPUTE L = L + QQ\n"
+          ^ "           END-PERFORM.\n"
+          ^ "           GOBACK RETURNING L.\n")
+        ~extra_paras:"" () );
+    ( "MATCH-EXACT",
+      prog ~id:"REG-C84-MATCH-EXACT"
+        ~main_body:
+          ("           EVALUATE MATCHING RDM\n"
+          ^ "               WHEN CONSTR 0 (amt) COMPUTE L = amt\n"
+          ^ "               WHEN OTHER CONTINUE\n"
+          ^ "           END-EVALUATE.\n"
+          ^ "           GOBACK RETURNING L.\n")
+        ~extra_paras:"" () );
+    ( "MAP-EXACT",
+      prog_map ~id:"REG-C84-MAP-EXACT"
+        ~main_body:
+          ("           PERFORM VARYING k, v IN M\n"
+          ^ "               MOVE k TO WS-B\n"
+          ^ "           END-PERFORM.\n"
+          ^ "           GOBACK RETURNING L.\n")
+        ~extra_paras:"" );
+    ( "SEARCH-NONIDX-EXACT",
+      prog_t2 ~id:"REG-C84-SEARCH-NONIDX-EXACT"
+        ~main_body:
+          ("           SEARCH T2 VARYING WS-I\n"
+          ^ "           AT END CONTINUE\n"
+          ^ "           WHEN F(WS-I) = 7 CONTINUE\n"
+          ^ "           END-SEARCH.\n"
+          ^ "           GOBACK RETURNING L.\n")
+        ~extra_paras:"" );
+    ( "USING-EXACT",
+      prog_using ~id:"REG-C84-USING-EXACT"
+        ~main_body:
+          ("           DISPLAY SCRIPT-CONTEXT.\n"
+          ^ "           GOBACK RETURNING L.\n")
+        ~extra_paras:"" );
+  ]
+
+let r2_exact_cells =
+  List.map
+    (fun (tag, source) ->
+      ("exact-" ^ tag) >:: (fun _ ->
+          let text =
+            refusal_text_isolated ~label:tag ~source ~budget:None
+          in
+          assert_equal "COMPILED" text
+            ~msg:(Printf.sprintf "%s: exact spelling must compile" tag)))
+    r2_exact_sources
 
 (** Twins: behavior the decision keeps. *)
 
@@ -649,6 +947,8 @@ let suite =
          [
            List.concat classes;
            para_cells;
+           List.concat r2_classes;
+           r2_exact_cells;
            [ "twin77" >:: test_twin77 ];
            twin83_cells;
            [
