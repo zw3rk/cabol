@@ -1,0 +1,668 @@
+(** Lane 69 regression: CABOL user-defined names are case-sensitive
+    (user decision 2026-11-11). A reference whose spelling differs from
+    a declaration only in letter case is a located CBL-84 naming the
+    declared spelling and location; declarations differing only by case
+    keep CBL-61/CBL-77, keywords stay case-insensitive, and Midnight
+    targets are unchanged.
+
+    Refusal cells pin the exact [file:line:col: error: [CBL-84] ...]
+    text per name class (WS write/read, LINKAGE read/write, OF/IN
+    qualifier field and qualifier sides, INDEXED BY index in SET,
+    SEARCH VARYING, PERFORM VARYING counter, 88 condition name,
+    paragraph target, REDEFINES alias use and REDEFINES target) at the
+    ambient budget (pasted path) and at
+    [CABOL_DEBUG_PERFORM_CALL_BUDGET=0], pasted and twice-performed
+    ([shared]: the refusal fires in the reference pre-pass, before the
+    pasted/shared split, on both routes). Twins pin the kept behavior:
+    declarations differing only by case still refuse CBL-77, an
+    undeclared SEARCH VARYING name still refuses CBL-83, and a
+    case-variant name under MIDNIGHT-ZKIR-V1 lowers with no CBL-84.
+    Exact-spelling controls compile and evaluate with the real [pluc]
+    on PATH (fail closed when absent). Every refusal cell fails on the
+    base compiler, which compiles or crashes there (see the lane
+    probes). *)
+
+open OUnit2
+
+module Parse = Cabol_parser.Parse
+module Transform = Cabol_cps.Transform
+module Field_analysis = Cabol_cps.Field_analysis
+module Backend = Cabol_backend
+module Opt = Cabol_common.Optimization_level
+
+let require_pluc () =
+  match Sys.getenv_opt "PATH" with
+  | None -> assert_failure "PATH is not set; cannot find pluc"
+  | Some _ -> (
+      match Unix.system "command -v pluc >/dev/null 2>&1" with
+      | Unix.WEXITED 0 -> ()
+      | _ -> assert_failure "pluc is not on PATH")
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let n = in_channel_length ic in
+      let buf = Bytes.create n in
+      really_input ic buf 0 n;
+      Bytes.to_string buf)
+
+let txinfo =
+  "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], \
+   Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 \
+   [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map \
+   [], List [], Constr 1 [], I 0]"
+
+let spending_arg datum_data =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I \
+     0], Constr 0 [%s]]]))"
+    txinfo datum_data
+
+let datum0 = spending_arg "Constr 0 [I 0]"
+
+let compile_source ~label ~source =
+  match Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse error: %s" label
+           (Parse.format_error err))
+  | Ok program -> (
+      let cps, _synthetic_locs =
+        Transform.transform_program_with_locations program
+      in
+      let field_info = Field_analysis.analyze_program program cps in
+      let input : Backend.Backend_input.t =
+        {
+          program = cps;
+          source_files =
+            [ { path = label ^ ".cabol"; content = Some source } ];
+          field_strategy = Backend.Backend_input.Cabol_fields field_info;
+          language_id = "cabol";
+          language_version = "0.0.0";
+          purpose = None;
+          source_map_locs = None;
+        }
+      in
+      let config =
+        { (Backend.Backend_config.default ()) with optimization = Opt.O3 }
+      in
+      let outcome = Backend.Compile.compile_from_cps config input in
+      match outcome.artifacts with
+      | Some arts -> arts.Backend.Backend_artifacts.uplc_text
+      | None ->
+          assert_failure
+            (Printf.sprintf "%s: compile failed: %s" label
+               (String.concat "; "
+                  (List.map Backend.Diagnostic.to_string
+                     outcome.diagnostics))))
+
+let eval_uplc uplc_text arg =
+  let uplc_path = Filename.temp_file "reg_c84_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove uplc_path with Sys_error _ -> ())
+    (fun () ->
+      let output = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr output)
+        (fun () -> output_string output uplc_text);
+      let stdout_path = Filename.temp_file "reg_c84_" ".out" in
+      let stderr_path = Filename.temp_file "reg_c84_" ".err" in
+      Fun.protect
+        ~finally:(fun () ->
+          (try Sys.remove stdout_path with Sys_error _ -> ());
+          (try Sys.remove stderr_path with Sys_error _ -> ()))
+        (fun () ->
+          let status =
+            Sys.command
+              (Printf.sprintf "pluc --timeout 60 %s --arg %s > %s 2>%s"
+                 (Filename.quote uplc_path) (Filename.quote arg)
+                 (Filename.quote stdout_path)
+                 (Filename.quote stderr_path))
+          in
+          let err =
+            try read_file stderr_path with Sys_error _ -> ""
+          in
+          (status, read_file stdout_path ^ "\n[stderr]\n" ^ err)))
+
+let first_line s =
+  match String.split_on_char '\n' (String.trim s) with
+  | first :: _ -> String.trim first
+  | [] -> ""
+
+(** Compile [source] in a forked child with [budget] installed, return
+    the refusal text (or "COMPILED" / "OTHER: ..."). *)
+let refusal_text_isolated ~label ~source ~budget =
+  let out_path = Filename.temp_file "reg_c84_ref_" ".txt" in
+  match Unix.fork () with
+  | 0 -> (
+      (try
+         (match budget with
+         | Some n ->
+             Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
+               (string_of_int n)
+         | None -> ())
+       with _ -> ());
+      (try
+         let _ = compile_source ~label ~source in
+         let oc = open_out_bin out_path in
+         Fun.protect
+           ~finally:(fun () -> close_out_noerr oc)
+           (fun () -> output_string oc "COMPILED");
+         exit 0
+       with
+       | Cabol_cps.Transform_error.Error err ->
+           let oc = open_out_bin out_path in
+           Fun.protect
+             ~finally:(fun () -> close_out_noerr oc)
+             (fun () ->
+               output_string oc
+                 (Cabol_cps.Transform_error.to_string err));
+           exit 0
+       | exn ->
+           let oc = open_out_bin out_path in
+           Fun.protect
+             ~finally:(fun () -> close_out_noerr oc)
+             (fun () -> output_string oc ("OTHER: " ^ Printexc.to_string exn));
+           exit 0))
+  | pid -> (
+      let _, status = Unix.waitpid [] pid in
+      let text = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ -> assert_failure (label ^ ": fork child failed"));
+      text)
+  | exception _ -> assert_failure (label ^ ": fork failed")
+
+(** 1-based line, 0-based column of the [needle] occurrence: the lexer
+    reports a token where it starts. *)
+let line_col_of_index source idx =
+  let before = String.sub source 0 idx in
+  let line = 1 + (List.length (String.split_on_char '\n' before) - 1) in
+  let bol =
+    match String.rindex_opt before '\n' with Some i -> i + 1 | None -> 0
+  in
+  (line, idx - bol)
+
+let index_of ~label source needle =
+  let n = String.length needle in
+  let rec find i =
+    if i + n > String.length source then
+      assert_failure (label ^ ": needle not found: " ^ needle)
+    else if String.sub source i n = needle then i
+    else find (i + 1)
+  in
+  find 0
+
+let contains_sub needle haystack =
+  let n = String.length needle and h = String.length haystack in
+  let rec go i =
+    if i + n > h then false
+    else if String.sub haystack i n = needle then true
+    else go (i + 1)
+  in
+  go 0
+
+let index_of_last ~label source needle =
+  let n = String.length needle in
+  let last = ref None in
+  let i = ref 0 in
+  while !i + n <= String.length source do
+    (if String.sub source !i n = needle then last := Some !i);
+    incr i
+  done;
+  match !last with
+  | Some i -> i
+  | None -> assert_failure (label ^ ": needle not found: " ^ needle)
+
+(** Shared DATA DIVISION: every declaration used by the refusal cells.
+    Declaration lines are fixed so the "declared at" rendering is
+    stable: WS-X 9:11, G 11:11, MATCHED 14:11, A-BASE 15:11, A-ALIAS
+    16:11, WS-I 17:11, J 18:11, TBL 19:11, INPUT-N 29:17. *)
+let ws_prologue ~redefines_alias =
+  "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 WS-X PIC 9(3) VALUE 0.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       01 G.\n"
+  ^ "          05 N PIC 9(3) VALUE 4.\n"
+  ^ "       01 FLAG-A PIC 9 VALUE 1.\n"
+  ^ "          88 MATCHED VALUE 1.\n"
+  ^ "       01 A-BASE PIC 9(3) VALUE 0.\n"
+  ^ Printf.sprintf "       01 %s PIC 9(3).\n" redefines_alias
+  ^ "       01 WS-I PIC 9(3) VALUE 0.\n"
+  ^ "       01 J PIC 9(3) VALUE 5.\n"
+  ^ "       01 TBL OCCURS 2 TIMES INDEXED BY TI.\n"
+  ^ "          05 E PIC 9(3) VALUE 0.\n"
+
+let linkage_epilogue =
+  "       LINKAGE SECTION.\n"
+  ^ "       01 SCRIPT-CONTEXT.\n"
+  ^ "       05 TX.\n"
+  ^ "          10 FILLER PIC X.\n"
+  ^ "       05 RDM.\n"
+  ^ "          10 FILLER PIC X.\n"
+  ^ "       05 SCRIPT-INFO.\n"
+  ^ "          10 DATUM.\n"
+  ^ "             15 INPUT-N PIC 9(3).\n"
+
+let prog ~id ~main_body ~extra_paras
+    ?(redefines_alias = "A-ALIAS REDEFINES A-BASE") () =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ ws_prologue ~redefines_alias
+  ^ linkage_epilogue
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ main_body ^ extra_paras
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+(** [main_body] runs inline; [shared_body] runs in a twice-performed
+    paragraph M (the shared lowering route at budget 0). *)
+let shared_of ~main_tail key_stmts =
+  ( Printf.sprintf "           PERFORM M.\n           PERFORM M.\n%s" main_tail,
+    Printf.sprintf "       M.\n%s" key_stmts )
+
+(** Four cells per class: pasted/shared × default/budget-0. [mk]
+    returns the key statements (without GOBACK); shared runs them in a
+    twice-performed paragraph M. *)
+let refusal_cells ~tag ~mk ~ref_needle ~ref_offset ~ref_name ~decl_name
+    ~decl_at ?(redefines_alias = "A-ALIAS REDEFINES A-BASE") () =
+  let goback = "           GOBACK RETURNING L.\n" in
+  let cases =
+    [
+      ("-pasted", `Pasted, None);
+      ("-pasted-b0", `Pasted, Some 0);
+      ("-shared", `Shared, None);
+      ("-shared-b0", `Shared, Some 0);
+    ]
+  in
+  List.map
+    (fun (suffix, which, budget) ->
+      let key = mk which in
+      let main_body, extra_paras =
+        match which with
+        | `Pasted -> (key ^ goback, "")
+        | `Shared -> shared_of ~main_tail:goback key
+      in
+      let id = "REG-C84-" ^ tag ^ suffix in
+      let source = prog ~id ~redefines_alias ~main_body ~extra_paras () in
+      let label = id in
+      (tag ^ suffix) >:: (fun _ ->
+          let text =
+            refusal_text_isolated ~label ~source ~budget
+          in
+          let ref_idx = index_of ~label source ref_needle + ref_offset in
+          let line, col0 = line_col_of_index source ref_idx in
+          let expected =
+            Printf.sprintf
+              "%s.cabol:%d:%d: error: [CBL-84] %s is not declared; did \
+               you mean %s (declared at %s)? Names are case-sensitive."
+              label line (col0 + 1) ref_name decl_name decl_at
+          in
+          assert_equal expected text
+            ~msg:(Printf.sprintf "%s: refusal text and location" label)))
+    cases
+
+(** Paragraph-target cells (custom "declared at": the label). *)
+let para_cells =
+  let key_main = "           PERFORM my-para.\n" in
+  let my_para =
+    "       MY-PARA.\n"
+    ^ "           MOVE 5 TO WS-X.\n"
+    ^ "           COMPUTE L = WS-X + 1.\n"
+  in
+  let shared_main =
+    "           PERFORM P.\n           PERFORM P.\n"
+    ^ "           GOBACK RETURNING L.\n"
+  in
+  let shared_extra =
+    "       P.\n           PERFORM my-para.\n" ^ my_para
+  in
+  let cases =
+    [
+      ( "para-pasted",
+        "REG-C84-PARA",
+        prog ~id:"REG-C84-PARA"
+          ~main_body:(key_main ^ "           GOBACK RETURNING L.\n")
+          ~extra_paras:my_para () ,
+        None );
+      ( "para-pasted-b0",
+        "REG-C84-PARA-B0",
+        prog ~id:"REG-C84-PARA-B0"
+          ~main_body:(key_main ^ "           GOBACK RETURNING L.\n")
+          ~extra_paras:my_para () ,
+        Some 0 );
+      ( "para-shared",
+        "REG-C84-PARA-SH",
+        prog ~id:"REG-C84-PARA-SH" ~main_body:shared_main
+          ~extra_paras:shared_extra () ,
+        None );
+      ( "para-shared-b0",
+        "REG-C84-PARA-SHB0",
+        prog ~id:"REG-C84-PARA-SHB0" ~main_body:shared_main
+          ~extra_paras:shared_extra () ,
+        Some 0 );
+    ]
+  in
+  List.map
+    (fun (tag, label, source, budget) ->
+      tag >:: (fun _ ->
+          let text = refusal_text_isolated ~label ~source ~budget in
+          let ref_idx = index_of ~label source "PERFORM my-para" in
+          let line, col0 = line_col_of_index source ref_idx in
+          let lab_idx = index_of ~label source "MY-PARA." in
+          let lab_line, lab_col0 = line_col_of_index source lab_idx in
+          let expected =
+            Printf.sprintf
+              "%s.cabol:%d:%d: error: [CBL-84] my-para is not declared; \
+               did you mean MY-PARA (declared at %d:%d)? Names are \
+               case-sensitive."
+              label line (col0 + 1) lab_line (lab_col0 + 1)
+          in
+          assert_equal expected text
+            ~msg:(Printf.sprintf "%s: refusal text and location" label)))
+    cases
+
+let idx_set_key =
+  "           MOVE 7 TO E(1).\n"
+  ^ "           MOVE 5 TO E(2).\n"
+  ^ "           SET ti TO 2.\n"
+  ^ "           SEARCH TBL\n"
+  ^ "               WHEN E(TI) = 7\n"
+  ^ "                   COMPUTE L = 1\n"
+  ^ "           END-SEARCH.\n"
+
+let search_varying_key =
+  "           SET TI TO 1.\n"
+  ^ "           SEARCH TBL VARYING j\n"
+  ^ "               WHEN E(TI) = 7\n"
+  ^ "                   COMPUTE L = 1\n"
+  ^ "           END-SEARCH.\n"
+
+let perf_varying_key =
+  "           PERFORM VARYING ws-i FROM 1 BY 1 UNTIL ws-i > 3\n"
+  ^ "               COMPUTE L = L + ws-i\n"
+  ^ "           END-PERFORM.\n"
+
+let cond88_key =
+  "           IF matched\n"
+  ^ "               COMPUTE L = 1\n"
+  ^ "           ELSE\n"
+  ^ "               COMPUTE L = 2\n"
+  ^ "           END-IF.\n"
+
+let classes =
+  [
+    refusal_cells ~tag:"WS-WRITE"
+      ~mk:(fun _ -> "           MOVE 5 TO ws-x.\n")
+      ~ref_needle:"TO ws-x" ~ref_offset:3 ~ref_name:"ws-x"
+      ~decl_name:"WS-X" ~decl_at:"9:11" ();
+    refusal_cells ~tag:"WS-READ"
+      ~mk:(fun _ ->
+        "           MOVE 5 TO WS-X.\n" ^ "           COMPUTE L = Ws-X + 1.\n")
+      ~ref_needle:"= Ws-X" ~ref_offset:2 ~ref_name:"Ws-X" ~decl_name:"WS-X"
+      ~decl_at:"9:11" ();
+    refusal_cells ~tag:"LK-READ"
+      ~mk:(fun _ -> "           COMPUTE L = input-n + 1.\n")
+      ~ref_needle:"= input-n" ~ref_offset:2 ~ref_name:"input-n"
+      ~decl_name:"INPUT-N" ~decl_at:"29:17" ();
+    refusal_cells ~tag:"LK-WRITE"
+      ~mk:(fun _ ->
+        "           MOVE 5 TO input-n.\n"
+        ^ "           COMPUTE L = INPUT-N + 1.\n")
+      ~ref_needle:"TO input-n" ~ref_offset:3 ~ref_name:"input-n"
+      ~decl_name:"INPUT-N" ~decl_at:"29:17" ();
+    refusal_cells ~tag:"QUAL"
+      ~mk:(fun _ -> "           COMPUTE L = N OF g + 1.\n")
+      ~ref_needle:"N OF g" ~ref_offset:0 ~ref_name:"g" ~decl_name:"G"
+      ~decl_at:"11:11" ();
+    refusal_cells ~tag:"IDX-SET" ~mk:(fun _ -> idx_set_key)
+      ~ref_needle:"SET ti" ~ref_offset:4 ~ref_name:"ti" ~decl_name:"TI"
+      ~decl_at:"19:11" ();
+    refusal_cells ~tag:"SEARCH-VARYING" ~mk:(fun _ -> search_varying_key)
+      ~ref_needle:"VARYING j" ~ref_offset:8 ~ref_name:"j" ~decl_name:"J"
+      ~decl_at:"18:11" ();
+    refusal_cells ~tag:"PERF-VARYING" ~mk:(fun _ -> perf_varying_key)
+      ~ref_needle:"VARYING ws-i" ~ref_offset:8 ~ref_name:"ws-i"
+      ~decl_name:"WS-I" ~decl_at:"17:11" ();
+    refusal_cells ~tag:"COND88" ~mk:(fun _ -> cond88_key)
+      ~ref_needle:"IF matched" ~ref_offset:3 ~ref_name:"matched"
+      ~decl_name:"MATCHED" ~decl_at:"14:11" ();
+    refusal_cells ~tag:"REDEF-ALIAS"
+      ~mk:(fun _ ->
+        "           MOVE 5 TO a-alias.\n"
+        ^ "           COMPUTE L = A-ALIAS + 1.\n")
+      ~ref_needle:"TO a-alias" ~ref_offset:3 ~ref_name:"a-alias"
+      ~decl_name:"A-ALIAS" ~decl_at:"16:11" ();
+    refusal_cells ~tag:"REDEF-TARGET"
+      ~redefines_alias:"A-ALIAS REDEFINES a-base"
+      ~mk:(fun _ -> "           MOVE 5 TO WS-X.\n")
+      ~ref_needle:"A-ALIAS REDEFINES" ~ref_offset:0 ~ref_name:"a-base"
+      ~decl_name:"A-BASE" ~decl_at:"15:11" ();
+  ]
+
+(** Twins: behavior the decision keeps. *)
+
+(** Declarations differing only by case stay CBL-77 (own DATA
+    DIVISION: WS-X line 9, ws-x line 11). *)
+let twin77_source =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ "       CONTRACT-ID. REG-C84-TWIN77.\n"
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 WS-X PIC 9(3) VALUE 0.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       01 ws-x PIC 9(3) VALUE 0.\n"
+  ^ linkage_epilogue
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           MOVE 5 TO WS-X.\n"
+  ^ "           COMPUTE L = WS-X + 1.\n"
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       END CONTRACT REG-C84-TWIN77.\n"
+
+let twin77_message =
+  "ws-x is declared twice in record ws-x (WS-X (WORKING-STORAGE, \
+   declared 2 times)); rename one"
+
+let test_twin77 _ =
+  let label = "REG-C84-TWIN77" in
+  let text = refusal_text_isolated ~label ~source:twin77_source ~budget:None in
+  let ref_idx = index_of_last ~label twin77_source "01 ws-x" + 3 in
+  let line, col0 = line_col_of_index twin77_source ref_idx in
+  let expected =
+    Printf.sprintf "%s.cabol:%d:%d: error: [CBL-77] %s" label line
+      (col0 + 1) twin77_message
+  in
+  assert_equal expected text ~msg:"twin77: CBL-77 text and location";
+  assert_bool "twin77: no CBL-84" (not (contains_sub "[CBL-84]" text))
+
+(** An undeclared SEARCH VARYING name stays CBL-83 (pasted and shared,
+    default and budget 0). *)
+let twin83_key =
+  "           SET TI TO 2.\n"
+  ^ "           SEARCH TBL VARYING Q\n"
+  ^ "               WHEN E(Q) = 7\n"
+  ^ "                   COMPUTE L = 1\n"
+  ^ "           END-SEARCH.\n"
+
+let twin83_message =
+  "Q is not declared (no DATA DIVISION item, INDEXED BY index, or \
+   flow-local binder spells it); SEARCH VARYING needs a declared data \
+   item or index name."
+
+let twin83_cells =
+  let goback = "           GOBACK RETURNING L.\n" in
+  let cases =
+    [
+      ("-pasted", `Pasted, None);
+      ("-shared", `Shared, Some 0);
+    ]
+  in
+  List.map
+    (fun (suffix, which, budget) ->
+      let main_body, extra_paras =
+        match which with
+        | `Pasted -> (twin83_key ^ goback, "")
+        | `Shared -> shared_of ~main_tail:goback twin83_key
+      in
+      let id = "REG-C84-TWIN83" ^ suffix in
+      let source = prog ~id ~main_body ~extra_paras () in
+      ("twin83" ^ suffix) >:: (fun _ ->
+          let text = refusal_text_isolated ~label:id ~source ~budget in
+          let ref_idx = index_of ~label:id source "VARYING Q" + 8 in
+          let line, col0 = line_col_of_index source ref_idx in
+          let expected =
+            Printf.sprintf "%s.cabol:%d:%d: error: [CBL-83] %s" id line
+              (col0 + 1) twin83_message
+          in
+          assert_equal expected text
+            ~msg:(Printf.sprintf "%s: CBL-83 text and location" id)))
+    cases
+
+(** Midnight targets are unchanged: a case-variant name lowers with no
+    CBL-84. Minimal ENTRY-POINT program in the r7_dyn_until shape. *)
+module Midnight_ir = Cabol_midnight.Midnight_ir
+
+let midnight_prog ~id ~counter_write =
+  "IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "CONTRACT-ID. %s.\n" id
+  ^ "\nENVIRONMENT DIVISION.\nCONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n"
+  ^ "\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n"
+  ^ "01 COUNTER PIC 9 VALUE 0.\nLINKAGE SECTION.\n01 RUN-INPUTS.\n"
+  ^ "   05 LIMIT-VALUE PIC 9.\n\nPROCEDURE DIVISION.\n"
+  ^ "ENTRY-POINT RUN USING LIMIT-VALUE.\n"
+  ^ "    PERFORM UNTIL COUNTER > LIMIT-VALUE\n"
+  ^ Printf.sprintf "        ADD 1 TO %s\n" counter_write
+  ^ "    END-PERFORM.\n    GOBACK RETURNING COUNTER.\n\n"
+  ^ Printf.sprintf "END CONTRACT %s.\n" id
+
+let test_midnight_no_c84 ~label ~counter_write _ =
+  let source = midnight_prog ~id:label ~counter_write in
+  let program =
+    match Parse.parse_string ~filename:(label ^ ".cabol") source with
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "%s: test program must parse: %s" label
+             (Parse.format_error err))
+    | Ok program -> program
+  in
+  (match Cabol_validation.Validator.validate_program program with
+  | Cabol_validation.Validator.Valid -> ()
+  | Cabol_validation.Validator.Invalid errors ->
+      assert_failure
+        (Printf.sprintf "%s: expected clean validation, got: %s" label
+           (String.concat "; "
+              (List.map Cabol_validation.Validator.format_validation_error
+                 errors))));
+  let ir = Midnight_ir.lower_program program in
+  List.iter
+    (fun (d : Midnight_ir.diagnostic) ->
+      assert_bool
+        (Printf.sprintf "%s: unexpected CBL-84 on Midnight: %s %s" label
+           d.code d.message)
+        (d.code <> "CBL-84"))
+    ir.diagnostics
+
+(** Exact-spelling controls compile and evaluate (lowercase keywords
+    pin keyword case-insensitivity): 5 + 1 = 6. *)
+let exact_ok_source =
+  prog ~id:"REG-C84-EXACT-OK"
+    ~main_body:
+      ("           move 5 to WS-X.\n"
+      ^ "           compute L = WS-X + 1.\n"
+      ^ "           GOBACK RETURNING L.\n")
+    ~extra_paras:"" ()
+
+let compile_isolated ~label ~source ~budget =
+  let out_path = Filename.temp_file "reg_c84_uplc_" ".uplc" in
+  let err_path = Filename.temp_file "reg_c84_err_" ".txt" in
+  match Unix.fork () with
+  | 0 -> (
+      (try
+         (match budget with
+         | Some n ->
+             Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
+               (string_of_int n)
+         | None -> ())
+       with _ -> ());
+      (try
+         let uplc = compile_source ~label ~source in
+         let oc = open_out_bin out_path in
+         Fun.protect
+           ~finally:(fun () -> close_out_noerr oc)
+           (fun () -> output_string oc uplc);
+         exit 0
+       with exn ->
+         (try
+            let oc = open_out_bin err_path in
+            Fun.protect
+              ~finally:(fun () -> close_out_noerr oc)
+              (fun () -> output_string oc (Printexc.to_string exn))
+          with Sys_error _ -> ());
+         exit 1))
+  | pid -> (
+      let _, status = Unix.waitpid [] pid in
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ ->
+          let msg =
+            try read_file err_path with Sys_error _ -> "child failed"
+          in
+          (try Sys.remove out_path with Sys_error _ -> ());
+          (try Sys.remove err_path with Sys_error _ -> ());
+          assert_failure
+            (Printf.sprintf "%s: isolated compile failed: %s" label msg));
+      let uplc = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ());
+      uplc)
+  | exception _ -> assert_failure (label ^ ": fork failed")
+
+let test_exact_value ~budget_name ~budget _ =
+  require_pluc ();
+  let label = "REG-C84-EXACT-OK-" ^ budget_name in
+  let uplc = compile_isolated ~label ~source:exact_ok_source ~budget in
+  let status, out = eval_uplc uplc datum0 in
+  assert_bool
+    (Printf.sprintf "%s: expected ACCEPT, got %d out %s" label status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status = 0);
+  assert_equal "(program 1.1.0 (con integer 6))" (first_line out)
+    ~msg:(label ^ ": value")
+
+let suite =
+  "reg_CBL84_case_sensitive_names"
+  >::: List.concat
+         [
+           List.concat classes;
+           para_cells;
+           [ "twin77" >:: test_twin77 ];
+           twin83_cells;
+           [
+             "midnight-ok"
+             >:: test_midnight_no_c84 ~label:"REG-C84-MID-OK"
+                  ~counter_write:"COUNTER";
+             "midnight-case-variant"
+             >:: test_midnight_no_c84 ~label:"REG-C84-MID-CASE"
+                  ~counter_write:"counter";
+             "exact-value-default"
+             >:: test_exact_value ~budget_name:"default" ~budget:None;
+             "exact-value-b0"
+             >:: test_exact_value ~budget_name:"b0" ~budget:(Some 0);
+           ];
+         ]
+
+let () = run_test_tt_main suite
