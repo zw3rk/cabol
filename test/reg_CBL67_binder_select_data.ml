@@ -1571,92 +1571,135 @@ let t_r11_para_search_thru_value _ =
   assert_value_at_levels ~label:"c67-r11-para-thru" ~expect:`Accept
     ~arg:(map_bytes_datum_r9 `True) source
 
-(* Round-11 Z1 (review R5 B2): a SEARCH VARYING re-bind of a SELECT
-   name under a case-variant spelling ends the SELECT Data fact —
-   membership is case-insensitive like SELECT resolution. The read
-   observes the integer index: compiles at every level with STAGE's
-   ACCEPT value (L34R10 refused it with the stale Data fact). *)
-let t_r11_case_sel_search_lower_value _ =
-  let source =
-    ws_write_program ~contract:"C67-R11-CASE-SEL" ~ws:ws_search_table_only
-      ~linkage:linkage_block ~selects:select_keyhash_slx
-      ~stmts:
+(* Lane 69 r2 (user decision 2026-11-11, controller ruling): a
+   case-variant use of a SELECT binder or flow-local binder is a
+   located CBL-84 naming the binding's spelling and location,
+   refused in the reference pre-pass at every level O0..O3. Unlike
+   the CBL-67 cells above, no use-site hook line prints (the
+   pre-pass raises before lowering), so this helper asserts only
+   the exact CLI refusal line. *)
+let assert_cli_c84_refused_every_level ~label ~needle
+    ?(needle_offset = 0) ~message source =
+  let path = Filename.temp_file "c67-c84" ".cabol" in
+  let oc = open_out path in
+  output_string oc source;
+  close_out oc;
+  let idx = index_after source 0 needle + needle_offset in
+  let line, col = line_col_of source idx in
+  (* D4: the CLI prints 1-based columns. *)
+  let expected =
+    Printf.sprintf "%s:%d:%d: error: [CBL-84] %s" path line (col + 1)
+      message
+  in
+  List.iter
+    (fun level ->
+      let err_path = Filename.temp_file "c67-c84" ".err" in
+      let pid =
+        Unix.create_process cabol_exe
+          (Array.of_list
+             [ cabol_exe; "compile"; path; "-o"; path ^ ".uplc"; "-O";
+               string_of_int level ])
+          Unix.stdin Unix.stdout
+          (Unix.openfile err_path [ Unix.O_WRONLY ] 0o600)
+      in
+      let status =
+        match snd (Unix.waitpid [] pid) with
+        | Unix.WEXITED code -> code
+        | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + s
+      in
+      let ic = open_in err_path in
+      let err =
+        Fun.protect
+          ~finally:(fun () -> close_in_noerr ic)
+          (fun () ->
+            let n = in_channel_length ic in
+            let buf = Bytes.create n in
+            really_input ic buf 0 n;
+            Bytes.to_string buf)
+      in
+      assert_bool
+        (Printf.sprintf "%s O%d: CLI must exit non-zero" label level)
+        (status <> 0);
+      assert_bool
+        (Printf.sprintf "%s O%d: expected exact CLI line %S in stderr:\n%s"
+           label level expected err)
+        (contains err expected))
+    [ 0; 1; 2; 3 ]
+
+(* Round-11 Z1 (review R5 B2), lane 69 r2 (controller ruling B2): a
+   SEARCH VARYING name spelled case-differently than its SELECT
+   binding is a located CBL-84 at the VARYING operand at every level
+   — the old case-insensitive re-bind rule is replaced by the
+   user-requested refusal. This is a requested behaviour change, not
+   a weakened assertion. *)
+let t_r11_case_sel_search_lower_refuses _ =
+  assert_cli_c84_refused_every_level ~label:"c67-r11-case-sel"
+    ~needle:"VARYING slx" ~needle_offset:8
+    ~message:
+      ("slx is not declared; did you mean SLX (declared at 4:8)? Names \
+        are case-sensitive.")
+    (ws_write_program ~contract:"C67-R11-CASE-SEL" ~ws:ws_search_table_only
+       ~linkage:linkage_block ~selects:select_keyhash_slx
+       ~stmts:
         "           SEARCH T VARYING slx\n\
         \           AT END CONTINUE\n\
         \           WHEN T(slx) = 7 CONTINUE\n\
         \           END-SEARCH.\n\
-        \           IF slx = 1 ACCEPT ELSE REJECT END-IF."
-  in
-  assert_cli_compiles_every_level ~label:"c67-r11-case-sel"
-    ~hook_present:[ ("slx", "Unknown") ]
-    ~hook_absent:[ ("slx", "Data") ]
-    source;
-  assert_value_at_levels ~label:"c67-r11-case-sel" ~expect:`Accept
-    ~arg:unused_datum_arg_r9 source
+        \           IF slx = 1 ACCEPT ELSE REJECT END-IF.")
 
-(* Round-11 Z1 (review R5 N1): a lower-case read of a
-   UTXO-REFERENCE SELECT name proves Utxo (membership is
-   case-insensitive), so it refuses with lane 38's CBL-67 UTXO form
-   at every level — not the Data form (L34R10 answered Data). *)
+(* Round-11 Z1 (review R5 N1), lane 69 r2: a lower-case read of a
+   UTXO-REFERENCE SELECT name is a located CBL-84 naming the SELECT
+   binding — the old CBL-67 UTXO comparison refusal is subsumed (the
+   pre-pass refuses before lowering). Requested behaviour change. *)
 let t_r11_utxo_lower_refuses _ =
-  assert_cli_refused_every_level ~label:"c67-r11-utxo-lower"
-    ~hook_name:"u1" ~hook_kind:"Utxo" ~needle:"u1 = 1"
+  assert_cli_c84_refused_every_level ~label:"c67-r11-utxo-lower"
+    ~needle:"u1 = 1"
     ~message:
-      ("cannot compare a UTXO reference u1 with numeric 1\n\
-        hint: compare two UTXO references or two non-UTXO values")
+      ("u1 is not declared; did you mean U1 (declared at 4:8)? Names \
+        are case-sensitive.")
     (ws_write_program ~contract:"C67-R11-UTXO-LOWER" ~ws:""
        ~linkage:linkage_block ~selects:select_utxo_u1
        ~stmts:"           IF u1 = 1 ACCEPT ELSE ACCEPT END-IF.")
 
-(* Z1 void-set case variant: a different-case write (`MOVE 1 TO k`)
-   ends the MAP fact — the void test is case-insensitive. The dead
-   IF faults at O0 and O3 (level-consistent 6/6; STAGE faults at O3).
-   Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6, same class as
-   t_r10_gap_write_anywhere_outcomes. *)
-let t_r11_case_void_lower_compiles _ =
-  let source =
-    map_stmts_program ~contract:"C67-R11-CASE-VOID" ~ws:""
-      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
-      ~key_var:"K" ~value_var:"V" ~map_name:"M"
-      ~stmts:
+(* Z1 void-set case variant, lane 69 r2: a different-case write
+   (`MOVE 1 TO k`) to a MAP binder is a located CBL-84 at the MOVE
+   operand naming the binder — the old case-insensitive void rule is
+   replaced by the user-requested refusal. Requested behaviour
+   change. *)
+let t_r11_case_void_lower_refuses _ =
+  assert_cli_c84_refused_every_level ~label:"c67-r11-case-void"
+    ~needle:"TO k" ~needle_offset:3
+    ~message:
+      ("k is not declared; did you mean K (declared at 20:12)? Names \
+        are case-sensitive.")
+    (map_stmts_program ~contract:"C67-R11-CASE-VOID" ~ws:""
+       ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+       ~key_var:"K" ~value_var:"V" ~map_name:"M"
+       ~stmts:
         "           MOVE 1 TO k\n\
-        \           IF K = 1 ACCEPT ELSE ACCEPT END-IF"
-  in
-  assert_cli_compiles_every_level ~label:"c67-r11-case-void"
-    ~hook_present:[ ("K", "Unknown") ]
-    ~hook_absent:[ ("K", "Bytes") ]
-    source;
-  (* Lane 41 r10, K6 (REVIEW-R3 B7): re-pinned O3 0 -> 6, level-consistent
-     with O0 (same needle). See c67-r10-gap-mixed. *)
-  assert_o0_o3_outcomes ~label:"c67-r11-case-void"
-    ~arg:(map_bytes_datum_r9 `True)
-    ~o0:6 ~o3:6 ~needle0:"Expected integer constant" source
+        \           IF K = 1 ACCEPT ELSE ACCEPT END-IF")
 
-(* Z1 re-bind-set case variant: a different-case SEARCH index
-   (`SEARCH T VARYING k`) re-binds the MAP binder — the re-bind
-   test is case-insensitive. The lowercase SEARCH binds `k`, so the
-   `K` read still observes the outer bytes key and faults exactly
-   like STAGE at every level (level-consistent). *)
-let t_r11_case_rebind_lower_compiles _ =
-  let source =
-    map_stmts_program ~contract:"C67-R11-CASE-REBIND"
-      ~ws:ws_search_table_only
-      ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
-      ~key_var:"K" ~value_var:"V" ~map_name:"M"
-      ~stmts:
+(* Z1 re-bind-set case variant, lane 69 r2: a different-case SEARCH
+   index (`SEARCH T VARYING k`) over a MAP binder is a located CBL-84
+   at the VARYING operand — the old case-insensitive re-bind rule is
+   replaced by the user-requested refusal. Requested behaviour
+   change. *)
+let t_r11_case_rebind_lower_refuses _ =
+  assert_cli_c84_refused_every_level ~label:"c67-r11-case-rebind"
+    ~needle:"VARYING k" ~needle_offset:8
+    ~message:
+      ("k is not declared; did you mean K (declared at 21:12)? Names \
+        are case-sensitive.")
+    (map_stmts_program ~contract:"C67-R11-CASE-REBIND"
+       ~ws:ws_search_table_only
+       ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
+       ~key_var:"K" ~value_var:"V" ~map_name:"M"
+       ~stmts:
         "           SEARCH T VARYING k\n\
         \           AT END CONTINUE\n\
         \           WHEN T(k) = 7 CONTINUE\n\
         \           END-SEARCH\n\
-        \           IF K = 1 ACCEPT ELSE ACCEPT END-IF"
-  in
-  assert_cli_compiles_every_level ~label:"c67-r11-case-rebind"
-    ~hook_present:[ ("K", "Unknown") ]
-    ~hook_absent:[ ("K", "Bytes") ]
-    source;
-  assert_faults_at_all_levels ~label:"c67-r11-case-rebind"
-    ~arg:(map_bytes_datum_r9 `True) ~needle:"Expected integer constant"
-    source
+        \           IF K = 1 ACCEPT ELSE ACCEPT END-IF")
 
 let select_scripthash_sh zeros =
   "       ON-CHAIN-IO SECTION.\n       REFERENCE-SCRIPT-CONTROL.\n       SELECT SH ASSIGN TO SCRIPT-HASH \""
@@ -1666,25 +1709,32 @@ let select_refinput_ri zeros =
   "       ON-CHAIN-IO SECTION.\n       REFERENCE-INPUT-CONTROL.\n       SELECT RI ASSIGN TO REFERENCE-INPUT AT SCRIPT-HASH \""
   ^ zeros ^ "\".\n"
 
-(* Z1 select_script_names case variant: a lower-case read of a
-   SCRIPT-HASH SELECT name keeps the Data fact (SELECT resolution
-   is case-insensitive) and refuses the Data form. *)
+(* Z1 select_script_names case variant, lane 69 r2: a lower-case
+   read of a SCRIPT-HASH SELECT name is a located CBL-84 naming the
+   SELECT binding — the old CBL-67 Data comparison refusal is
+   subsumed (the pre-pass refuses before lowering). Requested
+   behaviour change. *)
 let t_r11_case_script_lower_refuses _ =
-  assert_cli_refused_every_level ~label:"c67-r11-case-script"
-    ~hook_name:"sh" ~hook_kind:"Data" ~needle:"sh = 1"
-    ~message:("cannot compare Data item sh with numeric literal 1" ^ hint_data)
+  assert_cli_c84_refused_every_level ~label:"c67-r11-case-script"
+    ~needle:"sh = 1"
+    ~message:
+      ("sh is not declared; did you mean SH (declared at 4:8)? Names \
+        are case-sensitive.")
     (ws_write_program ~contract:"C67-R11-CASE-SH" ~ws:""
        ~linkage:linkage_block
        ~selects:(select_scripthash_sh (String.make 56 '0'))
        ~stmts:"           IF sh = 1 ACCEPT ELSE ACCEPT END-IF.")
 
-(* Z1 reference_input_names case variant: a lower-case read of a
-   REFERENCE-INPUT SELECT name keeps the Data fact and refuses the
-   Data form. *)
+(* Z1 reference_input_names case variant, lane 69 r2: a lower-case
+   read of a REFERENCE-INPUT SELECT name is a located CBL-84 naming
+   the SELECT binding — the old CBL-67 Data comparison refusal is
+   subsumed. Requested behaviour change. *)
 let t_r11_case_refinput_lower_refuses _ =
-  assert_cli_refused_every_level ~label:"c67-r11-case-refinput"
-    ~hook_name:"ri" ~hook_kind:"Data" ~needle:"ri = 1"
-    ~message:("cannot compare Data item ri with numeric literal 1" ^ hint_data)
+  assert_cli_c84_refused_every_level ~label:"c67-r11-case-refinput"
+    ~needle:"ri = 1"
+    ~message:
+      ("ri is not declared; did you mean RI (declared at 4:8)? Names \
+        are case-sensitive.")
     (ws_write_program ~contract:"C67-R11-CASE-RI" ~ws:""
        ~linkage:linkage_block
        ~selects:(select_refinput_ri (String.make 56 '0'))
@@ -2148,14 +2198,14 @@ let suite =
       >:: t_r11_para_search_atend_value;
     "r11 Z1 THRU paragraph SEARCH compiles with value"
       >:: t_r11_para_search_thru_value;
-    "r11 Z1 case-variant SELECT SEARCH rebind compiles with value"
-      >:: t_r11_case_sel_search_lower_value;
+    "r11 Z1 case-variant SELECT SEARCH VARYING refuses CBL-84"
+      >:: t_r11_case_sel_search_lower_refuses;
     "r11 Z1 lowercase UTXO-REFERENCE SELECT vs int refuses"
       >:: t_r11_utxo_lower_refuses;
-    "r11 Z1 case-variant write ends fact, compiles"
-      >:: t_r11_case_void_lower_compiles;
-    "r11 Z1 case-variant SEARCH rebind compiles"
-      >:: t_r11_case_rebind_lower_compiles;
+    "r11 Z1 case-variant MAP-binder write refuses CBL-84"
+      >:: t_r11_case_void_lower_refuses;
+    "r11 Z1 case-variant SEARCH rebind refuses CBL-84"
+      >:: t_r11_case_rebind_lower_refuses;
     "r11 Z1 lowercase SCRIPT-HASH SELECT vs int refuses"
       >:: t_r11_case_script_lower_refuses;
     "r11 Z1 lowercase REFERENCE-INPUT SELECT vs int refuses"
