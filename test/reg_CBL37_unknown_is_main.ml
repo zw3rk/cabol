@@ -15,6 +15,16 @@
     - [Identical]: HEAD is byte-identical to MAIN at both levels
       (rc; equal UPLC bytes when both compile, same diagnostic
       code+message when both refuse);
+    - [ValueSame] (lane 75): HEAD agrees with MAIN at value level
+      (same rc; same pluc eval rc and result value when both
+      compile, same refusal when both refuse) without asserting
+      UPLC byte identity — for cells whose bytes drifted post-pin
+      while the guarded property holds (the lane-36 L37F step pins
+      the same value-level agreement for these cells);
+    - [HeadRefusesMainMixed] (lane 75, f2-len-occ-thr only): HEAD
+      refuses with the exact decided message at both levels and
+      budgets; MAIN refuses without that code at full unrolling but
+      compiles (faulting on the cell datum) at budget 0;
     - [Accept]: HEAD compiles and evaluates rc 0 at both levels
       (the value has the hooked kind at the typed use site);
     - [Refuse code]: HEAD refuses with the decided code at both
@@ -42,13 +52,11 @@ let head_exe =
         "reg_CBL37_unknown_is_main requires CABOL_REVIEW_CLI (the HEAD \
          cabol.exe); refusing to pass without the real compiler"
 
-let main_exe =
-  match Sys.getenv_opt "CABOL_MATRIX_BASE" with
-  | Some exe -> exe
-  | None ->
-      failwith
-        "reg_CBL37_unknown_is_main requires CABOL_MATRIX_BASE (the \
-         MAIN cabol.exe); refusing to pass without the base compiler"
+(* The base compiler is the pinned pre-lane-34 MAIN exe (618f03406),
+   via test/ref_exe.ml ($CABOL_MATRIX_BASE override, else the `make
+   reference-exes` cache). Without either, the suite FAILs naming
+   `make reference-exes`. *)
+let main_exe = Ref_exe.resolve Ref_exe.Unknown_main
 
 let require_pluc () =
   if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
@@ -181,6 +189,30 @@ let string_of_kind = function
 
 type outcome =
   | Identical
+  | ValueSame
+  (** Lane 75: the unknown-is-main property at value level. HEAD
+      agrees with MAIN — same compile rc at both levels; when both
+      compile, the same pluc eval rc and result value on the cell's
+      datum (real pluc); when both refuse, the same refusal
+      (D4-aware). Unlike [Identical] no UPLC byte-identity is
+      asserted: post-pin codegen (lanes 34-37 precision rules and
+      optimizer) legitimately changed bytes while the hook step still
+      pins the classifier answer and [check_unknown_lenient] still
+      pins HEAD against lane-37 FINAL. A broken leniency (an Unknown
+      operand refused, or a different value) still fails here. *)
+  | HeadRefusesMainMixed of {
+      code : string;
+      head_message : string;
+      main_refusal : string;
+      main_b0_fault : string;
+    }
+  (** Lane 75 (f2-len-occ-thr only): HEAD refuses with the exact
+      decided message at both levels and budgets. MAIN (pre-CBL-81
+      pin) refuses without that code at full unrolling (exact
+      [main_refusal]) but compiles at budget 0, where its UPLC faults
+      with [main_b0_fault] on the cell datum. A lost CBL-81 refusal
+      (HEAD compiles or refuses another code) still fails here, as
+      does a changed HEAD message. *)
   | Accept
   | Decided of string * string option
   | Refuse of string
@@ -528,9 +560,9 @@ let assert_refusal_same tag c h_ref m_ref =
 
 (** Frozen lane-37 FINAL exe (lane 37 without lane 36, head
     5a5cb013e): the reference for the lane-36 Unknown-leniency step
-    below. Unset skips only that step; every other assertion still
-    runs. *)
-let lane37f_exe = Sys.getenv_opt "CABOL_LANE37_F"
+    below, via test/ref_exe.ml ($CABOL_LANE37_F override, else the
+    `make reference-exes` cache). *)
+let lane37f_exe = Ref_exe.resolve Ref_exe.Lane37_f
 
 (** Lane-36 Unknown-leniency assertion (controller decision fecheck-r5
     C3): for every cell whose pinned hook answer is Unknown (the pin
@@ -538,9 +570,12 @@ let lane37f_exe = Sys.getenv_opt "CABOL_LANE37_F"
     CBL-67 never refuse it, and the outcome is identical to lane 37
     alone at -O1 and default — same rc, same diagnostic code when
     refusing (printed columns may differ by the decided D4),
-    byte-identical UPLC when compiling. Any lane-36 difference on an
-    Unknown operand fails here. Budget axis is fixed at None: budgets
-    only gate PERFORM CALL unrolling, never condition checks. *)
+    byte-identical UPLC when compiling. Lane-75 ValueSame cells pin
+    the same agreement at value level instead (same eval rc and
+    value; no L37F byte identity — post-L37F codegen drifted those
+    bytes while the lenient behaviour holds). Any lane-36 difference
+    on an Unknown operand fails here. Budget axis is fixed at None:
+    budgets only gate PERFORM CALL unrolling, never condition checks. *)
 let check_unknown_lenient (c : cell) =
   if c.ckind <> KUnknown then ()
   else if c.cout = Refuse "CBL-67" then
@@ -560,10 +595,8 @@ let check_unknown_lenient (c : cell) =
            (or the HEAD fault) and the MAIN/L37F side exactly; the
            pre-39 L37F comparison is not meaningful for these cells. *)
         ()
-    | _ -> (
-    match lane37f_exe with
-    | None -> ()
-    | Some lane_exe ->
+    | _ ->
+        let lane_exe = lane37f_exe in
         List.iter
           (fun opt ->
             let tag =
@@ -603,7 +636,10 @@ let check_unknown_lenient (c : cell) =
               let l_rc3, l_first, _ = l_eval in
               assert_equal ~msg:(tag ^ " eval rc") l_rc3 h_rc3;
               assert_equal ~msg:(tag ^ " eval value") l_first h_first;
-              assert_bool (tag ^ ": UPLC differs from L37F") eq)
+              (match c.cout with
+              | ValueSame -> ()
+              | _ ->
+                  assert_bool (tag ^ ": UPLC differs from L37F") eq))
             else (
               unlink_quiet h_uplc;
               unlink_quiet hsw_uplc;
@@ -615,32 +651,88 @@ let check_unknown_lenient (c : cell) =
                    exactly — a different code or message still
                    fails. *)
                 assert_refusal_d4 tag h_ref l_ref))
-          [ "o1"; "default" ])
+          [ "o1"; "default" ]
 
-let check_outcome tag c h_rc h_out h_uplc hsw_uplc m_rc m_out m_uplc =
+(** Value-level HEAD-vs-MAIN agreement shared by [Identical] and
+    [ValueSame]: same compile rc; same pluc eval rc and value when
+    both compile; same refusal (D4-aware) when both refuse. With
+    [check_bytes] the totprec-off UPLC must also be byte-identical
+    (the [Identical] case); without it bytes may differ (lane-75
+    [ValueSame] re-scope). *)
+let check_value_same tag c h_rc h_out h_uplc hsw_uplc m_rc m_out m_uplc
+    check_bytes =
+  assert_equal ~msg:(tag ^ " compile rc") m_rc h_rc;
+  if h_rc = 0 then (
+    (* Lane 34 round 7 (controller decision Y2): the rules-on
+       assertion — HEAD with the precision rules on evaluates the
+       same verdict as MAIN. Byte identity uses the switch set. *)
+    let h_eval = eval_uplc h_uplc c.cdatum in
+    let m_eval = eval_uplc m_uplc c.cdatum in
+    let eq = uplc_equal hsw_uplc m_uplc in
+    unlink_quiet h_uplc;
+    unlink_quiet hsw_uplc;
+    unlink_quiet m_uplc;
+    let h_erc, h_first, _ = h_eval in
+    let m_erc, m_first, _ = m_eval in
+    assert_equal ~msg:(tag ^ " eval rc") m_erc h_erc;
+    assert_equal ~msg:(tag ^ " eval value") m_first h_first;
+    if check_bytes then assert_bool (tag ^ ": UPLC bytes differ") eq)
+  else (
+    unlink_quiet h_uplc;
+    unlink_quiet hsw_uplc;
+    unlink_quiet m_uplc;
+    assert_refusal_same tag c (refusal_text h_out) (refusal_text m_out))
+
+(** Substring search shared by the fault pins below. *)
+let contains_sub needle hay =
+  let nn = String.length needle and hn = String.length hay in
+  let rec go i =
+    if i + nn > hn then false
+    else if String.sub hay i nn = needle then true
+    else go (i + 1)
+  in
+  go 0
+
+let check_outcome ~budget tag c h_rc h_out h_uplc hsw_uplc m_rc m_out
+    m_uplc =
   match c.cout with
   | Identical ->
-      assert_equal ~msg:(tag ^ " compile rc") m_rc h_rc;
-      if h_rc = 0 then (
-        (* Lane 34 round 7 (controller decision Y2): the rules-on
-           assertion — HEAD with the precision rules on evaluates the
-           same verdict as MAIN. Byte identity uses the switch set. *)
-        let h_eval = eval_uplc h_uplc c.cdatum in
-        let m_eval = eval_uplc m_uplc c.cdatum in
-        let eq = uplc_equal hsw_uplc m_uplc in
-        unlink_quiet h_uplc;
-        unlink_quiet hsw_uplc;
-        unlink_quiet m_uplc;
-        let h_erc, h_first, _ = h_eval in
-        let m_erc, m_first, _ = m_eval in
-        assert_equal ~msg:(tag ^ " eval rc") m_erc h_erc;
-        assert_equal ~msg:(tag ^ " eval value") m_first h_first;
-        assert_bool (tag ^ ": UPLC bytes differ") eq)
-      else (
-        unlink_quiet h_uplc;
-        unlink_quiet hsw_uplc;
-        unlink_quiet m_uplc;
-        assert_refusal_same tag c (refusal_text h_out) (refusal_text m_out))
+      check_value_same tag c h_rc h_out h_uplc hsw_uplc m_rc m_out m_uplc
+        true
+  | ValueSame ->
+      check_value_same tag c h_rc h_out h_uplc hsw_uplc m_rc m_out m_uplc
+        false
+  | HeadRefusesMainMixed { code; head_message; main_refusal; main_b0_fault }
+    ->
+      let h_ref = refusal_text h_out in
+      unlink_quiet h_uplc;
+      unlink_quiet hsw_uplc;
+      assert_bool (tag ^ ": HEAD compiles, want refusal") (h_rc <> 0);
+      assert_equal ~msg:(tag ^ ": code")
+        ("[" ^ code ^ "]") (diag_code h_ref);
+      assert_equal ~msg:(tag ^ ": HEAD message") head_message h_ref;
+      (match budget with
+      | None ->
+          let m_ref = refusal_text m_out in
+          unlink_quiet m_uplc;
+          assert_bool (tag ^ ": MAIN compiles, want refusal") (m_rc <> 0);
+          assert_bool
+            (tag ^ ": MAIN refuses with the decided code")
+            (diag_code m_ref <> "[" ^ code ^ "]");
+          assert_equal ~msg:(tag ^ ": MAIN message") main_refusal m_ref
+      | Some _ ->
+          assert_equal ~msg:(tag ^ ": MAIN refuses, want compile") 0 m_rc;
+          let m_eval = eval_uplc m_uplc c.cdatum in
+          unlink_quiet m_uplc;
+          let m_erc, _, m_full = m_eval in
+          log_eval tag "MAIN" (Some m_eval);
+          assert_bool
+            (tag ^ ": MAIN did not fault")
+            (m_erc <> 0);
+          assert_bool
+            (Printf.sprintf "%s: MAIN fault lacks %S, got:\n%s" tag
+               main_b0_fault m_full)
+            (contains_sub main_b0_fault m_full))
   | Accept ->
       assert_equal ~msg:(tag ^ " HEAD compiles") 0 h_rc;
       let h_eval =
@@ -854,13 +946,17 @@ let run_cell (c : cell) _ =
              every invariant cell at a lane-37 site where no decided
              rule fires (Identical outcome), a hook of Unknown implies
              HEAD outcome == MAIN outcome (term or refusal and message).
-             Decided refusals (CBL-69/70/72 where the lowered item
-             itself is signed/numeric, CBL-71 groups, CBL-62/63/64/65
-             main-side) may refuse with an Unknown hook — the J4 table
-             records which constructor triggers which. Round 6: the
-             refusal compare is D4-aware for D4-listed cells (same line
-             and code, column exactly one higher on HEAD — the decided
-             D4 rule); unlisted cells still compare exactly. *)
+             Lane-75 ValueSame cells pin the same property at value
+             level in [check_outcome] (same rc; same eval rc and value
+             when compiling, same refusal otherwise), so the byte leg
+             below stays [Identical]-only. Decided refusals (CBL-69/70/72
+             where the lowered item itself is signed/numeric, CBL-71
+             groups, CBL-62/63/64/65 main-side) may refuse with an
+             Unknown hook — the J4 table records which constructor
+             triggers which. Round 6: the refusal compare is D4-aware
+             for D4-listed cells (same line and code, column exactly
+             one higher on HEAD — the decided D4 rule); unlisted cells
+             still compare exactly. *)
           (if c.ckind = KUnknown && c.chook <> "" && c.cout = Identical then (
              assert_equal ~msg:(tag ^ " J3 Unknown hook: compile rc")
                m_rc h_rc;
@@ -870,12 +966,13 @@ let run_cell (c : cell) _ =
              else
                assert_refusal_same tag c (refusal_text h_out)
                  (refusal_text m_out)));
-          check_outcome tag c h_rc h_out h_uplc hsw_uplc m_rc m_out m_uplc)
+          check_outcome ~budget tag c h_rc h_out h_uplc hsw_uplc m_rc m_out
+            m_uplc)
         c.cbudgets)
     levels;
   (* (3) Lane-36 Unknown-leniency step (C3): no CBL-66/67 refusal on
-     Unknown operands; same outcome as lane 37 alone. No-op for
-     known-kind cells and when CABOL_LANE37_F is unset. *)
+     Unknown operands; same outcome as lane 37 alone (via
+     test/ref_exe.ml). No-op for known-kind cells. *)
   check_unknown_lenient c
 
 (* ---------- cell builders ---------- *)
@@ -1343,11 +1440,11 @@ let cells =
       cout = RefuseMsg { code = "CBL-77"; message = "18:17: error: [CBL-77] T is ambiguous (T OF G, T OF H); qualify it" }; crule = "lane39 CBL-77 re-pin: B1 whole-table MOVE"; cbudgets = b1 };
     { cname = "l07-b1-move-qual"; cws = ws_b1x; clinkage = linkage_unused;
       cbody = ind [ "MOVE T OF G TO X."; "COMPUTE L = LENGTH OF X."; "GOBACK RETURNING L." ];
-      cdatum = default_datum; chook = "T OF G"; ckind = KUnknown; cout = Identical;
-      crule = "lane39 A3: qualified whole-table MOVE reads G.T; byte-identical"; cbudgets = b1 };
+      cdatum = default_datum; chook = "T OF G"; ckind = KUnknown; cout = ValueSame;
+      crule = "lane39 A3: qualified whole-table MOVE reads G.T; value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "l08-redefines"; cws = ws_redef ^ l_ws; clinkage = linkage_unused;
       cbody = len_body "R"; cdatum = default_datum; chook = "R"; ckind = KInt;
-      cout = Identical; crule = "redefines alias: identical bytes"; cbudgets = b1 };
+      cout = ValueSame; crule = "redefines alias: same value (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "l09-dup"; cws = ws_dup ^ l_ws; clinkage = linkage_unused;
       cbody = len_body "X"; cdatum = default_datum; chook = ""; ckind = KInt;
       cout = RefuseMsg { code = "CBL-77"; message = "16:24: error: [CBL-77] X is ambiguous (X OF G1, X OF H1); qualify it" };
@@ -1502,8 +1599,8 @@ let cells =
       crule = "lane39 CBL-77 re-pin: N1/H1 SHADOW tallying bare: first match is an integer slot, both compile identically"; cbudgets = b1 };
     { cname = "sh-goback-g"; cws = ws_sh_tgt; clinkage = linkage_unused;
       cbody = ind [ "GOBACK RETURNING TGT OF G." ];
-      cdatum = default_datum; chook = "TGT OF G"; ckind = KBytes; cout = Identical;
-      crule = "lane39 A3: GOBACK RETURNING qualified TGT OF G; byte-identical"; cbudgets = b1 };
+      cdatum = default_datum; chook = "TGT OF G"; ckind = KBytes; cout = ValueSame;
+      crule = "lane39 A3: GOBACK RETURNING qualified TGT OF G; value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "sh-mv-qual-out"; cws = ws_sh_tgt ^ out_ws; clinkage = linkage_unused;
       cbody = ind [ "MOVE OUT TO TGT OF G."; "GOBACK RETURNING OUT." ];
       cdatum = default_datum; chook = ""; ckind = KUnknown; cout = Identical;
@@ -1543,8 +1640,8 @@ let cells =
       crule = "lane39 CBL-77 re-pin: N1 SHADOW function bare: F1 exemption, base behavior"; cbudgets = b1 };
     { cname = "sh-fun-g"; cws = ws_sh_tab; clinkage = linkage_unused;
       cbody = nul_body "T OF G"; cdatum = default_datum; chook = "T OF G";
-      ckind = KUnknown; cout = Identical;
-      crule = "N1 SHADOW function qualified G: F1 exemption"; cbudgets = b1 };
+      ckind = KUnknown; cout = ValueSame;
+      crule = "N1 SHADOW function qualified G: F1 exemption; value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "sh-fun-h"; cws = ws_sh_tab; clinkage = linkage_unused;
       cbody = nul_body "T OF H"; cdatum = default_datum; chook = "T OF H";
       ckind = KUnknown;
@@ -1583,12 +1680,12 @@ let cells =
       crule = "lane39 CBL-77 re-pin: F1 exempt comparison: Unknown, 1 as at MAIN"; cbudgets = b1 };
     { cname = "f1-arith-g"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N OF G"; cdatum = default_datum; chook = "N OF G";
-      ckind = KUnknown; cout = Identical;
-      crule = "lane39 A3: qualified N OF G reads the G table element; byte-identical"; cbudgets = b1 };
+      ckind = KUnknown; cout = ValueSame;
+      crule = "lane39 A3: qualified N OF G reads the G table element; value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "f1-cmp-g"; cws = ws_f1; clinkage = linkage_unused;
       cbody = cmp_body "N OF G" "42"; cdatum = default_datum; chook = "N OF G";
-      ckind = KUnknown; cout = Identical;
-      crule = "lane39 A3: qualified N OF G comparison; byte-identical"; cbudgets = b1 };
+      ckind = KUnknown; cout = ValueSame;
+      crule = "lane39 A3: qualified N OF G comparison; value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "f1-write-bare"; cws = ws_f1 ^ l_ws; clinkage = linkage_unused;
       cbody = ind [ "MOVE 5 TO N."; "COMPUTE L = N + 0."; "GOBACK RETURNING L." ];
       cdatum = default_datum; chook = ""; ckind = KUnknown;
@@ -1641,16 +1738,16 @@ let cells =
        bare reference. MAIN resolves them the old way and compiles. *)
     { cname = "f1b-arith-t"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N OF T"; cdatum = default_datum; chook = "";
-      ckind = KInt; cout = Identical;
-      crule = "lane39 round-3 (C1): N OF T is unique (only G.T.N has ancestor T); HEAD == MAIN bytes"; cbudgets = b1 };
+      ckind = KInt; cout = ValueSame;
+      crule = "lane39 round-3 (C1): N OF T is unique (only G.T.N has ancestor T); same value (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "f1b-arith-g"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N OF G"; cdatum = default_datum; chook = "";
-      ckind = KInt; cout = Identical;
-      crule = "lane39 round-3 (C1): N OF G is unique (only G.T.N has ancestor G); HEAD == MAIN bytes"; cbudgets = b1 };
+      ckind = KInt; cout = ValueSame;
+      crule = "lane39 round-3 (C1): N OF G is unique (only G.T.N has ancestor G); same value (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "f1b-arith-tg"; cws = ws_f1b ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "N OF T OF G"; cdatum = default_datum; chook = "";
-      ckind = KInt; cout = Identical;
-      crule = "lane39 round-3 (C1): N OF T OF G is unique (ancestors contain T then G); HEAD == MAIN bytes"; cbudgets = b1 };
+      ckind = KInt; cout = ValueSame;
+      crule = "lane39 round-3 (C1): N OF T OF G is unique (ancestors contain T then G); same value (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     (* Same-kind SHADOW width cells (round 13, N1/G2): every cell
        asserts HEAD == MAIN byte-identically at both levels. A
        last-match width lookup (round 12) changes each w-tgt/w-sptr
@@ -1695,8 +1792,8 @@ let cells =
     { cname = "w-usrc-ptr-g"; cws = ws_w_usrc ^ out_ws; clinkage = linkage_unused;
       cbody = ind [ "UNSTRING SRC OF G DELIMITED BY \",\" INTO OUT WITH POINTER PT END-UNSTRING.";
         "GOBACK RETURNING OUT." ];
-      cdatum = default_datum; chook = "SRC OF G"; ckind = KBytes; cout = Identical;
-      crule = "lane39 A3: qualified UNSTRING source reads G.SRC; byte-identical"; cbudgets = b1 };
+      cdatum = default_datum; chook = "SRC OF G"; ckind = KBytes; cout = ValueSame;
+      crule = "lane39 A3: qualified UNSTRING source reads G.SRC; value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "w-urcv-83"; cws = ws_w_tgt83; clinkage = linkage_unused;
       cbody = ind [ "UNSTRING \"AAAAA\" DELIMITED BY \",\" INTO TGT END-UNSTRING.";
         "GOBACK RETURNING TGT." ];
@@ -1972,8 +2069,8 @@ let cells =
       crule = "F2 LINKAGE group stays CBL-71"; cbudgets = b1 };
     { cname = "f2-len-occgrp"; cws = l_ws; clinkage = linkage_datum_occ;
       cbody = len_body "G"; cdatum = default_datum; chook = "G";
-      ckind = KUnknown; cout = Identical;
-      crule = "F2 LINKAGE OCCURS group: MAIN behavior"; cbudgets = b1 };
+      ckind = KUnknown; cout = ValueSame;
+      crule = "F2 LINKAGE OCCURS group: MAIN behavior at value level (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "f2-len-x-thr"; cws = l_ws; clinkage = lk_n "X(3)";
       cbody = ind [ "PERFORM MEASURE."; "PERFORM MEASURE."; "GOBACK RETURNING L.";
         "MEASURE."; len_line "INPUT-N" ]; cdatum = datum_ab; chook = "INPUT-N";
@@ -2000,9 +2097,11 @@ let cells =
       cbody = ind [ "PERFORM MEASURE."; "PERFORM MEASURE."; "GOBACK RETURNING L.";
         "MEASURE."; len_line "INPUT-N" ]; cdatum = default_datum; chook = "INPUT-N";
       ckind = KInt;
-      cout = RefuseBothMsg { head_message = "26:24: error: [CBL-81] INPUT-N is an element of the table G (OCCURS 2 TIMES); use a subscript, e.g. INPUT-N(1)";
-        main_message = "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N" };
-      crule = "F2 OCCURS leaf threaded: decided located CBL-81 refusal at default (pasted) and budget 0 (shared — the same LENGTH OF site lowers on both paths); MAIN refuses BE-CPS-WF on both"; cbudgets = b0 @ b1 };
+      cout = HeadRefusesMainMixed { code = "CBL-81";
+        head_message = "26:24: error: [CBL-81] INPUT-N is an element of the table G (OCCURS 2 TIMES); use a subscript, e.g. INPUT-N(1)";
+        main_refusal = "error: [BE-CPS-WF] Free variable in CPS (compiler bug): INPUT-N";
+        main_b0_fault = "Type mismatch: unConstrData() failed: empty Data" };
+      crule = "F2 OCCURS leaf threaded: decided located CBL-81 refusal at default (pasted) and budget 0 (shared — the same LENGTH OF site lowers on both paths); MAIN predates CBL-81 (lane 75: refuses BE-CPS-WF at full unrolling, compiles-and-faults at budget 0)"; cbudgets = b0 @ b1 };
     (* Exclusions: rejected before lowering with the same message. *)
     { cname = "x01-syntax"; cws = out_ws; clinkage = linkage_unused;
       cbody = ind [ "FROBNICATE X." ]; cdatum = default_datum; chook = "";
@@ -2027,8 +2126,8 @@ let cells =
       cws = "       01 N PIC 9(.\n" ^ out_ws;
       clinkage = linkage_unused;
       cbody = ind [ "GOBACK RETURNING OUT." ]; cdatum = default_datum; chook = "";
-      ckind = KUnknown; cout = Identical;
-      crule = "base behavior: truncated PIC accepted identically on both";
+      ckind = KUnknown; cout = ValueSame;
+      crule = "base behavior: truncated PIC accepted with the same value on both (lane 75: bytes drifted post-pin)";
       cbudgets = b1 };
     (* Round 15 (controller decision J4): alias-vs-alias, group-leaf,
        MAP/loop-binder homonyms — crossed PICs at lane-37 sites.
@@ -2197,20 +2296,20 @@ let cells =
       cbody = ind [ "PERFORM VARYING K, V IN M";
         "STRING K DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
         "GOBACK RETURNING OUT." ];
-      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
-      crule = "J4 MAP binder K shadows WS S9, Unknown, identical ABC bytes"; cbudgets = b1 };
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = ValueSame;
+      crule = "J4 MAP binder K shadows WS S9, Unknown, value-identical ABC (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-mapK-9-src"; cws = ws_mapK_9 ^ out_ws; clinkage = lk_mapM;
       cbody = ind [ "PERFORM VARYING K, V IN M";
         "STRING K DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
         "GOBACK RETURNING OUT." ];
-      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
-      crule = "J4 MAP binder K shadows WS 9, Unknown, identical"; cbudgets = b1 };
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = ValueSame;
+      crule = "J4 MAP binder K shadows WS 9, Unknown, value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-mapK-X-src"; cws = ws_mapK_X ^ out_ws; clinkage = lk_mapM;
       cbody = ind [ "PERFORM VARYING K, V IN M";
         "STRING K DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
         "GOBACK RETURNING OUT." ];
-      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
-      crule = "J4 MAP binder K shadows WS X, Unknown, identical"; cbudgets = b1 };
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = ValueSame;
+      crule = "J4 MAP binder K shadows WS X, Unknown, value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-ownB-del-N"; cws = ws_ownB ^ out_ws; clinkage = linkage_unused;
       cbody = ss_del "N"; cdatum = default_datum; chook = ""; ckind = KInt;
       cout = RefuseMsg { code = "CBL-77"; message = "12:11: error: [CBL-77] N is a REDEFINES item and is also declared as N OF G; rename one" };
@@ -2263,20 +2362,20 @@ let cells =
       cbody = ind [ "PERFORM VARYING K, V IN M";
         "STRING \"A,B\" DELIMITED BY K INTO OUT END-STRING"; "END-PERFORM.";
         "GOBACK RETURNING OUT." ];
-      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
-      crule = "J4 MAP K S9 delimiter binder bytes, identical"; cbudgets = b1 };
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = ValueSame;
+      crule = "J4 MAP K S9 delimiter binder, same value (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-mapK-S9-usrc"; cws = ws_mapK_S9 ^ out_ws; clinkage = lk_mapM;
       cbody = ind [ "PERFORM VARYING K, V IN M";
         "UNSTRING K DELIMITED BY \",\" INTO OUT END-UNSTRING"; "END-PERFORM.";
         "GOBACK RETURNING OUT." ];
-      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
-      crule = "J4 MAP K S9 unsource binder bytes, identical"; cbudgets = b1 };
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = ValueSame;
+      crule = "J4 MAP K S9 unsource binder, same value (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-mapK-S9-udel"; cws = ws_mapK_S9 ^ out_ws; clinkage = lk_mapM;
       cbody = ind [ "PERFORM VARYING K, V IN M";
         "UNSTRING \"A,B\" DELIMITED BY K INTO OUT END-UNSTRING"; "END-PERFORM.";
         "GOBACK RETURNING OUT." ];
-      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
-      crule = "J4 MAP K S9 undelimiter binder bytes, identical"; cbudgets = b1 };
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = ValueSame;
+      crule = "J4 MAP K S9 undelimiter binder, same value (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-mapK-S9-len"; cws = ws_mapK_S9 ^ l_ws; clinkage = lk_mapM;
       cbody = ind [ "PERFORM VARYING K, V IN M"; "COMPUTE L = LENGTH OF K.";
         "END-PERFORM."; "GOBACK RETURNING L." ];
@@ -2297,69 +2396,69 @@ let cells =
       cbody = ind [ "PERFORM VARYING K, V IN M";
         "STRING V DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
         "GOBACK RETURNING OUT." ];
-      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
-      crule = "J4 MAP binder V shadows WS S9, Unknown, identical"; cbudgets = b1 };
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = ValueSame;
+      crule = "J4 MAP binder V shadows WS S9, Unknown, value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-mapV-9-src"; cws = ws_mapV_9 ^ out_ws; clinkage = lk_mapM;
       cbody = ind [ "PERFORM VARYING K, V IN M";
         "STRING V DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
         "GOBACK RETURNING OUT." ];
-      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
-      crule = "J4 MAP binder V shadows WS 9, Unknown, identical"; cbudgets = b1 };
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = ValueSame;
+      crule = "J4 MAP binder V shadows WS 9, Unknown, value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-mapV-X-src"; cws = ws_mapV_X ^ out_ws; clinkage = lk_mapM;
       cbody = ind [ "PERFORM VARYING K, V IN M";
         "STRING V DELIMITED BY SIZE INTO OUT END-STRING"; "END-PERFORM.";
         "GOBACK RETURNING OUT." ];
-      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = Identical;
-      crule = "J4 MAP binder V shadows WS X, Unknown, identical"; cbudgets = b1 };
+      cdatum = datum_map; chook = ""; ckind = KUnknown; cout = ValueSame;
+      crule = "J4 MAP binder V shadows WS X, Unknown, value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-loopK-S9-src"; cws = ws_search_tab ^ ws_loopK_S9 ^ out_ws;
       clinkage = linkage_unused;
       cbody = ind [ "SEARCH T VARYING K"; "AT END CONTINUE";
         "WHEN 1 = 1 STRING K DELIMITED BY SIZE INTO OUT END-STRING END-SEARCH.";
         "GOBACK RETURNING OUT." ];
-      cdatum = default_datum; chook = ""; ckind = KUnknown; cout = Identical;
-      crule = "J4 SEARCH loop binder K shadows WS S9, Unknown, identical"; cbudgets = b1 };
+      cdatum = default_datum; chook = ""; ckind = KUnknown; cout = ValueSame;
+      crule = "J4 SEARCH loop binder K shadows WS S9, Unknown, value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-loopK-9-src"; cws = ws_search_tab ^ ws_loopK_9 ^ out_ws;
       clinkage = linkage_unused;
       cbody = ind [ "SEARCH T VARYING K"; "AT END CONTINUE";
         "WHEN 1 = 1 STRING K DELIMITED BY SIZE INTO OUT END-STRING END-SEARCH.";
         "GOBACK RETURNING OUT." ];
-      cdatum = default_datum; chook = ""; ckind = KUnknown; cout = Identical;
-      crule = "J4 SEARCH loop binder K shadows WS 9, Unknown, identical"; cbudgets = b1 };
+      cdatum = default_datum; chook = ""; ckind = KUnknown; cout = ValueSame;
+      crule = "J4 SEARCH loop binder K shadows WS 9, Unknown, value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-loopK-X-src"; cws = ws_search_tab ^ ws_loopK_X ^ out_ws;
       clinkage = linkage_unused;
       cbody = ind [ "SEARCH T VARYING K"; "AT END CONTINUE";
         "WHEN 1 = 1 STRING K DELIMITED BY SIZE INTO OUT END-STRING END-SEARCH.";
         "GOBACK RETURNING OUT." ];
-      cdatum = default_datum; chook = ""; ckind = KUnknown; cout = Identical;
-      crule = "J4 SEARCH loop binder K shadows WS X, Unknown, identical"; cbudgets = b1 };
+      cdatum = default_datum; chook = ""; ckind = KUnknown; cout = ValueSame;
+      crule = "J4 SEARCH loop binder K shadows WS X, Unknown, value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-sel-S9-src"; cws = ws_sel_S9 ^ out_ws; clinkage = linkage_unused;
       cbody = ss_src "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 SELECT SLX shadows WS S9, Unknown, identical"; cbudgets = b1 };
+      cout = ValueSame;
+      crule = "J4 SELECT SLX shadows WS S9, Unknown, value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-sel-9-src"; cws = ws_sel_9 ^ out_ws; clinkage = linkage_unused;
       cbody = ss_src "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 SELECT SLX shadows WS 9, Unknown, identical"; cbudgets = b1 };
+      cout = ValueSame;
+      crule = "J4 SELECT SLX shadows WS 9, Unknown, value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-sel-X-src"; cws = ws_sel_X ^ out_ws; clinkage = linkage_unused;
       cbody = ss_src "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 SELECT SLX shadows WS X, Unknown, identical"; cbudgets = b1 };
+      cout = ValueSame;
+      crule = "J4 SELECT SLX shadows WS X, Unknown, value-identical (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-sel-S9-del"; cws = ws_sel_S9 ^ out_ws; clinkage = linkage_unused;
       cbody = ss_del "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 SELECT SLX delimiter, identical"; cbudgets = b1 };
+      cout = ValueSame;
+      crule = "J4 SELECT SLX delimiter, same value (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-sel-S9-usrc"; cws = ws_sel_S9 ^ out_ws; clinkage = linkage_unused;
       cbody = us_src "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 SELECT SLX unsource, identical"; cbudgets = b1 };
+      cout = ValueSame;
+      crule = "J4 SELECT SLX unsource, same value (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-sel-S9-udel"; cws = ws_sel_S9 ^ out_ws; clinkage = linkage_unused;
       cbody = us_del "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 SELECT SLX undelimiter, identical"; cbudgets = b1 };
+      cout = ValueSame;
+      crule = "J4 SELECT SLX undelimiter, same value (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-sel-S9-len"; cws = ws_sel_S9 ^ l_ws; clinkage = linkage_unused;
       cbody = len_body "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 SELECT SLX length, identical"; cbudgets = b1 };
+      cout = ValueSame;
+      crule = "J4 SELECT SLX length, same value (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-sel-S9-cmp"; cws = ws_sel_S9; clinkage = linkage_unused;
       cbody = cmp_body "SLX" "\"AB\""; cdatum = default_datum; chook = ""; ckind = KUnknown;
       cout = Refuse "CBL-67";
@@ -2369,8 +2468,8 @@ let cells =
       cbudgets = b1 };
     { cname = "j-sel-S9-arith"; cws = ws_sel_S9 ^ l_ws; clinkage = linkage_unused;
       cbody = arith_body "SLX"; cdatum = default_datum; chook = ""; ckind = KUnknown;
-      cout = Identical;
-      crule = "J4 SELECT SLX arithmetic, identical"; cbudgets = b1 };
+      cout = ValueSame;
+      crule = "J4 SELECT SLX arithmetic, same value (lane 75: bytes drifted post-pin)"; cbudgets = b1 };
     { cname = "j-sp-S9-src"; cws = ws_sp_S9 ^ out_ws; clinkage = linkage_unused;
       cbody = ss_src "K"; cdatum = default_datum; chook = ""; ckind = KUnknown;
       cout = Excluded;
@@ -2391,7 +2490,9 @@ let test_counts _ =
     List.length (List.filter (fun c -> c.cout = Excluded) cells)
   in
   Printf.printf "cells=%d excluded=%d\n" n n_excl;
-  Printf.printf "lane36-unknown-step=%b\n" (lane37f_exe <> None);
+  (* The lane-36 Unknown-leniency step always runs now: lane37f_exe
+     resolves fail-closed via test/ref_exe.ml. *)
+  Printf.printf "lane36-unknown-step=true\n";
   assert_equal ~msg:"cell count" 278 n;
   assert_equal ~msg:"exclusion count" 7 n_excl
 
