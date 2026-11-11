@@ -117,13 +117,11 @@ let test_head (label, own) _ =
     (fun (n, info) -> check (label ^ " / " ^ n) arts (ctx info) (n = own))
     shapes;
   List.iter (fun (n, c) -> check (label ^ " / " ^ n) arts c false) bad_contexts;
-  (* A head that binds the transaction to _Tx never decodes it, but the
-     ledger-context gate still proves the TxInfo envelope (ruling 18;
+  (* A head that binds the transaction to _Tx never decodes it in the body,
+     but the ledger-context gate still proves the TxInfo envelope (ruling 18;
      lane 67 closed the unused-route gap that accepted a 15- or 17-field
-     TxInfo here). Only the spending head's two TxInfo columns are pinned:
-     the other heads already reject these contexts on the purpose. *)
-  if own = "spending" then
-    List.iter (fun (n, c) -> check (label ^ " / " ^ n) arts c false) tx_contexts
+     TxInfo here), so malformed TxInfo rejects on every named head. *)
+  List.iter (fun (n, c) -> check (label ^ " / " ^ n) arts c false) tx_contexts
 
 let suite =
   "epf1-purpose" >::: (

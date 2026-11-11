@@ -857,6 +857,260 @@ let backend_purpose (program : T.program) =
           None)
   | _ -> None
 
+(* Lane 71 (DEBT-TXINFO-GATE-DUPLICATE-WALK recipe (b)): skip the gate's
+   TxInfo envelope walk when every entry clause already proves it.
+   An entry clause qualifies when its head is [script_context] with the
+   transaction in field 0 and every accepting path through the clause
+   decodes that same value through the gate's named-check readers under
+   the effective policy:
+   - the head binds field 0 to a plain variable (or matches the full
+     [tx_info] envelope inline, which dominates the body), and
+   - the body has a goal that fully decodes the variable (see the
+     allow-list below), with no disqualifying goal in the clause.
+   ALLOW-LIST (conservative by default: anything not listed here keeps
+   the walk). A goal counts as a decode only if it runs in Decode (Bool)
+   mode on every path to acceptance, which holds exactly for a
+   top-level [G_call] conjunct: clause bodies lower in Bool mode, where
+   a tag/arity/kind mismatch rejects (fail_term Bool is false), while
+   goals under [G_not]/[G_aggregate] lower in Count/Fold mode
+   (locked_fold.ml [lower_negation]/[lower_count]), where a malformed
+   TxInfo is a skipped row or a raw-prim fault, not a reject. Hence:
+   - DECODE: only a top-level [G_call] passing the tracked variable at
+     a position whose callee decodes it in EVERY clause (a single
+     non-decoding alternative keeps the walk), transitively through
+     helpers and library clauses down to a [tx_info] head with tag 0
+     and exactly 16 fields. Negated goals never count as decodes:
+     [not(G)] succeeds exactly when [G] has no solutions, so a decode
+     under negation turns a malformed TxInfo into success.
+   - DISQUALIFY (checked on EVERY clause on the decode path, entry and
+     callee alike): any [G_not], [G_aggregate] (count/sum/findall), or
+     [G_compare] goal mentioning the tracked variable anywhere inside
+     it (entry or any callee clause, transitively). Under negation or
+     aggregation the variable is consumed in Count/Fold mode, and a
+     comparison constrains without proving the envelope; a Count-mode
+     fault before the Bool decode would also move an -O0/-O1 named
+     check to an evaluator fault (D2).
+   - SIBLING CALLS (lane 71r3, review r2 B3): EVERY top-level [G_call]
+     goal of the clause that passes the tracked variable at ANY argument
+     position must decode that position recursively (every callee clause
+     disqualification-free and decoding, in every alternative); a call
+     that fails disqualifies the clause. A plain call never disqualifies
+     on its own, but it still consumes the value: a sibling (or nested)
+     call that negates or counts lowers in Count/Fold mode before the
+     Bool decode runs, and the same actual passed twice binds two
+     callee formals to one value, so each position is tracked under its
+     own callee name. Matching is by variable name at each clause
+     boundary (the call-site actual to the callee head variable). There
+     is no unification or equality goal in the typed AST (comparisons
+     are [>=]/[>]/[<=] only, aggregates bind a numeric result), so a
+     second name for the same value cannot arise inside one clause body
+     and exact-name matching covers every intra-body channel, including
+     aggregate value/result binders and negation interiors at any depth;
+     across the call boundary aliasing IS expressible (one actual at two
+     positions), and the per-position rule above covers it. A callee
+     with no clauses fails the decode check: the walk stays whenever
+     unsure.
+   - Every other goal form keeps the walk. The matches below are
+     exhaustive over [T.goal], so a future goal constructor fails to
+     compile here until its author places it on one side.
+   The outer constructor must be [script_context]: the bound value is
+   field 0 of the context only on paths where the head match succeeds,
+   and only a [script_context] head accepts a ledger-shaped context.
+   A mixed [Tx]/[_] program keeps the walk: one non-qualifying clause
+   is enough to decline. The policy gate mirrors the reader's strength:
+   the gate's TxInfo walk is active exactly when ledger-context and
+   txinfo-arity are on, and the readers name the constr kind on every
+   path exactly then (fault-guards off at -O1/-O2 on a non-terminal
+   clause drops the reader's kind test while the gate keeps its own,
+   so that combination keeps the walk; D2-off with kinds off drops the
+   gate's kind test too, so the skip stays sound). *)
+let txinfo_skip_tag = Cabol_common.Purpose_payload.txinfo_tag
+let txinfo_skip_arity = Cabol_common.Purpose_payload.txinfo_arity
+
+let txinfo_skip_full_pattern = function
+  | T.P_constr { ctor; index; fields; _ } ->
+      String.equal ctor "tx_info" && index = txinfo_skip_tag
+      && List.length fields = txinfo_skip_arity
+  | _ -> false
+
+let txinfo_skip_plain_var name =
+  (not (String.equal name "_"))
+  && (String.length name = 0 || name.[0] <> '_')
+
+let txinfo_skip_call_arg_vars arg acc =
+  match arg with T.A_var name -> name :: acc | _ -> acc
+
+let rec txinfo_skip_goal_vars (goal : T.goal) acc =
+  match goal with
+  | T.G_call { args; _ } ->
+      List.fold_left
+        (fun acc arg -> txinfo_skip_call_arg_vars arg acc)
+        acc args
+  | T.G_compare { left; right; _ } ->
+      txinfo_skip_call_arg_vars left (txinfo_skip_call_arg_vars right acc)
+  | T.G_aggregate { inner; value; result; _ } ->
+      let acc = txinfo_skip_goal_vars inner acc in
+      let acc =
+        match value with
+        | Some arg -> txinfo_skip_call_arg_vars arg acc
+        | None -> acc
+      in
+      result :: acc
+  | T.G_not { inner; _ } -> txinfo_skip_goal_vars inner acc
+
+(* A [G_not], [G_aggregate], or [G_compare] goal mentioning the tracked
+   variable anywhere inside it disqualifies the clause: the variable is
+   consumed in Count/Fold mode (a malformed TxInfo is a skipped row or
+   a fault, not a reject) or constrained without proving the envelope.
+   Plain [G_call] goals never disqualify on their own (they are checked
+   by [txinfo_skip_calls_decode] below instead). *)
+let txinfo_skip_goal_disqualifies var (goal : T.goal) =
+  match goal with
+  | T.G_call _ -> false
+  | T.G_not _ | T.G_aggregate _ | T.G_compare _ ->
+      List.mem var (txinfo_skip_goal_vars goal [])
+
+(* The argument positions at which one clause-body goal passes the
+   tracked variable to a plain call. Only top-level [G_call] conjuncts
+   appear here; a call nested under [G_not] or [G_aggregate] already
+   disqualifies the clause through [txinfo_skip_goal_disqualifies]. *)
+let txinfo_skip_call_tracked_positions var (goal : T.goal) =
+  match goal with
+  | T.G_call { name; arity; args; _ } ->
+      List.filter_map
+        (fun (index, arg) ->
+          match arg with
+          | T.A_var actual when String.equal actual var ->
+              Some ((name, arity), index)
+          | _ -> None)
+        (List.mapi (fun index arg -> (index, arg)) args)
+  | T.G_not _ | T.G_compare _ | T.G_aggregate _ -> []
+
+let txinfo_skip_callee_clauses (program : T.program) name arity =
+  let from groups =
+    List.concat
+      (List.filter_map
+         (fun ((group_name, group_arity), clauses) ->
+           if String.equal group_name name && group_arity = arity then
+             Some clauses
+           else None)
+         groups)
+  in
+  from program.T.helpers @ from program.T.libraries
+
+let rec txinfo_skip_goal_decodes memo (program : T.program) var
+    (goal : T.goal) seen =
+  match goal with
+  | T.G_call { name; arity; args; _ } ->
+      List.exists
+        (fun (index, arg) ->
+          match arg with
+          | T.A_var actual when String.equal actual var ->
+              txinfo_skip_relation_decodes memo program (name, arity) index
+                seen
+          | _ -> false)
+        (List.mapi (fun index arg -> (index, arg)) args)
+  (* Negated goals never count as decodes: [not(G)] succeeds exactly
+     when [G] has no solutions, so a decode under negation accepts a
+     malformed TxInfo instead of rejecting it. *)
+  | T.G_not _ | T.G_compare _ | T.G_aggregate _ -> false
+
+and txinfo_skip_calls_decode memo (program : T.program) var
+    (body : T.goal list) seen =
+  (* Lane 71r3 (review r2 B3): EVERY plain call in the clause that passes
+     the tracked variable at any argument position must decode that
+     position recursively. A sibling call that consumes the transaction
+     under [not]/[count] lowers in Count/Fold mode before the Bool
+     decode runs, moving an -O0/-O1 named check to an evaluator fault;
+     the same actual passed twice is tracked under both callee names
+     because every position is required. A callee with no clauses fails
+     [txinfo_skip_relation_decodes]: the walk stays whenever unsure. *)
+  List.for_all
+    (fun ((callee_name, callee_arity), index) ->
+      txinfo_skip_relation_decodes memo program (callee_name, callee_arity)
+        index seen)
+    (List.concat_map (txinfo_skip_call_tracked_positions var) body)
+
+and txinfo_skip_relation_decodes memo (program : T.program)
+    (name, arity) position seen =
+  let key = ((name, arity), position) in
+  if List.mem key seen then false
+  else
+    match Hashtbl.find_opt memo key with
+    | Some decision -> decision
+    | None -> (
+        match txinfo_skip_callee_clauses program name arity with
+        | [] ->
+            Hashtbl.add memo key false;
+            false
+        | clauses ->
+            let decision =
+              List.for_all
+                (fun (clause : T.clause) ->
+                  match List.nth_opt clause.T.head position with
+                  | Some pattern when txinfo_skip_full_pattern pattern -> true
+                  | Some (T.P_var { name = head_var; _ }) ->
+                      (* The disqualification rule holds for callee
+                         clauses exactly as for the entry clause: any
+                         goal of the clause that consumes the head
+                         variable in Count/Fold mode (or constrains it
+                         without decoding) means this clause does not
+                         prove the envelope on every path. The sibling
+                         rule holds too: every plain call passing the
+                         head variable must decode its position. *)
+                      (not
+                         (List.exists
+                            (txinfo_skip_goal_disqualifies head_var)
+                            clause.T.body))
+                      && List.exists
+                           (fun goal ->
+                             txinfo_skip_goal_decodes memo program head_var
+                               goal (key :: seen))
+                           clause.T.body
+                      && txinfo_skip_calls_decode memo program head_var
+                           clause.T.body (key :: seen)
+                  | _ -> false)
+                clauses
+            in
+            Hashtbl.add memo key decision;
+            decision)
+
+let txinfo_skip_entry_clause memo (program : T.program) (clause : T.clause) =
+  match clause.T.head with
+  | [ T.P_constr { ctor; index; fields = first :: _; _ } ]
+    when String.equal ctor "script_context"
+         && index = Cabol_common.Purpose_payload.script_context_tag -> (
+      match first with
+      | pattern when txinfo_skip_full_pattern pattern -> true
+      | T.P_var { name; _ } when txinfo_skip_plain_var name ->
+          (not
+             (List.exists
+                (txinfo_skip_goal_disqualifies name)
+                clause.T.body))
+          && List.exists
+               (fun goal -> txinfo_skip_goal_decodes memo program name goal [])
+               clause.T.body
+          && txinfo_skip_calls_decode memo program name clause.T.body []
+      | _ -> false)
+  | _ -> false
+
+(* [true] exactly when the gate's TxInfo walk is both active and
+   redundant: the policy proves the envelope in the gate, and every
+   entry clause proves it again through the named-check readers. With
+   no entry clauses there is no gate at all, so the flag stays off. *)
+let txinfo_envelope_skip (program : T.program) policy =
+  let policy_proves =
+    policy.CP.ledger_context && policy.CP.txinfo_arity
+    && (policy.CP.fault_guards || CP.d2_on policy || not policy.CP.field_kinds)
+  in
+  match program.T.entry_clauses with
+  | [] -> false
+  | entry_clauses ->
+      policy_proves
+      &&
+      let memo = Hashtbl.create 32 in
+      List.for_all (txinfo_skip_entry_clause memo program) entry_clauses
+
 (* The product compile sets this after it has warned, so lowering does
    not warn a second time. Library compiles leave it unset and warn
    here from the source directives. *)
@@ -952,12 +1206,17 @@ let compile_program ~policy ~filename (program : T.program) =
          envelope (tag 0, exactly 16 Conway fields), which the locked
          unused routes left unchecked; TxInfo field contents stay readers'
          business. Datum contents inside Just stay readers' business, as
-         do per-variant arities (the envelope-only law). *)
+         do per-variant arities (the envelope-only law). Lane 71
+         (DEBT-TXINFO-GATE-DUPLICATE-WALK recipe (b)): when every entry
+         clause already decodes the full envelope through the gate's
+         named-check readers under the effective policy, the gate walk is
+         redundant and skipped. *)
+      let skip_txinfo_envelope = txinfo_envelope_skip program scope.policy in
       let body =
         match backend_purpose program with
         | Some purpose ->
-            Purpose_shape_gate.gate_term ~policy:scope.policy ~purpose
-              ~context_var
+            Purpose_shape_gate.gate_term ~skip_txinfo_envelope
+              ~policy:scope.policy ~purpose ~context_var
               ~reject:
                 (Printf.sprintf
                    "%s: malformed ScriptContext or ScriptInfo"
