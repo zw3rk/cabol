@@ -983,11 +983,12 @@
 ; result at -O1 and default. Unknown answers must be byte-identical
 ; to MAIN (or refuse with the same message); known answers must
 ; evaluate with that kind or refuse with the decided code. Shells to
-; the HEAD exe (CABOL_REVIEW_CLI) and the MAIN exe
-; (CABOL_MATRIX_BASE); fails closed without either.
+; the HEAD exe (CABOL_REVIEW_CLI) and the MAIN exe; both reference
+; exes resolve via test/ref_exe.ml (env override first, else the
+; `make reference-exes` cache); fails closed without either.
 (test
  (name reg_CBL37_unknown_is_main)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_CBL37_unknown_is_main)
  (deps ../src/cabol.exe)
  (action
