@@ -77,8 +77,20 @@ val resolve_version_selection :
   ?ir_major:int ->
   unit ->
   (version_selection, string) result
-val version_selection_of_env : unit -> (version_selection, string) result
-val version_selection_of_env_exn : unit -> version_selection
+val version_selection_of_env :
+  ?getenv:(string -> string option) ->
+  ?zkir_version:string ->
+  ?ledger_version:string ->
+  ?ir_major:int ->
+  unit ->
+  (version_selection, string) result
+val version_selection_of_env_exn :
+  ?getenv:(string -> string option) ->
+  ?zkir_version:string ->
+  ?ledger_version:string ->
+  ?ir_major:int ->
+  unit ->
+  version_selection
 val retarget_policy : string
 val official_success_policy : string
 val string_list_json : 'a list -> [> `List of [> `String of 'a ] list ]

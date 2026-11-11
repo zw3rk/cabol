@@ -305,28 +305,43 @@ let resolve_version_selection ?zkir_version ?ledger_version ?ir_major () =
                                     (if era = V3_ledger9 then 3 else 2);
                             })))))
 
-let version_selection_of_env () =
-  match Sys.getenv_opt "CABOL_MIDNIGHT_IR_MAJOR" with
-  | Some s
-    when String.trim s <> "" && int_of_string_opt (String.trim s) = None ->
-      Error
-        (Printf.sprintf
-           "Unsupported CABOL_MIDNIGHT_IR_MAJOR %S (want 2 or 3)" s)
-  | _ ->
-      resolve_version_selection
-        ?zkir_version:(Sys.getenv_opt "CABOL_MIDNIGHT_ZKIR_VERSION")
-        ?ledger_version:(Sys.getenv_opt "CABOL_MIDNIGHT_LEDGER_VERSION")
-        ?ir_major:
-          (match Sys.getenv_opt "CABOL_MIDNIGHT_IR_MAJOR" with
-          | None -> None
-          | Some s -> (
-              match int_of_string_opt (String.trim s) with
-              | Some n -> Some n
-              | None -> None))
-        ()
+let version_selection_of_env ?(getenv = Sys.getenv_opt) ?zkir_version
+    ?ledger_version ?ir_major () =
+  (* CLI overrides win per setting; env fills the rest. Blank strings count
+     as unset on both sides so `VAR= cmd --flag ...` cannot smuggle an
+     empty value past conflict detection. *)
+  let zkir =
+    match nonblank_opt zkir_version with
+    | Some _ as v -> v
+    | None -> nonblank_opt (getenv "CABOL_MIDNIGHT_ZKIR_VERSION")
+  in
+  let ledger =
+    match nonblank_opt ledger_version with
+    | Some _ as v -> v
+    | None -> nonblank_opt (getenv "CABOL_MIDNIGHT_LEDGER_VERSION")
+  in
+  let major =
+    match ir_major with
+    | Some _ as m -> Ok m
+    | None -> (
+        match nonblank_opt (getenv "CABOL_MIDNIGHT_IR_MAJOR") with
+        | None -> Ok None
+        | Some s -> (
+            match int_of_string_opt s with
+            | Some n -> Ok (Some n)
+            | None ->
+                Error
+                  (Printf.sprintf
+                     "Unsupported CABOL_MIDNIGHT_IR_MAJOR %S (want 2 or 3)"
+                     s)))
+  in
+  match major with
+  | Error _ as e -> e
+  | Ok major -> resolve_version_selection ?zkir_version:zkir ?ledger_version:ledger ?ir_major:major ()
 
-let version_selection_of_env_exn () =
-  match version_selection_of_env () with
+let version_selection_of_env_exn ?getenv ?zkir_version ?ledger_version
+    ?ir_major () =
+  match version_selection_of_env ?getenv ?zkir_version ?ledger_version ?ir_major () with
   | Ok selection -> selection
   | Error detail -> invalid_arg detail
 

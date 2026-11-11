@@ -199,33 +199,20 @@ let compile_midnight_legacy_command (opts : Cli_args.compile_options) program =
          as the product route: CLI flags win over env, env wins over the
          deployed defaults. Conflicting, cross-era, or unknown versions
          fail closed before any artifact is written. *)
+      (* Per-setting merge: each CLI flag overrides only its own
+         CABOL_MIDNIGHT_* counterpart, so a CLI --ir-major cannot drop an
+         unrelated env ledger pin past conflict detection. *)
       let sel =
         match
-          ( opts.midnight_zkir_version,
-            opts.midnight_ledger_version,
-            opts.midnight_ir_major )
+          Cabol_midnight.Official_external_contract.version_selection_of_env
+            ?zkir_version:opts.midnight_zkir_version
+            ?ledger_version:opts.midnight_ledger_version
+            ?ir_major:opts.midnight_ir_major ()
         with
-        | None, None, None -> (
-            match
-              Cabol_midnight.Official_external_contract
-              .version_selection_of_env ()
-            with
-            | Ok sel -> sel
-            | Error detail ->
-                Printf.eprintf "error: [MIDNIGHT-VERSION-001] %s\n" detail;
-                exit 1)
-        | _ -> (
-            match
-              Cabol_midnight.Official_external_contract
-              .resolve_version_selection
-                ?zkir_version:opts.midnight_zkir_version
-                ?ledger_version:opts.midnight_ledger_version
-                ?ir_major:opts.midnight_ir_major ()
-            with
-            | Ok sel -> sel
-            | Error detail ->
-                Printf.eprintf "error: [MIDNIGHT-VERSION-001] %s\n" detail;
-                exit 1)
+        | Ok sel -> sel
+        | Error detail ->
+            Printf.eprintf "error: [MIDNIGHT-VERSION-001] %s\n" detail;
+            exit 1
       in
       let ir_minor =
         match Sys.getenv_opt "CABOL_MIDNIGHT_IR_MINOR" with

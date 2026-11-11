@@ -364,22 +364,18 @@ let test_pin_consistency _ =
   assert_equal "9.0.0" T.v9_runtime.T.proof_server;
   assert_equal "8.0.3" T.v8_runtime.T.proof_server
 
+(* Read-only-sandbox safe: the running test binary itself is always an
+   existing regular file, so Direct_toolchain.resolve's S_REG + 64-hex
+   checks pass with zero temp-file writes. *)
 let with_temp_tool f =
-  let dir = Filename.get_temp_dir_name () in
+  let exec = Sys.executable_name in
   let path =
-    Filename.concat dir
-      (Printf.sprintf "wp6_zkir_%d_%d" (Unix.getpid ()) (Random.bits ()))
+    if Filename.is_relative exec then Filename.concat (Sys.getcwd ()) exec
+    else exec
   in
-  let oc = open_out_bin path in
-  output_string oc "#!/bin/sh\nprintf 'midnight-zkir 2.1.0\\n'\n";
-  close_out oc;
-  Unix.chmod path 0o700;
-  Fun.protect
-    ~finally:(fun () -> (try Sys.remove path with Sys_error _ -> ()))
-    (fun () ->
-      match Cabol_midnight.Direct_toolchain.file_sha256 path with
-      | Error e -> assert_failure ("sha256: " ^ e.Cabol_midnight.Direct_toolchain.detail)
-      | Ok digest -> f path digest)
+  match Cabol_midnight.Direct_toolchain.file_sha256 path with
+  | Error e -> assert_failure ("sha256: " ^ e.Cabol_midnight.Direct_toolchain.detail)
+  | Ok digest -> f path digest
 
 let resolve_with ~cli profile =
   let module T = Cabol_midnight.Direct_toolchain in
@@ -1407,7 +1403,28 @@ let test_byte_identity _ =
         ~printer:Yojson.Safe.to_string default_text explicit_text;
       let default_files = E.official_ir_source_candidate_files ir in
       let explicit_files = E.official_ir_source_candidate_files ~ir_major:2 ir in
-      assert_equal ~msg:"candidate files byte-identical" default_files explicit_files)
+      assert_equal ~msg:"candidate files byte-identical" default_files explicit_files;
+      (* Absolute pin against the b5d0e01b71 baseline: the v2
+         post_message candidate digest. Any drift in default v2
+         emission changes this value. *)
+      let post_message_digest =
+        match
+          List.find_opt
+            (fun row ->
+              match json_field "compactName" row with
+              | `String name -> name = "post_message"
+              | _ -> false)
+            (circuits_of_text explicit_text)
+        with
+        | None -> assert_failure "board has a post_message circuit"
+        | Some row -> (
+            match json_field "officialIrSourceJsonCandidateDigest" row with
+            | `String digest -> digest
+            | _ -> assert_failure "post_message carries a v2 digest")
+      in
+      assert_equal ~printer:(fun s -> s)
+        ~msg:"post_message v2 digest pins the b5d0e01b71 baseline"
+        "19505e271e5d101ba32e7cac842e6efe" post_message_digest)
 
 (* §5.5: the default v2 route keeps the historical node-2.0.0-alpha.1
    pre-release observation byte-identical: the legacy v2 record still
@@ -1494,12 +1511,31 @@ let read_all path =
     ~finally:(fun () -> close_in_noerr channel)
     (fun () -> really_input_string channel (in_channel_length channel))
 
+let rec remove_dir_recursive path =
+  if Sys.file_exists path then
+    if Sys.is_directory path then (
+      Array.iter
+        (fun entry -> remove_dir_recursive (Filename.concat path entry))
+        (Sys.readdir path);
+      try Unix.rmdir path with Unix.Unix_error _ -> ())
+    else try Sys.remove path with Sys_error _ -> ()
+
+let with_output_dir prefix f =
+  let dir = Filename.temp_dir "caboltest" prefix in
+  Fun.protect ~finally:(fun () -> remove_dir_recursive dir) (fun () -> f dir)
+
 let run_legacy_summary ?(extra_args = []) contract_path output_dir =
   let bin = cabol_binary () in
-  let stdout_path = Filename.temp_file "caboltest" ".stdout" in
-  let stderr_path = Filename.temp_file "caboltest" ".stderr" in
-  let stdout_fd = Unix.openfile stdout_path [ Unix.O_WRONLY ] 0o600 in
-  let stderr_fd = Unix.openfile stderr_path [ Unix.O_WRONLY ] 0o600 in
+  (* Capture files live inside the output dir (unlinked afterwards) so
+     this helper needs no temp file of its own. *)
+  let stdout_path = Filename.concat output_dir ".caboltest.stdout" in
+  let stderr_path = Filename.concat output_dir ".caboltest.stderr" in
+  let stdout_fd =
+    Unix.openfile stdout_path [ Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC ] 0o600
+  in
+  let stderr_fd =
+    Unix.openfile stderr_path [ Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC ] 0o600
+  in
   let argv =
     Array.of_list
       ([ bin; "compile" ] @ extra_args
@@ -1515,7 +1551,10 @@ let run_legacy_summary ?(extra_args = []) contract_path output_dir =
     | Unix.WSIGNALED signal -> -1000 - signal
     | Unix.WSTOPPED signal -> -2000 - signal
   in
-  (exit_code, read_all stdout_path, read_all stderr_path)
+  let result = (exit_code, read_all stdout_path, read_all stderr_path) in
+  (try Sys.remove stdout_path with Sys_error _ -> ());
+  (try Sys.remove stderr_path with Sys_error _ -> ());
+  result
 
 let rec list_files_recursive dir =
   let entries = Sys.readdir dir in
@@ -1528,6 +1567,27 @@ let rec list_files_recursive dir =
 
 let test_legacy_cli_fail_closed _ =
   let contract = project_file "examples/midnight/privacy_bulletin_board.cabol" in
+  let module O = Cabol_midnight.Official_external_contract in
+  (* In-process: the conflicting env combinations fail closed in the
+     version authority itself (always runs, even without scratch dirs). *)
+  with_env
+    [
+      ("CABOL_MIDNIGHT_IR_MAJOR", "3");
+      ("CABOL_MIDNIGHT_LEDGER_VERSION", "8.0.3");
+    ]
+    (fun () ->
+      match O.version_selection_of_env () with
+      | Ok _ -> assert_failure "IR_MAJOR=3 with ledger 8.0.3 must conflict"
+      | Error _ -> ());
+  with_env
+    [
+      ("CABOL_MIDNIGHT_IR_MAJOR", "3");
+      ("CABOL_MIDNIGHT_ZKIR_VERSION", "2.1.0");
+    ]
+    (fun () ->
+      match O.version_selection_of_env () with
+      | Ok _ -> assert_failure "IR_MAJOR=3 with zkir 2.1.0 must conflict"
+      | Error _ -> ());
   (* IR_MAJOR=3 with a v8 ledger is a cross-era conflict: fail closed with
      the machine-token diagnostic and write no artifacts. *)
   with_env
@@ -1536,12 +1596,12 @@ let test_legacy_cli_fail_closed _ =
       ("CABOL_MIDNIGHT_LEDGER_VERSION", "8.0.3");
     ]
     (fun () ->
-      let output_dir = Filename.temp_dir "caboltest" "conflict" in
-      let exit_code, _, stderr = run_legacy_summary contract output_dir in
-      assert_bool "conflict exits nonzero" (exit_code <> 0);
-      assert_contains "conflict diagnostic" "MIDNIGHT-VERSION-001" stderr;
-      assert_equal ~msg:"conflict writes no artifacts" []
-        (list_files_recursive output_dir));
+      with_output_dir "conflict" (fun output_dir ->
+          let exit_code, _, stderr = run_legacy_summary contract output_dir in
+          assert_bool "conflict exits nonzero" (exit_code <> 0);
+          assert_contains "conflict diagnostic" "MIDNIGHT-VERSION-001" stderr;
+          assert_equal ~msg:"conflict writes no artifacts" []
+            (list_files_recursive output_dir)));
   (* ZKIR 2.1 with IR_MAJOR=3 conflicts the same way. *)
   with_env
     [
@@ -1549,28 +1609,31 @@ let test_legacy_cli_fail_closed _ =
       ("CABOL_MIDNIGHT_ZKIR_VERSION", "2.1.0");
     ]
     (fun () ->
-      let output_dir = Filename.temp_dir "caboltest" "conflict" in
-      let exit_code, _, stderr = run_legacy_summary contract output_dir in
-      assert_bool "conflict exits nonzero" (exit_code <> 0);
-      assert_contains "conflict diagnostic" "MIDNIGHT-VERSION-001" stderr;
-      assert_equal ~msg:"conflict writes no artifacts" []
-        (list_files_recursive output_dir));
+      with_output_dir "conflict" (fun output_dir ->
+          let exit_code, _, stderr = run_legacy_summary contract output_dir in
+          assert_bool "conflict exits nonzero" (exit_code <> 0);
+          assert_contains "conflict diagnostic" "MIDNIGHT-VERSION-001" stderr;
+          assert_equal ~msg:"conflict writes no artifacts" []
+            (list_files_recursive output_dir)));
   (* IR_MAJOR=3 alone selects the v3 line end to end and names v3 files. *)
   with_env [ ("CABOL_MIDNIGHT_IR_MAJOR", "3") ] (fun () ->
-      let output_dir = Filename.temp_dir "caboltest" "v3" in
-      let _, _, stderr = run_legacy_summary contract output_dir in
-      assert_not_contains "no version diagnostic" "MIDNIGHT-VERSION-001" stderr;
-      let text_dir = Filename.concat output_dir "direct-zkir/official-text" in
-      assert_bool "official text written" (Sys.file_exists text_dir);
-      let v3 =
-        List.filter
-          (fun path ->
-            let suffix = ".ir-source-v3.zkir" in
-            let n = String.length path and m = String.length suffix in
-            n >= m && String.sub path (n - m) m = suffix)
-          (list_files_recursive text_dir)
-      in
-      assert_bool "v3 candidate files written" (v3 <> []))
+      with_output_dir "v3" (fun output_dir ->
+          let _, _, stderr = run_legacy_summary contract output_dir in
+          assert_not_contains "no version diagnostic" "MIDNIGHT-VERSION-001"
+            stderr;
+          let text_dir =
+            Filename.concat output_dir "direct-zkir/official-text"
+          in
+          assert_bool "official text written" (Sys.file_exists text_dir);
+          let v3 =
+            List.filter
+              (fun path ->
+                let suffix = ".ir-source-v3.zkir" in
+                let n = String.length path and m = String.length suffix in
+                n >= m && String.sub path (n - m) m = suffix)
+              (list_files_recursive text_dir)
+          in
+          assert_bool "v3 candidate files written" (v3 <> [])))
 
 (* CLI version flags reach the legacy route: --ir-major 3 and
    --zkir-version 3.0.0 (with env unset) emit *.ir-source-v3.zkir with
@@ -1610,38 +1673,141 @@ let assert_v3_candidate_files output_dir =
 
 let test_legacy_cli_version_flags _ =
   let contract = project_file "examples/midnight/privacy_bulletin_board.cabol" in
+  let module O = Cabol_midnight.Official_external_contract in
+  (* In-process: a CLI --ir-major 3 merged over an env ledger 8.0.3
+     conflicts in the version authority itself (always runs). *)
+  with_env [ ("CABOL_MIDNIGHT_LEDGER_VERSION", "8.0.3") ] (fun () ->
+      match O.version_selection_of_env ~ir_major:3 () with
+      | Ok _ ->
+          assert_failure "CLI --ir-major 3 over env ledger 8.0.3 must conflict"
+      | Error _ -> ());
   (* --ir-major 3 with a clean environment selects the v3 line. *)
   clear_version_env (fun () ->
-      let output_dir = Filename.temp_dir "caboltest" "cliv3" in
-      let _, _, stderr =
-        run_legacy_summary ~extra_args:[ "--ir-major"; "3" ] contract
-          output_dir
-      in
-      assert_not_contains "no version diagnostic" "MIDNIGHT-VERSION-001"
-        stderr;
-      assert_v3_candidate_files output_dir);
+      with_output_dir "cliv3" (fun output_dir ->
+          let _, _, stderr =
+            run_legacy_summary ~extra_args:[ "--ir-major"; "3" ] contract
+              output_dir
+          in
+          assert_not_contains "no version diagnostic" "MIDNIGHT-VERSION-001"
+            stderr;
+          assert_v3_candidate_files output_dir));
   (* --zkir-version 3.0.0 with a clean environment selects v3 at minor 0. *)
   clear_version_env (fun () ->
-      let output_dir = Filename.temp_dir "caboltest" "cliv3" in
-      let _, _, stderr =
-        run_legacy_summary ~extra_args:[ "--zkir-version"; "3.0.0" ] contract
-          output_dir
-      in
-      assert_not_contains "no version diagnostic" "MIDNIGHT-VERSION-001"
-        stderr;
-      assert_v3_candidate_files output_dir);
+      with_output_dir "cliv3" (fun output_dir ->
+          let _, _, stderr =
+            run_legacy_summary ~extra_args:[ "--zkir-version"; "3.0.0" ] contract
+              output_dir
+          in
+          assert_not_contains "no version diagnostic" "MIDNIGHT-VERSION-001"
+            stderr;
+          assert_v3_candidate_files output_dir));
   (* A cross-era CLI mix fails closed before writing anything. *)
   clear_version_env (fun () ->
-      let output_dir = Filename.temp_dir "caboltest" "cliv3conflict" in
-      let exit_code, _, stderr =
-        run_legacy_summary
-          ~extra_args:[ "--ir-major"; "3"; "--zkir-version"; "2.1.0" ]
-          contract output_dir
+      with_output_dir "cliv3conflict" (fun output_dir ->
+          let exit_code, _, stderr =
+            run_legacy_summary
+              ~extra_args:[ "--ir-major"; "3"; "--zkir-version"; "2.1.0" ]
+              contract output_dir
+          in
+          assert_bool "conflict exits nonzero" (exit_code <> 0);
+          assert_contains "conflict diagnostic" "MIDNIGHT-VERSION-001" stderr;
+          assert_equal ~msg:"conflict writes no artifacts" []
+            (list_files_recursive output_dir)));
+  (* A mixed CLI+env conflict fails closed: env ledger 8.0.3 is not
+     dropped when --ir-major 3 arrives on the CLI. Exits 1 with
+     [MIDNIGHT-VERSION-001] and writes zero files. *)
+  with_env [ ("CABOL_MIDNIGHT_LEDGER_VERSION", "8.0.3") ] (fun () ->
+      with_output_dir "cliv3envconflict" (fun output_dir ->
+          let exit_code, _, stderr =
+            run_legacy_summary ~extra_args:[ "--ir-major"; "3" ] contract
+              output_dir
+          in
+          assert_equal ~msg:"mixed conflict exits 1" 1 exit_code;
+          assert_contains "mixed conflict diagnostic" "MIDNIGHT-VERSION-001"
+            stderr;
+          assert_equal ~msg:"mixed conflict writes no artifacts" []
+            (list_files_recursive output_dir)))
+
+(* The midnight frontend forwards --zkir-version/--ledger-version/--ir-major
+   into version validation (check) and the product toolchain (compile):
+   conflicting or unsupported selections fail closed before source
+   admission, while valid selections reach the language check_source. *)
+let test_frontend_cli_version_flags _ =
+  let module F = Cabol_midnight_frontend.Frontend_cli in
+  let module MC = Cabol_midnight_frontend.Midnight_product_cli in
+  let stub_check called ~filename:_ ~source:_ =
+    called := true;
+    Error []
+  in
+  (* Flags are parsed into common. *)
+  (match
+     F.parse
+       [
+         "compile"; "source.cabol"; "-o"; "bundle"; "--zkir-version"; "3.1.0";
+         "--ledger-version"; "9.1.0.1"; "--ir-major"; "3";
+       ]
+   with
+  | F.Parsed options ->
+      let common = options.F.common in
+      assert_equal (Some "3.1.0") common.MC.zkir_version;
+      assert_equal (Some "9.1.0.1") common.MC.ledger_version;
+      assert_equal (Some 3) common.MC.ir_major
+  | F.Help _ -> assert_failure "version flags must parse"
+  | F.Error error -> assert_failure ("version flags rejected: " ^ error.F.message));
+  (* Conflicting CLI versions fail closed on check before source admission. *)
+  clear_version_env (fun () ->
+      let called = ref false in
+      let status =
+        F.run ~check_source:(stub_check called)
+          [
+            "check"; "source.cabol"; "--zkir-version"; "2.1.0"; "--ir-major";
+            "3";
+          ]
       in
-      assert_bool "conflict exits nonzero" (exit_code <> 0);
-      assert_contains "conflict diagnostic" "MIDNIGHT-VERSION-001" stderr;
-      assert_equal ~msg:"conflict writes no artifacts" []
-        (list_files_recursive output_dir))
+      assert_bool "conflict exits nonzero" (status <> 0);
+      assert_bool "conflict precedes source admission" (not !called));
+  (* Unsupported versions fail closed without reaching the toolchain. *)
+  clear_version_env (fun () ->
+      let called = ref false in
+      let status =
+        F.run ~check_source:(stub_check called)
+          [ "check"; "source.cabol"; "--zkir-version"; "9.9.9" ]
+      in
+      assert_bool "unsupported exits nonzero" (status <> 0);
+      assert_bool "unsupported precedes source admission" (not !called));
+  (* Mixed CLI+env conflicts fail closed on check. *)
+  with_env [ ("CABOL_MIDNIGHT_LEDGER_VERSION", "8.0.3") ] (fun () ->
+      let called = ref false in
+      let status =
+        F.run ~check_source:(stub_check called)
+          [ "check"; "source.cabol"; "--ir-major"; "3" ]
+      in
+      assert_bool "mixed conflict exits nonzero" (status <> 0);
+      assert_bool "mixed conflict precedes source admission" (not !called));
+  (* Compile forwards the flags: conflicts fail before profile/toolchain. *)
+  clear_version_env (fun () ->
+      let called = ref false in
+      let status =
+        F.run ~check_source:(stub_check called)
+          [
+            "compile"; "source.cabol"; "-o"; "bundle"; "--ledger-version";
+            "8.0.3"; "--ir-major"; "3";
+          ]
+      in
+      assert_bool "compile conflict exits nonzero" (status <> 0);
+      assert_bool "compile conflict precedes source admission" (not !called));
+  (* Valid selections reach source admission (the stub refusal still fails). *)
+  clear_version_env (fun () ->
+      let contract =
+        project_file "examples/midnight/privacy_bulletin_board.cabol"
+      in
+      let called = ref false in
+      let status =
+        F.run ~check_source:(stub_check called)
+          [ "check"; contract; "--zkir-version"; "3.1.0" ]
+      in
+      assert_bool "valid selection admits the source" !called;
+      assert_bool "stub refusal still fails" (status <> 0))
 
 (* The ledger-v9 map-key gate rejects nested Vector/Map keys on the v3
    emission path while scalar/bytes keys pass silently. *)
@@ -2068,9 +2234,9 @@ let test_backend_v9_replay _ =
        failures_conformance)
 
 (* CABOL_MIDNIGHT_IR_MAJOR=3 against the v9 profile fixture (zkir 3.1.0)
-   passes Direct_toolchain version matching: no ZKIR version is
-   synthesized, so the profile's own 3.1.0 pin applies and only the tool
-   binary probe fails (path = null). *)
+   passes Direct_toolchain version matching end to end: no ZKIR version is
+   synthesized, so the profile's own 3.1.0 pin applies and resolve succeeds
+   once a tool binary is installed. *)
 let test_toolchain_ir_major_v9_profile _ =
   let module T = Cabol_midnight.Direct_toolchain in
   let profile =
@@ -2088,76 +2254,63 @@ let test_toolchain_ir_major_v9_profile _ =
       assert_equal ~msg:"IR_MAJOR=3 synthesizes no ZKIR pin" None
         environment.T.zkir_version;
       assert_equal ~msg:"IR_MAJOR=3 survives" (Some 3) environment.T.ir_major;
-      match T.resolve ~environment profile with
+      (* With a tool installed, version matching succeeds on the v9 line. *)
+      with_temp_tool (fun tool digest ->
+          let installed = { T.zkir_path = tool; T.zkir_sha256 = digest } in
+          (match T.resolve ~environment ~installed profile with
+          | Error e ->
+              assert_failure ("v9 resolve must succeed: " ^ e.T.code ^ ": " ^ e.T.detail)
+          | Ok resolved ->
+              assert_equal ~msg:"resolved v9 zkir" "3.1.0"
+                resolved.T.profile.T.zkir_version;
+              assert_equal ~msg:"resolved v9 ir_major" 3
+                resolved.T.profile.T.ir_major));
+      (* IR_MAJOR=2 contradicts the same v9 profile. *)
+      with_env [ ("CABOL_MIDNIGHT_IR_MAJOR", "2") ] (fun () ->
+          let environment =
+            match T.environment_overrides () with
+            | Error e ->
+                assert_failure ("env overrides must parse: " ^ e.T.detail)
+            | Ok environment -> environment
+          in
+          with_temp_tool (fun tool digest ->
+              let installed = { T.zkir_path = tool; T.zkir_sha256 = digest } in
+              (match T.resolve ~environment ~installed profile with
+              | Ok _ -> assert_failure "IR_MAJOR=2 against a v9 profile must not resolve"
+              | Error e ->
+                  assert_equal ~msg:"error code" "profile-incompatible" e.T.code)));
+      (* Without an installed tool the binary probe fails first. *)
+      (match T.resolve ~environment profile with
       | Ok _ ->
           assert_failure "resolve without a tool binary must not succeed"
       | Error e ->
           assert_equal
             ~msg:"version matching passes; only the binary probe fails"
-            "tool-pin-missing" e.T.code)
+            "tool-pin-missing" e.T.code))
 
 (* The production replay path threads ~ledger_v9 into
-   replay_map_lookup_evidence_validation: a non-canonical transcript key
+   replay_map_lookup_evidence_validation (backend.ml calls the official
+   replay-input validator with ~ledger_v9): a non-canonical transcript key
    parses on the default v2/v8 line but is rejected in v9 mode, and the
-   ledger-9.1.0.x era selection is what the compile route uses to arm it. *)
+   ledger-9.1.0.x era selection is what the compile route uses to arm it.
+   The fixtures are read from disk with zero temp-file writes, so this
+   exercises the formerly broken production call site even in a
+   read-only sandbox. *)
 let test_production_replay_ledger_v9 _ =
   let module B = Cabol_midnight.Backend in
   let module O = Cabol_midnight.Official_external_contract in
-  let atom length =
-    `Assoc
-      [
-        ("tag", `String "atom");
-        ( "value",
-          `Assoc [ ("tag", `String "bytes"); ("length", `Int length) ] );
-      ]
+  let replay_path =
+    project_file
+      "test/midnight_product/fixtures/replay-v9-noncanonical-map-key.json"
   in
-  let leaf bytes = `List (List.map (fun b -> `Int b) bytes) in
-  let aligned leaves atoms =
-    `Assoc [ ("value", `List leaves); ("alignment", `List atoms) ]
+  let abi_path =
+    project_file "test/midnight_product/fixtures/replay-v9-abi.json"
   in
-  let stack_entry = `Assoc [ ("tag", `String "stack") ] in
-  let value_entry v = `Assoc [ ("tag", `String "value"); ("value", v) ] in
-  let big_key = aligned [ leaf (List.init 32 (fun _ -> 255)) ] [ atom 32 ] in
-  let program =
-    `List
-      [
-        `Assoc [ ("dup", `Assoc [ ("n", `Int 0) ]) ];
-        `Assoc
-          [
-            ( "idx",
-              `Assoc
-                [
-                  ("cached", `Bool true);
-                  ("pushPath", `Bool false);
-                  ("path", `List [ stack_entry ]);
-                ] );
-          ];
-        `Assoc
-          [
-            ( "idx",
-              `Assoc
-                [
-                  ("cached", `Bool false);
-                  ("pushPath", `Bool false);
-                  ("path", `List [ value_entry big_key ]);
-                ] );
-          ];
-        `Assoc
-          [
-            ( "popeq",
-              `Assoc
-                [
-                  ("cached", `Bool false);
-                  ( "result",
-                    aligned [ leaf [ 7 ] ] [ atom 1 ] );
-                ] );
-          ];
-      ]
-  in
-  let adapter =
-    `Assoc [ ("mapLookupEvidence", `List [ `Assoc [] ]) ]
-  in
-  let replay = `Assoc [ ("transcriptOps", `List [ program ]) ] in
+  if not (Sys.file_exists replay_path) then
+    assert_failure ("replay fixture missing: " ^ replay_path);
+  if not (Sys.file_exists abi_path) then
+    assert_failure ("abi fixture missing: " ^ abi_path);
+  let abi = Yojson.Safe.from_file abi_path in
   let has_code code failures =
     List.exists
       (fun failure ->
@@ -2167,21 +2320,23 @@ let test_production_replay_ledger_v9 _ =
         n >= m && String.sub failure 0 m = needle)
       failures
   in
-  let failures_v9, _ =
-    B.replay_map_lookup_evidence_validation ~proof_semantic_spoofed:false
-      ~ledger_v9:true adapter replay
+  let run ~ledger_v9 =
+    B.official_replay_input_validation_json ~requested_official:true
+      ~output_dir:(Filename.dirname replay_path)
+      ~midnight_abi:abi ~proof_artifacts_file:abi_path ~ledger_v9
+      ~replay_input_path:(Some replay_path) ()
   in
-  assert_bool "v9 rejects the non-canonical key on the replay path"
+  let v9 = run ~ledger_v9:true in
+  assert_equal ~msg:"v9 replay input is invalid" false
+    v9.B.replay_input_valid;
+  assert_bool "v9 rejects the non-canonical key on the production replay path"
     (has_code "official-proof-runner-replay-transcript-ops-malformed"
-       failures_v9);
-  let failures_v2, _ =
-    B.replay_map_lookup_evidence_validation ~proof_semantic_spoofed:false
-      adapter replay
-  in
+       v9.B.replay_input_failures);
+  let v2 = run ~ledger_v9:false in
   assert_bool "default line keeps standing replay behavior"
     (not
        (has_code "official-proof-runner-replay-transcript-ops-malformed"
-          failures_v2));
+          v2.B.replay_input_failures));
   (* The compile route arms v9 mode exactly on the V3_ledger9 era. *)
   with_env [ ("CABOL_MIDNIGHT_LEDGER_VERSION", "9.1.0.1") ] (fun () ->
       match O.version_selection_of_env () with
@@ -2232,6 +2387,7 @@ let suite =
         "v3-filenames" >:: test_v3_filenames;
         "legacy-cli-fail-closed" >:: test_legacy_cli_fail_closed;
         "legacy-cli-version-flags" >:: test_legacy_cli_version_flags;
+        "frontend-cli-version-flags" >:: test_frontend_cli_version_flags;
         "toolchain-ir-major-v9-profile"
         >:: test_toolchain_ir_major_v9_profile;
         "production-replay-ledger-v9" >:: test_production_replay_ledger_v9;

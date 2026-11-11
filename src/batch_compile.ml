@@ -119,28 +119,18 @@ let compile_midnight_file (opts : compile_options) output_file program =
   if opts.source_map then
     Printf.eprintf
       "warning: [MIDNIGHT-SOURCEMAP-SKIP] --source-map is Cardano UPLC-only; Midnight artifacts carry source spans in contract.midnight-ir.json.\n";
+  (* Per-setting merge: each CLI flag overrides only its own
+     CABOL_MIDNIGHT_* counterpart, so a CLI --ir-major cannot drop an
+     unrelated env ledger pin past conflict detection. *)
   let sel =
     match
-      ( opts.midnight_zkir_version,
-        opts.midnight_ledger_version,
-        opts.midnight_ir_major )
+      Cabol_midnight.Official_external_contract.version_selection_of_env
+        ?zkir_version:opts.midnight_zkir_version
+        ?ledger_version:opts.midnight_ledger_version
+        ?ir_major:opts.midnight_ir_major ()
     with
-    | None, None, None -> (
-        match
-          Cabol_midnight.Official_external_contract.version_selection_of_env
-            ()
-        with
-        | Ok sel -> sel
-        | Error detail -> raise (Failure ("MIDNIGHT-VERSION-001: " ^ detail)))
-    | _ -> (
-        match
-          Cabol_midnight.Official_external_contract.resolve_version_selection
-            ?zkir_version:opts.midnight_zkir_version
-            ?ledger_version:opts.midnight_ledger_version
-            ?ir_major:opts.midnight_ir_major ()
-        with
-        | Ok sel -> sel
-        | Error detail -> raise (Failure ("MIDNIGHT-VERSION-001: " ^ detail)))
+    | Ok sel -> sel
+    | Error detail -> raise (Failure ("MIDNIGHT-VERSION-001: " ^ detail))
   in
   let result =
     match

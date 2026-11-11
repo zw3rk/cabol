@@ -122,6 +122,11 @@ let resolve ?(cli=empty_overrides) ?(environment=empty_overrides) ?installed (pr
     let req_zkir = choose [normalize_opt cli.zkir_version; normalize_opt environment.zkir_version] in
     let req_ledger = choose [normalize_opt cli.ledger_version; normalize_opt environment.ledger_version] in
     let req_major = choose [cli.ir_major; environment.ir_major] in
+    (* Mixed CLI+env conflicts fail closed here with the shared diagnostic
+       before any comparison against profile fields. *)
+    (match Official_external_contract.resolve_version_selection ?zkir_version:req_zkir ?ledger_version:req_ledger ?ir_major:req_major () with
+    | Ok _ -> ()
+    | Error detail -> fail "profile-incompatible" detail);
     Option.iter (fun v ->
       if not (Official_external_contract.is_supported_zkir_version v) then fail "profile-incompatible" ("Unsupported ZKIR version " ^ v ^ "; supported set: " ^ String.concat ", " Official_external_contract.supported_zkir_versions ^ " (default " ^ Official_external_contract.default_zkir_version ^ ")")) req_zkir;
     Option.iter (fun v ->

@@ -275,7 +275,20 @@ let run ?(bounded_source : bounded_source option)
   | Error error -> report_cli_error ~json:error.json error.message
   | Parsed options ->
       let json = options.common.Midnight_product_cli.json in
-      let admitted = try
+      (* Version flags are validated up front (each CLI flag wins only over
+         its own CABOL_MIDNIGHT_* counterpart): conflicts fail closed
+         before any source admission or artifact output. *)
+      (match
+         Cabol_midnight.Official_external_contract.version_selection_of_env
+           ?zkir_version:options.common.zkir_version
+           ?ledger_version:options.common.ledger_version
+           ?ir_major:options.common.ir_major ()
+       with
+      | Error _ ->
+          report_product_error ~json
+            (Midnight_product_bridge.error "ENVIRONMENT")
+      | Ok sel ->
+          let admitted = try
         let source = read_source options.source_path in
         let filename = options.source_path in
         let source_digest = Digestif.SHA256.(to_hex (digest_string source)) in
@@ -297,12 +310,12 @@ let run ?(bounded_source : bounded_source option)
           | _, _, Some privacy, _ when privacy.claims_source ~filename ~source ->
               (match privacy.check_source ~filename ~source with
                | Error diagnostics -> Error diagnostics
-               | Ok checked -> Cabol_midnight.Product_service.prepare_privacy checked)
+               | Ok checked -> Cabol_midnight.Product_service.prepare_privacy ~ir_major:sel.sel_ir_major checked)
           | _ ->
               (match admit_source ~check_source ~filename ~source with
                | Error diagnostics -> Error diagnostics
                | Ok snapshot ->
-                   Cabol_midnight.Product_service.prepare_checked snapshot.checked)
+                   Cabol_midnight.Product_service.prepare_checked ~ir_major:sel.sel_ir_major snapshot.checked)
         in
         Result.map (fun prepared -> prepared, source_digest) prepared
       with
@@ -330,7 +343,13 @@ let run ?(bounded_source : bounded_source option)
                     (match selected with
                      | Error error -> report_product_error ~json error
                      | Ok selected ->
-                         let toolchain = Midnight_product_config.toolchain selected in
+                         let toolchain =
+                           Midnight_product_config.toolchain
+                             ?zkir_version:options.common.zkir_version
+                             ?ledger_version:options.common.ledger_version
+                             ?ir_major:options.common.ir_major
+                             selected
+                         in
                          (match toolchain with
                           | Error error -> report_product_error ~json error
                           | Ok toolchain ->
@@ -357,4 +376,4 @@ let run ?(bounded_source : bounded_source option)
                                   ] in
                                   if json then print_json report
                                   else Printf.printf "Compiled bundle %s.\n%!" output_dir;
-                                  0)))
+                                  0))))
