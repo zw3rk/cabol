@@ -300,7 +300,9 @@ reported at the first LINKAGE declaration of that name, spelled as
 the first WORKING-STORAGE declaration spells it, naming every
 declaration of that name in both sections (each list in declaration
 order; a name declared twice in one section still raises exactly one
-diagnostic). Comparison is case-insensitive. Register entry: CBL-61 in
+diagnostic). Comparison is case-insensitive (declaration grouping; a
+reference must still spell the name exactly — a case-only mismatch is
+CBL-84). Register entry: CBL-61 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Unsubscripted table-field references are errors (CBL-62)
@@ -589,6 +591,39 @@ all keep their bindings. `Midnight` targets are unaffected.
 Register entry: CBL-83
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## Case-only name mismatches are errors (CBL-84)
+
+On the Cardano target, user-defined names are case-sensitive (user
+decision 2026-11-11): a reference whose spelling differs from a
+declaration only in letter case is a located compile error naming
+the declared spelling and location. Declarations that differ only by
+case keep the existing ambiguity errors (CBL-61, CBL-77); keywords
+stay case-insensitive (`move`, `compute` still work):
+
+```cobol
+       01 WS-X PIC 9(3) VALUE 0.
+           MOVE 5 TO ws-x.
+```
+
+fails with, for example
+
+```
+prog.cabol:22:22: error: [CBL-84] ws-x is not declared; did you mean WS-X (declared at 9:11)? Names are case-sensitive.
+```
+
+instead of writing an invisible variable (the old `MOVE` compiled
+and the later exact-spelled read saw the initial value). The same
+refusal covers every reference position the CBL-77 pre-pass walks —
+reads and writes, `OF`/`IN` qualifiers (field and qualifier sides),
+88 condition names (bare and qualified), `INDEXED BY` index uses
+(`SET`, `SEARCH VARYING`, subscripts), `PERFORM VARYING` counters,
+`SEARCH` tables, paragraph targets, and `REDEFINES` targets (refused
+at the alias declaration). A name nothing declares keeps today's
+diagnostic (`CBL-83` for `SEARCH VARYING`, `UndefinedCondition` for
+88s, the paragraph/lowering errors otherwise). `Midnight` targets
+are unaffected. Register entry: CBL-84
+in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## Conditions must be Bool (CBL-66)
 
 On the Cardano target, every condition position — `IF`,
@@ -751,7 +786,10 @@ well-typed: a `USAGE DATA` item with mixed-kind or unproven writes, a
 `LINKAGE` `USAGE DATA` item, `LINKAGE` items without a proven `PIC`
 rule, `SCRIPT-PARAMETERS` reads, unproven `FUNCTION` results,
 binder/`SELECT` names written or re-bound anywhere in the program
-(spelling compared case-insensitively, like `SELECT` resolution; the
+(spelling compared case-insensitively, like `SELECT` resolution —
+conservative under case-sensitive resolution (CBL-84), where a
+different-case write binds a different item, so voiding is a safe
+over-approximation; the
 void is flow-insensitive: a write after the read still ends the fact),
 `WS` group items compared as a whole (groups bind no scalar), binder
 names read inside a performed paragraph (the pasted paragraph captures
@@ -882,10 +920,12 @@ of `G.N`, the operator of `H.N`), which faults every transaction
 with `Type mismatch: Expected bytestring constant`. The candidates
 are listed in declaration order, each as the shortest
 `OF`-qualification that names exactly that candidate; uniqueness is
-judged with the name class's own equality, so data-name candidates
-that differ only by case still render qualified (`N OF G, n OF H`,
-because data names resolve case-insensitively), while 88 candidates
-keep case-sensitive uniqueness like their resolution. A qualified
+judged with the name class's own equality. Data-name candidates
+never differ only by case: declarations that differ only by case are
+still grouped (one CBL-77 for the name), while a reference spelled
+differently from its declaration only in case is refused outright
+(CBL-84) instead of rendering as a candidate. 88 candidates keep
+case-sensitive uniqueness like their resolution. A qualified
 reference still matching more than one declaration (e.g. `N OF G`
 where `G` holds two `N` at different depths) is refused the same
 way. A qualified reference matching exactly one declaration
