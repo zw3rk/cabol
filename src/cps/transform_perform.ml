@@ -2046,22 +2046,20 @@ let tail_cont_head k =
   | _ -> None
 
 (** True iff [term] already completes through the return
-    continuation [v]: [v] applied in a continuation position (the
-    same positions [has_terminal_unit] walks — never argument
-    positions, where no threading ever puts it). A nested tail loop
-    or a nested non-final loop threads the chunk tail into its exits
-    during its own lowering, so an outer threading would resume the
-    caller twice. The name is fresh per function body, so no source
-    or body binding can shadow or utter it. *)
-let rec completes_through v term =
-  match strip_located_term term with
-  | TVar w -> w = v
-  | TLet (_, _, body) -> completes_through v body
-  | TLetCont (_, _, cont_body, _) -> completes_through v cont_body
-  | TIf (_, th, el) -> completes_through v th || completes_through v el
-  | TApp (f, _) -> (
-      match strip_located_term f with TVar w -> w = v | _ -> false)
-  | _ -> false
+    continuation [v]: [v] occurs free anywhere in [term]. A nested
+    tail loop threads the chunk tail into its exits during its own
+    lowering (the single-tail fast path, or its own [thread_tail_kapp]
+    call), and a nested non-final loop does the same past its rest —
+    in both cases the application sits wherever the loop's exits are,
+    including bound positions such as the fix spine the splice never
+    descends into, so an outer threading would resume the caller twice
+    (the second resumption reads stale bindings). At lowering time no
+    other path can mention the name: branch arms lower without a tail
+    continuation, markers are bare variables, and pasted bodies carry
+    none — so any occurrence means every completing path already runs
+    through [v]. The name is fresh per function body, so no source or
+    body binding can shadow or utter it. *)
+let completes_through v term = VarSet.mem v (free_vars VarSet.empty term)
 
 (** Lane 68: sequence a function body's return continuation after the
     statements following an inline loop.
