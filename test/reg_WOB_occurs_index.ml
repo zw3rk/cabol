@@ -723,12 +723,10 @@ let test_lane64_base_root_reject_twins _ =
    QDUP2 declares the groups in the other order (the nested same-named
    leaf comes first in the walk); QDUPCTL renames the nested leaf
    (control). Before the fix all but the control refused; now all three
-   compile clean. The value (I 2, via COMPUTE plus GOBACK RETURNING) is
-   covered by the r4 probe matrix on real pluc at default, -O1 and
-   budget 0 with HEAD-vs-MAIN byte identity: a bare `IF <qualified
-   read> = ...` comparison faults identically on both compilers (the
-   legacy qualified lowering yields Data and no unIData is emitted),
-   so no IF-shaped value cell can accept. *)
+   compile clean. Lane 70 lowers the qualified read exactly like the
+   unqualified read of the selected declaration (consumers unwrap the
+   Data element), so the value cells below read 22 on real pluc at
+   default, -O1 and budget 0. *)
 let check_compiles_clean ~label ~source =
   match Cabol_parser.Parse.parse_string ~filename:(label ^ ".cbl") source with
   | Error err ->
@@ -816,9 +814,12 @@ let test_lane64_cbl82_outer_dynamic _ =
     ~want:(blocked_msg "G" "DYNAMIC")
 
 (* Qualified subscripted nested reads (review note N2): the OF form
-   bypassed the resolver and faulted. A multi-step nested descent now
-   refuses with a located CBL-82; a blocked shape refuses with the
-   same message as the bare read. *)
+   bypassed the resolver and faulted. Lane 64 refused multi-step
+   nested descents with a located CBL-82. Lane 70 lowers a qualified
+   read exactly like the unqualified read of the declaration the
+   qualifier selects, so a well-supplied nested qualified read reads
+   the value (first cell); a blocked shape still refuses with the
+   same message as the bare read (second cell). *)
 let qual_nested_src decl read =
   hdr decl
   ^ Printf.sprintf
@@ -827,14 +828,16 @@ let qual_nested_src decl read =
       read
 
 let test_lane64_cbl82_qualified_nested _ =
-  check_cbl82_blocked ~label:"lane64-cbl82-qualified-nested"
-    ~source:
-      (qual_nested_src "15 G OCCURS 2 TIMES.\n   20 H.\n      25 INPUT-N PIC 9(10)."
-         "INPUT-N OF H(1)")
-    ~want:
-      "error: [CBL-82] INPUT-N OF H with subscripts cannot be read \
-       through nested OCCURS levels; qualified subscripted reads \
-       through nested groups are not supported";
+  (* Lane 70: INPUT-N OF H(1) selects the nested leaf under the static
+     G table and reads it like the unqualified INPUT-N(1): the first
+     G element holds 5 (see sc_nested below), so the comparison
+     against EXPECTED accepts. *)
+  check
+    (run "lane64-qualified-nested-now-reads"
+       ~sc:(sc_nested [ 5; 7 ] 1 5)
+       (qual_nested_src "15 G OCCURS 2 TIMES.\n   20 H.\n      25 INPUT-N PIC 9(10)."
+          "INPUT-N OF H(1)")
+       "accept");
   check_cbl82_blocked ~label:"lane64-cbl82-qualified-blocked"
     ~source:
       (qual_nested_src
@@ -979,6 +982,439 @@ PROCEDURE DIVISION.
     assert_equal ~msg:"lane64 shared-perform: nested read at budget 0"
       "ACCEPT-SHARED" verdict
 
+(* ---------- Lane 70: qualified reads lower like the unqualified
+   read of the qualifier-selected declaration ----------
+
+   Value-level regressions on real pluc (fail closed when pluc is
+   absent from PATH): each cell compiles a two-PERFORM contract
+   in-process at the default optimization level and at -O1 (the
+   ambient pasted path) and evaluates the UPLC against a hand-built
+   V3 ScriptContext; the forced-shared path reruns the representative
+   cells with CABOL_DEBUG_PERFORM_CALL_BUDGET=0 in a forked child
+   (the override must never touch this process's environment).
+
+   Expected values equal the unqualified read of the same
+   declaration: flat leaf 22, direct child 22, nested 5,
+   double-nested (2,1) 21, MOVE+100 122, FUNCTION+100 122. *)
+
+let lane70_tx =
+  "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], \
+   Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 \
+   [Constr 2 [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B \
+   #00], Map [], List [], Constr 1 [], I 0]"
+
+let lane70_arg datum =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I \
+     0], Constr 0 [%s]]]))"
+    lane70_tx datum
+
+(* LINKAGE datum pieces. Flat/dup: REC2 holds the [11;22;33] table;
+   the G duplicate holds [5;7] and must never leak into a
+   REC2-qualified read. Direct: the REC2 OCCURS group holds
+   [11;22;33]. Nested: G holds [5;7]. Double: G(2)H(1) holds 21. *)
+let lane70_datum_flat =
+  "Constr 0 [Constr 0 [List [I 11, I 22, I 33]], List [Constr 0 \
+   [Constr 0 [I 5]], Constr 0 [Constr 0 [I 7]]]]"
+
+let lane70_datum_direct =
+  "Constr 0 [List [Constr 0 [I 11], Constr 0 [I 22], Constr 0 [I 33]], \
+   List [Constr 0 [Constr 0 [I 5]], Constr 0 [Constr 0 [I 7]]]]"
+
+let lane70_datum_nested =
+  "Constr 0 [List [Constr 0 [Constr 0 [I 5]], Constr 0 [Constr 0 [I 7]]]]"
+
+let lane70_datum_double =
+  "Constr 0 [List [Constr 0 [List [Constr 0 [I 11], Constr 0 [I 12]]], \
+   Constr 0 [List [Constr 0 [I 21], Constr 0 [I 22]]]]]"
+
+let lane70_datum_short_flat = "Constr 0 [Constr 0 [List [I 11]]]"
+
+let lane70_datum_short_direct = "Constr 0 [List [Constr 0 [I 11]]]"
+
+let lane70_datum_kind_flat =
+  "Constr 0 [Constr 0 [List [B #aa, B #bb, B #cc]]]"
+
+let lane70_ws_datum = "Constr 0 [I 0]"
+
+let lane70_linkage datum_decls =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n"
+  ^ datum_decls
+
+let lane70_prog ~id ~ws ~datum_decls ~measure =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       \
+     SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       \
+     CONFIGURATION SECTION.\n       COMPILER-TARGET. \
+     CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE \
+     SECTION.\n       01 L PIC 9(3) VALUE 0.\n       01 K PIC 9(3) VALUE \
+     0.\n%s       %s       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n  \
+     \         PERFORM MEASURE.\n           PERFORM MEASURE.\n           \
+     GOBACK RETURNING L.\n       MEASURE.\n%s       END CONTRACT %s.\n"
+    id ws (lane70_linkage datum_decls) measure id
+
+let lane70_decl_rec2_flat =
+  "          10 DATUM.\n             15 REC2.\n                20 INPUT-N \
+   PIC 9(3) OCCURS 3 TIMES.\n             15 G OCCURS 2 TIMES.\n                \
+   20 H.\n                   25 INPUT-N PIC 9(3).\n"
+
+let lane70_decl_rec2_direct =
+  "          10 DATUM.\n             15 REC2 OCCURS 3 TIMES.\n                \
+   20 INPUT-N PIC 9(3).\n             15 G OCCURS 2 TIMES.\n                \
+   20 H.\n                   25 INPUT-N PIC 9(3).\n"
+
+let lane70_decl_nested =
+  "          10 DATUM.\n             15 G OCCURS 2 TIMES.\n                \
+   20 H.\n                   25 INPUT-N PIC 9(3).\n"
+
+let lane70_decl_double =
+  "          10 DATUM.\n             15 G OCCURS 2 TIMES.\n                \
+   20 H OCCURS 2 TIMES.\n                   25 INPUT-N PIC 9(3).\n"
+
+let lane70_decl_ws =
+  "          10 DATUM.\n             15 FILLER PIC 9.\n"
+
+let lane70_ws_table =
+  "       01 TBL.\n             05 WXN PIC 9(3) OCCURS 3 TIMES.\n"
+
+(* Single-declaration twin layouts for the malformed cells: the
+   unqualified read needs an unambiguous name, the qualified read the
+   duplicate layout that forces qualification. *)
+let lane70_decl_flat1 =
+  "          10 DATUM.\n             15 REC2.\n                20 INPUT-N \
+   PIC 9(3) OCCURS 3 TIMES.\n"
+
+let lane70_decl_direct1 =
+  "          10 DATUM.\n             15 REC2 OCCURS 3 TIMES.\n                \
+   20 INPUT-N PIC 9(3).\n"
+
+let lane70_x_dup =
+  "          10 DATUM.\n             15 REC2.\n                20 XN PIC \
+   X(3) OCCURS 3 TIMES.\n             15 G OCCURS 2 TIMES.\n                \
+   20 H.\n                   25 XN PIC X(3).\n"
+
+let lane70_datum_data_dup =
+  "          10 DATUM.\n             15 REC2.\n                20 DN USAGE \
+   DATA OCCURS 3 TIMES.\n             15 G OCCURS 2 TIMES.\n                \
+   20 H.\n                   25 DN USAGE DATA.\n             15 EXPECTED \
+   USAGE DATA.\n"
+
+let lane70_datum_x =
+  "Constr 0 [Constr 0 [List [B #aa, B #bb, B #cc]], List [Constr 0 \
+   [Constr 0 [B #dd]], Constr 0 [Constr 0 [B #ee]]]]"
+
+let lane70_datum_data =
+  "Constr 0 [Constr 0 [List [I 100, I 200, I 300]], List [Constr 0 \
+   [Constr 0 [I 5]], Constr 0 [Constr 0 [I 7]]], I 200]"
+
+let lane70_cells =
+  [
+    ( "flat-qualified-compute",
+      lane70_prog ~id:"L70QFLAT" ~ws:"" ~datum_decls:lane70_decl_rec2_flat
+        ~measure:"           COMPUTE L = INPUT-N OF REC2 (2).\n",
+      lane70_datum_flat,
+      "(program 1.1.0 (con integer 22))" );
+    ( "direct-child-qualified-compute",
+      lane70_prog ~id:"L70QDIR" ~ws:"" ~datum_decls:lane70_decl_rec2_direct
+        ~measure:"           COMPUTE L = INPUT-N OF REC2 (2).\n",
+      lane70_datum_direct,
+      "(program 1.1.0 (con integer 22))" );
+    ( "nested-qualified-compute",
+      lane70_prog ~id:"L70QNES" ~ws:"" ~datum_decls:lane70_decl_nested
+        ~measure:"           COMPUTE L = INPUT-N OF H (2).\n",
+      lane70_datum_nested,
+      "(program 1.1.0 (con integer 7))" );
+    ( "double-nested-qualified-compute",
+      lane70_prog ~id:"L70QDBL" ~ws:"" ~datum_decls:lane70_decl_double
+        ~measure:"           COMPUTE L = INPUT-N OF H (2, 1).\n",
+      lane70_datum_double,
+      "(program 1.1.0 (con integer 21))" );
+    ( "flat-qualified-if-accept",
+      lane70_prog ~id:"L70QIF" ~ws:"" ~datum_decls:lane70_decl_rec2_flat
+        ~measure:
+          "           IF INPUT-N OF REC2 (2) = 22 MOVE 1 TO L ELSE MOVE 9 \
+           TO L END-IF.\n",
+      lane70_datum_flat,
+      "(program 1.1.0 (con integer 1))" );
+    ( "flat-qualified-if-reject-twin",
+      lane70_prog ~id:"L70QIFR" ~ws:"" ~datum_decls:lane70_decl_rec2_flat
+        ~measure:
+          "           IF INPUT-N OF REC2 (2) = 99 MOVE 1 TO L ELSE MOVE 9 \
+           TO L END-IF.\n",
+      lane70_datum_flat,
+      "(program 1.1.0 (con integer 9))" );
+    ( "direct-qualified-move",
+      lane70_prog ~id:"L70QMV" ~ws:"" ~datum_decls:lane70_decl_rec2_direct
+        ~measure:
+          "           MOVE INPUT-N OF REC2 (2) TO K. COMPUTE L = K + \
+           100.\n",
+      lane70_datum_direct,
+      "(program 1.1.0 (con integer 122))" );
+    ( "flat-qualified-function-arg",
+      lane70_prog ~id:"L70QFN" ~ws:"" ~datum_decls:lane70_decl_rec2_flat
+        ~measure:
+          "           COMPUTE L = FUNCTION ADD-INTEGER(INPUT-N OF REC2 \
+           (2), 100).\n",
+      lane70_datum_flat,
+      "(program 1.1.0 (con integer 122))" );
+    ( "ws-qualified-compute",
+      lane70_prog ~id:"L70QWS" ~ws:lane70_ws_table
+        ~datum_decls:lane70_decl_ws
+        ~measure:"           MOVE 22 TO WXN(2). COMPUTE L = WXN OF TBL (2).\n",
+      lane70_ws_datum,
+      "(program 1.1.0 (con integer 22))" );
+    ( "picx-qualified-move-compare",
+      lane70_prog ~id:"L70QX" ~ws:"       01 WX PIC X(3).\n"
+        ~datum_decls:lane70_x_dup
+        ~measure:
+          "           MOVE XN OF REC2 (2) TO WX. IF WX = XN OF REC2 (1) \
+           MOVE 9 TO L ELSE MOVE 1 TO L END-IF.\n",
+      lane70_datum_x,
+      "(program 1.1.0 (con integer 1))" );
+    ( "data-qualified-data-equals",
+      lane70_prog ~id:"L70QD" ~ws:"" ~datum_decls:lane70_datum_data_dup
+        ~measure:
+          "           CALL \"data-equals\" USING DN OF REC2 (2) EXPECTED \
+           RETURNING K. IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.\n",
+      lane70_datum_data,
+      "(program 1.1.0 (con integer 1))" );
+  ]
+
+let lane70_b0_cells =
+  [
+    "flat-qualified-compute";
+    "direct-child-qualified-compute";
+    "nested-qualified-compute";
+    "direct-qualified-move";
+  ]
+
+let lane70_compile ~label ~source level =
+  match Cabol_parser.Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Error err ->
+      assert_failure
+        (label ^ ": parse error: " ^ Cabol_parser.Parse.format_error err)
+  | Ok ast -> (
+      let cps_prog = Cabol_cps.Transform.transform_program ast in
+      let field_info =
+        Cabol_cps.Field_analysis.analyze_program ast cps_prog
+      in
+      let input : Cabol_backend.Backend_input.t =
+        {
+          program = cps_prog;
+          source_files = [];
+          field_strategy = Cabol_backend.Backend_input.Cabol_fields field_info;
+          language_id = "cabol";
+          language_version = "0.0.0";
+          purpose = None;
+          source_map_locs = None;
+        }
+      in
+      let c = Cabol_backend.Backend_config.default () in
+      let config =
+        { c with Cabol_backend.Backend_config.optimization = level }
+      in
+      let outcome = Cabol_backend.Compile.compile_from_cps config input in
+      match outcome.artifacts with
+      | Some arts -> arts.Cabol_backend.Backend_artifacts.uplc_text
+      | None ->
+          assert_failure
+            (label ^ ": compile failed: "
+            ^ String.concat "; "
+                (List.map Cabol_backend.Diagnostic.to_string
+                   outcome.diagnostics)))
+
+let lane70_read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () ->
+      let n = in_channel_length ic in
+      let buf = Bytes.create n in
+      really_input ic buf 0 n;
+      Bytes.to_string buf)
+
+let lane70_pluc_path () =
+  match Unix.system "command -v pluc >/dev/null 2>&1" with
+  | Unix.WEXITED 0 -> ()
+  | _ -> assert_failure "lane70: pluc is not on PATH (fail closed)"
+
+let lane70_eval_pluc ~label:_ ~uplc ~arg =
+  lane70_pluc_path ();
+  let uplc_path = Filename.temp_file "reg_lane70_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () ->
+      let oc = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc uplc);
+      let out_path = Filename.temp_file "reg_lane70_" ".out" in
+      let err_path = Filename.temp_file "reg_lane70_" ".err" in
+      Fun.protect
+        ~finally:(fun () ->
+          (try Sys.remove out_path with Sys_error _ -> ());
+          (try Sys.remove err_path with Sys_error _ -> ()))
+        (fun () ->
+          let status =
+            Sys.command
+              (Printf.sprintf "pluc --timeout 60 %s --arg %s > %s 2>%s"
+                 (Filename.quote uplc_path) (Filename.quote arg)
+                 (Filename.quote out_path) (Filename.quote err_path))
+          in
+          let read p = try lane70_read_file p with Sys_error _ -> "" in
+          (status, read out_path, read err_path)))
+
+let lane70_first_line s =
+  match String.split_on_char '\n' (String.trim s) with
+  | first :: _ -> String.trim first
+  | [] -> ""
+
+let lane70_check_value ~label ~uplc ~datum ~expected =
+  let status, out, err = lane70_eval_pluc ~label ~uplc ~arg:(lane70_arg datum) in
+  assert_bool
+    (Printf.sprintf "%s: expected pluc status 0, got %d err %s" label status
+       (String.sub err 0 (min 160 (String.length err))))
+    (status = 0);
+  assert_equal ~msg:(label ^ ": pluc value") expected (lane70_first_line out)
+
+let lane70_levels =
+  [ Cabol_common.Optimization_level.default; Cabol_common.Optimization_level.O1 ]
+
+let test_lane70_values _ =
+  List.iter
+    (fun (name, source, datum, expected) ->
+      List.iter
+        (fun level ->
+          let label =
+            Printf.sprintf "lane70 %s opt=%s" name
+              (Cabol_common.Optimization_level.to_string level)
+          in
+          let uplc = lane70_compile ~label ~source level in
+          lane70_check_value ~label ~uplc ~datum ~expected)
+        lane70_levels)
+    lane70_cells
+
+let test_lane70_shared_b0 _ =
+  let out_path = Filename.temp_file "reg_lane70_b0_" ".txt" in
+  let err_path = Filename.temp_file "reg_lane70_b0_" ".err" in
+  match Unix.fork () with
+  | 0 -> (
+      (try
+         Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET" "0";
+         let lines =
+           List.map
+             (fun name ->
+               let source, datum, expected =
+                 match List.find_opt (fun (n, _, _, _) -> n = name) lane70_cells with
+                 | Some (_, s, d, e) -> (s, d, e)
+                 | None -> failwith ("lane70: unknown cell " ^ name)
+               in
+               let label = "lane70 b0 " ^ name in
+               let uplc =
+                 lane70_compile ~label ~source
+                   Cabol_common.Optimization_level.default
+               in
+               let marker = "__cabol_perf_fn_" in
+               let shared =
+                 let n = String.length uplc - String.length marker in
+                 let rec count i acc =
+                   if i > n then acc
+                   else
+                     count (i + 1)
+                       (acc
+                       + (if String.sub uplc i (String.length marker) = marker then 1
+                         else 0))
+                 in
+                 count 0 0 > 0
+               in
+               if not shared then
+                 Printf.sprintf "NOT-SHARED %s" name
+               else
+                 let status, out, _ =
+                   lane70_eval_pluc ~label ~uplc ~arg:(lane70_arg datum)
+                 in
+                 if status <> 0 then
+                   Printf.sprintf "PLUC-FAIL %s status=%d" name status
+                 else if lane70_first_line out <> expected then
+                   Printf.sprintf "VALUE-MISMATCH %s got=%s" name
+                     (lane70_first_line out)
+                 else "ok")
+             lane70_b0_cells
+         in
+         let oc = open_out_bin out_path in
+         Fun.protect
+           ~finally:(fun () -> close_out_noerr oc)
+           (fun () ->
+             List.iter (fun l -> output_string oc (l ^ "\n")) lines)
+       with exn ->
+         (try
+            let oc = open_out_bin err_path in
+            Fun.protect
+              ~finally:(fun () -> close_out_noerr oc)
+              (fun () -> output_string oc (Printexc.to_string exn))
+          with Sys_error _ -> ()));
+      exit 0)
+  | pid -> (
+      let _, status = Unix.waitpid [] pid in
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ ->
+          let msg =
+            try lane70_read_file err_path with Sys_error _ -> "child failed"
+          in
+          (try Sys.remove out_path with Sys_error _ -> ());
+          (try Sys.remove err_path with Sys_error _ -> ());
+          assert_failure ("lane70 shared-b0 child failed: " ^ msg));
+      let lines = lane70_read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ());
+      List.iter
+        (fun line ->
+          assert_equal ~msg:"lane70 shared-b0 cell" "ok" (String.trim line))
+        (String.split_on_char '\n' (String.trim lines)))
+
+(* Malformed-datum twins: a short list and a wrong-kind element must
+   reject exactly as the unqualified read of the same declaration
+   does — same pluc status and same fault head. *)
+let lane70_malformed_cells =
+  [
+    ( "short-flat",
+      lane70_prog ~id:"L70MSF" ~ws:"" ~datum_decls:lane70_decl_flat1
+        ~measure:"           COMPUTE L = INPUT-N(2).\n",
+      lane70_prog ~id:"L70MSFQ" ~ws:"" ~datum_decls:lane70_decl_rec2_flat
+        ~measure:"           COMPUTE L = INPUT-N OF REC2 (2).\n",
+      lane70_datum_short_flat );
+    ( "short-direct",
+      lane70_prog ~id:"L70MSD" ~ws:"" ~datum_decls:lane70_decl_direct1
+        ~measure:"           COMPUTE L = INPUT-N(2).\n",
+      lane70_prog ~id:"L70MSDQ" ~ws:"" ~datum_decls:lane70_decl_rec2_direct
+        ~measure:"           COMPUTE L = INPUT-N OF REC2 (2).\n",
+      lane70_datum_short_direct );
+    ( "wrong-kind-flat",
+      lane70_prog ~id:"L70MKF" ~ws:"" ~datum_decls:lane70_decl_flat1
+        ~measure:"           COMPUTE L = INPUT-N(2).\n",
+      lane70_prog ~id:"L70MKFQ" ~ws:"" ~datum_decls:lane70_decl_rec2_flat
+        ~measure:"           COMPUTE L = INPUT-N OF REC2 (2).\n",
+      lane70_datum_kind_flat );
+  ]
+
+let test_lane70_malformed_twins _ =
+  lane70_pluc_path ();
+  List.iter
+    (fun (name, unqual, qual, datum) ->
+      let level = Cabol_common.Optimization_level.default in
+      let uu = lane70_compile ~label:("lane70 malformed " ^ name ^ " unqual") ~source:unqual level in
+      let uq = lane70_compile ~label:("lane70 malformed " ^ name ^ " qual") ~source:qual level in
+      let su, ou, _ = lane70_eval_pluc ~label:name ~uplc:uu ~arg:(lane70_arg datum) in
+      let sq, oq, _ = lane70_eval_pluc ~label:name ~uplc:uq ~arg:(lane70_arg datum) in
+      assert_bool
+        (Printf.sprintf "lane70 malformed %s: unqualified unexpectedly accepted" name)
+        (su <> 0);
+      assert_equal ~msg:("lane70 malformed " ^ name ^ ": status parity") su sq;
+      assert_equal ~msg:("lane70 malformed " ^ name ^ ": fault parity")
+        (lane70_first_line ou) (lane70_first_line oq))
+    lane70_malformed_cells
+
 let () =
   run_test_tt_main
     ("reg-wob-occurs-index"
@@ -1015,7 +1451,7 @@ let () =
              >:: test_lane64_cbl82_arity_base_root;
            "lane64r3: CBL-82 outer/dynamic-base refusals are located"
              >:: test_lane64_cbl82_outer_dynamic;
-           "lane64r3: CBL-82 qualified nested reads refuse located"
+           "lane64r3: qualified nested reads value/blocked"
              >:: test_lane64_cbl82_qualified_nested;
            "lane64r4: qualifier selects the flat declaration (B1)"
              >:: test_lane64_qualified_selects_flat;
@@ -1027,4 +1463,10 @@ let () =
              >:: test_lane64_cbl82_blocked_descents;
            "lane64: shared-PERFORM path reads the nested leaf"
              >:: test_lane64_shared_perform;
+           "lane70: qualified reads equal unqualified on real pluc"
+             >:: test_lane70_values;
+           "lane70: qualified reads share at budget 0"
+             >:: test_lane70_shared_b0;
+           "lane70: malformed datums reject as unqualified"
+             >:: test_lane70_malformed_twins;
          ])
