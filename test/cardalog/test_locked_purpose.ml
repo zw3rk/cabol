@@ -53,6 +53,8 @@ let programs =
     ("any purpose: variable script info",
      skeleton "main/1"
        ":- traversal_bound(tx_signer/2, signatories_of(1)).\nmain(script_context(Tx, _R, _Info)) :- tx_signer(Tx, pkh('61616161616161616161616161616161616161616161616161616161')).");
+    ("any purpose, unread transaction: variable script info",
+     skeleton "main/1" "main(script_context(_Tx, _R, _Info)).");
     ("spending head", skeleton "main/1" "main(script_context(_Tx, _R, spending_script(_Ref, _D))).");
     ("minting head", skeleton "main/1" "main(script_context(_Tx, _R, minting_script(_P))).");
     ("rewarding head", skeleton "main/1" "main(script_context(_Tx, _R, rewarding_script(_C))).");
@@ -111,7 +113,39 @@ let test_variable_info _ =
     (fun (n, info) ->
       check ("variable / " ^ n) arts (ctx info) (not (String.equal n "not-constr")))
     shapes;
-  List.iter (fun (n, c) -> check ("variable / " ^ n) arts c false) (bad_contexts @ tx_contexts)
+  List.iter (fun (n, c) -> check ("variable / " ^ n) arts c false) (bad_contexts @ tx_contexts);
+  (* B1 follow-up (user decision 2026-11-12; ruling 18; lane 77r3): a
+     variable head that never reads the transaction proves the TxInfo
+     envelope (Constr 0, exactly 16 fields) in the head itself, as the
+     named heads do through the gate. The tx-reading program above keeps
+     the lane-71 skip (its own walk proves the envelope through the named
+     readers, so head and body never double-walk); this unread-transaction
+     program pins the head check: shapes behave as above, and every
+     malformed TxInfo — short or long, wrong tag, or wrong kind —
+     rejects. *)
+  let txinfo_fields_16 =
+    match txinfo () with
+    | U.Constr (_, fields) -> fields
+    | _ -> assert_failure "txinfo () is not a Constr"
+  in
+  let txinfo_shape_contexts =
+    [ ("txinfo-not-constr", constr 0 [ i 0; i 0; spending_info ]);
+      ("txinfo-tag1", constr 0 [ constr 1 txinfo_fields_16; i 0; spending_info ]) ]
+  in
+  let unread =
+    arts_of "variable, unread transaction"
+      (find "any purpose, unread transaction: variable script info")
+  in
+  List.iter
+    (fun (n, info) ->
+      check
+        ("variable, unread / " ^ n)
+        unread (ctx info)
+        (not (String.equal n "not-constr")))
+    shapes;
+  List.iter
+    (fun (n, c) -> check ("variable, unread / " ^ n) unread c false)
+    (bad_contexts @ tx_contexts @ txinfo_shape_contexts)
 
 (* Each named head accepts only its own script info. *)
 let heads =

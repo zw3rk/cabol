@@ -16,6 +16,7 @@
 open OUnit2
 
 module Ctx = Ep_purpose_context
+module Opt = Cabol_common.Optimization_level
 module Canonical = Cabol_adabasic.Adabasic_canonical_cli
 module Compile = Cabol_backend.Compile
 module Check = Cabol_adabasic.Basic_check
@@ -469,7 +470,31 @@ let test_a2_strict_envelope _ =
   Ctx.reject fixture "fixture rejects a non-Constr context" (U.I Z.zero);
   Ctx.reject lock "R2 time lock rejects a non-Constr context" (U.I Z.zero);
   Ctx.reject const_if "SPENDING const IF rejects a non-Constr context"
-    (U.I Z.zero)
+    (U.I Z.zero);
+  (* R2 SI kind (user decision 2026-11-12; ruling 18): a non-Constr
+     ScriptInfo rejects on the accept-only R2 route, at default and -O1.
+     The lower bound passes here, so only the Constr-kind check can
+     reject. *)
+  let nonconstr_si =
+    Ctx.context_of_purpose Purpose.Spending
+    |> with_lower_time 1790000000
+    |> with_script_info (U.I Z.zero)
+  in
+  Ctx.reject lock "R2 time lock rejects a non-Constr ScriptInfo" nonconstr_si;
+  let lock_o1 =
+    let out =
+      Canonical.compile_source_with ~requested_optimization:Opt.O1
+        ~filename:"m2.abas" r2_time_lock
+    in
+    match out.Compile.artifacts with
+    | Some artifact -> artifact
+    | None ->
+        assert_failure
+          ("R2 time lock o1 did not compile: "
+          ^ Ctx.diagnostics_text out.Compile.diagnostics)
+  in
+  Ctx.reject lock_o1 "R2 time lock o1 rejects a non-Constr ScriptInfo"
+    nonconstr_si
 
 (* The review probe's locked-vs-older cases, committed. All agree except
    four intended differences of the fixture's (general) route, each asserted
