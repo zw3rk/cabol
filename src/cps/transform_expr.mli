@@ -357,6 +357,38 @@ val resolve_operand_decl :
     through it. *)
 val collect_data_index_names : Transform_context.context -> string list
 
+(** Lane 65 (ITEM A): the INDEXED BY index name declared on the
+    table's own OCCURS clause ([None] when absent or unknown). *)
+val first_indexed_by_name :
+  Transform_context.context -> string -> string option
+
+(** Lane 65 (ITEM A): every index a SEARCH over the table steps,
+    primary first (see implementation note for the VARYING and
+    implicit-index rules). *)
+val search_stepped_indices :
+  Transform_context.context -> string -> string option -> string list
+
+(** Lane 65 r2 (B2/B4): whether a [SEARCH ... VARYING] name reads as
+    a plain integer in the pre-SEARCH context (flow-local binder,
+    declared [INDEXED BY] name, or numeric-picture data item). *)
+val search_varying_reads_as_integer :
+  Transform_context.context -> string -> bool
+
+(** Lane 65 r2 (B2): whether the [VARYING] entry read arrives as Data
+    (LINKAGE-denoting, unshadowed) and needs a [PUnIData] unwrap. *)
+val search_varying_is_data : Transform_context.context -> string -> bool
+
+(** Lane 65 r3 (N1): whether [SEARCH ... VARYING v] over [table_name]
+    uses a name nothing declares (undeclared on an INDEXED BY table;
+    tables without one always answer false). *)
+val search_varying_is_undeclared :
+  Transform_context.context -> string -> string -> bool
+
+(** Lane 65 r3 (N1): located CBL-83 refusal for an undeclared
+    [SEARCH ... VARYING] name on an INDEXED BY table. *)
+val refuse_undeclared_search_varying :
+  Transform_context.context -> string -> string -> unit
+
 (** The declared picture an [EVALUATE MATCHING] arm bind converts by
     (round 12, F3): the picture of the declaration the shared bare
     resolution binds; [None] when the bind shadows no declared

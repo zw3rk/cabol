@@ -286,7 +286,10 @@ prog.cabol:4:27: error: [CBL-57] INPUT-N is a LINKAGE item (read-only transactio
 ```
 
 instead. Every write form is refused (MOVE, COMPUTE, ADD/SUBTRACT,
-SET, STRING/UNSTRING INTO, INSPECT, PERFORM VARYING, CALL RETURNING,
+SET, STRING/UNSTRING INTO, INSPECT, PERFORM VARYING, `SEARCH ...
+VARYING` (on an `INDEXED BY` table the search writes the VARYING
+item each position from its entry value, so a LINKAGE item there is
+refused; elsewhere the VARYING name binds locally), CALL RETURNING,
 and writes to subordinates, groups, REDEFINES aliases, and COPY-book
 items), wherever the write sits, with the written operand's location.
 Reads of LINKAGE items are unchanged. Under `COMPILER-TARGET.
@@ -520,12 +523,85 @@ width can stand:
 prog.cabol:26:24: error: [CBL-81] INPUT-N is an element of the table G (OCCURS 2 TIMES); use a subscript, e.g. INPUT-N(1)
 ```
 
+When the refused name is itself a group, the hint names a
+subscripted `PIC` leaf under it (a bare `H(1)` would still be a
+group):
+
+```
+prog.cabol:26:24: error: [CBL-81] H is a group element of the table G (OCCURS 2 TIMES); use a subscripted PIC leaf, e.g. INPUT-N(1)
+```
+
 Still legal: `LENGTH OF` the table itself (`LENGTH OF G` counts the
 elements), `LENGTH OF` a `WORKING-STORAGE` leaf, a subscripted read
 (`INPUT-N(1)`), a no-`PIC` leaf, reads the language already resolves
 through `PERFORM VARYING` / `SEARCH` binders, and multiply-bound
 names (which keep base behaviour). `Midnight` targets are unaffected.
 Register entry: CBL-81
+in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## Nested OCCURS reads index each level (CBL-82)
+
+On the Cardano target, a subscripted read of a `LINKAGE` leaf under
+one or more `OCCURS` groups lowers by indexing the table at each
+`OCCURS` level, then walking the intermediate groups to the leaf
+(`INPUT-N(1)` under `G OCCURS 2 TIMES > H` reads element 1's `H`
+field). The count includes a table sitting directly under
+`SCRIPT-INFO`: `INPUT-N(2, 1, 2)` under
+`G OCCURS 2 TIMES > H OCCURS 2 TIMES > J OCCURS 2 TIMES` reads
+element 2's `H` element 1's `J` element 2. A read needs exactly one
+subscript per `OCCURS` level above the leaf; any other count, or a
+descent crossing a `DYNAMIC` table at any level (an outermost or
+middle `DYNAMIC` group, or a `DYNAMIC` table sitting directly under
+`SCRIPT-INFO`), a `TAG` group, a `MAP` group, a `REDEFINES` group,
+an `OPTIONAL` group, or a declared-type (`USAGE`-typed) item, is a
+located compile error instead of a runtime fault. The qualifier
+selects the declaration: a qualified read lowers exactly like the
+unqualified read of the selected declaration, so a well-supplied
+qualified nested read (`INPUT-N OF H (2)` for one `OCCURS` level)
+reads the value, while a wrong subscript count refuses the same way
+at the read. A qualified read whose declaration is a flat leaf
+(`INPUT-N OF REC2 (2)` where REC2's `INPUT-N` carries its own
+`OCCURS`) keeps the flat read:
+
+```
+prog.cabol:27:24: error: [CBL-82] INPUT-N needs 2 subscripts (one per OCCURS level: G, H); got 1
+```
+
+`Midnight` targets are unaffected. Register entry: CBL-82
+in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+## Undeclared SEARCH VARYING names are errors (CBL-83)
+
+On the Cardano target, `SEARCH ... VARYING` over a table declared
+with `OCCURS ... INDEXED BY` names a data item or index the program
+declares. COBOL rejects an undeclared identifier in `VARYING`
+position, and the historical position-literal binding hid the
+mistake — worse, the scan still starts from the entry index, so the
+value differs from a compiler that scans from 1:
+
+```cobol
+           SET GI TO 2.
+           SEARCH G VARYING Q
+               WHEN INPUT-N(Q) = 7
+                   COMPUTE L = 1
+           END-SEARCH.
+```
+
+fails with, for example (the `VARYING` operand's location)
+
+```
+prog.cabol:26:24: error: [CBL-83] Q is not declared (no DATA DIVISION item, INDEXED BY index, or flow-local binder spells it); SEARCH VARYING needs a declared data item or index name.
+```
+
+instead. The refusal fires only on `INDEXED BY` tables and only for
+names nothing declares: a group or an alphanumeric item (declared,
+but not an integer at entry) keeps the legacy literal binding, as
+do tables without `INDEXED BY`; a declared data item, an `INDEXED
+BY` index, a flow-local binder (loop counter or accumulator, outer
+`SEARCH` position, `MAP` binder), the table's own index or implicit
+`<table>_IDX` compatibility alias, and a ScriptInfo identity name
+all keep their bindings. `Midnight` targets are unaffected.
+Register entry: CBL-83
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
 ## Conditions must be Bool (CBL-66)
@@ -884,6 +960,95 @@ prog.cabol:16:30: error: [CBL-71] LENGTH OF a group item is not defined in CABOL
 
 Register entries: CBL-69, CBL-70, CBL-71, CBL-72, CBL-73, CBL-76 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
+`LENGTH OF` a `PIC X`/`PIC A` `LINKAGE` leaf declared
+`USAGE BYTE-STRING` is its run-time byte length, exactly like a
+`DISPLAY` alphanumeric leaf (a 3-byte datum gives `3`, a 5-byte
+datum gives `5`, at every budget and optimization level). Plain
+`USAGE DATA` keeps its previous behaviour.
+
+## SEARCH steps INDEXED BY indices
+
+On the Cardano target, `SEARCH` over a table declared with
+`OCCURS ... INDEXED BY` steps the first `INDEXED BY` index,
+following COBOL. The scan starts from the index's current value,
+so the program `SET`s the index first, as in COBOL (an index that
+is never `SET` starts at `1`):
+
+```cobol
+       15 G OCCURS 2 TIMES INDEXED BY GI.
+          20 INPUT-N PIC 9(3).
+       ...
+           SET GI TO 1.
+           SEARCH G
+               WHEN INPUT-N(GI) = 7
+                   COMPUTE L = 1
+           END-SEARCH.
+```
+
+`WHEN` conditions are tested in order at each position, starting
+from the index's entry value (positions below it are skipped). On
+the first true `WHEN`, its statements run and the search ends
+with the index holding that position: on datum `[5, 7]` the
+search above stores `L = 1` with `GI = 2`; on `[7, 5]` it stores
+`L = 1` with `GI = 1`. If the index passes the table size (or
+starts above it), `AT END` runs when present, otherwise control
+continues after `END-SEARCH`. After an exhausted scan the index
+holds the table size plus one (`GI = 3` for the 2-element table
+above); when the scan never starts (entry above the size) the
+entry value is untouched. Tables without `INDEXED BY` keep the
+historical implicit `<table>_IDX` index, byte-for-byte.
+
+`SEARCH ... VARYING` follows the COBOL parallel rule: `VARYING`
+the table's own index name steps that index; `VARYING` an index of
+another table, or a `WORKING-STORAGE` numeric data item, increments
+it by the same amount and at the same time as the searched table's
+index — it is never assigned the position. A `LINKAGE` item in
+`VARYING` position is a located CBL-57 refusal where the parallel
+rule applies — on an `INDEXED BY` table with a `VARYING` name that
+reads as an integer (the search writes the VARYING item each
+position from its entry value); on a table without `INDEXED BY`
+the `VARYING` name binds locally, like the implicit index. With
+entry values `GI = 2`,
+`J = 1` on `[7, 5]`, `SEARCH G VARYING J WHEN INPUT-N(J) = 7`
+examines position 2 with `J = 1`, finds `7`, and ends with `GI =
+2`, `J = 1`; on exhaustion an item that started at `J0` with index
+entry `G0` holds `J0 + (n + 1 - G0)`. A `VARYING` name that names
+nothing declared — no `DATA DIVISION` item, `INDEXED BY` index, or
+flow-local binder — on an `INDEXED BY` table is a located CBL-83
+refusal (COBOL rejects the undeclared name; the silent literal is
+gone). A group or an alphanumeric item (declared, but not an
+integer at entry) keeps the historical position-literal binding,
+as do tables without `INDEXED BY`.
+
+`SEARCH ALL` is the same single-`WHEN` linear scan with the found
+position in the table index (CABOL has no `ASCENDING`/`DESCENDING
+KEY`), except the entry index is ignored: the scan always starts
+at position 1. On a miss the index holds the table size plus one
+(COBOL leaves the index unpredictable there; CABOL pins the
+serial-scan value deterministically). This holds on the pasted
+(inlined) path and the shared-`PERFORM` path, and for `LINKAGE`
+(datum) tables as well as `WORKING-STORAGE` tables — including a
+`SEARCH` nested in another `SEARCH`'s `WHEN`/`AT END` arm. A
+`SEARCH` inside an inline `PERFORM` loop (`VARYING`, `UNTIL`,
+`n TIMES`, `WITH TEST AFTER`, `VARYING ... IN` a map) leaves the
+stepped indices holding their last value after `END-PERFORM`, as
+in COBOL.
+As a compatibility alias, the implicit `<table>_IDX` steps
+alongside on `INDEXED BY` tables, so `WHEN`s written against it
+keep examining each position; the decided index is the
+`INDEXED BY` one.
+
+COBOL references: ISO/IEC 1989:2002 section 14.8.33 (format 1
+serial `SEARCH`, format 2 `SEARCH ALL`); IBM Enterprise COBOL for
+z/OS Language Reference, `SEARCH` statement (serial start from the
+index setting, "`VARYING` ... incremented by the same amount as,
+and at the same time as" the search index, "`SEARCH ALL` ...
+the initial setting of the index-name ... is ignored"). Index
+spelling is case-sensitive as in the rest of the compiler: `SET gi
+TO 2` with `INDEXED BY GI` binds a different spelling than the
+declared index the scan starts from. `SET` only assigns (`SET id
+TO operand`); use `COMPUTE GI = GI + 1` to step an index.
 
 ## FUNCTION argument kinds (CBL-74)
 
@@ -1451,6 +1616,37 @@ scripts/test_pluc_integration.sh
 | `scripts/compile_all_contracts.sh` | Batch compile all test contracts |
 | `scripts/regression_test.sh` | Compile test/contracts and compare to goldens (manual) |
 | `make test-golden-uplc` | Fail-closed recompile+diff of `test/golden/*.uplc` (H6; also in `make test`) |
+
+### Midnight gate skip
+
+Midnight is owned by a separate team. The family staging gate may skip the
+Midnight-owned test stanzas when the batch does not touch code Midnight
+links:
+
+```bash
+CABOL_GATE_SKIP_MIDNIGHT=1 dune test
+```
+
+With the variable set to `1`, each Midnight stanza prints exactly one line
+`SKIPPED (CABOL_GATE_SKIP_MIDNIGHT=1): <suite>` and exits 0. When it is
+unset, the suites run unchanged (same suites, same output). The skipped
+stanzas are `test_midnight` (773 tests, ~22 min in gate-r76),
+`reg_M49_bounded_tool_invocations` (3 tests, ~5 s) and the Midnight-only
+seeded properties `test_generated_properties` under `test/property`.
+`reg_C07_lexer_columns` links `cabol.midnight` too but also checks the
+lexer columns CABOL uses, so it always runs (21 tests, ~3 s). The switch
+lives only in the stanza actions (`test/dune`, `test/property/dune`,
+via `scripts/test/skip_unless.sh`); no Midnight source or test file changes.
+
+```bash
+scripts/test/midnight_affected.sh BASE HEAD
+```
+
+exits 0 (printing the matching paths) when `git diff --name-only BASE HEAD`
+touches `src/common/`, `src/parser/`, `src/validation/`, `src/midnight*`,
+`test/test_midnight*`, `test/golden/midnight/` or the Midnight stanzas'
+dune files — otherwise it exits 1. The gate may set
+`CABOL_GATE_SKIP_MIDNIGHT=1` only when the helper exits 1.
 
 ### Reference compilers for regression suites
 

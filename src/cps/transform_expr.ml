@@ -434,6 +434,127 @@ let is_iteration_binder ctx name =
 let filter_cbl62_kind ctx name kind =
   if is_cbl62_exempt ctx name then K_unknown else kind
 
+(** Lane 65 (ITEM A): the INDEXED BY index name declared on
+    [table_name]'s own OCCURS clause over explicit entry lists (the
+    context-based [first_indexed_by_name] below wraps this).
+    [None] for tables without INDEXED BY and for unknown names. *)
+let first_indexed_by_name_entries working_storage_entries linkage_records
+    table_name =
+  let rec scan entries =
+    List.find_map
+      (fun entry ->
+        match entry.node with
+        | DataDescription d when same_ident d.name table_name -> (
+            match d.occurs with
+            | Some (_, Some idx) -> Some (Some idx)
+            | _ -> Some None)
+        | DataDescription d -> scan d.subordinates
+        | ConditionName _ -> None)
+      entries
+  in
+  match scan working_storage_entries with
+  | Some found -> found
+  | None -> (
+      match
+        List.find_map (fun (_, _, entries) -> scan entries) linkage_records
+      with
+      | Some found -> found
+      | None -> None)
+
+(** Lane 65 (ITEM A): [search_stepped_indices] over explicit entry
+    lists (see the context-based wrapper below for the rule). *)
+let search_stepped_indices_entries working_storage_entries linkage_records
+    table_name varying =
+  let implicit = table_name ^ "_IDX" in
+  let add_uniq acc name =
+    if List.exists (fun u -> same_ident u name) acc then acc
+    else acc @ [ name ]
+  in
+  match
+    first_indexed_by_name_entries working_storage_entries linkage_records
+      table_name
+  with
+  | None -> (
+      match varying with
+      | Some v -> [ v ]
+      | None -> [ implicit ])
+  | Some idx -> (
+      let base =
+        match varying with
+        | Some v -> [ v ]
+        | None -> [ idx ]
+      in
+      let base =
+        if List.exists (fun u -> same_ident u idx) base then base
+        else base @ [ idx ]
+      in
+      add_uniq base implicit)
+
+let first_indexed_by_name ctx table_name =
+  first_indexed_by_name_entries ctx.working_storage_entries
+    ctx.linkage_records table_name
+
+let search_stepped_indices ctx table_name varying =
+  search_stepped_indices_entries ctx.working_storage_entries
+    ctx.linkage_records table_name varying
+
+(** Lane 65 r2 (B2/B4): whether a [SEARCH ... VARYING] name reads as
+    a plain integer in the pre-SEARCH context, so the COBOL
+    parallel-increment offset — and inline-loop accumulator threading
+    — can be computed from its entry value. True for flow-local
+    bindings (an outer SEARCH position [TLet], a loop counter or
+    accumulator: integers by construction; tables excluded), for
+    declared [INDEXED BY] names of any table (the program-outermost
+    [TLet] binds 1 and [SET] rebinds an integer), and for declared
+    data items with a numeric-storage picture (a LINKAGE one arrives
+    as Data and is unwrapped by the caller — see
+    [search_varying_is_data]). Anything else (undeclared names,
+    groups, alphanumeric items) keeps the legacy position-literal
+    binding, so those programs still compile exactly as before. *)
+let search_varying_reads_as_integer ctx v =
+  match List.assoc_opt v ctx.local_overrides with
+  | Some (_, K_table _) -> false
+  | Some _ -> true
+  | None ->
+      (* Declared [INDEXED BY] on any table (self-contained scan:
+         [collect_data_index_names] is defined later in this file). *)
+      let rec is_index entries =
+        List.exists
+          (fun entry ->
+            match entry.node with
+            | DataDescription d -> (
+                (match d.occurs with
+                | Some (_, Some idx) -> same_ident idx v
+                | _ -> false)
+                || is_index d.subordinates)
+            | ConditionName _ -> false)
+          entries
+      in
+      if
+        is_index ctx.working_storage_entries
+        || List.exists
+             (fun (_, _, entries) -> is_index entries)
+             ctx.linkage_records
+      then true
+      else (
+        match find_data_desc ctx v with
+        | None -> false
+        | Some _ -> (
+            match find_pic ctx v with
+            | Some pic -> Transform_perf.pic_is_numeric_storage pic
+            | None -> false))
+
+(** Lane 65 r2 (B2): whether the [VARYING] entry read needs a Data
+    unwrap — exactly the dynamic-subscript rule ([transform_operand]'s
+    [OpArrayAccess] arm): a LINKAGE-denoting name not shadowed by a
+    flow-local binding arrives as Data. Callers unwrap with
+    [PUnIData]; every other readable name reads as a raw integer. *)
+let search_varying_is_data ctx v =
+  (not (List.mem_assoc v ctx.local_overrides))
+  && Field_resolver.find_field_hierarchical ctx.linkage_records
+       ctx.linkage_param_names v
+     <> None
+
 (** Pre-pass: collect the multiply-bound names of a program
     (case-insensitive: the result holds uppercase spellings bound
     twice or more). Sources: every [DataDescription] name in
@@ -442,9 +563,10 @@ let filter_cbl62_kind ctx name kind =
     LINKAGE record names themselves; every condition name (88);
     every SELECT-bound name in the ENVIRONMENT DIVISION; every
     SCRIPT-PARAMETERS name; every EVALUATE MATCHING arm bind (["_"]
-    excluded, like the lowering); every SEARCH binder (the VARYING
-    index, or the synthesized [<table>_IDX] when no VARYING names
-    one) and every PERFORM VARYING MAP key/value; the PROCEDURE
+    excluded, like the lowering); every SEARCH binder (the stepped
+    set — VARYING name and/or first INDEXED BY index and/or the
+    synthesized [<table>_IDX]; lane 65 ITEM A) and every PERFORM
+    VARYING MAP key/value; the PROCEDURE
     USING name and every entry USING name. Accumulators, LINKAGE
     leaf caches and threaded function-paragraph parameters carry the
     SAME item's value (exactly like PERFORM VARYING accumulators),
@@ -523,13 +645,16 @@ let compute_cbl62_multiply_bound (prog : Cabol_common.Ast.program) : string list
         (match on_size_error with Some s -> walk_stmts s | None -> ());
         (match not_on_size_error with Some s -> walk_stmts s | None -> ())
     | SearchStmt (SearchBasic { varying; table_name; at_end; when_clauses }) ->
-        (match varying with
-        | Some v -> bump v
-        | None -> bump (table_name ^ "_IDX"));
+        (* Lane 65 (ITEM A): every index the lowering steps binds. *)
+        List.iter bump
+          (search_stepped_indices_entries data.working_storage
+             data.linkage_records table_name varying);
         walk_stmts at_end;
         List.iter (fun (_, s) -> walk_stmts s) when_clauses
     | SearchStmt (SearchAll { table_name; at_end; when_clause }) ->
-        bump (table_name ^ "_IDX");
+        List.iter bump
+          (search_stepped_indices_entries data.working_storage
+             data.linkage_records table_name None);
         walk_stmts at_end;
         walk_stmts (snd when_clause)
     | _ -> ()
@@ -1637,6 +1762,23 @@ let raise_cbl62 ctx ?loc field occurs_name count =
              "error: [CBL-62] %s is a variable-length table (%s OCCURS \
               DYNAMIC); use %s(n)"
              field occurs_name field))
+
+(** Raise the located CBL-82 diagnostic (lane 64): a subscripted read
+    under OCCURS levels that cannot lower — the wrong subscript count
+    for the descent, or a descent crossing an unsupported table shape.
+    [~loc] carries the reference's own span when the caller has one,
+    otherwise the enclosing statement span (same rule as CBL-62).
+    Cardano target only (same gate as CBL-57/CBL-62); on any other
+    target this is a no-op so a Midnight program keeps its previous
+    behaviour. *)
+let raise_cbl82 ctx ?loc msg =
+  if ctx.cbl57_active then
+    let at =
+      match loc with
+      | Some _ as l -> l
+      | None -> !Utils.current_stmt_loc
+    in
+    Error.raise_located at ("error: [CBL-82] " ^ msg)
 
 (** Resolve an operand's own source span from the parser's
     read-operand table ([program.read_operand_spans]): first by
@@ -3049,6 +3191,12 @@ let is_linkage_field_expr ctx expr =
       Field_resolver.resolve_qualified_field
         ctx.linkage_records ctx.linkage_param_names field records <> None
   | AEOperand (OpArrayAccess (_, _)) -> true
+  | AEOperand (OpQualifiedArray (_, _, _)) -> true
+      (* Lane 70 (Q1): a qualified subscripted read yields the same
+         Data element the unqualified read of the selected declaration
+         yields (a LINKAGE list element, or a WS list element — every
+         OCCURS list holds Data at either origin), so consumers unwrap
+         it exactly like the unqualified form. *)
   | _ -> false
 
 (** M4: under Minting, the declared payload child (e.g.
@@ -3700,18 +3848,18 @@ let check_cbl77_program ctx prog =
       | SearchStmt
           (SearchBasic { table_name; varying; at_end; when_clauses }) ->
           check_cbl77_bare ctx ~loc:(id_loc sloc table_name) table_name;
-          let index_var =
-            match varying with
-            | Some v -> v
-            | None -> table_name ^ "_IDX"
-          in
+          (* Lane 65 (ITEM A): the WHEN conditions observe every
+             stepped index through the binders (the lowering
+             evaluates them in [inner_ctx] with each stepped
+             override installed). *)
+          let stepped = search_stepped_indices ctx table_name varying in
           let ctx' =
             {
               ctx with
               local_overrides =
-                (index_var, (index_var, K_element))
-                :: ctx.local_overrides;
-              iteration_binders = index_var :: ctx.iteration_binders;
+                List.map (fun v -> (v, (v, K_element))) stepped
+                @ ctx.local_overrides;
+              iteration_binders = stepped @ ctx.iteration_binders;
             }
           in
           (* CBL-77 (lane 39): the WHEN conditions observe the SEARCH
@@ -3727,14 +3875,14 @@ let check_cbl77_program ctx prog =
           stmts ctx' at_end
       | SearchStmt (SearchAll { table_name; at_end; when_clause }) ->
           check_cbl77_bare ctx ~loc:(id_loc sloc table_name) table_name;
+          let stepped = search_stepped_indices ctx table_name None in
           let ctx' =
             {
               ctx with
               local_overrides =
-                (table_name ^ "_IDX", (table_name ^ "_IDX", K_element))
-                :: ctx.local_overrides;
-              iteration_binders =
-                (table_name ^ "_IDX") :: ctx.iteration_binders;
+                List.map (fun v -> (v, (v, K_element))) stepped
+                @ ctx.local_overrides;
+              iteration_binders = stepped @ ctx.iteration_binders;
             }
           in
           let w, body = when_clause in
@@ -5928,23 +6076,24 @@ let lane37_search_homonym_int ctx v =
     positions the WHEN bodies are absent from the term and walked
     not at all. *)
 let lane37_search_scopes ctx scope table_name varying =
-  let entry_opt =
-    match varying with
-    | None -> Some (ScopeSearch (table_name ^ "_IDX"))
-    | Some v -> Some (ScopeSearch v)
+  (* Lane 65 (ITEM A): one entry per stepped index — the WHEN
+     bodies (and, on the exhausted path, AT END) observe every
+     stepped spelling through the lowering's position TLets. *)
+  let entries =
+    List.map
+      (fun v -> ScopeSearch v)
+      (search_stepped_indices ctx table_name varying)
   in
   let positions = lane37_search_has_positions ctx table_name in
-  let when_scope =
-    match entry_opt with
-    | Some e when positions -> e :: scope
-    | _ -> scope
-  in
+  let when_scope = if positions then entries @ scope else scope in
   let at_end_scope =
-    match entry_opt with
-    | Some (ScopeSearch v as e)
-      when positions || lane37_search_homonym_int ctx v ->
-        e :: scope
-    | _ -> scope
+    List.filter
+      (function
+        | ScopeSearch v ->
+            positions || lane37_search_homonym_int ctx v
+        | _ -> false)
+      entries
+    @ scope
   in
   (when_scope, at_end_scope, positions)
 
@@ -6105,12 +6254,15 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
       let when_scope, at_end_scope, positions =
         lane37_search_scopes ctx scope table_name varying
       in
-      let index_var =
-        match varying with Some v -> v | None -> table_name ^ "_IDX"
-      in
+      (* Lane 65 (ITEM A): every stepped index binds a surviving
+         [Int] write (one position TLet per spelling). *)
+      let stepped = search_stepped_indices ctx table_name varying in
       (if positions then
-         at_here ~binder:true (lane37_write_keys ctx index_var)
-           (W_always `Int) (Some index_var)
+         List.concat_map
+           (fun index_var ->
+             at_here ~binder:true (lane37_write_keys ctx index_var)
+               (W_always `Int) (Some index_var))
+           stepped
        else [])
       @ lane37_writes_of_stmts ctx at_end_scope at_end
       @ (if positions then
@@ -6123,13 +6275,16 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
       let when_scope, at_end_scope, positions =
         lane37_search_scopes ctx scope table_name None
       in
-      (* Z1: same surviving index binding as SearchBasic (the
-         synthesized [<table>_IDX]; usually unreferenceable, hence a
+      (* Z1: same surviving index binding as SearchBasic (lane 65:
+         every stepped spelling; usually unreferenceable, hence a
          no-op write, but exact when a homonym names it). *)
-      let index_var = table_name ^ "_IDX" in
+      let stepped = search_stepped_indices ctx table_name None in
       (if positions then
-         at_here ~binder:true (lane37_write_keys ctx index_var)
-           (W_always `Int) (Some index_var)
+         List.concat_map
+           (fun index_var ->
+             at_here ~binder:true (lane37_write_keys ctx index_var)
+               (W_always `Int) (Some index_var))
+           stepped
        else [])
       @ lane37_writes_of_stmts ctx at_end_scope at_end
       @ (if positions then lane37_writes_of_stmts ctx when_scope body
@@ -6251,7 +6406,9 @@ and lane37_writes_of_opt_list ctx (scope : lane37_scope) = function
 (** Lane 34 round 11 (Z1, controller decision "shrink the seam"):
     every spelling a binder form binds, anywhere in the program — one
     uppercase entry per binder occurrence, so multiplicity counts.
-    SEARCH VARYING index (gated on unrolled positions exactly like
+    SEARCH stepped indices (lane 65 ITEM A: the VARYING name and/or
+    first INDEXED BY index and/or [<table>_IDX]; gated on unrolled
+    positions exactly like
     the write walk: with no position the lowering emits no index
     TLet), EVALUATE MATCHING arm bind (["_" ] binds nothing), PERFORM
     VARYING ... IN key/value install and PERFORM VARYING counter.
@@ -6270,11 +6427,10 @@ let rec lane34_binds_of_stmt ctx st =
   match st.node with
   | SearchStmt (SearchBasic { table_name; varying; at_end; when_clauses; _ })
     ->
-      let index_var =
-        match varying with Some v -> v | None -> table_name ^ "_IDX"
-      in
+      (* Lane 65 (ITEM A): every stepped spelling binds. *)
+      let stepped = search_stepped_indices ctx table_name varying in
       (if lane37_search_has_positions ctx table_name then
-         [ String.uppercase_ascii index_var ]
+         List.map String.uppercase_ascii stepped
        else [])
       @ lane34_binds_of_stmts ctx at_end
       @ List.concat_map
@@ -6282,9 +6438,10 @@ let rec lane34_binds_of_stmt ctx st =
           when_clauses
   | SearchStmt
       (SearchAll { table_name; at_end; when_clause = (_, body); _ }) ->
-      let index_var = table_name ^ "_IDX" in
+      (* Lane 65 (ITEM A): every stepped spelling binds. *)
+      let stepped = search_stepped_indices ctx table_name None in
       (if lane37_search_has_positions ctx table_name then
-         [ String.uppercase_ascii index_var ]
+         List.map String.uppercase_ascii stepped
        else [])
       @ lane34_binds_of_stmts ctx at_end
       @ lane34_binds_of_stmts ctx body
@@ -6571,6 +6728,23 @@ let lane37_linkage_desc_kind (d : data_description) =
     | Some pic when lane37_pic_is_alpha pic -> `Bytes
     | _ -> `Unknown
   else `Unknown
+
+(** Lane 65 (ITEM B): a [PIC X]/[PIC A] LINKAGE leaf declared
+    [USAGE BYTE-STRING] holds raw bytes at runtime exactly like a
+    DISPLAY alphanumeric leaf, so LENGTH OF measures its run-time
+    byte length through the same arm. [declared_type] preserves the
+    BYTE-STRING spelling; the [usage] itself is [Data], shared with
+    USAGE DATA, which keeps today's lowering. The OCCURS and
+    group gates at the use site apply unchanged (a bare OCCURS
+    leaf still refuses CBL-81, a group CBL-71). *)
+let lane37_linkage_is_byte_string_leaf (d : data_description) =
+  (not (has_data_children d))
+  && d.occurs = None && (not d.occurs_dynamic)
+  && d.map_of = None && (not d.optional_item)
+  && d.declared_type = Some DtByteString
+  && (match d.picture with
+     | Some pic -> lane37_pic_is_alpha pic
+     | None -> false)
 
 let lane37_linkage_kind ctx name =
   (* F3: the datum's own resolved chain — the same hierarchical
@@ -8500,32 +8674,78 @@ let refuse_bare_occurs_leaf_length_of ctx expr id linkage_chain =
               | Some (n, _) when n > 0 -> true
               | _ -> leaf.occurs_dynamic
             in
+            (* Lane 65 (ITEM C, N4): when the refused name is itself a
+               group, the hint names a subscripted PIC leaf under it
+               (a bare [H(1)] would still be a group and hit CBL-71);
+               leaves keep today's message. *)
+            let rec first_pic_leaf subs =
+              List.find_map
+                (fun (entry : data_entry node) ->
+                  match entry.node with
+                  | DataDescription d -> (
+                      match d.picture with
+                      | Some _ when not (has_data_children d) -> Some d.name
+                      | _ -> first_pic_leaf d.subordinates)
+                  | ConditionName _ -> None)
+                subs
+            in
+            let group_hint occ_name table_phrase =
+              match first_pic_leaf leaf.subordinates with
+              | Some leaf_name ->
+                  Printf.sprintf
+                    "%s is a group element of the table %s %s; use a \
+                     subscripted PIC leaf, e.g. %s(1)"
+                    id occ_name table_phrase leaf_name
+              | None ->
+                  Printf.sprintf
+                    "%s is a group element of the table %s %s; \
+                     subscript the table to a PIC leaf"
+                    id occ_name table_phrase
+            in
+            let is_group = has_data_children leaf in
             if leaf_has_occurs then ()
             else
               match nearest_occurs_desc (List.rev rest_rev) with
               | None -> ()
               | Some occ -> (
                   let at = length_operand_loc expr () in
+                  let occ_name = occ.name in
                   match occ.occurs with
                   | Some (n, _) when n > 0 ->
+                      let message =
+                        if is_group then
+                          group_hint occ_name
+                            (Printf.sprintf "(OCCURS %d TIMES)" n)
+                        else
+                          Printf.sprintf
+                            "%s is an element of the table %s (OCCURS \
+                             %d TIMES); use a subscript, e.g. %s(1)"
+                            id occ_name n id
+                      in
                       Error.raise
-                        (Error.StringRule
-                           ( at,
-                             "CBL-81",
-                             Printf.sprintf
-                               "%s is an element of the table %s (OCCURS \
-                                %d TIMES); use a subscript, e.g. %s(1)"
-                               id occ.name n id ))
+                        (Error.StringRule (at, "CBL-81", message))
                   | _ when occ.occurs_dynamic ->
+                      let message =
+                        if is_group then
+                          Printf.sprintf
+                            "%s is a group element of the variable-length \
+                             table %s (OCCURS DYNAMIC); %s"
+                            id occ_name
+                            (match first_pic_leaf leaf.subordinates with
+                            | Some leaf_name ->
+                                Printf.sprintf
+                                  "use a subscripted PIC leaf, e.g. %s(1)"
+                                  leaf_name
+                            | None -> "subscript the table to a PIC leaf")
+                        else
+                          Printf.sprintf
+                            "%s is an element of the variable-length \
+                             table %s (OCCURS DYNAMIC); use a subscript, \
+                             e.g. %s(1)"
+                            id occ_name id
+                      in
                       Error.raise
-                        (Error.StringRule
-                           ( at,
-                             "CBL-81",
-                             Printf.sprintf
-                               "%s is an element of the variable-length \
-                                table %s (OCCURS DYNAMIC); use a \
-                                subscript, e.g. %s(1)"
-                               id occ.name id ))
+                        (Error.StringRule (at, "CBL-81", message))
                   | _ -> ()))
         | [] -> ())
     | None -> ()
@@ -9750,363 +9970,30 @@ and transform_operand ?(whole = None) ?loc ctx op =
               TApp (TApp (TVar walker_fn, [TVar entries_var]),
                             [key_data])))
       | None ->
-      match Field_resolver.find_occurs_parent
+      match Field_resolver.find_occurs_descent
               ctx.linkage_records ctx.linkage_param_names arr with
-      | Some occurs_info ->
-          (* Sub-field of OCCURS group: split access at group boundary.
-             1. Access the group (single-level TSelect via codegen FIELD-INDEX)
-             2. Index the list (OCCURS array access with COBOL 1-based indexing)
-             3. Destructure element to extract sub-field (UnConstrData chain,
-                or UnMapData for Map-typed groups like MINT). *)
-          let group_term =
-            field_access_from_result ctx occurs_info.group_result in
-          let sub_pos = occurs_info.sub_field_position in
-          (* The group's COBOL name lives at the end of field_path. *)
-          let group_name =
-            let path = occurs_info.group_result.field_path in
-            match List.rev path with
-            | last :: _ -> last
-            | [] -> arr
-          in
-          let shape = classify_occurs_group ctx group_name in
-          (* Walk through [cobol_idx] tail-list applications, then yield
-             the head element to the [on_head] continuation. *)
-          let walk_to_head cobol_idx list_term on_head =
-            let rec apply_tails n term =
-              if n <= 0 then
-                let k = fresh_cont "head" in
-                let elem = fresh_var "elem" in
-                TLetCont (k, [elem], on_head elem,
-                  TPrimApp (PHeadList, [term], k))
-              else
-                let k = fresh_cont "tail" in
-                let tail_result = fresh_var "tail" in
-                TLetCont (k, [tail_result],
-                  apply_tails (n - 1) (TVar tail_result),
-                  TPrimApp (PTailList, [term], k))
-            in
-            apply_tails cobol_idx list_term
-          in
-          (* Destructure an OCCURS-list element via UnConstrData →
-             SndPair → access at [sub_pos]. *)
-          let constr_subfield elem =
-            let pair_var = fresh_var "epair" in
-            let fields_var = fresh_var "efields" in
-            let result_var = fresh_var "subfield" in
-            bind_primop PUnConstrData [TVar elem] pair_var
-              (bind_primop PSndPair [TVar pair_var] fields_var
-                (let rec access_at list_v pos result body =
-                   if pos = 0 then
-                     bind_primop PHeadList [TVar list_v] result body
-                   else
-                     let tl = fresh_var "tl" in
-                     bind_primop PTailList [TVar list_v] tl
-                       (access_at tl (pos - 1) result body)
-                 in
-                 access_at fields_var sub_pos result_var (TVar result_var)))
-          in
-          (* Flat Map K V destructuring. The OCCURS element is a
-             Pair Data Data:
-               sub_pos 0 = key   = fstPair
-               sub_pos 1 = value = sndPair
-             For now we only support these two positions. *)
-          let map_subfield entry =
-            let result_var = fresh_var "mapsub" in
-            if sub_pos = 0 then
-              bind_primop PFstPair [TVar entry] result_var (TVar result_var)
-            else
-              bind_primop PSndPair [TVar entry] result_var (TVar result_var)
-          in
-          (* Nested Map K (Map K' V): the OCCURS group is a 2-level
-             flattened (outer_key, inner_key, inner_value) view, e.g.
-             MINT = Value = Map CurrencySymbol (Map TokenName Integer):
-               sub_pos 0 = outer key (POLICY-ID)
-                         = fstPair entry
-               sub_pos 1 = inner key (ASSET-NAME)
-                         = fstPair (headList (unMapData (sndPair entry)))
-               sub_pos 2 = inner value (QUANTITY)
-                         = sndPair (headList (unMapData (sndPair entry)))
-             Higher [sub_pos] is unsupported and falls through to
-             [constr_subfield] for diagnostics. *)
-          let nested_map_subfield entry =
-            let res = fresh_var "nmapsub" in
-            if sub_pos = 0 then
-              bind_primop PFstPair [TVar entry] res (TVar res)
-            else
-              let inner_data = fresh_var "inner_map" in
-              let inner_entries = fresh_var "inner_entries" in
-              let inner_head = fresh_var "inner_head" in
-              bind_primop PSndPair [TVar entry] inner_data
-                (bind_primop PUnMapData [TVar inner_data] inner_entries
-                  (bind_primop PHeadList [TVar inner_entries] inner_head
-                    (let pick =
-                       if sub_pos = 1 then PFstPair
-                       else PSndPair
-                     in
-                     bind_primop pick [TVar inner_head] res (TVar res))))
-          in
-          (* Pick the per-element destructuring strategy based on the
-             group's shape. *)
-          let destructure_element elem =
-            match shape with
-            | OccursList -> constr_subfield elem
-            | OccursMap -> map_subfield elem
-            | OccursMap2 -> nested_map_subfield elem
-          in
-          (* For Map groups the outer list to index over is the entries
-             of [unMapData group]; for Constr-list groups it's the
-             group term itself. Wrap [list_term] so the apply_tails
-             walk reaches the right element source. *)
-          let wrap_list_source list_term k =
-            match shape with
-            | OccursList ->
-                (* DEF-B-04: the group access chain yields the OCCURS
-                   list as Plutus [List Data] (a datum field or txInfo
-                   field); headList/tailList need the UPLC list, so
-                   unwrap once here — same convention as the flat-array
-                   path's PUnListData wrap for LINKAGE arrays. *)
-                let entries = fresh_var "grp_unlist" in
-                bind_primop PUnListData [list_term] entries (k (TVar entries))
-            | OccursMap | OccursMap2 ->
-                let entries = fresh_var "mentries" in
-                bind_primop PUnMapData [list_term] entries (k (TVar entries))
-          in
-          let generate_indexed_subfield list_term idx =
-            wrap_list_source list_term (fun source ->
-              match idx with
-              | OpInteger n ->
-                  if n < 1 then
-                    Error.raise (UnsupportedPattern
-                      (Printf.sprintf
-                         "OCCURS-group subfield index %d is not 1-based" n));
-                  (* COBOL 1-based → 0-based: subtract 1 *)
-                  walk_to_head (n - 1) source destructure_element
-              | _ ->
-                  (* DEF-B-04 / D-7: dynamic COBOL 1-based index. This
-                     path used to fall back to the head element silently.
-                     Emit the same fix-combinator walker the flat-array
-                     path uses: walk the list while decrementing a
-                     0-based counter, destructuring the head element when
-                     the counter reaches 0. Same overrun contract as the
-                     flat path — headList/tailList on an exhausted list
-                     fault at runtime. *)
-                  let idx_term = transform_operand ctx idx in
-                  (* A LINKAGE index operand arrives as Data [I n]; the
-                     walker's counter math needs the raw integer. *)
-                  let idx_is_data =
-                    match idx with
-                    | OpIdentifier id ->
-                        (not (List.mem_assoc id ctx.local_overrides))
-                        && Field_resolver.find_field_hierarchical
-                             ctx.linkage_records ctx.linkage_param_names id
-                           <> None
-                    | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
-                    | OpArrayAccess _ -> true
-                    | OpLiteral _ | OpInteger _ | OpBool _
-                    | OpFunctionCall _ -> false
-                  in
-                  let bind_idx body =
-                    if idx_is_data then
-                      let raw = fresh_var "fnd_idxraw" in
-                      let unwrapped = fresh_var "fnd_idxint" in
-                      TLet (raw, idx_term,
-                        bind_primop PUnIData [TVar raw] unwrapped
-                          (body (TVar unwrapped)))
-                    else body idx_term
-                  in
-                  let find_fn = fresh_var "grp_find" in
-                  let self = fresh_var "self" in
-                  let lst_param = fresh_var "fnd_lst" in
-                  let idx_param = fresh_var "fnd_idx" in
-                  let zero_check = fresh_var "fnd_iz" in
-                  let tail_var = fresh_var "fnd_t" in
-                  let dec_var = fresh_var "fnd_dec" in
-                  let one_var = fresh_var "fnd_one" in
-                  let head_var = fresh_var "fnd_h" in
-                  let zero_v = fresh_var "zero" in
-                  let zero_branch =
-                    bind_primop PHeadList [TVar lst_param] head_var
-                      (destructure_element head_var)
-                  in
-                  let recurse_branch =
-                    bind_primop PTailList [TVar lst_param] tail_var
-                      (TLet (one_var, mk_value (VInt 1),
-                        bind_primop PSub [TVar idx_param; TVar one_var]
-                          dec_var
-                          (TApp (TVar self, [TVar tail_var; TVar dec_var]))))
-                  in
-                  let body_term =
-                    TLet (zero_v, mk_value (VInt 0),
-                      let k_eq = fresh_cont "fnd_iz" in
-                      TLetCont (k_eq, [zero_check],
-                        TIf (TVar zero_check, zero_branch, recurse_branch),
-                        TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
-                  in
-                  let zero_based_idx = fresh_var "fnd_zi" in
-                  let cobol_one = fresh_var "fnd_cobol_one" in
-                  bind_idx (fun idx_term ->
-                    TLet (find_fn,
-                      TApp (mk_value (VBuiltin "fix"), [
-                        TApp (mk_value (VBuiltin "lambda"), [
-                          TVar self;
-                          TApp (mk_value (VBuiltin "lambda"), [
-                            TVar lst_param;
-                            TApp (mk_value (VBuiltin "lambda"), [
-                              TVar idx_param;
-                              body_term])])])]),
-                      TLet (cobol_one, mk_value (VInt 1),
-                        let k_sub = fresh_cont "fnd_zi" in
-                        TLetCont (k_sub, [zero_based_idx],
-                          TApp (TApp (TVar find_fn, [source]),
-                            [TVar zero_based_idx]),
-                          TPrimApp (PSub, [idx_term; TVar cobol_one],
-                            k_sub))))))
-          in
-          (match indices with
-           | [idx] -> generate_indexed_subfield group_term idx
-           | _ ->
-               List.fold_left
-                 (fun acc_term idx -> generate_indexed_subfield acc_term idx)
-                 group_term indices)
-      | None ->
-          (* Not inside an OCCURS group: flat-array element access.
-             COBOL arr(N) is 1-based, mapping to UPLC list index N-1.
-             The OCCURS-subfield path already does this conversion; the
-             flat path used to apply N tail-list calls directly, which
-             made arr(1) resolve to UPLC index 1. The corresponding
-             ListUpdate write path consumes the same N, so this fix
-             realigns both read and write to the COBOL convention. *)
-          (* For LINKAGE OCCURS leaves (e.g. `05 PKH PIC X(28) OCCURS 3`
-             where PKH is itself the OCCURS array, no inner sub-fields)
-             [transform_identifier] returns the Data field access chain
-             — a Plutus [List Data]. tailList/headList operate on UPLC
-             lists, not on Data, so wrap with UnListData first. WS
-             arrays are already UPLC List Data via build_data_list_init,
-             so the fallback uses the bare term. *)
-          let arr_raw = fst (transform_identifier ctx arr) in
-          let arr_is_linkage =
-            Field_resolver.find_field_hierarchical
-              ctx.linkage_records ctx.linkage_param_names arr <> None
-          in
-          let arr_term =
-            if arr_is_linkage then
-              let unwrapped = fresh_var "arr_unlist" in
-              bind_primop PUnListData [arr_raw] unwrapped (TVar unwrapped)
-            else
-              arr_raw
-          in
-          let generate_list_access list_term idx =
-            match idx with
-            | OpInteger n ->
-                if n < 1 then
-                  Error.raise (UnsupportedPattern
-                    (Printf.sprintf
-                       "Array index %d is not 1-based" n));
-                let cobol_idx = n - 1 in
-                let rec apply_tails n term =
-                  if n <= 0 then
-                    let k = fresh_cont "head" in
-                    let result = fresh_var "elem" in
-                    TLetCont (k, [result], TVar result,
-                      TPrimApp (PHeadList, [term], k))
-                  else
-                    let k = fresh_cont "tail" in
-                    let tail_result = fresh_var "tail" in
-                    TLetCont (k, [tail_result],
-                      apply_tails (n - 1) (TVar tail_result),
-                      TPrimApp (PTailList, [term], k))
-                in
-                apply_tails cobol_idx list_term
-            | _ ->
-                (* Dynamic (non-literal) COBOL 1-based index. Mirrors
-                   ListUpdate.update_at_dynamic_index: emit a fix that
-                   walks the list while decrementing a 0-based counter,
-                   returning [headList lst] when the counter reaches 0,
-                   otherwise recursing on [tailList lst].
-
-                   The COBOL 1-based → 0-based conversion happens once
-                   outside the loop; the recursive body is purely
-                   0-indexed. *)
-                let idx_term = transform_operand ctx idx in
-                (* DEF-B-04: a LINKAGE index operand arrives as Data
-                   [I n]; the walker's counter math needs the raw
-                   integer (same treatment as the OCCURS-group walker). *)
-                let idx_is_data =
-                  match idx with
-                  | OpIdentifier id ->
-                      (not (List.mem_assoc id ctx.local_overrides))
-                      && Field_resolver.find_field_hierarchical
-                           ctx.linkage_records ctx.linkage_param_names id
-                         <> None
-                  | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
-                  | OpArrayAccess _ -> true
-                  | OpLiteral _ | OpInteger _ | OpBool _
-                  | OpFunctionCall _ -> false
-                in
-                let bind_idx body =
-                  if idx_is_data then
-                    let raw = fresh_var "fnd_idxraw" in
-                    let unwrapped = fresh_var "fnd_idxint" in
-                    TLet (raw, idx_term,
-                      bind_primop PUnIData [TVar raw] unwrapped
-                        (body (TVar unwrapped)))
-                  else body idx_term
-                in
-                let find_fn = fresh_var "idx_find" in
-                (* DEF-B-09: freshen the self binder. *)
-                let self = fresh_var "self" in
-                let lst_param = fresh_var "fnd_lst" in
-                let idx_param = fresh_var "fnd_idx" in
-                let zero_check = fresh_var "fnd_iz" in
-                let tail_var = fresh_var "fnd_t" in
-                let dec_var = fresh_var "fnd_dec" in
-                let one_var = fresh_var "fnd_one" in
-                let head_var = fresh_var "fnd_h" in
-                let zero_branch =
-                  bind_primop PHeadList [TVar lst_param] head_var
-                    (TVar head_var)
-                in
-                let recurse_branch =
-                  bind_primop PTailList [TVar lst_param] tail_var
-                    (TLet (one_var, mk_value (VInt 1),
-                      bind_primop PSub [TVar idx_param; TVar one_var] dec_var
-                        (TApp (TApp (TVar self, [TVar tail_var]),
-                          [TVar dec_var]))))
-                in
-                let zero_v = fresh_var "zero" in
-                let body_term =
-                  TLet (zero_v, mk_value (VInt 0),
-                    let k_eq = fresh_cont "fnd_iz" in
-                    TLetCont (k_eq, [zero_check],
-                      TIf (TVar zero_check, zero_branch, recurse_branch),
-                      TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
-                in
-                let zero_based_idx = fresh_var "fnd_zi" in
-                let cobol_one = fresh_var "fnd_cobol_one" in
-                bind_idx (fun idx_term ->
-                  TLet (find_fn,
-                    TApp (mk_value (VBuiltin "fix"), [
-                      TApp (mk_value (VBuiltin "lambda"), [
-                        TVar self;
-                        TApp (mk_value (VBuiltin "lambda"), [
-                          TVar lst_param;
-                          TApp (mk_value (VBuiltin "lambda"), [
-                            TVar idx_param;
-                            body_term])])])]),
-                    TLet (cobol_one, mk_value (VInt 1),
-                      let k_sub = fresh_cont "fnd_zi" in
-                      TLetCont (k_sub, [zero_based_idx],
-                        TApp (TApp (TVar find_fn, [list_term]),
-                          [TVar zero_based_idx]),
-                        TPrimApp (PSub, [idx_term; TVar cobol_one],
-                          k_sub)))))
-          in
-          match indices with
-          | [idx] -> generate_list_access arr_term idx
-          | _ ->
-              List.fold_left
-                (fun acc_term idx -> generate_list_access acc_term idx)
-                arr_term indices)
+      | Supported ({ steps = [ Field_resolver.Field _ ]; _ } as occurs_info) ->
+          (* Lane 70: the direct-child lowering lives in
+             [lower_direct_occurs_child], shared with the qualified
+             read of the same declaration. *)
+          lower_direct_occurs_child ctx arr indices occurs_info
+      | Supported occurs_info ->
+          (* Lane 64: the leaf sits under intermediate groups below
+             the OCCURS table (or under nested OCCURS tables): index
+             the table, then walk the groups to the leaf. Shared with
+             the shared-PERFORM function bodies, which lower through
+             this same [transform_operand]. *)
+          transform_nested_occurs_read ?loc ctx arr indices occurs_info
+      | Unsupported msg ->
+          raise_cbl82 ctx ?loc msg;
+          (* Defensive: the CBL-82 gate is Cardano-only; on other
+             targets keep a failing term rather than the old fault. *)
+          TError "CBL-82: unsupported OCCURS descent"
+      | No_occurs_above ->
+          (* Lane 70: the flat lowering lives in
+             [lower_flat_occurs_element], shared with the qualified
+             read of a WORKING-STORAGE declaration. *)
+          lower_flat_occurs_element ctx arr indices)
   | OpQualified (field, record) -> (
       (* The shared operand resolution: the term, the CBL-62 kind
          and the classifiers all see the same declaration. *)
@@ -10219,126 +10106,66 @@ and transform_operand ?(whole = None) ?loc ctx op =
             refuse_returned_kind ctx ?loc field kind);
           term)
   | OpQualifiedArray (field, record, indices) -> (
-      (* DEF-B-05: this read used to emit [TPrimApp (PListNth, [list;
-         idx], fresh_cont "array") with the continuation never bound —
-         the CPS validator rejected every program using it — with the
-         args swapped against the codegen's [index; list] order, and the
-         COBOL 1-based index passed to the 0-based walk (so ARR(0) sent
-         the O2 array-access pass into unbounded [generate_access
-         (idx-1)] recursion). Mirror the flat-array read path instead:
-         1-based literal/dynamic indexing over the unwrapped list. *)
-      let arr_raw =
-        TSelect (fst (transform_identifier ctx record), field)
-      in
-      let arr_is_linkage =
-        Field_resolver.find_field_hierarchical
-          ctx.linkage_records ctx.linkage_param_names record <> None
-      in
-      let field_term =
-        if arr_is_linkage then
-          let unwrapped = fresh_var "arr_unlist" in
-          bind_primop PUnListData [arr_raw] unwrapped (TVar unwrapped)
-        else
-          arr_raw
-      in
-      let one_index () acc_term =
-        let k = fresh_cont "head" in
-        let result = fresh_var "elem" in
-        TLetCont (k, [result], TVar result,
-          TPrimApp (PHeadList, [acc_term], k))
-      in
-      let literal_index n acc_term =
-        if n < 1 then
-          Error.raise (UnsupportedPattern
-            (Printf.sprintf
-               "Qualified array index %d is not 1-based (in %s OF %s)"
-               n field record));
-        let rec apply_tails m term =
-          if m <= 0 then one_index () term
-          else
-            let k = fresh_cont "tail" in
-            let tail_result = fresh_var "tail" in
-            TLetCont (k, [tail_result],
-              apply_tails (m - 1) (TVar tail_result),
-              TPrimApp (PTailList, [term], k))
-        in
-        apply_tails (n - 1) acc_term
-      in
-      let dynamic_index idx acc_term =
-        let idx_term = transform_operand ctx idx in
-        (* LINKAGE index operands arrive as Data [I n] — unwrap before
-           the walker's counter math (same as the other dynamic walks). *)
-        let idx_is_data =
-          match idx with
-          | OpIdentifier id ->
-              (not (List.mem_assoc id ctx.local_overrides))
-              && Field_resolver.find_field_hierarchical
-                   ctx.linkage_records ctx.linkage_param_names id <> None
-          | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
-          | OpArrayAccess _ -> true
-          | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ -> false
-        in
-        let bind_idx body =
-          if idx_is_data then
-            let raw = fresh_var "qa_idxraw" in
-            let unwrapped = fresh_var "qa_idxint" in
-            TLet (raw, idx_term,
-              bind_primop PUnIData [TVar raw] unwrapped (body (TVar unwrapped)))
-          else body idx_term
-        in
-        let find_fn = fresh_var "qa_find" in
-        let self = fresh_var "self" in
-        let lst_param = fresh_var "qa_lst" in
-        let idx_param = fresh_var "qa_idx" in
-        let zero_check = fresh_var "qa_iz" in
-        let tail_var = fresh_var "qa_t" in
-        let dec_var = fresh_var "qa_dec" in
-        let one_var = fresh_var "qa_one" in
-        let head_var = fresh_var "qa_h" in
-        let zero_v = fresh_var "zero" in
-        let zero_branch =
-          bind_primop PHeadList [TVar lst_param] head_var (TVar head_var)
-        in
-        let recurse_branch =
-          bind_primop PTailList [TVar lst_param] tail_var
-            (TLet (one_var, mk_value (VInt 1),
-              bind_primop PSub [TVar idx_param; TVar one_var] dec_var
-                (TApp (TVar self, [TVar tail_var; TVar dec_var]))))
-        in
-        let body_term =
-          TLet (zero_v, mk_value (VInt 0),
-            let k_eq = fresh_cont "qa_iz" in
-            TLetCont (k_eq, [zero_check],
-              TIf (TVar zero_check, zero_branch, recurse_branch),
-              TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
-        in
-        let zero_based_idx = fresh_var "qa_zi" in
-        let cobol_one = fresh_var "qa_cobol_one" in
-        bind_idx (fun idx_term ->
-          TLet (find_fn,
-            TApp (mk_value (VBuiltin "fix"), [
-              TApp (mk_value (VBuiltin "lambda"), [
-                TVar self;
-                TApp (mk_value (VBuiltin "lambda"), [
-                  TVar lst_param;
-                  TApp (mk_value (VBuiltin "lambda"), [
-                    TVar idx_param;
-                    body_term])])])]),
-            TLet (cobol_one, mk_value (VInt 1),
-              let k_sub = fresh_cont "qa_zi" in
-              TLetCont (k_sub, [zero_based_idx],
-                TApp (TApp (TVar find_fn, [acc_term]), [TVar zero_based_idx]),
-                TPrimApp (PSub, [idx_term; TVar cobol_one], k_sub)))))
-      in
-      let access idx acc_term =
-        match idx with
-        | OpInteger n -> literal_index n acc_term
-        | _ -> dynamic_index idx acc_term
-      in
-      match indices with
-      | [idx] -> access idx field_term
-      | _ -> List.fold_left (fun acc_term idx -> access idx acc_term)
-               field_term indices)
+      (* Lane 70: a qualified subscripted read lowers exactly like the
+         unqualified read of the declaration the qualifier selects (one
+         lowering path; the resolver is lane 64's
+         [find_occurs_descent_qualified]):
+         - a blocked shape refuses with the same located CBL-82;
+         - a single-step direct child of an OCCURS group (Q2) lowers
+           through [lower_direct_occurs_child], shared with the
+           unqualified read (the legacy anchored lowering faulted on
+           the group list);
+         - a multi-step nested descent lowers through
+           [transform_nested_occurs_read], shared with the unqualified
+           read (arity mismatches refuse CBL-82 there, as unqualified);
+         - with no OCCURS above the qualifier-selected declaration: a
+           LINKAGE flat leaf (Q1) lowers through
+           [lower_flat_occurs_element_from] over the leaf's own
+           anchored access chain (the legacy anchored lowering
+           wrapped the record access in [TSelect], which codegen
+           cannot resolve once the record-fields cache is
+           installed); a WORKING-STORAGE item lowers through
+           [lower_flat_occurs_element], shared with the unqualified
+           read. The legacy anchored lowering is kept only for
+           qualifier shapes that resolve to no declaration. *)
+      match
+        Field_resolver.find_occurs_descent_qualified
+          ctx.linkage_records ctx.linkage_param_names field [ record ]
+      with
+      | Field_resolver.Unsupported msg ->
+          raise_cbl82 ctx ?loc msg;
+          TError "CBL-82: unsupported OCCURS descent"
+      | Field_resolver.Supported
+          ({ steps = [ Field_resolver.Field _ ]; _ } as occurs_info) ->
+          lower_direct_occurs_child ctx field indices occurs_info
+      | Field_resolver.Supported occurs_info ->
+          transform_nested_occurs_read ?loc ctx field indices occurs_info
+      | Field_resolver.No_occurs_above -> (
+          match
+            Field_resolver.resolve_qualified_field ctx.linkage_records
+              ctx.linkage_param_names field [ record ]
+          with
+          | Some leaf_result ->
+              (* Q1: the qualifier selects a LINKAGE flat leaf. Lower
+                 exactly like the unqualified read of that declaration:
+                 the leaf's own access chain (cache-aware, never a
+                 [TSelect] over a cached record access) unwrapped and
+                 indexed. The legacy anchored lowering is kept only
+                 for shapes that resolve to no declaration. *)
+              let leaf_term =
+                field_access_from_result ctx leaf_result
+              in
+              let unwrapped = fresh_var "arr_unlist" in
+              let leaf_list =
+                bind_primop PUnListData [leaf_term] unwrapped
+                  (TVar unwrapped)
+              in
+              lower_flat_occurs_element_from ctx leaf_list false indices
+          | None -> (
+              match ws_qualified_chain ctx record field with
+              | Some _ -> lower_flat_occurs_element ctx field indices
+              | None ->
+                  legacy_flat_qualified_read ctx record field indices)))
   | OpFunctionCall (fname, args) as call_op ->
       (* FUNCTION fname(args) — pure-value operand form. COBOL's
          intrinsic-function shape, complementary to CALL (which
@@ -11458,6 +11285,719 @@ and transform_operand ?(whole = None) ?loc ctx op =
       check_cbl74_function_args ctx call_op;
       call_term
 
+(** Lane 70: flat OCCURS-leaf element access, shared by the
+    unqualified read [arr(idx...)] and the qualified read of a
+    WORKING-STORAGE declaration [field OF record (idx...)]. Moved
+    verbatim out of [transform_operand]'s [No_occurs_above] arm so
+    both spellings lower through the one path: the unqualified call
+    passes the bare name, the qualified call the field name (the
+    qualifier having selected a WS declaration with no OCCURS above
+    it). LINKAGE flat leaves keep the legacy anchored lowering in
+    [legacy_flat_qualified_read]. *)
+and lower_flat_occurs_element_from ctx arr_raw arr_is_linkage indices =
+  (* Not inside an OCCURS group: flat-array element access.
+     COBOL arr(N) is 1-based, mapping to UPLC list index N-1.
+     The OCCURS-subfield path already does this conversion; the
+     flat path used to apply N tail-list calls directly, which
+     made arr(1) resolve to UPLC index 1. The corresponding
+     ListUpdate write path consumes the same N, so this fix
+     realigns both read and write to the COBOL convention. *)
+  (* For LINKAGE OCCURS leaves (e.g. `05 PKH PIC X(28) OCCURS 3`
+     where PKH is itself the OCCURS array, no inner sub-fields)
+     the base term is the Data field access chain — a Plutus
+     [List Data]. tailList/headList operate on UPLC lists, not on
+     Data, so wrap with UnListData first. WS arrays are already
+     UPLC List Data via build_data_list_init, so the fallback uses
+     the bare term. *)
+  let arr_term =
+    if arr_is_linkage then
+      let unwrapped = fresh_var "arr_unlist" in
+      bind_primop PUnListData [arr_raw] unwrapped (TVar unwrapped)
+    else
+      arr_raw
+  in
+  let generate_list_access list_term idx =
+    match idx with
+    | OpInteger n ->
+        if n < 1 then
+          Error.raise (UnsupportedPattern
+            (Printf.sprintf
+               "Array index %d is not 1-based" n));
+        let cobol_idx = n - 1 in
+        let rec apply_tails n term =
+          if n <= 0 then
+            let k = fresh_cont "head" in
+            let result = fresh_var "elem" in
+            TLetCont (k, [result], TVar result,
+              TPrimApp (PHeadList, [term], k))
+          else
+            let k = fresh_cont "tail" in
+            let tail_result = fresh_var "tail" in
+            TLetCont (k, [tail_result],
+              apply_tails (n - 1) (TVar tail_result),
+              TPrimApp (PTailList, [term], k))
+        in
+        apply_tails cobol_idx list_term
+    | _ ->
+        (* Dynamic (non-literal) COBOL 1-based index. Mirrors
+           ListUpdate.update_at_dynamic_index: emit a fix that
+           walks the list while decrementing a 0-based counter,
+           returning [headList lst] when the counter reaches 0,
+           otherwise recursing on [tailList lst].
+
+           The COBOL 1-based → 0-based conversion happens once
+           outside the loop; the recursive body is purely
+           0-indexed. *)
+        let idx_term = transform_operand ctx idx in
+        (* DEF-B-04: a LINKAGE index operand arrives as Data
+           [I n]; the walker's counter math needs the raw
+           integer (same treatment as the OCCURS-group walker). *)
+        let idx_is_data =
+          match idx with
+          | OpIdentifier id ->
+              (not (List.mem_assoc id ctx.local_overrides))
+              && Field_resolver.find_field_hierarchical
+                   ctx.linkage_records ctx.linkage_param_names id
+                 <> None
+          | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
+          | OpArrayAccess _ -> true
+          | OpLiteral _ | OpInteger _ | OpBool _
+          | OpFunctionCall _ -> false
+        in
+        let bind_idx body =
+          if idx_is_data then
+            let raw = fresh_var "fnd_idxraw" in
+            let unwrapped = fresh_var "fnd_idxint" in
+            TLet (raw, idx_term,
+              bind_primop PUnIData [TVar raw] unwrapped
+                (body (TVar unwrapped)))
+          else body idx_term
+        in
+        let find_fn = fresh_var "idx_find" in
+        (* DEF-B-09: freshen the self binder. *)
+        let self = fresh_var "self" in
+        let lst_param = fresh_var "fnd_lst" in
+        let idx_param = fresh_var "fnd_idx" in
+        let zero_check = fresh_var "fnd_iz" in
+        let tail_var = fresh_var "fnd_t" in
+        let dec_var = fresh_var "fnd_dec" in
+        let one_var = fresh_var "fnd_one" in
+        let head_var = fresh_var "fnd_h" in
+        let zero_branch =
+          bind_primop PHeadList [TVar lst_param] head_var
+            (TVar head_var)
+        in
+        let recurse_branch =
+          bind_primop PTailList [TVar lst_param] tail_var
+            (TLet (one_var, mk_value (VInt 1),
+              bind_primop PSub [TVar idx_param; TVar one_var] dec_var
+                (TApp (TApp (TVar self, [TVar tail_var]),
+                  [TVar dec_var]))))
+        in
+        let zero_v = fresh_var "zero" in
+        let body_term =
+          TLet (zero_v, mk_value (VInt 0),
+            let k_eq = fresh_cont "fnd_iz" in
+            TLetCont (k_eq, [zero_check],
+              TIf (TVar zero_check, zero_branch, recurse_branch),
+              TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
+        in
+        let zero_based_idx = fresh_var "fnd_zi" in
+        let cobol_one = fresh_var "fnd_cobol_one" in
+        bind_idx (fun idx_term ->
+          TLet (find_fn,
+            TApp (mk_value (VBuiltin "fix"), [
+              TApp (mk_value (VBuiltin "lambda"), [
+                TVar self;
+                TApp (mk_value (VBuiltin "lambda"), [
+                  TVar lst_param;
+                  TApp (mk_value (VBuiltin "lambda"), [
+                    TVar idx_param;
+                    body_term])])])]),
+            TLet (cobol_one, mk_value (VInt 1),
+              let k_sub = fresh_cont "fnd_zi" in
+              TLetCont (k_sub, [zero_based_idx],
+                TApp (TApp (TVar find_fn, [list_term]),
+                  [TVar zero_based_idx]),
+                TPrimApp (PSub, [idx_term; TVar cobol_one],
+                  k_sub)))))
+  in
+  match indices with
+  | [idx] -> generate_list_access arr_term idx
+  | _ ->
+      List.fold_left
+        (fun acc_term idx -> generate_list_access acc_term idx)
+        arr_term indices
+
+(** Lane 70: name-resolved flat OCCURS-leaf element access. The
+    unqualified read resolves the bare name (with its CBL-77
+    ambiguity gate); a qualified read of a WORKING-STORAGE item
+    resolves the same bare WS binding the writes update. *)
+and lower_flat_occurs_element ctx arr indices =
+  let arr_raw = fst (transform_identifier ctx arr) in
+  let arr_is_linkage =
+    Field_resolver.find_field_hierarchical
+      ctx.linkage_records ctx.linkage_param_names arr <> None
+  in
+  lower_flat_occurs_element_from ctx arr_raw arr_is_linkage indices
+
+(** Lane 70: direct-child OCCURS-group element access, shared by the
+    unqualified read [arr(idx...)] (when the resolver reports a single
+    [Field] step) and the qualified read [field OF record (idx...)]
+    selecting the same declaration. Moved verbatim out of
+    [transform_operand]'s single-step arm so both spellings lower
+    through the one path: the unqualified call passes the bare name
+    (used only for the base-root group-name fallback), the qualified
+    call the field name. Multi-step descents keep
+    [transform_nested_occurs_read]. *)
+and lower_direct_occurs_child ctx arr indices
+    (occurs_info : Field_resolver.occurs_parent_info) =
+  (* Sub-field of OCCURS group: split access at group boundary.
+     1. Access the group (single-level TSelect via codegen FIELD-INDEX)
+     2. Index the list (OCCURS array access with COBOL 1-based indexing)
+     3. Destructure element to extract sub-field (UnConstrData chain,
+        or UnMapData for Map-typed groups like MINT). *)
+  let group_term =
+    field_access_from_result ctx occurs_info.group_result in
+  let sub_pos = occurs_info.sub_field_position in
+  (* The group's COBOL name lives at the end of field_path. *)
+  let group_name =
+    let path = occurs_info.group_result.field_path in
+    match List.rev path with
+    | last :: _ -> last
+    | [] -> arr
+  in
+  let shape = classify_occurs_group ctx group_name in
+  (* Walk through [cobol_idx] tail-list applications, then yield
+     the head element to the [on_head] continuation. *)
+  let walk_to_head cobol_idx list_term on_head =
+    let rec apply_tails n term =
+      if n <= 0 then
+        let k = fresh_cont "head" in
+        let elem = fresh_var "elem" in
+        TLetCont (k, [elem], on_head elem,
+          TPrimApp (PHeadList, [term], k))
+      else
+        let k = fresh_cont "tail" in
+        let tail_result = fresh_var "tail" in
+        TLetCont (k, [tail_result],
+          apply_tails (n - 1) (TVar tail_result),
+          TPrimApp (PTailList, [term], k))
+    in
+    apply_tails cobol_idx list_term
+  in
+  (* Destructure an OCCURS-list element via UnConstrData →
+     SndPair → access at [sub_pos]. *)
+  let constr_subfield elem =
+    let pair_var = fresh_var "epair" in
+    let fields_var = fresh_var "efields" in
+    let result_var = fresh_var "subfield" in
+    bind_primop PUnConstrData [TVar elem] pair_var
+      (bind_primop PSndPair [TVar pair_var] fields_var
+        (let rec access_at list_v pos result body =
+           if pos = 0 then
+             bind_primop PHeadList [TVar list_v] result body
+           else
+             let tl = fresh_var "tl" in
+             bind_primop PTailList [TVar list_v] tl
+               (access_at tl (pos - 1) result body)
+         in
+         access_at fields_var sub_pos result_var (TVar result_var)))
+  in
+  (* Flat Map K V destructuring. The OCCURS element is a
+     Pair Data Data:
+       sub_pos 0 = key   = fstPair
+       sub_pos 1 = value = sndPair
+     For now we only support these two positions. *)
+  let map_subfield entry =
+    let result_var = fresh_var "mapsub" in
+    if sub_pos = 0 then
+      bind_primop PFstPair [TVar entry] result_var (TVar result_var)
+    else
+      bind_primop PSndPair [TVar entry] result_var (TVar result_var)
+  in
+  (* Nested Map K (Map K' V): the OCCURS group is a 2-level
+     flattened (outer_key, inner_key, inner_value) view, e.g.
+     MINT = Value = Map CurrencySymbol (Map TokenName Integer):
+       sub_pos 0 = outer key (POLICY-ID)
+                 = fstPair entry
+       sub_pos 1 = inner key (ASSET-NAME)
+                 = fstPair (headList (unMapData (sndPair entry)))
+       sub_pos 2 = inner value (QUANTITY)
+                 = sndPair (headList (unMapData (sndPair entry)))
+     Higher [sub_pos] is unsupported and falls through to
+     [constr_subfield] for diagnostics. *)
+  let nested_map_subfield entry =
+    let res = fresh_var "nmapsub" in
+    if sub_pos = 0 then
+      bind_primop PFstPair [TVar entry] res (TVar res)
+    else
+      let inner_data = fresh_var "inner_map" in
+      let inner_entries = fresh_var "inner_entries" in
+      let inner_head = fresh_var "inner_head" in
+      bind_primop PSndPair [TVar entry] inner_data
+        (bind_primop PUnMapData [TVar inner_data] inner_entries
+          (bind_primop PHeadList [TVar inner_entries] inner_head
+            (let pick =
+               if sub_pos = 1 then PFstPair
+               else PSndPair
+             in
+             bind_primop pick [TVar inner_head] res (TVar res))))
+  in
+  (* Pick the per-element destructuring strategy based on the
+     group's shape. *)
+  let destructure_element elem =
+    match shape with
+    | OccursList -> constr_subfield elem
+    | OccursMap -> map_subfield elem
+    | OccursMap2 -> nested_map_subfield elem
+  in
+  (* For Map groups the outer list to index over is the entries
+     of [unMapData group]; for Constr-list groups it's the
+     group term itself. Wrap [list_term] so the apply_tails
+     walk reaches the right element source. *)
+  let wrap_list_source list_term k =
+    match shape with
+    | OccursList ->
+        (* DEF-B-04: the group access chain yields the OCCURS
+           list as Plutus [List Data] (a datum field or txInfo
+           field); headList/tailList need the UPLC list, so
+           unwrap once here — same convention as the flat-array
+           path's PUnListData wrap for LINKAGE arrays. *)
+        let entries = fresh_var "grp_unlist" in
+        bind_primop PUnListData [list_term] entries (k (TVar entries))
+    | OccursMap | OccursMap2 ->
+        let entries = fresh_var "mentries" in
+        bind_primop PUnMapData [list_term] entries (k (TVar entries))
+  in
+  let generate_indexed_subfield list_term idx =
+    wrap_list_source list_term (fun source ->
+      match idx with
+      | OpInteger n ->
+          if n < 1 then
+            Error.raise (UnsupportedPattern
+              (Printf.sprintf
+                 "OCCURS-group subfield index %d is not 1-based" n));
+          (* COBOL 1-based → 0-based: subtract 1 *)
+          walk_to_head (n - 1) source destructure_element
+      | _ ->
+          (* DEF-B-04 / D-7: dynamic COBOL 1-based index. This
+             path used to fall back to the head element silently.
+             Emit the same fix-combinator walker the flat-array
+             path uses: walk the list while decrementing a
+             0-based counter, destructuring the head element when
+             the counter reaches 0. Same overrun contract as the
+             flat path — headList/tailList on an exhausted list
+             fault at runtime. *)
+          let idx_term = transform_operand ctx idx in
+          (* A LINKAGE index operand arrives as Data [I n]; the
+             walker's counter math needs the raw integer. *)
+          let idx_is_data =
+            match idx with
+            | OpIdentifier id ->
+                (not (List.mem_assoc id ctx.local_overrides))
+                && Field_resolver.find_field_hierarchical
+                     ctx.linkage_records ctx.linkage_param_names id
+                   <> None
+            | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
+            | OpArrayAccess _ -> true
+            | OpLiteral _ | OpInteger _ | OpBool _
+            | OpFunctionCall _ -> false
+          in
+          let bind_idx body =
+            if idx_is_data then
+              let raw = fresh_var "fnd_idxraw" in
+              let unwrapped = fresh_var "fnd_idxint" in
+              TLet (raw, idx_term,
+                bind_primop PUnIData [TVar raw] unwrapped
+                  (body (TVar unwrapped)))
+            else body idx_term
+          in
+          let find_fn = fresh_var "grp_find" in
+          let self = fresh_var "self" in
+          let lst_param = fresh_var "fnd_lst" in
+          let idx_param = fresh_var "fnd_idx" in
+          let zero_check = fresh_var "fnd_iz" in
+          let tail_var = fresh_var "fnd_t" in
+          let dec_var = fresh_var "fnd_dec" in
+          let one_var = fresh_var "fnd_one" in
+          let head_var = fresh_var "fnd_h" in
+          let zero_v = fresh_var "zero" in
+          let zero_branch =
+            bind_primop PHeadList [TVar lst_param] head_var
+              (destructure_element head_var)
+          in
+          let recurse_branch =
+            bind_primop PTailList [TVar lst_param] tail_var
+              (TLet (one_var, mk_value (VInt 1),
+                bind_primop PSub [TVar idx_param; TVar one_var]
+                  dec_var
+                  (TApp (TVar self, [TVar tail_var; TVar dec_var]))))
+          in
+          let body_term =
+            TLet (zero_v, mk_value (VInt 0),
+              let k_eq = fresh_cont "fnd_iz" in
+              TLetCont (k_eq, [zero_check],
+                TIf (TVar zero_check, zero_branch, recurse_branch),
+                TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
+          in
+          let zero_based_idx = fresh_var "fnd_zi" in
+          let cobol_one = fresh_var "fnd_cobol_one" in
+          bind_idx (fun idx_term ->
+            TLet (find_fn,
+              TApp (mk_value (VBuiltin "fix"), [
+                TApp (mk_value (VBuiltin "lambda"), [
+                  TVar self;
+                  TApp (mk_value (VBuiltin "lambda"), [
+                    TVar lst_param;
+                    TApp (mk_value (VBuiltin "lambda"), [
+                      TVar idx_param;
+                      body_term])])])]),
+              TLet (cobol_one, mk_value (VInt 1),
+                let k_sub = fresh_cont "fnd_zi" in
+                TLetCont (k_sub, [zero_based_idx],
+                  TApp (TApp (TVar find_fn, [source]),
+                    [TVar zero_based_idx]),
+                  TPrimApp (PSub, [idx_term; TVar cobol_one],
+                    k_sub))))))
+  in
+  (match indices with
+   | [idx] -> generate_indexed_subfield group_term idx
+   | _ ->
+       List.fold_left
+         (fun acc_term idx -> generate_indexed_subfield acc_term idx)
+         group_term indices)
+
+(** Lane 70: the legacy anchored qualified lowering
+    [TSelect (record-access, field)] plus 1-based literal/dynamic
+    indexing over the unwrapped list. Kept byte-for-byte for flat
+    LINKAGE leaves (Q1's term is already value-correct: it yields the
+    same Data element the unqualified read yields; only the consumer
+    unwrap was missing) and for qualifier shapes that resolve to no
+    declaration (preserving today's diagnostics). *)
+and legacy_flat_qualified_read ctx record field indices =
+  (* DEF-B-05: this read used to emit [TPrimApp (PListNth, [list;
+     idx], fresh_cont "array") with the continuation never bound —
+     the CPS validator rejected every program using it — with the
+     args swapped against the codegen's [index; list] order, and the
+     COBOL 1-based index passed to the 0-based walk (so ARR(0) sent
+     the O2 array-access pass into unbounded [generate_access
+     (idx-1)] recursion). Mirror the flat-array read path instead:
+     1-based literal/dynamic indexing over the unwrapped list. *)
+  let arr_raw =
+    TSelect (fst (transform_identifier ctx record), field)
+  in
+  let arr_is_linkage =
+    Field_resolver.find_field_hierarchical
+      ctx.linkage_records ctx.linkage_param_names record <> None
+  in
+  let field_term =
+    if arr_is_linkage then
+      let unwrapped = fresh_var "arr_unlist" in
+      bind_primop PUnListData [arr_raw] unwrapped (TVar unwrapped)
+    else
+      arr_raw
+  in
+  let one_index () acc_term =
+    let k = fresh_cont "head" in
+    let result = fresh_var "elem" in
+    TLetCont (k, [result], TVar result,
+      TPrimApp (PHeadList, [acc_term], k))
+  in
+  let literal_index n acc_term =
+    if n < 1 then
+      Error.raise (UnsupportedPattern
+        (Printf.sprintf
+           "Qualified array index %d is not 1-based (in %s OF %s)"
+           n field record));
+    let rec apply_tails m term =
+      if m <= 0 then one_index () term
+      else
+        let k = fresh_cont "tail" in
+        let tail_result = fresh_var "tail" in
+        TLetCont (k, [tail_result],
+          apply_tails (m - 1) (TVar tail_result),
+          TPrimApp (PTailList, [term], k))
+    in
+    apply_tails (n - 1) acc_term
+  in
+  let dynamic_index idx acc_term =
+    let idx_term = transform_operand ctx idx in
+    (* LINKAGE index operands arrive as Data [I n] — unwrap before
+       the walker's counter math (same as the other dynamic walks). *)
+    let idx_is_data =
+      match idx with
+      | OpIdentifier id ->
+          (not (List.mem_assoc id ctx.local_overrides))
+          && Field_resolver.find_field_hierarchical
+               ctx.linkage_records ctx.linkage_param_names id <> None
+      | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
+      | OpArrayAccess _ -> true
+      | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ -> false
+    in
+    let bind_idx body =
+      if idx_is_data then
+        let raw = fresh_var "qa_idxraw" in
+        let unwrapped = fresh_var "qa_idxint" in
+        TLet (raw, idx_term,
+          bind_primop PUnIData [TVar raw] unwrapped (body (TVar unwrapped)))
+      else body idx_term
+    in
+    let find_fn = fresh_var "qa_find" in
+    let self = fresh_var "self" in
+    let lst_param = fresh_var "qa_lst" in
+    let idx_param = fresh_var "qa_idx" in
+    let zero_check = fresh_var "qa_iz" in
+    let tail_var = fresh_var "qa_t" in
+    let dec_var = fresh_var "qa_dec" in
+    let one_var = fresh_var "qa_one" in
+    let head_var = fresh_var "qa_h" in
+    let zero_v = fresh_var "zero" in
+    let zero_branch =
+      bind_primop PHeadList [TVar lst_param] head_var (TVar head_var)
+    in
+    let recurse_branch =
+      bind_primop PTailList [TVar lst_param] tail_var
+        (TLet (one_var, mk_value (VInt 1),
+          bind_primop PSub [TVar idx_param; TVar one_var] dec_var
+            (TApp (TVar self, [TVar tail_var; TVar dec_var]))))
+    in
+    let body_term =
+      TLet (zero_v, mk_value (VInt 0),
+        let k_eq = fresh_cont "qa_iz" in
+        TLetCont (k_eq, [zero_check],
+          TIf (TVar zero_check, zero_branch, recurse_branch),
+          TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
+    in
+    let zero_based_idx = fresh_var "qa_zi" in
+    let cobol_one = fresh_var "qa_cobol_one" in
+    bind_idx (fun idx_term ->
+      TLet (find_fn,
+        TApp (mk_value (VBuiltin "fix"), [
+          TApp (mk_value (VBuiltin "lambda"), [
+            TVar self;
+            TApp (mk_value (VBuiltin "lambda"), [
+              TVar lst_param;
+              TApp (mk_value (VBuiltin "lambda"), [
+                TVar idx_param;
+                body_term])])])]),
+        TLet (cobol_one, mk_value (VInt 1),
+          let k_sub = fresh_cont "qa_zi" in
+          TLetCont (k_sub, [zero_based_idx],
+            TApp (TApp (TVar find_fn, [acc_term]), [TVar zero_based_idx]),
+            TPrimApp (PSub, [idx_term; TVar cobol_one], k_sub)))))
+  in
+  let access idx acc_term =
+    match idx with
+    | OpInteger n -> literal_index n acc_term
+    | _ -> dynamic_index idx acc_term
+  in
+  match indices with
+  | [idx] -> access idx field_term
+  | _ -> List.fold_left (fun acc_term idx -> access idx acc_term)
+           field_term indices
+
+and transform_nested_occurs_read ?loc ctx arr indices
+    (info : Field_resolver.occurs_parent_info) =
+  (* Lane 64: subscripted read of a LINKAGE leaf under intermediate
+     groups below an OCCURS table (or under nested OCCURS tables).
+     The direct-child shape keeps the historical inline lowering in
+     [transform_operand]; this path handles the multi-step descent:
+     index the table at the OCCURS level, then walk the intermediate
+     groups to the leaf. Shared-PERFORM function bodies lower through
+     [transform_operand], so the pasted and the shared path run this
+     same code (the single lowering path). Strictness matches the
+     flat-leaf reader: a wrong-kind list or element, or a short list,
+     fails in a builtin (unListData/unConstrData/headList/tailList),
+     never reads silently. *)
+  let group_term = field_access_from_result ctx info.group_result in
+  (* Lane 64r3 (R1): a base-root descent has an empty group path — the
+     record param holds the table itself — so the outermost level is
+     the param (record) name, which is the table's own name. *)
+  let outer_name =
+    match List.rev info.group_result.field_path with
+    | last :: _ -> last
+    | [] -> info.group_result.param_name
+  in
+  let table_names =
+    List.filter_map
+      (function
+        | Field_resolver.Table name -> Some name
+        | Field_resolver.Field _ -> None)
+      info.steps
+  in
+  let levels = String.concat ", " (outer_name :: table_names) in
+  let need = 1 + List.length table_names in
+  let have = List.length indices in
+  let arity_msg () =
+    Printf.sprintf "%s needs %d subscript%s (one per OCCURS level: %s); got %d"
+      arr need
+      (if need = 1 then "" else "s")
+      levels have
+  in
+  if have <> need then raise_cbl82 ctx ?loc (arity_msg ());
+  if have <> need then
+    (* Defensive: the CBL-82 gate above is Cardano-only; on other
+       targets a mismatch reaches here — fail closed at runtime, never
+       read silently. *)
+    TError "CBL-82: OCCURS subscript count mismatch"
+  else
+    (* Select the subordinate at [pos] from a Constr-valued group
+       element: unConstrData, then walk the fields list. *)
+    let nselect_field constr_data pos k =
+      let pair_var = fresh_var "nsub_pair" in
+      let fields_var = fresh_var "nsub_fields" in
+      let result_var = fresh_var "nsub_field" in
+      bind_primop PUnConstrData [constr_data] pair_var
+        (bind_primop PSndPair [TVar pair_var] fields_var
+           (let rec access_at list_v p =
+              if p = 0 then
+                bind_primop PHeadList [list_v] result_var
+                  (k (TVar result_var))
+              else
+                let tl = fresh_var "nsub_tail" in
+                bind_primop PTailList [list_v] tl
+                  (access_at (TVar tl) (p - 1))
+            in
+            access_at (TVar fields_var) pos))
+    in
+    (* Walk to the [cobol_idx]-th tail, then hand the head element's
+       variable name to [on_head]. *)
+    let nwalk_to_head cobol_idx list_term on_head =
+      let rec apply_tails n term =
+        if n <= 0 then
+          let k = fresh_cont "nsub_head" in
+          let elem = fresh_var "nsub_elem" in
+          TLetCont (k, [elem], on_head elem, TPrimApp (PHeadList, [term], k))
+        else
+          let k = fresh_cont "nsub_tail" in
+          let tail_result = fresh_var "nsub_tail" in
+          TLetCont (k, [tail_result],
+            apply_tails (n - 1) (TVar tail_result),
+            TPrimApp (PTailList, [term], k))
+      in
+      apply_tails cobol_idx list_term
+    in
+    (* Index a List-valued table: unwrap the Data list, then walk to
+       the COBOL 1-based element. The dynamic-index walker is the same
+       fix-combinator shape as the single-step path (LINKAGE index
+       operands arrive as Data and are unwrapped before the counter
+       math); overrun fails in headList/tailList like the flat path. *)
+    let nunlist_walk list_data idx on_head =
+      let entries = fresh_var "nsub_unlist" in
+      bind_primop PUnListData [list_data] entries
+        (match idx with
+         | OpInteger n ->
+             if n < 1 then
+               Error.raise (UnsupportedPattern
+                 (Printf.sprintf
+                    "OCCURS-group subfield index %d is not 1-based" n));
+             nwalk_to_head (n - 1) (TVar entries) on_head
+         | _ ->
+             let idx_term = transform_operand ctx idx in
+             let idx_is_data =
+               match idx with
+               | OpIdentifier id ->
+                   (not (List.mem_assoc id ctx.local_overrides))
+                   && Field_resolver.find_field_hierarchical
+                        ctx.linkage_records ctx.linkage_param_names id
+                     <> None
+               | OpQualified _ | OpQualifiedMulti _ | OpQualifiedArray _
+               | OpArrayAccess _ -> true
+               | OpLiteral _ | OpInteger _ | OpBool _
+               | OpFunctionCall _ -> false
+             in
+             let bind_idx body =
+               if idx_is_data then
+                 let raw = fresh_var "nsub_idxraw" in
+                 let unwrapped = fresh_var "nsub_idxint" in
+                 TLet (raw, idx_term,
+                   bind_primop PUnIData [TVar raw] unwrapped
+                     (body (TVar unwrapped)))
+               else body idx_term
+             in
+             let find_fn = fresh_var "nsub_find" in
+             let self = fresh_var "nsub_self" in
+             let lst_param = fresh_var "nsub_lst" in
+             let idx_param = fresh_var "nsub_idx" in
+             let zero_check = fresh_var "nsub_iz" in
+             let tail_var = fresh_var "nsub_t" in
+             let dec_var = fresh_var "nsub_dec" in
+             let one_var = fresh_var "nsub_one" in
+             let head_var = fresh_var "nsub_h" in
+             let zero_v = fresh_var "nsub_zero" in
+             let zero_branch =
+               bind_primop PHeadList [TVar lst_param] head_var
+                 (on_head head_var)
+             in
+             let recurse_branch =
+               bind_primop PTailList [TVar lst_param] tail_var
+                 (TLet (one_var, mk_value (VInt 1),
+                   bind_primop PSub [TVar idx_param; TVar one_var] dec_var
+                     (TApp (TVar self, [TVar tail_var; TVar dec_var]))))
+             in
+             let body_term =
+               TLet (zero_v, mk_value (VInt 0),
+                 let k_eq = fresh_cont "nsub_iz" in
+                 TLetCont (k_eq, [zero_check],
+                   TIf (TVar zero_check, zero_branch, recurse_branch),
+                   TPrimApp (PEq, [TVar idx_param; TVar zero_v], k_eq)))
+             in
+             let zero_based_idx = fresh_var "nsub_zi" in
+             let cobol_one = fresh_var "nsub_cobol_one" in
+             bind_idx (fun idx_term ->
+               TLet (find_fn,
+                 TApp (mk_value (VBuiltin "fix"), [
+                   TApp (mk_value (VBuiltin "lambda"), [
+                     TVar self;
+                     TApp (mk_value (VBuiltin "lambda"), [
+                       TVar lst_param;
+                       TApp (mk_value (VBuiltin "lambda"), [
+                         TVar idx_param;
+                         body_term])])])]),
+                 TLet (cobol_one, mk_value (VInt 1),
+                   let k_sub = fresh_cont "nsub_zi" in
+                   TLetCont (k_sub, [zero_based_idx],
+                     TApp (TApp (TVar find_fn, [TVar entries]),
+                       [TVar zero_based_idx]),
+                     TPrimApp (PSub, [idx_term; TVar cobol_one],
+                       k_sub))))))
+    in
+    let map_unsupported name =
+      raise_cbl82 ctx ?loc
+        (Printf.sprintf
+           "%s cannot be read through MAP group %s; nested tables under \
+            a map are not supported" arr name);
+      TError "CBL-82: MAP group in descent"
+    in
+    let rec descend elem_term steps idxs =
+      match steps with
+      | [] -> (
+          match idxs with
+          | [] -> elem_term
+          | _ :: _ -> TError "CBL-82: too many subscripts")
+      | Field_resolver.Field pos :: rest ->
+          nselect_field elem_term pos (fun selected ->
+            descend selected rest idxs)
+      | Field_resolver.Table name :: rest -> (
+          match idxs with
+          | [] -> TError "CBL-82: too few subscripts"
+          | idx :: rest_idx -> (
+              match classify_occurs_group ctx name with
+              | OccursMap | OccursMap2 -> map_unsupported name
+              | OccursList ->
+                  nunlist_walk elem_term idx (fun elem ->
+                    descend (TVar elem) rest rest_idx)))
+    in
+    (match indices with
+     | [] -> TError "CBL-82: OCCURS subscript count mismatch"
+     | first :: rest -> (
+         match classify_occurs_group ctx outer_name with
+         | OccursMap | OccursMap2 -> map_unsupported outer_name
+         | OccursList ->
+             nunlist_walk group_term first (fun elem ->
+               descend (TVar elem) info.steps rest)))
+
 (** DEF-B-03: numeric REDEFINES write path. Reads of a REDEFINES field
     always extract from the base, so a plain TLet rebinding of the
     shadow name would be invisible to every later read. Writes instead
@@ -11730,12 +12270,15 @@ and transform_arith_expr_body ~statement ctx expr =
                      the member hint reads the group's own members. *)
                   lower_length_of ctx expr kind (Some leaf) read_scalar id
               | leaf :: _
-                when lane37_linkage_desc_kind leaf = `Bytes ->
+                when lane37_linkage_desc_kind leaf = `Bytes
+                  || lane37_linkage_is_byte_string_leaf leaf ->
                   (* F2: a proven Bytes leaf measures the run-time
                      byte length of the lowering's own LINKAGE read —
                      unwrapping first only when that read binds Data
                      (direct access or read cache); a threaded
-                     paragraph parameter already holds the native. *)
+                     paragraph parameter already holds the native.
+                     Lane 65 (ITEM B): a PIC X/A USAGE BYTE-STRING
+                     leaf measures the same way. *)
                   let k = fresh_cont "len" in
                   let len_result = fresh_var "len_result" in
                   let v = fresh_var "len_bs" in
@@ -11942,6 +12485,56 @@ let refuse_undeclared_compare_operand ctx loc side =
               (Error.to_string (Error.UndefinedCondition ("<unknown>", id)))
         | _ -> ())
     | _ -> ()
+
+(** Lane 65 r3 (N1): whether [SEARCH ... VARYING v] over [table_name]
+    uses a name nothing declares. COBOL rejects an undeclared
+    identifier in VARYING position; the legacy literal binding hides
+    the mistake and (on an INDEXED BY table, where the scan starts
+    from the entry index) changes the value against MAIN. True only
+    on an INDEXED BY table — tables without one keep the legacy
+    binding byte-for-byte — and only when [v] would otherwise take
+    the legacy literal path ([search_varying_reads_as_integer] is
+    false) yet denotes no DATA DIVISION item ([find_data_desc] misses
+    WORKING-STORAGE and LINKAGE alike, so groups and alphanumeric
+    items keep their legacy binding), no flow-local binding sits in
+    [local_overrides] (loop counters, accumulators, outer SEARCH
+    positions, MAP binders — the [K_table] case reads as a table, not
+    an integer, but is still bound), [v] is not a spelled INDEXED BY
+    index or ScriptInfo identity name (both preamble- or
+    declaration-bound), and [v] is not the table's own first index
+    (which steps itself) or its implicit [<table>_IDX] compatibility
+    alias. Cardano target only (same gate as CBL-81); Midnight keeps
+    the legacy binding. The whole-program binder lists gate the check
+    (as in [refuse_undeclared_compare_operand]): a lowering-API
+    context with no program keeps MAIN's behavior. *)
+let search_varying_is_undeclared ctx table_name v =
+  ctx.cbl57_active
+  && ctx.program_binders_available
+  && (match first_indexed_by_name ctx table_name with
+  | None -> false
+  | Some first_idx when same_ident v first_idx -> false
+  | Some _ ->
+      (not (search_varying_reads_as_integer ctx v))
+      && find_data_desc ctx v = None
+      && (not (List.mem_assoc v ctx.local_overrides))
+      && (not (same_ident v (table_name ^ "_IDX")))
+      && not (is_scriptinfo_name v))
+
+(** Lane 65 r3 (N1): located CBL-83 refusal for an undeclared
+    [SEARCH ... VARYING] name on an INDEXED BY table (see
+    [search_varying_is_undeclared]), raised at the VARYING operand
+    (write_spans target 0, recorded by the parser). *)
+let refuse_undeclared_search_varying ctx table_name v =
+  if search_varying_is_undeclared ctx table_name v then
+    Error.raise
+      (Error.StringRule
+         ( write_operand_loc ctx ~target:0,
+           "CBL-83",
+           Printf.sprintf
+             "%s is not declared (no DATA DIVISION item, INDEXED BY \
+              index, or flow-local binder spells it); SEARCH VARYING \
+              needs a declared data item or index name."
+             v ))
 
 let rec transform_condition ?(position = "IF") ctx cond =
   TLocated (cond.loc, transform_condition_body ~position ctx cond)

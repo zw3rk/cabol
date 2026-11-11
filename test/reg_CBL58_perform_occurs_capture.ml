@@ -379,30 +379,30 @@ let test_shape shape _ =
         ~uplc:shared ~arg:short)
     levels
 
-(** Lane 62: a shared PERFORM must capture an OCCURS *leaf* read as
-    a raw table parameter.
+(** Lane 62 round 2: subscripted OCCURS-leaf reads navigate the
+    table chain identically pasted and shared, so the capture keeps
+    a subscripted-only leaf OUT of the linkage params (no leaf
+    parameter is passed); a bare (unsubscripted) OCCURS leaf has no
+    defined value on either path and refuses located CBL-81
+    instead (pinned below at both budgets).
 
     Lane 58 K1 dropped every PIC-bearing K_table mention from the
     shared-function capture set, so a shared body reading an OCCURS
-    leaf (here [LENGTH OF INPUT-N], where [INPUT-N] sits under
+    leaf (here [INPUT-N(1)], where [INPUT-N] sits under
     [G OCCURS 2 TIMES]) kept a bare reference with no binder and the
     compile died with [[BE-CPS-WF] Free variable INPUT-N] — at
     [CABOL_DEBUG_PERFORM_CALL_BUDGET=0], and in any paragraph large
     enough to exceed the ambient call budget with no override at all.
-    The fixed selector keeps every PIC-bearing LINKAGE read a
-    parameter and only withholds the PIC-directed unwrap from K_table
-    names, so the call site passes the raw chain.
 
-    Each case compiles a two-PERFORM program in-process at O3 and O1
-    and evaluates it with the real [pluc] on PATH (fail closed when
-    absent). The pasted form of this shape never compiles (the same
-    bare reference is free there too — pinned Identical by
-    reg_CBL37's [f2-len-occ-thr]), so there is no pasted twin to
-    compare against: the test pins that the forced function path
-    compiles (it died at compile time before the fix) and faults
-    identically in every mode on datum shapes the chain cannot
-    navigate. The over-budget twin shares naturally at the ambient
-    budget and must agree with the forced run verdict for verdict. *)
+    Each value case compiles a two-PERFORM program in-process at O3
+    and O1 and evaluates it with the real [pluc] on PATH (fail
+    closed when absent): the forced-shared run must agree with the
+    ambient-pasted run value-for-value on the well-formed datum
+    (5, 7, 12 across the sub1/sub2/sum/redef shapes) and
+    fault-for-fault on the short datum ([headList: empty list] for
+    the index-2 shapes). The over-budget twin (800 pads) shares
+    naturally at the ambient budget and must agree with the forced
+    run for verdict. *)
 
 let occurs_leaf_linkage =
   "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES.\n                20 INPUT-N PIC 9(3).\n"
@@ -567,6 +567,1158 @@ let test_occurs_leaf_value shape _ =
             ~uplc:ambient ~arg:short ~want))
     levels
 
+(** Lane 68: loops inside shared PERFORM paragraphs (loop tails).
+
+    A shared-function body ending in an inline loop dropped its return
+    continuation: loop exits sit in an argument position of the fix
+    spine, invisible to the chunk-level terminal-unit splice, so the
+    call evaluated to the body's value and the caller never resumed
+    (every loop-tailed paragraph gave [(con unit ())] at b0, with or
+    without SEARCH). And a TEST BEFORE ([PerformUntil]/[PerformTimes])
+    loop whose body ends in an accumulator write lost that
+    accumulator from the copy dataflow gate ([rebound_drivers]
+    mistook the body write for the machinery counter increment), so
+    the second pasted copy fell back outside the first copy's scope
+    and its loop inits restarted from stale outer bindings
+    ([until_add]: 333 not 663; [until_search]: 111 not 221).
+
+    Each value case compiles a two-PERFORM program in-process at O3
+    and O1 and evaluates it with the real [pluc] on PATH (fail closed
+    when absent): the forced-shared run must agree with the
+    ambient-pasted run value-for-value on the well-formed datum, and
+    the over-budget twin (1500 neutral pads) shares naturally at the
+    ambient budget and must agree with the forced run. SEARCH rows
+    also pin the not-found datum value and fault-for-fault on the
+    short datum. Non-SEARCH rows read no datum, so they have no
+    malformed twins. Every cell fails on MAIN or BASE: the shared
+    legs gave [(con unit ())], the [until_add]/[until_search]
+    ambient legs gave 333/111.
+
+    Lane 68 r2 adds one cell per review-r1 shape and row class. The
+    [until_compute*] cells pin the B1 fix (a COMPUTE-written
+    accumulator stays in the gate however it is lowered); the
+    [varying_compute]/[times_compute]/[until_move] cells pin the
+    machinery path (the VARYING/TIMES counter is still stripped);
+    the [until_then_*] cells pin the B2 fix (the chunk tail runs
+    after a paragraph call, THRU, nested loop, or call-armed IF);
+    [until_setcond] pins an 88-condition SET last write and
+    [until_search_compute] a COMPUTE inside SEARCH WHEN. *)
+
+let loop_tail_ws =
+  "       01 L PIC 9(3) VALUE 0.\n       01 S PIC 9(5) VALUE 0.\n       01 R PIC 9(5) VALUE 0.\n       01 K PIC 9(3) VALUE 0.\n"
+
+let loop_tail_prog ~extra_ws ~id ~main ~paras =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n%s%s%s       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n%s%s       END CONTRACT %s.\n"
+    id loop_tail_ws extra_ws occurs_leaf_linkage
+    (String.concat ""
+       (List.map (fun l -> "           " ^ l ^ "\n") main))
+    (String.concat ""
+       (List.map
+          (fun (name, body) ->
+            "       " ^ name ^ ".\n"
+            ^ String.concat ""
+                (List.map (fun l -> "           " ^ l ^ "\n") body))
+          paras))
+    id
+
+(* Not-found datum: two table elements holding 5 and 5 (no 7, so no
+   WHEN fires and every SEARCH exhausts). *)
+let loop_tail_datum_notfound =
+  "Constr 0 [List [Constr 0 [I 5], Constr 0 [I 5]]]"
+
+(* One loop-tail shape: the full MAIN-LOGIC lines, the named
+   paragraphs, the wanted first stdout line on the well-formed
+   datum, the optional not-found value, the optional short-datum
+   verdict, and whether the over-budget twin runs. *)
+type loop_tail_shape = {
+  lname : string;
+  lmain : string list;
+  lparas : (string * string list) list;
+  lwell : string;
+  lnotfound : string option;
+  lshort : [ `Value of string | `Fault of string ] option;
+  lbig : bool;
+  lextra_ws : string;
+}
+
+let loop_tail_big_pads = List.init 1500 (fun _ -> "ADD 0 TO L.")
+
+let loop_tail_value name =
+  "(program 1.1.0 (con integer " ^ name ^ "))"
+
+let loop_tail_shapes =
+  [
+    {
+      lname = "times-add";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "PERFORM 3 TIMES";
+              "ADD 1 TO L";
+              "END-PERFORM.";
+              "COMPUTE S = L.";
+            ] );
+        ];
+      lwell = loop_tail_value "606";
+      lnotfound = None;
+      lshort = None;
+      lbig = true;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-add";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "ADD 1 TO L";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "663";
+      lnotfound = None;
+      lshort = None;
+      lbig = true;
+      lextra_ws = "";
+    };
+    {
+      lname = "varying-add";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "PERFORM VARYING K FROM 1 BY 1 UNTIL K > 3";
+              "ADD 1 TO L";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "664";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "testafter-add";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 5 TO K.";
+              "PERFORM WITH TEST AFTER UNTIL K > 2";
+              "ADD 1 TO K";
+              "ADD 10 TO L";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "2206";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "times-zero";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "PERFORM 0 TIMES";
+              "ADD 1 TO L";
+              "END-PERFORM.";
+              "COMPUTE S = L.";
+            ] );
+        ];
+      lwell = loop_tail_value "0";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-immediate";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 5 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "ADD 10 TO L";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "5";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "times-search";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "PERFORM 1 TIMES";
+              "SEARCH G";
+              "WHEN INPUT-N(G_IDX) = 7";
+              "ADD 1 TO L";
+              "END-SEARCH";
+              "END-PERFORM.";
+              "COMPUTE S = L.";
+            ] );
+        ];
+      lwell = loop_tail_value "202";
+      lnotfound = None;
+      lshort = Some (`Fault occurs_leaf_short_headlist);
+      lbig = true;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-search";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K = 1";
+              "ADD 1 TO K";
+              "SEARCH G";
+              "WHEN INPUT-N(G_IDX) = 7";
+              "ADD 1 TO L";
+              "END-SEARCH";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "221";
+      lnotfound = Some (loop_tail_value "1");
+      lshort = Some (`Fault occurs_leaf_short_headlist);
+      lbig = true;
+      lextra_ws = "";
+    };
+    {
+      lname = "varying-search";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "PERFORM VARYING K FROM 1 BY 1 UNTIL K > 1";
+              "SEARCH G";
+              "WHEN INPUT-N(G_IDX) = 7";
+              "ADD 1 TO L";
+              "END-SEARCH";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "222";
+      lnotfound = None;
+      lshort = Some (`Fault occurs_leaf_short_headlist);
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "nested-times";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "PERFORM 2 TIMES";
+              "PERFORM 3 TIMES";
+              "ADD 1 TO L";
+              "END-PERFORM";
+              "END-PERFORM.";
+              "COMPUTE S = L.";
+            ] );
+        ];
+      lwell = loop_tail_value "1212";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "loop-calls-para";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "PERFORM N.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "PERFORM 2 TIMES"; "PERFORM N"; "END-PERFORM.";
+              "COMPUTE S = L.";
+            ] );
+          ("N", [ "ADD 1 TO L." ]);
+        ];
+      lwell = loop_tail_value "504";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "exit-perform";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "PERFORM 5 TIMES";
+              "ADD 1 TO L";
+              "IF L = 2";
+              "EXIT PERFORM";
+              "END-IF";
+              "END-PERFORM.";
+              "COMPUTE S = L.";
+            ] );
+        ];
+      lwell = loop_tail_value "707";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "exit-cycle";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "PERFORM 3 TIMES";
+              "ADD 1 TO K";
+              "IF K = 2";
+              "EXIT PERFORM CYCLE";
+              "END-IF";
+              "ADD 10 TO L";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "5506";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-notail";
+      lmain = [ "PERFORM M."; "PERFORM M."; "COMPUTE R = L."; "GOBACK RETURNING R." ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "ADD 1 TO L";
+              "END-PERFORM.";
+            ] );
+        ];
+      lwell = loop_tail_value "6";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "times-tailonly";
+      lmain = [ "PERFORM M."; "PERFORM M."; "COMPUTE R = L."; "GOBACK RETURNING R." ];
+      lparas =
+        [ ("M", [ "PERFORM 3 TIMES"; "ADD 1 TO L"; "END-PERFORM." ]) ];
+      lwell = loop_tail_value "6";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "testafter-tailonly";
+      lmain = [ "PERFORM M."; "PERFORM M."; "COMPUTE R = L."; "GOBACK RETURNING R." ];
+      lparas =
+        [
+          ( "M",
+            [
+              "PERFORM WITH TEST AFTER UNTIL L > 2";
+              "ADD 1 TO L";
+              "END-PERFORM.";
+            ] );
+        ];
+      lwell = loop_tail_value "4";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    (* Lane 68 r2 B1: COMPUTE as the last body write (was stripped as
+       machinery; HEAD default gave the stale-restart values). *)
+    {
+      lname = "until-compute";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "COMPUTE L = L + 1";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "663";
+      lnotfound = None;
+      lshort = None;
+      lbig = true;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-compute-mul";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "COMPUTE L = L * 2 + 1";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "6933";
+      lnotfound = None;
+      lshort = None;
+      lbig = true;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-compute-div";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "COMPUTE L = (L + 10) / 2";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "993";
+      lnotfound = None;
+      lshort = None;
+      lbig = true;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-compute-k";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "COMPUTE L = L + K";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "1323";
+      lnotfound = None;
+      lshort = None;
+      lbig = true;
+      lextra_ws = "";
+    };
+    (* Lane 68 r2 machinery guards: the VARYING/TIMES counter is
+       still stripped (nothing about these values changes, but an
+       over-correction that kept every rebound name would push here
+       and change the shared path). *)
+    {
+      lname = "varying-compute";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "PERFORM VARYING K FROM 1 BY 1 UNTIL K > 3";
+              "COMPUTE L = L + 1";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "664";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "times-compute";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "PERFORM 3 TIMES";
+              "COMPUTE L = L + 1";
+              "END-PERFORM.";
+              "COMPUTE S = L.";
+            ] );
+        ];
+      lwell = loop_tail_value "606";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-move";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "MOVE K TO L";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "333";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-ifarm-compute";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "IF K > 1";
+              "COMPUTE L = L * 10";
+              "ELSE";
+              "COMPUTE L = L + 1";
+              "END-IF";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "1111003";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-search-compute";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K = 1";
+              "ADD 1 TO K";
+              "SEARCH G";
+              "WHEN INPUT-N(G_IDX) = 7";
+              "COMPUTE L = L + 1";
+              "END-SEARCH";
+              "END-PERFORM.";
+              "COMPUTE S = L * 10 + K.";
+            ] );
+        ];
+      lwell = loop_tail_value "221";
+      lnotfound = Some (loop_tail_value "1");
+      lshort = Some (`Fault occurs_leaf_short_headlist);
+      lbig = true;
+      lextra_ws = "";
+    };
+    (* Lane 68 r2 B2: a loop followed by a paragraph call at the tail
+       of a shared paragraph (every shared leg gave unit). *)
+    {
+      lname = "until-then-para";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "ADD 1 TO L";
+              "END-PERFORM.";
+              "PERFORM N.";
+            ] );
+          ("N", [ "COMPUTE S = L * 10 + K." ]);
+        ];
+      lwell = loop_tail_value "663";
+      lnotfound = None;
+      lshort = None;
+      lbig = true;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-then-para-shared";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "PERFORM N.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "ADD 1 TO L";
+              "END-PERFORM.";
+              "PERFORM N.";
+            ] );
+          ("N", [ "COMPUTE S = L * 10 + K." ]);
+        ];
+      lwell = loop_tail_value "663";
+      lnotfound = None;
+      lshort = None;
+      lbig = true;
+      lextra_ws = "";
+    };
+    {
+      lname = "times-then-para";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "PERFORM 3 TIMES";
+              "ADD 1 TO L";
+              "END-PERFORM.";
+              "PERFORM N.";
+            ] );
+          ("N", [ "COMPUTE S = L * 10 + K."; "ADD 10 TO S." ]);
+        ];
+      lwell = loop_tail_value "670";
+      lnotfound = None;
+      lshort = None;
+      lbig = true;
+      lextra_ws = "";
+    };
+    {
+      lname = "varying-then-para";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "PERFORM VARYING K FROM 1 BY 1 UNTIL K > 3";
+              "ADD 1 TO L";
+              "END-PERFORM.";
+              "PERFORM N.";
+            ] );
+          ("N", [ "COMPUTE S = L * 10 + K." ]);
+        ];
+      lwell = loop_tail_value "664";
+      lnotfound = None;
+      lshort = None;
+      lbig = true;
+      lextra_ws = "";
+    };
+    {
+      lname = "testafter-then-para";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 5 TO K.";
+              "PERFORM WITH TEST AFTER UNTIL K > 2";
+              "ADD 1 TO K";
+              "ADD 10 TO L";
+              "END-PERFORM.";
+              "PERFORM N.";
+            ] );
+          ("N", [ "COMPUTE S = L * 10 + K." ]);
+        ];
+      lwell = loop_tail_value "2206";
+      lnotfound = None;
+      lshort = None;
+      lbig = true;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-then-thru";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "ADD 1 TO L";
+              "END-PERFORM.";
+              "PERFORM N THRU O.";
+            ] );
+          ("N", [ "COMPUTE S = L * 10 + K." ]);
+          ("O", [ "ADD 100 TO S." ]);
+        ];
+      lwell = loop_tail_value "763";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-then-nested";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "ADD 1 TO L";
+              "END-PERFORM.";
+              "PERFORM 2 TIMES";
+              "ADD 1 TO S";
+              "END-PERFORM.";
+            ] );
+        ];
+      lwell = loop_tail_value "604";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-then-ifpara";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "ADD 1 TO L";
+              "END-PERFORM.";
+              "IF K > 2";
+              "PERFORM N";
+              "ELSE";
+              "PERFORM O";
+              "END-IF.";
+            ] );
+          ("N", [ "COMPUTE S = L * 10 + K." ]);
+          ("O", [ "COMPUTE S = 0." ]);
+        ];
+      lwell = loop_tail_value "663";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws = "";
+    };
+    {
+      lname = "until-setcond";
+      lmain =
+        [
+          "PERFORM M.";
+          "PERFORM M.";
+          "COMPUTE R = L * 100 + S.";
+          "GOBACK RETURNING R.";
+        ];
+      lparas =
+        [
+          ( "M",
+            [
+              "MOVE 0 TO K.";
+              "PERFORM UNTIL K > 2";
+              "ADD 1 TO K";
+              "ADD 1 TO L";
+              "SET F-ON TO TRUE";
+              "END-PERFORM.";
+              "IF F-ON";
+              "COMPUTE S = L * 10 + K";
+              "ELSE";
+              "COMPUTE S = 0";
+              "END-IF.";
+            ] );
+        ];
+      lwell = loop_tail_value "663";
+      lnotfound = None;
+      lshort = None;
+      lbig = false;
+      lextra_ws =
+        "       01 F PIC 9 VALUE 0.\n          88 F-ON VALUE 1.\n";
+    };
+  ]
+
+let test_loop_tail_value shape _ =
+  require_pluc ();
+  let small =
+    loop_tail_prog
+      ~id:("REG-C68-" ^ String.uppercase_ascii shape.lname)
+      ~main:shape.lmain ~paras:shape.lparas ~extra_ws:shape.lextra_ws
+  in
+  let big_src =
+    loop_tail_prog
+      ~id:("REG-C68-" ^ String.uppercase_ascii shape.lname ^ "-BIG")
+      ~extra_ws:shape.lextra_ws
+      ~main:shape.lmain
+      ~paras:
+        (List.map
+           (fun (n, b) ->
+             if n = "M" then (n, loop_tail_big_pads @ b) else (n, b))
+           shape.lparas)
+  in
+  let sources =
+    if shape.lbig then [ ("", small, false); ("-big", big_src, true) ]
+    else [ ("", small, false) ]
+  in
+  List.iter
+    (fun (level_name, level) ->
+      List.iter
+        (fun (tag, source, ambient_shared) ->
+          let forced =
+            compile_isolated
+              ~label:
+                ("c68-loop-" ^ shape.lname ^ tag ^ "-forced-"
+               ^ level_name)
+              ~source ~budget:(Some 0) level
+          in
+          (* The forced budget must actually take the function path,
+             or the value below proves nothing. *)
+          assert_shared_path
+            ~label:(shape.lname ^ tag ^ " " ^ level_name ^ " forced")
+            forced;
+          let ambient =
+            compile_isolated
+              ~label:
+                ("c68-loop-" ^ shape.lname ^ tag ^ "-ambient-"
+               ^ level_name)
+              ~source ~budget:None level
+          in
+          if ambient_shared then
+            (* The over-budget twin must share with no override. *)
+            assert_shared_path
+              ~label:(shape.lname ^ tag ^ " " ^ level_name ^ " ambient")
+              ambient
+          else
+            assert_bool
+              (shape.lname ^ tag ^ " " ^ level_name
+             ^ " ambient: expected the pasted path")
+              (count_sub "__cabol_perf_fn_" ambient = 0);
+          let well = spending_arg occurs_leaf_datum_well in
+          check_stdout_first
+            ~label:(shape.lname ^ tag ^ " " ^ level_name ^ " forced well")
+            ~uplc:forced ~arg:well ~want:shape.lwell;
+          check_stdout_first
+            ~label:(shape.lname ^ tag ^ " " ^ level_name ^ " ambient well")
+            ~uplc:ambient ~arg:well ~want:shape.lwell;
+          (match shape.lnotfound with
+          | None -> ()
+          | Some want ->
+              let arg = spending_arg loop_tail_datum_notfound in
+              check_stdout_first
+                ~label:
+                  (shape.lname ^ tag ^ " " ^ level_name ^ " forced notfound")
+                ~uplc:forced ~arg ~want;
+              check_stdout_first
+                ~label:
+                  (shape.lname ^ tag ^ " " ^ level_name ^ " ambient notfound")
+                ~uplc:ambient ~arg ~want);
+          (match shape.lshort with
+          | None -> ()
+          | Some (`Value want) ->
+              let arg = spending_arg occurs_leaf_datum_short in
+              check_stdout_first
+                ~label:
+                  (shape.lname ^ tag ^ " " ^ level_name ^ " forced short")
+                ~uplc:forced ~arg ~want;
+              check_stdout_first
+                ~label:
+                  (shape.lname ^ tag ^ " " ^ level_name ^ " ambient short")
+                ~uplc:ambient ~arg ~want
+          | Some (`Fault want) ->
+              let arg = spending_arg occurs_leaf_datum_short in
+              check_stderr_first
+                ~label:
+                  (shape.lname ^ tag ^ " " ^ level_name ^ " forced short")
+                ~uplc:forced ~arg ~want;
+              check_stderr_first
+                ~label:
+                  (shape.lname ^ tag ^ " " ^ level_name ^ " ambient short")
+                ~uplc:ambient ~arg ~want))
+        sources)
+    levels
+
+(** Lane 64: the combination — a nested read [INPUT-N(1)] ([G OCCURS
+    2 TIMES] > [H] > leaf) in an over-budget shared paragraph that also
+    contains a lane-62 subscripted flat read [F-LEAF(2)]. The paragraph
+    is padded past the ambient call budget so both the default and the
+    budget-0 compile take the shared-PERFORM path (asserted by marker);
+    both must evaluate to 9 on the well-formed datum ([INPUT-N(1)] = 5
+    through the [H] wrapper, [F-LEAF(2)] = 4 direct). On MAIN the same
+    program compiles and faults on every datum (probed r2:
+    [unConstrData] on the table list at default and budget 0). *)
+
+let combo_linkage =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES.\n                20 H.\n                   25 INPUT-N PIC 9(3).\n             15 F OCCURS 2 TIMES.\n                20 F-LEAF PIC 9(3).\n"
+
+(* G elements hold 5 and 7 through the H wrapper; F elements hold 3
+   and 4 directly: 5 + 4 = 9. *)
+let combo_datum_well =
+  "Constr 0 [List [Constr 0 [Constr 0 [I 5]], Constr 0 [Constr 0 [I 7]]], \
+   List [Constr 0 [I 3], Constr 0 [I 4]]]"
+
+let test_combo_nested_flat _ =
+  require_pluc ();
+  let source =
+    occurs_leaf_prog ~id:"REG-C64-COMBO" ~linkage:combo_linkage
+      ~pads:(List.init 800 (fun _ -> "COMPUTE L = L + 1."))
+      ~tail:[ "COMPUTE L = INPUT-N(1) + F-LEAF(2)." ]
+  in
+  List.iter
+    (fun (level_name, level) ->
+      let forced =
+        compile_isolated
+          ~label:("c64-combo-forced-" ^ level_name)
+          ~source ~budget:(Some 0) level
+      in
+      assert_shared_path
+        ~label:("combo " ^ level_name ^ " forced")
+        forced;
+      let ambient =
+        compile_isolated
+          ~label:("c64-combo-ambient-" ^ level_name)
+          ~source ~budget:None level
+      in
+      (* The over-budget twin shares with no override at all. *)
+      assert_shared_path
+        ~label:("combo " ^ level_name ^ " ambient")
+        ambient;
+      let well = spending_arg combo_datum_well in
+      check_stdout_first
+        ~label:("combo " ^ level_name ^ " forced well")
+        ~uplc:forced ~arg:well ~want:"(program 1.1.0 (con integer 9))";
+      check_stdout_first
+        ~label:("combo " ^ level_name ^ " ambient well")
+        ~uplc:ambient ~arg:well ~want:"(program 1.1.0 (con integer 9))")
+    levels
+
 (* Forked-child compile expecting a refusal: the child sets the budget
    override, runs the transform, and reports the outcome back as text;
    the parent asserts the located CBL-81 refusal. Mirrors
@@ -692,6 +1844,125 @@ let test_occurs_leaf_bare_refusal ~budget_name ~budget _ =
       assert_equal ~msg:(label ^ ": refusal") want verdict)
     levels
 
+(** Lane 68 r2: VARYING MAP loops inside shared PERFORM paragraphs.
+    Same value contract as [loop_tail_shapes] but over a MAP-OF table:
+    [map_compute] pins the B1 fix (a COMPUTE-written accumulator stays
+    in the gate; the second pasted copy restarted from zero), and
+    [map_then_para] pins the B2 fix (the chunk tail runs after the
+    paragraph call; the shared legs gave unit). Datum: one entry
+    1 -> 9, so N goes 9 then 18 and R is 18. *)
+
+let loop_tail_map_ws =
+  "       01 N PIC 9(5) VALUE 0.\n       01 R PIC 9(5) VALUE 0.\n       01 KK PIC 9(5) VALUE 0.\n       01 VV PIC 9(5) VALUE 0.\n"
+
+let loop_tail_map_linkage =
+  "       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 INPUT-DATA.\n             15 MP MAP-OF INTEGER TO INTEGER.\n"
+
+let loop_tail_map_prog ~id ~paras =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n%s%s       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           PERFORM M.\n           PERFORM M.\n           COMPUTE R = N.\n           GOBACK RETURNING R.\n%s       END CONTRACT %s.\n"
+    id loop_tail_map_ws loop_tail_map_linkage
+    (String.concat ""
+       (List.map
+          (fun (name, body) ->
+            "       " ^ name ^ ".\n"
+            ^ String.concat ""
+                (List.map (fun l -> "           " ^ l ^ "\n") body))
+          paras))
+    id
+
+let loop_tail_map_datum = "Constr 0 [Map [(I 1, I 9)]]"
+
+type loop_tail_map_shape = {
+  mname : string;
+  mparas : (string * string list) list;
+}
+
+let loop_tail_map_shapes =
+  [
+    {
+      mname = "map-compute";
+      mparas =
+        [
+          ( "M",
+            [
+              "PERFORM VARYING KK, VV IN MP";
+              "COMPUTE N = N + VV";
+              "END-PERFORM.";
+            ] );
+        ];
+    };
+    {
+      mname = "map-then-para";
+      mparas =
+        [
+          ( "M",
+            [
+              "PERFORM VARYING KK, VV IN MP";
+              "COMPUTE N = N + VV";
+              "END-PERFORM.";
+              "PERFORM Q.";
+            ] );
+          ("Q", [ "COMPUTE R = N." ]);
+        ];
+    };
+  ]
+
+let loop_tail_map_big_pads = List.init 1500 (fun _ -> "ADD 0 TO N.")
+
+let test_loop_tail_map_value shape _ =
+  require_pluc ();
+  let small =
+    loop_tail_map_prog
+      ~id:("REG-C68-" ^ String.uppercase_ascii shape.mname)
+      ~paras:shape.mparas
+  in
+  let big_src =
+    loop_tail_map_prog
+      ~id:("REG-C68-" ^ String.uppercase_ascii shape.mname ^ "-BIG")
+      ~paras:
+        (List.map
+           (fun (n, b) ->
+             if n = "M" then (n, loop_tail_map_big_pads @ b) else (n, b))
+           shape.mparas)
+  in
+  let want = loop_tail_value "18" in
+  List.iter
+    (fun (level_name, level) ->
+      List.iter
+        (fun (tag, source, ambient_shared) ->
+          let forced =
+            compile_isolated
+              ~label:("c68-map-" ^ shape.mname ^ tag ^ "-forced-" ^ level_name)
+              ~source ~budget:(Some 0) level
+          in
+          assert_shared_path
+            ~label:(shape.mname ^ tag ^ " " ^ level_name ^ " forced")
+            forced;
+          let ambient =
+            compile_isolated
+              ~label:("c68-map-" ^ shape.mname ^ tag ^ "-ambient-" ^ level_name)
+              ~source ~budget:None level
+          in
+          if ambient_shared then
+            assert_shared_path
+              ~label:(shape.mname ^ tag ^ " " ^ level_name ^ " ambient")
+              ambient
+          else
+            assert_bool
+              (shape.mname ^ tag ^ " " ^ level_name
+             ^ " ambient: expected the pasted path")
+              (count_sub "__cabol_perf_fn_" ambient = 0);
+          let well = spending_arg loop_tail_map_datum in
+          check_stdout_first
+            ~label:(shape.mname ^ tag ^ " " ^ level_name ^ " forced well")
+            ~uplc:forced ~arg:well ~want;
+          check_stdout_first
+            ~label:(shape.mname ^ tag ^ " " ^ level_name ^ " ambient well")
+            ~uplc:ambient ~arg:well ~want)
+        [ ("", small, false); ("-big", big_src, true) ])
+    levels
+
 let () =
   run_test_tt_main
     ("reg_CBL58_perform_occurs_capture"
@@ -708,10 +1979,22 @@ let () =
                 ^ shape.vname)
                  >:: test_occurs_leaf_value shape)
                occurs_leaf_value_shapes
-           @ [ "lane62 bare OCCURS-leaf LENGTH refusal (default budget)"
+           @ [ "lane64 nested+flat combo in shared paragraph"
+                 >:: test_combo_nested_flat;
+               "lane62 bare OCCURS-leaf LENGTH refusal (default budget)"
                >:: test_occurs_leaf_bare_refusal ~budget_name:"default"
                     ~budget:None;
                "lane62 bare OCCURS-leaf LENGTH refusal (budget 0)"
                >:: test_occurs_leaf_bare_refusal ~budget_name:"b0"
                     ~budget:(Some 0);
-             ])))
+             ]
+           @ List.map
+               (fun shape ->
+                 ("lane68 shared PERFORM loop tail value: " ^ shape.lname)
+                 >:: test_loop_tail_value shape)
+               loop_tail_shapes
+           @ List.map
+               (fun shape ->
+                 ("lane68 shared PERFORM map loop tail value: " ^ shape.mname)
+                 >:: test_loop_tail_map_value shape)
+               loop_tail_map_shapes)))
