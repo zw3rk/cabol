@@ -2980,7 +2980,12 @@ test per controller ruling G3).
 
 ## TxInfo-envelope lane 67 (2026-11-11, branch family/txinfo-envelope-20261110)
 
-### DEBT-TXINFO-GATE-DUPLICATE-WALK: the gate re-walks TxInfo the body already decodes (open)
+### DEBT-TXINFO-GATE-DUPLICATE-WALK: the gate re-walks TxInfo the body already decodes
+
+**CLOSED 2026-11-12 (lane 71, commit ac06dfe4e).** Recipe (b) landed:
+per-entry-clause tracking in the locked lowering, `~skip_txinfo_envelope`
+at `locked_lower.ml`; family_ports always-accept, FC05/FC06 dispatch keep
+the walk (fragments name tag/arity but not kinds).
 
 `Purpose_shape_gate.gate_term` (`src/cardalog/purpose_shape_gate.ml`)
 always proves the TxInfo envelope (tag 0, exactly 16 Conway fields
@@ -3036,3 +3041,25 @@ headroom") compiles the locked FC01 fixture and `owner_wins.clog` at
 double-CBOR blueprint coherence, and the headroom floors (O0: 1,
 O1: 12, O2: 169, default: 337). A later improvement landing the recipe
 above may raise the floor.
+
+Closure evidence (lane 71, branch `family/txinfo-dedup-20261111`):
+25 compiling sweep modules qualify statically; 22 take the skip at all
+four levels (all flat bytes fall, none rise; the other 3 bind a `var`
+ScriptInfo, so no named purpose and no gate is emitted at all).
+No compile-status change on any of the 191 modules. FC05/FC06 dispatch,
+the always-accept head fragment, mixed `Tx`/`_` programs (e.g. CU-032,
+CU-214) and reject-all stubs keep the walk byte-identically. Ledgershape survey (212 records) HEAD vs BASE:
+zero verdict changes; `-O1` kinds unchanged; exactly the two N3 rows
+(`locked-cardalog` `txinfo:15`, `txinfo:0`; guard matrices
+`locked-fc01-cardalog` / `rewarding-cardalog`
+`mutate.*.root.0:missing_field` at default) move evaluator back to
+check. No fee rise on any surveyed program; locked vesting default
+50783.26 -> 41665.60, -O1 155527.27 -> 133394.86 (at/near MAIN
+42103.14/133394.86); fixture headroom 337/169/12/1 -> 371/232/96/85,
+floors re-pinned in the guard test. The 19-row adversarial TxInfo
+sweep is identical to the lane-67 head side on every cell; the only
+diffs are vs MAIN on the already-accepted `txinfo_tag_huge` gap row,
+unchanged. Also fixed in passing: the lane-61 ACCEPT pin in
+`test_locked_purpose.ml` on ignores-tx heads, stale since the lane-67
+envelope (verified failing on the untouched lane-67 base), now rejects
+per ruling 18.
