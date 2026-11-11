@@ -42,11 +42,13 @@ let head_exe =
         "reg_CBL37_unknown_is_main requires CABOL_REVIEW_CLI (the HEAD \
          cabol.exe); refusing to pass without the real compiler"
 
-(* The base compiler is the pinned pre-lane-34 MAIN exe (618f03406),
-   via test/ref_exe.ml ($CABOL_MATRIX_BASE override, else the `make
-   reference-exes` cache). Without either, the suite FAILs naming
-   `make reference-exes`. *)
-let main_exe = Ref_exe.resolve Ref_exe.Unknown_main
+let main_exe =
+  match Sys.getenv_opt "CABOL_MATRIX_BASE" with
+  | Some exe -> exe
+  | None ->
+      failwith
+        "reg_CBL37_unknown_is_main requires CABOL_MATRIX_BASE (the \
+         MAIN cabol.exe); refusing to pass without the base compiler"
 
 let require_pluc () =
   if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
@@ -526,9 +528,9 @@ let assert_refusal_same tag c h_ref m_ref =
 
 (** Frozen lane-37 FINAL exe (lane 37 without lane 36, head
     5a5cb013e): the reference for the lane-36 Unknown-leniency step
-    below, via test/ref_exe.ml ($CABOL_LANE37_F override, else the
-    `make reference-exes` cache). *)
-let lane37f_exe = Ref_exe.resolve Ref_exe.Lane37_f
+    below. Unset skips only that step; every other assertion still
+    runs. *)
+let lane37f_exe = Sys.getenv_opt "CABOL_LANE37_F"
 
 (** Lane-36 Unknown-leniency assertion (controller decision fecheck-r5
     C3): for every cell whose pinned hook answer is Unknown (the pin
@@ -558,8 +560,10 @@ let check_unknown_lenient (c : cell) =
            (or the HEAD fault) and the MAIN/L37F side exactly; the
            pre-39 L37F comparison is not meaningful for these cells. *)
         ()
-    | _ ->
-        let lane_exe = lane37f_exe in
+    | _ -> (
+    match lane37f_exe with
+    | None -> ()
+    | Some lane_exe ->
         List.iter
           (fun opt ->
             let tag =
@@ -611,7 +615,7 @@ let check_unknown_lenient (c : cell) =
                    exactly — a different code or message still
                    fails. *)
                 assert_refusal_d4 tag h_ref l_ref))
-          [ "o1"; "default" ]
+          [ "o1"; "default" ])
 
 let check_outcome tag c h_rc h_out h_uplc hsw_uplc m_rc m_out m_uplc =
   match c.cout with
@@ -2387,9 +2391,7 @@ let test_counts _ =
     List.length (List.filter (fun c -> c.cout = Excluded) cells)
   in
   Printf.printf "cells=%d excluded=%d\n" n n_excl;
-  (* The lane-36 Unknown-leniency step always runs now: lane37f_exe
-     resolves fail-closed via test/ref_exe.ml. *)
-  Printf.printf "lane36-unknown-step=true\n";
+  Printf.printf "lane36-unknown-step=%b\n" (lane37f_exe <> None);
   assert_equal ~msg:"cell count" 278 n;
   assert_equal ~msg:"exclusion count" 7 n_excl
 

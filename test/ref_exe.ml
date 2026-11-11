@@ -62,9 +62,10 @@ let info_of_pin = function
   (* reg_CBL38_r7_read_site.ml:48-50 ("the lane-36 final compiler").
      Commit: "lane36: r10 Q1 regression cells head-vs-L37F". *)
   | L38_base -> ("l38-base", "CABOL_L38_BASE", "88ab611f4")
-  (* Lane-74 follow-up resolved: Cbl40_base3/base2 are used by
-     reg_CBL40_duplicate_name_paths and Unknown_main by
-     reg_CBL37_unknown_is_main (both fail closed via [resolve]). *)
+  (* Parked (round 3): Cbl40_base3/base2 and Unknown_main below resolve
+     fine but no suite uses them yet — reg_CBL40_duplicate_name_paths and
+     reg_CBL37_unknown_is_main stay env-gated pending the follow-up
+     decision on their one residual cell each. *)
   (* reg_CBL40_duplicate_name_paths.ml:51 ("BASE3 (lane-39 final)");
      lane-40 base per cabol-duplicate-name-paths/REVIEW.md:4
      (`git diff 6bc8f3e79..HEAD`, HEAD = lane-40 28097b952). Commit:
@@ -119,8 +120,8 @@ let info_of_pin = function
      compiler"); = L36F per test-hygiene/REVIEW.md:19. Commit:
      "lane36: r10 Q1 regression cells head-vs-L37F". *)
   | Cbl77_base -> ("cbl77-base", "CABOL_MATRIX_BASE", "88ab611f4")
-  (* Same pre-lane-34 MAIN as Homonyms_main; used by
-     reg_CBL37_unknown_is_main. *)
+  (* Parked too (round 3): see the note on the Cbl40 pins above.
+     Same pre-lane-34 MAIN as Homonyms_main; no suite uses it yet. *)
   | Unknown_main -> ("unknown-main", "CABOL_MATRIX_BASE", "618f03406")
 
 let cache_root () =
