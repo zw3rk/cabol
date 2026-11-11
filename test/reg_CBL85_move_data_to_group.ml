@@ -261,7 +261,7 @@ let linkage_n3 =
   \                   25 DV USAGE DATA.\n\
   \             15 EXPECTED USAGE DATA.\n"
 
-let prog ~id ~ws ?(link = linkage_rec2) body =
+let prog ~id ~ws ?(link = linkage_rec2) ?(select = "") body =
   Printf.sprintf
     {|       IDENTIFICATION DIVISION.
        CONTRACT-ID. %s.
@@ -269,7 +269,7 @@ let prog ~id ~ws ?(link = linkage_rec2) body =
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
-       DATA DIVISION.
+%s       DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 L PIC 9(5) VALUE 0.
        01 K PIC 9(3) VALUE 0.
@@ -280,7 +280,7 @@ let prog ~id ~ws ?(link = linkage_rec2) body =
 %s
        END CONTRACT %s.
 |}
-    id ws link body id
+    id select ws link body id
 
 let ret1 =
   "           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.\n\
@@ -374,12 +374,12 @@ let check_refusal ~label ~source ~needle ~group ~budget =
 
 (* A shared-path program: the key MOVE runs in a twice-performed
    paragraph M (the shared lowering route at budget 0). *)
-let shared_prog ~id ~ws ?(link = linkage_rec2) key tail =
+let shared_prog ~id ~ws ?(link = linkage_rec2) ?(select = "") key tail =
   let body =
     "           PERFORM M.\n           PERFORM M.\n" ^ tail
     ^ "       M.\n" ^ key
   in
-  prog ~id ~ws ~link body
+  prog ~id ~ws ~link ~select body
 
 let gd_ws =
   "       01 GD.\n          05 GA PIC 9(5) VALUE 0.\n          05 GB PIC X(3) VALUE \"abc\".\n"
@@ -650,6 +650,461 @@ let refusal_case ~tag ~ws ~link ~move ~budget ~shared =
         check_refusal ~label:id ~source:src
           ~needle:(String.trim move) ~group:"GD" ~budget)
 
+(* SELECT-environment twin of [refusal_case]: the key MOVE reads a
+   SELECT-bound name. *)
+let refusal_case_select ~tag ~ws ~link ~select ~move ~budget ~shared =
+  let id = "REG-C85-" ^ tag in
+  let src =
+    if shared then shared_prog ~id ~ws ~link ~select move goback
+    else prog ~id ~ws ~link ~select (move ^ goback)
+  in
+  tag
+  >:: (fun _ ->
+        check_refusal ~label:id ~source:src
+          ~needle:(String.trim move) ~group:"GD" ~budget)
+
+(* ---------- Lane 76: CBL-85 for every Data-valued source ---------- *)
+
+let select_keyhash =
+  "       ON-CHAIN-IO SECTION.\n\
+  \       REFERENCE-SCRIPT-CONTROL.\n\
+  \       SELECT SLX ASSIGN TO KEY-HASH \"4142\".\n"
+
+let select_utxo =
+  "       ON-CHAIN-IO SECTION.\n\
+  \       REFERENCE-INPUT-CONTROL.\n\
+  \       SELECT SLU ASSIGN TO UTXO-REFERENCE \"0000000000000000000000000000000000000000000000000000000000000000#2\".\n"
+
+let linkage_flat_datum body =
+  "       LINKAGE SECTION.\n\
+  \       01 SCRIPT-CONTEXT.\n\
+  \       05 TX.\n\
+  \          10 FILLER PIC X.\n\
+  \       05 RDM.\n\
+  \          10 FILLER PIC X.\n\
+  \       05 SCRIPT-INFO.\n\
+  \          10 DATUM.\n"
+  ^ body
+
+(* MAP-OF BYTESTRING TO DATA under DATUM (flat). *)
+let linkage_mapd =
+  linkage_flat_datum "             15 MD2 MAP-OF BYTESTRING TO DATA.\n"
+
+(* MAP-OF INTEGER TO INTEGER under DATUM (flat): not a Data binder. *)
+let linkage_mapi =
+  linkage_flat_datum "             15 MI MAP-OF INTEGER TO INTEGER.\n"
+
+(* MAP-OF BYTESTRING TO DATA loop map (flat). *)
+let linkage_map =
+  linkage_flat_datum "             15 MD MAP-OF BYTESTRING TO DATA.\n"
+
+(* USAGE DATA scalar under DATUM (flat) for EVALUATE MATCHING. *)
+let linkage_mm = linkage_flat_datum "             15 MM USAGE DATA.\n"
+
+(* Datum whose EXPECTED is bytes B #"abc". *)
+let d_babc =
+  "Constr 0 [Constr 0 [List [I 100, Constr 3 [I 200], I 300]], B #616263]"
+
+(* Datum whose EXPECTED is bytes B #"zzz". *)
+let d_bzz =
+  "Constr 0 [Constr 0 [List [I 100, Constr 3 [I 200], I 300]], B #7a7a7a]"
+
+(* Datum whose DATUM is a one-entry Data map keyed "k". *)
+let d_mapd = "Constr 0 [Map [(B #6b, Constr 3 [I 200])]]"
+
+(* Datum whose DATUM is a one-entry integer map. *)
+let d_mapi = "Constr 0 [Map [(I 1, I 2)]]"
+
+(* Datum whose DATUM scalar is Constr 0 [I 42]. *)
+let d_mm = "Constr 0 [Constr 0 [I 42]]"
+
+let seven = "(program 1.1.0 (con integer 7))"
+
+(* SELECT-bound UTXO name into a group: not a Data value, stays legal. *)
+let test_sel_utxo_to_group_ok _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-SELU" ~ws:gd_ws ~select:select_utxo ~link:linkage_rec2
+      ("           MOVE SLU TO GD.\n           MOVE 7 TO L.\n" ^ goback)
+  in
+  let uplc = compile_source ~label:"d76-selu" ~source:src Opt.default in
+  check_accept_value ~label:"d76-selu" ~uplc
+    ~arg:(spending_arg d_constr) ~want:seven
+
+(* MAP-OF MapData iteration value binder into a group. *)
+let test_map_data_to_group _ =
+  let src =
+    prog ~id:"REG-D76-MAPP" ~ws:gd_ws ~link:linkage_map
+      ("           PERFORM VARYING KD, VD IN MD\n\
+       \               MOVE VD TO GD\n\
+       \           END-PERFORM.\n"
+      ^ goback)
+  in
+  check_refusal ~label:"d76-mapp" ~source:src ~needle:"MOVE VD TO GD"
+    ~group:"GD" ~budget:None
+
+(* Shared twin at budget 0: the loop runs inside performed M. *)
+let test_map_data_to_group_shared_b0 _ =
+  let src =
+    shared_prog ~id:"REG-D76-MAPS" ~ws:gd_ws ~link:linkage_map
+      ("           PERFORM VARYING KD2, VD2 IN MD\n\
+       \               MOVE VD2 TO GD\n\
+       \           END-PERFORM.\n")
+      goback
+  in
+  check_refusal ~label:"d76-maps-b0" ~source:src ~needle:"MOVE VD2 TO GD"
+    ~group:"GD" ~budget:(Some 0)
+
+(* MAP-OF integer iteration value binder into a group: not Data. *)
+let test_map_int_to_group_ok _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-MAPI" ~ws:gd_ws ~link:linkage_mapi
+      ("           PERFORM VARYING KI, VI IN MI\n\
+       \               MOVE VI TO GD\n\
+       \           END-PERFORM.\n\
+       \           MOVE 7 TO L.\n"
+      ^ goback)
+  in
+  let uplc = compile_source ~label:"d76-mapi" ~source:src Opt.default in
+  check_accept_value ~label:"d76-mapi" ~uplc
+    ~arg:(spending_arg d_mapi) ~want:seven
+
+(* EVALUATE MATCHING no-PIC arm bind (raw Data) into a group. *)
+let test_match_data_to_group _ =
+  let src =
+    prog ~id:"REG-D76-MATP" ~ws:gd_ws ~link:linkage_mm
+      ("           EVALUATE MATCHING MM\n\
+       \               WHEN CONSTR 0 (MBIND)\n\
+       \                   MOVE MBIND TO GD\n\
+       \               WHEN OTHER\n\
+       \                   MOVE 0 TO L\n\
+       \           END-EVALUATE.\n"
+      ^ goback)
+  in
+  check_refusal ~label:"d76-matp" ~source:src ~needle:"MOVE MBIND TO GD"
+    ~group:"GD" ~budget:None
+
+(* Shared twin at budget 0. *)
+let test_match_data_to_group_shared_b0 _ =
+  let src =
+    shared_prog ~id:"REG-D76-MATS" ~ws:gd_ws ~link:linkage_mm
+      ("           EVALUATE MATCHING MM\n\
+       \               WHEN CONSTR 0 (MBIND2)\n\
+       \                   MOVE MBIND2 TO GD\n\
+       \               WHEN OTHER\n\
+       \                   MOVE 0 TO L\n\
+       \           END-EVALUATE.\n")
+      goback
+  in
+  check_refusal ~label:"d76-mats-b0" ~source:src
+    ~needle:"MOVE MBIND2 TO GD" ~group:"GD" ~budget:(Some 0)
+
+(* CALL ... RETURNING a Data-marked name (declared PIC X) into a group. *)
+let test_call_data_to_group _ =
+  let src =
+    prog ~id:"REG-D76-CALLP"
+      ~ws:("       01 MV PIC X(10).\n" ^ gd_ws)
+      ~link:linkage_mapd
+      ("           CALL \"map-value-of-key\" USING MD2 \"k\" RETURNING MV.\n\
+       \           MOVE MV TO GD.\n"
+      ^ goback)
+  in
+  check_refusal ~label:"d76-callp" ~source:src ~needle:"MOVE MV TO GD"
+    ~group:"GD" ~budget:None
+
+(* Shared twin at budget 0. *)
+let test_call_data_to_group_shared_b0 _ =
+  let src =
+    shared_prog ~id:"REG-D76-CALLS"
+      ~ws:("       01 MV2 PIC X(10).\n" ^ gd_ws)
+      ~link:linkage_mapd
+      ("           CALL \"map-value-of-key\" USING MD2 \"k\" RETURNING MV2.\n\
+       \           MOVE MV2 TO GD.\n")
+      goback
+  in
+  check_refusal ~label:"d76-calls-b0" ~source:src ~needle:"MOVE MV2 TO GD"
+    ~group:"GD" ~budget:(Some 0)
+
+(* FUNCTION B-DATA result into a group. *)
+let test_fn_bdata_to_group _ =
+  let src =
+    prog ~id:"REG-D76-FNBP" ~ws:gd_ws ~link:linkage_rec2
+      ("           MOVE FUNCTION B-DATA(\"a\") TO GD.\n" ^ goback)
+  in
+  check_refusal ~label:"d76-fnbp" ~source:src
+    ~needle:"MOVE FUNCTION B-DATA(\"a\") TO GD" ~group:"GD" ~budget:None
+
+(* Shared twin at budget 0. *)
+let test_fn_bdata_to_group_shared_b0 _ =
+  let src =
+    shared_prog ~id:"REG-D76-FNBS" ~ws:gd_ws ~link:linkage_rec2
+      "           MOVE FUNCTION B-DATA(\"a\") TO GD.\n" goback
+  in
+  check_refusal ~label:"d76-fnbs-b0" ~source:src
+    ~needle:"MOVE FUNCTION B-DATA(\"a\") TO GD" ~group:"GD" ~budget:(Some 0)
+
+(* FUNCTION I-DATA result into a group. *)
+let test_fn_idata_to_group _ =
+  let src =
+    prog ~id:"REG-D76-FNIP" ~ws:gd_ws ~link:linkage_rec2
+      ("           MOVE FUNCTION I-DATA(5) TO GD.\n" ^ goback)
+  in
+  check_refusal ~label:"d76-fnip" ~source:src
+    ~needle:"MOVE FUNCTION I-DATA(5) TO GD" ~group:"GD" ~budget:None
+
+(* FUNCTION CONSTR-DATA result into a group: refused even though the
+   nested call faults at run time on BASE. *)
+let test_fn_constr_to_group _ =
+  let src =
+    prog ~id:"REG-D76-FNCP" ~ws:gd_ws ~link:linkage_rec2
+      ("           MOVE FUNCTION CONSTR-DATA(3, FUNCTION LIST-DATA(FUNCTION \
+       I-DATA(1))) TO GD.\n"
+      ^ goback)
+  in
+  check_refusal ~label:"d76-fncp" ~source:src
+    ~needle:"MOVE FUNCTION CONSTR-DATA" ~group:"GD" ~budget:None
+
+(* FUNCTION non-Data result into a group: stays legal. *)
+let test_fn_int_to_group_ok _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-FNXP" ~ws:gd_ws ~link:linkage_rec2
+      ("           MOVE FUNCTION LENGTH-BYTESTRING(\"a\") TO GD.\n\
+       \           MOVE 7 TO L.\n"
+      ^ goback)
+  in
+  let uplc = compile_source ~label:"d76-fnxp" ~source:src Opt.default in
+  check_accept_value ~label:"d76-fnxp" ~uplc
+    ~arg:(spending_arg d_constr) ~want:seven
+
+(* SELECT-bound Data name into a USAGE DATA item: byte-identical to
+   BASE, value round-trips. *)
+let test_sel_data_to_data_ok _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-NGSEL" ~ws:"       01 WD-NG USAGE DATA.\n"
+      ~select:select_keyhash ~link:linkage_rec2
+      ("           MOVE SLX TO WD-NG.\n\
+       \           CALL \"data-equals\" USING WD-NG WD-NG RETURNING K.\n"
+      ^ ret1)
+  in
+  let uplc = compile_source ~label:"d76-ngsel" ~source:src Opt.default in
+  check_accept_value ~label:"d76-ngsel" ~uplc
+    ~arg:(spending_arg d_constr) ~want:one
+
+(* FUNCTION B-DATA result into a USAGE DATA item. *)
+let test_fn_data_to_data_ok _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-NGFN" ~ws:"       01 WD-NG USAGE DATA.\n"
+      ~link:linkage_rec2
+      ("           MOVE FUNCTION B-DATA(\"a\") TO WD-NG.\n\
+       \           CALL \"data-equals\" USING WD-NG WD-NG RETURNING K.\n"
+      ^ ret1)
+  in
+  let uplc = compile_source ~label:"d76-ngfn" ~source:src Opt.default in
+  check_accept_value ~label:"d76-ngfn" ~uplc
+    ~arg:(spending_arg d_constr) ~want:one
+
+(* EVALUATE MATCHING Data bind into a USAGE DATA item. *)
+let test_match_data_to_data_ok _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-NGMAT" ~ws:"       01 WD USAGE DATA.\n" ~link:linkage_mm
+      ("           EVALUATE MATCHING MM\n\
+       \               WHEN CONSTR 0 (MBX)\n\
+       \                   MOVE MBX TO WD\n\
+       \               WHEN OTHER\n\
+       \                   MOVE 0 TO L\n\
+       \           END-EVALUATE.\n\
+       \           CALL \"data-equals\" USING WD WD RETURNING K.\n"
+      ^ ret1)
+  in
+  let uplc = compile_source ~label:"d76-ngmat" ~source:src Opt.default in
+  check_accept_value ~label:"d76-ngmat" ~uplc ~arg:(spending_arg d_mm)
+    ~want:one
+
+(* CALL ... RETURNING Data name into a USAGE DATA item. *)
+let test_call_data_to_data_ok _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-NGCALL"
+      ~ws:"       01 MV3 PIC X(10).\n       01 WD USAGE DATA.\n"
+      ~link:linkage_mapd
+      ("           CALL \"map-value-of-key\" USING MD2 \"k\" RETURNING MV3.\n\
+       \           MOVE MV3 TO WD.\n\
+       \           CALL \"data-equals\" USING WD WD RETURNING K.\n"
+      ^ ret1)
+  in
+  let uplc = compile_source ~label:"d76-ngcall" ~source:src Opt.default in
+  check_accept_value ~label:"d76-ngcall" ~uplc ~arg:(spending_arg d_mapd)
+    ~want:one
+
+(* ---------- Lane 76 ITEM B: DATA table element write kind ---------- *)
+
+let ws_data_table =
+  "       01 WS-T USAGE DATA OCCURS 3 TIMES.\n       01 WD USAGE DATA.\n"
+
+(* Bytes literal into a WS USAGE DATA element stores bData. BASE
+   wraps with iData and faults [Expected integer]. *)
+let test_wbytes_to_data_elem _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-WB" ~ws:ws_data_table ~link:linkage_rec2
+      ("           MOVE \"abc\" TO WS-T(2).\n\
+       \           MOVE WS-T(2) TO WD.\n\
+       \           CALL \"data-equals\" USING WD EXPECTED RETURNING K.\n"
+      ^ ret1)
+  in
+  let uplc = compile_source ~label:"d76-wb" ~source:src Opt.default in
+  check_accept_value ~label:"d76-wb" ~uplc ~arg:(spending_arg d_babc)
+    ~want:one
+
+(* Shared twin at budget 0. *)
+let test_wbytes_to_data_elem_shared_b0 _ =
+  require_pluc ();
+  let src =
+    shared_prog ~id:"REG-D76-WBS" ~ws:ws_data_table ~link:linkage_rec2
+      ("           MOVE \"abc\" TO WS-T(2).\n\
+       \           MOVE WS-T(2) TO WD.\n\
+       \           CALL \"data-equals\" USING WD EXPECTED RETURNING K.\n\
+       \           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.\n")
+      goback
+  in
+  let uplc =
+    match fork_compile ~label:"d76-wbs-b0" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("d76-wbs-b0: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("d76-wbs-b0: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"d76-wbs-b0" ~uplc ~arg:(spending_arg d_babc)
+    ~want:one
+
+(* PIC X scalar into a WS USAGE DATA element stores bData. *)
+let test_wpicx_to_data_elem _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-WX"
+      ~ws:
+        ("       01 WS-T USAGE DATA OCCURS 3 TIMES.\n\
+        \       01 WA PIC X(3) VALUE \"zzz\".\n\
+        \       01 WD USAGE DATA.\n")
+      ~link:linkage_rec2
+      ("           MOVE WA TO WS-T(2).\n\
+       \           MOVE WS-T(2) TO WD.\n\
+       \           CALL \"data-equals\" USING WD EXPECTED RETURNING K.\n"
+      ^ ret1)
+  in
+  let uplc = compile_source ~label:"d76-wx" ~source:src Opt.default in
+  check_accept_value ~label:"d76-wx" ~uplc ~arg:(spending_arg d_bzz)
+    ~want:one
+
+(* A value that is already Data stores raw (no wrap). *)
+let test_wdata_to_data_elem _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-WD" ~ws:ws_data_table ~link:linkage_rec2
+      ("           MOVE DN(3) TO WS-T(2).\n\
+       \           MOVE WS-T(2) TO WD.\n\
+       \           CALL \"data-equals\" USING WD EXPECTED RETURNING K.\n"
+      ^ ret1)
+  in
+  let uplc = compile_source ~label:"d76-wd" ~source:src Opt.default in
+  check_accept_value ~label:"d76-wd" ~uplc ~arg:(spending_arg d_int300)
+    ~want:one
+
+(* Dynamic subscript takes the same writes' kind (bytes here). *)
+let test_wdyn_bytes_to_data_elem _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-WDYB"
+      ~ws:
+        ("       01 WS-T USAGE DATA OCCURS 3 TIMES.\n\
+        \       01 IX PIC 9(3) VALUE 2.\n\
+        \       01 WD USAGE DATA.\n")
+      ~link:linkage_rec2
+      ("           MOVE \"abc\" TO WS-T(IX).\n\
+       \           MOVE WS-T(2) TO WD.\n\
+       \           CALL \"data-equals\" USING WD EXPECTED RETURNING K.\n"
+      ^ ret1)
+  in
+  let uplc = compile_source ~label:"d76-wdyb" ~source:src Opt.default in
+  check_accept_value ~label:"d76-wdyb" ~uplc ~arg:(spending_arg d_babc)
+    ~want:one
+
+(* Dynamic subscript with an already-Data value stores raw. *)
+let test_wdyn_data_to_data_elem _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-WDYD"
+      ~ws:
+        ("       01 WS-T USAGE DATA OCCURS 3 TIMES.\n\
+        \       01 IX PIC 9(3) VALUE 2.\n\
+        \       01 WD USAGE DATA.\n")
+      ~link:linkage_rec2
+      ("           MOVE DN(3) TO WS-T(IX).\n\
+       \           MOVE WS-T(2) TO WD.\n\
+       \           CALL \"data-equals\" USING WD EXPECTED RETURNING K.\n"
+      ^ ret1)
+  in
+  let uplc = compile_source ~label:"d76-wdyd" ~source:src Opt.default in
+  check_accept_value ~label:"d76-wdyd" ~uplc ~arg:(spending_arg d_int300)
+    ~want:one
+
+(* Malformed twin: bytes-written element read as an integer faults. *)
+let test_wbytes_elem_to_pic9 _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-WBM"
+      ~ws:
+        ("       01 WS-T USAGE DATA OCCURS 3 TIMES.\n\
+        \       01 WN PIC 9(3).\n")
+      ~link:linkage_rec2
+      ("           MOVE \"abc\" TO WS-T(2).\n\
+       \           MOVE WS-T(2) TO WN.\n" ^ goback)
+  in
+  let uplc = compile_source ~label:"d76-wbm" ~source:src Opt.default in
+  check_fault ~label:"d76-wbm" ~uplc
+    ~arg:(spending_arg d_babc) ~head:"unIData";
+  check_unwrap_counts ~label:"d76-wbm" ~uplc ~unb:0 ~uni:1
+
+(* Malformed twin: Data-written element read as an integer faults. An
+   integer Data would unwrap cleanly, so the twin stores Constr. *)
+let test_wdata_elem_to_pic9 _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-WDM"
+      ~ws:
+        ("       01 WS-T USAGE DATA OCCURS 3 TIMES.\n\
+        \       01 WN PIC 9(3).\n")
+      ~link:linkage_rec2
+      ("           MOVE DN(2) TO WS-T(2).\n\
+       \           MOVE WS-T(2) TO WN.\n" ^ goback)
+  in
+  let uplc = compile_source ~label:"d76-wdm" ~source:src Opt.default in
+  check_fault ~label:"d76-wdm" ~uplc
+    ~arg:(spending_arg d_constr) ~head:"unIData";
+  check_unwrap_counts ~label:"d76-wdm" ~uplc ~unb:0 ~uni:1
+
+(* Malformed twin: integer-written element read as bytes faults. *)
+let test_wint_elem_to_picx _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-WIM"
+      ~ws:
+        ("       01 WS-T USAGE DATA OCCURS 3 TIMES.\n\
+        \       01 WO PIC X(3).\n")
+      ~link:linkage_rec2
+      ("           MOVE 300 TO WS-T(2).\n\
+       \           MOVE WS-T(2) TO WO.\n" ^ goback)
+  in
+  let uplc = compile_source ~label:"d76-wim" ~source:src Opt.default in
+  check_fault ~label:"d76-wim" ~uplc
+    ~arg:(spending_arg d_int300) ~head:"unBData";
+  check_unwrap_counts ~label:"d76-wim" ~uplc ~unb:1 ~uni:0
+
 let suite =
   "reg_CBL85_move_data_to_group"
   >::: [
@@ -710,6 +1165,46 @@ let suite =
          refusal_case ~tag:"QSC-shared-b0" ~ws:gd_ws ~link:linkage_rec2
            ~move:"           MOVE EXPECTED OF DATUM TO GD.\n"
            ~budget:(Some 0) ~shared:true;
+         (* Lane 76 ITEM A: every Data-valued source into a group. *)
+         refusal_case_select ~tag:"SEL-pasted" ~ws:gd_ws ~link:linkage_rec2
+           ~select:select_keyhash ~move:"           MOVE SLX TO GD.\n"
+           ~budget:None ~shared:false;
+         refusal_case_select ~tag:"SEL-shared-b0" ~ws:gd_ws
+           ~link:linkage_rec2 ~select:select_keyhash
+           ~move:"           MOVE SLX TO GD.\n" ~budget:(Some 0)
+           ~shared:true;
+         "sel_utxo_to_group_ok" >:: test_sel_utxo_to_group_ok;
+         "map_data_to_group" >:: test_map_data_to_group;
+         "map_data_to_group_shared_b0"
+         >:: test_map_data_to_group_shared_b0;
+         "map_int_to_group_ok" >:: test_map_int_to_group_ok;
+         "match_data_to_group" >:: test_match_data_to_group;
+         "match_data_to_group_shared_b0"
+         >:: test_match_data_to_group_shared_b0;
+         "call_data_to_group" >:: test_call_data_to_group;
+         "call_data_to_group_shared_b0"
+         >:: test_call_data_to_group_shared_b0;
+         "fn_bdata_to_group" >:: test_fn_bdata_to_group;
+         "fn_bdata_to_group_shared_b0"
+         >:: test_fn_bdata_to_group_shared_b0;
+         "fn_idata_to_group" >:: test_fn_idata_to_group;
+         "fn_constr_to_group" >:: test_fn_constr_to_group;
+         "fn_int_to_group_ok" >:: test_fn_int_to_group_ok;
+         "sel_data_to_data_ok" >:: test_sel_data_to_data_ok;
+         "fn_data_to_data_ok" >:: test_fn_data_to_data_ok;
+         "match_data_to_data_ok" >:: test_match_data_to_data_ok;
+         "call_data_to_data_ok" >:: test_call_data_to_data_ok;
+         (* Lane 76 ITEM B: DATA table element takes its writes' kind. *)
+         "wbytes_to_data_elem" >:: test_wbytes_to_data_elem;
+         "wbytes_to_data_elem_shared_b0"
+         >:: test_wbytes_to_data_elem_shared_b0;
+         "wpicx_to_data_elem" >:: test_wpicx_to_data_elem;
+         "wdata_to_data_elem" >:: test_wdata_to_data_elem;
+         "wdyn_bytes_to_data_elem" >:: test_wdyn_bytes_to_data_elem;
+         "wdyn_data_to_data_elem" >:: test_wdyn_data_to_data_elem;
+         "wbytes_elem_to_pic9" >:: test_wbytes_elem_to_pic9;
+         "wdata_elem_to_pic9" >:: test_wdata_elem_to_pic9;
+         "wint_elem_to_picx" >:: test_wint_elem_to_picx;
        ]
 
 let () = run_test_tt_main suite
