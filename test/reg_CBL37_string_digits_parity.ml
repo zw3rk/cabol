@@ -43,7 +43,9 @@
     - base-ok -> CBL-76: 27
     - base-ok -> CBL-79: 2 (lane 45 R1 STRING-source repairs)
     - base-ok -> CBL-80: 4 (lane 45 R5 oversize-VALUE repairs)
-    - base-ok -> identical: 71 + 27 (r8) = 98
+    - base-ok -> CBL-84: 5 (lane 69 r3 case-only VARYING rows;
+      user decision 2026-11-11)
+    - base-ok -> identical: 71 + 22 (r8) = 93
     - base-ok -> value: 4 (lane 45 R5 list-counting positives)
     264 + 58 + 17 + 4 = 343 pairs executed (280 rows + 5 datum rows, all
     listed; plus 21 r8 rows + 37 r8 datum rows, all listed).
@@ -2766,7 +2768,15 @@ let row_r8_search_case =
     stmts =
       "           SEARCH T VARYING k\n               AT END CONTINUE\n               WHEN 1 = 1 MOVE K TO N\n           END-SEARCH.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    (* Lane 69 r3 (user decision 2026-11-11): `VARYING k` matches
+       `01 K` only by letter case, so HEAD refuses a located CBL-84
+       at the VARYING operand while the base compiles. Requested
+       behaviour change, not a weakened assertion. *)
+    head =
+      Cbl
+        ("CBL-84", 16, 28,
+         "k is not declared; did you mean K (declared at 11:11)? \
+          Names are case-sensitive.") }
 
 (* Round-8 D5 r5 reviewer input search-case-delimiter.cabol.
    base: BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d". *)
@@ -2777,7 +2787,14 @@ let row_r8_search_case_delimiter =
     stmts =
       "           SEARCH T VARYING k\n               AT END CONTINUE\n               WHEN 1 = 1 MOVE K TO N\n           END-SEARCH.\n           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    (* Lane 69 r3 (user decision 2026-11-11): case-only VARYING k
+       over the 01 K alias — HEAD CBL-84 at the VARYING operand,
+       base compiles. Requested behaviour change. *)
+    head =
+      Cbl
+        ("CBL-84", 16, 28,
+         "k is not declared; did you mean K (declared at 11:11)? \
+          Names are case-sensitive.") }
 
 (* Round-8 D5 r5 reviewer input search-case-return.cabol.
    base: BaseValue "bytestring #412c42". *)
@@ -2788,7 +2805,14 @@ let row_r8_search_case_return =
     stmts =
       "           SEARCH T VARYING k\n               AT END CONTINUE\n               WHEN 1 = 1 MOVE K TO N\n           END-SEARCH.\n           GOBACK RETURNING N.\n";
     base = BaseValue "bytestring #412c42";
-    head = Value "(con bytestring #412c42)" }
+    (* Lane 69 r3 (user decision 2026-11-11): case-only VARYING k
+       over the 01 K alias — HEAD CBL-84 at the VARYING operand,
+       base compiles. Requested behaviour change. *)
+    head =
+      Cbl
+        ("CBL-84", 16, 28,
+         "k is not declared; did you mean K (declared at 10:11)? \
+          Names are case-sensitive.") }
 
 (* Round-8 D5 r5 reviewer input search-case-unstring.cabol.
    base: BaseValue "bytestring #41". *)
@@ -2799,7 +2823,14 @@ let row_r8_search_case_unstring =
     stmts =
       "           SEARCH T VARYING k\n               AT END CONTINUE\n               WHEN 1 = 1 MOVE K TO N\n           END-SEARCH.\n           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseValue "bytestring #41";
-    head = Value "(con bytestring #41)" }
+    (* Lane 69 r3 (user decision 2026-11-11): case-only VARYING k
+       over the 01 K alias — HEAD CBL-84 at the VARYING operand,
+       base compiles. Requested behaviour change. *)
+    head =
+      Cbl
+        ("CBL-84", 16, 28,
+         "k is not declared; did you mean K (declared at 11:11)? \
+          Names are case-sensitive.") }
 
 (* Round-8 D5 r5 reviewer input search-corresponding.cabol.
    base: BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d". *)
@@ -2934,7 +2965,15 @@ let row_r8_varying_case =
     stmts =
       "           PERFORM VARYING k FROM 1 BY 1 UNTIL k > 1\n               MOVE K TO N\n           END-PERFORM.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
+    (* Lane 69 r3 (user decision 2026-11-11): case-only VARYING
+       counter k beside the WS 01 K — HEAD CBL-84 at the VARYING
+       operand, base compiles. Requested behaviour change.
+       Column is the in-process locator (CLI shows 16:28). *)
+    head =
+      Cbl
+        ("CBL-84", 16, 27,
+         "k is not declared; did you mean K (declared at 10:11)? \
+          Names are case-sensitive.") }
 
 (* Round-8 D5 r5 reviewer input varying-from.cabol.
    base: BaseFault "Type mismatch: Expected integer constant". *)
@@ -4028,6 +4067,17 @@ let lane45_oversize_value_rows =
   [ "r5-binary-wide"; "r5-data-wide"; "r5-display-wide";
     "r5-unsigned-negative" ]
 
+(** Lane 69 r3 (user decision 2026-11-11, case-sensitive names):
+    these rows step with a case-only VARYING name (`VARYING k`
+    beside the WS `01 K` alias) or declare a case-only VARYING
+    counter beside a same-spelled-differently-cased WS item. BASE
+    compiles them (the old case-insensitive binder match); HEAD
+    refuses a located CBL-84 at the VARYING operand. Requested
+    behaviour change, not a weakened assertion. *)
+let lane69_case_only_varying_rows =
+  [ "r8-search-case"; "r8-search-case-delimiter"; "r8-search-case-return";
+    "r8-search-case-unstring"; "r8-varying-case" ]
+
 (** Round-6 invariant over the pinned pairs: HEAD never changes a
     successful base result, except programs that declare a numeric
     item with a non-numeric VALUE (base success -> CBL-76, user
@@ -4036,7 +4086,9 @@ let lane45_oversize_value_rows =
     unsubscripted table element read/write, or a G1-G4
     representation value change; user decision 2026-10-27). Since
     lane 45 G2, the dropped-VALUE repairs above (base success ->
-    CBL-70, or base success -> S1 digits). A
+    CBL-70, or base success -> S1 digits). Since lane 69 r3, the
+    case-only VARYING rows above (base success -> CBL-84 at the
+    VARYING operand; user decision 2026-11-11). A
     BaseFault cell pins its exact HEAD outcome: decided digits, a
     decided CBL code with file line:col, or the identical base
     fault message (enforced below for EvalFault; check_row pins
@@ -4068,6 +4120,10 @@ let test_matrix_invariant _ =
          bare or qualified-still-ambiguous — is refused with CBL-77
          instead of resolving, exactly like the decided codes above. *)
       | BaseValue _, Cbl ("CBL-77", _, _, _) -> ()
+      (* Lane 69 r3 (user decision 2026-11-11): a case-only VARYING
+         name is refused with CBL-84 at the VARYING operand. *)
+      | BaseValue _, Cbl ("CBL-84", _, _, _)
+        when List.mem row.name lane69_case_only_varying_rows -> ()
       | BaseValue v, head ->
           assert_failure
             (Printf.sprintf "%s: base returned %s but HEAD is %s"
