@@ -1679,17 +1679,15 @@ let t_r11_case_void_lower_refuses _ =
         "           MOVE 1 TO k\n\
         \           IF K = 1 ACCEPT ELSE ACCEPT END-IF")
 
-(* Z1 re-bind-set case variant, lane 69 r2: a different-case SEARCH
-   index (`SEARCH T VARYING k`) over a MAP binder is a located CBL-84
-   at the VARYING operand — the old case-insensitive re-bind rule is
-   replaced by the user-requested refusal. Requested behaviour
-   change. *)
-let t_r11_case_rebind_lower_refuses _ =
-  assert_cli_c84_refused_every_level ~label:"c67-r11-case-rebind"
-    ~needle:"VARYING k" ~needle_offset:8
-    ~message:
-      ("k is not declared; did you mean K (declared at 21:28)? Names \
-        are case-sensitive.")
+(* Z1 re-bind-set case variant, lane 69 r5 (user decision 2026-11-12,
+   overriding the r2 ruling above): a SEARCH VARYING introduction is
+   not a reference — the undeclared stepping name (`SEARCH T VARYING
+   k`) introduces a NEW binder even when case-only-equal to the live
+   MAP binder K, so this program compiles at every level. VARYING
+   over DECLARED storage stays a reference (the WS parity rows still
+   refuse). Requested behaviour change. *)
+let t_r11_case_rebind_compiles _ =
+  assert_cli_compiles_every_level ~label:"c67-r11-case-rebind"
     (map_stmts_program ~contract:"C67-R11-CASE-REBIND"
        ~ws:ws_search_table_only
        ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
@@ -2204,8 +2202,8 @@ let suite =
       >:: t_r11_utxo_lower_refuses;
     "r11 Z1 case-variant MAP-binder write refuses CBL-84"
       >:: t_r11_case_void_lower_refuses;
-    "r11 Z1 case-variant SEARCH rebind refuses CBL-84"
-      >:: t_r11_case_rebind_lower_refuses;
+    "r11 Z1 case-variant SEARCH rebind compiles (new introduction)"
+      >:: t_r11_case_rebind_compiles;
     "r11 Z1 lowercase SCRIPT-HASH SELECT vs int refuses"
       >:: t_r11_case_script_lower_refuses;
     "r11 Z1 lowercase REFERENCE-INPUT SELECT vs int refuses"
