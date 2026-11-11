@@ -9,14 +9,24 @@
 # cabol.validation -> src/validation; see src/midnight/dune and
 # src/midnight_audit/dune), anything under src/midnight* (Midnight itself,
 # the midnight_test_support library and the audit executable), the Midnight
-# test and goldens (test/test_midnight*, test/golden/midnight), or a
-# Midnight stanza of test/dune or test/property/dune.
+# test and goldens (test/test_midnight*, test/golden/midnight),
+# scripts/test/skip_unless.sh (a (deps ...) entry of all three Midnight
+# stanzas), test/property/generated_*.ml (modules of
+# test_generated_properties), or a Midnight-affected stanza of test/dune
+# or test/property/dune.
 #
-# A dune-file edit counts as Midnight-affected only when the diff touches
-# a Midnight stanza: test_midnight, reg_M49_bounded_tool_invocations,
-# test_generated_properties, or any stanza that links cabol.midnight or
-# midnight_test_support. Stanza boundaries are parsed from the BASE and
-# HEAD versions of the file (never guessed from hunk text): added and
+# A dune-file edit counts as Midnight-affected when the diff touches a
+# Midnight test stanza (test_midnight,
+# reg_M49_bounded_tool_invocations, test_generated_properties, or any
+# test/tests/executable stanza that links cabol.midnight or
+# midnight_test_support), or ANY other stanza head at all: a (library
+# ...) stanza may be linked by test_midnight, an (env ...) stanza
+# applies to every stanza in the directory, and rule/include/copy_files
+# /subdir/alias/data_only_dirs/unknown heads cannot be proven safe, so
+# all of them count as affected (fail closed; lane 75 review r1 B1).
+# Only a test/tests/executable stanza of a known non-Midnight test
+# stays unaffected. Stanza boundaries are parsed from the BASE and HEAD
+# versions of the file (never guessed from hunk text): added and
 # changed lines map to HEAD stanzas, removed lines map to BASE stanzas.
 #
 # Otherwise exits 1 (Midnight unaffected: the family gate may set
@@ -29,12 +39,16 @@ head=${2:?usage: midnight_affected.sh BASE HEAD}
 paths=$(git diff --name-only "$base" "$head" --) || exit 0
 hit=1
 
-# stanza_map: stdin is a dune file; stdout is one "start end midnight"
-# line per top-level stanza, where midnight is 1 when the stanza is a
-# Midnight stanza (named test_midnight,
-# reg_M49_bounded_tool_invocations or test_generated_properties, or
-# linking cabol.midnight or midnight_test_support). Exits 1 when the
-# parens do not balance (the caller fails closed).
+# stanza_map: stdin is a dune file; stdout is one "start end class"
+# line per top-level stanza, where class is M for a Midnight test
+# stanza (named test_midnight, reg_M49_bounded_tool_invocations or
+# test_generated_properties, or linking cabol.midnight or
+# midnight_test_support), T for a test/tests/executable stanza of a
+# known non-Midnight test, and O for any other head (library, env,
+# rule, include, copy_files, subdir, alias, data_only_dirs, or
+# anything unrecognized — all fail closed as affected). A head that
+# cannot be read also maps to O. Exits 1 when the parens do not
+# balance (the caller fails closed).
 stanza_map() {
   awk '
     BEGIN { depth = 0; start = 0; buf = ""; in_str = 0; bad = 0 }
@@ -62,7 +76,14 @@ stanza_map() {
       if (start > 0) { buf = buf out "\n" }
       if (start > 0 && depth == 0) {
         mid = (buf ~ /test_midnight|reg_M49_bounded_tool_invocations|test_generated_properties|cabol\.midnight|midnight_test_support/) ? 1 : 0
-        printf "%d %d %d\n", start, NR, mid
+        head = ""
+        if (match(buf, /^\([A-Za-z0-9_.@+-]+/)) { head = substr(buf, 2, RLENGTH - 1) }
+        if (head == "test" || head == "tests" || head == "executable") {
+          cls = (mid ? "M" : "T")
+        } else {
+          cls = "O"
+        }
+        printf "%d %d %s\n", start, NR, cls
         start = 0; buf = ""
       }
     }
@@ -87,12 +108,12 @@ dune_touches_midnight() {
       for (k = 1; k <= nh; k++) {
         if (hl[k] == "") { continue }
         split(hl[k], f, " ")
-        hs[k] = f[1]; he[k] = f[2]; hmid[k] = f[3]
+        hs[k] = f[1]; he[k] = f[2]; htag[k] = f[3]
       }
       for (k = 1; k <= nb; k++) {
         if (bl[k] == "") { continue }
         split(bl[k], f, " ")
-        bs[k] = f[1]; be[k] = f[2]; bmid[k] = f[3]
+        bs[k] = f[1]; be[k] = f[2]; btag[k] = f[3]
       }
       nnh = nh; nnb = nb; found = 0
     }
@@ -105,13 +126,13 @@ dune_touches_midnight() {
       if (nc > 0) {
         rs = ns; re = ns + nc - 1
         for (k = 1; k <= nnh; k++) {
-          if (hmid[k] == 1 && rs <= he[k] && hs[k] <= re) { found = 1; exit 0 }
+          if ((htag[k] == "M" || htag[k] == "O") && rs <= he[k] && hs[k] <= re) { found = 1; exit 0 }
         }
       }
       if (oc > 0) {
         rs = os; re = os + oc - 1
         for (k = 1; k <= nnb; k++) {
-          if (bmid[k] == 1 && rs <= be[k] && bs[k] <= re) { found = 1; exit 0 }
+          if ((btag[k] == "M" || btag[k] == "O") && rs <= be[k] && bs[k] <= re) { found = 1; exit 0 }
         }
       }
     }
@@ -123,6 +144,8 @@ dune_touches_midnight() {
 for p in $paths; do
   case "$p" in
     src/common/*|src/parser/*|src/validation/*|src/midnight*|test/test_midnight*|test/golden/midnight/*)
+      printf '%s\n' "$p"; hit=0;;
+    scripts/test/skip_unless.sh|test/property/generated_*.ml)
       printf '%s\n' "$p"; hit=0;;
     test/dune|test/property/dune)
       if dune_touches_midnight "$p" "$base" "$head"; then

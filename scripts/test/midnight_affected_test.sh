@@ -83,5 +83,57 @@ check "real range main..staging (expect unaffected)" 1 "$top" a8e5dff6e c81482db
 # affected (exit 0).
 check "lane-66 diff (expect affected)" 0 "$top" 59ac7b286^ 59ac7b286
 
+# Cases 7-10 (review r1 B1/N5): a richer dune with a (library ...)
+# stanza that test_midnight links, an (env ...) stanza, and a plain
+# non-Midnight test stanza carrying tricky string/comment text.
+r2=$(mktemp -d) || exit 1
+trap 'rm -rf "$r" "$r2"' EXIT INT TERM
+(cd "$r2" && g init -q -b main && mkdir -p test && cat > test/dune <<'EOF'
+(library
+ (name helper_lib)
+ (modules helper_lib))
+
+(env
+ (_ (flags (:standard -w +a))))
+
+(test
+ (name test_midnight)
+ (libraries cabol.midnight midnight_test_support helper_lib ounit2)
+ (modules test_midnight)
+ (action
+  (run test_midnight %{test})))
+
+(test
+ (name reg_C01_example)
+ (libraries cabol.common ounit2)
+ (modules reg_C01_example)
+ (action (run sh -c "echo (not a paren ; nor a comment) ok")))
+EOF
+g add test/dune && g commit -qm base) || exit 1
+
+# Case 7 (reviewer A): edit the linked (library ...) stanza's modules ->
+# affected (exit 0).
+(cd "$r2" && sed 's/(modules helper_lib)/(modules helper_lib helper_extra)/' test/dune > test/dune.new && mv test/dune.new test/dune && g commit -qam lib-edit) || exit 1
+check "reviewer A: linked library stanza edit" 0 "$r2" HEAD^ HEAD
+
+# Case 8 (reviewer B): edit the (env ...) flags, which apply to every
+# stanza in the directory including test_midnight -> affected (exit 0).
+(cd "$r2" && sed 's/-w +a/-w +a-32/' test/dune > test/dune.new && mv test/dune.new test/dune && g commit -qam env-edit) || exit 1
+check "reviewer B: env stanza edit" 0 "$r2" HEAD^ HEAD
+
+# Case 9 (N5 path gaps): scripts/test/skip_unless.sh is a (deps ...)
+# entry of all three Midnight stanzas and
+# test/property/generated_*.ml are modules of test_generated_properties;
+# editing either counts as affected (exit 0).
+(cd "$r2" && mkdir -p scripts/test test/property && printf '#!/bin/sh\nexit 0\n' > scripts/test/skip_unless.sh && printf '(* gen *)\n' > test/property/generated_model.ml && g add scripts/test/skip_unless.sh test/property/generated_model.ml && g commit -qm gaps) || exit 1
+(cd "$r2" && printf '#!/bin/sh\nexit 1\n' > scripts/test/skip_unless.sh && printf '(* gen2 *)\n' > test/property/generated_model.ml && g commit -qam gaps-edit) || exit 1
+check "N5 gaps: skip_unless + generated_model edit" 0 "$r2" HEAD^ HEAD
+
+# Case 10: editing the plain non-Midnight test stanza (tricky string
+# text and all) stays unaffected (exit 1) — the conservative rule must
+# not collapse to "every dune edit is affected".
+(cd "$r2" && sed 's/nor a comment) ok/nor a comment) ok2/' test/dune > test/dune.new && mv test/dune.new test/dune && g commit -qam plain-edit) || exit 1
+check "plain non-Midnight test stanza edit" 1 "$r2" HEAD^ HEAD
+
 if [ "$fail" = 0 ]; then printf 'midnight_affected_test: all cases pass\n'; fi
 exit "$fail"
