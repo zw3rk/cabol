@@ -865,15 +865,41 @@ let backend_purpose (program : T.program) =
    the effective policy:
    - the head binds field 0 to a plain variable (or matches the full
      [tx_info] envelope inline, which dominates the body), and
-   - the body has a goal that fully decodes the variable: a call whose
-     callee decodes the corresponding head position in EVERY clause
-     (a single non-decoding alternative keeps the walk), transitively
-     through helpers and library clauses down to a [tx_info] head with
-     tag 0 and exactly 16 fields. Negation runs its goal before
-     negating, so a decoding call under [\+] still counts; aggregates
-     and comparisons mentioning the variable disqualify the clause
-     (fold mode unwraps with weaker checks, and a comparison cannot
-     carry the envelope).
+   - the body has a goal that fully decodes the variable (see the
+     allow-list below), with no disqualifying goal in the clause.
+   ALLOW-LIST (conservative by default: anything not listed here keeps
+   the walk). A goal counts as a decode only if it runs in Decode (Bool)
+   mode on every path to acceptance, which holds exactly for a
+   top-level [G_call] conjunct: clause bodies lower in Bool mode, where
+   a tag/arity/kind mismatch rejects (fail_term Bool is false), while
+   goals under [G_not]/[G_aggregate] lower in Count/Fold mode
+   (locked_fold.ml [lower_negation]/[lower_count]), where a malformed
+   TxInfo is a skipped row or a raw-prim fault, not a reject. Hence:
+   - DECODE: only a top-level [G_call] passing the tracked variable at
+     a position whose callee decodes it in EVERY clause (a single
+     non-decoding alternative keeps the walk), transitively through
+     helpers and library clauses down to a [tx_info] head with tag 0
+     and exactly 16 fields. Negated goals never count as decodes:
+     [not(G)] succeeds exactly when [G] has no solutions, so a decode
+     under negation turns a malformed TxInfo into success.
+   - DISQUALIFY (checked on EVERY clause on the decode path, entry and
+     callee alike): any [G_not], [G_aggregate] (count/sum/findall), or
+     [G_compare] goal mentioning the tracked variable anywhere inside
+     it (entry or any callee clause, transitively). Under negation or
+     aggregation the variable is consumed in Count/Fold mode, and a
+     comparison constrains without proving the envelope; a Count-mode
+     fault before the Bool decode would also move an -O0/-O1 named
+     check to an evaluator fault (D2). Matching is by variable name at
+     each clause boundary (the call-site actual to the callee head
+     variable); there is no unification or equality goal in the typed
+     AST (comparisons are [>=]/[>]/[<=] only, aggregates bind a numeric
+     result), so a second name for the same value cannot arise inside a
+     clause body -- the whole-goal mention check below covers every
+     channel by which the tracked name can appear, including aggregate
+     value/result binders and negation interiors at any depth.
+   - Every other goal form keeps the walk. The matches below are
+     exhaustive over [T.goal], so a future goal constructor fails to
+     compile here until its author places it on one side.
    The outer constructor must be [script_context]: the bound value is
    field 0 of the context only on paths where the head match succeeds,
    and only a [script_context] head accepts a ledger-shaped context.
@@ -919,16 +945,16 @@ let rec txinfo_skip_goal_vars (goal : T.goal) acc =
       result :: acc
   | T.G_not { inner; _ } -> txinfo_skip_goal_vars inner acc
 
-(* A goal mentioning the variable in an aggregate or a comparison
-   disqualifies the clause: the variable is consumed in fold mode or
-   constrained without proving the envelope. Calls (negated or not)
-   never disqualify on their own. *)
-let rec txinfo_skip_goal_disqualifies var (goal : T.goal) =
+(* A [G_not], [G_aggregate], or [G_compare] goal mentioning the tracked
+   variable anywhere inside it disqualifies the clause: the variable is
+   consumed in Count/Fold mode (a malformed TxInfo is a skipped row or
+   a fault, not a reject) or constrained without proving the envelope.
+   Plain [G_call] goals never disqualify on their own. *)
+let txinfo_skip_goal_disqualifies var (goal : T.goal) =
   match goal with
-  | T.G_aggregate _ | T.G_compare _ ->
-      List.mem var (txinfo_skip_goal_vars goal [])
-  | T.G_not { inner; _ } -> txinfo_skip_goal_disqualifies var inner
   | T.G_call _ -> false
+  | T.G_not _ | T.G_aggregate _ | T.G_compare _ ->
+      List.mem var (txinfo_skip_goal_vars goal [])
 
 let txinfo_skip_callee_clauses (program : T.program) name arity =
   let from groups =
@@ -954,9 +980,10 @@ let rec txinfo_skip_goal_decodes memo (program : T.program) var
                 seen
           | _ -> false)
         (List.mapi (fun index arg -> (index, arg)) args)
-  | T.G_not { inner; _ } ->
-      txinfo_skip_goal_decodes memo program var inner seen
-  | T.G_compare _ | T.G_aggregate _ -> false
+  (* Negated goals never count as decodes: [not(G)] succeeds exactly
+     when [G] has no solutions, so a decode under negation accepts a
+     malformed TxInfo instead of rejecting it. *)
+  | T.G_not _ | T.G_compare _ | T.G_aggregate _ -> false
 
 and txinfo_skip_relation_decodes memo (program : T.program)
     (name, arity) position seen =
@@ -977,11 +1004,21 @@ and txinfo_skip_relation_decodes memo (program : T.program)
                   match List.nth_opt clause.T.head position with
                   | Some pattern when txinfo_skip_full_pattern pattern -> true
                   | Some (T.P_var { name = head_var; _ }) ->
-                      List.exists
-                        (fun goal ->
-                          txinfo_skip_goal_decodes memo program head_var goal
-                            (key :: seen))
-                        clause.T.body
+                      (* The disqualification rule holds for callee
+                         clauses exactly as for the entry clause: any
+                         goal of the clause that consumes the head
+                         variable in Count/Fold mode (or constrains it
+                         without decoding) means this clause does not
+                         prove the envelope on every path. *)
+                      (not
+                         (List.exists
+                            (txinfo_skip_goal_disqualifies head_var)
+                            clause.T.body))
+                      && List.exists
+                           (fun goal ->
+                             txinfo_skip_goal_decodes memo program head_var
+                               goal (key :: seen))
+                           clause.T.body
                   | _ -> false)
                 clauses
             in
