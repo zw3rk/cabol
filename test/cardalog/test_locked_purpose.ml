@@ -100,9 +100,17 @@ let test_no_purpose _ =
   List.iter (fun (n, info) -> check ("no purpose / " ^ n) arts (ctx info) true) shapes;
   List.iter (fun (n, c) -> check ("no purpose / " ^ n) arts c true) (bad_contexts @ tx_contexts)
 
+(* Scope (user decision 2026-11-12): an R2 script (variable script info)
+   keeps ruling 18's envelope checks and additionally requires the
+   ScriptInfo to be a constructor; tag, arity and payload stay raw. The
+   "not-constr" cell pins the Constr-kind reject; every other shape cell
+   still accepts. *)
 let test_variable_info _ =
   let arts = arts_of "variable" (find "any purpose: variable script info") in
-  List.iter (fun (n, info) -> check ("variable / " ^ n) arts (ctx info) true) shapes;
+  List.iter
+    (fun (n, info) ->
+      check ("variable / " ^ n) arts (ctx info) (not (String.equal n "not-constr")))
+    shapes;
   List.iter (fun (n, c) -> check ("variable / " ^ n) arts c false) (bad_contexts @ tx_contexts)
 
 (* Each named head accepts only its own script info. *)
