@@ -825,10 +825,12 @@
 ; through the real exes and the real pluc on PATH: HEAD pins plus
 ; recorded BASE3 (CABOL_CBL40_BASE3, lane-39 final) and BASE2
 ; (CABOL_CBL40_BASE2, main before lane 39) outcomes, at O1 and
-; default. Without a base exe its assertions SKIP, never pass.
+; default. The base exes resolve via test/ref_exe.ml (env override
+; first, else the `make reference-exes` cache); a missing base exe
+; FAILS the suite, never silently passes.
 (test
  (name reg_CBL40_duplicate_name_paths)
- (libraries ounit2 unix)
+ (libraries ounit2 unix ref_exe)
  (modules reg_CBL40_duplicate_name_paths)
  (deps ../src/cabol.exe)
  (action
