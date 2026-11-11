@@ -19,7 +19,13 @@
     UNTIL use, MATCHING arm bind use, MAP-OF key write, SEARCH
     VARYING over a table without INDEXED BY, PROCEDURE DIVISION
     USING use) with the same four cells each, plus exact-spelling
-    compile controls. Paragraph refusals sit at the target name;
+    compile controls. Round 4 adds the performed-paragraph binder
+    cells (R3-B1): a case-only reference in a performed paragraph to
+    a flow-local binder live at a PERFORM site refuses at the
+    reference, read and write, pasted and shared, default and
+    budget-0, covering PERFORM THRU, nested PERFORMs, and MAP-OF /
+    MATCHING binders as well as counters, with exact twins that
+    compile and evaluate. Paragraph refusals sit at the target name;
     index "declared at" points at the INDEXED BY index name. Twins pin the kept behavior:
     declarations differing only by case still refuse CBL-77, an
     undeclared SEARCH VARYING name still refuses CBL-83, and a
@@ -915,6 +921,172 @@ let r2_exact_cells =
             ~msg:(Printf.sprintf "%s: exact spelling must compile" tag)))
     r2_exact_sources
 
+(** Lane 69 r4 (R3-B1): a case-only reference in a performed paragraph
+    to a flow-local binder live at a PERFORM site of that paragraph is
+    a located CBL-84 at the reference, naming the binder and its site
+    (the lowering pastes or shares the paragraph body inside the loop,
+    so the body can resolve those binders; the pre-pass re-checks each
+    paragraph body against the union of the live binder sets of all its
+    call sites). Four cells per class: once-performed P (pasted) and
+    twice-performed P (shared), default and budget-0 — the refusal
+    fires in the reference pre-pass, before the pasted/shared split, on
+    every route. THRU covers a paragraph range, NESTED a paragraph
+    performed from a paragraph performed inside the loop (transitive
+    call-site union), MAP a MAP-OF key binder, MATCH a MATCHING arm
+    bind. Exact-spelling twins compile on all four route/budget
+    combinations; the counter read twins also evaluate (6
+    once-performed, 12 twice-performed, both budgets). *)
+
+let called_main loop_performs =
+  "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ loop_performs
+  ^ "           END-PERFORM.\n"
+  ^ "           GOBACK RETURNING L.\n"
+
+let called_prog ~id ~loop_performs ~extra_paras () =
+  prog ~id ~main_body:(called_main loop_performs) ~extra_paras ()
+
+let called_map_main loop_performs =
+  "           PERFORM VARYING k, v IN M\n"
+  ^ loop_performs
+  ^ "           END-PERFORM.\n"
+  ^ "           GOBACK RETURNING L.\n"
+
+let called_map_prog ~id ~loop_performs ~extra_paras () =
+  prog_map ~id ~main_body:(called_map_main loop_performs) ~extra_paras
+
+let called_match_main loop_performs =
+  "           EVALUATE MATCHING RDM\n"
+  ^ "               WHEN CONSTR 0 (amt)\n"
+  ^ loop_performs
+  ^ "               WHEN OTHER CONTINUE\n"
+  ^ "           END-EVALUATE.\n"
+  ^ "           GOBACK RETURNING L.\n"
+
+let called_match_prog ~id ~loop_performs ~extra_paras () =
+  prog ~id ~main_body:(called_match_main loop_performs) ~extra_paras ()
+
+let called_performs n name =
+  (* Loop and arm bodies carry no sentence periods (the enclosing
+     END-PERFORM / END-EVALUATE closes them). *)
+  String.concat ""
+    (List.init n (fun _ -> Printf.sprintf "           PERFORM %s\n" name))
+
+let called_cases = [ ("-pasted", 1, None); ("-pasted-b0", 1, Some 0) ]
+
+let called_shared_cases = [ ("-shared", 2, None); ("-shared-b0", 2, Some 0) ]
+
+let called_refusal_cells ~tag ~build ~loop_name ~para_body ~ref_needle
+    ~ref_offset ~ref_name ~decl_name ~decl_needle ~decl_offset () =
+  List.map
+    (fun (suffix, nperforms, budget) ->
+      let id = "REG-C84-" ^ tag ^ suffix in
+      let source =
+        build ~id
+          ~loop_performs:(called_performs nperforms loop_name)
+          ~extra_paras:para_body ()
+      in
+      let label = id in
+      (tag ^ suffix) >:: (fun _ ->
+          let text =
+            refusal_text_isolated ~label ~source ~budget
+          in
+          let ref_idx = index_of ~label source ref_needle + ref_offset in
+          let line, col0 = line_col_of_index source ref_idx in
+          let decl_idx = index_of ~label source decl_needle + decl_offset in
+          let decl_line, decl_col0 = line_col_of_index source decl_idx in
+          let expected =
+            Printf.sprintf
+              "%s.cabol:%d:%d: error: [CBL-84] %s is not declared; did \
+               you mean %s (declared at %d:%d)? Names are case-sensitive."
+              label line (col0 + 1) ref_name decl_name decl_line
+              (decl_col0 + 1)
+          in
+          assert_equal expected text
+            ~msg:(Printf.sprintf "%s: refusal text and location" label)))
+    (called_cases @ called_shared_cases)
+
+let r4_called_classes =
+  [
+    called_refusal_cells ~tag:"CALLED-READ" ~build:called_prog
+      ~loop_name:"P"
+      ~para_body:"       P.\n           COMPUTE L = L + qq.\n"
+      ~ref_needle:"L + qq" ~ref_offset:4 ~ref_name:"qq" ~decl_name:"QQ"
+      ~decl_needle:"VARYING QQ" ~decl_offset:8 ();
+    called_refusal_cells ~tag:"CALLED-WRITE" ~build:called_prog
+      ~loop_name:"P"
+      ~para_body:"       P.\n           MOVE QQ TO qq.\n"
+      ~ref_needle:"TO qq" ~ref_offset:3 ~ref_name:"qq" ~decl_name:"QQ"
+      ~decl_needle:"VARYING QQ" ~decl_offset:8 ();
+    called_refusal_cells ~tag:"CALLED-THRU" ~build:called_prog
+      ~loop_name:"P THRU Q"
+      ~para_body:
+        ("       P.\n           MOVE 0 TO L.\n"
+        ^ "       Q.\n           COMPUTE L = L + qq.\n")
+      ~ref_needle:"L + qq" ~ref_offset:4 ~ref_name:"qq" ~decl_name:"QQ"
+      ~decl_needle:"VARYING QQ" ~decl_offset:8 ();
+    called_refusal_cells ~tag:"CALLED-NESTED" ~build:called_prog
+      ~loop_name:"Q"
+      ~para_body:
+        ("       Q.\n           PERFORM R.\n"
+        ^ "       R.\n           COMPUTE L = L + qq.\n")
+      ~ref_needle:"L + qq" ~ref_offset:4 ~ref_name:"qq" ~decl_name:"QQ"
+      ~decl_needle:"VARYING QQ" ~decl_offset:8 ();
+    called_refusal_cells ~tag:"CALLED-MAP" ~build:called_map_prog
+      ~loop_name:"P"
+      ~para_body:"       P.\n           MOVE K TO WS-B.\n"
+      ~ref_needle:"MOVE K TO" ~ref_offset:5 ~ref_name:"K" ~decl_name:"k"
+      ~decl_needle:"VARYING k, v" ~decl_offset:8 ();
+    called_refusal_cells ~tag:"CALLED-MATCH" ~build:called_match_prog
+      ~loop_name:"P"
+      ~para_body:"       P.\n           COMPUTE L = AMT.\n"
+      ~ref_needle:"= AMT" ~ref_offset:2 ~ref_name:"AMT" ~decl_name:"amt"
+      ~decl_needle:"EVALUATE MATCHING RDM" ~decl_offset:0 ();
+  ]
+
+(** Lane 69 r4 exact-spelling twins: the exact control of each called
+    class compiles on all four route/budget combinations. *)
+let r4_called_exact =
+  [
+    ("CALLED-READ-EXACT", "P", "       P.\n           COMPUTE L = L + QQ.\n");
+    ("CALLED-WRITE-EXACT", "P", "       P.\n           MOVE QQ TO QQ.\n");
+    ( "CALLED-THRU-EXACT",
+      "P THRU Q",
+      "       P.\n           MOVE 0 TO L.\n"
+      ^ "       Q.\n           COMPUTE L = L + QQ.\n" );
+    ( "CALLED-NESTED-EXACT",
+      "Q",
+      "       Q.\n           PERFORM R.\n"
+      ^ "       R.\n           COMPUTE L = L + QQ.\n" );
+    ("CALLED-MAP-EXACT", "P", "       P.\n           MOVE k TO WS-B.\n");
+    ("CALLED-MATCH-EXACT", "P", "       P.\n           COMPUTE L = amt.\n");
+  ]
+
+let r4_called_exact_cells =
+  List.concat_map
+    (fun (tag, loop_name, para_body) ->
+      List.map
+        (fun (suffix, nperforms, budget) ->
+          let id = "REG-C84-" ^ tag ^ suffix in
+          let build =
+            if tag = "CALLED-MAP-EXACT" then called_map_prog
+            else if tag = "CALLED-MATCH-EXACT" then called_match_prog
+            else called_prog
+          in
+          let loop_performs = called_performs nperforms loop_name in
+          let source =
+            build ~id ~loop_performs ~extra_paras:para_body ()
+          in
+          let label = id in
+          (tag ^ suffix) >:: (fun _ ->
+              let text =
+                refusal_text_isolated ~label ~source ~budget
+              in
+              assert_equal "COMPILED" text
+                ~msg:(Printf.sprintf "%s: exact spelling must compile" tag)))
+        (called_cases @ called_shared_cases))
+    r4_called_exact
+
 (** Twins: behavior the decision keeps. *)
 
 (** Declarations differing only by case stay CBL-77 (own DATA
@@ -1110,6 +1282,44 @@ let test_exact_value ~budget_name ~budget _ =
   assert_equal "(program 1.1.0 (con integer 6))" (first_line out)
     ~msg:(label ^ ": value")
 
+(** The lane 69 r4 exact counter read twins evaluate: 6
+    once-performed, 12 twice-performed, at both budgets. *)
+let test_called_exact_value ~tag ~nperforms ~budget ~expected _ =
+  require_pluc ();
+  let id = "REG-C84-" ^ tag in
+  let source =
+    called_prog ~id
+      ~loop_performs:(called_performs nperforms "P")
+      ~extra_paras:"       P.\n           COMPUTE L = L + QQ.\n"
+      ()
+  in
+  let uplc = compile_isolated ~label:id ~source ~budget in
+  let status, out = eval_uplc uplc datum0 in
+  assert_bool
+    (Printf.sprintf "%s: expected ACCEPT, got %d out %s" id status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status = 0);
+  assert_equal
+    (Printf.sprintf "(program 1.1.0 (con integer %d))" expected)
+    (first_line out)
+    ~msg:(id ^ ": value")
+
+let r4_called_value_cells =
+  [
+    "exact-called-read-pasted"
+    >:: test_called_exact_value ~tag:"CALLED-READ-EVAL-PASTED" ~nperforms:1
+         ~budget:None ~expected:6;
+    "exact-called-read-pasted-b0"
+    >:: test_called_exact_value ~tag:"CALLED-READ-EVAL-PASTED-B0"
+         ~nperforms:1 ~budget:(Some 0) ~expected:6;
+    "exact-called-read-shared"
+    >:: test_called_exact_value ~tag:"CALLED-READ-EVAL-SHARED" ~nperforms:2
+         ~budget:None ~expected:12;
+    "exact-called-read-shared-b0"
+    >:: test_called_exact_value ~tag:"CALLED-READ-EVAL-SHARED-B0"
+         ~nperforms:2 ~budget:(Some 0) ~expected:12;
+  ]
+
 let suite =
   "reg_CBL84_case_sensitive_names"
   >::: List.concat
@@ -1117,6 +1327,9 @@ let suite =
            List.concat classes;
            para_cells;
            List.concat r2_classes;
+           List.concat r4_called_classes;
+           r4_called_exact_cells;
+           r4_called_value_cells;
            List.concat using_clause_suite;
            [ "using-clause-exact" >:: test_using_clause_exact ];
            r2_exact_cells;

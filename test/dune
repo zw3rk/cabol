@@ -588,10 +588,11 @@
 ; declaration only in letter case is a located CBL-84 naming the
 ; declared spelling and location (reads/writes, qualifiers, 88s,
 ; INDEXED BY uses, VARYING counters, paragraph and REDEFINES
-; targets). Twins pin the kept behavior (case-only declarations stay
-; CBL-77, undeclared VARYING stays CBL-83, Midnight lowers with no
-; CBL-84); exact-spelling controls evaluate with the real pluc on
-; PATH (fail closed when absent).
+; targets, performed-paragraph flow-local binder uses incl. THRU,
+; nested, MAP-OF and MATCHING binders). Twins pin the kept behavior
+; (case-only declarations stay CBL-77, undeclared VARYING stays
+; CBL-83, Midnight lowers with no CBL-84); exact-spelling controls
+; evaluate with the real pluc on PATH (fail closed when absent).
 (test
  (name reg_CBL84_case_sensitive_names)
  (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
