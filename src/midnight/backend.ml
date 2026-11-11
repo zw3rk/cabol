@@ -10274,9 +10274,14 @@ let replay_transcript_program_shape ops =
    absent (standing behavior, no failures); a non-list section or a
    program count different from the evidence-row count fails every
    evidence row's name (unique_strings dedups). *)
-let replay_transcript_programs ~(fail : string -> string -> string)
-    ~(row_names : string list) (replay_json : Yojson.Safe.t) :
+let replay_transcript_programs ?(ledger_v9 = false)
+    ~(fail : string -> string -> string) ~(row_names : string list)
+    (replay_json : Yojson.Safe.t) :
     (Transcript_repr.op list, string) result list option * string list =
+  (* The frozen replay route stays on the v2 line (proof-server 8.0.3), so
+     v9 conformance is opt-in: ledger-v9 callers pass ledger_v9:true and
+     any noop-0 / non-canonical / array-bound / backstop violation fails
+     the row exactly like a malformed program. *)
   let fail_all code = row_names |> List.map (fun name -> fail name code) in
   match assoc transcript_ops_section replay_json with
   | None -> (None, [])
@@ -10284,7 +10289,7 @@ let replay_transcript_programs ~(fail : string -> string -> string)
       let parsed =
         programs
         |> List.map (fun program ->
-               (program, Transcript_repr.of_json program))
+               (program, Transcript_repr.of_json ~ledger_v9 program))
       in
       let malformed =
         parsed
@@ -10327,7 +10332,8 @@ let replay_transcript_value_fields_equal left right =
    row, no matched entry) skip the corresponding check — those already
    fail the input through the standing evidence validation — and the
    returned flags record which semantic checks actually ran. *)
-let replay_transcript_program_failures ~(fail : string -> string -> string)
+let replay_transcript_program_failures ?(ledger_v9 = false)
+    ~(fail : string -> string -> string)
     ~map_name (program : (Transcript_repr.op list, string) result)
     ~expected_cell:(expected_cell : Transcript_repr.aligned_value option)
     ~expected_key:(expected_key : Transcript_repr.aligned_value option)
@@ -10353,6 +10359,27 @@ let replay_transcript_program_failures ~(fail : string -> string -> string)
                 "official-proof-runner-replay-transcript-ops-vocabulary-mismatch";
             ] )
       | Some _encoded -> (
+          (* ledger-v9 conformance on the parsed program (opt-in): noop
+             counts, canonical fields, the array bound, and the
+             public-input backstop. Violations fail the row before the
+             shape checks run. *)
+          let v9_failures =
+            if not ledger_v9 then []
+            else
+              match
+                (try
+                   Transcript_repr.validate_transcript_for_ledger_v9 ops;
+                   None
+                 with Invalid_argument _ ->
+                   Some
+                     (fail map_name
+                        "official-proof-runner-replay-transcript-ops-ledger-v9-conformance"))
+              with
+              | None -> []
+              | Some failure -> [ failure ]
+          in
+          if v9_failures <> [] then ((None, false, false), v9_failures)
+          else (
           match replay_transcript_program_shape ops with
           | Transcript_map_read { cell; key; claimed } -> (
               let cell_failures =
@@ -10398,10 +10425,11 @@ let replay_transcript_program_failures ~(fail : string -> string -> string)
                 [
                   fail map_name
                     "official-proof-runner-replay-transcript-ops-vocabulary-mismatch";
-                ] )))
+                ] ))))
 
 let replay_map_lookup_evidence_validation ?midnight_abi ~proof_semantic_spoofed
-    (adapter_row : Yojson.Safe.t) (replay_json : Yojson.Safe.t) =
+    ?(ledger_v9 = false) (adapter_row : Yojson.Safe.t)
+    (replay_json : Yojson.Safe.t) =
   let section = "mapLookupEvidence" in
   let fail name code = replay_failure ~section ~name code in
   let entry_rows = assoc_list "entryArguments" replay_json in
@@ -10415,9 +10443,12 @@ let replay_map_lookup_evidence_validation ?midnight_abi ~proof_semantic_spoofed
              ~default:"<unnamed-map>")
   in
   (* Lane M3/replay: parse the claimed transcriptOps programs once; the
-     count must match the evidence rows (one program per map lookup). *)
+     count must match the evidence rows (one program per map lookup).
+     ledger_v9:true additionally enforces the v9 conformance bundle
+     (noop/canonical/array/backstop) at parse time. *)
   let transcript_programs, transcript_section_failures =
-    replay_transcript_programs ~fail ~row_names:evidence_row_names replay_json
+    replay_transcript_programs ~ledger_v9 ~fail
+      ~row_names:evidence_row_names replay_json
   in
   List.mapi
     (fun evidence_index evidence ->
@@ -10764,8 +10795,8 @@ let replay_map_lookup_evidence_validation ?midnight_abi ~proof_semantic_spoofed
                        Option.map Transcript_repr.field_index_value
                          (replay_ledger_map_cell_index ~midnight_abi:abi ~map_name))
                  in
-                 replay_transcript_program_failures ~fail ~map_name program
-                   ~expected_cell
+                 replay_transcript_program_failures ~ledger_v9 ~fail
+                   ~map_name program ~expected_cell
                    ~expected_key:expected_transcript_key
                    ~expected_claimed:expected_transcript_claimed
                in

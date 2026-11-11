@@ -20,6 +20,10 @@ type op =
   | Ins of { cached : bool; n : int }
   | Size
   | Eq
+  (* A counted no-op padding entry in gathered transcripts. Counts must be
+     positive: a zero (or negative) count is rejected as non-normalized in
+     ledger-v9. Noops carry no field payload (see encode_op). *)
+  | Noop of int
 
 (* ------------------------------------------------------------------ *)
 (* Magnitude helpers                                                   *)
@@ -94,6 +98,13 @@ let check_range what low high v =
   if v < low || v > high then
     invalid "transcript: %s %d out of range [%d, %d]" what v low high
 
+(* A zero-count Noop is rejected as non-normalized in ledger-v9
+   (onchain-vm 4.0.1 Security section). *)
+let check_noop_count count =
+  if count <= 0 then
+    invalid
+      "transcript: noop %d is rejected as non-normalized in ledger-v9" count
+
 (* Key::Stack is -1 in the selected scalar field (upstream ops.rs). *)
 let path_entry_fields = function
   | Stack -> [ Z.pred (Z.of_string Field_policy.modulus) ]
@@ -122,6 +133,12 @@ let encode_op = function
       [ Z.of_int ((if cached then 0xa0 else 0x90) + n) ]
   | Size -> [ Z.of_int 0x04 ]
   | Eq -> [ Z.of_int 0x02 ]
+  (* Noops are validation-only padding: the count must be positive (a zero
+     count is non-normalized in ledger-v9) and a noop contributes no
+     public-input fields. *)
+  | Noop n ->
+      check_noop_count n;
+      []
 
 let encode ops = List.concat_map encode_op ops
 
@@ -362,6 +379,15 @@ let json_op json =
           match (json_bool fields "cached", json_int fields "n") with
           | Ok cached, Ok n -> Ok (Ins { cached; n })
           | Error e, _ | _, Error e -> Error ("ins: " ^ e))
+      | "noop", `Int n -> (
+          match
+            (try
+               check_noop_count n;
+               Ok (Noop n)
+             with Invalid_argument detail -> Error detail)
+          with
+          | Ok op -> Ok op
+          | Error detail -> Error ("noop: " ^ detail))
       | "ckpt", _ ->
           Error
             "ckpt: not modeled by transcript_repr (upstream FieldRepr 0xff; \
@@ -369,14 +395,6 @@ let json_op json =
       | name, _ -> Error ("unknown transcript op object \"" ^ name ^ "\""))
   | `Assoc _ -> Error "op object must have exactly one key"
   | _ -> Error "op is neither a string nor an object"
-
-let of_json json =
-  match json with
-  | `List items -> (
-      match list_map_errors json_op items with
-      | Ok ops -> Ok ops
-      | Error e -> Error ("transcript: " ^ e))
-  | _ -> Error "transcript: not an op array"
 
 (* ------------------------------------------------------------------ *)
 (* WP5: ledger-v9 (onchain-vm 4.0.1 / onchain-runtime 4.0.1) conformance *)
@@ -401,14 +419,9 @@ let check_public_inputs_limit ops =
   let n = public_inputs_len ops in
   if n > max_call_public_inputs then
     invalid
-      "transcript: call has %d public inputs, exceeding ledger-v9        MAX_CALL_PUBLIC_INPUTS=65536 (TooManyPublicInputs)" n
-
-(* A zero-count Noop is rejected as non-normalized in ledger-v9
-   (onchain-vm 4.0.1 Security section). *)
-let check_noop_count count =
-  if count <= 0 then
-    invalid
-      "transcript: noop %d is rejected as non-normalized in ledger-v9" count
+      "transcript: call has %d public inputs, exceeding ledger-v9 \
+       MAX_CALL_PUBLIC_INPUTS=65536 (TooManyPublicInputs)"
+      n
 
 (* Type/array sizing bound (CHANGELOG_onchain-runtime 4.0.0/4.0.1):
    type-of-array over 16 elements is an error. *)
@@ -427,7 +440,7 @@ let validate_canonical_field_z value =
   let modulus = Z.of_string Field_policy.modulus in
   if Z.lt value Z.zero || Z.geq value modulus then
     invalid
-      "transcript: non-canonical field element rejected        (InvalidBuiltinDecode)"
+      "transcript: non-canonical field element rejected (InvalidBuiltinDecode)"
 
 let validate_canonical_path_entry = function
   | Stack -> ()
@@ -439,6 +452,87 @@ let validate_canonical_op = function
   | Push { value; _ } | Popeq { result = value; _ } ->
       List.iter validate_canonical_field_z (value_fields value)
   | Ins _ -> ()
+  | Noop n -> check_noop_count n
+
+(* Raw canonical check (InvalidBuiltinDecode) over an aligned value's
+   full-width leaf magnitudes, before any chunking or modular reduction.
+   The 31-byte chunk fields checked by validate_canonical_op are always
+   below the modulus; a multi-byte leaf (e.g. a 32-byte key) is only
+   caught here, on its whole magnitude. *)
+let validate_canonical_aligned_value_raw (v : aligned_value) =
+  if List.length v.leaves <> List.length v.atoms then
+    invalid "transcript: aligned value has %d leaves but %d atoms"
+      (List.length v.leaves) (List.length v.atoms)
+  else
+    List.iter
+      (fun (leaf, Bytes width) ->
+        let magnitude = z_le leaf in
+        (try validate_canonical_field_z magnitude
+         with Invalid_argument _ ->
+           invalid
+             "transcript: non-canonical %d-byte leaf magnitude rejected \
+              (InvalidBuiltinDecode)"
+             width))
+      (List.combine v.leaves v.atoms)
+
+let validate_canonical_op_raw = function
+  | Dup _ | Member | Size | Eq | Ins _ -> ()
+  | Noop n -> check_noop_count n
+  | Idx { path; _ } ->
+      List.iter
+        (function
+          | Stack -> ()
+          | Value v -> validate_canonical_aligned_value_raw v)
+        path
+  | Push { value; _ } | Popeq { result = value; _ } ->
+      validate_canonical_aligned_value_raw value
+
+(* Array bound over an op's aligned values: no single value carries more
+   than max_array_type_length atoms (or leaves). *)
+let check_op_array_lengths op =
+  let check_aligned (v : aligned_value) =
+    check_array_type_length (List.length v.atoms);
+    check_array_type_length (List.length v.leaves)
+  in
+  match op with
+  | Dup _ | Member | Size | Eq | Ins _ -> ()
+  | Noop n -> check_noop_count n
+  | Idx { path; _ } ->
+      List.iter
+        (function Stack -> () | Value v -> check_aligned v)
+        path
+  | Push { value; _ } | Popeq { result = value; _ } -> check_aligned value
+
+(* ledger-v9 transcript conformance for one parsed program: noop counts,
+   canonical fields (chunked and raw magnitudes), the array bound, and
+   the TooManyPublicInputs backstop. Raises Invalid_argument. *)
+let validate_transcript_for_ledger_v9 ops =
+  List.iter
+    (fun op ->
+      (match op with Noop n -> check_noop_count n | _ -> ());
+      validate_canonical_op op;
+      validate_canonical_op_raw op;
+      check_op_array_lengths op)
+    ops;
+  check_public_inputs_limit ops
+
+let of_json ?(ledger_v9 = false) json =
+  match json with
+  | `List items -> (
+      match list_map_errors json_op items with
+      | Ok ops ->
+          if not ledger_v9 then Ok ops
+          else (
+            match
+              (try
+                 validate_transcript_for_ledger_v9 ops;
+                 Ok ops
+               with Invalid_argument detail -> Error detail)
+            with
+            | Ok ops -> Ok ops
+            | Error detail -> Error ("transcript: " ^ detail))
+      | Error e -> Error ("transcript: " ^ e))
+  | _ -> Error "transcript: not an op array"
 
 (* ledger-v9 tag helpers (deploy/state/operation/event bumps plus the
    VersionedVerifierKey V4 line). Kept literal here next to the opcode

@@ -50,6 +50,11 @@ type op =
   | Ins of { cached : bool; n : int }  (** 0x90|n / 0xa0|n, 0 <= n <= 15 *)
   | Size
   | Eq
+  | Noop of int
+      (** Counted no-op padding in gathered transcripts. Counts must be
+          positive; [of_json] and [validate_transcript_for_ledger_v9]
+          reject [n <= 0] as non-normalized in ledger-v9. Noops carry no
+          field payload in [encode]. *)
 
 (** [value_fields v] starts with the atom count, then all byte-width tags,
     then all payload fields. Each payload is split into 31-byte chunks
@@ -106,10 +111,12 @@ val member_program :
 
 (** [of_json json] parses the gathered op-array form ([queryLedgerState]
     ops as dumped by the M2 scenario drivers, e.g. transcript.json):
-    [dup/idx/push/popeq/ins] objects plus the bare string ops
+    [dup/idx/push/popeq/ins/noop] objects plus the bare string ops
     [member/size/eq]. Rejects (as [Error] with the op named): the
-    unsupported [ckpt] op, unknown bare strings, and malformed shapes. *)
-val of_json : Yojson.Safe.t -> (op list, string) result
+    unsupported [ckpt] op, unknown bare strings, malformed shapes, and a
+    non-positive [noop] count. With [ledger_v9:true], the parsed program
+    must additionally satisfy [validate_transcript_for_ledger_v9]. *)
+val of_json : ?ledger_v9:bool -> Yojson.Safe.t -> (op list, string) result
 
 (** {1 WP5: ledger-v9 conformance (onchain-vm 4.0.1 / onchain-runtime 4.0.1)} *)
 
@@ -147,6 +154,24 @@ val validate_canonical_path_entry : path_entry -> unit
 (** Canonical check over the value payload of an op. Raises
     [Invalid_argument] on non-canonical value fields. *)
 val validate_canonical_op : op -> unit
+
+(** Raw canonical check over an op's full-width leaf magnitudes, before
+    any chunking or modular reduction (a multi-byte leaf such as a
+    32-byte key is only caught here). Raises [Invalid_argument] on
+    non-canonical magnitudes. *)
+val validate_canonical_op_raw : op -> unit
+
+(** Array bound over an op's aligned values (at most
+    {!max_array_type_length} atoms/leaves per value). Raises
+    [Invalid_argument] on excess. *)
+val check_op_array_lengths : op -> unit
+
+(** ledger-v9 transcript conformance for one parsed program: noop counts,
+    canonical fields (chunked and raw magnitudes), the per-value array
+    bound, and the {!max_call_public_inputs} backstop. Raises
+    [Invalid_argument]. This is the bundle wired into [of_json] under
+    [ledger_v9:true] and into the Backend replay parser in v9 mode. *)
+val validate_transcript_for_ledger_v9 : op list -> unit
 
 (** ledger-v8 / ledger-v9 state/deploy/operation/event tags. The WP6
     pin-consistency test asserts these equal the

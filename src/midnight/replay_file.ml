@@ -1352,6 +1352,7 @@ let transcript_op_json (op : Transcript_repr.op) =
               ] );
         ]
   | Transcript_repr.Member -> `String "member"
+  | Transcript_repr.Noop n -> `Assoc [ ("noop", `Int n) ]
   | Transcript_repr.Ins { cached; n } ->
       `Assoc [ ("ins", `Assoc [ ("cached", `Bool cached); ("n", `Int n) ]) ]
   | Transcript_repr.Size -> `String "size"

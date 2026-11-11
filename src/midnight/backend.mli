@@ -2243,9 +2243,25 @@ val replay_ledger_map_cell_index :
 val replay_map_lookup_evidence_validation :
   ?midnight_abi:Yojson.Safe.t ->
   proof_semantic_spoofed:bool ->
+  ?ledger_v9:bool ->
   Yojson.Safe.t ->
   Yojson.Safe.t ->
   string list * [> `Assoc of (string * Yojson.Safe.t) list ] list
+val replay_transcript_programs :
+  ?ledger_v9:bool ->
+  fail:(string -> string -> string) ->
+  row_names:string list ->
+  Yojson.Safe.t ->
+  (Transcript_repr.op list, string) result list option * string list
+val replay_transcript_program_failures :
+  ?ledger_v9:bool ->
+  fail:(string -> string -> string) ->
+  map_name:string ->
+  (Transcript_repr.op list, string) result ->
+  expected_cell:Transcript_repr.aligned_value option ->
+  expected_key:Transcript_repr.aligned_value option ->
+  expected_claimed:Transcript_repr.aligned_value option ->
+  (Transcript_repr.aligned_value option * bool * bool) * string list
 type official_replay_input_validation_result = {
   replay_input_path : string option;
   replay_input_circuit : string option;
