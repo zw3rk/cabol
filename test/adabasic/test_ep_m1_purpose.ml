@@ -191,7 +191,10 @@ let test_r1_refuses_function_call_read _ =
        ])
 
 (* ------------------------------------------------------------------ *)
-(* R1 compiles: the script ignores its argument                         *)
+(* R1 compiles: the script ignores its argument. Scope (user decision  *)
+(* 2026-11-11): no-purpose scripts are exempt from ruling 18's         *)
+(* ledger-context checks — R1 compiles to (lam ctx (con unit ())) and  *)
+(* accepts any argument.                                               *)
 
 let test_r1_accept_matrix _ =
   let arts = Ctx.compile_ok "R1 ACCEPT" ~filename:"m1.abas" r1_accept in

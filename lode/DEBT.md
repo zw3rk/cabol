@@ -3036,3 +3036,17 @@ headroom") compiles the locked FC01 fixture and `owner_wins.clog` at
 double-CBOR blueprint coherence, and the headroom floors (O0: 1,
 O1: 12, O2: 169, default: 337). A later improvement landing the recipe
 above may raise the floor.
+
+## No-purpose lane 73 (2026-11-11, branch family/no-purpose-20261111)
+
+### DEBT-NOPURPOSE-R2-UNMEASURED: purpose-agnostic R2 routes unmeasured vs ruling 18 (open)
+
+measure: purpose-agnostic R2 routes vs ruling 18. Lane 73 measured only
+the no-purpose R1 routes (all five compile to `(lam ctx (con unit ()))`
+and accept any argument; user decision 2026-11-11 keeps them
+accept-any). Three purpose-agnostic R2 routes decode the context without
+declaring a purpose and were NOT measured: PasCard params-without-cast,
+AdaBasic ANY CONTEXT, Karda anyValidator. Whether they emit the
+ruling-18 ledger-context checks, and at what fee, is unknown. Extend the
+lane-73 survey (`T/nopurpose/r1/work/survey_nopurpose.py`) to those three
+routes at default, -O1 and `--unchecked=ledger-context` before closing.
