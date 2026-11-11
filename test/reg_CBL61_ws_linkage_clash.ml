@@ -388,6 +388,14 @@ let search_case_source ~binder =
      ^ "\n       WHEN " ^ binder
      ^ " = 1 MOVE 7 TO N\n    END-SEARCH.\n    ACCEPT.\n")
 
+(* Finding 3 control pair, lane 69 r2 (user decision 2026-11-11):
+   SEARCH with a lowercase VARYING name over a LINKAGE item of
+   different case. `VARYING n` matches LINKAGE `N`
+   case-insensitively, so the VARYING position itself is a located
+   CBL-84 naming the LINKAGE declaration; the old CBL-57-at-MOVE
+   shape is subsumed (the MOVE is unreachable). This is a requested
+   behaviour change, not a weakened assertion: the VARYING name is a
+   reference to the LINKAGE item under the case-sensitive rule. *)
 let t_search_case_refused _ =
   let source = search_case_source ~binder:"n" in
   let program = parse_source ~filename:"cbl61-search-case.cabol" source in
@@ -397,28 +405,30 @@ let t_search_case_refused _ =
        let _ = Cabol_cps.Transform.transform_program program in
        None
      with Cabol_cps.Transform_error.Error
-            (Cabol_cps.Transform_error.LinkageWrite (loc, message)) ->
-       Some (loc, message)
+            (Cabol_cps.Transform_error.StringRule (loc, code, message)) ->
+       Some (loc, code, message)
           | Cabol_cps.Transform_error.Error err ->
             assert_failure
-              (Printf.sprintf "expected CBL-57 at the MOVE operand, got: %s"
+              (Printf.sprintf "expected CBL-84 at the VARYING operand, got: %s"
                  (Cabol_cps.Transform_error.to_string err)))
   with
   | None ->
-      assert_failure "lowercase binder must not exempt uppercase LINKAGE write"
-  | Some (loc, message) ->
-      let needle = "MOVE 7 TO N" in
+      assert_failure
+        "lowercase VARYING over a LINKAGE homonym must refuse CBL-84"
+  | Some (loc, code, message) ->
+      let needle = "VARYING n" in
       let expected_line, expected_col =
-        line_col_of source (index_after source (index_after source 0 needle) "N")
+        line_col_of source (index_after source 0 needle + 8)
       in
       assert_equal ~printer:string_of_int expected_line
-        loc.Cabol_common.Ast.line_start ~msg:"MOVE operand line";
+        loc.Cabol_common.Ast.line_start ~msg:"VARYING operand line";
       assert_equal ~printer:string_of_int expected_col
-        loc.Cabol_common.Ast.col_start ~msg:"MOVE operand column";
+        loc.Cabol_common.Ast.col_start ~msg:"VARYING operand column";
+      assert_equal "CBL-84" code ~msg:"rule code";
       assert_equal
-        "N is a LINKAGE item (read-only transaction input); MOVE it into a \
-         WORKING-STORAGE item and write that."
-        message ~msg:"MOVE operand message"
+        "n is not declared; did you mean N (declared at 16:7)? Names are \
+         case-sensitive."
+        message ~msg:"VARYING operand message"
 
 (* Same-case control: the binder and the written name agree exactly —
    the write reaches the binder and is never refused. *)
@@ -1727,7 +1737,7 @@ let suite =
     "reviewer probe loop write qualified still CBL-61"
     >:: t_probe_loop_write_qualified;
     "Midnight target has no CBL-61" >:: t_midnight_no_cbl61;
-    "lowercase SEARCH binder does not exempt uppercase LINKAGE write"
+    "lowercase SEARCH VARYING over LINKAGE homonym refuses CBL-84"
     >:: t_search_case_refused;
     "same-case SEARCH binder write allowed" >:: t_search_same_case_allowed;
     "followed VARYING refused at the counter" >:: t_vary_followed;
