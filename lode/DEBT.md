@@ -2980,7 +2980,12 @@ test per controller ruling G3).
 
 ## TxInfo-envelope lane 67 (2026-11-11, branch family/txinfo-envelope-20261110)
 
-### DEBT-TXINFO-GATE-DUPLICATE-WALK: the gate re-walks TxInfo the body already decodes (open)
+### DEBT-TXINFO-GATE-DUPLICATE-WALK: the gate re-walks TxInfo the body already decodes
+
+**CLOSED 2026-11-12 (lane 71, commit ac06dfe4e).** Recipe (b) landed:
+per-entry-clause tracking in the locked lowering, `~skip_txinfo_envelope`
+at `locked_lower.ml`; family_ports always-accept, FC05/FC06 dispatch keep
+the walk (fragments name tag/arity but not kinds).
 
 `Purpose_shape_gate.gate_term` (`src/cardalog/purpose_shape_gate.ml`)
 always proves the TxInfo envelope (tag 0, exactly 16 Conway fields
@@ -3036,6 +3041,85 @@ headroom") compiles the locked FC01 fixture and `owner_wins.clog` at
 double-CBOR blueprint coherence, and the headroom floors (O0: 1,
 O1: 12, O2: 169, default: 337). A later improvement landing the recipe
 above may raise the floor.
+
+Closure evidence (lane 71, branch `family/txinfo-dedup-20261111`):
+25 compiling sweep modules qualify statically; 22 take the skip at all
+four levels (all flat bytes fall, none rise; the other 3 bind a `var`
+ScriptInfo, so no named purpose and no gate is emitted at all).
+No compile-status change on any of the 191 modules. FC05/FC06 dispatch,
+the always-accept head fragment, mixed `Tx`/`_` programs (e.g. CU-032,
+CU-214) and reject-all stubs keep the walk byte-identically. Ledgershape survey (212 records) HEAD vs BASE:
+zero verdict changes; `-O1` kinds unchanged; exactly the two N3 rows
+(`locked-cardalog` `txinfo:15`, `txinfo:0`; guard matrices
+`locked-fc01-cardalog` / `rewarding-cardalog`
+`mutate.*.root.0:missing_field` at default) move evaluator back to
+check. No fee rise on any surveyed program; locked vesting default
+50783.26 -> 41665.60, -O1 155527.27 -> 133394.86 (at/near MAIN
+42103.14/133394.86); fixture headroom 337/169/12/1 -> 371/232/96/85,
+floors re-pinned in the guard test. The 19-row adversarial TxInfo
+sweep is identical to the lane-67 head side on every cell; the only
+diffs are vs MAIN on the already-accepted `txinfo_tag_huge` gap row,
+unchanged. Also fixed in passing: the lane-61 ACCEPT pin in
+`test_locked_purpose.ml` on ignores-tx heads, stale since the lane-67
+envelope (verified failing on the untouched lane-67 base), now rejects
+per ruling 18.
+
+**REVISE and repair, round 2 (lane 71r2).** Independent review r1
+(`lode/critical-review/txinfo-dedup/REVIEW.md`, Claude Fable, REVISE)
+found the r1 analysis unsound: a decode under `not(...)` was credited
+as proving the envelope, but negation lowers in Count mode, where a
+malformed TxInfo is a skipped row, not a reject (Constr-1 and 17-field
+TxInfo went from BASE reject to HEAD accept at default, -O0 and -O1;
+same for a negated helper and a callee made total by a negated clause),
+and disqualification was checked on the entry clause only, moving
+-O0/-O1 named checks to evaluator faults through callee clauses.
+The analysis is now an explicit allow-list (`locked_lower.ml`: only a
+top-level call conjunct counts as a decode; negated goals never decode;
+any not/count/sum/compare goal mentioning the tracked variable
+anywhere disqualifies, on the entry clause and every callee clause
+transitively; everything else keeps the walk). The five reviewer
+probes plus negation-removed twins are value-level cells in
+`test_ledgershape_payload.ml` (default/-O0/-O1; malformed rows reject
+with a named check at -O0/-O1); the p1..p3 tag1/17 rows accept 36/36
+on the pre-fix `7b4fed875`. Re-validated: survey 212 records, zero
+verdict changes and only the two blessed back-to-check kind moves;
+456 adversarial cells identical; 191-module sweep 764 cells, zero
+rises, the same 22 programs keep the skip and none lost it; headroom
+floors hold at the measured 371/85/96/232; fees fall vs MAIN
+(41665.60/133394.86). Entry stays CLOSED on this evidence.
+
+**REVISE and repair, round 3 (lane 71r3).** Independent review r2
+(`lode/critical-review/txinfo-dedup/REVIEW-R2.md`, Claude Fable, REVISE)
+confirmed B1/B2 repaired but found B3 (BLOCKING, D2 class, no verdict
+flips): a plain `G_call` never disqualified, and the decode walk
+descended only into the credited call, so a sibling/nested call that
+consumes the transaction under `not`/`count` -- or the same actual
+passed twice, aliasing two callee formals -- took the skip and moved
+-O0/-O1 named checks to evaluator faults. The header comment's claim
+that no second name for the same value can arise was false across the
+call boundary. The rule is now: EVERY top-level call goal passing the
+tracked variable at ANY argument position must decode that position
+recursively (every callee clause disqualification-free and decoding in
+every alternative), tracked per position across calls; a callee with no
+clauses fails; the walk stays whenever unsure (`locked_lower.ml`:
+`txinfo_skip_calls_decode`, wired into the entry and callee clause
+checks; header comment corrected). The four reviewer probes plus the q4
+accept control and negation-removed twins are value-level cells in
+`test_ledgershape_payload.ml` (default/-O0/-O1; malformed rows reject
+with a named check at -O0/-O1); q1/q2/q3/q5 compile byte-identical to
+the pre-skip base at all three levels, q4 and the twins keep the skip
+byte-identically, and the suite runs 74/74 OK. Re-validated: survey 212
+records, zero verdict changes and only the two blessed N3 kind moves, 0
+flat rises; adversarial 0 diffs vs r2; 191-module sweep 764 cells, zero
+rc moves, zero rises -- 19 programs keep the skip (25629 flat bytes
+saved), while CU-063, CU-125 and CU-154 legitimately lose it (each
+passes the transaction to a declared-but-clauseless fail-closed helper,
+so no clause proves the envelope; all three are flat-identical to base
+at all four levels); guard `compare --profile d2` vs MAIN shows only
+the two known N3 flips; fees identical to r2 (41665.60/133394.86, no
+rise vs MAIN 50783.26/155527.27); headroom floors hold at the measured
+371/85/96/232 with no re-pin (CU-125 headroom reverts with its walk, as
+expected). Entry stays CLOSED on this evidence.
 
 ## No-purpose lane 73 (2026-11-11, branch family/no-purpose-20261111)
 

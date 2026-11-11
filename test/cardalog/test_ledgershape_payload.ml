@@ -289,4 +289,603 @@ let suite =
              expected actual)
          cases
 
-let () = run_test_tt_main ("all" >::: [ suite; unused_suite ])
+(* Lane 71r2 sources: the review r1 probes byte for byte (p1..p5) and
+   their twins with the negation/aggregate removed (_pos). *)
+let txd_src_p1_not =
+{|:- module(p1_not, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% accept when the beneficiary did NOT sign (a cancel-style path)
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, _D))))) :-
+    not(tx_signer(TxInfo, B)).
+|}
+
+let txd_src_p1_pos =
+{|:- module(p1_pos, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% twin of p1 with the negation removed: accept when the beneficiary signed
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, _D))))) :-
+    tx_signer(TxInfo, B).
+|}
+
+let txd_src_p2_nothelper =
+{|:- module(p2_nothelper, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+:- predicate(signed/2).
+:- argument(signed/2, 1, tx_info, in).
+:- argument(signed/2, 2, payment_key_hash, in).
+:- determinism(signed/2, semidet).
+signed(Tx, K) :- tx_signer(Tx, K).
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, _D))))) :-
+    not(signed(TxInfo, B)).
+|}
+
+let txd_src_p2_pos =
+{|:- module(p2_pos, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+:- predicate(signed/2).
+:- argument(signed/2, 1, tx_info, in).
+:- argument(signed/2, 2, payment_key_hash, in).
+:- determinism(signed/2, semidet).
+signed(Tx, K) :- tx_signer(Tx, K).
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, _D))))) :-
+    signed(TxInfo, B).
+|}
+
+let txd_src_p3_twoclause =
+{|:- module(p3_twoclause, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+:- predicate(ok/2).
+:- argument(ok/2, 1, tx_info, in).
+:- argument(ok/2, 2, payment_key_hash, in).
+:- determinism(ok/2, semidet).
+ok(Tx, K) :- tx_signer(Tx, K).
+ok(Tx, K) :- not(tx_signer(Tx, K)).
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, _D))))) :-
+    ok(TxInfo, B).
+|}
+
+let txd_src_p3_pos =
+{|:- module(p3_pos, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+:- predicate(ok/2).
+:- argument(ok/2, 1, tx_info, in).
+:- argument(ok/2, 2, payment_key_hash, in).
+:- determinism(ok/2, semidet).
+ok(Tx, K) :- tx_signer(Tx, K).
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, _D))))) :-
+    ok(TxInfo, B).
+|}
+
+let txd_src_p4_not_then_bool =
+{|:- module(p4_not_then_bool, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    not(tx_signer(TxInfo, B)),
+    tx_validity_start(TxInfo, From),
+    From >= D.
+|}
+
+let txd_src_p4_pos =
+{|:- module(p4_pos, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    tx_validity_start(TxInfo, From),
+    From >= D.
+|}
+
+let txd_src_p5_count_callee =
+{|:- module(p5_count_callee, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+:- predicate(present/2).
+:- argument(present/2, 1, tx_info, in).
+:- argument(present/2, 2, payment_key_hash, out).
+:- determinism(present/2, nondet).
+:- predicate(checks/3).
+:- argument(checks/3, 1, tx_info, in).
+:- argument(checks/3, 2, payment_key_hash, in).
+:- argument(checks/3, 3, integer, in).
+:- determinism(checks/3, semidet).
+present(Tx, K) :- tx_signer(Tx, K).
+checks(Tx, B, D) :-
+    count(present(Tx, _), N),
+    N >= 1,
+    tx_signer(Tx, B),
+    tx_validity_start(Tx, From),
+    From >= D.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    checks(TxInfo, B, D).
+|}
+
+let txd_src_p5_pos =
+{|:- module(p5_pos, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+:- predicate(present/2).
+:- argument(present/2, 1, tx_info, in).
+:- argument(present/2, 2, payment_key_hash, out).
+:- determinism(present/2, nondet).
+:- predicate(checks/3).
+:- argument(checks/3, 1, tx_info, in).
+:- argument(checks/3, 2, payment_key_hash, in).
+:- argument(checks/3, 3, integer, in).
+:- determinism(checks/3, semidet).
+present(Tx, K) :- tx_signer(Tx, K).
+checks(Tx, B, D) :-
+    tx_signer(Tx, B),
+    tx_validity_start(Tx, From),
+    From >= D.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    checks(TxInfo, B, D).
+|}
+
+(* Lane 71r3 sources: the review r2 B3 probes byte for byte (q1_sibling,
+   q2_alias, q3_chain, q5_count_sibling), the q4 accept control, and
+   their twins with the negation/count removed (_pos). *)
+let txd_src_q1_sibling =
+{|:- module(q1_sibling, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% a/1 consumes Tx under not (Count mode) and is not the credited decoder;
+% b/2 decodes in Bool mode. The sibling call keeps the walk.
+:- predicate(a/2).
+:- argument(a/2, 1, tx_info, in).
+:- argument(a/2, 2, payment_key_hash, in).
+:- determinism(a/2, semidet).
+:- predicate(b/3).
+:- argument(b/3, 1, tx_info, in).
+:- argument(b/3, 2, payment_key_hash, in).
+:- argument(b/3, 3, integer, in).
+:- determinism(b/3, semidet).
+a(Tx, K) :- not(tx_signer(Tx, K)).
+b(Tx, _K, D) :- tx_validity_start(Tx, From), From >= D.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    a(TxInfo, B),
+    b(TxInfo, B, D).
+|}
+
+let txd_src_q1_pos =
+{|:- module(q1_pos, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% twin of q1 with the negation removed: a decodes in Bool mode.
+:- predicate(a/2).
+:- argument(a/2, 1, tx_info, in).
+:- argument(a/2, 2, payment_key_hash, in).
+:- determinism(a/2, semidet).
+:- predicate(b/3).
+:- argument(b/3, 1, tx_info, in).
+:- argument(b/3, 2, payment_key_hash, in).
+:- argument(b/3, 3, integer, in).
+:- determinism(b/3, semidet).
+a(Tx, K) :- tx_signer(Tx, K).
+b(Tx, _K, D) :- tx_validity_start(Tx, From), From >= D.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    a(TxInfo, B),
+    b(TxInfo, B, D).
+|}
+
+let txd_src_q2_alias =
+{|:- module(q2_alias, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% the same actual passed to two formals: position 0 is consumed under not,
+% position 1 is decoded in Bool mode. The alias keeps the walk.
+:- predicate(h/4).
+:- argument(h/4, 1, tx_info, in).
+:- argument(h/4, 2, tx_info, in).
+:- argument(h/4, 3, payment_key_hash, in).
+:- argument(h/4, 4, integer, in).
+:- determinism(h/4, semidet).
+h(A, B, K, D) :- not(tx_signer(A, K)), tx_validity_start(B, From), From >= D.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    h(TxInfo, TxInfo, B, D).
+|}
+
+let txd_src_q2_pos =
+{|:- module(q2_pos, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% twin of q2 with the negation removed: both formals decode in Bool mode.
+:- predicate(h/4).
+:- argument(h/4, 1, tx_info, in).
+:- argument(h/4, 2, tx_info, in).
+:- argument(h/4, 3, payment_key_hash, in).
+:- argument(h/4, 4, integer, in).
+:- determinism(h/4, semidet).
+h(A, B, K, D) :- tx_signer(A, K), tx_validity_start(B, From), From >= D.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    h(TxInfo, TxInfo, B, D).
+|}
+
+let txd_src_q3_chain =
+{|:- module(q3_chain, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% depth-2: the credited decoder a/3 calls b/2 (plain call) which negates.
+% The nested consumer keeps the walk.
+:- predicate(a/3).
+:- argument(a/3, 1, tx_info, in).
+:- argument(a/3, 2, payment_key_hash, in).
+:- argument(a/3, 3, integer, in).
+:- determinism(a/3, semidet).
+:- predicate(b/2).
+:- argument(b/2, 1, tx_info, in).
+:- argument(b/2, 2, payment_key_hash, in).
+:- determinism(b/2, semidet).
+b(Tx, K) :- not(tx_signer(Tx, K)).
+a(Tx, K, D) :- b(Tx, K), tx_validity_start(Tx, From), From >= D.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    a(TxInfo, B, D).
+|}
+
+let txd_src_q3_pos =
+{|:- module(q3_pos, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% twin of q3 with the negation removed: depth-2 pure decode chain.
+:- predicate(a/3).
+:- argument(a/3, 1, tx_info, in).
+:- argument(a/3, 2, payment_key_hash, in).
+:- argument(a/3, 3, integer, in).
+:- determinism(a/3, semidet).
+:- predicate(b/2).
+:- argument(b/2, 1, tx_info, in).
+:- argument(b/2, 2, payment_key_hash, in).
+:- determinism(b/2, semidet).
+b(Tx, K) :- tx_signer(Tx, K).
+a(Tx, K, D) :- b(Tx, K), tx_validity_start(Tx, From), From >= D.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    a(TxInfo, B, D).
+|}
+
+let txd_src_q4_cmp_callee =
+{|:- module(q4_cmp_callee, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% a user predicate whose body is only a comparison, next to a real decode.
+% The comparison call never mentions the transaction, so the skip stands.
+:- predicate(pos/1).
+:- argument(pos/1, 1, integer, in).
+:- determinism(pos/1, semidet).
+pos(D) :- D >= 0.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    pos(D),
+    tx_signer(TxInfo, B).
+|}
+
+let txd_src_q5_count_sibling =
+{|:- module(q5_count_sibling, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% count in a sibling callee (never the credited decoder), Bool decode in
+% another. The sibling consumer keeps the walk.
+:- predicate(present/2).
+:- argument(present/2, 1, tx_info, in).
+:- argument(present/2, 2, payment_key_hash, out).
+:- determinism(present/2, nondet).
+:- predicate(enough/1).
+:- argument(enough/1, 1, tx_info, in).
+:- determinism(enough/1, semidet).
+present(Tx, K) :- tx_signer(Tx, K).
+enough(Tx) :- count(present(Tx, _), N), N >= 1.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    enough(TxInfo),
+    tx_signer(TxInfo, B),
+    tx_validity_start(TxInfo, From),
+    From >= D.
+|}
+
+let txd_src_q5_pos =
+{|:- module(q5_pos, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% twin of q5 with the count removed: sibling helper decodes in Bool mode.
+:- predicate(enough/1).
+:- argument(enough/1, 1, tx_info, in).
+:- determinism(enough/1, semidet).
+enough(Tx) :- tx_validity_start(Tx, From), From >= 0.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    enough(TxInfo),
+    tx_signer(TxInfo, B),
+    tx_validity_start(TxInfo, From),
+    From >= D.
+|}
+
+(* Lane 71r2 contexts: scripts/cost/contexts.py vesting_context() (signed)
+   and vesting_context(signatories=()) (unsigned), rendered for pluc --arg,
+   with the eight TxInfo envelope mutations on each. *)
+let txd_arg_signed_valid =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_unsigned_valid =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_signed_tag1 =
+  "(con data (Constr 0 [Constr 1 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_unsigned_tag1 =
+  "(con data (Constr 0 [Constr 1 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_signed_15 =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_unsigned_15 =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_signed_17 =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 [], I 0], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_unsigned_17 =
+  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 [], I 0], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_signed_0 =
+  "(con data (Constr 0 [Constr 0 [], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_unsigned_0 =
+  "(con data (Constr 0 [Constr 0 [], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_signed_int =
+  "(con data (Constr 0 [I 7, I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_unsigned_int =
+  "(con data (Constr 0 [I 7, I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_signed_list =
+  "(con data (Constr 0 [List [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_unsigned_list =
+  "(con data (Constr 0 [List [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_signed_map =
+  "(con data (Constr 0 [Map [], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_unsigned_map =
+  "(con data (Constr 0 [Map [], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_signed_bytes =
+  "(con data (Constr 0 [B #78, I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+let txd_arg_unsigned_bytes =
+  "(con data (Constr 0 [B #78, I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
+
+(* Lane 71r2/r3 driver: each program compiles in-process at default, -O0
+   and -O1 and evaluates with the real [pluc]. TxAccept pins accept;
+   TxRejectCheck pins a named-check reject (the script error term fires
+   and no [Type mismatch] does); TxReject pins the reject verdict only
+   (the default-level non-Constr/short-TxInfo rows die in the evaluator
+   on both sides). *)
+type txd_exp = TxAccept | TxRejectCheck | TxReject
+
+type txd_got = TxGotAccept | TxGotCheck | TxGotEvaluator
+
+let txd_classify label (code, stdout, stderr) =
+  let blob = stdout ^ "\n" ^ stderr in
+  if code = 0 then
+    if contains stdout "(con unit ())" then TxGotAccept
+    else
+      assert_failure
+        (Printf.sprintf "%s: pluc exit 0 without the unit term: %s" label
+           blob)
+  else if contains blob "Encountered error term" then
+    if contains blob "Type mismatch" then TxGotEvaluator else TxGotCheck
+  else if
+    contains blob "Type mismatch:" || contains blob "Evaluation error:"
+  then TxGotEvaluator
+  else assert_failure (Printf.sprintf "%s: pluc error: %s" label blob)
+
+let txd_show_exp = function
+  | TxAccept -> "accept"
+  | TxRejectCheck -> "reject/check"
+  | TxReject -> "reject"
+
+let txd_show_got = function
+  | TxGotAccept -> "accept"
+  | TxGotCheck -> "reject/check"
+  | TxGotEvaluator -> "reject/evaluator"
+
+let txd_assert label expected actual =
+  match (expected, actual) with
+  | (TxAccept, TxGotAccept)
+  | (TxRejectCheck, TxGotCheck)
+  | (TxReject, (TxGotCheck | TxGotEvaluator)) ->
+      ()
+  | _ ->
+      assert_failure
+        (Printf.sprintf "%s: expected %s, got %s" label
+           (txd_show_exp expected) (txd_show_got actual))
+
+let txd_uplc_cache : (string, string) Hashtbl.t = Hashtbl.create 32
+
+let txd_compile label ?opt source =
+  match Hashtbl.find_opt txd_uplc_cache label with
+  | Some uplc -> uplc
+  | None ->
+      let filename = label ^ ".clog" in
+      let out =
+        match opt with
+        | None -> Cabol_cardalog.Locked_lower.compile ~filename source
+        | Some requested_optimization ->
+            Cabol_cardalog.Locked_lower.compile_with ~requested_optimization
+              ~filename source
+      in
+      let uplc =
+        match out with
+        | Ok compiled -> (
+            match
+              compiled.Cabol_cardalog.Locked_lower.outcome
+                .Cabol_backend.Compile.artifacts
+            with
+            | Some arts
+              when not
+                     (Cabol_backend.Diagnostic.has_error
+                        compiled.Cabol_cardalog.Locked_lower.outcome
+                          .Cabol_backend.Compile.diagnostics) ->
+                arts.Cabol_backend.Backend_artifacts.uplc_text
+            | _ ->
+                assert_failure
+                  (Printf.sprintf "%s: compile failed" label))
+        | Error error ->
+            assert_failure
+              (Printf.sprintf "%s: %s: %s" label
+                 error.Cabol_cardalog.Locked_lower.code
+                 error.Cabol_cardalog.Locked_lower.message)
+      in
+      Hashtbl.add txd_uplc_cache label uplc;
+      uplc
+
+let txd_levels =
+  [ ("default", None);
+    ("o0", Some Cabol_common.Optimization_level.O0);
+    ("o1", Some Cabol_common.Optimization_level.O1) ]
+
+(* (program, source, signed-valid expectation, unsigned-valid expectation).
+   Malformed rows are uniform across programs: at default tag1/17 pin the
+   named check and the rest pin the verdict; at -O0/-O1 every malformed
+   row pins the named check. *)
+let txd_programs =
+  [ ("p1_not", txd_src_p1_not, TxRejectCheck, TxAccept);
+    ("p1_pos", txd_src_p1_pos, TxAccept, TxRejectCheck);
+    ("p2_nothelper", txd_src_p2_nothelper, TxRejectCheck, TxAccept);
+    ("p2_pos", txd_src_p2_pos, TxAccept, TxRejectCheck);
+    ("p3_twoclause", txd_src_p3_twoclause, TxAccept, TxAccept);
+    ("p3_pos", txd_src_p3_pos, TxAccept, TxRejectCheck);
+    ("p4_not_then_bool", txd_src_p4_not_then_bool, TxRejectCheck, TxAccept);
+    ("p4_pos", txd_src_p4_pos, TxAccept, TxAccept);
+    ("p5_count_callee", txd_src_p5_count_callee, TxAccept, TxRejectCheck);
+    ("p5_pos", txd_src_p5_pos, TxAccept, TxRejectCheck);
+    ("q1_sibling", txd_src_q1_sibling, TxRejectCheck, TxAccept);
+    ("q1_pos", txd_src_q1_pos, TxAccept, TxRejectCheck);
+    ("q2_alias", txd_src_q2_alias, TxRejectCheck, TxAccept);
+    ("q2_pos", txd_src_q2_pos, TxAccept, TxRejectCheck);
+    ("q3_chain", txd_src_q3_chain, TxRejectCheck, TxAccept);
+    ("q3_pos", txd_src_q3_pos, TxAccept, TxRejectCheck);
+    ("q4_cmp_callee", txd_src_q4_cmp_callee, TxAccept, TxRejectCheck);
+    ("q5_count_sibling", txd_src_q5_count_sibling, TxAccept, TxRejectCheck);
+    ("q5_pos", txd_src_q5_pos, TxAccept, TxRejectCheck) ]
+
+let txd_mutations =
+  [ ("tag1", txd_arg_signed_tag1, txd_arg_unsigned_tag1, TxRejectCheck);
+    ("15", txd_arg_signed_15, txd_arg_unsigned_15, TxReject);
+    ("17", txd_arg_signed_17, txd_arg_unsigned_17, TxRejectCheck);
+    ("0", txd_arg_signed_0, txd_arg_unsigned_0, TxReject);
+    ("int", txd_arg_signed_int, txd_arg_unsigned_int, TxReject);
+    ("list", txd_arg_signed_list, txd_arg_unsigned_list, TxReject);
+    ("map", txd_arg_signed_map, txd_arg_unsigned_map, TxReject);
+    ("bytes", txd_arg_signed_bytes, txd_arg_unsigned_bytes, TxReject) ]
+
+let txdedup_suite =
+  "cardalog txinfo-dedup negation/aggregate regressions"
+  >::: List.concat_map
+         (fun (prog, source, signed_exp, unsigned_exp) ->
+           List.map
+             (fun (opt_label, opt) ->
+               (prog ^ "/" ^ opt_label) >:: (fun _ ->
+                 let label = prog ^ "/" ^ opt_label in
+                 let uplc = txd_compile label ?opt source in
+                 let check row arg expected =
+                   let cell = "txdedup/" ^ label ^ "/" ^ row in
+                   let actual =
+                     txd_classify cell (eval_arg_raw uplc arg)
+                   in
+                   txd_assert cell expected actual
+                 in
+                 check "signed-valid" txd_arg_signed_valid signed_exp;
+                 check "unsigned-valid" txd_arg_unsigned_valid unsigned_exp;
+                 List.iter
+                   (fun (mutation, signed_arg, unsigned_arg, default_exp) ->
+                     let expected =
+                       if String.equal opt_label "default" then default_exp
+                       else TxRejectCheck
+                     in
+                     check ("signed-" ^ mutation) signed_arg expected;
+                     check ("unsigned-" ^ mutation) unsigned_arg expected)
+                   txd_mutations))
+             txd_levels)
+         txd_programs
+
+let () =
+  run_test_tt_main ("all" >::: [ suite; unused_suite; txdedup_suite ])
