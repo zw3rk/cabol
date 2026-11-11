@@ -25,7 +25,12 @@
     reference, read and write, pasted and shared, default and
     budget-0, covering PERFORM THRU, nested PERFORMs, and MAP-OF /
     MATCHING binders as well as counters, with exact twins that
-    compile and evaluate. Paragraph refusals sit at the target name;
+    compile and evaluate. Round 5 adds the conflicting-call-site
+    cells (R4-B1: two loops / two MATCHING arms binding case-differing
+    counters, refusing at default and budget-0) and the shadow-counter
+    cells (R4-B2, user decision 2026-11-12: inner VARYING qq under
+    outer QQ compiles inline and in a paragraph and evaluates to 18).
+    Paragraph refusals sit at the target name;
     index "declared at" points at the INDEXED BY index name. Twins pin the kept behavior:
     declarations differing only by case still refuse CBL-77, an
     undeclared SEARCH VARYING name still refuses CBL-83, and a
@@ -1320,6 +1325,216 @@ let r4_called_value_cells =
          ~nperforms:2 ~budget:(Some 0) ~expected:12;
   ]
 
+(** Lane 69 r5 (R4-B1): conflicting call-site binders. P is performed
+    from two loops (or two MATCHING arms) binding case-differing
+    counters; a reference exact under one site but case-only under the
+    other is a CBL-84 naming the mismatched site's binder, at default
+    and budget-0. The two-loops sources mirror the review-r4 minimals
+    line for line (R1 preamble, no LINKAGE): only the CONTRACT-ID
+    differs, so the refusal positions are literal (write 23:22, read
+    23:28, both naming qq at 17:28). The two-arms source mirrors
+    minimal-match-read.cbl (SPENDING with LINKAGE): the read at 35:28
+    names the AMT arm binder at 27:12. *)
+
+let r5_two_loops ~id ~para_body =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           IF 1 = 1\n"
+  ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "           PERFORM P\n"
+  ^ "           END-PERFORM\n"
+  ^ "           END-IF.\n"
+  ^ "           IF 1 = 1\n"
+  ^ "           PERFORM VARYING qq FROM 1 BY 1 UNTIL qq > 3\n"
+  ^ "           PERFORM P\n"
+  ^ "           END-PERFORM\n"
+  ^ "           END-IF.\n"
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n" ^ para_body
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r5_two_arms ~id =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       LINKAGE SECTION.\n"
+  ^ "       01 SCRIPT-CONTEXT.\n"
+  ^ "          05 TX.\n"
+  ^ "             10 FILLER PIC X.\n"
+  ^ "          05 RDM.\n"
+  ^ "             10 FILLER PIC X.\n"
+  ^ "          05 SCRIPT-INFO.\n"
+  ^ "             10 DATUM.\n"
+  ^ "                15 N PIC 9.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           EVALUATE MATCHING RDM\n"
+  ^ "               WHEN CONSTR 0 (amt)\n"
+  ^ "           PERFORM P\n"
+  ^ "               WHEN OTHER CONTINUE\n"
+  ^ "           END-EVALUATE\n"
+  ^ ".\n"
+  ^ "           EVALUATE MATCHING RDM\n"
+  ^ "               WHEN CONSTR 0 (AMT)\n"
+  ^ "           PERFORM P\n"
+  ^ "               WHEN OTHER CONTINUE\n"
+  ^ "           END-EVALUATE\n"
+  ^ ".\n"
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           COMPUTE L = L + amt.\n"
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r5_conflict_specs =
+  [
+    ( "TWO-LOOPS-WRITE",
+      (fun ~id -> r5_two_loops ~id ~para_body:"           MOVE 1 TO QQ.\n"),
+      "23:22",
+      "QQ",
+      "qq",
+      "17:28" );
+    ( "TWO-LOOPS-READ",
+      (fun ~id ->
+        r5_two_loops ~id ~para_body:"           COMPUTE L = L + QQ.\n"),
+      "23:28",
+      "QQ",
+      "qq",
+      "17:28" );
+    ("TWO-ARMS-MATCH-READ", r5_two_arms, "35:28", "amt", "AMT", "27:12");
+  ]
+
+let r5_conflict_cells =
+  List.concat_map
+    (fun (tag, source_of, ref_pos, ref_name, decl_name, decl_pos) ->
+      List.map
+        (fun (suffix, budget) ->
+          let id = "REG-C84-" ^ tag ^ suffix in
+          let source = source_of ~id in
+          let label = id in
+          (tag ^ suffix) >:: (fun _ ->
+              let text =
+                refusal_text_isolated ~label ~source ~budget
+              in
+              let expected =
+                Printf.sprintf
+                  "%s.cabol:%s: error: [CBL-84] %s is not declared; did \
+                   you mean %s (declared at %s)? Names are case-sensitive."
+                  label ref_pos ref_name decl_name decl_pos
+              in
+              assert_equal expected text
+                ~msg:(Printf.sprintf "%s: refusal text and location" label)))
+        [ ("", None); ("-b0", Some 0) ])
+    r5_conflict_specs
+
+(** Lane 69 r5 (R4-B2, user decision 2026-11-12): a shadow counter —
+    an inner VARYING qq under an outer QQ — is a NEW, separate
+    counter. Both the inline and the performed-paragraph forms compile
+    (default and budget-0) and evaluate to 18 with the real pluc (the
+    R1 context argument is unused, so the unit constant applies). *)
+
+let r5_shadow_para ~id =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "           PERFORM P\n"
+  ^ "           END-PERFORM\n"
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           PERFORM VARYING qq FROM 1 BY 1 UNTIL qq > 3\n"
+  ^ "           COMPUTE L = L + qq\n"
+  ^ "           END-PERFORM.\n"
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r5_shadow_inline ~id =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "           PERFORM VARYING qq FROM 1 BY 1 UNTIL qq > 3\n"
+  ^ "           COMPUTE L = L + qq\n"
+  ^ "           END-PERFORM\n"
+  ^ "           END-PERFORM\n"
+  ^ "           GOBACK RETURNING L.\n"
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r5_shadow_specs =
+  [
+    ("SHADOW-PARA", r5_shadow_para);
+    ("SHADOW-INLINE", r5_shadow_inline);
+  ]
+
+let r5_shadow_compile_cells =
+  List.concat_map
+    (fun (tag, source_of) ->
+      List.map
+        (fun (suffix, budget) ->
+          let id = "REG-C84-" ^ tag ^ suffix in
+          let source = source_of ~id in
+          let label = id in
+          (tag ^ suffix) >:: (fun _ ->
+              let text =
+                refusal_text_isolated ~label ~source ~budget
+              in
+              assert_equal "COMPILED" text
+                ~msg:(Printf.sprintf "%s: shadow counter must compile" tag)))
+        [ ("", None); ("-b0", Some 0) ])
+    r5_shadow_specs
+
+let test_r5_shadow_value ~tag ~source_of ~budget _ =
+  require_pluc ();
+  let id = "REG-C84-" ^ tag in
+  let source = source_of ~id in
+  let uplc = compile_isolated ~label:id ~source ~budget in
+  let status, out = eval_uplc uplc "(con unit ())" in
+  assert_bool
+    (Printf.sprintf "%s: expected ACCEPT, got %d out %s" id status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status = 0);
+  assert_equal "(program 1.1.0 (con integer 18))" (first_line out)
+    ~msg:(id ^ ": value")
+
+let r5_shadow_value_cells =
+  List.concat_map
+    (fun (tag, source_of) ->
+      [
+        "shadow-value-" ^ tag
+        >:: test_r5_shadow_value ~tag:("SHADOW-EVAL-" ^ tag)
+             ~source_of ~budget:None;
+        "shadow-value-" ^ tag ^ "-b0"
+        >:: test_r5_shadow_value ~tag:("SHADOW-EVAL-" ^ tag ^ "-B0")
+             ~source_of ~budget:(Some 0);
+      ])
+    r5_shadow_specs
+
 let suite =
   "reg_CBL84_case_sensitive_names"
   >::: List.concat
@@ -1330,6 +1545,9 @@ let suite =
            List.concat r4_called_classes;
            r4_called_exact_cells;
            r4_called_value_cells;
+           r5_conflict_cells;
+           r5_shadow_compile_cells;
+           r5_shadow_value_cells;
            List.concat using_clause_suite;
            [ "using-clause-exact" >:: test_using_clause_exact ];
            r2_exact_cells;
