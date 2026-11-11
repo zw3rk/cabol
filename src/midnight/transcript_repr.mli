@@ -110,3 +110,60 @@ val member_program :
     [member/size/eq]. Rejects (as [Error] with the op named): the
     unsupported [ckpt] op, unknown bare strings, and malformed shapes. *)
 val of_json : Yojson.Safe.t -> (op list, string) result
+
+(** {1 WP5: ledger-v9 conformance (onchain-vm 4.0.1 / onchain-runtime 4.0.1)} *)
+
+(** Backstop for [public_inputs_len]: calls over 65536 public inputs are
+    rejected ([TooManyPublicInputs]). *)
+val max_call_public_inputs : int
+
+(** Field count of the encoded program (the [public_inputs_len] accounting
+    the fee path memoizes). Raises [Invalid_argument] on malformed ops. *)
+val public_inputs_len : op list -> int
+
+(** Rejects calls over {!max_call_public_inputs} ([TooManyPublicInputs]).
+    Raises [Invalid_argument] on excess. *)
+val check_public_inputs_limit : op list -> unit
+
+(** A zero (or negative) [Noop] count is rejected as non-normalized in
+    ledger-v9. Raises [Invalid_argument] on [count <= 0]. *)
+val check_noop_count : int -> unit
+
+(** Array type bound: lengths over 16 are rejected per onchain-runtime
+    4.0.0/4.0.1. *)
+val max_array_type_length : int
+
+(** Raises [Invalid_argument] on lengths outside [0..16]. *)
+val check_array_type_length : int -> unit
+
+(** Canonical field check ([InvalidBuiltinDecode]): [0 <= v < modulus].
+    Raises [Invalid_argument] on non-canonical elements. *)
+val validate_canonical_field_z : Z.t -> unit
+
+(** Canonical check over an [Idx] path entry. Raises [Invalid_argument]
+    on non-canonical value fields. *)
+val validate_canonical_path_entry : path_entry -> unit
+
+(** Canonical check over the value payload of an op. Raises
+    [Invalid_argument] on non-canonical value fields. *)
+val validate_canonical_op : op -> unit
+
+(** ledger-v8 / ledger-v9 state/deploy/operation/event tags. The WP6
+    pin-consistency test asserts these equal the
+    [Official_external_contract] authority. *)
+val contract_deploy_tag_v8 : string
+val contract_state_tag_v8 : string
+val contract_operation_tag_v8 : string
+val event_tag_v8 : string
+val contract_deploy_tag_v9 : string
+val contract_state_tag_v9 : string
+val contract_operation_tag_v9 : string
+val event_tag_v9 : string
+val versioned_verifier_key_v4 : string
+val ledger_v8_tags : string list
+val ledger_v9_tags : string list
+
+(** Value payload fields without the count/width alignment tags: the
+    ledger-v9 value-only communication-commitment representation.
+    Raises [Invalid_argument] on a malformed value. *)
+val value_only_fields : aligned_value -> field list

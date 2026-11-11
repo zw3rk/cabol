@@ -377,3 +377,120 @@ let of_json json =
       | Ok ops -> Ok ops
       | Error e -> Error ("transcript: " ^ e))
   | _ -> Error "transcript: not an op array"
+
+(* ------------------------------------------------------------------ *)
+(* WP5: ledger-v9 (onchain-vm 4.0.1 / onchain-runtime 4.0.1) conformance *)
+(* ------------------------------------------------------------------ *)
+
+(* The opcode table above (Dup n in 0..15, Idx path length 1..16,
+   Ins n in 0..15) already matches ledger-v9 exactly: v9 adds no new Op
+   variants, and the 4.0.0/4.0.1 bounds on dup/swap/ins and idx path
+   length are the ones enforced by encode_op. What v9 adds on top is
+   collected here: canonical-field enforcement (InvalidBuiltinDecode),
+   noop-0 rejection, the 65536 public-input backstop (TooManyPublicInputs),
+   the array type bound, v9 tag helpers, and the value-only commitment
+   digest mode. *)
+
+(* MAX_CALL_PUBLIC_INPUTS backstop (TooManyPublicInputs): transcript
+   public_inputs_len is the field count of the encoded program. *)
+let max_call_public_inputs = 65536
+
+let public_inputs_len ops = List.length (encode ops)
+
+let check_public_inputs_limit ops =
+  let n = public_inputs_len ops in
+  if n > max_call_public_inputs then
+    invalid
+      "transcript: call has %d public inputs, exceeding ledger-v9        MAX_CALL_PUBLIC_INPUTS=65536 (TooManyPublicInputs)" n
+
+(* A zero-count Noop is rejected as non-normalized in ledger-v9
+   (onchain-vm 4.0.1 Security section). *)
+let check_noop_count count =
+  if count <= 0 then
+    invalid
+      "transcript: noop %d is rejected as non-normalized in ledger-v9" count
+
+(* Type/array sizing bound (CHANGELOG_onchain-runtime 4.0.0/4.0.1):
+   type-of-array over 16 elements is an error. *)
+let max_array_type_length = 16
+
+let check_array_type_length length =
+  if length < 0 then invalid "transcript: negative array type length %d" length
+  else if length > max_array_type_length then
+    invalid
+      "transcript: array type length %d exceeds the ledger-v9 bound 16"
+      length
+
+(* Canonical field validation (InvalidBuiltinDecode): Push / Idx path-key
+   fields must satisfy 0 <= v < BLS12-381 scalar modulus. *)
+let validate_canonical_field_z value =
+  let modulus = Z.of_string Field_policy.modulus in
+  if Z.lt value Z.zero || Z.geq value modulus then
+    invalid
+      "transcript: non-canonical field element rejected        (InvalidBuiltinDecode)"
+
+let validate_canonical_path_entry = function
+  | Stack -> ()
+  | Value v -> List.iter validate_canonical_field_z (value_fields v)
+
+let validate_canonical_op = function
+  | Dup _ | Member | Size | Eq -> ()
+  | Idx { path; _ } -> List.iter validate_canonical_path_entry path
+  | Push { value; _ } | Popeq { result = value; _ } ->
+      List.iter validate_canonical_field_z (value_fields value)
+  | Ins _ -> ()
+
+(* ledger-v9 tag helpers (deploy/state/operation/event bumps plus the
+   VersionedVerifierKey V4 line). Kept literal here next to the opcode
+   table; the WP6 pin-consistency test asserts equality with the
+   Official_external_contract authority. *)
+let contract_deploy_tag_v8 = "contract-deploy[v4]"
+
+let contract_state_tag_v8 = "contract-state[v6]"
+
+let contract_operation_tag_v8 = "contract-operation[v4]"
+
+let event_tag_v8 = "event[v9]"
+
+let contract_deploy_tag_v9 = "contract-deploy[v6]"
+
+let contract_state_tag_v9 = "contract-state[v8]"
+
+let contract_operation_tag_v9 = "contract-operation[v6]"
+
+let event_tag_v9 = "event[v14]"
+
+let versioned_verifier_key_v4 = "VersionedVerifierKey V4"
+
+let ledger_v8_tags =
+  [
+    contract_deploy_tag_v8;
+    contract_state_tag_v8;
+    contract_operation_tag_v8;
+    event_tag_v8;
+    "ir-source[v2-generic]";
+    "ir-instruction[v2]";
+  ]
+
+let ledger_v9_tags =
+  [
+    contract_deploy_tag_v9;
+    contract_state_tag_v9;
+    contract_operation_tag_v9;
+    event_tag_v9;
+    "ir-source[v3-generic]";
+    "ir-instruction[v3]";
+    versioned_verifier_key_v4;
+  ]
+
+(* Value-only communication commitment (ledger-v9 Fixed defects):
+   the commitment hashes the value representation without the
+   count/width alignment tags. *)
+let value_only_fields (v : aligned_value) : field list =
+  if List.length v.leaves <> List.length v.atoms then
+    invalid "transcript: aligned value has %d leaves but %d atoms"
+      (List.length v.leaves) (List.length v.atoms)
+  else
+    List.concat_map
+      (fun (leaf, Bytes width) -> magnitude_fields leaf width)
+      (List.combine v.leaves v.atoms)
