@@ -621,13 +621,17 @@ On the Cardano target, a `MOVE` of a `USAGE DATA` value — a scalar or
 table-element source, `LINKAGE` or `WORKING-STORAGE`, qualified or
 not — into a group item is a located compile error (user decision
 2026-11-11). The same refusal covers every other source that denotes
-a Data value: a live `SELECT`-bound name (except `UTXO-REFERENCE`
-binds, which are `Utxo`), a `MAP-OF ... TO DATA` iteration binder, an
+a Data value: a live `SELECT`-bound name (including `UTXO-REFERENCE`
+binds, which hold a `TxOutRef` Data term), a `MAP-OF ... TO DATA`
+iteration binder, an
 `EVALUATE MATCHING` arm bind holding raw Data (a `PIC`-converted bind
 unwraps and is not a Data value), a `CALL ... RETURNING` name
-registered Data-bound, a `SCRIPT-PARAMETERS` name, and a `FUNCTION`
+registered Data-bound, a `SCRIPT-PARAMETERS` name, a `FUNCTION`
 result of Data type (`I-DATA`, `B-DATA`, `LIST-DATA`, `CONSTR-DATA`,
-`HEAD-LIST`, `TAIL-LIST`). A group holds one value per member, so a
+`HEAD-LIST`, `TAIL-LIST`), and the preamble-bound
+`CURRENT-SPENDING-UTXO` under Spending (a `TxOutRef` Data term).
+`CURRENT-POLICY-ID` is a bytestring, not Data, so it keeps the
+alphanumeric-to-group behaviour. A group holds one value per member, so a
 raw Data value has no defined landing: before, the scalar form
 compiled as a silent no-op (the members kept their `VALUE` defaults)
 and the element form faulted at run time:

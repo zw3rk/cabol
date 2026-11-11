@@ -22,7 +22,7 @@
     test/reg_CBL72_move_data_element.ml (renamed: CBL-72 is the
     UNSTRING-numeric rule, not a lane number).
 
-    Value cells evaluate with the real [pluc] on PATH (fail closed
+    Value cells evaluate with the exact nix [pluc] binary (fail closed
     when absent). Refusal cells pin the exact [file:line:col: error:
     [CBL-85] ...] text in a forked child (budget override must never
     touch this process's environment). *)
@@ -35,11 +35,15 @@ module Backend = Cabol_backend
 module Opt = Cabol_common.Optimization_level
 module Transform_error = Cabol_cps.Transform_error
 
+let pluc_bin =
+  "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
+
 let require_pluc () =
-  if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
+  if Sys.command (Printf.sprintf "test -x %s" (Filename.quote pluc_bin)) <> 0
+  then
     assert_failure
-      "reg_CBL85_move_data_to_group requires pluc on PATH; refusing \
-       to silently skip"
+      "reg_CBL85_move_data_to_group requires the exact pluc binary; \
+       refusing to silently skip"
 
 let read_file path =
   let ic = open_in_bin path in
@@ -181,7 +185,8 @@ let eval_uplc uplc_text arg =
         (fun () ->
           let status =
             Sys.command
-              (Printf.sprintf "pluc --timeout 60 %s --arg %s > %s 2>%s"
+              (Printf.sprintf "%s --timeout 60 %s --arg %s > %s 2>%s"
+                 (Filename.quote pluc_bin)
                  (Filename.quote uplc_path) (Filename.quote arg)
                  (Filename.quote stdout_path)
                  (Filename.quote stderr_path))
@@ -233,6 +238,11 @@ let spending_arg datum_data =
      0], Constr 0 [%s]]]))"
     txinfo datum_data
 
+(* Minting context (no datum payload). *)
+let minting_arg =
+  Printf.sprintf "(con data (Constr 0 [%s, Constr 0 [], Constr 0 [B #00]]))"
+    txinfo
+
 let linkage_rec2 =
   "       LINKAGE SECTION.\n\
   \       01 SCRIPT-CONTEXT.\n\
@@ -261,11 +271,12 @@ let linkage_n3 =
   \                   25 DV USAGE DATA.\n\
   \             15 EXPECTED USAGE DATA.\n"
 
-let prog ~id ~ws ?(link = linkage_rec2) ?(select = "") body =
+let prog ~id ~ws ?(link = linkage_rec2) ?(select = "") ?(purpose = "SPENDING")
+    body =
   Printf.sprintf
     {|       IDENTIFICATION DIVISION.
        CONTRACT-ID. %s.
-       SCRIPT-PURPOSE. SPENDING.
+       SCRIPT-PURPOSE. %s.
        ENVIRONMENT DIVISION.
        CONFIGURATION SECTION.
        COMPILER-TARGET. CARDANO-UPLC-V3.
@@ -280,7 +291,7 @@ let prog ~id ~ws ?(link = linkage_rec2) ?(select = "") body =
 %s
        END CONTRACT %s.
 |}
-    id select ws link body id
+    id purpose select ws link body id
 
 let ret1 =
   "           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.\n\
@@ -374,12 +385,13 @@ let check_refusal ~label ~source ~needle ~group ~budget =
 
 (* A shared-path program: the key MOVE runs in a twice-performed
    paragraph M (the shared lowering route at budget 0). *)
-let shared_prog ~id ~ws ?(link = linkage_rec2) ?(select = "") key tail =
+let shared_prog ~id ~ws ?(link = linkage_rec2) ?(select = "")
+    ?(purpose = "SPENDING") key tail =
   let body =
     "           PERFORM M.\n           PERFORM M.\n" ^ tail
     ^ "       M.\n" ^ key
   in
-  prog ~id ~ws ~link ~select body
+  prog ~id ~ws ~link ~select ~purpose body
 
 let gd_ws =
   "       01 GD.\n          05 GA PIC 9(5) VALUE 0.\n          05 GB PIC X(3) VALUE \"abc\".\n"
@@ -720,16 +732,58 @@ let d_mm = "Constr 0 [Constr 0 [I 42]]"
 
 let seven = "(program 1.1.0 (con integer 7))"
 
-(* SELECT-bound UTXO name into a group: not a Data value, stays legal. *)
-let test_sel_utxo_to_group_ok _ =
-  require_pluc ();
+(* Lane 76 r2 (N1): a SELECT ... TO UTXO-REFERENCE binder holds a
+   TxOutRef Data term, so MOVE of it into a group is CBL-85, inside
+   its scope. *)
+let test_sel_utxo_to_group _ =
   let src =
     prog ~id:"REG-D76-SELU" ~ws:gd_ws ~select:select_utxo ~link:linkage_rec2
-      ("           MOVE SLU TO GD.\n           MOVE 7 TO L.\n" ^ goback)
+      ("           MOVE SLU TO GD.\n" ^ goback)
   in
-  let uplc = compile_source ~label:"d76-selu" ~source:src Opt.default in
-  check_accept_value ~label:"d76-selu" ~uplc
-    ~arg:(spending_arg d_constr) ~want:seven
+  check_refusal ~label:"d76-selu" ~source:src ~needle:"MOVE SLU TO GD"
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r2 (N1) shared twin at budget 0. *)
+let test_sel_utxo_to_group_shared_b0 _ =
+  let src =
+    shared_prog ~id:"REG-D76-SELUS" ~ws:gd_ws ~select:select_utxo
+      ~link:linkage_rec2 "           MOVE SLU TO GD.\n" goback
+  in
+  check_refusal ~label:"d76-selus-b0" ~source:src ~needle:"MOVE SLU TO GD"
+    ~group:"GD" ~budget:(Some 0)
+
+(* Lane 76 r2 (N2): CURRENT-SPENDING-UTXO under Spending holds a
+   TxOutRef Data term, so MOVE of it into a group is CBL-85. *)
+let test_spending_utxo_to_group _ =
+  let src =
+    prog ~id:"REG-D76-CSU" ~ws:gd_ws ~link:linkage_rec2
+      ("           MOVE CURRENT-SPENDING-UTXO TO GD.\n" ^ goback)
+  in
+  check_refusal ~label:"d76-csu" ~source:src
+    ~needle:"MOVE CURRENT-SPENDING-UTXO TO GD" ~group:"GD" ~budget:None
+
+(* Lane 76 r2 (N2) shared twin at budget 0. *)
+let test_spending_utxo_to_group_shared_b0 _ =
+  let src =
+    shared_prog ~id:"REG-D76-CSUS" ~ws:gd_ws ~link:linkage_rec2
+      "           MOVE CURRENT-SPENDING-UTXO TO GD.\n" goback
+  in
+  check_refusal ~label:"d76-csus-b0" ~source:src
+    ~needle:"MOVE CURRENT-SPENDING-UTXO TO GD" ~group:"GD" ~budget:(Some 0)
+
+(* Lane 76 r2 (N2): CURRENT-POLICY-ID under Minting is a bytestring,
+   not Data, so MOVE of it into a group keeps the
+   alphanumeric-to-group behaviour (members keep their VALUE
+   defaults, GOBACK 7). *)
+let test_policy_id_to_group_ok _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-CPI" ~ws:gd_ws ~link:linkage_rec2 ~purpose:"MINTING"
+      ("           MOVE CURRENT-POLICY-ID TO GD.\n           MOVE 7 TO L.\n"
+      ^ goback)
+  in
+  let uplc = compile_source ~label:"d76-cpi" ~source:src Opt.default in
+  check_accept_value ~label:"d76-cpi" ~uplc ~arg:minting_arg ~want:seven
 
 (* MAP-OF MapData iteration value binder into a group. *)
 let test_map_data_to_group _ =
@@ -939,6 +993,116 @@ let test_call_data_to_data_ok _ =
   in
   let uplc = compile_source ~label:"d76-ngcall" ~source:src Opt.default in
   check_accept_value ~label:"d76-ngcall" ~uplc ~arg:(spending_arg d_mapd)
+    ~want:one
+
+(* ---------- Lane 76 r2 (B1): rewritten/homonym marks are not Data ---------- *)
+
+(* A CALL ... RETURNING name rewritten with bytes holds bytes at the
+   group MOVE: no CBL-85. The IF pins the moved value (review r1
+   q1-call-rewrite). *)
+let test_call_rewritten_to_group_ok _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-CALLRW" ~ws:("       01 MV PIC X(3).\n" ^ gd_ws)
+      ~link:linkage_mapd
+      ("           CALL \"map-value-of-key\" USING MD2 \"k\" RETURNING MV.\n\
+       \           MOVE \"xyz\" TO MV.\n\
+       \           MOVE MV TO GD.\n\
+       \           IF MV = \"xyz\" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.\n"
+      ^ ret1)
+  in
+  let uplc = compile_source ~label:"d76-callrw" ~source:src Opt.default in
+  check_accept_value ~label:"d76-callrw" ~uplc ~arg:(spending_arg d_mapd)
+    ~want:one
+
+(* Shared twin at budget 0 (review r1 q1-call-rewrite-shared). *)
+let test_call_rewritten_to_group_shared_b0 _ =
+  require_pluc ();
+  let src =
+    shared_prog ~id:"REG-D76-CALLRWS"
+      ~ws:("       01 MV2 PIC X(3).\n" ^ gd_ws)
+      ~link:linkage_mapd
+      ("           CALL \"map-value-of-key\" USING MD2 \"k\" RETURNING MV2.\n\
+       \           MOVE \"xyz\" TO MV2.\n\
+       \           MOVE MV2 TO GD.\n\
+       \           IF MV2 = \"xyz\" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.\n")
+      ret1
+  in
+  let uplc =
+    match fork_compile ~label:"d76-callrws-b0" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("d76-callrws-b0: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("d76-callrws-b0: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"d76-callrws-b0" ~uplc
+    ~arg:(spending_arg d_mapd) ~want:one
+
+(* A MAP-OF ... TO DATA loop binder with a WS homonym: after
+   END-PERFORM the name resolves to the WS item, so MOVE of it into
+   a group is the alphanumeric move, not CBL-85. The IF pins the WS
+   value (review r1 q1-map-homonym). *)
+let test_map_homonym_to_group_ok _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-MAPHM"
+      ~ws:("       01 VD PIC X(3) VALUE \"zzz\".\n" ^ gd_ws)
+      ~link:linkage_map
+      ("           PERFORM VARYING KD, VD IN MD\n\
+       \               MOVE 1 TO K\n\
+       \           END-PERFORM.\n\
+       \           MOVE VD TO GD.\n\
+       \           IF VD = \"zzz\" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.\n"
+      ^ ret1)
+  in
+  let uplc = compile_source ~label:"d76-maphm" ~source:src Opt.default in
+  check_accept_value ~label:"d76-maphm" ~uplc ~arg:(spending_arg d_mapd)
+    ~want:one
+
+(* A MATCHING-bound name rewritten with an integer holds the integer
+   at the group MOVE: no CBL-85. The IF pins the moved value
+   (review r1 q1-match-binary). *)
+let test_match_rewritten_to_group_ok _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-MATRB" ~ws:("       01 MB USAGE BINARY VALUE 5.\n" ^ gd_ws)
+      ~link:linkage_mm
+      ("           EVALUATE MATCHING MM\n\
+       \               WHEN CONSTR 0 (MB)\n\
+       \                   MOVE 1 TO K\n\
+       \               WHEN OTHER\n\
+       \                   MOVE 0 TO K\n\
+       \           END-EVALUATE.\n\
+       \           MOVE 5 TO MB.\n\
+       \           MOVE MB TO GD.\n\
+       \           IF MB = 5 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.\n"
+      ^ ret1)
+  in
+  let uplc = compile_source ~label:"d76-matrb" ~source:src Opt.default in
+  check_accept_value ~label:"d76-matrb" ~uplc ~arg:(spending_arg d_mm)
+    ~want:one
+
+(* A rewritten CALL ... RETURNING name moved into a DATA table
+   element stores the rewrite's kind (bytes): the element reads
+   back "xyz" (review r1 q1-call-rewrite-elem, nonblocking). *)
+let test_call_rewritten_to_data_elem_ok _ =
+  require_pluc ();
+  let src =
+    prog ~id:"REG-D76-CALLRWE"
+      ~ws:
+        ("       01 MV PIC X(3).\n\
+        \       01 WS-T USAGE DATA OCCURS 3 TIMES.\n\
+        \       01 WO PIC X(3).\n")
+      ~link:linkage_mapd
+      ("           CALL \"map-value-of-key\" USING MD2 \"k\" RETURNING MV.\n\
+       \           MOVE \"xyz\" TO MV.\n\
+       \           MOVE MV TO WS-T(2).\n\
+       \           MOVE WS-T(2) TO WO.\n\
+       \           IF WO = \"xyz\" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.\n"
+      ^ ret1)
+  in
+  let uplc = compile_source ~label:"d76-callrwe" ~source:src Opt.default in
+  check_accept_value ~label:"d76-callrwe" ~uplc ~arg:(spending_arg d_mapd)
     ~want:one
 
 (* ---------- Lane 76 ITEM B: DATA table element write kind ---------- *)
@@ -1173,7 +1337,19 @@ let suite =
            ~link:linkage_rec2 ~select:select_keyhash
            ~move:"           MOVE SLX TO GD.\n" ~budget:(Some 0)
            ~shared:true;
-         "sel_utxo_to_group_ok" >:: test_sel_utxo_to_group_ok;
+         "sel_utxo_to_group" >:: test_sel_utxo_to_group;
+         "sel_utxo_to_group_shared_b0" >:: test_sel_utxo_to_group_shared_b0;
+         "spending_utxo_to_group" >:: test_spending_utxo_to_group;
+         "spending_utxo_to_group_shared_b0"
+         >:: test_spending_utxo_to_group_shared_b0;
+         "policy_id_to_group_ok" >:: test_policy_id_to_group_ok;
+         "call_rewritten_to_group_ok" >:: test_call_rewritten_to_group_ok;
+         "call_rewritten_to_group_shared_b0"
+         >:: test_call_rewritten_to_group_shared_b0;
+         "map_homonym_to_group_ok" >:: test_map_homonym_to_group_ok;
+         "match_rewritten_to_group_ok" >:: test_match_rewritten_to_group_ok;
+         "call_rewritten_to_data_elem_ok"
+         >:: test_call_rewritten_to_data_elem_ok;
          "map_data_to_group" >:: test_map_data_to_group;
          "map_data_to_group_shared_b0"
          >:: test_map_data_to_group_shared_b0;
