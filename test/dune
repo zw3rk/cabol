@@ -526,6 +526,20 @@
  (action
   (run %{test})))
 
+; Lane 72: MOVE of a USAGE DATA table element (LINKAGE or WS,
+; qualified or not) into a USAGE DATA item copies the Data unchanged
+; (was: unIData fault / native binding); into a PIC scalar it unwraps
+; by the destination PIC, like the scalar M2 path. Malformed twins
+; still reject. Evaluated with the real pluc on PATH (fail closed
+; when absent).
+(test
+ (name reg_CBL72_move_data_element)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel ounit2 unix)
+ (modules reg_CBL72_move_data_element)
+ (action
+  (run %{test})))
+
 ; Lane 52: an OCCURS table inside a USAGE DATA TAG datum group is one
 ; field holding a Data List of exactly n elements. The shared gate now
 ; checks that shape (element kind per PIC/USAGE); unsupported element
