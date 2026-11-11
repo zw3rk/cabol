@@ -1042,13 +1042,33 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
                     ~user_data:(user_data || pattern_marks_user field)
                     ?resolution field ~scrutinee:field_term bound continue
                 in
+                (* R2 (user decision 2026-11-12): the ScriptInfo position
+                   of a script_context binds Constr-kind-checked when the
+                   pattern itself does not check it (a variable or ignored
+                   field; never a purpose constructor, whose own walk
+                   proves the kind). Tag, arity and payload stay raw. D2
+                   is the helper's own: at a terminal point the named
+                   check drops to the guarded unwrap's fault at
+                   default/O3 and stays at -O0/-O1; elsewhere the named
+                   check stays. Ledger-context off keeps the MAIN raw
+                   bind. *)
+                let lower_si () =
+                  match field, field_ty with
+                  | T.P_constr _, _ -> lower ()
+                  | _, Some (Locked_schema.SNamed "script_info")
+                    when String.equal type_head "script_context"
+                         && checks_ledger scope ->
+                      expect_data_tag scope ~fault:true loc mode field_term
+                        data_tag_constr (fun _ -> lower ())
+                  | _ -> lower ()
+                in
                 match
                   match (field_ty, boundary) with
                   | Some ty, Some file ->
                       script_info_scalar_record scope.env ~boundary:file ~type_head ty
                   | _ -> Skip_record
                 with
-                | Skip_record -> lower ()
+                | Skip_record -> lower_si ()
                 | Refuse_record message -> lower_error span message
                 | Check_record { tag = record_tag; kinds = record_kinds } ->
                     (* The spending reference is checked from its declared
