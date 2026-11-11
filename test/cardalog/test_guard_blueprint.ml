@@ -154,7 +154,11 @@ let test_blueprint_refusal _ =
    flat-encode. Floors were pinned at the lane-67 values (O0: 1, O1: 12,
    O2: 169, default: 337); lane 71 landed the DEBT recipe that skips the
    duplicate gate walk, so the floors are re-pinned at the new measured
-   minima over both sources (O0: 85, O1: 96, O2: 232, default: 371). *)
+   minima over both sources (O0: 85, O1: 96, O2: 232, default: 371).
+   Lane 71r4 (review r3 N1): CU-125 is now the thinnest tracked locked
+   program, so it is covered as a third source with its own floor row
+   (default: 327, O0: 11, O1: 19, O2: 171) instead of lowering the
+   shared floors. *)
 
 let pluc_dir = "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin"
 let pluc_fixed = Filename.concat pluc_dir "pluc"
@@ -162,20 +166,28 @@ let pluc_fixed = Filename.concat pluc_dir "pluc"
 let boundary_owner_wins =
   Filename.concat project_root "test/cardalog/boundary_id/owner_wins.clog"
 
+let cu125 =
+  Filename.concat project_root
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.clog"
+
 let envelope_sources =
-  [ ("family_vesting_claim", fixture); ("owner_wins", boundary_owner_wins) ]
+  [ ("family_vesting_claim", fixture); ("owner_wins", boundary_owner_wins);
+    ("CU-125", cu125) ]
 
 let envelope_levels =
   [ ("default", []); ("-O0", [ "-O"; "0" ]); ("-O1", [ "-O"; "1" ]);
     ("-O2", [ "-O"; "2" ]) ]
 
 (* Extra wrap layers that must still flat-encode (floor, 2026-11-12;
-   lane-71 re-pin: minima over both sources after the gate-walk skip). *)
-let headroom_floor = function
-  | "default" -> 371
-  | "-O0" -> 85
-  | "-O1" -> 96
-  | "-O2" -> 232
+   lane-71 re-pin: minima over both sources after the gate-walk skip;
+   lane-71r4: CU-125 carries its own floor row, measured with the r3
+   reviewer's wrap probe; the shared floors still cover the fixture
+   and owner_wins). *)
+let headroom_floor source = function
+  | "default" -> if source = "CU-125" then 327 else 371
+  | "-O0" -> if source = "CU-125" then 11 else 85
+  | "-O1" -> if source = "CU-125" then 19 else 96
+  | "-O2" -> if source = "CU-125" then 171 else 232
   | level -> assert_failure ("unknown level " ^ level)
 
 let env_with_pluc () =
@@ -363,7 +375,8 @@ let test_txinfo_envelope_flat_headroom _ =
               let flat = pluc_flat (label ^ ": flat") pluc uplc in
               assert_blueprint_coherent label blueprint flat;
               let ver, body = split_program label uplc_text in
-              assert_headroom label pluc ver body (headroom_floor level))
+              assert_headroom label pluc ver body
+                (headroom_floor source_name level))
             envelope_levels)
         envelope_sources)
 
