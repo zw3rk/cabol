@@ -10,6 +10,7 @@ MIDNIGHT_COMPATIBILITY_TIMEOUT_SECONDS ?= 900
 MIDNIGHT_PROOF_ADAPTER_TIMEOUT_SECONDS ?= 1200
 MIDNIGHT_PROOF_SERVER_TIMEOUT_SECONDS ?= 1200
 MIDNIGHT_RUNTIME_OUTPUT ?= build/midnight-product-runtime
+MIDNIGHT_TOOLS_OUTPUT ?= build/midnight-tools
 MIDNIGHT_COMPILER_OUTPUT ?= build/midnight-product-cabol
 MIDNIGHT_WALLET_SYNC_SECONDS ?= 180
 MIDNIGHT_ACCEPTANCE_COMMAND_TIMEOUT_SECONDS ?= 1800
@@ -48,7 +49,7 @@ export MIDNIGHT_RUNTIME_OUTPUT MIDNIGHT_TEST_TIMEOUT_SECONDS MIDNIGHT_COMPATIBIL
 export MIDNIGHT_PROOF_SERVER_TIMEOUT_SECONDS
 export MIDNIGHT_WALLET_SYNC_PROFILE MIDNIGHT_WALLET_SYNC_SECONDS MIDNIGHT_WALLET_SYNC_METRICS_FILE MIDNIGHT_WALLET_PIPELINE_METRICS_FILE MIDNIGHT_WALLET_APPLY_METRICS_FILE MIDNIGHT_WALLET_REPLAY_METRICS_FILE
 
-.PHONY: build-midnight-product build-midnight-runtime test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-acceptance-driver test-midnight-product-install test-midnight-product-installed test-midnight-product-sdk test-midnight-product-walkthrough test-midnight-product-replay test-midnight-product-devnet test-midnight-product-preprod verify-midnight-product
+.PHONY: build-midnight-product build-midnight-runtime build-midnight-tools test-midnight-product test-midnight-product-unit test-midnight-product-ocaml test-midnight-product-node test-midnight-product-schema test-midnight-product-acceptance-driver test-midnight-product-install test-midnight-product-installed test-midnight-product-sdk test-midnight-product-walkthrough test-midnight-product-replay test-midnight-product-devnet test-midnight-product-preprod verify-midnight-product
 .PHONY: test-midnight-product-compatibility
 .PHONY: test-midnight-product-ocaml-environment
 .PHONY: test-midnight-product-phase-timings
@@ -101,6 +102,9 @@ midnight-preprod-stop: ## Stop only the owned Preprod stack; keep its persistent
 
 build-midnight-runtime: ## Build the pinned SDK and native runtime closure
 	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) nix build --max-jobs 1 --cores 1 .\#midnight-runtime --out-link "$(MIDNIGHT_RUNTIME_OUTPUT)"
+
+build-midnight-tools: ## Build the pinned ZKIR key-generation tool closure (upstream Compact archive)
+	@timeout --kill-after=30s $(MIDNIGHT_BUILD_TIMEOUT_SECONDS) nix build --max-jobs 1 --cores 1 .\#midnight-tools --out-link "$(MIDNIGHT_TOOLS_OUTPUT)"
 
 midnight-wallet-sync-metrics: ## Observe fresh wallet sync read-only; metrics stay off unless a private sink is supplied
 	@test -n "$$MIDNIGHT_WALLET_SYNC_PROFILE" || { echo "Set MIDNIGHT_WALLET_SYNC_PROFILE to an absolute profile path." >&2; exit 2; }
@@ -593,9 +597,9 @@ test-midnight-unlowered-guard: ## Fail if any retired generic unlowered fallback
 	@bash scripts/test/midnight_unlowered_guard.sh
 
 .PHONY: test-midnight-cli-tokens
-test-midnight-cli-tokens: ## Assert midnight CLI failure pre-checks exit 1 with stable machine tokens (MZK-N G1)
+test-midnight-cli-tokens: build-midnight-tools ## Assert midnight CLI failure pre-checks exit 1 with stable machine tokens (MZK-N G1)
 	@dune build --build-dir=_build_midnight -j 1 src/cabol.exe
-	@bash scripts/test/midnight_cli_machine_tokens.sh
+	@CABOL_MIDNIGHT_DEFAULT_PROFILE="$(abspath $(MIDNIGHT_TOOLS_OUTPUT))/share/cabol/midnight/profiles/preprod.json" CABOL_MIDNIGHT_INSTALLED_TOOLS="$(abspath $(MIDNIGHT_TOOLS_OUTPUT))/share/cabol/midnight/tools.json" bash scripts/test/midnight_cli_machine_tokens.sh
 
 test-property-midnight: ## Run Midnight artifact/privacy property checks and retain replay files
 	@echo "Running Midnight property profile..."

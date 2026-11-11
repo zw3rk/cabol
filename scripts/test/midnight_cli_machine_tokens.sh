@@ -3,6 +3,12 @@
 # bracketed machine token on stderr, and per-diagnostic lines carry
 # code + location. Asserts the contract end-to-end through the built CLI.
 # Prescription: implementer/midnight-r5/REPORT.md Item 3 G1.
+#
+# Leg 4 compiles the baseline board through the product path, which needs
+# a provisioned product profile plus the pinned ZKIR tool (fail-closed
+# ENVIRONMENT otherwise). `make test-midnight-cli-tokens` supplies both
+# from the midnight-tools closure via CABOL_MIDNIGHT_DEFAULT_PROFILE and
+# CABOL_MIDNIGHT_INSTALLED_TOOLS; standalone runs must export them.
 
 set -euo pipefail
 
