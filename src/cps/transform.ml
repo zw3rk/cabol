@@ -2426,16 +2426,18 @@ and transform_stmt_body ctx stmt =
       (* Lane 76 (ITEM A: CBL-85 for every Data value; ITEM B: the
          DATA-table-element write wrap below): whether this MOVE's
          source denotes a Data value at this MOVE. A source counts
-         ONLY when one of the following PROVES it (lane 76 r3,
+         ONLY when one of the following PROVES it (lane 76 r4,
          controller ruling — the program-global mark,
          [lane76_data_mark_live], is removed from this decision
-         after review r2 B1/B2/B3):
+         after review r2 B1/B2/B3, and the CALL-name proof is deleted
+         after review r3 B1/B2/B3: a CALL is a statement, never a
+         MOVE source, so rule (c) never fires through a name):
          (a) declaration: a USAGE DATA scalar or table element from
          the DATA DIVISION (lane 72), or a SCRIPT-PARAMETERS name
          (the grammar admits only `LEVEL NAME USAGE DATA`, so every
          script parameter is declared Data);
-         (b) the active lane-34 binder fact: a SELECT / MAP-OF /
-         MATCHING binder used inside its own binding scope where
+         (b) the active lane-34 binder fact: a SELECT / MAP-OF
+         binder used inside its own binding scope where
          [lane34_binder_kind] proves Data or Utxo (voided or
          re-bound names stay on the historical path; a pure
          MATCHING arm bind proves nothing — it stays lenient);
@@ -2443,16 +2445,12 @@ and transform_stmt_body ctx stmt =
          Data (I-DATA, B-DATA, LIST-DATA, CONSTR-DATA, HEAD-LIST,
          TAIL-LIST), a TxOutRef Data term (a SELECT name assigned
          TO UTXO-REFERENCE, or CURRENT-SPENDING-UTXO under Spending
-         — the operand-kind Utxo arm), or a name whose every
-         procedure write is an unconditional CALL whose callee's own
-         signature returns raw Data
-         ([ctx.lane76_data_call_names]: [data-equals] returns a
-         native integer, so it never proves; a conditional CALL, a
-         plain rewrite, or a counter step ends the proof).
+         — the operand-kind Utxo arm).
          Everything else keeps BASE's behaviour byte-for-byte —
-         including a PIC-declared name written by a CALL RETURNING
-         Data with a competing write or a conditional production
-         (recorded leniency, DEBT-CBL85-MARK-FLOW-LENIENCY).
+         including any name written by a CALL RETURNING (declared
+         PIC or undeclared: a CALL is a statement, not a MOVE
+         source; recorded leniency,
+         DEBT-CBL85-MARK-FLOW-LENIENCY).
          CURRENT-POLICY-ID answers Bytes (never Data), so it keeps
          the alphanumeric-to-group behaviour. Groups, tables and
          MAP-OF items never count (CBL-62 refuses a bare table
@@ -2492,10 +2490,6 @@ and transform_stmt_body ctx stmt =
                 with
                | Some (`Data | `Utxo) -> true
                | _ -> false)
-            (* (c) CALL: every write an unconditional Data CALL. *)
-            || List.exists
-                 (fun s -> Transform_expr.same_ident s src_id)
-                 ctx.lane76_data_call_names
             || (match
                   Transform_expr.operand_runtime_kind ~site:`Compare ctx
                     src.node
@@ -11184,8 +11178,7 @@ let transform_program_unlocked
         lane37_written_keys,
         lane34_void_spellings,
         lane34_rebind_counts,
-        lane34_data_kinds,
-        lane76_data_call_names ) =
+        lane34_data_kinds ) =
     Transform_expr.collect_lane37_storage_kinds ctx
       prog.procedure.node.paragraphs
       (List.map
@@ -11247,7 +11240,6 @@ let transform_program_unlocked
       lane34_void_spellings;
       lane34_rebind_counts;
       lane34_data_kinds;
-      lane76_data_call_names;
       program_bound_names;
       data_index_names;
       program_binders_available = true;

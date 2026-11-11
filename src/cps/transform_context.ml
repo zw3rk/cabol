@@ -444,16 +444,6 @@ type context = {
       matching (case-insensitively, like SELECT resolution) a
       listed spelling has ended: the lowering reads the write's
       binding, not the original. *)
-  lane76_data_call_names : string list;
-  (** Lane 76 r3 (controller ruling, review r2 B2/B3): uppercase
-      spellings proven Data by CALL for the CBL-85 / DATA-table
-      decision — every procedure write to the spelling is an
-      unconditional (straight-line) [CALL ... RETURNING] whose
-      callee's own signature returns raw Data
-      ([Transform_expr.lane76_data_call_names_of_stmts]). A
-      conditional CALL, an integer-returning CALL ([data-equals]),
-      a plain rewrite, or a counter step ends the proof. Tested
-      case-insensitively, like the void rule. *)
   lane34_rebind_counts : (string * int) list;
   (** Lane 34 round 11 (Z1): uppercase spelling to program-wide
       binder-form bind occurrence count — one entry per SEARCH
@@ -615,7 +605,6 @@ let empty_context =
     iteration_binders = [];
     lane34_binder_stack = [];
     lane34_void_spellings = [];
-    lane76_data_call_names = [];
     lane34_rebind_counts = [];
     lane34_data_kinds = [];
     string_digits_use = ref None;

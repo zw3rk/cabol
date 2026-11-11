@@ -6291,12 +6291,11 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
          else [])
   | CallStmt c -> (
       match c.returning with
-      (* Lane 76 r3: a [CALL ... RETURNING] write proves no
+      (* Lane 76 r4: a [CALL ... RETURNING] write proves no
          representation kind ([W_never], like every other unproven
-         write) — the CBL-85 / DATA-table proof for CALL-written
-         names comes from [lane76_data_call_names_of_stmts], which
-         types each CALL by its own signature, never from this
-         write entry. *)
+         write) — the CALL-name proof is deleted (controller ruling,
+         review r3 B1/B2/B3), so no CALL-written name is proven Data
+         at a later MOVE. *)
       | Some r -> at_here (lane37_write_keys ctx r) W_never (Some r)
       | None -> [])
   | PerformStmt (PerformVarying { varying; from; by; body; _ }) ->
@@ -7085,250 +7084,11 @@ let lane34_void_spellings_of_writes writes =
          | _ -> None)
        writes)
 
-(** Lane 76 r3 (controller ruling, review r2 B2/B3): whether a
-    [CALL] statement's own signature returns raw Data — decided from
-    the called function's declared return type at that statement,
-    never from the RETURNING name's history. Only the builtins the
-    lowering itself binds raw Data ([Utils.mark_data_bound] at their
-    result: the [read-*-datum-field-data] and [data-constr-field-data]
-    readers, [own-script-credential], [reward-credential], and
-    [map-value-of-key] on a Data map) answer true. [map-value-of-key]
-    unwraps at the USING map's declared value type
-    ([resolve_map_decl], the same query the lowering types the
-    lookup with): INTEGER maps return integers, BYTESTRING maps
-    bytestrings, DATA maps and undeclared maps raw Data. Everything
-    else — [data-equals] (native integer), the int/bytes readers,
-    predicates, counts, string builtins, datum-schema integers,
-    dynamic and unknown callees — answers false. Conservative:
-    an unlisted callee loses the proof (Unknown never refuses). *)
-let lane76_call_returns_data ctx target using_params =
-  match target with
-  | Cabol_common.Ast.CallIdentifier _ -> false
-  | Cabol_common.Ast.CallLiteral name -> (
-      match String.lowercase_ascii name with
-      | "read-input-datum-field-data" | "data-constr-field-data"
-      | "read-reference-input-datum-field-data"
-      | "read-output-datum-field-data" | "own-script-credential"
-      | "reward-credential" -> true
-      | "map-value-of-key" -> (
-          match using_params with
-          | map_op :: _ -> (
-              match map_decl_of_operand ctx map_op with
-              | Some { value_type = MapData; _ } -> true
-              | None -> true
-              | Some _ -> false)
-          | [] -> false)
-      | _ -> false)
-
-(** Lane 76 r3: one procedure write observation for the CBL-85 /
-    DATA-table CALL proof — the authored RETURNING spelling and
-    whether this write is an unconditional Data-returning CALL
-    (straight-line position with a Data signature above). Every
-    other procedure write shape (plain MOVE/SET/COMPUTE/..., a
-    conditional CALL, an integer-returning CALL, a loop counter
-    step, ...) observes [false]: only a name whose every write is
-    [true] is proven Data at a later MOVE. *)
-type lane76_write = string * bool
-
-(** Lane 76 r3: [(uppercase_spelling, is_uncond_data_call)] entries
-    for one statement. [cond] is true inside any nested statement
-    list (IF arms, EVALUATE/MATCHING arms, loop bodies, SEARCH
-    clauses, size-error handlers): only a top-level CALL proves
-    (review r2 B3 — an unexecuted conditional CALL must not mark
-    the initial value Data). The write shapes mirror
-    [lane37_writes_of_stmt]'s coverage (every write it records with
-    [~binder:false] observes [false] here unless it is an
-    unconditional Data CALL); binder installs ([~binder:true] or
-    scopeless: MAP installs, MATCHING binds, SEARCH indices) observe
-    nothing — in-region reads are governed by the lane-34 binder
-    rule, and a shadow never changes the post-scope value. *)
-let rec lane76_writes_of_stmt ctx cond st : lane76_write list =
-  let upper s = String.uppercase_ascii s in
-  let other = function Some s -> [ (upper s, false) ] | None -> [] in
-  let dest_sp = function
-    | Cabol_common.Ast.OpIdentifier id -> other (Some id)
-    | Cabol_common.Ast.OpQualified (field, _)
-    | Cabol_common.Ast.OpQualifiedMulti (field, _) ->
-        other (Some field)
-    | _ -> []
-  in
-  let rec nested = lane76_writes_of_stmts ctx true
-  and nested_opt = function
-    | None -> []
-    | Some ss -> nested ss
-  in
-  match st.Cabol_common.Ast.node with
-  | Cabol_common.Ast.MoveStmt (src, dst)
-  | Cabol_common.Ast.MoveDisclosureStmt (src, dst) ->
-      let _ = src in
-      dest_sp dst
-  | Cabol_common.Ast.MoveCorresponding (src_rec, dst_rec, _) -> (
-      (* The same shared pairing the [lane37_writes_of_stmt]
-         MoveCorresponding arm moves ([corr_match_pairs] over
-         [corr_leaf_paths]): a moved dest leaf is a real procedure
-         write to that spelling, so it observes [false] — ignoring
-         it would let a corresponded value keep a CALL proof that
-         no longer describes it. *)
-      match (corr_find_group ctx src_rec, corr_find_group ctx dst_rec) with
-      | Some src_g, Some dst_g ->
-          let pairs =
-            corr_match_pairs
-              (corr_leaf_paths (corr_group_subs src_g))
-              (corr_leaf_paths (corr_group_subs dst_g))
-          in
-          List.concat_map
-            (fun ((_, _), (dname, _)) -> other (Some dname))
-            pairs
-      | _ -> [])
-  | Cabol_common.Ast.AddStmt { dest = d; on_size_error; not_on_size_error; _ }
-  | Cabol_common.Ast.SubtractStmt
-      { dest = d; on_size_error; not_on_size_error; _ } ->
-      dest_sp d
-      @ nested_opt on_size_error
-      @ nested_opt not_on_size_error
-  | Cabol_common.Ast.ComputeStmt
-      { dest; extra_dests; on_size_error; not_on_size_error; _ } ->
-      other (Some dest)
-      @ List.concat_map (fun id -> other (Some id)) extra_dests
-      @ nested_opt on_size_error
-      @ nested_opt not_on_size_error
-  | Cabol_common.Ast.SetStmt (Cabol_common.Ast.SetIndex (id, _)) ->
-      other (Some id)
-  | Cabol_common.Ast.SetStmt (Cabol_common.Ast.SetCondition (cn, _)) -> (
-      (* Mirror the [lane37_writes_of_stmt] 88 arm: the write targets
-         the parent flag's binding (or nothing when the condition
-         value is not found), never the condition name itself — a
-         CALL-proven parent must not keep its proof through an 88
-         SET, while the condition name keeps whatever proof it has. *)
-      match lane37_88_parent ctx cn with
-      | None -> other (Some cn)
-      | Some parent -> (
-          match
-            List.find_map
-              (fun sub ->
-                match sub.Cabol_common.Ast.node with
-                | Cabol_common.Ast.ConditionName cnm
-                  when same_ident cnm.Cabol_common.Ast.cn_name cn ->
-                    Some cnm.Cabol_common.Ast.cn_value
-                | _ -> None)
-              parent.Cabol_common.Ast.subordinates
-          with
-          | None -> []
-          | Some _ -> other (Some parent.Cabol_common.Ast.name)))
-  | Cabol_common.Ast.StringStmt s ->
-      other (Some s.Cabol_common.Ast.target)
-      @ (match s.Cabol_common.Ast.string_pointer with
-        | None -> []
-        | Some p -> other (Some p))
-  | Cabol_common.Ast.UnstringStmt u ->
-      List.concat_map (fun t -> other (Some t)) u.Cabol_common.Ast.targets
-      @ (match u.Cabol_common.Ast.unstring_pointer with
-        | None -> []
-        | Some p -> other (Some p))
-      @ (match u.Cabol_common.Ast.tallying with
-        | None -> []
-        | Some t -> other (Some t))
-  | Cabol_common.Ast.SearchStmt
-      (Cabol_common.Ast.SearchBasic { at_end; when_clauses; _ }) ->
-      nested at_end
-      @ List.concat_map (fun (_, body) -> nested body) when_clauses
-  | Cabol_common.Ast.SearchStmt
-      (Cabol_common.Ast.SearchAll { at_end; when_clause = (_, body); _ }) ->
-      nested at_end @ nested body
-  | Cabol_common.Ast.CallStmt c -> (
-      match c.Cabol_common.Ast.returning with
-      | None -> []
-      | Some r ->
-          [
-            ( upper r,
-              (not cond)
-              && lane76_call_returns_data ctx c.Cabol_common.Ast.call_target
-                   c.Cabol_common.Ast.using_params );
-          ])
-  | Cabol_common.Ast.PerformStmt (Cabol_common.Ast.PerformVarying
-      { varying; body; _ }) ->
-      other (Some varying) @ nested body
-  | Cabol_common.Ast.PerformStmt (Cabol_common.Ast.PerformUntil { body; _ })
-  | Cabol_common.Ast.PerformStmt (Cabol_common.Ast.PerformTimes { body; _ })
-  | Cabol_common.Ast.PerformStmt (Cabol_common.Ast.PerformVaryingMap
-      { body; _ }) ->
-      nested body
-  | Cabol_common.Ast.PerformStmt (Cabol_common.Ast.PerformTestAfter inner)
-    -> (
-      match inner with
-      | Cabol_common.Ast.PerformVarying { varying; body; _ } ->
-          other (Some varying) @ nested body
-      | Cabol_common.Ast.PerformUntil { body; _ }
-      | Cabol_common.Ast.PerformTimes { body; _ }
-      | Cabol_common.Ast.PerformVaryingMap { body; _ } ->
-          nested body
-      | Cabol_common.Ast.PerformTestAfter _
-      | Cabol_common.Ast.PerformParagraph _
-      | Cabol_common.Ast.PerformThru _ ->
-          [])
-  | Cabol_common.Ast.PerformStmt
-      (Cabol_common.Ast.PerformParagraph _
-      | Cabol_common.Ast.PerformThru _) ->
-      []
-  | Cabol_common.Ast.IfStmt { then_stmts; else_stmts; _ } ->
-      nested then_stmts
-      @ (match else_stmts with None -> [] | Some ss -> nested ss)
-  | Cabol_common.Ast.EvaluateStmt { when_clauses; when_other; _ } ->
-      List.concat_map (fun (_, body) -> nested body) when_clauses
-      @ nested_opt when_other
-  | Cabol_common.Ast.EvaluateMatchingStmt { arms; when_other; _ } ->
-      List.concat_map
-        (fun arm -> nested arm.Cabol_common.Ast.arm_stmts)
-        arms
-      @ nested_opt when_other
-  | Cabol_common.Ast.InspectStmt { target; tallying; _ } ->
-      other (Some target) @ other (Some tallying)
-  | Cabol_common.Ast.InspectReplacingStmt { target; _ } ->
-      other (Some target)
-  | Cabol_common.Ast.ValidateStmt _ | Cabol_common.Ast.AssertStmt _
-  | Cabol_common.Ast.RejectStmt _ | Cabol_common.Ast.RejectTransactionStmt _
-  | Cabol_common.Ast.GobackStmt _ | Cabol_common.Ast.AcceptStmt
-  | Cabol_common.Ast.DisplayStmt _ | Cabol_common.Ast.ExitCircuitStmt
-  | Cabol_common.Ast.ExitPerformStmt | Cabol_common.Ast.ExitPerformCycleStmt
-  | Cabol_common.Ast.ContinueStmt ->
-      []
-
-and lane76_writes_of_stmts ctx cond stmts =
-  List.concat_map (lane76_writes_of_stmt ctx cond) stmts
-
-(** Lane 76 r3: uppercase spellings proven Data by CALL for the
-    CBL-85 / DATA-table decision — a name with at least one
-    procedure write where every write is an unconditional
-    Data-returning CALL ([lane76_writes_of_stmt]). A conditional
-    CALL (review r2 B3), an integer-returning CALL ([data-equals],
-    review r2 B2), a plain rewrite, and a counter step all observe
-    [false] and end the proof; a name with no write observes
-    nothing. Flow-insensitive across paragraphs (a performed
-    paragraph's own body is its own unit, as in the lane-37 walk).
-    Tested case-insensitively, like the void rule. *)
-let lane76_data_call_names_of_stmts ctx paragraphs entry_sentence_lists =
-  let all =
-    List.concat_map
-      (fun (p : Cabol_common.Ast.paragraph Cabol_common.Ast.node) ->
-        List.concat p.Cabol_common.Ast.node.sentences)
-      paragraphs
-    @ List.concat_map List.concat entry_sentence_lists
-  in
-  let writes = lane76_writes_of_stmts ctx false all in
-  let by_name =
-    List.fold_left
-      (fun acc (name, is_data) ->
-        match List.assoc_opt name acc with
-        | None -> (name, [ is_data ]) :: acc
-        | Some bs -> (name, is_data :: bs) :: List.remove_assoc name acc)
-      [] writes
-  in
-  List.sort_uniq String.compare
-    (List.filter_map
-       (fun (name, bs) ->
-         if bs <> [] && List.for_all (fun b -> b) bs then Some name
-         else None)
-       by_name)
+(** Lane 76 r4 (controller ruling, review r3 B1/B2/B3): the
+    CALL-name proof is deleted — [lane76_call_returns_data], the
+    write walk ([lane76_write]/[lane76_writes_of_stmt(s)]) and
+    [lane76_data_call_names_of_stmts]. A CALL is a statement, never
+    a MOVE source, so rule (c) never fires through a name. *)
 
 (** Lane 34 round 9 (lane 45 R3: plus USAGE BINARY): true iff [d]
     is a scalar WS USAGE DATA/BINARY description the N1/N2 rule
@@ -7581,12 +7341,6 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
      from the same write walk (flow-insensitive, any procedure write
      counts). *)
   let lane34_void = lane34_void_spellings_of_writes writes in
-  (* Lane 76 r3: the unconditional-Data-CALL proof, from the
-     statement lists this walk covers (same paragraphs and entry
-     bodies, each top-level). *)
-  let lane76_data_calls =
-    lane76_data_call_names_of_stmts ctx paragraphs entry_sentence_lists
-  in
   let lane34_data =
     lane34_data_kinds_of_writes ctx by_key kinds writes written
   in
@@ -7627,8 +7381,7 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
     written,
     lane34_void,
     lane34_rebind_counts,
-    lane34_data,
-    lane76_data_calls )
+    lane34_data )
 
 (** Lane 37 round 7 (controller decision 1 + addendum B), round 9
     (controller decision 2): ONE entry point to the run-time
@@ -8274,23 +8027,19 @@ let lane34_binder_kind ~site ctx op decl =
       | _ -> None)
   | _ -> None
 
-(** Lane 76 r3 (controller ruling, review r2 B1/B2/B3): the
+(** Lane 76 r4 (controller ruling, review r3 B1/B2/B3): the
     mark-based CBL-85 / DATA-table proof is REMOVED — no consult of
     the program-global [Utils.is_data_bound] table, no
-    [lane34_plain_written_spellings], no [W_call] distinction here.
-    A later loop binder inheriting an earlier Data mark (B1), every
-    CALL RETURNING treated as Data including [data-equals] (B2), and
-    an unexecuted conditional CALL marking the initial value (B3)
-    are all false proofs. The CBL-85 / DATA-table decision proves a
+    [lane34_plain_written_spellings], no [W_call] distinction, and no
+    CALL-name proof ([lane76_data_call_names_of_stmts] and its write
+    walk are deleted). The CBL-85 / DATA-table decision proves a
     Data source only by (§: the [src_is_data_value] comment in
     [Transform]): declaration (USAGE DATA, SCRIPT-PARAMETERS),
-    the active lane-34 binder fact, the Utxo kind, a Data FUNCTION
-    result, or [lane76_data_call_names_of_stmts] — an unconditional
-    Data-returning CALL decided from the callee's own signature.
-    Everything else keeps BASE's behaviour byte-for-byte, including
-    a PIC name written by a CALL RETURNING Data with a competing
-    write or a conditional production (recorded leniency,
-    DEBT-CBL85-MARK-FLOW-LENIENCY). *)
+    the active lane-34 binder fact, the Utxo kind, or a direct
+    Data-typed expression (a Data FUNCTION result,
+    CURRENT-SPENDING-UTXO). Everything else keeps BASE's behaviour
+    byte-for-byte, including any name written by CALL RETURNING
+    (recorded leniency, DEBT-CBL85-MARK-FLOW-LENIENCY). *)
 
 (** Lane 45 R1/R2/R4: true iff [d] declares a scalar WS USAGE
     BINARY/DATA numeric item — the shape a CBL-79 character-role

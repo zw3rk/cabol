@@ -284,10 +284,7 @@ val collect_lane37_storage_kinds :
   Cabol_common.Ast.sentence list list ->
   (string * [ `Int | `Bytes | `Bool | `List ] list) list * string list
   * string list * string list * (string * int) list
-  * (string * [ `Int | `Bytes | `Data | `Unknown ]) list * string list
-(** The final component (lane 76 r3) is the uppercase spellings
-    proven Data by CALL — see
-    [Transform_context.lane76_data_call_names]. *)
+  * (string * [ `Int | `Bytes | `Data | `Unknown ]) list
 
 val find_pic :
   Transform_context.context ->
@@ -634,14 +631,6 @@ val lane34_binder_kind :
   Cabol_common.Ast.operand ->
   operand_decl ->
   [ `Bytes | `Data | `Int | `Utxo ] option
-
-(** Lane 76 r3: uppercase spellings proven Data by CALL — every
-    procedure write to the spelling is an unconditional
-    Data-returning [CALL ... RETURNING]. See the [.ml] comment. *)
-val lane76_data_call_names_of_stmts :
-  Transform_context.context ->
-  Cabol_common.Ast.paragraph Cabol_common.Ast.node list ->
-  Cabol_common.Ast.sentence list list -> string list
 
 (** Lane 37 round 4: true iff the description's bound value is a
     UPLC integer (mirror of [Transform_perf.scalar_default]). *)

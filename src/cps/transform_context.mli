@@ -200,9 +200,6 @@ type context = {
       (** Lane 34 round 9: authored spellings with a non-binder
           procedure write (tested case-insensitively since round 11).
           See the [.ml] comment. *)
-  lane76_data_call_names : string list;
-      (** Lane 76 r3: uppercase spellings proven Data by CALL
-          (tested case-insensitively). See the [.ml] comment. *)
   lane34_rebind_counts : (string * int) list;
       (** Lane 34 round 11 (Z1): uppercase spelling to program-wide
           binder-form bind occurrence count. See the [.ml]
