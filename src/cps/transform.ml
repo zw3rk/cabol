@@ -2322,8 +2322,50 @@ and transform_stmt_body ctx stmt =
               | Some desc when is_data_leaf_array desc -> Some desc
               | _ -> None)
         in
+        (* The DATA DIVISION description of [name] with no shape
+           filter: the nested-descent check below decides. *)
+        let leaf_desc name =
+          match bare_desc name with
+          | Some _ as found -> found
+          | None -> Transform_expr.find_data_desc ctx name
+        in
+        (* Lane 72 r2 (N3): a USAGE DATA leaf under a static OCCURS
+           group (the OCCURS sits on an ancestor, not on the leaf) is
+           raw Data, like an own-OCCURS table leaf — the subscript
+           selects one element of the ancestor's list. The chain is
+           the read's own (lane 64's nested descent / lane 70's
+           qualified resolution via [lane37_element_chain]), so only a
+           static OCCURS at or above takes this arm; a DYNAMIC
+           ancestor, or no OCCURS at all, keeps the historical path
+           below. *)
+        let nested_data_leaf_desc name leaf =
+          if leaf.usage = Some Data && not (has_data_children leaf) then
+            match Transform_expr.lane37_element_chain ctx src.node name with
+            | Some chain -> (
+                match Transform_expr.classify_chain chain with
+                | Some (_, Some _) -> Some leaf
+                | _ -> None)
+            | None -> None
+          else None
+        in
         let desc_of = function
-          | OpIdentifier src_id -> bare_desc src_id
+          | OpIdentifier src_id -> (
+              match bare_desc src_id with
+              | Some _ as found -> found
+              | None -> (
+                  (* Bare WORKING-STORAGE DATA leaves are raw Data too
+                     (CBL-85): the scalar M2 arm above is LINKAGE-only,
+                     so a bare WS DATA scalar never reached it. The
+                     fallback is DATA-leaf-only — a WS group source
+                     keeps the historical path below (group-to-group
+                     MOVE is out of scope, and a group-to-scalar MOVE
+                     keeps its own refusal). *)
+                  match Transform_expr.find_data_desc ctx src_id with
+                  | Some desc
+                    when desc.usage = Some Data
+                         && not (has_data_children desc) ->
+                      Some desc
+                  | _ -> None))
           | OpQualified (field, _) | OpQualifiedMulti (field, _) -> (
               match referenced_desc src.node with
               | Some desc ->
@@ -2341,7 +2383,13 @@ and transform_stmt_body ctx stmt =
                  above). LINKAGE-first, like the scalar M2 arm above;
                  WORKING-STORAGE tables are not LINKAGE leaves. *)
               if Transform_expr.is_cbl62_exempt ctx arr then None
-              else data_leaf_desc arr
+              else (
+                match data_leaf_desc arr with
+                | Some _ as found -> found
+                | None -> (
+                    match leaf_desc arr with
+                    | Some leaf -> nested_data_leaf_desc arr leaf
+                    | None -> None))
           | OpQualifiedArray (field, record, _) -> (
               (* The qualifier selects the declaration: resolve the
                  element through the same shared resolution the
@@ -2349,7 +2397,27 @@ and transform_stmt_body ctx stmt =
                  its own declaration. *)
               match referenced_desc (OpQualified (field, record)) with
               | Some desc when is_data_leaf_array desc -> Some desc
-              | Some _ -> None
+              | Some desc -> (
+                  (* N3 qualified twin: the selected declaration is a
+                     DATA leaf under a static OCCURS group. The chain
+                     must end at the selected declaration, so a
+                     fallback chain for another declaration can never
+                     take this arm. *)
+                  match
+                    Transform_expr.lane37_element_chain ctx src.node field
+                  with
+                  | Some chain -> (
+                      match List.rev chain with
+                      | last :: _
+                        when last.usage = Some Data
+                             && not (has_data_children last)
+                             && Transform_expr.same_ident last.name
+                                  desc.name -> (
+                          match Transform_expr.classify_chain chain with
+                          | Some (_, Some _) -> Some desc
+                          | _ -> None)
+                      | _ -> None)
+                  | None -> None)
               | None -> data_leaf_desc field)
           | _ -> None
         in
@@ -2367,7 +2435,29 @@ and transform_stmt_body ctx stmt =
               | Some d -> d.usage = Some Data || has_data_children d
               | None -> false
             in
-            if dest_keeps_data then bind_scalar id src_term
+            (* CBL-85 (user decision 2026-11-11): a USAGE DATA value
+               (scalar or table element, LINKAGE or WS, qualified or
+               not) into a group is a located compile error — before,
+               the members kept their VALUE defaults (scalar silent
+               no-op) or the transaction faulted (element). A group
+               source keeps the historical path below (group-to-group
+               MOVE and group-into-DATA are out of scope). *)
+            let src_is_data_leaf =
+              src_desc.usage = Some Data && not (has_data_children src_desc)
+            in
+            let dest_is_group =
+              match dest_desc with
+              | Some d -> has_data_children d
+              | None -> false
+            in
+            if src_is_data_leaf && dest_is_group then
+              Error.raise_located !Utils.current_stmt_loc
+                (Printf.sprintf
+                   "error: [CBL-85] cannot MOVE a USAGE DATA value into \
+                    the group %s; MOVE it into a USAGE DATA item or a PIC \
+                    field."
+                   id)
+            else if dest_keeps_data then bind_scalar id src_term
             else if has_data_children src_desc then
               Error.raise_located !Utils.current_stmt_loc
                 (Printf.sprintf
@@ -2386,9 +2476,18 @@ and transform_stmt_body ctx stmt =
                     | None -> false)
                 | None -> false
               in
-              unwrap_with
-                (if dest_pic_is_alphanumeric then PUnBData else PUnIData)
-                id)
+              (* A bare WORKING-STORAGE DATA scalar never unwrapped
+                 (no unwrap site: [src_needs_unwrap] is false for it) —
+                 the CBL-85 arm above is the only diversion, so every
+                 other destination keeps the historical raw bind. A
+                 qualified WS scalar keeps its own unwrap below. *)
+              (match src.node with
+              | OpIdentifier _ when not src_needs_unwrap ->
+                  bind_scalar id src_term
+              | _ ->
+                  unwrap_with
+                    (if dest_pic_is_alphanumeric then PUnBData else PUnIData)
+                    id))
       in
       (* CBL-62: a group source that contains table fields (but is not
          itself one — a bare table-field source already refused in
