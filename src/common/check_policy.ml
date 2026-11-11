@@ -115,6 +115,13 @@ let all_on =
 
 let d2_on policy = policy.d2
 
+(** Lane 78: clear only the D2 reject-kind bit, keeping every class as
+    resolved. The CardaLog FC05/FC06 dispatch gates honor check classes
+    from the effective policy but stay D2-off: their checked baseline
+    (and its pinned decode counts) predates the D2 rule and stays
+    byte-identical. *)
+let without_d2 policy = { policy with d2 = false }
+
 (** Debug-only cross-version bisection: [CABOL_DEBUG_D2_DISABLE=1] keeps
     the D2 bit clear at every level, restoring the pre-D2 bytes. Only the
     byte-identity comparisons use it (never shipped builds); like

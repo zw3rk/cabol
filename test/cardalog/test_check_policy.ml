@@ -114,6 +114,48 @@ let test_surface_refuses ctx =
       assert_bool "route" (contains text "surface");
       assert_bool "class" (contains text "purpose")
 
+(* Lane 78: the bounded-auth port threads no check policy, so a class
+   it cannot drop is refused (CLOG-E2840, route typed) instead of
+   compiling the checked program silently. The in-source directive
+   origin is pinned here; the command line routes through the same
+   effective policy. *)
+let bounded_source_with_directive ~directive ctx =
+  let root =
+    match Sys.getenv_opt "CARDALOG_WORKSPACE_ROOT" with
+    | Some root -> root
+    | None -> Sys.getcwd ()
+  in
+  let path =
+    Filename.concat root "test/cardalog/fixtures/lc2_bounded_auth.clog"
+  in
+  let source = read path in
+  let dir = bracket_tmpdir ctx in
+  let out_path = Filename.concat dir "bounded.clog" in
+  Out_channel.with_open_text out_path (fun oc ->
+      Out_channel.output_string oc (directive ^ "\n" ^ source));
+  out_path
+
+let assert_bounded_refused ~label path =
+  match
+    Tooling.compile_bounded_auth_structured ~params_sidecar:None
+      ~input_file:path
+  with
+  | Ok _ -> assert_failure (label ^ ": bounded route accepted an unchecked class")
+  | Error failure ->
+      let text = Tooling.format_compile_failure failure in
+      assert_bool (label ^ ": code") (contains text "CLOG-E2840");
+      assert_bool (label ^ ": refusal")
+        (contains text "refuses unchecked check classes");
+      assert_bool (label ^ ": route") (contains text "route typed")
+
+let test_bounded_refuses_ledger_context ctx =
+  assert_bounded_refused ~label:"ledger-context"
+    (bounded_source_with_directive ~directive:":- unchecked(ledger_context)." ctx)
+
+let test_bounded_refuses_fault_guards ctx =
+  assert_bounded_refused ~label:"fault-guards"
+    (bounded_source_with_directive ~directive:":- unchecked(fault_guards)." ctx)
+
 let test_command_line_origin _ =
   let lines = CP.warning_lines (policy_off "purpose") in
   assert_bool "command line" (contains (List.hd lines) "command line");
@@ -186,6 +228,8 @@ let suite =
          "unknown class" >:: test_unknown_class;
          "checked beats source" >:: test_checked_beats_source;
          "surface route refuses" >:: test_surface_refuses;
+         "bounded refuses ledger-context" >:: test_bounded_refuses_ledger_context;
+         "bounded refuses fault-guards" >:: test_bounded_refuses_fault_guards;
          "command line origin" >:: test_command_line_origin;
          "default identical" >:: test_default_identical;
          "classes change uplc" >:: test_classes_change_uplc;

@@ -3936,8 +3936,10 @@ let try_compile_checked ?requested_optimization ?output_file ?optimization ~file
            sha256_eq / claim_preimage. The FC06 port fail-closes (it returns
            None when its marker heads are absent), so every other program
            still reaches the FC05 generic discovery unchanged. *)
-        Fc06_dispatch_family.try_compile_with ?requested_optimization ~filename ~source checked;
-        Fc05_dispatch_family.try_compile_with ?requested_optimization ~filename ~source checked;
+        Fc06_dispatch_family.try_compile_with ?requested_optimization
+          ~check_policy:policy ~filename ~source checked;
+        Fc05_dispatch_family.try_compile_with ?requested_optimization
+          ~check_policy:policy ~filename ~source checked;
         try_fc05_claim_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
         try_fc05_cancel_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
         try_custodian_cancel_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
@@ -4052,6 +4054,28 @@ let strip_recorded_directives (directives : CP.source_directive list) (syntax : 
       | None -> true)
     syntax
 
+(* Lane 78: the effective policy when it suppresses a class the
+   bounded-auth port cannot drop ([None] when the port may compile).
+   The product prepare path ([Cardalog_tooling]) consults the same
+   predicate so the refusal fires before lowering, not after.
+   [purpose] off never reaches either site: the product guard refuses
+   it first. *)
+let bounded_refusal_policy () =
+  let policy = active_policy () in
+  if
+    (not (CP.class_on policy CP.Ledger_context))
+    || not (CP.class_on policy CP.Fault_guards)
+  then Some policy
+  else None
+
+let bounded_or_refusal ?requested_optimization ~filename src =
+  match try_bounded_with ?requested_optimization ~filename src with
+  | Some _ as claimed -> (
+      match bounded_refusal_policy () with
+      | Some policy -> Some (typed_refusal ~filename ~source:src policy)
+      | None -> claimed)
+  | None -> None
+
 let try_typed_residual_with ?requested_optimization ~filename src =
   match Cardalog_public_private.current () with
   | Some context ->
@@ -4086,7 +4110,7 @@ let try_typed_residual_with ?requested_optimization ~filename src =
                 | Ok checked ->
                     first_some
                       [
-                        try_bounded_with ?requested_optimization ~filename src;
+                        bounded_or_refusal ?requested_optimization ~filename src;
                         try_compile_checked ?requested_optimization ~filename ~source:src checked;
                       ]
               in

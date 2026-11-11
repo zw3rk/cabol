@@ -470,6 +470,117 @@ let test_cli_refuses_malformed_port _ =
                 (contains err "CLOG-E2773" && contains err "distinct");
               assert_bool "no wrapper Fatal error" (not (contains err "Fatal error")))))
 
+(** {1 Lane 78: the dispatch gates honor [--unchecked=ledger-context]} *)
+
+module CP = Cabol_common.Check_policy
+
+let policy_off name =
+  match CP.add_unchecked CP.empty_cli name with
+  | Error message -> assert_failure message
+  | Ok cli -> CP.merge ~cli ~source:[]
+
+let compile_arts path policy =
+  let source = read_file path in
+  let out =
+    Cabol_cardalog.Family_ports.with_policy policy (fun () ->
+        Cabol_cardalog.Surface.compile ~name:path source)
+  in
+  match out.Compile.artifacts with
+  | Some arts -> arts
+  | None ->
+      assert_failure
+        (Printf.sprintf "%s: no artifacts: %s" path
+           (String.concat "; "
+              (List.map Cabol_backend.Diagnostic.to_string
+                 out.Compile.diagnostics)))
+
+(* Lane 78: the FC05 dispatch gate threads the effective policy. The
+   unchecked build differs from the checked build; the valid claim
+   accepts on both; a context-tag mutation the checked gate rejects
+   accepts with ledger-context off (the envelope check is dropped) while
+   user-data verdicts stay put. *)
+let test_fc05_dispatch_unchecked_ledger_context _ =
+  let checked = compile_arts dispatch_path CP.all_on in
+  let unchecked = compile_arts dispatch_path (policy_off "ledger-context") in
+  assert_bool "unchecked ledger-context changes FC05 dispatch UPLC"
+    (checked.uplc_text <> unchecked.uplc_text);
+  let claim_ok =
+    fc05_context ~redeemer:claim_redeemer ~signatories:[ "ben" ]
+      ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ()
+  in
+  let eval_checked data =
+    E.is_unit_success (E.evaluate_validator_with_data checked data)
+  in
+  let eval_unchecked data =
+    E.is_unit_success (E.evaluate_validator_with_data unchecked data)
+  in
+  assert_bool "checked claim accepts" (eval_checked claim_ok);
+  assert_bool "unchecked claim accepts" (eval_unchecked claim_ok);
+  assert_bool "checked rejects bad context tag"
+    (not (eval_checked (malformed_outer_tag claim_ok)));
+  (* The dropped envelope check faults instead of naming the check: the
+     verdict stays reject, only the kind moves. *)
+  assert_bool "unchecked still rejects bad context tag"
+    (not (eval_unchecked (malformed_outer_tag claim_ok)));
+  assert_bool "unchecked still rejects unknown redeemer"
+    (not
+       (eval_unchecked
+          (fc05_context ~redeemer:unknown_redeemer ~signatories:[ "ben" ]
+             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ())))
+
+(* Lane 78: same contract for the FC06 dispatch gate. *)
+let test_fc06_dispatch_unchecked_ledger_context _ =
+  let checked = compile_arts fc06_dispatch_path CP.all_on in
+  let unchecked = compile_arts fc06_dispatch_path (policy_off "ledger-context") in
+  assert_bool "unchecked ledger-context changes FC06 dispatch UPLC"
+    (checked.uplc_text <> unchecked.uplc_text);
+  let seller = "seller" and buyer = "buyer" in
+  let preimage = Bytes.of_string "open-sesame" in
+  let hashlock = Cabol_common.Sha256.sha256_bytes preimage in
+  let deadline = 2000 in
+  let datum =
+    U.Constr
+      ( Z.zero,
+        [ U.B (Bytes.of_string seller);
+          U.B (Bytes.of_string buyer);
+          U.B hashlock;
+          U.I (Z.of_int deadline) ] )
+  in
+  let claim = U.Constr (Z.zero, [ U.B preimage ]) in
+  let ctx ~redeemer ~signatories ~lower =
+    let base =
+      F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:lower
+        (F.Spending
+           { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+             deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
+             datum_beneficiary = "" })
+    in
+    base
+    |> with_redeemer_and_script_info ~redeemer
+         ~script_info:(spending_script_info datum)
+  in
+  let claim_ok = ctx ~redeemer:claim ~signatories:[ buyer ] ~lower:0 in
+  let eval_checked data =
+    E.is_unit_success (E.evaluate_validator_with_data checked data)
+  in
+  let eval_unchecked data =
+    E.is_unit_success (E.evaluate_validator_with_data unchecked data)
+  in
+  assert_bool "checked claim accepts" (eval_checked claim_ok);
+  assert_bool "unchecked claim accepts" (eval_unchecked claim_ok);
+  assert_bool "checked rejects bad context tag"
+    (not (eval_checked (malformed_outer_tag claim_ok)));
+  (* The dropped envelope check faults instead of naming the check: the
+     verdict stays reject, only the kind moves. *)
+  assert_bool "unchecked still rejects bad context tag"
+    (not (eval_unchecked (malformed_outer_tag claim_ok)));
+  assert_bool "unchecked still rejects wrong preimage"
+    (not
+       (eval_unchecked
+          (ctx
+             ~redeemer:(U.Constr (Z.zero, [ U.B (Bytes.of_string "guess") ]))
+             ~signatories:[ buyer ] ~lower:0)))
+
 let suite =
   "fc05_fc06_family" >::: [
     "fc05 dispatch vectors" >:: test_fc05_dispatch_vectors;
@@ -480,6 +591,10 @@ let suite =
     "fc05 equal tags refused" >:: test_fc05_equal_tags_refused;
     "fc05 missing leg refused" >:: test_fc05_missing_leg_refused;
     "fc06 bad digest refused" >:: test_fc06_bad_digest_refused;
+    "fc05 dispatch honors unchecked ledger-context"
+    >:: test_fc05_dispatch_unchecked_ledger_context;
+    "fc06 dispatch honors unchecked ledger-context"
+    >:: test_fc06_dispatch_unchecked_ledger_context;
     "cli compiles family ports" >:: test_cli_compiles_family_ports;
     "cli refuses malformed port" >:: test_cli_refuses_malformed_port ]
 

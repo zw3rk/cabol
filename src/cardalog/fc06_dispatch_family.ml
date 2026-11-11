@@ -509,7 +509,9 @@ type dispatch = {
   source_map_locs : Backend.Backend_input.source_map_locs;
 }
 
-let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
+let build_dispatch ?output_file
+    ?(check_policy = Cabol_common.Check_policy.all_on)
+    (claim : claim_legs) (refund : refund_legs)
     ~(claim_selection : Checked.rule) ~claim_tag ~refund_tag span =
   let* scope =
     match Fragment.make_scope scope_name with
@@ -664,9 +666,10 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
      decoded; the arms never read TxInfo fields, but the shared
      context unwrap still destructures the ScriptContext whose field
      0 is the TxInfo constr, so a malformed TxInfo faulted a raw
-     unConstrData instead of a named check. This dispatch route does not
-     thread check policy today (it emits full checks under every flag),
-     so the gate runs under [all_on], matching the route contract. Datum
+     unConstrData instead of a named check. This dispatch route threads
+     the effective check policy ([try_compile_with]'s [check_policy],
+     defaulting to [all_on]) into the gate, matching the sibling FC05 /
+     locked ledger-context-off semantics. Datum
      contents inside Just stay readers' business, as do per-variant TxCert
      arities (the envelope-only law). *)
   (* Lane 63: the outer policy gate already proves tag, arity and the
@@ -676,7 +679,7 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
   let gate_names = Purpose_shape_gate.binder_names term in
   let gate_term =
     Purpose_shape_gate.gate_term
-      ~policy:Cabol_common.Check_policy.all_on
+      ~policy:check_policy
       ~purpose:Cabol_kernel.Script_context.Spending ~context_var:"ctx"
       ~reject:"FC06 dispatch: malformed Spending ScriptInfo" ~body:term
       ~sp:(Backend.Cps_builder.synthetic_span ())
@@ -723,7 +726,8 @@ let config ~optimization =
   }
 
 let compile ?requested_optimization ?output_file
-    ?(optimization = Cabol_common.Optimization_level.default) ~filename ~source
+    ?(optimization = Cabol_common.Optimization_level.default)
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~filename ~source
     (program : Checked.program) =
   let outcome_of ~span built =
     let input =
@@ -802,8 +806,8 @@ let compile ?requested_optimization ?output_file
            tags"
     in
     let* lowered =
-      build_dispatch ?output_file claim refund ~claim_selection ~claim_tag
-        ~refund_tag span
+      build_dispatch ?output_file ~check_policy claim refund ~claim_selection
+        ~claim_tag ~refund_tag span
     in
     Ok (lowered, claim_selection.span)
   in
@@ -811,15 +815,25 @@ let compile ?requested_optimization ?output_file
   | Ok (dispatch, dispatch_span) -> outcome_of ~span:dispatch_span dispatch
   | Error e -> program_error e
 
-let try_compile_with ?requested_optimization ~filename ~source (program : Checked.program) =
+let try_compile_with ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~filename ~source
+    (program : Checked.program) =
+  (* Lane 78: honor check classes from the effective policy, but stay
+     D2-off: the checked baseline predates the D2 reject-kind rule and
+     stays byte-identical. *)
+  let check_policy = Cabol_common.Check_policy.without_d2 check_policy in
   if not (is_dispatch_port program) then None
   else
     match Cardalog_public_private.current () with
     | Some context ->
         Some
           (compile ?requested_optimization ~output_file:context.output_file
-             ~optimization:context.optimization ~filename ~source program)
-    | None -> Some (compile ?requested_optimization ~filename ~source program)
+             ~optimization:context.optimization ~check_policy ~filename ~source
+             program)
+    | None ->
+        Some
+          (compile ?requested_optimization ~check_policy ~filename ~source
+             program)
 let try_compile ~filename ~source __p1 =
   try_compile_with ~filename ~source __p1
 

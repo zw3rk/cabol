@@ -108,6 +108,12 @@ val any_off : t -> bool
 (** [d2_on policy] is [policy.d2]. *)
 val d2_on : t -> bool
 
+(** [without_d2 policy] clears only the D2 bit, keeping every class as
+    resolved. For gates whose checked baseline predates the D2
+    reject-kind rule (CardaLog FC05/FC06 dispatch): they honor check
+    classes from the effective policy while staying D2-off. *)
+val without_d2 : t -> t
+
 (** [with_d2_for_level level policy] sets the D2 bit exactly when
     [level] is [O3] (the default): default/O3 builds drop D2-eligible
     kind probes, -O0/-O1/-O2 keep every named check. Pass the

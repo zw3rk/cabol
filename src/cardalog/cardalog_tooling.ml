@@ -2324,6 +2324,20 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
         | Ok () ->
         match prepare_bounded_auth_structured_with ~requested_optimization ~input_file with
         | Ok prepared -> (
+            (* Lane 78: the bounded-auth lower threads no check policy, so
+               a class it cannot drop is refused here (CLOG-E2840, route
+               typed) instead of compiling the checked program silently.
+               [purpose] off never reaches here: the product guard above
+               refuses it first. *)
+            let refusal =
+              match Family_ports.bounded_refusal_policy () with
+              | None -> None
+              | Some policy ->
+                  refusal_failure ~filename:input_file ~route:"typed" policy
+            in
+            match refusal with
+            | Some failure -> Error failure
+            | None -> (
             (* R4-P1: a bounded-auth (typed-surface) program declares no
                canonical PARAM binders. A non-empty sidecar would silently
                deploy nothing, so it is refused (count mismatch) instead of
@@ -2344,7 +2358,7 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
                           "this program declares no deployment parameters; the \
                            sidecar supplies values for none of them (SUB-PARAM-1: \
                            values bind declared leading binders only)";
-                      }))
+                      })))
         | Error failure -> (
             (* Ownership invariant: parse and IO failures are final. A
                bounded-auth miss that is not parse/IO may reach Family_ports

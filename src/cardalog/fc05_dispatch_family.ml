@@ -1125,7 +1125,9 @@ let rec with_datum_reads_in_decoded ~datum reads k =
           with_datum_reads_in_decoded ~datum rest (fun acc ->
               k ((index, binder) :: acc)))
 
-let build_dispatch ?output_file (claim : claim_legs) (cancel : cancel_legs)
+let build_dispatch ?output_file
+    ?(check_policy = Cabol_common.Check_policy.all_on)
+    (claim : claim_legs) (cancel : cancel_legs)
     ~(claim_selection : Checked.rule) ~claim_tag ~cancel_tag span =
   let* scope =
     match Fragment.make_scope scope_name with
@@ -1330,9 +1332,10 @@ let build_dispatch ?output_file (claim : claim_legs) (cancel : cancel_legs)
   (* Lane 61: the arms read datum fields but never the spent TxOutRef, so
      prove the Spending ScriptInfo payload shape here. The policy-aware
      gate checks first-level Data kinds, the TxOutRef / Credential / Maybe
-     envelopes and the TxCert tag bound; this dispatch route does not
-     thread check policy today (it emits full checks under every flag),
-     so the gate runs under [all_on], matching the route contract. Datum
+     envelopes and the TxCert tag bound; this dispatch route threads the
+     effective check policy ([try_compile_with]'s [check_policy],
+     defaulting to [all_on]) into the gate, matching the sibling FC06 /
+     locked ledger-context-off semantics. Datum
      contents inside Just stay readers' business, as do per-variant TxCert
      arities (the envelope-only law). *)
   (* Lane 63: the outer policy gate already proves tag, arity and the
@@ -1342,7 +1345,7 @@ let build_dispatch ?output_file (claim : claim_legs) (cancel : cancel_legs)
   let gate_names = Purpose_shape_gate.binder_names term in
   let gate_term =
     Purpose_shape_gate.gate_term
-      ~policy:Cabol_common.Check_policy.all_on
+      ~policy:check_policy
       ~purpose:Cabol_kernel.Script_context.Spending ~context_var:"ctx"
       ~reject:"FC05 dispatch: malformed Spending ScriptInfo" ~body:term
       ~sp:(Backend.Cps_builder.synthetic_span ())
@@ -1389,7 +1392,8 @@ let config ~optimization =
   }
 
 let compile ?requested_optimization ?output_file
-    ?(optimization = Cabol_common.Optimization_level.default) ~filename ~source
+    ?(optimization = Cabol_common.Optimization_level.default)
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~filename ~source
     (program : Checked.program) =
   let outcome_of ~span built =
     let input =
@@ -1482,8 +1486,8 @@ let compile ?requested_optimization ?output_file
              names.claim_tag names.cancel_tag)
     in
     let* lowered =
-      build_dispatch ?output_file claim cancel ~claim_selection ~claim_tag
-        ~cancel_tag span
+      build_dispatch ?output_file ~check_policy claim cancel ~claim_selection
+        ~claim_tag ~cancel_tag span
     in
     Ok (lowered, claim_selection.span)
   in
@@ -1491,15 +1495,25 @@ let compile ?requested_optimization ?output_file
   | Ok (dispatch, dispatch_span) -> outcome_of ~span:dispatch_span dispatch
   | Error e -> program_error e
 
-let try_compile_with ?requested_optimization ~filename ~source (program : Checked.program) =
+let try_compile_with ?requested_optimization
+    ?(check_policy = Cabol_common.Check_policy.all_on) ~filename ~source
+    (program : Checked.program) =
+  (* Lane 78: honor check classes from the effective policy, but stay
+     D2-off: the checked baseline predates the D2 reject-kind rule and
+     stays byte-identical. *)
+  let check_policy = Cabol_common.Check_policy.without_d2 check_policy in
   if not (is_dispatch_port program) then None
   else
     match Cardalog_public_private.current () with
     | Some context ->
         Some
           (compile ?requested_optimization ~output_file:context.output_file
-             ~optimization:context.optimization ~filename ~source program)
-    | None -> Some (compile ?requested_optimization ~filename ~source program)
+             ~optimization:context.optimization ~check_policy ~filename ~source
+             program)
+    | None ->
+        Some
+          (compile ?requested_optimization ~check_policy ~filename ~source
+             program)
 let try_compile ~filename ~source __p1 =
   try_compile_with ~filename ~source __p1
 

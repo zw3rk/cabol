@@ -453,12 +453,105 @@ let test_txinfo_envelope _ =
           assert_check ~label:("txinfo/" ^ cfg ^ "/" ^ name) uplc arg)
         (List.tl txinfo_cells))
     cfgs
+(* Lane 78: the FC06 dispatch gate honors the effective check policy
+   (D2-off, matching the checked baseline). Compile under a policy the
+   same way the product route does. *)
+module CP = Cabol_common.Check_policy
+module FP = Cabol_cardalog.Family_ports
+
+let policy_off name =
+  match CP.add_unchecked CP.empty_cli name with
+  | Error message -> assert_failure message
+  | Ok cli -> CP.merge ~cli ~source:[]
+
+let dispatch_artifacts_unchecked ?level label =
+  let source = In_channel.with_open_text dispatch_path In_channel.input_all in
+  let out =
+    FP.with_policy (policy_off "ledger-context") (fun () ->
+        match level with
+        | None -> Cabol_cardalog.Surface.compile ~name:dispatch_path source
+        | Some requested_optimization ->
+            Cabol_cardalog.Surface.compile_with ~requested_optimization
+              ~name:dispatch_path source)
+  in
+  match out.Compile.artifacts with
+  | Some arts
+    when not
+           (Cabol_backend.Diagnostic.has_error
+              out.Cabol_backend.Compile.diagnostics) ->
+      arts
+  | _ ->
+      assert_failure
+        (label ^ ": FC06 dispatch.clog failed to compile: "
+        ^ String.concat "\n"
+            (List.map Cabol_backend.Diagnostic.to_string
+               out.Cabol_backend.Compile.diagnostics))
+
+(* A raw failure (builtin fault or mismatch), never the named error
+   term: the dropped envelope check no longer names the check. *)
+let assert_fault ~label program arg =
+  let result = pluc_run ~label program arg in
+  let output = pluc_blob result in
+  assert_bool
+    (Printf.sprintf "%s: expected a raw failure, output %s" label
+       (String.escaped output))
+    (result.Pluc.status <> Pluc.Exited 0
+    && not (contains output "Encountered error term"))
+
+(* Lane 78: ledger-context off drops the ScriptContext/TxInfo envelope
+   checks the gate proves. The build differs from the checked build; the
+   valid claim still accepts; envelope rows fault instead of naming the
+   check; user-data verdicts stay put. Default and -O1. *)
+let test_unchecked_ledger_context _ =
+  let cfgs =
+    [ ( "default",
+        (dispatch_artifacts_unchecked "unchecked/envelope")
+          .Cabol_backend.Backend_artifacts.uplc_text );
+      ( "o1",
+        (dispatch_artifacts_unchecked ~level:OL.O1 "unchecked/envelope")
+          .Cabol_backend.Backend_artifacts.uplc_text ) ]
+  in
+  List.iter
+    (fun (cfg, uplc) ->
+      let checked =
+        if String.equal cfg "default" then dispatch_uplc "unchecked/checked"
+        else
+          (dispatch_artifacts ~level:OL.O1 "unchecked/checked")
+            .Cabol_backend.Backend_artifacts.uplc_text
+      in
+      assert_bool
+        ("unchecked/" ^ cfg ^ ": build differs from checked")
+        (uplc <> checked);
+      assert_accept ~label:("unchecked/" ^ cfg ^ "/valid-claim") uplc
+        arg_b2_valid;
+      (* Envelope kind/short-arity rows: the checked gate names the
+         check; unchecked they are raw failures. Tag rows stay named
+         (purpose stays on), and surplus rows stay named through the
+         arms' own exact-shape TxInfo reads
+         ([validate_exact_list_with_field] in the shared fragment):
+         the fields stay the readers' business. Same split as on the
+         sibling routes sharing the gate. *)
+      List.iter
+        (fun (name, arg) ->
+          if String.equal name "txinfo-tag1" || String.equal name "txinfo-17"
+          then assert_check ~label:("unchecked/" ^ cfg ^ "/" ^ name) uplc arg
+          else assert_fault ~label:("unchecked/" ^ cfg ^ "/" ^ name) uplc arg)
+        (List.tl txinfo_cells);
+      (* User-data rows keep their verdicts. *)
+      assert_reject ~label:("unchecked/" ^ cfg ^ "/datum-99+txinfo-int") uplc
+        arg_claim_datum_bad_txinfo_int;
+      assert_reject ~label:("unchecked/" ^ cfg ^ "/datum-int+txinfo-99") uplc
+        arg_claim_datum_int_txinfo_bad)
+    cfgs
+
 let suite =
   "fc06 datum envelope"
   >::: [ "dual-invalid order rejects by kind" >:: test_dual_invalid_order;
          "shared prefix keeps one Nothing test" >:: test_shared_nothing_prefix;
          "spent outref gate rejects wrong kinds" >:: test_spent_outref_gate;
-         "txinfo envelope rejects by named check" >:: test_txinfo_envelope
+         "txinfo envelope rejects by named check" >:: test_txinfo_envelope;
+         "unchecked ledger-context drops the envelope"
+         >:: test_unchecked_ledger_context
        ]
 
 let () = run_test_tt_main suite
