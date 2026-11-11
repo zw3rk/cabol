@@ -516,6 +516,34 @@ names (which keep base behaviour). `Midnight` targets are unaffected.
 Register entry: CBL-81
 in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 
+## Nested OCCURS reads index each level (CBL-82)
+
+On the Cardano target, a subscripted read of a `LINKAGE` leaf under
+one or more `OCCURS` groups lowers by indexing the table at each
+`OCCURS` level, then walking the intermediate groups to the leaf
+(`INPUT-N(1)` under `G OCCURS 2 TIMES > H` reads element 1's `H`
+field). The count includes a table sitting directly under
+`SCRIPT-INFO`: `INPUT-N(2, 1, 2)` under
+`G OCCURS 2 TIMES > H OCCURS 2 TIMES > J OCCURS 2 TIMES` reads
+element 2's `H` element 1's `J` element 2. A read needs exactly one
+subscript per `OCCURS` level above the leaf; any other count, or a
+descent crossing a `DYNAMIC` table at any level (an outermost or
+middle `DYNAMIC` group, or a `DYNAMIC` table sitting directly under
+`SCRIPT-INFO`), a `TAG` group, a `MAP` group, a `REDEFINES` group,
+an `OPTIONAL` group, or a declared-type (`USAGE`-typed) item, is a
+located compile error instead of a runtime fault. A qualified
+subscripted read through a nested descent (`INPUT-N OF H(1)`) refuses
+the same way at the read. The qualifier selects the declaration: a
+qualified read whose declaration is a flat leaf (`INPUT-N OF REC2 (2)`
+where REC2's `INPUT-N` carries its own `OCCURS`) keeps the flat read:
+
+```
+prog.cabol:27:24: error: [CBL-82] INPUT-N needs 2 subscripts (one per OCCURS level: G, H); got 1
+```
+
+`Midnight` targets are unaffected. Register entry: CBL-82
+in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
+
 ## Conditions must be Bool (CBL-66)
 
 On the Cardano target, every condition position — `IF`,
