@@ -1762,9 +1762,25 @@ scripts/test/midnight_affected.sh BASE HEAD
 
 exits 0 (printing the matching paths) when `git diff --name-only BASE HEAD`
 touches `src/common/`, `src/parser/`, `src/validation/`, `src/midnight*`,
-`test/test_midnight*`, `test/golden/midnight/` or the Midnight stanzas'
-dune files — otherwise it exits 1. The gate may set
-`CABOL_GATE_SKIP_MIDNIGHT=1` only when the helper exits 1.
+`test/test_midnight*`, `test/golden/midnight/`, the other gated suites'
+own modules (`test/reg_M49_bounded_tool_invocations*`,
+`test/property/test_generated_properties*`, `test/property/generated_*.ml`),
+`scripts/test/skip_unless.sh`, or an affecting stanza of `test/dune` /
+`test/property/dune` — otherwise it exits 1. In those dune files only an
+edit to the `test`/`tests`/`executable` stanza of a known non-Midnight
+test (e.g. a CABOL regression suite) leaves the batch unaffected; an
+edit to a Midnight stanza (`test_midnight`,
+`reg_M49_bounded_tool_invocations`, `test_generated_properties`, or any
+stanza linking `cabol.midnight` or `midnight_test_support`) or to any
+other stanza kind (`library`, `env`, `rule`, `include`, `copy_files`,
+`subdir`, `alias`, unknown) counts as affected. Stanza boundaries are
+parsed from the BASE and HEAD versions of the file. A git failure, or a
+dune file that cannot be parsed, exits 0 (fail closed). Known exclusion:
+the root `dune` / `dune-project` files are not listed; they act on the
+whole build, which the gate's `dune build @install` step checks regardless
+of the skip.
+The gate may set `CABOL_GATE_SKIP_MIDNIGHT=1` only when the helper exits
+1. Covered by `scripts/test/midnight_affected_test.sh`.
 
 ### Reference compilers for regression suites
 
