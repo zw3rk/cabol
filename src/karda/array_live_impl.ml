@@ -819,9 +819,17 @@ let compile_with ?requested_optimization ?(output_file : string option) (plan : 
       with
       | Error _ as e -> e
       | Ok fragment ->
+          (* Lane 67 (ruling 18, D2): the fused guard proves the TxInfo
+             envelope and the Minting payload (currency kind) in its own
+             walk. The mint/authority legs read TxInfo fields and the
+             currency through raw walks, so without it a malformed
+             envelope or currency faulted builtins instead of the named
+             check, and long/tagged envelopes accepted. The fused gate is
+             unconditional; this route refuses [--unchecked] outright, so
+             the route contract is unchanged. *)
           let cps_program =
             Cps_builder.program ~name:"karda-array-live" ~params:[ "ctx" ]
-              ~body:(F.term fragment) ()
+              ~body:(F.term ~payload:true fragment) ()
           in
           (match F.to_source_map_locs ~output_file fragment with
            | Error e ->

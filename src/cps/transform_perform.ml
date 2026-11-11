@@ -737,10 +737,37 @@ let rec kernel_params t =
     into the exits on its name alone would rebind the rest's reading
     to the in-flight iteration value (lane 41 r8 merge: lane-34 Z1
     voids a paragraph counter rebind precisely so the outer binder
-    is read). Accumulator parameters are threaded only through call
-    arguments and are never rebound this way; nested loops carry
-    their own [self], so only this spine's drivers match. *)
+    is read). Which rebound names are machinery is a matter of
+    ORIGIN, not term shape: each loop lowering registers the counter
+    (or step) variables it generated for its own fix spine (VARYING
+    and TIMES register their counter; UNTIL and VARYING MAP register
+    none — those forms generate no counter rebind, so every rebound
+    kernel parameter in their spines is a body write). A body-write
+    accumulator stays in the gate however it is lowered — ADD,
+    SUBTRACT, MULTIPLY, DIVIDE, COMPUTE with any expression, MOVE,
+    SET, STRING, INSPECT, CALL RETURNING, SEARCH WHEN writes, IF-arm
+    writes — because the lowering named it for the body, not for the
+    loop's own counter, condition or step. In particular a COMPUTE
+    lowering binds its result through a continuation ([TLetCont]),
+    exactly like the VARYING/TIMES step does; classifying by shape
+    strips the accumulator and the second pasted copy restarts from
+    the stale outer binding. Spines from non-PERFORM fix builders
+    have no registration and keep the historical shape rule, so
+    their behavior is unchanged. Nested loops carry their own
+    [self], so only this spine's drivers match. *)
 let rebound_drivers self params t =
+  (* Origin of this spine's machinery: the lowering that built it.
+     [Some vars] strips exactly those names; [None] (unknown spine)
+     keeps the historical continuation-computed shape rule. *)
+  let machinery = Utils.loop_machinery_of self in
+  let is_driver x e =
+    List.mem x params
+    &&
+    (match machinery with
+    | Some vars -> List.mem x vars
+    | None -> (
+        match strip_located_term e with TLetCont _ -> true | _ -> false))
+  in
   let rec walk acc t =
     match strip_located_term t with
     | TLet (x, e, b) ->
@@ -748,8 +775,7 @@ let rebound_drivers self params t =
           match strip_located_term b with
           | TApp (f, _) -> (
               match strip_located_term f with
-              | TVar s when s = self && List.mem x params ->
-                  VarSet.add x acc
+              | TVar s when s = self && is_driver x e -> VarSet.add x acc
               | _ -> acc)
           | _ -> acc
         in
@@ -2010,6 +2036,66 @@ let append_after_loop_exits ?(site = "stmt-join") ?(force_gate = false)
      hash-cons sweep over the final tree. *)
   result
 
+(** Lane 68 r2 B2: head variable of a chunk tail continuation
+    ([return_app k results] is [TApp (k, results)]), if it is a
+    variable application. *)
+let tail_cont_head k =
+  match strip_located_term k with
+  | TApp (f, _) -> (
+      match strip_located_term f with TVar v -> Some v | _ -> None)
+  | _ -> None
+
+(** True iff [term] already completes through the return
+    continuation [v]: [v] occurs free anywhere in [term]. A nested
+    tail loop threads the chunk tail into its exits during its own
+    lowering (the single-tail fast path, or its own [thread_tail_kapp]
+    call), and a nested non-final loop does the same past its rest —
+    in both cases the application sits wherever the loop's exits are,
+    including bound positions such as the fix spine the splice never
+    descends into, so an outer threading would resume the caller twice
+    (the second resumption reads stale bindings). At lowering time no
+    other path can mention the name: branch arms lower without a tail
+    continuation, markers are bare variables, and pasted bodies carry
+    none — so any occurrence means every completing path already runs
+    through [v]. The name is fresh per function body, so no source or
+    body binding can shadow or utter it. *)
+let completes_through v term = VarSet.mem v (free_vars VarSet.empty term)
+
+(** Lane 68: sequence a function body's return continuation after the
+    statements following an inline loop.
+
+    A chunk lowering reaches the loop lowerings with both [rest_stmts]
+    (the statements after the loop in the chunk) and [cps_rest] (the
+    chunk's tail, usually the return application) exactly when the
+    loop is a non-final statement of a shared-function body. The
+    lowerings run [rest_stmts] inside the loop's accumulator scope
+    (as the normal-completion exit), which sits in an argument
+    position of the fix spine, so the chunk-level terminal-unit
+    splice cannot see it and the return continuation would be
+    dropped — the call evaluates to the body's value and the caller
+    never resumes. Threading [k] after the lowered rest keeps every
+    existing mechanism intact: a rest that already returns through
+    [k] (a trailing loop threaded it) is left alone, and a rest that
+    halts on every path keeps no continuation. Every other rest ends
+    the paragraph and must run [k] after it, whatever its last
+    statement is: a value path (as before), a paragraph call or
+    PERFORM THRU (the marker lands in [TLet] value position, so the
+    resolver uses [k] as its hole), a nested loop (spliced into its
+    exits, or sequenced after its completion), an IF/EVALUATE arm
+    ending in a call, or a SEARCH tail. *)
+let thread_tail_kapp ~site ?(exit_conts = []) rest_term k =
+  let already_returns =
+    match tail_cont_head k with
+    | Some v -> completes_through v rest_term
+    | None -> false
+  in
+  if already_returns then rest_term
+  else if branch_halts rest_term then rest_term
+  else
+    match append_after_loop_exits ~site ~exit_conts rest_term k with
+    | Some t -> t
+    | None -> Utils.CpsPatterns.sequence [ rest_term; k ]
+
 (** Extend a loop body with the recursive call by sequencing it after
     every completion point: plain terminals as before
     ([replace_terminal_unit]-identical on loop-free bodies), plus
@@ -3251,6 +3337,9 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     varying
     (Transform_expr.binding_kind_of ctx varying);
   let counter_var = lookup_var ctx varying in
+  (* Lane 68 r2 B1: origin of this spine's machinery — the step the
+     lowering generates below rebinds exactly this counter. *)
+  Utils.mark_loop_machinery self_v [ counter_var ];
   let from_term = Transform_expr.transform_operand ~loc:from.loc ctx from.node in
   let by_term = Transform_expr.transform_operand ~loc:by.loc ctx by.node in
 
@@ -3319,6 +3408,20 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
          error propagates (discarding the record) and the final raise
          is at the end of [Transform.transform_program_unlocked]. *)
       rest_stmts_fn body_ctx_pre rest_stmts
+  in
+  (* Lane 68: a non-final loop of a shared-function body runs the
+     chunk's tail continuation after its rest (see
+     [thread_tail_kapp]). Pasted and entry lowerings pass
+     [cps_rest=None], so their output is unchanged. *)
+  let rest_term =
+    match cps_rest with
+    | Some k when rest_stmts <> [] ->
+        thread_tail_kapp ~site:"loop-tail-rest"
+          ~exit_conts:
+            (List.map fst ctx.current_loop_exits
+           @ List.map fst ctx.current_loop_cycles)
+          rest_term k
+    | _ -> rest_term
   in
 
   (* Lane 44: the exit join carries the counter plus every
@@ -3475,6 +3578,11 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   let loop_var = fresh_var "loop" in
   (* DEF-B-09: freshen the fix-combinator self binder (see above). *)
   let self_v = fresh_var "self" in
+  (* Lane 68 r2 B1: UNTIL generates no counter rebind of its own (the
+     next-iteration logic is the bare self application, or a test
+     around it), so every rebound kernel parameter in this spine is a
+     body write and stays in the dataflow gate. *)
+  Utils.mark_loop_machinery self_v [];
 
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values
@@ -3519,6 +3627,20 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
          error propagates (discarding the record) and the final raise
          is at the end of [Transform.transform_program_unlocked]. *)
       rest_stmts_fn body_ctx_pre rest_stmts
+  in
+  (* Lane 68: a non-final loop of a shared-function body runs the
+     chunk's tail continuation after its rest (see
+     [thread_tail_kapp]). Pasted and entry lowerings pass
+     [cps_rest=None], so their output is unchanged. *)
+  let rest_term =
+    match cps_rest with
+    | Some k when rest_stmts <> [] ->
+        thread_tail_kapp ~site:"loop-tail-rest"
+          ~exit_conts:
+            (List.map fst ctx.current_loop_exits
+           @ List.map fst ctx.current_loop_cycles)
+          rest_term k
+    | _ -> rest_term
   in
 
   (* Lane 44: the exit join carries every accumulator, in
@@ -3793,6 +3915,20 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
       } in
       rest_stmts_fn rest_ctx rest_stmts
   in
+  (* Lane 68: a non-final loop of a shared-function body runs the
+     chunk's tail continuation after its rest (see
+     [thread_tail_kapp]). Pasted and entry lowerings pass
+     [cps_rest=None], so their output is unchanged. *)
+  let rest_term =
+    match cps_rest with
+    | Some k when rest_stmts <> [] ->
+        thread_tail_kapp ~site:"loop-tail-rest"
+          ~exit_conts:
+            (List.map fst ctx.current_loop_exits
+           @ List.map fst ctx.current_loop_cycles)
+          rest_term k
+    | _ -> rest_term
+  in
   (* Lane 44: EXIT PERFORM in a MAP loop body completes the loop at
      once (the exit join carries every accumulator, in
      kernel-parameter order). The rest above keeps the outer stack:
@@ -3852,6 +3988,11 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
 
   (* DEF-B-09: freshen the fix-combinator self binder. *)
   let self_v = fresh_var "self" in
+  (* Lane 68 r2 B1: VARYING MAP generates no counter rebind of its
+     own (the next-iteration logic is the bare self application with
+     the advanced entry list), so every rebound kernel parameter in
+     this spine is a body write and stays in the dataflow gate. *)
+  Utils.mark_loop_machinery self_v [];
   let recursive_call =
     TApp (mk_var self_v,
       TVar "mtail" :: List.map mk_var accumulators)
@@ -3935,6 +4076,10 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
   (* DEF-B-09: freshen the fix-combinator self binder (see above). *)
   let self_v = fresh_var "self" in
   let counter_var = fresh_var "times" in
+  (* Lane 68 r2 B1: origin of this spine's machinery — the step the
+     lowering generates below rebinds exactly this counter. The body
+     cannot utter this fresh name, so no body write can collide. *)
+  Utils.mark_loop_machinery self_v [ counter_var ];
   (* Lane 44 r9 (review R5 B3): check the ORIGINAL count operand
      before the alias is introduced. The synthesized UNTIL
      comparison below reads the fresh [times_n] alias, so it can
@@ -4030,6 +4175,20 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
       match cps_rest with Some t -> t | None -> mk_value VUnit
     else
       rest_stmts_fn body_ctx_pre rest_stmts
+  in
+  (* Lane 68: a non-final loop of a shared-function body runs the
+     chunk's tail continuation after its rest (see
+     [thread_tail_kapp]). Pasted and entry lowerings pass
+     [cps_rest=None], so their output is unchanged. *)
+  let rest_term =
+    match cps_rest with
+    | Some k when rest_stmts <> [] ->
+        thread_tail_kapp ~site:"loop-tail-rest"
+          ~exit_conts:
+            (List.map fst ctx.current_loop_exits
+           @ List.map fst ctx.current_loop_cycles)
+          rest_term k
+    | _ -> rest_term
   in
 
   let (exit_entry_opt, wrap_with_exit_join) =

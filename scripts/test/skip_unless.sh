@@ -14,4 +14,12 @@ if [ "${CABOL_GATE_SKIP_MIDNIGHT:-}" = "1" ]; then
   printf 'SKIPPED (CABOL_GATE_SKIP_MIDNIGHT=1): %s\n' "$suite"
   exit 0
 fi
-exec "$@"
+# dune passes %{test} as a bare file name in the test's own directory;
+# exec would search PATH for it, so run it by path.
+exe=${1:?usage: skip_unless.sh <suite> <exe> [args...]}
+shift
+case $exe in
+  */*) ;;
+  *) exe=./$exe ;;
+esac
+exec "$exe" "$@"

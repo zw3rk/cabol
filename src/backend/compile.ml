@@ -368,8 +368,11 @@ let exact_flat_bytes (prog : Cabol_uplc.Uplc_ast.program) : int option =
     pipeline's result unchecked. The plain pipeline is byte-identical
     to main when the sweep shares nothing (S2: the sweep returns its
     input tree physically unchanged with zero shares, codegen
-    emit-once is gated on the sweep-only [shared_k_] prefix, and the
-    guard re-check never fires on guard-passing input). Hence the
+    emit-once is gated on the [shared_k_] prefix, and the guard
+    re-check never fires on guard-passing input) -- except on CardaLog
+    gate programs, where the purpose-shape gate itself emits
+    [shared_k_clog_join_*] join binders through the plain pipeline
+    (lane 67r2), so the prefix is no longer sweep-only there. Hence the
     flat size never exceeds main's wherever main's size is measurable
     (both variants pluc-encodable): the encoder is byte-exact against
     pluc there (212-case battery; every survey firing cross-checked,

@@ -251,6 +251,18 @@ that names that route and the classes left off. `--checked=all`
 leaves every class on, so those routes compile.
 `compare --profile unchecked` is under Cost measurement and guard.
 
+The FC06 dispatch route
+(`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`)
+does not thread the check policy (pre-existing): it emits the full
+`ledger-context` checks under every flag, so `--unchecked=ledger-context`
+leaves its output byte-identical to the checked output (verified with
+`cmp`). Disclosed cost of the ignored flag, measured on the valid claim
+with the pinned fee rule (44·flat + 0.0577·mem + 0.0000721·cpu), MAIN vs
+HEAD: default 717 → 802 flat bytes (fee 35620.38 → 40595.25,
++4974.87 lovelace); -O1 1477 → 1887 flat bytes (fee 74902.23 →
+96990.64, +22088.41 lovelace). Threading the policy into this route is
+out of scope.
+
 ## LINKAGE items are read-only (CBL-57)
 
 On the Cardano target, a `PROCEDURE DIVISION` write to a `LINKAGE
@@ -544,11 +556,14 @@ descent crossing a `DYNAMIC` table at any level (an outermost or
 middle `DYNAMIC` group, or a `DYNAMIC` table sitting directly under
 `SCRIPT-INFO`), a `TAG` group, a `MAP` group, a `REDEFINES` group,
 an `OPTIONAL` group, or a declared-type (`USAGE`-typed) item, is a
-located compile error instead of a runtime fault. A qualified
-subscripted read through a nested descent (`INPUT-N OF H(1)`) refuses
-the same way at the read. The qualifier selects the declaration: a
-qualified read whose declaration is a flat leaf (`INPUT-N OF REC2 (2)`
-where REC2's `INPUT-N` carries its own `OCCURS`) keeps the flat read:
+located compile error instead of a runtime fault. The qualifier
+selects the declaration: a qualified read lowers exactly like the
+unqualified read of the selected declaration, so a well-supplied
+qualified nested read (`INPUT-N OF H (2)` for one `OCCURS` level)
+reads the value, while a wrong subscript count refuses the same way
+at the read. A qualified read whose declaration is a flat leaf
+(`INPUT-N OF REC2 (2)` where REC2's `INPUT-N` carries its own
+`OCCURS`) keeps the flat read:
 
 ```
 prog.cabol:27:24: error: [CBL-82] INPUT-N needs 2 subscripts (one per OCCURS level: G, H); got 1
