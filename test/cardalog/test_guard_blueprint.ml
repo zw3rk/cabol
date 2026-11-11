@@ -151,9 +151,10 @@ let test_blueprint_refusal _ =
    and the blueprint file are produced. It also asserts the pluc nesting
    headroom measured with the r2 reviewer's wrap probe: the artifact
    wrapped in N extra [(lam z BODY) (con integer 1)] layers must still
-   flat-encode. Floors are pinned at today's values (O0: 1, O1: 12,
-   O2: 169, default: 337); a later improvement (e.g. the DEBT recipe that
-   skips the gate walk) may raise the floor. *)
+   flat-encode. Floors were pinned at the lane-67 values (O0: 1, O1: 12,
+   O2: 169, default: 337); lane 71 landed the DEBT recipe that skips the
+   duplicate gate walk, so the floors are re-pinned at the new measured
+   minima over both sources (O0: 85, O1: 96, O2: 232, default: 371). *)
 
 let pluc_dir = "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin"
 let pluc_fixed = Filename.concat pluc_dir "pluc"
@@ -168,12 +169,13 @@ let envelope_levels =
   [ ("default", []); ("-O0", [ "-O"; "0" ]); ("-O1", [ "-O"; "1" ]);
     ("-O2", [ "-O"; "2" ]) ]
 
-(* Extra wrap layers that must still flat-encode (floor, 2026-11-11). *)
+(* Extra wrap layers that must still flat-encode (floor, 2026-11-12;
+   lane-71 re-pin: minima over both sources after the gate-walk skip). *)
 let headroom_floor = function
-  | "default" -> 337
-  | "-O0" -> 1
-  | "-O1" -> 12
-  | "-O2" -> 169
+  | "default" -> 371
+  | "-O0" -> 85
+  | "-O1" -> 96
+  | "-O2" -> 232
   | level -> assert_failure ("unknown level " ^ level)
 
 let env_with_pluc () =

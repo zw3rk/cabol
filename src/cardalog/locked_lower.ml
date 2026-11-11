@@ -857,6 +857,172 @@ let backend_purpose (program : T.program) =
           None)
   | _ -> None
 
+(* Lane 71 (DEBT-TXINFO-GATE-DUPLICATE-WALK recipe (b)): skip the gate's
+   TxInfo envelope walk when every entry clause already proves it.
+   An entry clause qualifies when its head is [script_context] with the
+   transaction in field 0 and every accepting path through the clause
+   decodes that same value through the gate's named-check readers under
+   the effective policy:
+   - the head binds field 0 to a plain variable (or matches the full
+     [tx_info] envelope inline, which dominates the body), and
+   - the body has a goal that fully decodes the variable: a call whose
+     callee decodes the corresponding head position in EVERY clause
+     (a single non-decoding alternative keeps the walk), transitively
+     through helpers and library clauses down to a [tx_info] head with
+     tag 0 and exactly 16 fields. Negation runs its goal before
+     negating, so a decoding call under [\+] still counts; aggregates
+     and comparisons mentioning the variable disqualify the clause
+     (fold mode unwraps with weaker checks, and a comparison cannot
+     carry the envelope).
+   The outer constructor must be [script_context]: the bound value is
+   field 0 of the context only on paths where the head match succeeds,
+   and only a [script_context] head accepts a ledger-shaped context.
+   A mixed [Tx]/[_] program keeps the walk: one non-qualifying clause
+   is enough to decline. The policy gate mirrors the reader's strength:
+   the gate's TxInfo walk is active exactly when ledger-context and
+   txinfo-arity are on, and the readers name the constr kind on every
+   path exactly then (fault-guards off at -O1/-O2 on a non-terminal
+   clause drops the reader's kind test while the gate keeps its own,
+   so that combination keeps the walk; D2-off with kinds off drops the
+   gate's kind test too, so the skip stays sound). *)
+let txinfo_skip_tag = Cabol_common.Purpose_payload.txinfo_tag
+let txinfo_skip_arity = Cabol_common.Purpose_payload.txinfo_arity
+
+let txinfo_skip_full_pattern = function
+  | T.P_constr { ctor; index; fields; _ } ->
+      String.equal ctor "tx_info" && index = txinfo_skip_tag
+      && List.length fields = txinfo_skip_arity
+  | _ -> false
+
+let txinfo_skip_plain_var name =
+  (not (String.equal name "_"))
+  && (String.length name = 0 || name.[0] <> '_')
+
+let txinfo_skip_call_arg_vars arg acc =
+  match arg with T.A_var name -> name :: acc | _ -> acc
+
+let rec txinfo_skip_goal_vars (goal : T.goal) acc =
+  match goal with
+  | T.G_call { args; _ } ->
+      List.fold_left
+        (fun acc arg -> txinfo_skip_call_arg_vars arg acc)
+        acc args
+  | T.G_compare { left; right; _ } ->
+      txinfo_skip_call_arg_vars left (txinfo_skip_call_arg_vars right acc)
+  | T.G_aggregate { inner; value; result; _ } ->
+      let acc = txinfo_skip_goal_vars inner acc in
+      let acc =
+        match value with
+        | Some arg -> txinfo_skip_call_arg_vars arg acc
+        | None -> acc
+      in
+      result :: acc
+  | T.G_not { inner; _ } -> txinfo_skip_goal_vars inner acc
+
+(* A goal mentioning the variable in an aggregate or a comparison
+   disqualifies the clause: the variable is consumed in fold mode or
+   constrained without proving the envelope. Calls (negated or not)
+   never disqualify on their own. *)
+let rec txinfo_skip_goal_disqualifies var (goal : T.goal) =
+  match goal with
+  | T.G_aggregate _ | T.G_compare _ ->
+      List.mem var (txinfo_skip_goal_vars goal [])
+  | T.G_not { inner; _ } -> txinfo_skip_goal_disqualifies var inner
+  | T.G_call _ -> false
+
+let txinfo_skip_callee_clauses (program : T.program) name arity =
+  let from groups =
+    List.concat
+      (List.filter_map
+         (fun ((group_name, group_arity), clauses) ->
+           if String.equal group_name name && group_arity = arity then
+             Some clauses
+           else None)
+         groups)
+  in
+  from program.T.helpers @ from program.T.libraries
+
+let rec txinfo_skip_goal_decodes memo (program : T.program) var
+    (goal : T.goal) seen =
+  match goal with
+  | T.G_call { name; arity; args; _ } ->
+      List.exists
+        (fun (index, arg) ->
+          match arg with
+          | T.A_var actual when String.equal actual var ->
+              txinfo_skip_relation_decodes memo program (name, arity) index
+                seen
+          | _ -> false)
+        (List.mapi (fun index arg -> (index, arg)) args)
+  | T.G_not { inner; _ } ->
+      txinfo_skip_goal_decodes memo program var inner seen
+  | T.G_compare _ | T.G_aggregate _ -> false
+
+and txinfo_skip_relation_decodes memo (program : T.program)
+    (name, arity) position seen =
+  let key = ((name, arity), position) in
+  if List.mem key seen then false
+  else
+    match Hashtbl.find_opt memo key with
+    | Some decision -> decision
+    | None -> (
+        match txinfo_skip_callee_clauses program name arity with
+        | [] ->
+            Hashtbl.add memo key false;
+            false
+        | clauses ->
+            let decision =
+              List.for_all
+                (fun (clause : T.clause) ->
+                  match List.nth_opt clause.T.head position with
+                  | Some pattern when txinfo_skip_full_pattern pattern -> true
+                  | Some (T.P_var { name = head_var; _ }) ->
+                      List.exists
+                        (fun goal ->
+                          txinfo_skip_goal_decodes memo program head_var goal
+                            (key :: seen))
+                        clause.T.body
+                  | _ -> false)
+                clauses
+            in
+            Hashtbl.add memo key decision;
+            decision)
+
+let txinfo_skip_entry_clause memo (program : T.program) (clause : T.clause) =
+  match clause.T.head with
+  | [ T.P_constr { ctor; index; fields = first :: _; _ } ]
+    when String.equal ctor "script_context"
+         && index = Cabol_common.Purpose_payload.script_context_tag -> (
+      match first with
+      | pattern when txinfo_skip_full_pattern pattern -> true
+      | T.P_var { name; _ } when txinfo_skip_plain_var name ->
+          (not
+             (List.exists
+                (txinfo_skip_goal_disqualifies name)
+                clause.T.body))
+          && List.exists
+               (fun goal -> txinfo_skip_goal_decodes memo program name goal [])
+               clause.T.body
+      | _ -> false)
+  | _ -> false
+
+(* [true] exactly when the gate's TxInfo walk is both active and
+   redundant: the policy proves the envelope in the gate, and every
+   entry clause proves it again through the named-check readers. With
+   no entry clauses there is no gate at all, so the flag stays off. *)
+let txinfo_envelope_skip (program : T.program) policy =
+  let policy_proves =
+    policy.CP.ledger_context && policy.CP.txinfo_arity
+    && (policy.CP.fault_guards || CP.d2_on policy || not policy.CP.field_kinds)
+  in
+  match program.T.entry_clauses with
+  | [] -> false
+  | entry_clauses ->
+      policy_proves
+      &&
+      let memo = Hashtbl.create 32 in
+      List.for_all (txinfo_skip_entry_clause memo program) entry_clauses
+
 (* The product compile sets this after it has warned, so lowering does
    not warn a second time. Library compiles leave it unset and warn
    here from the source directives. *)
@@ -952,12 +1118,17 @@ let compile_program ~policy ~filename (program : T.program) =
          envelope (tag 0, exactly 16 Conway fields), which the locked
          unused routes left unchecked; TxInfo field contents stay readers'
          business. Datum contents inside Just stay readers' business, as
-         do per-variant arities (the envelope-only law). *)
+         do per-variant arities (the envelope-only law). Lane 71
+         (DEBT-TXINFO-GATE-DUPLICATE-WALK recipe (b)): when every entry
+         clause already decodes the full envelope through the gate's
+         named-check readers under the effective policy, the gate walk is
+         redundant and skipped. *)
+      let skip_txinfo_envelope = txinfo_envelope_skip program scope.policy in
       let body =
         match backend_purpose program with
         | Some purpose ->
-            Purpose_shape_gate.gate_term ~policy:scope.policy ~purpose
-              ~context_var
+            Purpose_shape_gate.gate_term ~skip_txinfo_envelope
+              ~policy:scope.policy ~purpose ~context_var
               ~reject:
                 (Printf.sprintf
                    "%s: malformed ScriptContext or ScriptInfo"

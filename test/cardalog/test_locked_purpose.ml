@@ -113,10 +113,12 @@ let test_head (label, own) _ =
     (fun (n, info) -> check (label ^ " / " ^ n) arts (ctx info) (n = own))
     shapes;
   List.iter (fun (n, c) -> check (label ^ " / " ^ n) arts c false) bad_contexts;
-  (* A head that binds the transaction to _Tx never decodes it: only the
-     spending head's two TxInfo columns are pinned. *)
-  if own = "spending" then
-    List.iter (fun (n, c) -> check (label ^ " / " ^ n) arts c true) tx_contexts
+  (* A head that binds the transaction to _Tx never decodes it in the body,
+     but the gate proves the TxInfo envelope before dispatch (lane 67 ruling
+     18: tag 0, exactly 16 fields), so malformed TxInfo rejects on every
+     named head. Lane 71 verified this pin fails on the untouched lane-67
+     base: the lane-61 ACCEPT pin has been stale since the envelope landed. *)
+  List.iter (fun (n, c) -> check (label ^ " / " ^ n) arts c false) tx_contexts
 
 let suite =
   "epf1-purpose" >::: (
