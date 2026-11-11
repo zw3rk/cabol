@@ -733,6 +733,20 @@ let r2_exact_sources =
           ("           DISPLAY SCRIPT-CONTEXT.\n"
           ^ "           GOBACK RETURNING L.\n")
         ~extra_paras:"" );
+    (* An exact use of a bound name never refuses, even with a
+       case-differing co-binder in scope (MAP binder K above the
+       MATCHING bind k): the shadowing binder is used exactly. *)
+    ( "COBINDER-EXACT",
+      prog_map ~id:"REG-C84-COBINDER-EXACT"
+        ~main_body:
+          ("           PERFORM VARYING K, V IN M\n"
+          ^ "               EVALUATE MATCHING RDM\n"
+          ^ "                   WHEN CONSTR 0 (k) COMPUTE L = k\n"
+          ^ "                   WHEN OTHER CONTINUE\n"
+          ^ "               END-EVALUATE\n"
+          ^ "           END-PERFORM.\n"
+          ^ "           GOBACK RETURNING L.\n")
+        ~extra_paras:"" );
   ]
 
 let r2_exact_cells =

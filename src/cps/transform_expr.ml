@@ -1979,16 +1979,19 @@ let refuse_cbl84_script_param ctx at name decl =
     [ctx.cbl84_binder_locs] (innermost first); the lowering never
     populates it, so a lowering-backstop hit falls back to the
     reference span — unreachable in practice, since the pre-pass
-    refuses first on the same program. *)
+    refuses first on the same program. An exact use of a bound name
+    never refuses, even with a case-differing co-binder in scope. *)
 let refuse_cbl84_unknown_binder ctx at name =
-  match
-    List.find_opt
-      (fun (b, _) -> same_ident b name && b <> name)
-      ctx.cbl84_binder_locs
-  with
-  | Some (b, bloc) ->
-      refuse_case_mismatch at name b (cbl84_decl_at at.filename bloc)
-  | None -> ()
+  if List.exists (fun (b, _) -> b = name) ctx.cbl84_binder_locs then ()
+  else
+    match
+      List.find_opt
+        (fun (b, _) -> same_ident b name && b <> name)
+        ctx.cbl84_binder_locs
+    with
+    | Some (b, bloc) ->
+        refuse_case_mismatch at name b (cbl84_decl_at at.filename bloc)
+    | None -> ()
 
 (** CBL-84 for a case-only mismatch against an INDEXED BY index
     (lane-44 G1 exempts indexes from the undeclared-comparison
