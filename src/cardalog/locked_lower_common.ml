@@ -963,7 +963,8 @@ let pattern_marks_user (pattern : T.pattern) =
       false
 
 let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
-    ?(user_data = false) ?resolution (pattern : T.pattern) ~scrutinee bound k =
+    ?(user_data = false) ?resolution ?(head_tx_check = false)
+    (pattern : T.pattern) ~scrutinee bound k =
   match pattern with
   | T.P_ignore -> k bound
   | T.P_var { name = "_"; _ } -> k bound
@@ -1040,7 +1041,8 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
                 let lower () =
                   lower_pattern scope ~mode ~owned_reader
                     ~user_data:(user_data || pattern_marks_user field)
-                    ?resolution field ~scrutinee:field_term bound continue
+                    ~head_tx_check ?resolution field ~scrutinee:field_term
+                    bound continue
                 in
                 (* R2 (user decision 2026-11-12): the ScriptInfo position
                    of a script_context binds Constr-kind-checked when the
@@ -1062,13 +1064,49 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
                         data_tag_constr (fun _ -> lower ())
                   | _ -> lower ()
                 in
+                (* R2 TxInfo envelope (user decision 2026-11-12; ruling 18):
+                   when the entry head leaves the transaction to a variable
+                   (or ignores it) and no body read decodes it, the head
+                   itself proves the TxInfo envelope (Constr tag 0 with
+                   exactly 16 fields), as the named heads do through the
+                   gate. A pattern that matches the envelope inline already
+                   proves it, so it lowers untouched. The reader is the
+                   same envelope decode a body read would use
+                   (tag/arity from the family envelope law,
+                   [Cabol_common.Purpose_payload]); a later body decode of
+                   the same value reuses its fields through the decoded
+                   cache. [head_tx_check] is false exactly when the lane-71
+                   skip analysis proves a body read decodes the transaction
+                   (then the body's own walk proves it and the two never
+                   double-walk), and on every non-R2 head. D2 is the
+                   reader's own: at a terminal point the named kind check
+                   drops to the guarded unwrap's fault at default/O3 and
+                   stays at -O0/-O1; elsewhere the named check stays.
+                   Ledger-context off keeps the MAIN raw bind, so
+                   --unchecked=ledger-context stays byte-identical. *)
+                let lower_tx () =
+                  match field, field_ty with
+                  | T.P_constr _, _ -> lower ()
+                  | _, Some (Locked_schema.SNamed "tx_info")
+                    when String.equal type_head "script_context"
+                         && checks_ledger scope && head_tx_check ->
+                      decode_constr scope ~mode ~type_head:"tx_info" loc
+                        ~scrutinee:field_term
+                        ~index:Cabol_common.Purpose_payload.txinfo_tag
+                        ~arity:Cabol_common.Purpose_payload.txinfo_arity
+                        (fun _ -> lower ())
+                  | _ -> lower_si ()
+                in
                 match
                   match (field_ty, boundary) with
                   | Some ty, Some file ->
                       script_info_scalar_record scope.env ~boundary:file ~type_head ty
                   | _ -> Skip_record
                 with
-                | Skip_record -> lower_si ()
+                | Skip_record -> (
+                    match field_ty with
+                    | Some (Locked_schema.SNamed "tx_info") -> lower_tx ()
+                    | _ -> lower_si ())
                 | Refuse_record message -> lower_error span message
                 | Check_record { tag = record_tag; kinds = record_kinds } ->
                     (* The spending reference is checked from its declared
