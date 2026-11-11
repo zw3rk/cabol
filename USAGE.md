@@ -257,8 +257,11 @@ changes the locked output (the route proves the purpose); valid
 contexts keep their verdict. `--unchecked=fault-guards` is a no-op at
 default (D2 already drops those guards) and changes the output at `-O1`.
 
-The CardaLog typed purpose-gated path (`purpose(spending|minting|rewarding|certifying|voting|proposing).`
-plus a nullary user head) honours `ledger-context` (the purpose tag
+The CardaLog typed purpose-gated path (an explicit
+`purpose(spending|minting|rewarding|certifying|voting|proposing).`
+fact, or a plain nullary user head with implicit Spending —
+`go.`, `?- go.`, `go :- always_accept.` — plus that nullary head)
+honours `ledger-context` (the purpose tag
 itself is always checked) and `fault-guards` (the structural guards
 drop so the following builtin faults instead of failing a named check;
 payload kind probes, tag equalities and the surplus test stay, so those
@@ -320,7 +323,10 @@ except AdaBasic `contract compile`):
 - Karda locked route: honours (same D2 note). Canonical, constr,
   narrowing, script-argument: refuse (`KARD-E2840 route ...`).
 - CardaLog locked route: honours `ledger-context`, `fault-guards`
-  (`-O1` only; default is a D2 no-op) and `purpose`.
+  (`-O1` only; default is a D2 no-op) and `purpose`. Since lane 78,
+  `--unchecked=fault-guards` at `-O1` also drops the shared
+  purpose-shape gate's structural guards (named checks become builtin
+  faults); verdicts are unchanged and the default output is unchanged.
 - CardaLog typed purpose-gated path: honours `ledger-context` and
   `fault-guards`; refuses `purpose` (located `CLOG-E2840`).
 - CardaLog FC05/FC06 dispatch: honour `ledger-context` and
