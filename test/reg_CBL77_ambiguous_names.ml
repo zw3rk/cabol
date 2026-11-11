@@ -1143,6 +1143,8 @@ let base_expected : (string * base_outcome) list =
     ("c77-r3-c3-short", BCompiles);
     ("c77-r3-link-ambig", BCompiles);
     ("c77-r3-redefines-gap", BCompiles);
+    (* Lane 70: HEAD refuses CBL-77 here (see test_r3_subscript_gap);
+       the pinned pre-lane-39 BASE still reports the old BE-CODEGEN. *)
     ("c77-r3-subscript-gap", BRefuses "[BE-CODEGEN]");
     ("c77-r3-reviewer-88", BCompiles);
     ("c77-r3-88first", BCompiles);
@@ -1550,9 +1552,12 @@ let test_r3_redefines_gap _ =
     ~body:[ "IF M-ALIAS = 5 ACCEPT ELSE REJECT END-IF." ]
     ~bi:0 ~occ:0 ~refname:"IF"
 
-(* Qualified-plus-subscripted is a pre-existing backend gap on every
-   compiler (no CBL-77: the reference is unique under C1). Pinned via
-   the CLI since the refusal surfaces after the transform. *)
+(* Qualified-plus-subscripted on a multiply-declared WS subordinate:
+   lane 70 lowers the read over the same bare binding the (bare)
+   writes update, so the qualifier selects G.T but the bare name T
+   stays ambiguous and the read refuses CBL-77 instead of the old
+   BE-CODEGEN. Pinned via the CLI since the refusal surfaces after
+   the transform. *)
 let test_r3_subscript_gap _ =
   let source, _ =
     build ~id:"c77-r3-subscript-gap"
@@ -1573,8 +1578,8 @@ let test_r3_subscript_gap _ =
     ("c77-r3-subscript-gap: expected failure, got status 0" ^ out)
     (status <> 0);
   assert_bool
-    ("c77-r3-subscript-gap: expected BE-CODEGEN, got: " ^ out)
-    (str_contains out "[BE-CODEGEN]")
+    ("c77-r3-subscript-gap: expected CBL-77, got: " ^ out)
+    (str_contains out "[CBL-77]")
 
 (* Reviewer 88 probe: SECOND-READY reads the SECOND homonym parent
    (H.N = 2). On the frozen round-2 compiler this refused CBL-77. *)
