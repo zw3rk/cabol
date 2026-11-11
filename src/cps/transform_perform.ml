@@ -2036,6 +2036,33 @@ let append_after_loop_exits ?(site = "stmt-join") ?(force_gate = false)
      hash-cons sweep over the final tree. *)
   result
 
+(** Lane 68 r2 B2: head variable of a chunk tail continuation
+    ([return_app k results] is [TApp (k, results)]), if it is a
+    variable application. *)
+let tail_cont_head k =
+  match strip_located_term k with
+  | TApp (f, _) -> (
+      match strip_located_term f with TVar v -> Some v | _ -> None)
+  | _ -> None
+
+(** True iff [term] already completes through the return
+    continuation [v]: [v] applied in a continuation position (the
+    same positions [has_terminal_unit] walks — never argument
+    positions, where no threading ever puts it). A nested tail loop
+    or a nested non-final loop threads the chunk tail into its exits
+    during its own lowering, so an outer threading would resume the
+    caller twice. The name is fresh per function body, so no source
+    or body binding can shadow or utter it. *)
+let rec completes_through v term =
+  match strip_located_term term with
+  | TVar w -> w = v
+  | TLet (_, _, body) -> completes_through v body
+  | TLetCont (_, _, cont_body, _) -> completes_through v cont_body
+  | TIf (_, th, el) -> completes_through v th || completes_through v el
+  | TApp (f, _) -> (
+      match strip_located_term f with TVar w -> w = v | _ -> false)
+  | _ -> false
+
 (** Lane 68: sequence a function body's return continuation after the
     statements following an inline loop.
 
@@ -2049,16 +2076,27 @@ let append_after_loop_exits ?(site = "stmt-join") ?(force_gate = false)
     splice cannot see it and the return continuation would be
     dropped — the call evaluates to the body's value and the caller
     never resumes. Threading [k] after the lowered rest keeps every
-    existing mechanism intact: a rest that already ends in [k] (a
-    trailing loop threaded it), a trailing paragraph call (resolved
-    with [k] as its hole) or a halt keeps today's shape, since none
-    of those ends in a terminal unit. *)
+    existing mechanism intact: a rest that already returns through
+    [k] (a trailing loop threaded it) is left alone, and a rest that
+    halts on every path keeps no continuation. Every other rest ends
+    the paragraph and must run [k] after it, whatever its last
+    statement is: a value path (as before), a paragraph call or
+    PERFORM THRU (the marker lands in [TLet] value position, so the
+    resolver uses [k] as its hole), a nested loop (spliced into its
+    exits, or sequenced after its completion), an IF/EVALUATE arm
+    ending in a call, or a SEARCH tail. *)
 let thread_tail_kapp ~site ?(exit_conts = []) rest_term k =
-  if has_terminal_unit rest_term then
+  let already_returns =
+    match tail_cont_head k with
+    | Some v -> completes_through v rest_term
+    | None -> false
+  in
+  if already_returns then rest_term
+  else if branch_halts rest_term then rest_term
+  else
     match append_after_loop_exits ~site ~exit_conts rest_term k with
     | Some t -> t
     | None -> Utils.CpsPatterns.sequence [ rest_term; k ]
-  else rest_term
 
 (** Extend a loop body with the recursive call by sequencing it after
     every completion point: plain terminals as before
