@@ -2040,9 +2040,13 @@ let refuse_cbl84_index_case ctx at name =
     INDEXED BY tables and other tables alike — on other tables the
     legacy position-literal binder is kept only for names nothing
     declares (lane-65 CBL-83 register text) and for exact spellings;
-    a VARYING name matching a declaration or an in-scope binder only
-    by letter case is a reference to it. An exact-spelling program
-    is unaffected (every arm below is a no-op on exact matches). *)
+    a VARYING name matching a declaration only by letter case is a
+    reference to it (lane 69 r5, user decision 2026-11-12: the
+    introduction itself is not a reference, so an undeclared VARYING
+    name is never checked against in-scope flow-local binders — it
+    introduces a NEW, separate stepping binder). An exact-spelling
+    program is unaffected (every arm below is a no-op on exact
+    matches). *)
 let check_cbl84_varying ctx ?loc v =
   if ctx.cbl57_active then begin
     let decls = cbl77_decls_of_ctx ctx in
@@ -2078,7 +2082,13 @@ let check_cbl84_varying ctx ?loc v =
         refuse_cbl84_script_param ctx at v decl
     | R_script_param _ -> ()
     | R_unknown ->
-        refuse_cbl84_unknown_binder ctx at v;
+        (* Lane 69 r5 (user decision 2026-11-12): SEARCH VARYING is a
+           binder introduction, not a reference — an undeclared
+           stepping name is not checked against live flow-local
+           binders (declared INDEXED BY storage still refuses below).
+           The lowering backstop shares this function with the
+           pre-pass; the lowering never populates [cbl84_binder_locs],
+           so it is unaffected. *)
         refuse_cbl84_index_case ctx at v
   end
 
@@ -2093,7 +2103,7 @@ let check_cbl84_varying ctx ?loc v =
     with a case-differing spelling is a located CBL-84 (lane 69 r2,
     user decision 2026-11-11); exact spellings keep the old paths,
     and undeclared names keep the legacy diagnostics. *)
-let check_cbl77_bare ctx ?loc name =
+let check_cbl77_bare ctx ?loc ?(is_introduction = false) name =
   if ctx.cbl57_active then
     let decls = cbl77_decls_of_ctx ctx in
     let at =
@@ -2126,7 +2136,16 @@ let check_cbl77_bare ctx ?loc name =
         refuse_cbl84_script_param ctx at name decl
     | R_script_param _ -> ()
     | R_unknown ->
-        refuse_cbl84_unknown_binder ctx at name;
+        (* CBL-84 (lane 69 r5, user decision 2026-11-12): a binder
+           introduction is not a reference. An undeclared name in an
+           introduction position ([is_introduction]) introduces a NEW,
+           separate counter, even when its spelling differs only by
+           case from a live flow-local binder — so it is not checked
+           against live binders. Declared storage still refuses as now
+           (WS/LINKAGE/SELECT/SCRIPT-PARAMETERS/REDEFINES above,
+           INDEXED BY below). *)
+        (if not is_introduction then
+           refuse_cbl84_unknown_binder ctx at name);
         refuse_cbl84_index_case ctx at name
 
 (** Every WORKING-STORAGE declaration chain carrying [name]
@@ -4438,15 +4457,19 @@ let check_cbl77_program ctx prog =
                (List.map fst paragraphs)
                from_para to_para)
       | PerformVarying { varying; from; by; until; body } ->
-          check_cbl77_bare ctx ~loc:(write_loc st 0) varying;
+          (* CBL-84 (lane 69 r5, user decision 2026-11-12): the
+             counter introduction is not a reference — an undeclared
+             counter introduces a NEW counter even when case-only-equal
+             to a live binder. VARYING over a DECLARED item stays a
+             reference (a case-only spelling still refuses above). *)
+          check_cbl77_bare ctx ~loc:(write_loc st 0) ~is_introduction:true
+            varying;
           check_cbl77_operand ctx ~loc:(op_loc st.loc from.node)
             from.node;
           check_cbl77_operand ctx ~loc:(op_loc st.loc by.node) by.node;
           (* CBL-84 (lane 69 r2): the counter (declared or not) is a
              flow-local binder for the UNTIL condition and the body;
-             a case-variant use there names the counter operand. The
-             counter introduction itself stays checked above in the
-             outer scope. *)
+             a case-variant use there names the counter operand. *)
           let ctx' =
             {
               ctx with
@@ -4491,7 +4514,9 @@ let check_cbl77_program ctx prog =
              wrapped loop's own CBL-77 rule applies. *)
           match inner with
           | PerformVarying { varying; from; by; until; body } ->
-              check_cbl77_bare ctx ~loc:(write_loc st 0) varying;
+              (* Lane 69 r5: WITH TEST AFTER introduction, as above. *)
+              check_cbl77_bare ctx ~loc:(write_loc st 0)
+                ~is_introduction:true varying;
               check_cbl77_operand ctx ~loc:(op_loc st.loc from.node)
                 from.node;
               check_cbl77_operand ctx ~loc:(op_loc st.loc by.node) by.node;
@@ -4659,81 +4684,113 @@ let check_cbl77_program ctx prog =
       (fun ep ->
         ignore (List.fold_left stmts_thread ctx ep.node.entry_sentences))
       proc.entry_points;
-    (* CBL-84 (lane 69 r4, R3-B1): a performed paragraph executes
-       inside its callers' binder scope (the lowering pastes or shares
-       the paragraph body inside the loop at each PERFORM site), but
-       the walk above checks each paragraph body with the original
-       context. A case-only reference in a performed paragraph to a
-       flow-local binder live at a PERFORM site of that paragraph
-       therefore misses CBL-84: a live read dies unlocated downstream
-       ([BE-CPS-WF] free variable) and a dead write compiles silently.
-       Re-check each paragraph body once against the union of the live
-       binder sets of all its call sites — transitively, since a
+    (* CBL-84 (lane 69 r4, R3-B1; lane 69 r5, R4-B1): a performed
+       paragraph executes inside its callers' binder scope (the
+       lowering pastes or shares the paragraph body inside the loop at
+       each PERFORM site), but the walk above checks each paragraph
+       body with the original context. A case-only reference in a
+       performed paragraph to a flow-local binder live at a PERFORM
+       site of that paragraph therefore misses CBL-84: a live read
+       dies unlocated downstream ([BE-CPS-WF] free variable) and a
+       dead write compiles silently. Re-check each paragraph body
+       against EACH distinct live-binder set of its call sites
+       (deduplicated; transitively through nested PERFORMs, since a
        paragraph performed from a paragraph performed inside a loop
-       executes inside that loop. Exact-spelling references never
+       executes inside that loop). The sets are never flattened into
+       one union: an exact binder at one PERFORM site must not pardon
+       a case-only reference executed under another site. A reference
+       is CBL-84 when, under some call site's set, it matches nothing
+       exactly but matches a binder case-insensitively; the diagnostic
+       names that site's binder. Exact-spelling references never
        refuse ([refuse_cbl84_unknown_binder] is a no-op on exact
        spellings and no other check reads [cbl84_binder_locs]), so
        exact programs compile exactly as before. Deterministic: sites
-       in walk order, paragraphs in source order, fixpoint over a
-       finite union. *)
+       in walk order, paragraphs in source order, fixpoint over finite
+       path sets. *)
     collecting_sites := false;
     let sites = List.rev !perform_sites in
-    let callers_of target =
-      List.fold_left
-        (fun acc (caller, targets, _) ->
-          match caller with
-          | Some q when List.mem target targets && not (List.mem q acc) ->
-              acc @ [ q ]
-          | _ -> acc)
-        [] sites
+    (* Execution roots: the lowering makes the FIRST paragraph's
+       statements the contract body, so that paragraph also executes
+       at top level (without a PERFORM path). Every other paragraph
+       executes only under a PERFORM path; entry-point callers
+       (Midnight exported circuits) execute as entries. *)
+    let root_para =
+      match paragraphs with
+      | (n, _) :: _ -> Some n
+      | [] -> None
     in
-    let direct_binders target =
-      List.fold_left
-        (fun acc (_, targets, binders) ->
-          if List.mem target targets then
-            acc @ List.filter (fun b -> not (List.mem b acc)) binders
-          else acc)
-        [] sites
+    (* One execution path's live binders: the direct call-site
+       binders plus the caller's own path set (entry-point callers
+       contribute just the direct set). *)
+    let extend_path binders path =
+      binders @ List.filter (fun b -> not (List.mem b binders)) path
     in
-    (* Effective live binders per paragraph: the direct call-site sets
-       plus, transitively, every caller's effective set. *)
-    let effective =
-      ref (List.map (fun (n, _) -> (n, direct_binders n)) paragraphs)
+    (* Effective live-binder path sets per paragraph: for every direct
+       call site, one set per caller path (a bare direct set for
+       entry-point callers). *)
+    let effective : (string * (string * loc) list list) list ref =
+      ref (List.map (fun (n, _) -> (n, [])) paragraphs)
     in
     let changed = ref true in
     while !changed do
       changed := false;
       List.iter
         (fun (n, _) ->
-          let inherited =
+          let cands =
             List.concat_map
-              (fun q ->
-                match List.assoc_opt q !effective with
-                | Some bs -> bs
-                | None -> [])
-              (callers_of n)
+              (fun (caller, targets, binders) ->
+                if not (List.mem n targets) then []
+                else
+                  match caller with
+                  | None -> [ binders ]
+                  | Some q -> (
+                      match List.assoc_opt q !effective with
+                      | None -> []
+                      | Some [] ->
+                          (* The caller runs under no PERFORM path:
+                             only the mainline root also runs at top
+                             level (its direct sites contribute their
+                             bare sets); sites inside
+                             never-performed paragraphs never execute. *)
+                          if Some q = root_para then [ binders ] else []
+                      | Some paths ->
+                          List.map (extend_path binders) paths))
+              sites
           in
           let cur = List.assoc n !effective in
           let merged =
-            cur @ List.filter (fun b -> not (List.mem b cur)) inherited
+            cur
+            @ List.filter
+                (fun s -> not (List.exists (fun c -> c = s) cur))
+                cands
           in
           if merged <> cur then (
             effective := (n, merged) :: List.remove_assoc n !effective;
             changed := true))
         paragraphs
     done;
+    (* Empty path sets re-walk the base scope the first walk already
+       checked, so only non-empty sets are re-checked. The first
+       refusal in paragraph source order, path discovery order wins. *)
     List.iter
       (fun (para : paragraph node) ->
         match List.assoc_opt para.node.name !effective with
-        | Some (_ :: _ as extra) ->
-            let ctx' =
-              {
-                ctx with
-                cbl84_binder_locs = extra @ ctx.cbl84_binder_locs;
-              }
-            in
-            ignore (List.fold_left stmts_thread ctx' para.node.sentences)
-        | _ -> ())
+        | None -> ()
+        | Some paths ->
+            List.iter
+              (fun extra ->
+                match extra with
+                | [] -> ()
+                | _ :: _ ->
+                    let ctx' =
+                      {
+                        ctx with
+                        cbl84_binder_locs = extra @ ctx.cbl84_binder_locs;
+                      }
+                    in
+                    ignore
+                      (List.fold_left stmts_thread ctx' para.node.sentences))
+              paths)
       proc.paragraphs)
 
 (** CBL-61 (user decision 2026-10-25): a data name declared in both

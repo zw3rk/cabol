@@ -236,10 +236,14 @@ val check_cbl80_numeric_value_fits :
     refuse a bare data-name reference with more than one DATA
     DIVISION declaration it could denote, or a qualified reference
     still matching more than one declaration, located at the
-    reference. No-op when CBL-57 is inactive (non-Cardano target). *)
+    reference. No-op when CBL-57 is inactive (non-Cardano target).
+    [is_introduction] marks a binder introduction (lane 69 r5, user
+    decision 2026-11-12): an undeclared name there introduces a NEW
+    binder and is not checked against live flow-local binders. *)
 val check_cbl77_bare :
   Transform_context.context ->
   ?loc:Cabol_common.Ast.loc ->
+  ?is_introduction:bool ->
   string ->
   unit
 
