@@ -8303,10 +8303,9 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
   (* SCRIPT-PARAMETERS binders (CBL-41) are raw-Data names: register
      them in the same table so operand lifting/comparison passes them
      through unwrapped, like the other USAGE DATA names. The uppercase
-     form is registered too because the table is keyed by exact string
-     and COBOL references are case-insensitive; resolution of the
-     reference itself goes through [transform_identifier], which maps
-     any case to the declared binder. *)
+     form is registered too because the table is keyed by exact string;
+     the reference itself resolves exactly (a case-only spelling is
+     refused upstream as CBL-84). *)
   List.iter
     (fun (name, _loc) ->
        Utils.mark_data_bound name;

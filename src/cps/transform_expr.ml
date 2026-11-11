@@ -4119,6 +4119,57 @@ let check_cbl77_program ctx prog =
           (v, bloc))
         stepped
     in
+    (* CBL-84 (lane 69 r4, R3-B1): PERFORM call sites for the
+       performed-paragraph body check at the end of this function.
+       Each site records its caller (the walked paragraph's name, or
+       [None] for entry points), its target paragraphs (case-sensitive,
+       as the lowering resolves them once the target-spelling check
+       above has passed), and the flow-local binders live there
+       ([ctx.cbl84_binder_locs] at the site — the lowering pastes or
+       shares the paragraph body inside that scope, so those are the
+       binders the body can resolve). Collected during the paragraph
+       and entry-point walks below; the body re-check consumes a
+       snapshot. *)
+    let perform_sites : (string option * string list * (string * loc) list) list ref =
+      ref []
+    in
+    let current_caller : string option ref = ref None in
+    let collecting_sites = ref true in
+    (* Expand a PERFORM THRU range to paragraph names, mirroring
+       [Transform_perform.thru_range_names]' case-sensitive index
+       logic (kept local: [Transform_perform] already depends on this
+       module, so a call would be a module cycle). Invalid ranges
+       yield no sites; the real transform raises on them as today. *)
+    let thru_range_here paragraph_names from_para to_para =
+      let find_index name =
+        let rec aux i = function
+          | [] -> None
+          | n :: _ when n = name -> Some i
+          | _ :: rest -> aux (i + 1) rest
+        in
+        aux 0 paragraph_names
+      in
+      match (find_index from_para, find_index to_para) with
+      | Some start_idx, Some end_idx when start_idx <= end_idx ->
+          List.filteri
+            (fun i _ -> i >= start_idx && i <= end_idx)
+            paragraph_names
+      | _ -> []
+    in
+    let record_perform_site ctx targets =
+      if !collecting_sites then (
+        let targets =
+          List.filter
+            (fun t -> List.exists (fun (n, _) -> n = t) paragraphs)
+            targets
+        in
+        match targets with
+        | [] -> ()
+        | _ ->
+            perform_sites :=
+              (!current_caller, targets, ctx.cbl84_binder_locs)
+              :: !perform_sites)
+    in
     let rec stmts ctx ss = ignore (stmts_thread ctx ss)
     (* Threading twin of [stmts]: returns the scope at the end of the
        list, so the paragraph/entry-point fold below carries binder
@@ -4377,10 +4428,15 @@ let check_cbl77_program ctx prog =
       | None -> ()
     and perform ctx st = function
       | PerformParagraph name ->
-          check_cbl84_paragraph ctx paragraphs st name
+          check_cbl84_paragraph ctx paragraphs st name;
+          record_perform_site ctx [ name ]
       | PerformThru { from_para; to_para } ->
           check_cbl84_paragraph ctx paragraphs st from_para;
-          check_cbl84_paragraph ctx paragraphs st to_para
+          check_cbl84_paragraph ctx paragraphs st to_para;
+          record_perform_site ctx
+            (thru_range_here
+               (List.map fst paragraphs)
+               from_para to_para)
       | PerformVarying { varying; from; by; until; body } ->
           check_cbl77_bare ctx ~loc:(write_loc st 0) varying;
           check_cbl77_operand ctx ~loc:(op_loc st.loc from.node)
@@ -4591,15 +4647,94 @@ let check_cbl77_program ctx prog =
        sentences of one paragraph or entry point (the lowering
        flattens them), so an after-loop case-variant reference in a
        later sentence still names its binder. Nested lists keep their
-       own scope (their [stmts] result is discarded). *)
+       own scope (their [stmts] result is discarded). The walks also
+       collect PERFORM call sites for the R3-B1 re-check below. *)
     List.iter
-      (fun para ->
+      (fun (para : paragraph node) ->
+        current_caller := Some para.node.name;
         ignore (List.fold_left stmts_thread ctx para.node.sentences))
       proc.paragraphs;
+    current_caller := None;
     List.iter
       (fun ep ->
         ignore (List.fold_left stmts_thread ctx ep.node.entry_sentences))
-      proc.entry_points)
+      proc.entry_points;
+    (* CBL-84 (lane 69 r4, R3-B1): a performed paragraph executes
+       inside its callers' binder scope (the lowering pastes or shares
+       the paragraph body inside the loop at each PERFORM site), but
+       the walk above checks each paragraph body with the original
+       context. A case-only reference in a performed paragraph to a
+       flow-local binder live at a PERFORM site of that paragraph
+       therefore misses CBL-84: a live read dies unlocated downstream
+       ([BE-CPS-WF] free variable) and a dead write compiles silently.
+       Re-check each paragraph body once against the union of the live
+       binder sets of all its call sites — transitively, since a
+       paragraph performed from a paragraph performed inside a loop
+       executes inside that loop. Exact-spelling references never
+       refuse ([refuse_cbl84_unknown_binder] is a no-op on exact
+       spellings and no other check reads [cbl84_binder_locs]), so
+       exact programs compile exactly as before. Deterministic: sites
+       in walk order, paragraphs in source order, fixpoint over a
+       finite union. *)
+    collecting_sites := false;
+    let sites = List.rev !perform_sites in
+    let callers_of target =
+      List.fold_left
+        (fun acc (caller, targets, _) ->
+          match caller with
+          | Some q when List.mem target targets && not (List.mem q acc) ->
+              acc @ [ q ]
+          | _ -> acc)
+        [] sites
+    in
+    let direct_binders target =
+      List.fold_left
+        (fun acc (_, targets, binders) ->
+          if List.mem target targets then
+            acc @ List.filter (fun b -> not (List.mem b acc)) binders
+          else acc)
+        [] sites
+    in
+    (* Effective live binders per paragraph: the direct call-site sets
+       plus, transitively, every caller's effective set. *)
+    let effective =
+      ref (List.map (fun (n, _) -> (n, direct_binders n)) paragraphs)
+    in
+    let changed = ref true in
+    while !changed do
+      changed := false;
+      List.iter
+        (fun (n, _) ->
+          let inherited =
+            List.concat_map
+              (fun q ->
+                match List.assoc_opt q !effective with
+                | Some bs -> bs
+                | None -> [])
+              (callers_of n)
+          in
+          let cur = List.assoc n !effective in
+          let merged =
+            cur @ List.filter (fun b -> not (List.mem b cur)) inherited
+          in
+          if merged <> cur then (
+            effective := (n, merged) :: List.remove_assoc n !effective;
+            changed := true))
+        paragraphs
+    done;
+    List.iter
+      (fun (para : paragraph node) ->
+        match List.assoc_opt para.node.name !effective with
+        | Some (_ :: _ as extra) ->
+            let ctx' =
+              {
+                ctx with
+                cbl84_binder_locs = extra @ ctx.cbl84_binder_locs;
+              }
+            in
+            ignore (List.fold_left stmts_thread ctx' para.node.sentences)
+        | _ -> ())
+      proc.paragraphs)
 
 (** CBL-61 (user decision 2026-10-25): a data name declared in both
     WORKING-STORAGE and LINKAGE is a located compile error on the
