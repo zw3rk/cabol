@@ -2165,6 +2165,11 @@ and transform_stmt_body ctx stmt =
       let src_needs_unwrap =
         match src.node with
         | OpArrayAccess _ -> true
+        | OpQualifiedArray _ -> true
+            (* Lane 70 (Q1): a qualified subscripted read yields the
+               same Data element the unqualified read yields, so a MOVE
+               into a WS scalar unwraps it exactly like the
+               unqualified form. *)
         | OpIdentifier id ->
             Field_resolver.find_field_hierarchical
               ctx.linkage_records ctx.linkage_param_names id <> None
@@ -2215,13 +2220,22 @@ and transform_stmt_body ctx stmt =
            fallthrough (base [src_unwrap_primop]'s [| _ -> PUnIData])
            — while a single-binding name takes the new PIC rule. *)
         | (OpArrayAccess _ | OpQualifiedArray _) as arr_op -> (
-            let arr_name =
+            let exempt =
               match arr_op with
-              | OpArrayAccess (arr, _) -> arr
-              | OpQualifiedArray (field, _, _) -> field
-              | _ -> ""
+              | OpArrayAccess (arr, _) ->
+                  Transform_expr.is_cbl62_exempt ctx arr
+              | OpQualifiedArray _ ->
+                  (* Lane 70: the qualifier selects the declaration, so
+                     the element unwraps by its own PIC (the same rule
+                     every other consumer uses); the multiply-bound
+                     integer fallthrough is for bare names only. A
+                     qualified read that compiled before either refused
+                     (CBL-77/CBL-82/BE-CODEGEN) or faulted — no working
+                     base behavior is preserved or broken here. *)
+                  false
+              | _ -> false
             in
-            if Transform_expr.is_cbl62_exempt ctx arr_name then PUnIData
+            if exempt then PUnIData
             else
               match Transform_expr.array_elem_unwrap_primop ctx arr_op with
               | Some p -> p
