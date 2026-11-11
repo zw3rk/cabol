@@ -2469,10 +2469,35 @@ and transform_stmt_body ctx stmt =
             | Some d when container d -> true
             | _ -> false))
       in
+      (* Lane 76 r5 (controller ruling, review r4 B2): proof (a) — the
+         DATA DIVISION declaration — applies only when the name's
+         ACTIVE binding at the MOVE is its declaration. A SELECT /
+         MAP-OF / MATCHING / VARYING binder of the same spelling
+         shadows the declaration ([resolve_operand_decl] answers
+         [R_override]/[R_select]; MATCHING arms bind
+         [pattern_binders]), so the MOVE reads the binder's value,
+         not the declared one: rule (a) does not fire and rule (b)
+         ([lane34_binder_kind]) alone decides. Same guard for both
+         consumers (the CBL-85 refusal above and [raw_store] below).
+         Qualified and subscripted sources keep their
+         resolution-driven proof: the qualifier selects the
+         declaration (or the read faults), never a same-spelled
+         flow-local binder. *)
+      let decl_is_active_binding =
+        match src.node with
+        | OpIdentifier src_id -> (
+            match Transform_expr.resolve_operand_decl ctx src.node with
+            | Transform_expr.D_bare
+                (Transform_expr.R_override _ | Transform_expr.R_select _) ->
+                false
+            | _ -> not (Transform_expr.is_pattern_bound ctx src_id))
+        | _ -> true
+      in
       let src_is_data_value =
         (match src_raw_data_desc with
         | Some src_desc ->
-            src_desc.usage = Some Data && not (has_data_children src_desc)
+            decl_is_active_binding && src_desc.usage = Some Data
+            && not (has_data_children src_desc)
         | None -> false)
         ||
         (match src.node with
@@ -2697,12 +2722,29 @@ and transform_stmt_body ctx stmt =
                    with
                    | Cabol_validation.Type_checker.RBytes -> PBData
                    | _ -> PIData)
-               | _ -> (
-                   match Transform_expr.cbl77_dispatch_pic ctx src.node with
-                   | Some pic
-                     when String.contains pic 'X' || String.contains pic 'A' ->
-                       PBData
-                   | _ -> PIData)
+               (* Lane 76 r5 (controller ruling, review r4 B1): the
+                  ITEM B bytes wrapper (bData/[PBData]) is used ONLY
+                  when the source's runtime representation is PROVEN
+                  bytestring at the MOVE. A bare/qualified PIC name
+                  qualifies only through
+                  [Transform_expr.lane76_ws_picx_holds_bytes]: a
+                  declared PIC X/A item whose active binding is its
+                  declaration and whose storage the write fixpoint
+                  proves holds bytes (see that helper for which
+                  writes keep bytes: a [CALL ... RETURNING] or a MOVE
+                  of a number anywhere in the program voids the
+                  proof). A PIC X name holding a native integer (a
+                  CALL-written result, an INTEGER MAP binder of the
+                  same spelling) therefore takes BASE's wrapper
+                  selection byte-for-byte ([PIData] here). The
+                  literal, element and FUNCTION arms above are
+                  already proof-shaped (an alphanumeric literal; a
+                  PUnBData element; a result the lowering types as
+                  bytestring) and stay. *)
+               | _ ->
+                   if Transform_expr.lane76_ws_picx_holds_bytes ctx src.node
+                   then PBData
+                   else PIData
            in
            let raw_store = dest_is_data_table && src_is_data_value in
            let wrap_data =

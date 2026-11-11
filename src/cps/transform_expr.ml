@@ -6957,6 +6957,49 @@ let lane37_kind_of_ws_desc ctx record_opt (d : data_description) =
         else if List.mem `Bool proofs then `Bool
         else `Unknown
 
+(** Lane 76 r5 (controller ruling, review r4 B1): true iff operand
+    [op] reads a declared alphanumeric (PIC X/A) WORKING-STORAGE
+    scalar whose active binding at this point is its declaration and
+    whose storage the whole-program write fixpoint proves holds
+    bytes. Provenance is the lowering, not the PIC: a [CALL ...
+    RETURNING] write records [W_never] (the CALL-name proof is
+    deleted), killing every proof; a MOVE of a number is a [W_copy]
+    of an integer source, which keeps only the [Int] proof
+    ([lane38_copy_keeps_proof]); an alphanumeric literal MOVE or a
+    bytestring FUNCTION result keeps [Bytes]; an unwritten item keeps
+    its initial bytes candidacy (an alphanumeric VALUE). A SELECT /
+    MAP-OF / MATCHING / VARYING binder of the same spelling
+    ([R_override]/[R_select]/[pattern_binders]) means the read
+    observes the binder, so this answers false. LINKAGE, REDEFINES,
+    unknown and picture-less names answer false: conservative
+    exclusion toward BASE. The PIC gate stays this decision's own
+    historical one (uppercase X/A), so no name that took the BASE
+    wrapper before can newly take the bytes wrapper. *)
+let lane76_ws_picx_holds_bytes ctx op =
+  let field_name =
+    match op with
+    | OpIdentifier id | OpQualified (id, _) | OpQualifiedMulti (id, _) ->
+        Some id
+    | _ -> None
+  in
+  match field_name with
+  | None -> false
+  | Some name -> (
+      match resolve_operand_decl ctx op with
+      | D_bare (R_override _ | R_select _) -> false
+      | D_bare (R_ws chain) | D_ws_qual chain ->
+          if is_pattern_bound ctx name then false
+          else
+            (match ws_chain_last chain with
+            | Some d -> (
+                match d.picture with
+                | Some pic
+                  when String.contains pic 'X' || String.contains pic 'A' ->
+                    lane37_kind_of_ws_desc ctx None d = `Bytes
+                | _ -> false)
+            | None -> false)
+      | _ -> false)
+
 (** Lane 38 (controller decision W1): whether a [W_copy] write
     whose source is [op] keeps the surviving proof [p]. A write whose
     source kind is proven and equal to [p] keeps it — the lowering

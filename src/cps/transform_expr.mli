@@ -440,6 +440,14 @@ val lane37_storage_holds_int :
   operand_decl ->
   bool
 
+(** Lane 76 r5 (controller ruling, review r4 B1): true iff [op] reads
+    a declared alphanumeric (PIC X/A) WORKING-STORAGE scalar whose
+    active binding is its declaration and whose storage the
+    write-path fixpoint proves holds bytes. See the implementation
+    comment for the lowering provenance. *)
+val lane76_ws_picx_holds_bytes :
+  Transform_context.context -> Cabol_common.Ast.operand -> bool
+
 (** Lane 37 round 7 (controller decision 5): the digit width of a
     LINKAGE scalar leaf read ([Some w] iff [name] denotes LINKAGE,
     is not an iteration binder, and its LINKAGE description proves
