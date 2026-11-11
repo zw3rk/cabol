@@ -293,17 +293,22 @@ let test_era_tags _ =
 
 let test_reconciled_observation _ =
   let module O = Cabol_midnight.Official_external_contract in
-  (* Stale 2.2.0 observation is reconciled: ledger-v9 ships ZKIR v3. *)
-  assert_equal "3.0.0" O.pre_release_zkir_crate_version;
-  assert_equal [ "3.0.0"; "3.1.0" ] O.pre_release_zkir_crate_versions;
-  assert_equal "@midnightntwrk/ledger-v9" O.pre_release_ledger_package;
-  assert_equal "9.1.0.1" O.pre_release_ledger_package_version;
-  assert_equal "onchain-runtime-v4" O.pre_release_runtime_family;
-  assert_equal "4.0.1" O.pre_release_runtime_version;
-  assert_equal "serde-json-ir-source-v3-generic" O.pre_release_ir_source_format;
-  assert_equal "ir-source[v3-generic]" O.pre_release_ir_source_tag;
-  assert_equal "ir-instruction[v3]" O.pre_release_ir_instruction_tag;
-  assert_equal "0.36.0" O.pre_release_compact_version;
+  (* The legacy v2 pre-release observation stays byte-identical to the
+     node-2.0.0-alpha.1 record (zkir 2.2.0); the ledger-v9 / ZKIR v3 era
+     lives in the dedicated v9_* descriptors. *)
+  assert_equal "2.2.0" O.pre_release_zkir_crate_version;
+  assert_equal "node-2.0.0-alpha.1" O.pre_release_observed_in;
+  assert_equal "observed-not-selected" O.pre_release_selection_status;
+  assert_equal "3.0.0" O.v9_selected_zkir_crate_version;
+  assert_equal [ "3.0.0"; "3.1.0" ] O.v9_selected_zkir_crate_versions;
+  assert_equal "@midnightntwrk/ledger-v9" O.v9_ledger_package;
+  assert_equal "9.1.0.1" O.v9_ledger_package_version;
+  assert_equal "onchain-runtime-v4" O.v9_runtime_family;
+  assert_equal "4.0.1" O.v9_runtime_version;
+  assert_equal "serde-json-ir-source-v3-generic" O.v9_ir_source_format;
+  assert_equal "ir-source[v3-generic]" O.v9_ir_source_tag;
+  assert_equal "ir-instruction[v3]" O.v9_ir_instruction_tag;
+  assert_equal "0.36.0" O.v9_compact_version;
   (* Default selection is untouched. *)
   assert_equal "2.1.0" O.selected_zkir_crate_version;
   assert_equal "8.0.3" O.selected_ledger_package_version;

@@ -27,22 +27,26 @@ val selected_proof_contract_version : string
 val selected_serializer_binary_tool_name : string
 val selected_proof_tool_binary_tool_name : string
 val selected_proof_runner_binary_tool_name : string
+type era = V2_ledger8 | V3_ledger9
 val pre_release_channel : string
 val pre_release_ledger : string
 val pre_release_zkir_crate_version : string
-val pre_release_zkir_crate_versions : string list
-val pre_release_ledger_package : string
-val pre_release_ledger_package_version : string
-val pre_release_ledger_package_versions : string list
-val pre_release_runtime_family : string
-val pre_release_runtime_version : string
-val pre_release_ir_source_format : string
-val pre_release_ir_source_tag : string
-val pre_release_ir_instruction_tag : string
-val pre_release_compact_version : string
 val pre_release_observed_in : string
 val pre_release_selection_status : string
-type era = V2_ledger8 | V3_ledger9
+val v9_selected_zkir_crate_version : string
+val v9_selected_zkir_crate_versions : string list
+val v9_ledger_package : string
+val v9_ledger_package_version : string
+val v9_ledger_package_versions : string list
+val v9_runtime_family : string
+val v9_runtime_version : string
+val v9_ir_source_format : string
+val v9_ir_source_tag : string
+val v9_ir_instruction_tag : string
+val v9_compact_version : string
+val v9_era_descriptor_json : Yojson.Safe.t
+val pre_release_observation_json : Yojson.Safe.t
+val era_descriptor_json : era -> Yojson.Safe.t
 val supported_zkir_versions : string list
 val supported_ledger_versions : string list
 val default_zkir_version : string

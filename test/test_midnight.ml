@@ -3096,8 +3096,8 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     official_manifest;
   assert_contains "official readiness records prerelease ledger-v9"
     {|"ledger": "ledger-v9"|} official_manifest;
-  assert_contains "official readiness records prerelease zkir 3.0.0"
-    {|"zkirCrateVersion": "3.0.0"|} official_manifest;
+  assert_contains "official readiness records prerelease zkir 2.2.0"
+    {|"zkirCrateVersion": "2.2.0"|} official_manifest;
   assert_contains "official readiness records prerelease not selected"
     {|"selectionStatus": "observed-not-selected"|} official_manifest;
   assert_contains "official readiness records official success policy"

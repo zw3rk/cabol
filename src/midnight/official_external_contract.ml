@@ -31,30 +31,37 @@ let selected_proof_tool_binary_tool_name = "zkir"
 let selected_proof_runner_binary_tool_name = "midnight-proof-runner"
 let pre_release_channel = "pre-release"
 let pre_release_ledger = "ledger-v9"
-(* WP1: reconciled stale observation. ledger-v9 ships ZKIR v3
-   (midnight-zkir 3.0.0 / 3.1.0), not zkir 2.2.0. The 2.2.0 string was a
-   pre-release mis-observation from node-2.0.0-alpha.1; the v9 era is
-   ledger 9.1.0.1 + onchain-runtime-v4 4.0.1 + serde-json-ir-source-v3-generic
-   + Compact 0.36.0 (v3-only). Default selection stays ledger-v8 + zkir 2.1.0. *)
-let pre_release_zkir_crate_version = "3.0.0"
-let pre_release_zkir_crate_versions = [ "3.0.0"; "3.1.0" ]
-let pre_release_ledger_package = "@midnightntwrk/ledger-v9"
-let pre_release_ledger_package_version = "9.1.0.1"
-let pre_release_ledger_package_versions = [ "9.1.0"; "9.1.0.0"; "9.1.0.1" ]
-let pre_release_runtime_family = "onchain-runtime-v4"
-let pre_release_runtime_version = "4.0.1"
-let pre_release_ir_source_format = "serde-json-ir-source-v3-generic"
-let pre_release_ir_source_tag = "ir-source[v3-generic]"
-let pre_release_ir_instruction_tag = "ir-instruction[v3]"
-let pre_release_compact_version = "0.36.0"
+(* Historical node-2.0.0-alpha.1 pre-release observation. This record is
+   embedded verbatim in the default v2 legacy manifests, so every string
+   here must stay byte-identical to the recorded observation (zkir 2.2.0);
+   the ledger-v9 / ZKIR v3 era lives in the v9_* descriptors below and is
+   only referenced when ir_major = 3 / V3_ledger9 is explicitly selected. *)
+let pre_release_zkir_crate_version = "2.2.0"
 let pre_release_observed_in = "node-2.0.0-alpha.1"
 let pre_release_selection_status = "observed-not-selected"
-let retarget_policy = "do-not-retarget-to-pre-release-without-explicit-slice"
 
 (* WP1/WP2: central version/pin authority. Defaults preserve the deployed
    ledger-v8 + ZKIR 2.x line byte-identically; v3/v9 values are accepted
    only behind explicit --zkir-version/--ledger-version (or env) selection. *)
 type era = V2_ledger8 | V3_ledger9
+
+(* ledger-v9 era descriptors (midnight-zkir 3.x line): ledger 9.1.0.1 +
+   onchain-runtime-v4 4.0.1 + serde-json-ir-source-v3-generic + Compact
+   0.36.0 (v3-only). Referenced only on the explicit v3 / V3_ledger9 path
+   (era_descriptor_json V3_ledger9); never on the default v2 route. *)
+let v9_selected_zkir_crate_version = "3.0.0"
+let v9_selected_zkir_crate_versions = [ "3.0.0"; "3.1.0" ]
+let v9_ledger_package = "@midnightntwrk/ledger-v9"
+let v9_ledger_package_version = "9.1.0.1"
+let v9_ledger_package_versions = [ "9.1.0"; "9.1.0.0"; "9.1.0.1" ]
+let v9_runtime_family = "onchain-runtime-v4"
+let v9_runtime_version = "4.0.1"
+let v9_ir_source_format = "serde-json-ir-source-v3-generic"
+let v9_ir_source_tag = "ir-source[v3-generic]"
+let v9_ir_instruction_tag = "ir-instruction[v3]"
+let v9_compact_version = "0.36.0"
+
+let retarget_policy = "do-not-retarget-to-pre-release-without-explicit-slice"
 
 let supported_zkir_versions =
   [ "2.0"; "2.1"; "2.1.0"; "3.0"; "3.0.0"; "3.1"; "3.1.0" ]
@@ -152,6 +159,42 @@ let official_success_policy =
 
 let string_list_json values =
   `List (List.map (fun value -> `String value) values)
+
+(* Era descriptor for v3 queries: the ledger-v9 / ZKIR 3.x line as a JSON
+   record. V2_ledger8 selects the historical pre-release observation
+   above; V3_ledger9 selects the v9 line below. *)
+let v9_era_descriptor_json =
+  `Assoc
+    [
+      ("channel", `String pre_release_channel);
+      ("ledger", `String pre_release_ledger);
+      ("ledgerPackage", `String v9_ledger_package);
+      ("ledgerPackageVersion", `String v9_ledger_package_version);
+      ("runtimeFamily", `String v9_runtime_family);
+      ("runtimeVersion", `String v9_runtime_version);
+      ("zkirCrate", `String selected_zkir_crate);
+      ("zkirCrateVersion", `String v9_selected_zkir_crate_version);
+      ("zkirCrateVersions", string_list_json v9_selected_zkir_crate_versions);
+      ("irSourceFormat", `String v9_ir_source_format);
+      ("irSourceTag", `String v9_ir_source_tag);
+      ("compactVersion", `String v9_compact_version);
+      ("observedIn", `String pre_release_observed_in);
+      ("selectionStatus", `String "explicit-v3-selection-required");
+    ]
+
+let pre_release_observation_json =
+  `Assoc
+    [
+      ("channel", `String pre_release_channel);
+      ("ledger", `String pre_release_ledger);
+      ("zkirCrateVersion", `String pre_release_zkir_crate_version);
+      ("observedIn", `String pre_release_observed_in);
+      ("selectionStatus", `String pre_release_selection_status);
+    ]
+
+let era_descriptor_json = function
+  | V2_ledger8 -> pre_release_observation_json
+  | V3_ledger9 -> v9_era_descriptor_json
 
 let selected_contract_evidence_status =
   "selected-public-contracts-structured-audited-execution-pending"
@@ -336,7 +379,7 @@ let observed_not_selected_evidence_json =
           ("retargetPolicy", `String retarget_policy);
           ( "reason",
             `String
-              "The public stable compatibility matrix targets ledger-v8; ledger-v9 / zkir 3.0.0/3.1.0 is treated as a future retarget decision." );
+              "The public stable compatibility matrix targets ledger-v8; ledger-v9 / zkir 2.2.0 is treated as a future retarget decision." );
         ];
     ]
 
@@ -390,7 +433,7 @@ let decision_json =
             ("selectionStatus", `String pre_release_selection_status);
             ( "reason",
               `String
-                "The public stable compatibility matrix targets ledger-v8; ledger-v9 / zkir 3.0.0/3.1.0 is treated as a future retarget decision." );
+                "The public stable compatibility matrix targets ledger-v8; ledger-v9 / zkir 2.2.0 is treated as a future retarget decision." );
           ] );
       ("retargetPolicy", `String retarget_policy);
       ("officialSuccessPolicy", `String official_success_policy);
@@ -399,7 +442,7 @@ let decision_json =
           [
             "Midnight release overview records Ledger 8.0 on Preview, Preprod, and Mainnet.";
             "Midnight SDK compatibility matrix records @midnight-ntwrk/ledger-v8 8.0.3 as the stable ledger package.";
-            "Node 2.0.0 alpha release notes mention ledger 9 / zkir 3.0.0/3.1.0 (serde-json-ir-source-v3-generic, onchain-runtime-v4 4.0.1, Compact 0.36.0 v3-only) as a pre-release runtime line alongside the selected ledger-v8 8.0.3 / zkir 2.1.0 line.";
+            "Node 2.0.0 alpha release notes mention ledger 9 / zkir 2.2.0 as a pre-release runtime line.";
           ] );
     ]
 

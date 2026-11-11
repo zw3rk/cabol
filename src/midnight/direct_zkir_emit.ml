@@ -13572,6 +13572,9 @@ let official_ir_source_candidate_json ?ir_minor ?ir_major ~contract ?(search_ind
                    `String "serde-json-ir-source-v3-generic" );
                  ( "irSourceVersionTag",
                    `String ("ir-source-v" ^ ir_version) );
+                 ( "eraDescriptor",
+                   Official_external_contract.era_descriptor_json
+                     Official_external_contract.V3_ledger9 );
                ]
              else [])
           )
