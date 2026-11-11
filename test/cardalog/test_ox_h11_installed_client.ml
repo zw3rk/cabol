@@ -581,7 +581,15 @@ let baseline_public_cmis =
     "cabol_cardalog__Locked_surface.cmi";
     "cabol_cardalog__Locked_typed.cmi";
     "cabol_cardalog__Midnight_check.cmi";
+    (* Rebased-UPLC rebase (2026-11-11, midnight/rebased-uplc-20261110):
+       approved Midnight family additions — the map frontends (5064c16e5a),
+       the privacy routes, and the bounded-vector checker (fe815549d1). *)
+    "cabol_cardalog__Midnight_map_check.cmi";
+    "cabol_cardalog__Midnight_map_syntax.cmi";
+    "cabol_cardalog__Midnight_privacy_check.cmi";
+    "cabol_cardalog__Midnight_privacy_syntax.cmi";
     "cabol_cardalog__Midnight_syntax.cmi";
+    "cabol_cardalog__Midnight_vector_check.cmi";
     "cabol_cardalog__Nongoal.cmi";
     "cabol_cardalog__Planner.cmi";
     "cabol_cardalog__Planner_aggregate.cmi";
@@ -684,6 +692,17 @@ let approved_facade_lane48_purpose_shape_gate_alias =
 let approved_facade_midnight_aliases =
   [ "module Midnight_check = Cabol_cardalog__Midnight_check\n";
     "module Midnight_syntax = Cabol_cardalog__Midnight_syntax\n" ]
+(* Rebased-UPLC rebase (2026-11-11, midnight/rebased-uplc-20261110):
+   approved Midnight family additions — the map frontends (5064c16e5a),
+   the privacy routes, and the bounded-vector checker (fe815549d1) — add
+   exactly one facade alias line each. Strip them before comparing the
+   pre-existing baseline digest; do not replace the whole digest. *)
+let approved_facade_midnight_rebased_aliases =
+  [ "module Midnight_map_check = Cabol_cardalog__Midnight_map_check\n";
+    "module Midnight_map_syntax = Cabol_cardalog__Midnight_map_syntax\n";
+    "module Midnight_privacy_check = Cabol_cardalog__Midnight_privacy_check\n";
+    "module Midnight_privacy_syntax = Cabol_cardalog__Midnight_privacy_syntax\n";
+    "module Midnight_vector_check = Cabol_cardalog__Midnight_vector_check\n" ]
 
 let remove_private_wrapper_alias text =
   let stripped_private =
@@ -724,6 +743,15 @@ let remove_private_wrapper_alias text =
           ~needle text)
       stripped approved_facade_midnight_aliases
   in
+  let stripped =
+    List.fold_left
+      (fun text needle ->
+        remove_once
+          ~lost_message:
+            "generated facade lost an approved rebased Midnight frontend alias"
+          ~needle text)
+      stripped approved_facade_midnight_rebased_aliases
+  in
   assert_bool
     "facade gained Constr_redeemer_head lines beyond the approved R-L alias"
     (not (contains_text ~needle:"Constr_redeemer_head" stripped));
@@ -754,7 +782,9 @@ let remove_private_wrapper_alias text =
         (Printf.sprintf "facade gained %s lines beyond the approved Midnight alias"
            name)
         (not (contains_text ~needle:name stripped)))
-    [ "Midnight_check"; "Midnight_syntax" ];
+    [ "Midnight_check"; "Midnight_syntax"; "Midnight_map_check";
+      "Midnight_map_syntax"; "Midnight_privacy_check";
+      "Midnight_privacy_syntax"; "Midnight_vector_check" ];
   stripped
 
 let inferred_interface source_filename =
@@ -856,7 +886,10 @@ let test_exact_public_api_delta _ =
     |> List.filter (fun filename -> Filename.check_suffix filename ".mli")
     |> List.sort String.compare
   and expected_interfaces =
-    "family_ports.mli" :: "midnight_check.mli" :: "midnight_syntax.mli"
+    "family_ports.mli" :: "midnight_check.mli" :: "midnight_map_check.mli"
+    :: "midnight_map_syntax.mli" :: "midnight_privacy_check.mli"
+    :: "midnight_privacy_syntax.mli" :: "midnight_syntax.mli"
+    :: "midnight_vector_check.mli"
     :: List.map fst baseline_interfaces
     |> List.sort String.compare
   in

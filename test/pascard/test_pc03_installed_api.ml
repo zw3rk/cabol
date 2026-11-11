@@ -180,7 +180,15 @@ let client_source =
    77f7a63cb2e899029c2c8a7863181972 (verified on the same fresh
    install tree); Surface_bridge's row in Pascard's import table is
    still 24c801bb1e880035ed297c678475e207. *)
-let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
+(* Rebased-UPLC rebase re-pin (2026-11-11, midnight/rebased-uplc-20261110):
+   the rebased Midnight stack changed PasCard interfaces additively
+   (git diff 218d230e1c..HEAD -- src/pascard/*.mli: +381/-0 across the six
+   Midnight .mli files — family map frontends 5064c16e5a, privacy routes
+   e5bf098da9, bounded-vector routes), so the Lower/Pascard/Surface_bridge
+   transitive-closure CRCs all move. Recomputed from a fresh @install build
+   of the rebased tree via ocamlobjinfo (self rows). Lower still names no
+   Check_policy type; the tested PasCard signatures are unchanged. *)
+let lower_cmi_digest = "73a5cb958ae6e81495adb18f5763ec1a"
 (* Lane 60 r3 (P4 roundtrip-keep bisection switch): Part A adds
    [p4_roundtrip_keep] to [Check_policy] (.mli), so the Check_policy
    interface CRC moves and every CMI naming [Check_policy.t] moves
@@ -194,8 +202,8 @@ let lower_cmi_digest = "77f7a63cb2e899029c2c8a7863181972"
    bridge still 24c801bb1e880035ed297c678475e207. The src/ diff
    since round-2 HEAD is exactly check_policy.{ml,mli} +
    transform.ml, so no other closure member can have moved. *)
-let pascard_cmi_digest = "bc0b4ec14dfa61189fb02c6cf887f54f"
-let surface_bridge_cmi_digest = "24c801bb1e880035ed297c678475e207"
+let pascard_cmi_digest = "162489f33586b1497e00929341b3e500"
+let surface_bridge_cmi_digest = "9894734d9c12662874312f3a40df1845"
 (* Approved Midnight public parser/checker aliases widen the generated
    Cabol_pascard wrapper. Keep the CMI-import checks and re-pin their affected
    unit CRCs from the installed candidate; the tested PasCard signatures stay

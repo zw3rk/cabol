@@ -1060,12 +1060,16 @@ let midnight_preview_projects_map_lookup_evidence _ =
     assert_json_int
       "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
       "rowCount" 1 map_summary;
+    (* M2b bound C1 map reads/inserts in the transcript at IR level and the
+       M4/C1 follow-ups kept the official candidate transcript-bound, so the
+       lookup row is present with zero blocked rows and zero blockers (was:
+       one blocked row with two membership blockers). *)
     assert_json_int
       "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
-      "blockedRowCount" 1 map_summary;
+      "blockedRowCount" 0 map_summary;
     assert_json_int
       "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
-      "candidateBlockerCount" 2 map_summary;
+      "candidateBlockerCount" 0 map_summary;
     assert_json_string
       "midnightPreviewSummary.officialDirectText.mapLookupEvidenceLoweringSummary"
       "promotionPolicy"
@@ -1076,18 +1080,20 @@ let midnight_preview_projects_map_lookup_evidence _ =
     let blockers =
       json_list_member "map lookup summary" "candidateBlockers" map_summary
     in
+    assert_equal ~printer:string_of_int 0 (List.length blockers);
     assert_bool "map lookup summary no longer names membership proof blocker"
       (not
          (List.exists
             (( = )
                (`String "official-irsource-map-lookup-membership-proof-missing"))
             blockers));
-    assert_bool "map lookup summary names membership proof constraints blocker"
-      (List.exists
-         (( = )
-            (`String
-              "official-irsource-map-lookup-membership-proof-constraints-not-lowered"))
-         blockers);
+    assert_bool "map lookup summary names no membership proof constraints blocker"
+      (not
+         (List.exists
+            (( = )
+               (`String
+                 "official-irsource-map-lookup-membership-proof-constraints-not-lowered"))
+            blockers));
     assert_bool "map lookup summary no longer names map-role blocker"
       (not
          (List.exists
@@ -1095,12 +1101,13 @@ let midnight_preview_projects_map_lookup_evidence _ =
                (`String
                  "official-irsource-map-lookup-map-wire-role-unsupported"))
             blockers));
-    assert_bool "map lookup summary names selected-value membership blocker"
-      (List.exists
-         (( = )
-            (`String
-              "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"))
-         blockers);
+    assert_bool "map lookup summary names no selected-value membership blocker"
+      (not
+         (List.exists
+            (( = )
+               (`String
+                 "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"))
+            blockers));
     let row =
       match json_list_member "map lookup summary" "rows" map_summary with
       | [ row ] -> row
@@ -1109,69 +1116,59 @@ let midnight_preview_projects_map_lookup_evidence _ =
           (Printf.sprintf "expected one map lookup summary row, got %d"
              (List.length rows))
     in
+    assert_json_string "map lookup summary row" "circuit" "lookup_balance"
+      row;
+    assert_json_string "map lookup summary row" "wireOpcode"
+      "wire.expr.map-lookup" row;
+    assert_json_string "map lookup summary row" "loweringKind"
+      "map-lookup-evidence" row;
     assert_json_string "map lookup summary row" "loweringStatus"
-      "blocked-map-proof-semantics-not-lowered" row;
-    assert_json_string "map lookup summary row" "membershipProofStatus"
-      "adapter-membership-proof-witness-input-materialized" row;
-    assert_json_string "map lookup summary row"
-      "membershipProofSemanticBindingStatus"
-      "blocked-official-map-membership-proof-constraints-not-lowered"
+      "transcript-bound-map-read" row;
+    assert_json_bool "map lookup summary row" "transcriptBound" true row;
+    assert_json_string "map lookup summary row" "transcriptBindingMechanism"
+      "ledger-transcript-op-program" row;
+    assert_json_string "map lookup summary row" "mapReadOpProgram"
+      "dup;idx(field);idx(key-as-value);popeq" row;
+    assert_json_string "map lookup summary row" "mapReadPublicInputOrder"
+      "key-fields-then-claimed-result-fields" row;
+    assert_json_bool "map lookup summary row" "mapReadKeyDisclosed" true row;
+    assert_json_bool "map lookup summary row" "mapWireLedgerBacked" true row;
+    assert_json_string "map lookup summary row" "mapType"
+      "Map<Bytes<32>, Uint<64>>" row;
+    assert_json_string "map lookup summary row" "declaredKeyType" "Bytes<32>"
       row;
-    assert_json_string "map lookup summary row"
-      "selectedValueMembershipBindingStatus"
-      "adapter-selected-value-membership-binding-witness-input-materialized" row;
-    assert_json_bool "map lookup summary row"
-      "selectedValueMembershipBindingInputBound" true row;
-    assert_json_bool "map lookup summary row"
-      "selectedValueMembershipBindingWitnessInputMaterialized" true row;
-    assert_json_bool "map lookup summary row"
-      "selectedValueMembershipBindingBound" false row;
-    assert_json_bool "map lookup summary row"
-      "selectedValueMembershipBindingHashAssertionBound" true row;
-    assert_json_string "map lookup summary row"
-      "selectedValueMembershipBindingHashAssertionOpcode" "assert" row;
-    assert_json_string "map lookup summary row"
-      "selectedValueMembershipBindingHashAlgorithm"
-      "persistent-hash-selected-value-entry-membership-v1" row;
-    assert_json_string "map lookup summary row"
-      "selectedValueMembershipBindingHashBindingStatus"
-      "selected-value-entry-membership-hash-asserted-against-binding-witness"
+    assert_json_string "map lookup summary row" "declaredValueType" "Uint<64>"
       row;
-    assert_json_string "map lookup summary row"
-      "selectedValueMembershipBindingHashAlignmentStatus"
-      "selected-value-entry-membership-hash-alignment-supported" row;
-    let hash_depends_on =
-      json_list_member "map lookup summary row"
-        "selectedValueMembershipBindingHashDependsOn" row
+    assert_json_string "map lookup summary row" "keyType" "Bytes<32>" row;
+    assert_json_string "map lookup summary row" "valueType" "Uint<64>" row;
+    assert_json_string "map lookup summary row" "proofInputPolicy"
+      "transcript-op-public-inputs" row;
+    assert_json_string "map lookup summary row" "duplicateKeyPolicyStatus"
+      "adapter-rejects-duplicate-normalized-map-keys-before-proof-runner" row;
+    let adapter_evidence =
+      json_list_member "map lookup summary row" "adapterBoundEvidence" row
     in
-    assert_bool "map lookup summary row hash depends on selected value"
-      (List.exists (( = ) (`String "selected-value-proof-input"))
-         hash_depends_on);
-    assert_bool "map lookup summary row hash depends on selected entry"
-      (List.exists (( = ) (`String "selected-entry-commitment"))
-         hash_depends_on);
-    assert_bool "map lookup summary row hash depends on membership proof"
-      (List.exists (( = ) (`String "membership-proof")) hash_depends_on);
-    assert_json_string "map lookup summary row"
-      "selectedValueMembershipBindingAssertionFailureCode"
-      "official-irsource-map-lookup-selected-value-membership-binding-assertion-failed"
-      row;
-    assert_json_string "map lookup summary row"
-      "selectedValueMembershipBindingFailureCode"
-      "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered"
-      row;
-    assert_json_bool "map lookup summary row" "selectedValueProofInputBound"
-      true row;
-    assert_json_bool "map lookup summary row" "mapRootProofInputBound" true row;
-    assert_json_bool "map lookup summary row"
-      "selectedEntryCommitmentProofInputBound" true row;
-    assert_json_bool "map lookup summary row"
-      "selectedEntryCommitmentAssertionBound" true row;
-    assert_json_bool "map lookup summary row" "duplicateKeyPolicyBound" true row;
-    assert_json_bool "map lookup summary row" "membershipProofInputBound" true row;
-    assert_json_bool "map lookup summary row"
-      "membershipProofWitnessInputMaterialized" true row;
-    assert_json_bool "map lookup summary row" "membershipProofBound" false row
+    assert_equal
+      ~printer:(fun evidence ->
+        Yojson.Safe.to_string (`List evidence))
+      [ `String "duplicate-key-rejection" ]
+      adapter_evidence;
+    let required_evidence =
+      json_list_member "map lookup summary row" "requiredEvidence" row
+    in
+    assert_equal
+      ~printer:(fun evidence ->
+        Yojson.Safe.to_string (`List evidence))
+      [
+        `String "disclosed-key";
+        `String "claimed-value-public-input";
+        `String "duplicate-key-rejection";
+      ]
+      required_evidence;
+    let row_blockers =
+      json_list_member "map lookup summary row" "candidateBlockers" row
+    in
+    assert_equal ~printer:string_of_int 0 (List.length row_blockers);
   | Error _ -> assert_failure "expected Midnight map lookup preview Ok"
 
 let pure_hash_midnight_source =

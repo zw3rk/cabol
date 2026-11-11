@@ -1,4 +1,3 @@
-lsp_compile_helper:5
 reg-c07-lexer-columns:15
 # RESIDUAL-CLOSURE 2026-10-05 stage-0 base failure record (R0).
 #
@@ -81,5 +80,10 @@ reg-c07-lexer-columns:15
 # keywords 7/7); removed (8 entries). reg-c07-lexer-columns:15 passed in both
 # runs but stays: its ruling records it as deterministic-in-environment
 # (temp-directory contention), so one passing run is not removal evidence.
-# lsp_compile_helper:5 still fails (midnight map-lookup evidence, expected
-# rowCount 1 got 0 at test/lsp/test_compile_helper.ml:1063) and stays.
+# 2026-11-11 (midnight rebased-UPLC branch midnight/rebased-uplc-20261110):
+# lsp_compile_helper:5 no longer fails and leaves the record. The Midnight
+# M2b/C1 transcript-bound map lookup preview expectation was updated in
+# test/lsp/test_compile_helper.ml (blockedRowCount 1->0, candidateBlockerCount
+# 2->0, loweringStatus transcript-bound-map-read) and the suite runs green
+# standalone (8/8). Removed from the signature list above; the INHERITED-4
+# paragraph is kept as history.

@@ -2122,8 +2122,9 @@ let structured_blocked_map_lookup_fixture () =
     expected_official_text_status = "official-text-candidate-ready";
     expected_raw_zkir_emitted = false;
     expected_official_zkir = false;
-    expected_official_ir_source_ready = false;
-    expected_lowering_status = "blocked-map-proof-semantics-not-lowered";
+    (* C1 promotes the lookup to a transcript-bound IR-source candidate. *)
+    expected_official_ir_source_ready = true;
+    expected_lowering_status = "transcript-bound-map-read";
     expected_read_only_lookup_evidence_status =
       "adapter-read-only-map-lookup-evidence-complete";
     expected_read_only_lookup_evidence_promotion_status =
@@ -2136,11 +2137,7 @@ let structured_blocked_map_lookup_fixture () =
       "adapter-selected-value-membership-binding-witness-input-materialized";
     expected_selected_value_membership_binding_semantic_binding_status =
       "blocked-official-selected-value-membership-binding-constraints-not-lowered";
-    expected_ir_source_blockers =
-      [
-        "official-irsource-map-lookup-membership-proof-constraints-not-lowered";
-        "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered";
-      ];
+    expected_ir_source_blockers = [];
     forbidden_status_fragments =
       [ "pretend-promoted"; "release-ready"; "officialZkirPromoted\": true" ];
   }
@@ -2413,20 +2410,20 @@ let validate_structured_blocked_map_lookup_fixture
            "official-text-candidate-ready"
       && not fixture.expected_raw_zkir_emitted
       && not fixture.expected_official_zkir
-      && not fixture.expected_official_ir_source_ready
+      && fixture.expected_official_ir_source_ready
     then []
     else
       [
         violation ~owner ~code:"CABOL-MODEL-MAP-LOOKUP-READINESS"
           ~message:
             "structured map-lookup fixture must keep plan/encoder structured \
-             while official ZKIR and raw ZKIR remain blocked";
+             with the IR source transcript-bound while official ZKIR and raw \
+             ZKIR remain blocked";
       ]
   in
   let evidence =
     if
-      String.equal fixture.expected_lowering_status
-        "blocked-map-proof-semantics-not-lowered"
+      String.equal fixture.expected_lowering_status "transcript-bound-map-read"
       && String.equal fixture.expected_read_only_lookup_evidence_status
            "adapter-read-only-map-lookup-evidence-complete"
       && String.equal
@@ -2442,18 +2439,15 @@ let validate_structured_blocked_map_lookup_fixture
            fixture
              .expected_selected_value_membership_binding_semantic_binding_status
            "blocked-official-selected-value-membership-binding-constraints-not-lowered"
-      && fixture.expected_ir_source_blockers
-         = [
-             "official-irsource-map-lookup-membership-proof-constraints-not-lowered";
-             "official-irsource-map-lookup-selected-value-membership-binding-constraints-not-lowered";
-           ]
+      && fixture.expected_ir_source_blockers = []
     then []
     else
       [
         violation ~owner ~code:"CABOL-MODEL-MAP-LOOKUP-EVIDENCE"
           ~message:
             "structured map-lookup fixture must model complete adapter \
-             evidence and blocked official membership semantics";
+             evidence with the IR source transcript-bound and no candidate \
+             blockers";
       ]
   in
   let forbidden =
