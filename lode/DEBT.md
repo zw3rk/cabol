@@ -3163,39 +3163,36 @@ scalar works (`q3-fn-arg-wsdata`: 1 on both). The element-read path
 for FUNCTION arguments must follow the ITEM B write kind instead of
 the integer fallback.
 
-### DEBT-CBL85-MARK-FLOW-LENIENCY: the CBL-85 CALL/binder proof is flow-insensitive (open, accepted)
+### DEBT-CBL85-MARK-FLOW-LENIENCY: the CBL-85 proof stays lenient for CALL-written names (open, accepted)
 
-**OPEN (rewritten 2026-11-12, lane 76 r3; controller ruling).**
-The mark-based rule (`lane76_data_mark_live`, the `is_data_bound`
-consult, the `W_call` marking) is removed after review r2 B1/B2/B3.
-A `MOVE` source counts as Data only when proven at the `MOVE`:
-declared `USAGE DATA` (incl. `SCRIPT-PARAMETERS`), the active
-lane-34 binder fact (`Data`/`Utxo`), a Data `FUNCTION` result,
-`CURRENT-SPENDING-UTXO`, or a name whose every procedure write is
-an unconditional Data-returning `CALL` typed by the callee's own
-signature (`ctx.lane76_data_call_names`). Exactly these forms stay
-lenient (accepted gap, never a false refusal — the proof is sound,
-`Unknown` never refuses):
-- a `PIC`-declared name written by a `CALL RETURNING` Data value
-  with a competing write anywhere in the program — a plain rewrite
-  (`q1-call-rewrite`), a rewrite in a never-performed paragraph
-  (`x-leniency-call`), or an integer-returning `CALL`
-  (`data-equals`, `x-call-integer-call`): the proof needs EVERY
-  write to be an unconditional Data `CALL`;
-- a `PIC`-declared name whose only Data `CALL` production is
-  conditional (`x-call-conditional`): the initial value may still
-  be live at the `MOVE`, so the proof needs unconditional
-  (straight-line) production;
-- a raw `EVALUATE MATCHING` arm bind moved into a group
-  (`q2-match` shape, `x-leniency-match`): `lane34_binder_kind`
-  proves nothing for a pure arm bind, so it stays lenient
-  (`PIC`-converted binds unwrap and are not Data either way);
-- order blindness across paragraphs: the proof is flow-insensitive,
-  so an unconditional Data `CALL` in one paragraph proves a `MOVE`
-  in a paragraph that may run before the `CALL` executes.
+**OPEN (rewritten 2026-11-12, lane 76 r4; controller ruling, review r3 B1/B2/B3).**
+The CALL-name proof (`lane76_call_returns_data`, the write walk,
+`lane76_data_call_names_of_stmts`, the `ctx.lane76_data_call_names`
+set and both consumers) is deleted: a `CALL` is a statement, never
+a `MOVE` source, so rule (c) never fires through a name. A `MOVE`
+source counts as Data only when proven at the `MOVE`: declared
+`USAGE DATA` (incl. `SCRIPT-PARAMETERS`), the active lane-34
+binder fact (`Data`/`Utxo`), or a direct Data-typed expression (a
+Data `FUNCTION` result, `CURRENT-SPENDING-UTXO`). Exactly these
+forms stay lenient (accepted gap, by controller ruling):
+- every name written by `CALL RETURNING`, declared `PIC` or
+  undeclared: `new-call-no-competing` (a `CALL` into `PIC X(3)`
+  with the group `MOVE` observed as a silent no-op — `GA = 0 AND
+  GB = "abc"` gives 1 on BASE, byte-identical UPLC) and
+  `new-callee-map-undeclared` (BASE 7, byte-identical);
+- pure `EVALUATE MATCHING` arm binds moved into a group
+  (`extra-nested-match`: nested binds with the group `MOVE`
+  observed as a silent no-op — BASE 1, byte-identical; the
+  `q2-match` shape and `x-leniency-match` likewise stay lenient
+  since `lane34_binder_kind` proves nothing for a pure arm bind);
+- `PIC` names with other writes: a plain rewrite
+  (`q1-call-rewrite`, BASE 7, byte-identical) or a competing write
+  in a never-performed paragraph (`x-leniency-call`, silent no-op
+  observed on BASE — `GA = 0 AND GB = "abc"` gives 1,
+  byte-identical).
 Every lenient form above is a silent no-op on BASE too (BASE never
 refuses; the lowering path is untouched when no proof fires), so
-none is a regression: `x-leniency-call` and `x-leniency-match`
-produce byte-identical UPLC on BASE and HEAD and return 1 in pluc.
-Close by replacing the program-wide write facts with a per-`MOVE`-site
-last-write analysis over the single lowering path.
+none is a regression. Close by re-proving one of these forms Data
+only under a new controller ruling; the current rules ((a)
+declaration, (b) active binder, (c) direct Data expression) are
+complete.
