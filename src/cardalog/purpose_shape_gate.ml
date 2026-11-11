@@ -100,7 +100,9 @@ let is_gate_name name =
   String.length name >= String.length prefix
   && String.sub name 0 (String.length prefix) = prefix
 
-(** All gate binders in a gate term, for source-map evidence. *)
+(** All gate binders in a gate term, for source-map evidence. Note: the
+    [shared_k_clog_join_*] join binders have no source site; harmless
+    while the FC05/FC06 routes refuse [cardalog map]. *)
 let binder_names term =
   let acc = Hashtbl.create 64 in
   let record name = if is_gate_name name then Hashtbl.replace acc name true in
