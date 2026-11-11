@@ -1670,7 +1670,7 @@ let t_r11_case_void_lower_refuses _ =
   assert_cli_c84_refused_every_level ~label:"c67-r11-case-void"
     ~needle:"TO k" ~needle_offset:3
     ~message:
-      ("k is not declared; did you mean K (declared at 20:12)? Names \
+      ("k is not declared; did you mean K (declared at 20:28)? Names \
         are case-sensitive.")
     (map_stmts_program ~contract:"C67-R11-CASE-VOID" ~ws:""
        ~linkage:(linkage_map_block "M MAP-OF BYTESTRING TO BYTESTRING")
@@ -1688,7 +1688,7 @@ let t_r11_case_rebind_lower_refuses _ =
   assert_cli_c84_refused_every_level ~label:"c67-r11-case-rebind"
     ~needle:"VARYING k" ~needle_offset:8
     ~message:
-      ("k is not declared; did you mean K (declared at 21:12)? Names \
+      ("k is not declared; did you mean K (declared at 21:28)? Names \
         are case-sensitive.")
     (map_stmts_program ~contract:"C67-R11-CASE-REBIND"
        ~ws:ws_search_table_only
