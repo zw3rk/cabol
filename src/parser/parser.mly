@@ -218,9 +218,11 @@ let r4p1c_reset_params () = Hashtbl.reset r4p1c_params_by_division
    [identification_division] reduction, which always precedes any
    statement reduction of the same parse, so a previous same-process
    parse can never leak entries. Only refusal-consumed positions are
-   recorded: SEARCH VARYING and VARYING MAP binders install
-   flow-local bindings in the transform and are never refused, so
-   they contribute no entry. *)
+   recorded: VARYING MAP binders install flow-local bindings in the
+   transform and are never refused, so they contribute no entry.
+   SEARCH VARYING records its operand (lane 65 r3: a LINKAGE item
+   there is a CBL-57 refusal, an undeclared name on an INDEXED BY
+   table a CBL-83 refusal). *)
 let cbl57_write_spans : (loc * loc list) list ref = ref []
 
 (* CBL-57 finding 5: the same entries keyed by the statement node the
@@ -3263,16 +3265,21 @@ set_statement:
 
 search_statement:
   | SEARCH table = IDENTIFIER
-    varying = option(search_varying)
+    varying = search_varying_opt
     at_end = search_at_end
     when_clauses = nonempty_list(search_when)
     END_SEARCH
-    { mk_node (SearchStmt (SearchBasic {
+    { let stmt = mk_node (SearchStmt (SearchBasic {
         table_name = table;
-        varying = varying;
+        varying = Option.map fst varying;
         at_end = at_end;
         when_clauses = when_clauses
-      })) $startpos $endpos }
+      })) $startpos $endpos in
+      (* CBL-57 write_spans order: [varying]. *)
+      (match varying with
+       | Some (_, lloc) -> cbl57_record_write_span stmt [lloc]
+       | None -> ());
+      stmt }
   | SEARCH ALL table = IDENTIFIER
     at_end = search_at_end
     when_clause = search_when
@@ -3283,8 +3290,9 @@ search_statement:
         when_clause = when_clause
       })) $startpos $endpos }
 
-search_varying:
-  | VARYING id = IDENTIFIER { id }
+search_varying_opt:
+  | (* empty *) { None }
+  | VARYING id = IDENTIFIER { Some (id, mk_loc $startpos(id) $endpos(id)) }
 
 search_at_end:
   | { [] } (* AT END is optional *)

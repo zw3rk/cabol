@@ -2924,6 +2924,119 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
   in
   List.sort_uniq String.compare (List.fold_left collect [] stmts)
 
+(** Lane 65 r2 (B4): every SEARCH-stepped name that stays readable
+    after an inline loop — the INDEXED BY indices of searched tables
+    plus entry-readable VARYING items (see
+    [Transform_expr.search_varying_reads_as_integer]) — for loop
+    accumulator threading, so they hold their last value after
+    [END-PERFORM] as in COBOL. Coverage mirrors
+    [direct_sites_in_stmts]: IF/EVALUATE (MATCHING) arms, SEARCH
+    WHEN/AT END arms, every inline loop form (VARYING, UNTIL, TIMES,
+    TestAfter, VARYING MAP), and ADD/SUBTRACT/COMPUTE NOT ON SIZE
+    ERROR handlers. Performed paragraphs expand through [ctx]
+    exactly like [collect_body_mutations], so a SEARCH in a
+    performed paragraph threads too. Unreadable VARYING spellings
+    (and the implicit [<table>_IDX] alias, which has no outer
+    binding) keep their historical scope: the loop body still binds
+    them, and an outer read behaves exactly as before. Loops without
+    SEARCH return [], so their terms are byte-identical. *)
+let collect_search_stepped_indices ctx stmts =
+  let visited = Hashtbl.create 16 in
+  let para_stmts = ctx.Transform_context.paragraph_stmts in
+  let para_names = ctx.Transform_context.paragraph_names in
+  let rec collect acc (stmt : Cabol_common.Ast.statement Cabol_common.Ast.node) =
+    match stmt.node with
+    | Cabol_common.Ast.SearchStmt
+        (Cabol_common.Ast.SearchBasic
+           { table_name; varying; at_end; when_clauses }) ->
+        let acc = List.fold_left collect acc at_end in
+        let acc =
+          List.fold_left
+            (fun acc (_, ss) -> List.fold_left collect acc ss)
+            acc when_clauses
+        in
+        let acc =
+          match Transform_expr.first_indexed_by_name ctx table_name with
+          | Some idx -> idx :: acc
+          | None -> acc
+        in
+        (match varying with
+        | Some v
+          when Transform_expr.search_varying_reads_as_integer ctx v ->
+            v :: acc
+        | _ -> acc)
+    | Cabol_common.Ast.SearchStmt
+        (Cabol_common.Ast.SearchAll { table_name; at_end; when_clause }) ->
+        let _, ss = when_clause in
+        let acc = List.fold_left collect (List.fold_left collect acc at_end) ss in
+        (match Transform_expr.first_indexed_by_name ctx table_name with
+        | Some idx -> idx :: acc
+        | None -> acc)
+    | Cabol_common.Ast.IfStmt { then_stmts; else_stmts; _ } ->
+        let acc = List.fold_left collect acc then_stmts in
+        (match else_stmts with
+        | Some stmts -> List.fold_left collect acc stmts
+        | None -> acc)
+    | Cabol_common.Ast.EvaluateStmt { when_clauses; when_other; _ } ->
+        let acc =
+          List.fold_left
+            (fun acc (_, ss) -> List.fold_left collect acc ss)
+            acc when_clauses
+        in
+        (match when_other with
+        | Some stmts -> List.fold_left collect acc stmts
+        | None -> acc)
+    | Cabol_common.Ast.EvaluateMatchingStmt { arms; when_other; _ } ->
+        let acc =
+          List.fold_left
+            (fun acc arm ->
+              List.fold_left collect acc arm.Cabol_common.Ast.arm_stmts)
+            acc arms
+        in
+        (match when_other with
+        | Some stmts -> List.fold_left collect acc stmts
+        | None -> acc)
+    | Cabol_common.Ast.PerformStmt
+        (Cabol_common.Ast.PerformVarying { body; _ }
+        | Cabol_common.Ast.PerformUntil { body; _ }
+        | Cabol_common.Ast.PerformVaryingMap { body; _ }
+        | Cabol_common.Ast.PerformTimes { body; _ }) ->
+        List.fold_left collect acc body
+    | Cabol_common.Ast.PerformStmt (Cabol_common.Ast.PerformTestAfter inner) -> (
+        match inner with
+        | Cabol_common.Ast.PerformVarying { body; _ }
+        | Cabol_common.Ast.PerformUntil { body; _ }
+        | Cabol_common.Ast.PerformVaryingMap { body; _ }
+        | Cabol_common.Ast.PerformTimes { body; _ } ->
+            List.fold_left collect acc body
+        | Cabol_common.Ast.PerformTestAfter _
+        | Cabol_common.Ast.PerformParagraph _
+        | Cabol_common.Ast.PerformThru _ ->
+            acc)
+    | Cabol_common.Ast.PerformStmt (Cabol_common.Ast.PerformParagraph name) ->
+        collect_named acc name
+    | Cabol_common.Ast.PerformStmt
+        (Cabol_common.Ast.PerformThru { from_para; to_para }) ->
+        List.fold_left collect_named acc
+          (thru_range_names para_names from_para to_para)
+    | Cabol_common.Ast.AddStmt { not_on_size_error; _ }
+    | Cabol_common.Ast.SubtractStmt { not_on_size_error; _ }
+    | Cabol_common.Ast.ComputeStmt { not_on_size_error; _ } -> (
+        match not_on_size_error with
+        | Some stmts -> List.fold_left collect acc stmts
+        | None -> acc)
+    | _ -> acc
+  and collect_named acc name =
+    if Hashtbl.mem visited name then acc
+    else begin
+      Hashtbl.replace visited name ();
+      match List.assoc_opt name para_stmts with
+      | None -> acc
+      | Some pstmts -> List.fold_left collect acc pstmts
+    end
+  in
+  List.sort_uniq String.compare (List.fold_left collect [] stmts)
+
 (* {1 PERFORM transforms} *)
 
 (** Transform PERFORM para1 THRU para2: execute all paragraphs in
@@ -3152,6 +3265,13 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     List.sort_uniq String.compare
       (mutated @ function_writes_in_body ctx body)
   in
+  (* Lane 65 r2 (B4): also thread SEARCH-stepped INDEXED BY indices
+     and VARYING items, so they hold their last value after the
+     loop as in COBOL. *)
+  let mutated =
+    List.sort_uniq String.compare
+      (mutated @ collect_search_stepped_indices ctx body)
+  in
   (* DEF-B-10: COBOL names are case-insensitive; the lexer preserves
      case, so `PERFORM VARYING ws-i` must still exclude the `WS-I`
      accumulator by spelling-insensitive comparison. *)
@@ -3367,6 +3487,13 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     List.sort_uniq String.compare
       (mutated @ function_writes_in_body ctx body)
   in
+  (* Lane 65 r2 (B4): also thread SEARCH-stepped INDEXED BY indices
+     and VARYING items, so they hold their last value after the
+     loop as in COBOL. *)
+  let mutated =
+    List.sort_uniq String.compare
+      (mutated @ collect_search_stepped_indices ctx body)
+  in
   let inner_overrides =
     List.map
       (fun acc ->
@@ -3578,6 +3705,14 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
   let mutated =
     List.sort_uniq String.compare
       (mutated @ function_writes_in_body ctx body)
+  in
+  (* Lane 65 r2 (B4): also thread SEARCH-stepped INDEXED BY indices
+     and VARYING items, so they hold their last value after the
+     loop as in COBOL (the key/value exclusion below still
+     applies). *)
+  let mutated =
+    List.sort_uniq String.compare
+      (mutated @ collect_search_stepped_indices ctx body)
   in
   let accumulators =
     List.filter
@@ -3856,6 +3991,13 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
   let mutated =
     List.sort_uniq String.compare
       (mutated @ function_writes_in_body ctx body)
+  in
+  (* Lane 65 r2 (B4): also thread SEARCH-stepped INDEXED BY indices
+     and VARYING items, so they hold their last value after the
+     loop as in COBOL. *)
+  let mutated =
+    List.sort_uniq String.compare
+      (mutated @ collect_search_stepped_indices ctx body)
   in
   let same_name = String.uppercase_ascii in
   let accumulators =
@@ -4472,6 +4614,130 @@ let transitive_writes paragraph_names para_stmts condition_values =
   done;
   writes
 
+(** Lane 65 (ITEM A): transitive SEARCH stepped-index updates per
+    paragraph — every spelling the lowering's unrolled position
+    TLets bind, for SEARCH statements anywhere in the paragraph
+    body (nested IF/EVALUATE/SEARCH arms included — lane 65 r2 B3:
+    WHEN/AT END arms and PERFORM TIMES/TestAfter bodies too), plus
+    everything callees update. Iterated to a fixpoint like
+    [transitive_writes];
+    cyclic paragraphs are excluded from function compilation before
+    this map is consulted. A shared function returns these through
+    its continuation alongside [results] writes, so post-call index
+    reads match the pasted form (which splices the rest inside the
+    position TLets). Unlike [transitive_writes] this never feeds
+    loop-accumulator threading: indices are iteration rebinds, and
+    every return-continuation site sits inside the position TLets
+    (or reads the entry parameter), so the names are always bound
+    at the return application. *)
+let transitive_search_indices ~ctx paragraph_names para_stmts =
+  let rec walk_ss acc = function
+    | [] -> acc
+    | (s : Cabol_common.Ast.statement Cabol_common.Ast.node) :: rest ->
+        walk_ss (walk_stmt acc s) rest
+  and walk_stmt acc s =
+    match s.Cabol_common.Ast.node with
+    | Cabol_common.Ast.SearchStmt
+        (Cabol_common.Ast.SearchBasic
+           { table_name; varying; at_end; when_clauses }) ->
+        (* Lane 65 r2 (B3): a SEARCH nested in a WHEN/AT END arm
+           steps its indices too — recurse into every arm body,
+           mirroring [direct_sites_in_stmts]. *)
+        let acc = walk_ss acc at_end in
+        let acc =
+          List.fold_left
+            (fun a (_, ss) -> walk_ss a ss)
+            acc when_clauses
+        in
+        Transform_expr.search_stepped_indices ctx table_name varying
+        @ acc
+    | Cabol_common.Ast.SearchStmt
+        (Cabol_common.Ast.SearchAll { table_name; at_end; when_clause }) ->
+        (* Lane 65 r2 (B3): as above for SEARCH ALL. *)
+        let _, ss = when_clause in
+        let acc = walk_ss (walk_ss acc at_end) ss in
+        Transform_expr.search_stepped_indices ctx table_name None @ acc
+    | Cabol_common.Ast.PerformStmt
+        (Cabol_common.Ast.PerformVarying { body; _ }
+        | Cabol_common.Ast.PerformUntil { body; _ }
+        | Cabol_common.Ast.PerformVaryingMap { body; _ }
+        | Cabol_common.Ast.PerformTimes { body; _ }) ->
+        walk_ss acc body
+    | Cabol_common.Ast.PerformStmt (Cabol_common.Ast.PerformTestAfter inner) -> (
+        (* Lane 65 r2 (B3): the wrapper is transparent — mirror
+           [direct_sites_in_stmts]. *)
+        match inner with
+        | Cabol_common.Ast.PerformVarying { body; _ }
+        | Cabol_common.Ast.PerformUntil { body; _ }
+        | Cabol_common.Ast.PerformVaryingMap { body; _ }
+        | Cabol_common.Ast.PerformTimes { body; _ } ->
+            walk_ss acc body
+        | Cabol_common.Ast.PerformTestAfter _
+        | Cabol_common.Ast.PerformParagraph _
+        | Cabol_common.Ast.PerformThru _ ->
+            acc)
+    | Cabol_common.Ast.IfStmt { then_stmts; else_stmts; _ } ->
+        let acc = walk_ss acc then_stmts in
+        (match else_stmts with Some es -> walk_ss acc es | None -> acc)
+    | Cabol_common.Ast.EvaluateStmt { when_clauses; when_other; _ } ->
+        let acc =
+          List.fold_left (fun a (_, ss) -> walk_ss a ss) acc when_clauses
+        in
+        (match when_other with Some ss -> walk_ss acc ss | None -> acc)
+    | Cabol_common.Ast.EvaluateMatchingStmt { arms; when_other; _ } ->
+        let acc =
+          List.fold_left
+            (fun a arm -> walk_ss a arm.Cabol_common.Ast.arm_stmts)
+            acc arms
+        in
+        (match when_other with Some ss -> walk_ss acc ss | None -> acc)
+    | Cabol_common.Ast.AddStmt { on_size_error; not_on_size_error; _ }
+    | Cabol_common.Ast.SubtractStmt { on_size_error; not_on_size_error; _ }
+    | Cabol_common.Ast.ComputeStmt { on_size_error; not_on_size_error; _ }
+      ->
+        let opt a = function Some ss -> walk_ss a ss | None -> a in
+        opt (opt acc on_size_error) not_on_size_error
+    | _ -> acc
+  in
+  let direct name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> walk_ss [] stmts
+    | None -> []
+  in
+  let names = List.map fst para_stmts in
+  let callees name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> direct_callees paragraph_names stmts
+    | None -> []
+  in
+  let indices = Hashtbl.create (max 16 (List.length names)) in
+  List.iter (fun n -> Hashtbl.replace indices n (direct n)) names;
+  let max_iters = max 4 (4 * List.length names) in
+  let iter = ref 0 in
+  let changed = ref true in
+  while !changed && !iter < max_iters do
+    changed := false;
+    incr iter;
+    List.iter
+      (fun name ->
+        let cur = Hashtbl.find indices name in
+        let add =
+          List.concat_map
+            (fun c ->
+              match Hashtbl.find_opt indices c with
+              | Some w -> w
+              | None -> [])
+            (callees name)
+        in
+        let merged = List.sort_uniq String.compare (cur @ add) in
+        if merged <> cur then begin
+          Hashtbl.replace indices name merged;
+          changed := true
+        end)
+      names
+  done;
+  indices
+
 (** Paragraphs that can reach themselves through PERFORM edges. These
     keep today's behaviour: pasted, so the substitution fixed point
     still rejects true cycles exactly as today. *)
@@ -5072,6 +5338,12 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
   let trans_array_pos_of name =
     match Hashtbl.find_opt trans_a name with Some m -> m | None -> []
   in
+  (* Lane 65 (ITEM A): transitive SEARCH stepped-index updates, for
+     the [results] threading below. *)
+  let trans_i = transitive_search_indices ~ctx paragraph_names para_stmts in
+  let trans_indices_of name =
+    match Hashtbl.find_opt trans_i name with Some r -> r | None -> []
+  in
   let cyclic = cyclic_paragraphs paragraph_names para_stmts in
   let linkage = linkage_declared_names ctx in
   let mem_ident v vs =
@@ -5313,8 +5585,25 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
                     overrides;
                     linkage_params;
                     linkage_unwrap;
+                    (* Lane 65 (ITEM A): SEARCH stepped indices that
+                       the call already passes as parameters ride
+                       the results alongside writes, so a shared
+                       SEARCH leaves the index holding the found
+                       (or occurs+1) position exactly like the
+                       pasted form. The intersection is exact
+                       (case-sensitive, like the binders): a
+                       stepped spelling the call does not pass has
+                       no binding at the return-continuation sites
+                       outside the position TLets, so returning it
+                       would unbind the term. Spellings outside the
+                       intersection keep today's capture: passed
+                       when read, otherwise paragraph-local. *)
                     results =
-                      List.sort_uniq String.compare writes;
+                      List.sort_uniq String.compare
+                        (writes
+                        @ List.filter
+                            (fun v -> List.mem v params)
+                            (trans_indices_of name));
                   })
   in
   let selected =

@@ -434,6 +434,127 @@ let is_iteration_binder ctx name =
 let filter_cbl62_kind ctx name kind =
   if is_cbl62_exempt ctx name then K_unknown else kind
 
+(** Lane 65 (ITEM A): the INDEXED BY index name declared on
+    [table_name]'s own OCCURS clause over explicit entry lists (the
+    context-based [first_indexed_by_name] below wraps this).
+    [None] for tables without INDEXED BY and for unknown names. *)
+let first_indexed_by_name_entries working_storage_entries linkage_records
+    table_name =
+  let rec scan entries =
+    List.find_map
+      (fun entry ->
+        match entry.node with
+        | DataDescription d when same_ident d.name table_name -> (
+            match d.occurs with
+            | Some (_, Some idx) -> Some (Some idx)
+            | _ -> Some None)
+        | DataDescription d -> scan d.subordinates
+        | ConditionName _ -> None)
+      entries
+  in
+  match scan working_storage_entries with
+  | Some found -> found
+  | None -> (
+      match
+        List.find_map (fun (_, _, entries) -> scan entries) linkage_records
+      with
+      | Some found -> found
+      | None -> None)
+
+(** Lane 65 (ITEM A): [search_stepped_indices] over explicit entry
+    lists (see the context-based wrapper below for the rule). *)
+let search_stepped_indices_entries working_storage_entries linkage_records
+    table_name varying =
+  let implicit = table_name ^ "_IDX" in
+  let add_uniq acc name =
+    if List.exists (fun u -> same_ident u name) acc then acc
+    else acc @ [ name ]
+  in
+  match
+    first_indexed_by_name_entries working_storage_entries linkage_records
+      table_name
+  with
+  | None -> (
+      match varying with
+      | Some v -> [ v ]
+      | None -> [ implicit ])
+  | Some idx -> (
+      let base =
+        match varying with
+        | Some v -> [ v ]
+        | None -> [ idx ]
+      in
+      let base =
+        if List.exists (fun u -> same_ident u idx) base then base
+        else base @ [ idx ]
+      in
+      add_uniq base implicit)
+
+let first_indexed_by_name ctx table_name =
+  first_indexed_by_name_entries ctx.working_storage_entries
+    ctx.linkage_records table_name
+
+let search_stepped_indices ctx table_name varying =
+  search_stepped_indices_entries ctx.working_storage_entries
+    ctx.linkage_records table_name varying
+
+(** Lane 65 r2 (B2/B4): whether a [SEARCH ... VARYING] name reads as
+    a plain integer in the pre-SEARCH context, so the COBOL
+    parallel-increment offset — and inline-loop accumulator threading
+    — can be computed from its entry value. True for flow-local
+    bindings (an outer SEARCH position [TLet], a loop counter or
+    accumulator: integers by construction; tables excluded), for
+    declared [INDEXED BY] names of any table (the program-outermost
+    [TLet] binds 1 and [SET] rebinds an integer), and for declared
+    data items with a numeric-storage picture (a LINKAGE one arrives
+    as Data and is unwrapped by the caller — see
+    [search_varying_is_data]). Anything else (undeclared names,
+    groups, alphanumeric items) keeps the legacy position-literal
+    binding, so those programs still compile exactly as before. *)
+let search_varying_reads_as_integer ctx v =
+  match List.assoc_opt v ctx.local_overrides with
+  | Some (_, K_table _) -> false
+  | Some _ -> true
+  | None ->
+      (* Declared [INDEXED BY] on any table (self-contained scan:
+         [collect_data_index_names] is defined later in this file). *)
+      let rec is_index entries =
+        List.exists
+          (fun entry ->
+            match entry.node with
+            | DataDescription d -> (
+                (match d.occurs with
+                | Some (_, Some idx) -> same_ident idx v
+                | _ -> false)
+                || is_index d.subordinates)
+            | ConditionName _ -> false)
+          entries
+      in
+      if
+        is_index ctx.working_storage_entries
+        || List.exists
+             (fun (_, _, entries) -> is_index entries)
+             ctx.linkage_records
+      then true
+      else (
+        match find_data_desc ctx v with
+        | None -> false
+        | Some _ -> (
+            match find_pic ctx v with
+            | Some pic -> Transform_perf.pic_is_numeric_storage pic
+            | None -> false))
+
+(** Lane 65 r2 (B2): whether the [VARYING] entry read needs a Data
+    unwrap — exactly the dynamic-subscript rule ([transform_operand]'s
+    [OpArrayAccess] arm): a LINKAGE-denoting name not shadowed by a
+    flow-local binding arrives as Data. Callers unwrap with
+    [PUnIData]; every other readable name reads as a raw integer. *)
+let search_varying_is_data ctx v =
+  (not (List.mem_assoc v ctx.local_overrides))
+  && Field_resolver.find_field_hierarchical ctx.linkage_records
+       ctx.linkage_param_names v
+     <> None
+
 (** Pre-pass: collect the multiply-bound names of a program
     (case-insensitive: the result holds uppercase spellings bound
     twice or more). Sources: every [DataDescription] name in
@@ -442,9 +563,10 @@ let filter_cbl62_kind ctx name kind =
     LINKAGE record names themselves; every condition name (88);
     every SELECT-bound name in the ENVIRONMENT DIVISION; every
     SCRIPT-PARAMETERS name; every EVALUATE MATCHING arm bind (["_"]
-    excluded, like the lowering); every SEARCH binder (the VARYING
-    index, or the synthesized [<table>_IDX] when no VARYING names
-    one) and every PERFORM VARYING MAP key/value; the PROCEDURE
+    excluded, like the lowering); every SEARCH binder (the stepped
+    set — VARYING name and/or first INDEXED BY index and/or the
+    synthesized [<table>_IDX]; lane 65 ITEM A) and every PERFORM
+    VARYING MAP key/value; the PROCEDURE
     USING name and every entry USING name. Accumulators, LINKAGE
     leaf caches and threaded function-paragraph parameters carry the
     SAME item's value (exactly like PERFORM VARYING accumulators),
@@ -523,13 +645,16 @@ let compute_cbl62_multiply_bound (prog : Cabol_common.Ast.program) : string list
         (match on_size_error with Some s -> walk_stmts s | None -> ());
         (match not_on_size_error with Some s -> walk_stmts s | None -> ())
     | SearchStmt (SearchBasic { varying; table_name; at_end; when_clauses }) ->
-        (match varying with
-        | Some v -> bump v
-        | None -> bump (table_name ^ "_IDX"));
+        (* Lane 65 (ITEM A): every index the lowering steps binds. *)
+        List.iter bump
+          (search_stepped_indices_entries data.working_storage
+             data.linkage_records table_name varying);
         walk_stmts at_end;
         List.iter (fun (_, s) -> walk_stmts s) when_clauses
     | SearchStmt (SearchAll { table_name; at_end; when_clause }) ->
-        bump (table_name ^ "_IDX");
+        List.iter bump
+          (search_stepped_indices_entries data.working_storage
+             data.linkage_records table_name None);
         walk_stmts at_end;
         walk_stmts (snd when_clause)
     | _ -> ()
@@ -3717,18 +3842,18 @@ let check_cbl77_program ctx prog =
       | SearchStmt
           (SearchBasic { table_name; varying; at_end; when_clauses }) ->
           check_cbl77_bare ctx ~loc:(id_loc sloc table_name) table_name;
-          let index_var =
-            match varying with
-            | Some v -> v
-            | None -> table_name ^ "_IDX"
-          in
+          (* Lane 65 (ITEM A): the WHEN conditions observe every
+             stepped index through the binders (the lowering
+             evaluates them in [inner_ctx] with each stepped
+             override installed). *)
+          let stepped = search_stepped_indices ctx table_name varying in
           let ctx' =
             {
               ctx with
               local_overrides =
-                (index_var, (index_var, K_element))
-                :: ctx.local_overrides;
-              iteration_binders = index_var :: ctx.iteration_binders;
+                List.map (fun v -> (v, (v, K_element))) stepped
+                @ ctx.local_overrides;
+              iteration_binders = stepped @ ctx.iteration_binders;
             }
           in
           (* CBL-77 (lane 39): the WHEN conditions observe the SEARCH
@@ -3744,14 +3869,14 @@ let check_cbl77_program ctx prog =
           stmts ctx' at_end
       | SearchStmt (SearchAll { table_name; at_end; when_clause }) ->
           check_cbl77_bare ctx ~loc:(id_loc sloc table_name) table_name;
+          let stepped = search_stepped_indices ctx table_name None in
           let ctx' =
             {
               ctx with
               local_overrides =
-                (table_name ^ "_IDX", (table_name ^ "_IDX", K_element))
-                :: ctx.local_overrides;
-              iteration_binders =
-                (table_name ^ "_IDX") :: ctx.iteration_binders;
+                List.map (fun v -> (v, (v, K_element))) stepped
+                @ ctx.local_overrides;
+              iteration_binders = stepped @ ctx.iteration_binders;
             }
           in
           let w, body = when_clause in
@@ -5945,23 +6070,24 @@ let lane37_search_homonym_int ctx v =
     positions the WHEN bodies are absent from the term and walked
     not at all. *)
 let lane37_search_scopes ctx scope table_name varying =
-  let entry_opt =
-    match varying with
-    | None -> Some (ScopeSearch (table_name ^ "_IDX"))
-    | Some v -> Some (ScopeSearch v)
+  (* Lane 65 (ITEM A): one entry per stepped index — the WHEN
+     bodies (and, on the exhausted path, AT END) observe every
+     stepped spelling through the lowering's position TLets. *)
+  let entries =
+    List.map
+      (fun v -> ScopeSearch v)
+      (search_stepped_indices ctx table_name varying)
   in
   let positions = lane37_search_has_positions ctx table_name in
-  let when_scope =
-    match entry_opt with
-    | Some e when positions -> e :: scope
-    | _ -> scope
-  in
+  let when_scope = if positions then entries @ scope else scope in
   let at_end_scope =
-    match entry_opt with
-    | Some (ScopeSearch v as e)
-      when positions || lane37_search_homonym_int ctx v ->
-        e :: scope
-    | _ -> scope
+    List.filter
+      (function
+        | ScopeSearch v ->
+            positions || lane37_search_homonym_int ctx v
+        | _ -> false)
+      entries
+    @ scope
   in
   (when_scope, at_end_scope, positions)
 
@@ -6122,12 +6248,15 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
       let when_scope, at_end_scope, positions =
         lane37_search_scopes ctx scope table_name varying
       in
-      let index_var =
-        match varying with Some v -> v | None -> table_name ^ "_IDX"
-      in
+      (* Lane 65 (ITEM A): every stepped index binds a surviving
+         [Int] write (one position TLet per spelling). *)
+      let stepped = search_stepped_indices ctx table_name varying in
       (if positions then
-         at_here ~binder:true (lane37_write_keys ctx index_var)
-           (W_always `Int) (Some index_var)
+         List.concat_map
+           (fun index_var ->
+             at_here ~binder:true (lane37_write_keys ctx index_var)
+               (W_always `Int) (Some index_var))
+           stepped
        else [])
       @ lane37_writes_of_stmts ctx at_end_scope at_end
       @ (if positions then
@@ -6140,13 +6269,16 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
       let when_scope, at_end_scope, positions =
         lane37_search_scopes ctx scope table_name None
       in
-      (* Z1: same surviving index binding as SearchBasic (the
-         synthesized [<table>_IDX]; usually unreferenceable, hence a
+      (* Z1: same surviving index binding as SearchBasic (lane 65:
+         every stepped spelling; usually unreferenceable, hence a
          no-op write, but exact when a homonym names it). *)
-      let index_var = table_name ^ "_IDX" in
+      let stepped = search_stepped_indices ctx table_name None in
       (if positions then
-         at_here ~binder:true (lane37_write_keys ctx index_var)
-           (W_always `Int) (Some index_var)
+         List.concat_map
+           (fun index_var ->
+             at_here ~binder:true (lane37_write_keys ctx index_var)
+               (W_always `Int) (Some index_var))
+           stepped
        else [])
       @ lane37_writes_of_stmts ctx at_end_scope at_end
       @ (if positions then lane37_writes_of_stmts ctx when_scope body
@@ -6268,7 +6400,9 @@ and lane37_writes_of_opt_list ctx (scope : lane37_scope) = function
 (** Lane 34 round 11 (Z1, controller decision "shrink the seam"):
     every spelling a binder form binds, anywhere in the program — one
     uppercase entry per binder occurrence, so multiplicity counts.
-    SEARCH VARYING index (gated on unrolled positions exactly like
+    SEARCH stepped indices (lane 65 ITEM A: the VARYING name and/or
+    first INDEXED BY index and/or [<table>_IDX]; gated on unrolled
+    positions exactly like
     the write walk: with no position the lowering emits no index
     TLet), EVALUATE MATCHING arm bind (["_" ] binds nothing), PERFORM
     VARYING ... IN key/value install and PERFORM VARYING counter.
@@ -6287,11 +6421,10 @@ let rec lane34_binds_of_stmt ctx st =
   match st.node with
   | SearchStmt (SearchBasic { table_name; varying; at_end; when_clauses; _ })
     ->
-      let index_var =
-        match varying with Some v -> v | None -> table_name ^ "_IDX"
-      in
+      (* Lane 65 (ITEM A): every stepped spelling binds. *)
+      let stepped = search_stepped_indices ctx table_name varying in
       (if lane37_search_has_positions ctx table_name then
-         [ String.uppercase_ascii index_var ]
+         List.map String.uppercase_ascii stepped
        else [])
       @ lane34_binds_of_stmts ctx at_end
       @ List.concat_map
@@ -6299,9 +6432,10 @@ let rec lane34_binds_of_stmt ctx st =
           when_clauses
   | SearchStmt
       (SearchAll { table_name; at_end; when_clause = (_, body); _ }) ->
-      let index_var = table_name ^ "_IDX" in
+      (* Lane 65 (ITEM A): every stepped spelling binds. *)
+      let stepped = search_stepped_indices ctx table_name None in
       (if lane37_search_has_positions ctx table_name then
-         [ String.uppercase_ascii index_var ]
+         List.map String.uppercase_ascii stepped
        else [])
       @ lane34_binds_of_stmts ctx at_end
       @ lane34_binds_of_stmts ctx body
@@ -6588,6 +6722,23 @@ let lane37_linkage_desc_kind (d : data_description) =
     | Some pic when lane37_pic_is_alpha pic -> `Bytes
     | _ -> `Unknown
   else `Unknown
+
+(** Lane 65 (ITEM B): a [PIC X]/[PIC A] LINKAGE leaf declared
+    [USAGE BYTE-STRING] holds raw bytes at runtime exactly like a
+    DISPLAY alphanumeric leaf, so LENGTH OF measures its run-time
+    byte length through the same arm. [declared_type] preserves the
+    BYTE-STRING spelling; the [usage] itself is [Data], shared with
+    USAGE DATA, which keeps today's lowering. The OCCURS and
+    group gates at the use site apply unchanged (a bare OCCURS
+    leaf still refuses CBL-81, a group CBL-71). *)
+let lane37_linkage_is_byte_string_leaf (d : data_description) =
+  (not (has_data_children d))
+  && d.occurs = None && (not d.occurs_dynamic)
+  && d.map_of = None && (not d.optional_item)
+  && d.declared_type = Some DtByteString
+  && (match d.picture with
+     | Some pic -> lane37_pic_is_alpha pic
+     | None -> false)
 
 let lane37_linkage_kind ctx name =
   (* F3: the datum's own resolved chain — the same hierarchical
@@ -8517,32 +8668,78 @@ let refuse_bare_occurs_leaf_length_of ctx expr id linkage_chain =
               | Some (n, _) when n > 0 -> true
               | _ -> leaf.occurs_dynamic
             in
+            (* Lane 65 (ITEM C, N4): when the refused name is itself a
+               group, the hint names a subscripted PIC leaf under it
+               (a bare [H(1)] would still be a group and hit CBL-71);
+               leaves keep today's message. *)
+            let rec first_pic_leaf subs =
+              List.find_map
+                (fun (entry : data_entry node) ->
+                  match entry.node with
+                  | DataDescription d -> (
+                      match d.picture with
+                      | Some _ when not (has_data_children d) -> Some d.name
+                      | _ -> first_pic_leaf d.subordinates)
+                  | ConditionName _ -> None)
+                subs
+            in
+            let group_hint occ_name table_phrase =
+              match first_pic_leaf leaf.subordinates with
+              | Some leaf_name ->
+                  Printf.sprintf
+                    "%s is a group element of the table %s %s; use a \
+                     subscripted PIC leaf, e.g. %s(1)"
+                    id occ_name table_phrase leaf_name
+              | None ->
+                  Printf.sprintf
+                    "%s is a group element of the table %s %s; \
+                     subscript the table to a PIC leaf"
+                    id occ_name table_phrase
+            in
+            let is_group = has_data_children leaf in
             if leaf_has_occurs then ()
             else
               match nearest_occurs_desc (List.rev rest_rev) with
               | None -> ()
               | Some occ -> (
                   let at = length_operand_loc expr () in
+                  let occ_name = occ.name in
                   match occ.occurs with
                   | Some (n, _) when n > 0 ->
+                      let message =
+                        if is_group then
+                          group_hint occ_name
+                            (Printf.sprintf "(OCCURS %d TIMES)" n)
+                        else
+                          Printf.sprintf
+                            "%s is an element of the table %s (OCCURS \
+                             %d TIMES); use a subscript, e.g. %s(1)"
+                            id occ_name n id
+                      in
                       Error.raise
-                        (Error.StringRule
-                           ( at,
-                             "CBL-81",
-                             Printf.sprintf
-                               "%s is an element of the table %s (OCCURS \
-                                %d TIMES); use a subscript, e.g. %s(1)"
-                               id occ.name n id ))
+                        (Error.StringRule (at, "CBL-81", message))
                   | _ when occ.occurs_dynamic ->
+                      let message =
+                        if is_group then
+                          Printf.sprintf
+                            "%s is a group element of the variable-length \
+                             table %s (OCCURS DYNAMIC); %s"
+                            id occ_name
+                            (match first_pic_leaf leaf.subordinates with
+                            | Some leaf_name ->
+                                Printf.sprintf
+                                  "use a subscripted PIC leaf, e.g. %s(1)"
+                                  leaf_name
+                            | None -> "subscript the table to a PIC leaf")
+                        else
+                          Printf.sprintf
+                            "%s is an element of the variable-length \
+                             table %s (OCCURS DYNAMIC); use a subscript, \
+                             e.g. %s(1)"
+                            id occ_name id
+                      in
                       Error.raise
-                        (Error.StringRule
-                           ( at,
-                             "CBL-81",
-                             Printf.sprintf
-                               "%s is an element of the variable-length \
-                                table %s (OCCURS DYNAMIC); use a \
-                                subscript, e.g. %s(1)"
-                               id occ.name id ))
+                        (Error.StringRule (at, "CBL-81", message))
                   | _ -> ()))
         | [] -> ())
     | None -> ()
@@ -11991,12 +12188,15 @@ and transform_arith_expr_body ~statement ctx expr =
                      the member hint reads the group's own members. *)
                   lower_length_of ctx expr kind (Some leaf) read_scalar id
               | leaf :: _
-                when lane37_linkage_desc_kind leaf = `Bytes ->
+                when lane37_linkage_desc_kind leaf = `Bytes
+                  || lane37_linkage_is_byte_string_leaf leaf ->
                   (* F2: a proven Bytes leaf measures the run-time
                      byte length of the lowering's own LINKAGE read —
                      unwrapping first only when that read binds Data
                      (direct access or read cache); a threaded
-                     paragraph parameter already holds the native. *)
+                     paragraph parameter already holds the native.
+                     Lane 65 (ITEM B): a PIC X/A USAGE BYTE-STRING
+                     leaf measures the same way. *)
                   let k = fresh_cont "len" in
                   let len_result = fresh_var "len_result" in
                   let v = fresh_var "len_bs" in
@@ -12203,6 +12403,56 @@ let refuse_undeclared_compare_operand ctx loc side =
               (Error.to_string (Error.UndefinedCondition ("<unknown>", id)))
         | _ -> ())
     | _ -> ()
+
+(** Lane 65 r3 (N1): whether [SEARCH ... VARYING v] over [table_name]
+    uses a name nothing declares. COBOL rejects an undeclared
+    identifier in VARYING position; the legacy literal binding hides
+    the mistake and (on an INDEXED BY table, where the scan starts
+    from the entry index) changes the value against MAIN. True only
+    on an INDEXED BY table — tables without one keep the legacy
+    binding byte-for-byte — and only when [v] would otherwise take
+    the legacy literal path ([search_varying_reads_as_integer] is
+    false) yet denotes no DATA DIVISION item ([find_data_desc] misses
+    WORKING-STORAGE and LINKAGE alike, so groups and alphanumeric
+    items keep their legacy binding), no flow-local binding sits in
+    [local_overrides] (loop counters, accumulators, outer SEARCH
+    positions, MAP binders — the [K_table] case reads as a table, not
+    an integer, but is still bound), [v] is not a spelled INDEXED BY
+    index or ScriptInfo identity name (both preamble- or
+    declaration-bound), and [v] is not the table's own first index
+    (which steps itself) or its implicit [<table>_IDX] compatibility
+    alias. Cardano target only (same gate as CBL-81); Midnight keeps
+    the legacy binding. The whole-program binder lists gate the check
+    (as in [refuse_undeclared_compare_operand]): a lowering-API
+    context with no program keeps MAIN's behavior. *)
+let search_varying_is_undeclared ctx table_name v =
+  ctx.cbl57_active
+  && ctx.program_binders_available
+  && (match first_indexed_by_name ctx table_name with
+  | None -> false
+  | Some first_idx when same_ident v first_idx -> false
+  | Some _ ->
+      (not (search_varying_reads_as_integer ctx v))
+      && find_data_desc ctx v = None
+      && (not (List.mem_assoc v ctx.local_overrides))
+      && (not (same_ident v (table_name ^ "_IDX")))
+      && not (is_scriptinfo_name v))
+
+(** Lane 65 r3 (N1): located CBL-83 refusal for an undeclared
+    [SEARCH ... VARYING] name on an INDEXED BY table (see
+    [search_varying_is_undeclared]), raised at the VARYING operand
+    (write_spans target 0, recorded by the parser). *)
+let refuse_undeclared_search_varying ctx table_name v =
+  if search_varying_is_undeclared ctx table_name v then
+    Error.raise
+      (Error.StringRule
+         ( write_operand_loc ctx ~target:0,
+           "CBL-83",
+           Printf.sprintf
+             "%s is not declared (no DATA DIVISION item, INDEXED BY \
+              index, or flow-local binder spells it); SEARCH VARYING \
+              needs a declared data item or index name."
+             v ))
 
 let rec transform_condition ?(position = "IF") ctx cond =
   TLocated (cond.loc, transform_condition_body ~position ctx cond)

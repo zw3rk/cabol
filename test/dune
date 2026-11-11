@@ -539,6 +539,20 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
+; Lane 65: SEARCH steps the first INDEXED BY index (found/at-end/start
+; positions, two-WHEN order, WS tables, implicit G_IDX alias, SEARCH
+; ALL, shared path) and LENGTH OF a BYTE-STRING LINKAGE leaf measures
+; run-time bytes. Evaluated with the real pluc on PATH (fail closed
+; when absent).
+(test
+ (name reg_search_indexed)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel cabol.validation ounit2 unix)
+ (modules reg_search_indexed)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 ; CBL-62: unsubscripted table-field references refuse with the located
 ; [CBL-62] diagnostic at every element position; whole-table positions
 ; (SEARCH, LENGTH OF, CONTAINS, DISPLAY, INSPECT target) and subscripted

@@ -4744,45 +4744,181 @@ and transform_search_stmt ctx = function
       transform_search_unrolled ctx table_name varying when_clauses at_end
   | SearchAll { table_name; at_end; when_clause } ->
       (* Linear scan — the CABOL grammar carries no sort key so binary
-         search isn't safe. Treat as a single-WHEN SearchBasic. *)
-      transform_search_unrolled ctx table_name None [when_clause] at_end
+         search isn't safe. Treat as a single-WHEN SearchBasic, but
+         COBOL ignores the entry index (lane 65 r2 B1): the ALL path
+         always starts at 1. *)
+      transform_search_unrolled ~ignore_entry:true ctx table_name None
+        [when_clause] at_end
 
 (** SEARCH compiles into an unrolled TIf chain over the static OCCURS
     count of [table_name]. At each index position the WHEN conditions
-    are tested in order with the index variable bound to the current
-    integer literal via [local_overrides]. A match runs its stmts and
-    short-circuits (subsequent positions aren't tested); a full scan
-    with no match falls through to [at_end].
+    are tested in order with the stepped index variables bound to the
+    current integer literal via [local_overrides]. A match runs its
+    stmts and short-circuits (subsequent positions aren't tested); a
+    full scan with no match falls through to [at_end].
+
+    Lane 65 (ITEM A): on a table WITH INDEXED BY the stepped set
+    comes from [Transform_expr.search_stepped_indices] — the first
+    INDEXED BY index is primary (a VARYING name takes the primary
+    slot and the table index steps in parallel, per COBOL), and the
+    historical implicit [<table>_IDX] steps alongside as a CABOL
+    compatibility alias. The scan starts from the table index's
+    entry value (each position below it is skipped), so the program
+    SETs the index first, as in COBOL; a match leaves every stepped
+    index holding the found position (the surrounding sequence
+    splices the rest inside the position TLets), and an exhausted
+    scan leaves them at [occurs + 1]. Tables without INDEXED BY
+    step exactly today's single index with no guard, so that path
+    is byte-identical.
+
+    Lane 65 r2 (B1): SEARCH ALL ignores the entry index (ISO 2002
+    14.8.33.3 format 2; IBM LRM: "the initial setting of the
+    index-name ... is ignored") — the ALL path ([ignore_entry])
+    always scans from 1; a hit still lands the found position in
+    the table index, and an exhausted scan pins [occurs + 1]
+    (COBOL leaves the index unpredictable there; CABOL pins the
+    serial value deterministically).
+
+    Lane 65 r2 (B2): when VARYING names an index of another table
+    or a data item, COBOL increments it by the same amount and at
+    the same time as the searched table's index (ISO 2002 14.8.33.3
+    format 1; IBM LRM VARYING rules) — it is never assigned the
+    position. The entry captures the base offset
+    [voff = VARYING_entry - INDEX_entry] once, and each position
+    binds [VARYING = position + voff]. Only when the VARYING name
+    reads as an integer in the pre-SEARCH context (see
+    [Transform_expr.search_varying_reads_as_integer]) — anything
+    else, and tables without INDEXED BY, keep the legacy
+    position-literal binding byte-for-byte.
 
     Unrolling keeps SEARCH a pure sequence of statements — mutations
     (MOVE / ADD / etc.) flow forward through the surrounding sequence
     combinator's terminal-VUnit threading without needing fix-
     combinator accumulator plumbing. *)
-and transform_search_unrolled ctx table_name varying when_clauses at_end =
-  let index_var = match varying with
-    | Some v -> v
-    | None -> table_name ^ "_IDX"
+and transform_search_unrolled ?(ignore_entry = false) ctx table_name
+    varying when_clauses at_end =
+  (* Lane 65 r3 (N1): VARYING an undeclared name on an INDEXED BY
+     table silently kept the legacy literal with a MAIN value change;
+     COBOL rejects it. Located CBL-83 refusal (no-op on tables
+     without INDEXED BY, for groups/alphanumeric items, for declared
+     and bound names, and off the Cardano target). *)
+  (match varying with
+  | Some v -> Transform_expr.refuse_undeclared_search_varying ctx table_name v
+  | None -> ());
+  let stepped =
+    Transform_expr.search_stepped_indices ctx table_name varying
   in
   let occurs_count = find_occurs_count ctx table_name in
+  (* Lane 65 (ITEM A): [Some] exactly when the table declares
+     INDEXED BY — the only path that captures the entry index and
+     guards positions. *)
+  let indexed_by =
+    Transform_expr.first_indexed_by_name ctx table_name
+  in
+  (* Lane 65 r2 (B2): [Some v] exactly when the COBOL offset rule
+     applies — INDEXED BY table, VARYING names something other than
+     the table's own index, and the name reads as an integer at
+     entry. [None] keeps the legacy position-literal binding for
+     every stepped name. *)
+  let offset_varying =
+    match indexed_by, varying with
+    | Some first_idx, Some v
+      when not (Transform_expr.same_ident v first_idx) ->
+        if Transform_expr.search_varying_reads_as_integer ctx v then
+          Some v
+        else None
+    | _ -> None
+  in
+  (* Lane 65 r3 (B5, controller ruling): SEARCH VARYING writes its
+     VARYING item, and LINKAGE items are read-only in CABOL (CBL-57)
+     — the pasted path otherwise dies with the unlocated
+     [BE-CPS-WF] free-variable crash below. Refuse a LINKAGE-denoting
+     VARYING name exactly where the offset rule would otherwise read
+     its entry value from storage (the [with_entry] unwrap below):
+     before the stepped-index binders install (which would shadow
+     it), at the VARYING operand (write_spans target 0, recorded by
+     the parser). Both the pasted and the shared path lower through
+     here, at every budget, and SEARCH ALL passes [None] so it never
+     refuses. Where the offset rule does not apply the VARYING name
+     binds locally like the implicit index (the pinned
+     [search_local] shape: a LINKAGE VARYING name over a table
+     without INDEXED BY keeps compiling). WS-first, like the PERFORM
+     VARYING counter: a WS item of that name is a WS write (allowed,
+     including the WS/LINKAGE shadow); otherwise a LINKAGE-denoting
+     name is refused, unless it is a genuine iteration binder
+     shadowing consistently within the body. *)
+  (match offset_varying with
+  | Some v -> Transform_expr.check_write_target ctx ~target:0 v
+  | None -> ());
+  (* Base offset [voff_var = VARYING_entry - INDEX_entry], bound once
+     at SEARCH entry whenever the offset rule applies. Minted lazily:
+     minting unconditionally would renumber downstream binders on
+     every other path, breaking their byte identity. *)
+  let voff_var =
+    match offset_varying with
+    | Some _ -> fresh_var "search_voffbase"
+    | None -> ""
+  in
   let inner_ctx =
     { ctx with
       (* The SEARCH index is a genuine iteration binder: the unrolled
          TLets hold scalar integers (R5 round-5 ONE DERIVATION). *)
       local_overrides =
-        (index_var, (index_var, K_element)) :: ctx.local_overrides;
-      iteration_binders = index_var :: ctx.iteration_binders;
+        List.map (fun v -> (v, (v, K_element))) stepped
+        @ ctx.local_overrides;
+      iteration_binders = stepped @ ctx.iteration_binders;
       (* Lane 34 round 9: record the SEARCH install on the binder
          stack — the index shadows any outer MAP binder of the same
          spelling (the lowering reads the index TLet, so the MAP fact
          must end here). *)
       lane34_binder_stack =
-        (index_var, B_search) :: ctx.lane34_binder_stack }
+        List.map (fun v -> (v, B_search)) stepped
+        @ ctx.lane34_binder_stack }
   in
   let not_found_branch = transform_stmts inner_ctx at_end in
-  let test_at index continue =
-    (* Bind the index variable to a literal integer for this position
-       and build a TIf-chain over the WHEN clauses, falling through
-       to [continue] when nothing matches. *)
+  (* Lane 65 (ITEM A): [guard_le var bound yes no] runs [yes] iff
+     [var] holds a value [<= bound]. The start binder is minted
+     lazily below: minting it unconditionally would renumber
+     downstream binders on the no-INDEXED BY path, breaking that
+     path's byte identity. *)
+  let guard_le var bound yes no =
+    let k = fresh_cont "search_guard" in
+    let holds = fresh_var "search_guard" in
+    TLetCont
+      ( k,
+        [ holds ],
+        TIf (TVar holds, yes, no),
+        TPrimApp (PLte, [ TVar var; mk_value (VInt bound) ], k) )
+  in
+  (* [bind_at value body] binds every stepped index for a position
+     holding [value]: the offset VARYING name (if any) binds
+     [value + voff], every other stepped name binds the literal.
+     With no offset rule this is exactly the historical fold, so
+     those paths are byte-identical. *)
+  let bind_at value body =
+    match offset_varying with
+    | None ->
+        List.fold_right
+          (fun v acc -> TLet (v, value, acc))
+          stepped body
+    | Some vv ->
+        let k = fresh_cont "search_voff" in
+        let others =
+          List.fold_right
+            (fun v acc ->
+              if Transform_expr.same_ident v vv then acc
+              else TLet (v, value, acc))
+            stepped body
+        in
+        TLetCont
+          (k, [ vv ], others, TPrimApp (PAdd, [ value; mk_var voff_var ], k))
+  in
+  (* [start_opt] carries the entry-index binder on the INDEXED BY
+     path ([None] keeps the legacy path minting nothing new, so its
+     bytes are untouched). *)
+  let test_at start_opt index continue =
+    (* Bind every stepped index and build a TIf-chain over the WHEN
+       clauses, falling through to [continue] when nothing matches. *)
     let body_ctx = inner_ctx in
     let rec test_clauses = function
       | [] -> continue
@@ -4794,13 +4930,83 @@ and transform_search_unrolled ctx table_name varying when_clauses at_end =
           let then_branch = transform_stmts body_ctx stmts in
           TIf (cond_term, then_branch, test_clauses rest)
     in
-    TLet (index_var, mk_value (VInt index), test_clauses when_clauses)
+    let at_position =
+      bind_at (mk_value (VInt index)) (test_clauses when_clauses)
+    in
+    match start_opt with
+    | None -> at_position
+    | Some start_var -> guard_le start_var index at_position continue
   in
-  let rec build i =
-    if i > occurs_count then not_found_branch
-    else test_at i (build (i + 1))
+  (* Capture the entry values on the serial INDEXED BY path: the
+     table index into [start_var] always, plus the offset base
+     [voff_var = VARYING_entry - INDEX_entry] when the offset rule
+     applies (a LINKAGE VARYING entry arrives as Data and is
+     unwrapped, exactly like a dynamic subscript index). *)
+  let with_entry start_var first_idx body =
+    let after_index =
+      match offset_varying with
+      | None -> body
+      | Some vv ->
+          let vent = fresh_var "search_ventry" in
+          let koff = fresh_cont "search_voffbase" in
+          let bind_voff rest =
+            TLetCont
+              ( koff,
+                [ voff_var ],
+                rest,
+                TPrimApp (PSub, [ mk_var vent; mk_var start_var ], koff) )
+          in
+          if Transform_expr.search_varying_is_data ctx vv then
+            let k = fresh_cont "search_ventry" in
+            TLetCont
+              ( k,
+                [ vent ],
+                bind_voff body,
+                TPrimApp (PUnIData, [ mk_var vv ], k) )
+          else TLet (vent, mk_var vv, bind_voff body)
+    in
+    TLet (start_var, TVar first_idx, after_index)
   in
-  build 1
+  match indexed_by with
+  | None ->
+      let rec build i =
+        if i > occurs_count then not_found_branch
+        else test_at None i (build (i + 1))
+      in
+      build 1
+  | Some _ when ignore_entry ->
+      (* Lane 65 r2 (B1): the entry index is ignored — the scan
+         always runs positions 1..occurs. A hit binds the found
+         position; exhaustion pins [occurs + 1]. *)
+      let at_end_all =
+        bind_at
+          (mk_value (VInt (occurs_count + 1)))
+          not_found_branch
+      in
+      let rec rebuild i =
+        if i > occurs_count then at_end_all
+        else test_at None i (rebuild (i + 1))
+      in
+      rebuild 1
+  | Some first_idx ->
+      (* Start from the table index's entry value (the first
+         INDEXED BY name — never the VARYING name, which merely
+         tracks the positions); an exhausted scan (entry [<=
+         occurs]) leaves every stepped index at [occurs + 1],
+         otherwise the entry value is untouched. *)
+      let start_var = fresh_var "search_start" in
+      let at_end_indexed =
+        guard_le start_var occurs_count
+          (bind_at
+             (mk_value (VInt (occurs_count + 1)))
+             not_found_branch)
+          not_found_branch
+      in
+      let rec rebuild i =
+        if i > occurs_count then at_end_indexed
+        else test_at (Some start_var) i (rebuild (i + 1))
+      in
+      with_entry start_var first_idx (rebuild 1)
 
 (** Look up the OCCURS count for a table identifier — first in
     working_storage_entries, then in linkage_records. Defaults to 0
@@ -10967,6 +11173,24 @@ let transform_program_unlocked
         let location = match declaration with Some entry -> entry.loc | None -> prog.data.loc in
         TLocated (location, TLet (var_name, init_val, acc_body)))
       v3_body_with_selects ws_vars
+  in
+  (* Lane 65 (ITEM A): every OCCURS ... INDEXED BY name is program
+     state holding a scalar 1-based position, initialized to 1
+     outermost (a WS homonym keeps today's binding inside, and the
+     SEARCH position TLets shadow both). Without this the entry
+     index capture ([TVar] of the primary stepped index) and any
+     shared-paragraph call-site argument would be unbound when the
+     program never SET the index — an unlocated [BE-CPS-WF] crash.
+     A program that SETs the index first (the COBOL discipline the
+     decided SEARCH semantics presupposes) threads that value
+     through and never observes the initial 1. *)
+  let v3_body =
+    List.fold_left
+      (fun acc_body idx_name ->
+        TLocated (prog.data.loc, TLet (idx_name, mk_value (VInt 1), acc_body)))
+      v3_body
+      (List.sort_uniq String.compare
+         (Transform_expr.collect_data_index_names ctx))
   in
   (* Preserve the legacy synthetic-name table for installed clients. The
      compiler's owned snapshot comes from located CPS bindings below. *)
