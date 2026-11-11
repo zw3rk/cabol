@@ -1016,19 +1016,6 @@ let refuse_case_mismatch_at loc ref_spelling (d : cbl77_decl) =
   refuse_case_mismatch loc ref_spelling d.c77_spelling
     (cbl84_decl_at loc.filename d.c77_loc)
 
-(** CBL-84 for paragraph targets (exact-only: [List.assoc_opt] over
-    [paragraph_stmts], [thru_range_names]' case-sensitive comparison):
-    a case-only mismatch leaves an unresolved marker and dies
-    unlocated downstream. [paragraphs] carries label locations. *)
-let check_cbl84_paragraph paragraphs st name =
-  if List.exists (fun (n, _) -> n = name) paragraphs then ()
-  else
-    match List.find_opt (fun (n, _) -> same_ident n name) paragraphs with
-    | None -> ()
-    | Some (decl, dloc) ->
-        refuse_case_mismatch st.loc name decl
-          (cbl84_decl_at st.loc.filename dloc)
-
 (** Raise [Transform_error.AmbiguousName] at [loc] when [cands] holds
     more than one declaration; otherwise return unit. CBL-84: exactly
     one candidate spelled differently than the reference is a
@@ -1120,21 +1107,26 @@ let ws_last_match_chain ctx name =
   in
   scan_ws ctx.working_storage_entries [] None
 
-(** True when [id] names a SELECT-bound scalar: a KEY-HASH,
-    SCRIPT-HASH, ASSET-NAME, POLICY-ID, DATUM-HASH, DATA,
-    UTXO-REFERENCE, ADDRESS or REFERENCE-INPUT binding. SELECT wrappers
-    sit inside the WORKING-STORAGE TLets and outside the V3 preamble,
-    so they shadow a same-named WS declaration while a same-named
-    LINKAGE (preamble) binding shadows them — hence this check runs
-    after LINKAGE and before WS, the real scope order of the read. *)
+(** The SELECT-bound scalar [id] names (a KEY-HASH, SCRIPT-HASH,
+    ASSET-NAME, POLICY-ID, DATUM-HASH, DATA, UTXO-REFERENCE, ADDRESS
+    or REFERENCE-INPUT binding): the AUTHORED spelling, so a
+    case-variant reference resolves to the declaration it denotes
+    (lane 69 r2: the checks refuse it as CBL-84; the lowering keeps
+    reading through the reference spelling, byte-identically for
+    exact uses). SELECT wrappers sit inside the WORKING-STORAGE
+    TLets and outside the V3 preamble, so they shadow a same-named
+    WS declaration while a same-named LINKAGE (preamble) binding
+    shadows them — hence this check runs after LINKAGE and before
+    WS, the real scope order of the read. *)
 let select_binding ctx id =
   let same = same_ident in
-  let in_list names = List.exists (fun n -> same n id) names in
-  if
-    in_list ctx.select_script_names || in_list ctx.select_utxo_names
-    || in_list ctx.reference_input_names
-  then Some id
-  else None
+  let find names = List.find_opt (fun n -> same n id) names in
+  match find ctx.select_script_names with
+  | Some _ as found -> found
+  | None -> (
+      match find ctx.select_utxo_names with
+      | Some _ as found -> found
+      | None -> find ctx.reference_input_names)
 
 (** Resolve a bare name to the declaration the read binds, following
     [transform_identifier] branch for branch. *)
@@ -1894,6 +1886,29 @@ let cbl77_loc_of_operand ctx ?loc op =
           | Some l -> l
           | None -> dummy_loc))
 
+(** CBL-84 for paragraph targets (exact-only: [List.assoc_opt] over
+    [paragraph_stmts], [thru_range_names]' case-sensitive comparison):
+    a case-only mismatch leaves an unresolved marker and dies
+    unlocated downstream. [paragraphs] carries label locations. The
+    refusal sits at the target NAME's own span (lane 69 r2: the
+    parser records PERFORM target spans in [read_operand_spans],
+    like every other bare-identifier read position): the plain,
+    THRU, and TIMES (name-spanned inner node) forms all locate at
+    the name. Falls back to the statement span for desugared or
+    synthesized targets. *)
+let check_cbl84_paragraph ctx paragraphs st name =
+  if List.exists (fun (n, _) -> n = name) paragraphs then ()
+  else
+    match List.find_opt (fun (n, _) -> same_ident n name) paragraphs with
+    | None -> ()
+    | Some (decl, dloc) ->
+        let at =
+          match resolve_id_loc ctx name with
+          | Some l -> l
+          | None -> st.loc
+        in
+        refuse_case_mismatch at name decl (cbl84_decl_at at.filename dloc)
+
 (** Every (INDEXED BY index spelling, table item spelling) pair in the
     DATA DIVISION, WORKING-STORAGE then LINKAGE, recursing into
     subordinates (nested tables nest). Mirrors lane-44
@@ -1926,25 +1941,107 @@ let find_exact_decl decls spelling =
     (fun (d : cbl77_decl) -> d.c77_spelling = spelling)
     decls
 
-(** CBL-84 for a SEARCH VARYING name over [table_name]: the position
-    introduces a stepping binder, so an ambiguous (multi-candidate)
-    name stays with the declaration checks (CBL-61 for a WS/LINKAGE
-    clash — the WHEN bodies observe the name through the binder,
-    never as an ambiguous reference). Only a UNIQUE denotation
-    spelled case-differently refuses here; undeclared names keep the
-    CBL-83/legacy path. Only on INDEXED BY tables, where VARYING
-    denotes the stepped item or index: on other tables VARYING keeps
-    the legacy position-literal binder (which never denotes a DATA
-    item, so downstream checks like CBL-57 keep their pins). *)
-let check_cbl84_varying ctx ?loc ~table_name v =
-  let indexed =
-    ctx.cbl57_active
-    &&
-    match first_indexed_by_name ctx table_name with
-    | None -> false
-    | Some _ -> true
-  in
-  if indexed then begin
+(** The SCRIPT-PARAMETERS declaration [name] denotes, if any
+    (case-insensitive): the authored binder spelling with its
+    declaration span. *)
+let script_param_decl ctx name =
+  List.find_opt
+    (fun (decl, _) -> same_ident decl name)
+    ctx.script_params
+
+(** CBL-84 for a use of a SELECT-bound scalar spelled
+    case-differently than its binding (lane 69 r2, controller ruling:
+    SELECT binder names are user-defined names, so the user decision
+    applies). [decl] is the authored SELECT spelling ([select_binding]
+    resolves it). The clauses carry no per-clause span, so
+    "declared at" is the ENVIRONMENT DIVISION holding every SELECT
+    clause ([ctx.select_env_loc]). *)
+let refuse_cbl84_select ctx at name decl =
+  refuse_case_mismatch at name decl
+    (cbl84_decl_at at.filename ctx.select_env_loc)
+
+(** CBL-84 for a use of a SCRIPT-PARAMETERS binder spelled
+    case-differently than its declaration (lane 69 r2, controller
+    ruling: SCRIPT-PARAMETERS names are user-defined names). The
+    section records each binder's declaration span. *)
+let refuse_cbl84_script_param ctx at name decl =
+  match script_param_decl ctx name with
+  | Some (_, dloc) ->
+      refuse_case_mismatch at name decl (cbl84_decl_at at.filename dloc)
+  | None -> ()
+
+(** CBL-84 for a reference matching no denotable declaration but
+    matching an in-scope flow-local binder only by letter case (lane
+    69 r2, controller ruling: EVALUATE MATCHING / WHEN CONSTR binders,
+    PERFORM VARYING counters including undeclared ones, MAP-OF k/v
+    binders, and SEARCH stepped names are user-defined names). The
+    pre-pass installs every binder scope it walks into
+    [ctx.cbl84_binder_locs] (innermost first); the lowering never
+    populates it, so a lowering-backstop hit falls back to the
+    reference span — unreachable in practice, since the pre-pass
+    refuses first on the same program. *)
+let refuse_cbl84_unknown_binder ctx at name =
+  match
+    List.find_opt
+      (fun (b, _) -> same_ident b name && b <> name)
+      ctx.cbl84_binder_locs
+  with
+  | Some (b, bloc) ->
+      refuse_case_mismatch at name b (cbl84_decl_at at.filename bloc)
+  | None -> ()
+
+(** CBL-84 for a case-only mismatch against an INDEXED BY index
+    (lane-44 G1 exempts indexes from the undeclared-comparison
+    refusal: they are declaration-bound; a case-only mismatch would
+    bind a different spelling (SET), step a different spelling
+    (VARYING), or miss the binder and die unlocated downstream
+    (subscripts)). Shared by the bare-reference and VARYING arms
+    below. "Declared at" points at the INDEXED BY index NAME (lane 69
+    r2: the parser records the clause span like any bare-identifier
+    read position); the table's own span is the fallback for
+    desugared or synthesized entries. *)
+let refuse_cbl84_index_case ctx at name =
+  match
+    List.find_opt
+      (fun (idx, _) -> same_ident idx name && idx <> name)
+      (indexed_by_tables ctx)
+  with
+  | None -> ()
+  | Some (idx, table) -> (
+      match
+        List.find_opt
+          (fun (stored, _) ->
+            match stored with
+            | OpIdentifier t -> t == idx
+            | _ -> false)
+          ctx.read_operand_spans
+      with
+      | Some (_, lloc) ->
+          refuse_case_mismatch at name idx
+            (cbl84_decl_at at.filename lloc)
+      | None -> (
+          match find_exact_decl (cbl77_decls_of_ctx ctx) table with
+          | Some t ->
+              refuse_case_mismatch_at at name { t with c77_spelling = idx }
+          | None -> ()))
+
+(** CBL-84 for a SEARCH VARYING name: the position introduces a
+    stepping binder, so an ambiguous (multi-candidate) name stays
+    with the declaration checks (CBL-61 for a WS/LINKAGE clash — the
+    WHEN bodies observe the name through the binder, never as an
+    ambiguous reference). Only a UNIQUE denotation spelled
+    case-differently refuses here; undeclared names keep the
+    CBL-83/legacy path. Lane 69 r2 (controller ruling: SELECT binder
+    names and the VARYING-introduced names over non-INDEXED tables
+    are user-defined names too): every case-variant use refuses, over
+    INDEXED BY tables and other tables alike — on other tables the
+    legacy position-literal binder is kept only for names nothing
+    declares (lane-65 CBL-83 register text) and for exact spellings;
+    a VARYING name matching a declaration or an in-scope binder only
+    by letter case is a reference to it. An exact-spelling program
+    is unaffected (every arm below is a no-op on exact matches). *)
+let check_cbl84_varying ctx ?loc v =
+  if ctx.cbl57_active then begin
     let decls = cbl77_decls_of_ctx ctx in
     let at =
       match loc with
@@ -1972,31 +2069,27 @@ let check_cbl84_varying ctx ?loc ~table_name v =
       when pattern_reads_scalar_shadow ctx v ->
         ()
     | R_ws _ | R_redefines _ | R_linkage _ -> single ()
-    | R_select _ | R_script_param _ -> ()
-    | R_unknown -> begin
-        match
-          List.find_opt
-            (fun (idx, _) -> same_ident idx v && idx <> v)
-            (indexed_by_tables ctx)
-        with
-        | None -> ()
-        | Some (idx, table) -> begin
-            match find_exact_decl (cbl77_decls_of_ctx ctx) table with
-            | Some t ->
-                refuse_case_mismatch_at at v { t with c77_spelling = idx }
-            | None -> ()
-          end
-      end
+    | R_select decl when decl <> v -> refuse_cbl84_select ctx at v decl
+    | R_select _ -> ()
+    | R_script_param decl when decl <> v ->
+        refuse_cbl84_script_param ctx at v decl
+    | R_script_param _ -> ()
+    | R_unknown ->
+        refuse_cbl84_unknown_binder ctx at v;
+        refuse_cbl84_index_case ctx at v
   end
 
 (** Refuse a bare VALUE reference naming more than one DATA DIVISION
     declaration. Binder-bound references are scoping, not ambiguity
-    (A2): a genuine iteration binder or pattern shadow ([H_other]), a
-    SELECT scalar, a SCRIPT-PARAMETERS name, or an undeclared name
+    (A2): a genuine iteration binder or pattern shadow ([H_other])
     never denotes DATA. An override holding its item's own value (a
     loop accumulator, a linkage-leaf read cache) still denotes that
     item, so it is checked; REDEFINES aliases and LINKAGE resolutions
-    denote DATA declarations, so they are checked too. *)
+    denote DATA declarations, so they are checked too. A SELECT
+    scalar, a SCRIPT-PARAMETERS name, or a flow-local binder used
+    with a case-differing spelling is a located CBL-84 (lane 69 r2,
+    user decision 2026-11-11); exact spellings keep the old paths,
+    and undeclared names keep the legacy diagnostics. *)
 let check_cbl77_bare ctx ?loc name =
   if ctx.cbl57_active then
     let decls = cbl77_decls_of_ctx ctx in
@@ -2023,27 +2116,15 @@ let check_cbl77_bare ctx ?loc name =
       when pattern_reads_scalar_shadow ctx name ->
         ()
     | R_ws _ | R_redefines _ | R_linkage _ -> refuse ()
-    | R_select _ | R_script_param _ -> ()
-    | R_unknown -> (
-        (* CBL-84: an INDEXED BY index is declaration-bound (lane-44 G1
-           exempts it from the undeclared-comparison refusal); a
-           case-only mismatch against one would bind a different
-           spelling (SET), step a different spelling (VARYING), or miss
-           the binder and die unlocated downstream (subscripts). The
-           table carries the declaration location (its OCCURS line
-           holds the INDEXED BY clause). *)
-        match
-          List.find_opt
-            (fun (idx, _) -> same_ident idx name && idx <> name)
-            (indexed_by_tables ctx)
-        with
-        | None -> ()
-        | Some (idx, table) -> (
-            match find_exact_decl (cbl77_decls_of_ctx ctx) table with
-            | Some t ->
-                refuse_case_mismatch_at at name
-                  { t with c77_spelling = idx }
-            | None -> ()))
+    | R_select decl when decl <> name ->
+        refuse_cbl84_select ctx at name decl
+    | R_select _ -> ()
+    | R_script_param decl when decl <> name ->
+        refuse_cbl84_script_param ctx at name decl
+    | R_script_param _ -> ()
+    | R_unknown ->
+        refuse_cbl84_unknown_binder ctx at name;
+        refuse_cbl84_index_case ctx at name
 
 (** Every WORKING-STORAGE declaration chain carrying [name]
     (case-insensitive, pre-order, outermost group first, the named
@@ -3954,7 +4035,12 @@ let check_cbl84_redefines_targets ctx =
     calls ([check_cbl77_bare]/[check_cbl77_operand]/[check_cbl77_cond])
     with the reference's own span (operand nodes carry theirs; bare
     identifiers resolve through the parser's span tables, else the
-    enclosing statement span). Paragraph and section names
+    enclosing statement span). CBL-84 (lane 69 r2) additionally
+    records every walked binder scope's spelling and span in
+    [ctx.cbl84_binder_locs] — SEARCH stepped names, MAP key/value,
+    MATCHING arm binds, and PERFORM VARYING counters (declared or
+    not, for the UNTIL condition and body) — so a case-variant use
+    of a flow-local binder refuses naming its binding site. Paragraph and section names
     ([PerformParagraph]/[PerformThru] targets) are not values: they
     stay excluded from CBL-77 structurally, but a case-only mismatch
     against a declared paragraph is a CBL-84 ([check_cbl84_paragraph]);
@@ -4028,6 +4114,14 @@ let check_cbl77_program ctx prog =
                   ctx with
                   pattern_binders =
                     arm.arm_binds @ ctx.pattern_binders;
+                  (* CBL-84 (lane 69 r2): the arm binds are
+                     flow-local binders; a case-variant use in the arm
+                     body is a located refusal naming this EVALUATE. *)
+                  cbl84_binder_locs =
+                    List.map
+                      (fun b -> (b, sloc))
+                      (List.filter (fun b -> b <> "_") arm.arm_binds)
+                    @ ctx.cbl84_binder_locs;
                 }
               in
               stmts ctx' arm.arm_stmts)
@@ -4130,8 +4224,7 @@ let check_cbl77_program ctx prog =
              declaration checks (CBL-61) and undeclared names keep
              the CBL-83/legacy path at lowering. *)
           (match varying with
-          | Some v ->
-              check_cbl84_varying ctx ~loc:(write_loc st 0) ~table_name v
+          | Some v -> check_cbl84_varying ctx ~loc:(write_loc st 0) v
           | None -> ());
           (* Lane 65 (ITEM A): the WHEN conditions observe every
              stepped index through the binders (the lowering
@@ -4145,6 +4238,21 @@ let check_cbl77_program ctx prog =
                 List.map (fun v -> (v, (v, K_element))) stepped
                 @ ctx.local_overrides;
               iteration_binders = stepped @ ctx.iteration_binders;
+              (* CBL-84 (lane 69 r2): the stepped names are
+                 flow-local binders; a case-variant use in a WHEN
+                 body names the VARYING operand for the VARYING
+                 name and this SEARCH statement otherwise. *)
+              cbl84_binder_locs =
+                List.map
+                  (fun v ->
+                    let bloc =
+                      match varying with
+                      | Some w when w = v -> write_loc st 0
+                      | _ -> sloc
+                    in
+                    (v, bloc))
+                  stepped
+                @ ctx.cbl84_binder_locs;
             }
           in
           (* CBL-77 (lane 39): the WHEN conditions observe the SEARCH
@@ -4168,6 +4276,11 @@ let check_cbl77_program ctx prog =
                 List.map (fun v -> (v, (v, K_element))) stepped
                 @ ctx.local_overrides;
               iteration_binders = stepped @ ctx.iteration_binders;
+              (* CBL-84 (lane 69 r2): the stepped names are
+                 flow-local binders at this SEARCH statement. *)
+              cbl84_binder_locs =
+                List.map (fun v -> (v, sloc)) stepped
+                @ ctx.cbl84_binder_locs;
             }
           in
           let w, body = when_clause in
@@ -4189,17 +4302,30 @@ let check_cbl77_program ctx prog =
       | Some s -> stmts ctx s
       | None -> ()
     and perform ctx st = function
-      | PerformParagraph name -> check_cbl84_paragraph paragraphs st name
+      | PerformParagraph name ->
+          check_cbl84_paragraph ctx paragraphs st name
       | PerformThru { from_para; to_para } ->
-          check_cbl84_paragraph paragraphs st from_para;
-          check_cbl84_paragraph paragraphs st to_para
+          check_cbl84_paragraph ctx paragraphs st from_para;
+          check_cbl84_paragraph ctx paragraphs st to_para
       | PerformVarying { varying; from; by; until; body } ->
           check_cbl77_bare ctx ~loc:(write_loc st 0) varying;
           check_cbl77_operand ctx ~loc:(op_loc st.loc from.node)
             from.node;
           check_cbl77_operand ctx ~loc:(op_loc st.loc by.node) by.node;
-          cond ctx until.loc until.node;
-          stmts ctx body
+          (* CBL-84 (lane 69 r2): the counter (declared or not) is a
+             flow-local binder for the UNTIL condition and the body;
+             a case-variant use there names the counter operand. The
+             counter introduction itself stays checked above in the
+             outer scope. *)
+          let ctx' =
+            {
+              ctx with
+              cbl84_binder_locs =
+                (varying, write_loc st 0) :: ctx.cbl84_binder_locs;
+            }
+          in
+          cond ctx' until.loc until.node;
+          stmts ctx' body
       | PerformUntil { until; body } ->
           cond ctx until.loc until.node;
           stmts ctx body
@@ -4214,6 +4340,11 @@ let check_cbl77_program ctx prog =
                 :: ctx.local_overrides;
               iteration_binders =
                 key_var :: value_var :: ctx.iteration_binders;
+              (* CBL-84 (lane 69 r2): the MAP key/value names are
+                 flow-local binders at this PERFORM statement. *)
+              cbl84_binder_locs =
+                (key_var, st.loc) :: (value_var, st.loc)
+                :: ctx.cbl84_binder_locs;
             }
           in
           stmts ctx' body
@@ -4233,8 +4364,16 @@ let check_cbl77_program ctx prog =
               check_cbl77_operand ctx ~loc:(op_loc st.loc from.node)
                 from.node;
               check_cbl77_operand ctx ~loc:(op_loc st.loc by.node) by.node;
-              cond ctx until.loc until.node;
-              stmts ctx body
+              (* CBL-84 (lane 69 r2): as above, under WITH TEST AFTER. *)
+              let ctx' =
+                {
+                  ctx with
+                  cbl84_binder_locs =
+                    (varying, write_loc st 0) :: ctx.cbl84_binder_locs;
+                }
+              in
+              cond ctx' until.loc until.node;
+              stmts ctx' body
           | PerformUntil { until; body } ->
               cond ctx until.loc until.node;
               stmts ctx body
@@ -4249,6 +4388,11 @@ let check_cbl77_program ctx prog =
                     :: ctx.local_overrides;
                   iteration_binders =
                     key_var :: value_var :: ctx.iteration_binders;
+                  (* CBL-84 (lane 69 r2): the MAP key/value names are
+                     flow-local binders at this PERFORM statement. *)
+                  cbl84_binder_locs =
+                    (key_var, st.loc) :: (value_var, st.loc)
+                    :: ctx.cbl84_binder_locs;
                 }
               in
               stmts ctx' body
@@ -10056,10 +10200,11 @@ let rec transform_identifier ?(skip_cbl77 = false) ctx id =
               (* SCRIPT-PARAMETERS binders (CBL-41): the reference IS the
                  leading lambda binder — its raw Plutus Data value was applied
                  at compile time from the deployment sidecar (SUB-PARAM-1), so
-                 there is no ctx path to select. Resolution is case-insensitive
-                 to the declared binder name; the parse refuses any collision
-                 with LINKAGE/WS names, so this branch cannot shadow field
-                 resolution of an existing form. *)
+                 there is no ctx path to select. Resolution finds the declared
+                 binder name case-insensitively; a case-variant reference is
+                 refused as CBL-84 by the seam checks before lowering. The
+                 parse refuses any collision with LINKAGE/WS names, so this
+                 branch cannot shadow field resolution of an existing form. *)
               (mk_var name, K_unknown)
           | R_linkage result ->
               r1_reject_linkage_read ctx id;
@@ -12818,8 +12963,7 @@ let refuse_undeclared_search_varying ctx table_name v =
      the VARYING operand before the undeclared (CBL-83) rule below,
      which only sees names nothing declares, and only over an INDEXED
      BY table. Ambiguous names stay with the declaration checks. *)
-  check_cbl84_varying ctx ~loc:(write_operand_loc ctx ~target:0)
-    ~table_name v;
+  check_cbl84_varying ctx ~loc:(write_operand_loc ctx ~target:0) v;
   if search_varying_is_undeclared ctx table_name v then
     Error.raise
       (Error.StringRule

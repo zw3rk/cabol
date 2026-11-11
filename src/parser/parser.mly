@@ -275,7 +275,8 @@ let cbl58_take_call_spans () =
    identifier-carrying [operand] action records its reduced operand
    here, and every production binding a bare-identifier read position
    (VALIDATE/ASSERT identifiers, the CALL target, 88 condition names,
-   the EVALUATE MATCHING scrutinee, MOVE CORRESPONDING group names)
+   the EVALUATE MATCHING scrutinee, MOVE CORRESPONDING group names,
+   PERFORM paragraph targets, INDEXED BY index names)
    records an [OpIdentifier]-wrapped entry for the token; the [program]
    rule consumes the list into [program.read_operand_spans]. Lookup is
    by physical identity ([==]): each reduction builds a fresh operand
@@ -1499,7 +1500,9 @@ tag_and_optional_clause:
       (None, true) }
 
 indexed_clause:
-  | INDEXED BY id = IDENTIFIER { id }
+  | INDEXED BY id = IDENTIFIER
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      id }
 
 value_clause:
   | VALUE v = value_item { v }
@@ -2695,9 +2698,12 @@ times_count:
 
 perform_statement:
   | PERFORM from_para = IDENTIFIER THRU to_para = IDENTIFIER
-    { mk_node (PerformStmt (PerformThru { from_para; to_para })) $startpos $endpos }
+    { cbl62_note_id_span from_para $startpos(from_para) $endpos(from_para);
+      cbl62_note_id_span to_para $startpos(to_para) $endpos(to_para);
+      mk_node (PerformStmt (PerformThru { from_para; to_para })) $startpos $endpos }
   | PERFORM para = IDENTIFIER
-    { mk_node (PerformStmt (PerformParagraph para)) $startpos $endpos }
+    { cbl62_note_id_span para $startpos(para) $endpos(para);
+      mk_node (PerformStmt (PerformParagraph para)) $startpos $endpos }
   (* Lane 44 r7 (G1): `PERFORM para n TIMES` desugars to an inline
      TIMES loop over a paragraph-PERFORM body, reusing the inline
      lowering, the transitive paragraph write collection, and the

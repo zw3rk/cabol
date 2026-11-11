@@ -10856,7 +10856,15 @@ let transform_program_unlocked
       | _ -> None)
       prog.environment.node.reference_inputs
   in
-  let ctx = { ctx with select_utxo_names; select_script_names; reference_input_names } in
+  let ctx =
+    {
+      ctx with
+      select_utxo_names;
+      select_script_names;
+      reference_input_names;
+      select_env_loc = prog.environment.loc;
+    }
+  in
 
   (* Lane 39 (CBL-77, user decision 2026-10-30): the reference
      pre-pass runs before the declaration checks below and before
