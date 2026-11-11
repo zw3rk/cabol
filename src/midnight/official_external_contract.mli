@@ -63,6 +63,22 @@ val ir_source_tag_for_era : era -> string
 val ir_instruction_tag_for_era : era -> string
 val eras_compatible : string -> string -> bool
 val check_compatible : zkir_version:string -> ledger_version:string -> (era, string) result
+type version_selection = {
+  sel_zkir_version : string;
+  sel_ledger_version : string;
+  sel_ir_major : int;
+}
+val default_version_selection : version_selection
+val canonical_zkir_version : string -> string
+val canonical_ledger_version : string -> string
+val resolve_version_selection :
+  ?zkir_version:string ->
+  ?ledger_version:string ->
+  ?ir_major:int ->
+  unit ->
+  (version_selection, string) result
+val version_selection_of_env : unit -> (version_selection, string) result
+val version_selection_of_env_exn : unit -> version_selection
 val retarget_policy : string
 val official_success_policy : string
 val string_list_json : 'a list -> [> `List of [> `String of 'a ] list ]

@@ -1938,6 +1938,26 @@ For a development build, the prepared runtime runner must be an absolute executa
 Development tool overrides use `CABOL_MIDNIGHT_ZKIR` and
 `CABOL_MIDNIGHT_ZKIR_SHA256`; the resolver validates their identity.
 
+#### ZKIR/ledger version selection (`--zkir-version`, `--ledger-version`, `--ir-major`)
+
+The deployed default is ZKIR `2.1.0` with ledger `8.0.3` (IR major 2).
+Explicit selection of the ledger-v9 / ZKIR v3 line uses
+`--zkir-version 3.0` (or `3.0.0` / `3.1` / `3.1.0`), `--ledger-version 9.1.0.1`
+(or `9.1.0` / `9.1.0.0`), and `--ir-major 3`, together with a matching v9
+profile fixture such as `test/midnight_product/fixtures/profile-v9-zkir-v3.json`.
+The environment equivalents are `CABOL_MIDNIGHT_ZKIR_VERSION`,
+`CABOL_MIDNIGHT_LEDGER_VERSION`, and `CABOL_MIDNIGHT_IR_MAJOR`. CLI flags win
+over env; env wins over the deployed defaults; short and long spellings of
+one release compare equal (`3.1` equals `3.1.0`, `9.1.0` equals `9.1.0.1`).
+Unknown versions, a `CABOL_MIDNIGHT_ZKIR_VERSION` /
+`CABOL_MIDNIGHT_IR_MAJOR` conflict (for example `2.1.0` with major `3`),
+and any cross-era mix (for example ledger `8.0.3` with IR major `3`) fail
+closed with a `[MIDNIGHT-VERSION-001]` diagnostic on the legacy route and a
+`profile-incompatible` / `configuration-invalid` error on the product route.
+The same single authority backs both routes, including the legacy
+`--midnight-summary-json` route. A v3 compile names its emitted candidates
+`*.ir-source-v3.zkir` and `*.ir-source-v3.zkir.map.json`.
+
 `devnet` maps to the SDK local-ledger identity `undeployed`; `preprod` maps to
 the SDK identity `preprod`. The product labels remain the profile and registry
 network IDs. These are distinct profiles that require separate acceptance
@@ -2051,6 +2071,29 @@ precedence over ambient legacy runner/replay variables.
 with product selection. Use `--json` for product compile output. The audit
 route retains its proof gate; product compilation does not claim proof
 verification or chain acceptance.
+
+Build the pinned ZKIR key-generation tool closure (upstream Compact
+archive) before any live tool invocation:
+
+```bash
+make build-midnight-tools
+```
+
+Assert the Midnight CLI failure pre-checks exit 1 with stable machine
+tokens:
+
+```bash
+make test-midnight-cli-tokens
+```
+
+The tokens target builds `src/cabol.exe` with one Dune job, then runs
+`scripts/test/midnight_cli_machine_tokens.sh` against the installed
+preprod profile and tools manifest. Version-selection failures on the
+legacy route exit 1 with a `[MIDNIGHT-VERSION-001]` diagnostic; the
+`--zkir-version`, `--ledger-version`, and `--ir-major` flags (and their
+`CABOL_MIDNIGHT_ZKIR_VERSION`, `CABOL_MIDNIGHT_LEDGER_VERSION`, and
+`CABOL_MIDNIGHT_IR_MAJOR` env equivalents) are documented under
+"ZKIR/ledger version selection" above.
 
 #### Rust proof-adapter tests
 

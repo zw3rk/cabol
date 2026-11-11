@@ -702,8 +702,8 @@ val official_text_candidate_map_json :
     | `String of string ]
    as 'a) ->
   [> `Assoc of (string * 'a) list ]
-val official_ir_source_candidate_path : string -> string
-val official_ir_source_candidate_map_path : string -> string
+val official_ir_source_candidate_path : ?ir_major:int -> string -> string
+val official_ir_source_candidate_map_path : ?ir_major:int -> string -> string
 val string_has_suffix : suffix:string -> string -> bool
 val top_level_comma : string -> int option
 val map_type_parts : string option -> (string * string) option
@@ -1757,7 +1757,7 @@ val official_ir_source_candidate_json :
   ?ledger_cells:(string * int) list ->
   circuit -> official_ir_source_candidate
 val official_ir_source_candidate_validation_json :
-  ?ir_major:int ->
+  ?ir_minor:int -> ?ir_major:int ->
   circuit:circuit ->
   official_ir_source_candidate ->
   [> `Assoc of

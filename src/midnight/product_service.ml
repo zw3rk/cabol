@@ -12,7 +12,7 @@ let span (loc:Cabol_common.Ast.loc) : Checked_input.span = {
   col_start=loc.col_start;col_end=loc.col_end }
 let diagnostic code message loc : diagnostic = {code;message;span=span loc}
 
-let prepare_legacy (ir:Midnight_ir.t) =
+let prepare_legacy ?ir_major (ir:Midnight_ir.t) =
   (* Shared N4 promotion policy: scalar bundles validate as before; the
      narrow C1 map subset admits only with CABOL_MIDNIGHT_MAP_READS=1.
      Every other map shape fails here before tooling or network work. *)
@@ -29,7 +29,7 @@ let prepare_legacy (ir:Midnight_ir.t) =
       Error [diagnostic "MIDNIGHT-PRODUCT-INPUT" error.detail loc]
   | Ok (circuits, map_capability) ->
       let provable = List.filter (fun (c:Direct_executor_template.circuit) -> c.classification="provable") circuits in
-      let rows = if provable=[] then [] else Yojson.Safe.Util.(Direct_zkir_emit.official_text_json ~ir_minor:0 ir
+      let rows = if provable=[] then [] else Yojson.Safe.Util.(Direct_zkir_emit.official_text_json ~ir_minor:0 ?ir_major ir
         |> member "circuits" |> to_list) in
       let ready = Direct_zkir_emit.official_ir_source_candidate_file_rows rows
         |> List.map (fun (name,_,_)->name) in
@@ -46,8 +46,8 @@ let prepare_legacy (ir:Midnight_ir.t) =
           ("Circuit "^c.source_name^" cannot be lowered by direct-zkir: "^String.concat ", " reasons) loc)) provable in
       if errors=[] then Ok {ir;abi_text;circuits;map_capability} else Error errors
 
-let prepare_checked checked =
-  match prepare_legacy (Checked_input_lower.lower checked) with
+let prepare_checked ?ir_major checked =
+  match prepare_legacy ?ir_major (Checked_input_lower.lower checked) with
   | Error errors -> Error errors
   | Ok prepared ->
       let abi=Yojson.Safe.from_string prepared.abi_text in
@@ -65,8 +65,8 @@ let prepare_checked checked =
         | _ -> assert false in
       Ok {prepared with abi_text=Yojson.Safe.pretty_to_string abi ^ "\n"}
 
-let prepare_privacy checked =
-  match prepare_legacy (Privacy_input_lower.lower checked) with
+let prepare_privacy ?ir_major checked =
+  match prepare_legacy ?ir_major (Privacy_input_lower.lower checked) with
   | Error errors -> Error errors
   | Ok prepared ->
       let abi = Yojson.Safe.from_string prepared.abi_text in
@@ -87,8 +87,8 @@ let prepare_privacy checked =
         | _ -> assert false in
       Ok {prepared with abi_text=Yojson.Safe.pretty_to_string abi ^ "\n"}
 
-let prepare_map checked =
-  match prepare_legacy (Map_input_lower.lower checked) with
+let prepare_map ?ir_major checked =
+  match prepare_legacy ?ir_major (Map_input_lower.lower checked) with
   | Error errors -> Error errors
   | Ok prepared ->
       let abi = Yojson.Safe.from_string prepared.abi_text in
@@ -98,8 +98,8 @@ let prepare_map checked =
         | _ -> assert false in
       Ok {prepared with abi_text = Yojson.Safe.pretty_to_string abi ^ "\n"}
 
-let prepare_map_privacy checked =
-  match prepare_legacy (Map_privacy_input_lower.lower checked) with
+let prepare_map_privacy ?ir_major checked =
+  match prepare_legacy ?ir_major (Map_privacy_input_lower.lower checked) with
   | Error errors -> Error errors
   | Ok prepared ->
       let abi = Yojson.Safe.from_string prepared.abi_text in
@@ -109,8 +109,8 @@ let prepare_map_privacy checked =
         | _ -> assert false in
       Ok { prepared with abi_text = Yojson.Safe.pretty_to_string abi ^ "\n" }
 
-let prepare_bounded_vector checked =
-  match prepare_legacy (Bounded_vector_input_lower.lower checked) with
+let prepare_bounded_vector ?ir_major checked =
+  match prepare_legacy ?ir_major (Bounded_vector_input_lower.lower checked) with
   | Error errors -> Error errors
   | Ok prepared ->
       let abi = Yojson.Safe.from_string prepared.abi_text in

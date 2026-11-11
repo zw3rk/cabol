@@ -511,30 +511,14 @@ let ir_major_version_env_var = "CABOL_MIDNIGHT_IR_MAJOR"
 
 let ir_major_zkir_version_env_var = "CABOL_MIDNIGHT_ZKIR_VERSION"
 
-(* WP4: ZKIR v3 (ir_major = 3) emitter path. The default stays 2 with zero
-   changes to v2 output. Explicit selection via CABOL_MIDNIGHT_IR_MAJOR=3
-   or CABOL_MIDNIGHT_ZKIR_VERSION=3.x (the ZKIR version wins when both are
-   set; 2.x selects major 2). Unknown explicit values fail closed. *)
+(* ZKIR v3 (ir_major = 3) emitter path. The default stays 2 with zero
+   changes to v2 output. Resolution goes through the single
+   Official_external_contract authority (CLI/env/defaults), so any
+   ZKIR/IR_MAJOR conflict, cross-era mix, or unknown version fails closed
+   here exactly as on the product route. *)
 let ir_major_version_from_env () =
-  let major_of_zkir_version value =
-    match Official_external_contract.era_of_zkir_version (String.trim value) with
-    | Some Official_external_contract.V3_ledger9 -> Some 3
-    | Some Official_external_contract.V2_ledger8 -> Some 2
-    | None -> None
-  in
-  let blank = function None -> true | Some value -> String.trim value = "" in
-  if not (blank (Sys.getenv_opt ir_major_zkir_version_env_var)) then
-    let value = Option.get (Sys.getenv_opt ir_major_zkir_version_env_var) in
-    (match major_of_zkir_version value with
-    | Some major -> major
-    | None -> invalid_arg "Unsupported CABOL_MIDNIGHT_ZKIR_VERSION")
-  else
-    (match Sys.getenv_opt ir_major_version_env_var with
-    | Some value when String.trim value = "3" -> 3
-    | Some value when String.trim value = "2" -> 2
-    | Some value when String.trim value = "" -> 2
-    | Some _ -> invalid_arg "Unsupported CABOL_MIDNIGHT_IR_MAJOR (want 2 or 3)"
-    | None -> 2)
+  (Official_external_contract.version_selection_of_env_exn ())
+    .Official_external_contract.sel_ir_major
 
 let ir_source_version_string major minor =
   if major = 3 then (if minor = 0 then "3.0" else "3.1") else "2.1"
@@ -2587,11 +2571,20 @@ let official_text_candidate_map_json ~source_official_emitter ast ast_digest =
       ("lineMappings", `List (official_text_candidate_line_mappings ast));
     ]
 
-let official_ir_source_candidate_path compact_name =
-  Printf.sprintf "direct-zkir/official-text/%s.ir-source-v2.zkir" compact_name
+let official_ir_source_candidate_path ?ir_major compact_name =
+  let ir_major =
+    match ir_major with
+    | Some (2 | 3 as major) -> major
+    | Some _ -> invalid_arg "Unsupported ZKIR IR major (want 2 or 3)"
+    | None -> ir_major_version_from_env ()
+  in
+  if ir_major = 3 then
+    Printf.sprintf "direct-zkir/official-text/%s.ir-source-v3.zkir" compact_name
+  else
+    Printf.sprintf "direct-zkir/official-text/%s.ir-source-v2.zkir" compact_name
 
-let official_ir_source_candidate_map_path compact_name =
-  official_ir_source_candidate_path compact_name ^ ".map.json"
+let official_ir_source_candidate_map_path ?ir_major compact_name =
+  official_ir_source_candidate_path ?ir_major compact_name ^ ".map.json"
 
 let string_has_suffix ~suffix value =
   let suffix_len = String.length suffix in
@@ -13524,8 +13517,8 @@ let official_ir_source_candidate_json ?ir_minor ?ir_major ~contract ?(search_ind
       in
       let ir_text = Midnight_ir.pp_json ir_json in
       let ir_digest, ir_digest_algorithm = digest_json (`String ir_text) in
-      let path = official_ir_source_candidate_path name in
-      let map_path = official_ir_source_candidate_map_path name in
+      let path = official_ir_source_candidate_path ~ir_major name in
+      let map_path = official_ir_source_candidate_map_path ~ir_major name in
       let ir_source_tag =
         if ir_major = 3 then "ir-source[v3-generic]" else "ir-source[v2-generic]"
       in
@@ -13604,16 +13597,20 @@ let official_ir_source_candidate_json ?ir_minor ?ir_major ~contract ?(search_ind
       }
       end
 
-let official_ir_source_candidate_validation_json ?ir_major ~circuit result =
+let official_ir_source_candidate_validation_json ?ir_minor ?ir_major ~circuit result =
   let ir_major = match ir_major with
     | None -> ir_major_version_from_env ()
     | Some (2 | 3 as major) -> major
     | Some _ -> invalid_arg "Unsupported ZKIR IR major (want 2 or 3)"
   in
+  let ir_minor = match ir_minor with
+    | None -> ir_minor_version_from_env ()
+    | Some (0 | 1 as minor) -> minor
+    | Some _ -> invalid_arg "Unsupported ZKIR IR minor"
+  in
   let ir_version, ir_tag, in_tag, format =
     if ir_major = 3 then
-      let minor = ir_minor_version_from_env () in
-      ( ir_source_version_string 3 minor,
+      ( ir_source_version_string 3 ir_minor,
         "ir-source[v3-generic]",
         "ir-instruction[v3]",
         "cabol-official-irsource-json-v3-candidate-validation" )
@@ -13730,8 +13727,8 @@ let circuit_official_text_candidate_json ?ir_minor ?ir_major ~contract ~source_o
       ( "officialIrSourceJsonCandidateMapPath",
         opt_string_json ir_source_candidate.ir_source_map_path );
       ( "officialIrSourceJsonCandidateValidation",
-        official_ir_source_candidate_validation_json ?ir_major ~circuit
-          ir_source_candidate );
+        official_ir_source_candidate_validation_json ?ir_minor ?ir_major
+          ~circuit ir_source_candidate );
       ( "officialIrSourceJsonCandidateBlockers",
         string_list_json ir_source_candidate.ir_source_blockers );
       ( "officialIrSourceJsonCandidateInstructionCount",

@@ -195,6 +195,14 @@ let compile_midnight_legacy_command (opts : Cli_args.compile_options) program =
       Printf.eprintf "error: [MIDNIGHT-OUTPUT-001] %s\n" msg;
       exit 1
   | Ok output_dir ->
+      (* The legacy route resolves through the same single version authority
+         as the product route: conflicting or unknown CABOL_MIDNIGHT_*
+         versions fail closed before any artifact is written. *)
+      (match Cabol_midnight.Official_external_contract.version_selection_of_env () with
+      | Ok _ -> ()
+      | Error detail ->
+          Printf.eprintf "error: [MIDNIGHT-VERSION-001] %s\n" detail;
+          exit 1);
       let official_serializer_pin =
         match
           Cli_support.load_midnight_official_serializer_pin

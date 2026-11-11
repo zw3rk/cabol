@@ -42,7 +42,7 @@ let report_error ~json error =
   if json then print_json (error_json error)
   else Printf.eprintf "error: [%s] %s\n%!" error.code error.message;
   error.exit_code
-let lowered program =
+let lowered ?ir_major program =
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   List.iter (fun (diag:Cabol_midnight.Midnight_ir.diagnostic) ->
     if diag.severity = Cabol_midnight.Midnight_ir.Error then
@@ -52,27 +52,27 @@ let lowered program =
     diag.severity = Cabol_midnight.Midnight_ir.Error) ir.diagnostics then fail "INPUT";
   match Cabol_midnight.Cabol_boolean_adapter.of_ir ir with
   | Cabol_midnight.Cabol_boolean_adapter.Checked checked ->
-      prepared (Cabol_midnight.Product_service.prepare_checked checked)
+      prepared (Cabol_midnight.Product_service.prepare_checked ?ir_major checked)
   | Cabol_midnight.Cabol_boolean_adapter.Invalid errors -> print_checked_errors errors
   | Cabol_midnight.Cabol_boolean_adapter.Outside_subset ->
       (match Cabol_midnight.Cabol_map_adapter.of_ir
           ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir with
        | Cabol_midnight.Cabol_map_adapter.Checked checked ->
-           prepared (Cabol_midnight.Product_service.prepare_map checked)
+           prepared (Cabol_midnight.Product_service.prepare_map ?ir_major checked)
        | Cabol_midnight.Cabol_map_adapter.Invalid errors -> print_map_errors errors
        | Cabol_midnight.Cabol_map_adapter.Outside_subset ->
       (match Cabol_midnight.Cabol_map_privacy_adapter.of_ir
           ~target:Cabol_midnight.Map_input.Midnight_zkir_v1 ir with
        | Cabol_midnight.Cabol_map_privacy_adapter.Checked checked ->
-           prepared (Cabol_midnight.Product_service.prepare_map_privacy checked)
+           prepared (Cabol_midnight.Product_service.prepare_map_privacy ?ir_major checked)
        | Cabol_midnight.Cabol_map_privacy_adapter.Invalid errors -> print_map_privacy_errors errors
        | Cabol_midnight.Cabol_map_privacy_adapter.Outside_subset ->
       (match Cabol_midnight.Cabol_privacy_adapter.of_ir ir with
        | Cabol_midnight.Cabol_privacy_adapter.Checked checked ->
-           prepared (Cabol_midnight.Product_service.prepare_privacy checked)
+           prepared (Cabol_midnight.Product_service.prepare_privacy ?ir_major checked)
        | Cabol_midnight.Cabol_privacy_adapter.Invalid errors -> print_privacy_errors errors
        | Cabol_midnight.Cabol_privacy_adapter.Outside_subset ->
-           prepared (Cabol_midnight.Product_service.prepare_legacy ir))))
+           prepared (Cabol_midnight.Product_service.prepare_legacy ?ir_major ir))))
 let check_source ~copy_dirs path =
   match Cabol_parser.Parse.parse_and_validate_file ~copy_dirs path with
   | Error err -> Cabol_parser.Parse.print_error err; Error (error "INPUT")
@@ -212,7 +212,16 @@ let serializer_revision = function
       pin.source_repository_ref
 let compile ~common ~zkir_version:(zkir_version : string option) ~ledger_version:(ledger_version : string option) ~ir_major:(ir_major : int option) ~input_file ~program ~output_dir ~serializer_pin_path ~summary_json =
   match guard (fun () ->
-    let prepared = lowered program in
+    (* Readiness on a v9 profile must not depend on ambient env: the
+       profile's IR major selects the candidate shape up front. The probe
+       load preserves error precedence: a bad source still fails INPUT
+       before a missing profile fails ENVIRONMENT. *)
+    let profile_major =
+      match Midnight_product_config.load common with
+      | Ok probed -> Some probed.tool_profile.ir_major
+      | Error _ -> None
+    in
+    let prepared = lowered ?ir_major:profile_major program in
     let selected = unwrap (Midnight_product_config.load common) in
     let serializer_revision = serializer_revision serializer_pin_path in
     let zkir_version = match zkir_version with Some _ as v -> v | None -> common.Midnight_product_cli.zkir_version in

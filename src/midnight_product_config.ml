@@ -107,7 +107,12 @@ let toolchain ?(getenv=Sys.getenv_opt) ?serializer_revision ?zkir_version ?ledge
      and cross-era mixes fail closed inside Direct_toolchain.resolve. *)
   let req_zkir = match zkir_version with Some _ as v -> v | None -> nonblank (match getenv "CABOL_MIDNIGHT_ZKIR_VERSION" with Some _ as v -> v | None -> getenv "CABOL_MIDNIGHT_IR_MAJOR" |> Option.map (fun m -> if String.trim m = "3" then "3.0.0" else if String.trim m = "2" then "2.1.0" else "")) in
   let req_zkir = match req_zkir with Some "" -> None | v -> v in
+  (* Short/long spellings of one release compare equal downstream
+     (Direct_toolchain.resolve canonicalizes both sides), so normalize here
+     as well: `--zkir-version 3.1` selects the same release as `"3.1.0"`. *)
+  let req_zkir = Option.map Cabol_midnight.Official_external_contract.canonical_zkir_version req_zkir in
   let req_ledger = match ledger_version with Some _ as v -> v | None -> nonblank (getenv "CABOL_MIDNIGHT_LEDGER_VERSION") in
+  let req_ledger = Option.map Cabol_midnight.Official_external_contract.canonical_ledger_version req_ledger in
   let req_major = match ir_major with Some _ as v -> v | None ->
     (match getenv "CABOL_MIDNIGHT_IR_MAJOR" with None -> None | Some s ->
       (match int_of_string_opt (String.trim s) with Some n -> Some n | None -> fail "INPUT")) in

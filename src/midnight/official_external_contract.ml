@@ -64,7 +64,7 @@ let v9_compact_version = "0.36.0"
 let retarget_policy = "do-not-retarget-to-pre-release-without-explicit-slice"
 
 let supported_zkir_versions =
-  [ "2.0"; "2.1"; "2.1.0"; "3.0"; "3.0.0"; "3.1"; "3.1.0" ]
+  [ "2.0"; "2.0.0"; "2.1"; "2.1.0"; "3.0"; "3.0.0"; "3.1"; "3.1.0" ]
 
 let supported_ledger_versions =
   [ "8.0.3"; "8.1.0"; "8.1.2"; "8.1.3"; "9.1.0"; "9.1.0.0"; "9.1.0.1" ]
@@ -79,7 +79,7 @@ let normalize_version v = String.trim v
 
 let era_of_zkir_version v =
   match normalize_version v with
-  | "2.0" | "2.1" | "2.1.0" -> Some V2_ledger8
+  | "2.0" | "2.0.0" | "2.1" | "2.1.0" -> Some V2_ledger8
   | "3.0" | "3.0.0" | "3.1" | "3.1.0" -> Some V3_ledger9
   | _ -> None
 
@@ -153,6 +153,182 @@ let check_compatible ~zkir_version ~ledger_version =
          | None -> "a supported ledger")
          ledger_version)
   else Ok (match era_of_zkir_version zkir with Some e -> e | None -> V2_ledger8)
+
+(* ------------------------------------------------------------------ *)
+(* Unified (zkir_version, ledger_version, ir_major) resolution.         *)
+(*                                                                     *)
+(* Single authority for every route (legacy --midnight-summary-json,    *)
+(* Direct_zkir_emit defaults, Direct_toolchain.environment_overrides,  *)
+(* Midnight_product_config.toolchain): CLI args win over env, env wins *)
+(* over the deployed defaults. Unknown versions, ZKIR/IR_MAJOR         *)
+(* conflicts, and cross-era mixes all fail closed with an actionable   *)
+(* message. Short/long spellings of the same release compare equal     *)
+(* (2.0 = 2.0.0, 2.1 = 2.1.0, 3.0 = 3.0.0, 3.1 = 3.1.0,               *)
+(* 9.1.0 = 9.1.0.1).                                                   *)
+(* ------------------------------------------------------------------ *)
+
+type version_selection = {
+  sel_zkir_version : string;
+  sel_ledger_version : string;
+  sel_ir_major : int;
+}
+
+let default_version_selection =
+  {
+    sel_zkir_version = default_zkir_version;
+    sel_ledger_version = default_ledger_version;
+    sel_ir_major = 2;
+  }
+
+let canonical_zkir_version v =
+  match normalize_version v with
+  | "2.0" | "2.0.0" -> "2.0.0"
+  | "2.1" | "2.1.0" -> "2.1.0"
+  | "3.0" | "3.0.0" -> "3.0.0"
+  | "3.1" | "3.1.0" -> "3.1.0"
+  | other -> other
+
+let canonical_ledger_version v =
+  match normalize_version v with "9.1.0" -> "9.1.0.1" | other -> other
+
+let nonblank_opt = function
+  | None -> None
+  | Some s -> (
+      let t = String.trim s in
+      if t = "" then None else Some t)
+
+let unsupported_version_error what supported default v =
+  Error
+    (Printf.sprintf
+       "Unsupported %s version %S; supported set: %s (default %s). Pair \
+        ledger 8.x with zkir 2.x and ledger 9.x with zkir 3.x."
+       what v (String.concat ", " supported) default)
+
+let resolve_version_selection ?zkir_version ?ledger_version ?ir_major () =
+  let zkir = Option.map canonical_zkir_version (nonblank_opt zkir_version) in
+  let ledger =
+    Option.map canonical_ledger_version (nonblank_opt ledger_version)
+  in
+  match zkir with
+  | Some v when not (is_supported_zkir_version v) ->
+      unsupported_version_error "ZKIR" supported_zkir_versions
+        default_zkir_version v
+  | _ -> (
+      match ledger with
+      | Some v when not (is_supported_ledger_version v) ->
+          unsupported_version_error "ledger" supported_ledger_versions
+            default_ledger_version v
+      | _ -> (
+          match ir_major with
+          | Some m when m <> 2 && m <> 3 ->
+              Error
+                (Printf.sprintf
+                   "Unsupported IR major %d (want 2 or 3)" m)
+          | _ -> (
+              let implied_era = Option.bind zkir era_of_zkir_version in
+              let ledger_era = Option.bind ledger era_of_ledger_version in
+              let major_era =
+                match ir_major with
+                | Some 3 -> Some V3_ledger9
+                | Some 2 -> Some V2_ledger8
+                | _ -> None
+              in
+              match (implied_era, ir_major) with
+              | Some V3_ledger9, Some 2 | Some V2_ledger8, Some 3 ->
+                  Error
+                    (Printf.sprintf
+                       "Conflicting ZKIR/IR selection: ZKIR version %s \
+                        selects IR major %d, not %d. Pair zkir 2.x with IR \
+                        major 2 and zkir 3.x with IR major 3."
+                       (Option.value zkir ~default:"")
+                       (match implied_era with
+                       | Some V3_ledger9 -> 3
+                       | _ -> 2)
+                       (Option.value ir_major ~default:2))
+              | _ -> (
+                  match (implied_era, ledger_era) with
+                  | Some a, Some b when a <> b ->
+                      Error
+                        (Printf.sprintf
+                           "Incompatible ZKIR/ledger era: zkir %s pairs with \
+                            %s, not ledger %s. Use zkir 2.1.0 with ledger \
+                            8.0.3/8.1.x, or zkir 3.0/3.1 with ledger \
+                            9.1.0.x (explicit v3/v9 selection required)."
+                           (Option.value zkir ~default:"")
+                           (match implied_era with
+                           | Some V3_ledger9 -> "ledger 9.x"
+                           | _ -> "ledger 8.x")
+                           (Option.value ledger ~default:""))
+                  | _ -> (
+                      match (major_era, ledger_era) with
+                      | Some a, Some b when a <> b ->
+                          Error
+                            (Printf.sprintf
+                               "Incompatible IR/ledger selection: IR major \
+                                %d pairs with %s, not ledger %s. Pair IR \
+                                major 2 with ledger 8.x and IR major 3 with \
+                                ledger 9.x."
+                               (Option.value ir_major ~default:2)
+                               (match major_era with
+                               | Some V3_ledger9 -> "ledger 9.x"
+                               | _ -> "ledger 8.x")
+                               (Option.value ledger ~default:""))
+                      | _ ->
+                          let era =
+                            match implied_era with
+                            | Some e -> e
+                            | None -> (
+                                match ledger_era with
+                                | Some e -> e
+                                | None -> (
+                                    match major_era with
+                                    | Some e -> e
+                                    | None -> V2_ledger8))
+                          in
+                          Ok
+                            {
+                              sel_zkir_version =
+                                Option.value zkir
+                                  ~default:
+                                    (if era = V3_ledger9 then
+                                       v9_selected_zkir_crate_version
+                                     else default_zkir_version);
+                              sel_ledger_version =
+                                Option.value ledger
+                                  ~default:
+                                    (if era = V3_ledger9 then
+                                       v9_ledger_package_version
+                                     else default_ledger_version);
+                              sel_ir_major =
+                                Option.value ir_major
+                                  ~default:
+                                    (if era = V3_ledger9 then 3 else 2);
+                            })))))
+
+let version_selection_of_env () =
+  match Sys.getenv_opt "CABOL_MIDNIGHT_IR_MAJOR" with
+  | Some s
+    when String.trim s <> "" && int_of_string_opt (String.trim s) = None ->
+      Error
+        (Printf.sprintf
+           "Unsupported CABOL_MIDNIGHT_IR_MAJOR %S (want 2 or 3)" s)
+  | _ ->
+      resolve_version_selection
+        ?zkir_version:(Sys.getenv_opt "CABOL_MIDNIGHT_ZKIR_VERSION")
+        ?ledger_version:(Sys.getenv_opt "CABOL_MIDNIGHT_LEDGER_VERSION")
+        ?ir_major:
+          (match Sys.getenv_opt "CABOL_MIDNIGHT_IR_MAJOR" with
+          | None -> None
+          | Some s -> (
+              match int_of_string_opt (String.trim s) with
+              | Some n -> Some n
+              | None -> None))
+        ()
+
+let version_selection_of_env_exn () =
+  match version_selection_of_env () with
+  | Ok selection -> selection
+  | Error detail -> invalid_arg detail
 
 let official_success_policy =
   "pinning-alone-never-produces-official-success; text, binary/key, replay, verifier, and verified runner gates must all pass"

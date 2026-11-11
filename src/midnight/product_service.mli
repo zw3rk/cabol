@@ -3,28 +3,28 @@
 type prepared
 type diagnostic = Checked_input.diagnostic
 
-val prepare_checked : Checked_input.checked -> (prepared, diagnostic list) result
+val prepare_checked : ?ir_major:int -> Checked_input.checked -> (prepared, diagnostic list) result
 (** Family route. Always uses shared typed admission's immutable result. *)
 
-val prepare_privacy : Privacy_input.checked -> (prepared, diagnostic list) result
+val prepare_privacy : ?ir_major:int -> Privacy_input.checked -> (prepared, diagnostic list) result
 (** Family route for the typed privacy boundary. Always lowers the immutable
     checked result and records its source-only provenance in the ABI. *)
 
-val prepare_map : Map_input.checked -> (prepared, diagnostic list) result
+val prepare_map : ?ir_major:int -> Map_input.checked -> (prepared, diagnostic list) result
 (** Typed family map route. Retains the current exact C1 opt-in policy and
     records original frontend declaration, entry and expression provenance. *)
 
-val prepare_map_privacy : Map_privacy_input.checked ->
+val prepare_map_privacy : ?ir_major:int -> Map_privacy_input.checked ->
   (prepared, diagnostic list) result
 (** Additive exact C3 composition: an enrolled private hash/key guard precedes
     one checked map adjustment while both remain in one proof circuit. *)
 
-val prepare_bounded_vector : Bounded_vector_input.checked ->
+val prepare_bounded_vector : ?ir_major:int -> Bounded_vector_input.checked ->
   (prepared, diagnostic list) result
 (** Fixed two-element public Uint64 vector route. Only statically selected
     element writes/returns and scalar ledger reads are represented. *)
 
-val prepare_legacy : Midnight_ir.t -> (prepared, diagnostic list) result
+val prepare_legacy : ?ir_major:int -> Midnight_ir.t -> (prepared, diagnostic list) result
 (** Trusted compatibility route for existing checked CABOL capabilities outside
     the migrated Boolean input. Family adapters must use [prepare_checked]. *)
 

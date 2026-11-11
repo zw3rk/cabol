@@ -131,8 +131,11 @@ let resolve ?(cli=empty_overrides) ?(environment=empty_overrides) ?installed (pr
     let eff_ledger = Option.value req_ledger ~default:profile.ledger_version in
     let eff_major = Option.value req_major ~default:profile.ir_major in
     ignore (check_requested_versions ~zkir_version:eff_zkir ~ledger_version:eff_ledger);
-    if eff_zkir <> profile.zkir_version then fail "profile-incompatible" ("Requested ZKIR version " ^ eff_zkir ^ " contradicts the selected profile (" ^ profile.zkir_version ^ "); select a matching v9/v3 profile fixture for explicit v3/v9 use");
-    if eff_ledger <> profile.ledger_version then fail "profile-incompatible" ("Requested ledger version " ^ eff_ledger ^ " contradicts the selected profile (" ^ profile.ledger_version ^ "); select a matching v9/v3 profile fixture for explicit v3/v9 use");
+    (* Short/long spellings of one release compare equal, so `--zkir-version
+       3.1` is accepted against a fixture pinning `"3.1.0"` (and likewise
+       `2.0`/`2.0.0`, `3.0`/`3.0.0`, `9.1.0`/`9.1.0.1`). *)
+    if Official_external_contract.canonical_zkir_version eff_zkir <> Official_external_contract.canonical_zkir_version profile.zkir_version then fail "profile-incompatible" ("Requested ZKIR version " ^ eff_zkir ^ " contradicts the selected profile (" ^ profile.zkir_version ^ "); select a matching v9/v3 profile fixture for explicit v3/v9 use");
+    if Official_external_contract.canonical_ledger_version eff_ledger <> Official_external_contract.canonical_ledger_version profile.ledger_version then fail "profile-incompatible" ("Requested ledger version " ^ eff_ledger ^ " contradicts the selected profile (" ^ profile.ledger_version ^ "); select a matching v9/v3 profile fixture for explicit v3/v9 use");
     if eff_major <> profile.ir_major then fail "profile-incompatible" "Requested IR major contradicts the selected profile";
     {profile;executable;sha256})
 let parse_int_opt name = function None -> None | Some s -> (match int_of_string_opt (String.trim s) with Some n -> Some n | None -> fail "configuration-invalid" ("Invalid " ^ name ^ " override"))
@@ -154,11 +157,28 @@ let environment_overrides () = guard (fun () ->
       | Some s when String.trim s = "" -> from_zkir_version ()
       | Some s -> parse_int_opt "IR major" (Some s) in
     let zkir_version = nonblank (get2 "ZKIR_VERSION" "ZKIR_VERSION_OVERRIDE") in
+    let ledger_version = nonblank (get2 "LEDGER_VERSION" "LEDGER_VERSION_OVERRIDE") in
+    (* The same single authority as every other route: unknown versions,
+       ZKIR/IR_MAJOR conflicts, and cross-era mixes fail closed here with
+       the shared diagnostic instead of silently picking one side. *)
+    let selected =
+      match
+        Official_external_contract.resolve_version_selection
+          ?zkir_version
+          ?ledger_version
+          ?ir_major
+          ()
+      with
+      | Ok selected -> selected
+      | Error detail -> fail "configuration-invalid" detail
+    in
     let zkir_version = match (zkir_version, ir_major) with
-      | (None, Some 3) -> Some "3.0.0"
-      | (None, Some 2) -> Some "2.1.0"
+      | (None, Some _) -> Some selected.Official_external_contract.sel_zkir_version
       | (v, _) -> v in
-    {tool_path=get "ZKIR";tool_sha256=get "ZKIR_SHA256";serializer_revision=get "SERIALIZER_REVISION";ir_minor;zkir_version;ledger_version=nonblank (get2 "LEDGER_VERSION" "LEDGER_VERSION_OVERRIDE");ir_major})
+    (* ledger_version stays exactly as set: resolve() already falls back to
+       the profile default when it is None, and synthesizing a default here
+       would wrongly contradict non-default profile ledgers. *)
+    {tool_path=get "ZKIR";tool_sha256=get "ZKIR_SHA256";serializer_revision=get "SERIALIZER_REVISION";ir_minor;zkir_version;ledger_version;ir_major})
 let installed_tools_of_json json = guard(fun () ->
     if string(field "format" json) <> "cabol-midnight-installed-tools" || int(field "version" json) <> 1 then fail "profile-invalid" "Unsupported installed tools metadata";
     let zkir_path = string(field "path" json) and zkir_sha256 = string(field "sha256" json) in
