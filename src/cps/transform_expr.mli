@@ -630,6 +630,24 @@ val has_data_children : Cabol_common.Ast.data_description -> bool
     Data list with no static count. *)
 type table_mark = string * int option
 
+(** Classify a resolved declaration chain (outermost group first, the
+    referenced item itself last): [Some] mark for the nearest OCCURS
+    or OCCURS DYNAMIC item at or above the referenced item, [None]
+    when no enclosing declaration carries either. *)
+val classify_chain :
+  Cabol_common.Ast.data_description list -> table_mark option
+
+(** The declaration chain whose element an OCCURS element read
+    observes (round 11, controller decision B3): for a qualified
+    array the qualified chain the read binds; otherwise the bare
+    array's declaration (LINKAGE through its own chain, with
+    override holdings resolved like the kind rule). [None] for
+    REDEFINES/undeclared arrays and non-item holdings. *)
+val lane37_element_chain :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  string -> Cabol_common.Ast.data_description list option
+
 (** CBL-62 (R5 round-5 ONE DERIVATION): the kind of a bare-name
     read, WITHOUT building a term — the term-free twin of the kind
     [transform_identifier] returns, over the same resolution and
