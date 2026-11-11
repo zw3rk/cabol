@@ -2300,6 +2300,28 @@ and transform_stmt_body ctx stmt =
               Some desc
           | _ -> None
         in
+        (* Lane 72: a USAGE DATA table leaf is raw Data, like a USAGE
+           DATA scalar leaf — the subscript selects one element of the
+           same Data list. Only true table leaves take this arm: a
+           group (or a non-table name) keeps the historical path
+           below, and a multiply-bound array name keeps the BASE
+           integer fallthrough (G2 single-binding rule). *)
+        let is_data_leaf_array (desc : data_description) =
+          desc.usage = Some Data
+          && not (has_data_children desc)
+          && (desc.occurs <> None || desc.occurs_dynamic)
+        in
+        (* LINKAGE-first, like [bare_desc]; WORKING-STORAGE tables
+           are not LINKAGE leaves, so fall back to the WS-first
+           lookup the read itself uses. *)
+        let data_leaf_desc name =
+          match bare_desc name with
+          | Some desc when is_data_leaf_array desc -> Some desc
+          | _ -> (
+              match Transform_expr.find_data_desc ctx name with
+              | Some desc when is_data_leaf_array desc -> Some desc
+              | _ -> None)
+        in
         let desc_of = function
           | OpIdentifier src_id -> bare_desc src_id
           | OpQualified (field, _) | OpQualifiedMulti (field, _) -> (
@@ -2312,6 +2334,23 @@ and transform_stmt_body ctx stmt =
                   then Some desc
                   else None
               | None -> bare_desc field)
+          | OpArrayAccess (arr, _) ->
+              (* A bare subscripted name reaching the lowering is
+                 singly-declared (CBL-61/CBL-77 refuse the ambiguous
+                 ones) or multiply-bound (kept on the BASE path
+                 above). LINKAGE-first, like the scalar M2 arm above;
+                 WORKING-STORAGE tables are not LINKAGE leaves. *)
+              if Transform_expr.is_cbl62_exempt ctx arr then None
+              else data_leaf_desc arr
+          | OpQualifiedArray (field, record, _) -> (
+              (* The qualifier selects the declaration: resolve the
+                 element through the same shared resolution the
+                 qualified scalar arm uses, so the element unwraps by
+                 its own declaration. *)
+              match referenced_desc (OpQualified (field, record)) with
+              | Some desc when is_data_leaf_array desc -> Some desc
+              | Some _ -> None
+              | None -> data_leaf_desc field)
           | _ -> None
         in
         desc_of src.node
