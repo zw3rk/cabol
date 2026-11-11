@@ -251,6 +251,18 @@ that names that route and the classes left off. `--checked=all`
 leaves every class on, so those routes compile.
 `compare --profile unchecked` is under Cost measurement and guard.
 
+The FC06 dispatch route
+(`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`)
+does not thread the check policy (pre-existing): it emits the full
+`ledger-context` checks under every flag, so `--unchecked=ledger-context`
+leaves its output byte-identical to the checked output (verified with
+`cmp`). Disclosed cost of the ignored flag, measured on the valid claim
+with the pinned fee rule (44·flat + 0.0577·mem + 0.0000721·cpu), MAIN vs
+HEAD: default 717 → 802 flat bytes (fee 35620.38 → 40595.25,
++4974.87 lovelace); -O1 1477 → 1887 flat bytes (fee 74902.23 →
+96990.64, +22088.41 lovelace). Threading the policy into this route is
+out of scope.
+
 ## LINKAGE items are read-only (CBL-57)
 
 On the Cardano target, a `PROCEDURE DIVISION` write to a `LINKAGE
