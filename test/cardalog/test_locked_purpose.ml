@@ -91,6 +91,10 @@ let tx_contexts =
 
 let find label = List.assoc label programs
 
+(* Scope (user decision 2026-11-11): a no-purpose (R1) script is exempt
+   from ruling 18's ledger-context checks. It compiles to
+   `(lam ctx (con unit ()))` and accepts any argument, so every cell
+   below pins accept. *)
 let test_no_purpose _ =
   let arts = arts_of "no purpose" (find "no purpose: main(_).") in
   List.iter (fun (n, info) -> check ("no purpose / " ^ n) arts (ctx info) true) shapes;

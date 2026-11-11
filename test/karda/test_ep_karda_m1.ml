@@ -1,8 +1,11 @@
 (* EP-KARDA M1 — the two missing purpose forms.
 
    R1 [PlutusV3.validator[f]] (f takes no parameters): the script ignores its
-   argument and decodes nothing. R2 [PlutusV3.anyValidator[f]] (f takes the
-   raw context): the script decodes the context and has no purpose check.
+   argument and decodes nothing. Scope (user decision 2026-11-11): R1 is
+   exempt from ruling 18's ledger-context checks — it compiles to
+   (lam ctx (con unit ())) and accepts any argument. R2
+   [PlutusV3.anyValidator[f]] (f takes the raw context): the script
+   decodes the context and has no purpose check.
    Evidence is verdicts on concrete script contexts through the public
    [Surface.compile_auto] path plus [Eval_reference]. Also covered here: the
    two wrong-item diagnostics (a second combinator / export names the FIRST

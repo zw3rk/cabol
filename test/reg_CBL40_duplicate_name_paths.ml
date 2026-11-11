@@ -57,9 +57,10 @@
     outcome (pre-39 accepted bare duplicates, or refused with its
     older rule).
 
-    Run with CABOL_REVIEW_CLI (HEAD exe), CABOL_CBL40_BASE3,
-    CABOL_CBL40_BASE2 and pluc on PATH; without the base exes the
-    base assertions SKIP (never pass). *)
+    Run with CABOL_REVIEW_CLI (HEAD exe) and pluc on PATH; the
+    BASE3/BASE2 exes resolve via test/ref_exe.ml ($CABOL_CBL40_BASE3
+    / $CABOL_CBL40_BASE2 override, else the `make reference-exes`
+    cache), failing closed without either. *)
 
 open OUnit2
 
@@ -71,9 +72,15 @@ let head_exe =
         "reg_CBL40_duplicate_name_paths requires CABOL_REVIEW_CLI (the HEAD \
          cabol.exe); refusing to pass without the real compiler"
 
-let base3_exe = Sys.getenv_opt "CABOL_CBL40_BASE3"
+(** BASE3 exe: the lane-39 final compiler at the pinned commit, via
+    test/ref_exe.ml ($CABOL_CBL40_BASE3 override, else the `make
+    reference-exes` cache). *)
+let base3_exe = Ref_exe.resolve Ref_exe.Cbl40_base3
 
-let base2_exe = Sys.getenv_opt "CABOL_CBL40_BASE2"
+(** BASE2 exe: the main-before-lane-39 compiler at the pinned commit,
+    via test/ref_exe.ml ($CABOL_CBL40_BASE2 override, else the `make
+    reference-exes` cache). *)
+let base2_exe = Ref_exe.resolve Ref_exe.Cbl40_base2
 
 let require_pluc () =
   if Sys.command "command -v pluc >/dev/null 2>&1" <> 0 then
@@ -298,16 +305,13 @@ let contains s ~sub =
     faults are short), [`Refuse sub] pins a compile refusal
     (substring of the normalised first line), [`Compiled] pins
     compile success. *)
-let check_base label level base_opt desc outcome =
-  match base_opt with
-  | None -> skip_if true (label ^ ": base exe not provided")
-  | Some exe -> (
-      let tag =
-        Printf.sprintf "%s-%s" label
-          (match level with `O1 -> "o1" | `Default -> "default")
-      in
-      ignore exe;
-      match (desc, outcome) with
+let check_base label level exe desc outcome =
+  (let tag =
+     Printf.sprintf "%s-%s" label
+       (match level with `O1 -> "o1" | `Default -> "default")
+   in
+   ignore exe;
+   match (desc, outcome) with
       | `Value prefix, `Eval line ->
           assert_bool
             (Printf.sprintf "%s: base value %S lacks prefix %S" tag line prefix)
@@ -346,16 +350,10 @@ let check_value name ~source ~datum ~head ~base3 ~base2 _ =
           assert_failure
             (Printf.sprintf "%s: HEAD refused (%s), want value %S" tag line
                head));
-      (match base3_exe with
-      | None -> skip_if true (tag ^ ": BASE3 not provided")
-      | Some exe ->
-          check_base tag level base3_exe base3
-            (run_exe exe ~label:(name ^ "-b3") source level datum));
-      (match base2_exe with
-      | None -> skip_if true (tag ^ ": BASE2 not provided")
-      | Some exe ->
-          check_base tag level base2_exe base2
-            (run_exe exe ~label:(name ^ "-b2") source level datum)))
+      check_base tag level base3_exe base3
+        (run_exe base3_exe ~label:(name ^ "-b3") source level datum);
+      check_base tag level base2_exe base2
+        (run_exe base2_exe ~label:(name ^ "-b2") source level datum))
     levels
 
 (** Refusal cell: HEAD and BASE3 refuse with the identical
@@ -367,12 +365,7 @@ let check_refuse name ~source ~sub ~base2 _ =
       let tag = name ^ "-" ^ lname in
       let source_text = prog ~id:name source in
       let h = run_exe head_exe ~label:(name ^ "-h") source_text level "" in
-      let b3 =
-        match base3_exe with
-        | None -> h
-        | Some exe ->
-            run_exe exe ~label:(name ^ "-b3") source_text level ""
-      in
+      let b3 = run_exe base3_exe ~label:(name ^ "-b3") source_text level "" in
       (match h with
       | `Refuse line ->
           assert_bool
@@ -382,22 +375,15 @@ let check_refuse name ~source ~sub ~base2 _ =
           assert_failure
             (Printf.sprintf "%s: HEAD evaluated (%s), want refusal with %S" tag
                line sub));
-      (match base3_exe with
-      | None -> skip_if true (tag ^ ": BASE3 not provided")
-      | Some _ -> (
-          match (h, b3) with
-          | `Refuse hline, `Refuse b3line ->
-              assert_equal ~msg:(tag ^ ": HEAD/BASE3 refusal")
-                ~printer:(fun s -> s)
-                b3line hline
-          | _ ->
-              assert_failure
-                (tag ^ ": HEAD/BASE3 refusal shape mismatch; refusing to pass")));
-      (match base2_exe with
-      | None -> ()
-      | Some exe ->
-          check_base tag level base2_exe base2
-            (run_exe exe ~label:(name ^ "-b2") source_text level "")))
+      (match (h, b3) with
+      | `Refuse hline, `Refuse b3line ->
+          assert_equal ~msg:(tag ^ ": HEAD/BASE3 refusal") ~printer:(fun s -> s)
+            b3line hline
+      | _ ->
+          assert_failure
+            (tag ^ ": HEAD/BASE3 refusal shape mismatch; refusing to pass"));
+      check_base tag level base2_exe base2
+        (run_exe base2_exe ~label:(name ^ "-b2") source_text level ""))
     levels
 
 (** S3 map helpers: extract the "mappings" string from a
@@ -482,6 +468,59 @@ let mappings_src_lines mappings =
   done;
   Hashtbl.fold (fun k () acc -> k :: acc) seen []
 
+(** Counts of (0-based source line, 0-based source column) segment
+    starts in [mappings]. Same walk as [mappings_src_lines] field for
+    field (line and column deltas are cumulative and never reset), so
+    1-field (unattributed) segments are skipped exactly as there and
+    the 4th field accumulates the source column. *)
+let mappings_src_loc_counts mappings =
+  let counts = Hashtbl.create 64 in
+  let bump line col =
+    let k = (line, col) in
+    Hashtbl.replace counts k
+      (1 + (try Hashtbl.find counts k with Not_found -> 0))
+  in
+  let n = String.length mappings in
+  let src = ref 0 and col = ref 0 and i = ref 0 in
+  while !i < n do
+    (match mappings.[!i] with
+    | ';' | ',' -> incr i
+    | _ ->
+        let _, j = decode_vlq mappings !i in
+        i := j;
+        if !i < n then (
+          match mappings.[!i] with
+          | ';' | ',' -> ()
+          | _ ->
+              let _, j = decode_vlq mappings !i in
+              i := j;
+              let dl, j = decode_vlq mappings !i in
+              i := j;
+              src := !src + dl;
+              let dc, j = decode_vlq mappings !i in
+              i := j;
+              col := !col + dc;
+              bump !src !col;
+              if !i < n then (
+                match mappings.[!i] with
+                | ';' | ',' -> ()
+                | _ ->
+                    let _, j = decode_vlq mappings !i in
+                    i := j)))
+  done;
+  counts
+
+(** 0-based column of the first non-blank character of 0-based
+    [line_0] in [source] (the statement column). *)
+let stmt_col source line_0 =
+  let line = List.nth (String.split_on_char '\n' source) line_0 in
+  let n = String.length line in
+  let i = ref 0 in
+  while !i < n && (line.[!i] = ' ' || line.[!i] = '\t') do
+    incr i
+  done;
+  !i
+
 let read_file_bin path =
   let ic = open_in_bin path in
   Fun.protect
@@ -516,14 +555,42 @@ let compile_map exe source_path level uplc_path map_path =
   if rc <> 0 then failwith "map-cell compile failed";
   (read_file_bin uplc_path, read_file_bin map_path)
 
-(** Map cell: from the same source and output paths, HEAD and BASE3
-    emit byte-identical UPLC and byte-identical source maps, and the
-    map attributes the pasted paragraph to [perform_line_0]
-    (0-based source line of the PERFORM call site). *)
-let check_map_same name ~source ~perform_line_0 _ =
+(** S3 attribution cell (lane 40 S3, reviewer N1/sm6d reproducer): the
+    pasted paragraph-Q body must stay attributed to the PERFORM call
+    site (0-based [perform_line_0]), not the preceding IF (0-based
+    [if_line_0]). Both statements start at the same source column
+    (derived from the source, asserted equal); the historical
+    misattribution moved exactly the call-site-column segments from
+    the PERFORM line to the IF line (review: moved {(26,8)->(23,8)} —
+    1 segment at default, 8 at -O1), leaving the PERFORM statement
+    position empty. No byte-identity against a reference compiler is
+    asserted here: the lane-48 ledger-context checks (merge 77f5ec2b5)
+    legitimately grew the UPLC, so HEAD differs byte-wise from BASE3
+    while keeping this attribution (BASE3 shows the same
+    per-position counts as HEAD; the lane-40 intermediate 28097b952
+    shows the moved shape).
+
+    Asserts on the HEAD source map alone, per level: the PERFORM line
+    is attributed (the kept line-level assertion, implied by the
+    position count below), the PERFORM statement position carries
+    exactly [perform_n] segments (default / -O1), and the
+    preceding-IF statement position carries exactly [if_n] (the IF's
+    own lowering — constant across BASE3, the buggy intermediate,
+    and HEAD). Each position count alone catches the historical move
+    in its direction. *)
+let check_map_attribution name ~source ~perform_line_0 ~if_line_0
+    ~perform_default ~perform_o1 ~if_n _ =
+  let col = stmt_col source perform_line_0 in
+  assert_equal
+    ~msg:(name ^ ": IF and PERFORM statement columns differ")
+    ~printer:string_of_int col
+    (stmt_col source if_line_0);
   List.iter
     (fun (level, lname) ->
       let tag = name ^ "-" ^ lname in
+      let want =
+        match level with `O1 -> perform_o1 | `Default -> perform_default
+      in
       let path = Filename.temp_file ("cbl40_" ^ name) ".cabol" in
       let uplc_path = path ^ ".uplc" in
       let map_path = path ^ ".map" in
@@ -537,22 +604,30 @@ let check_map_same name ~source ~perform_line_0 _ =
           Fun.protect
             ~finally:(fun () -> close_out_noerr oc)
             (fun () -> output_string oc source);
-          let hu, hm = compile_map head_exe path level uplc_path map_path in
-          (match base3_exe with
-          | None -> skip_if true (tag ^ ": BASE3 not provided")
-          | Some exe ->
-              let bu, bm = compile_map exe path level uplc_path map_path in
-              assert_equal ~msg:(tag ^ ": UPLC differs from BASE3")
-                ~printer:(fun s -> s)
-                bu hu;
-              assert_equal ~msg:(tag ^ ": source map differs from BASE3")
-                ~printer:(fun s -> s)
-                bm hm;
-              let lines = mappings_src_lines (extract_mappings hm) in
-              assert_bool
-                (Printf.sprintf "%s: no map entry at PERFORM line (0-based %d)"
-                   tag perform_line_0)
-                (List.mem perform_line_0 lines))))
+          let _, hm = compile_map head_exe path level uplc_path map_path in
+          let mappings = extract_mappings hm in
+          let lines = mappings_src_lines mappings in
+          assert_bool
+            (Printf.sprintf "%s: no map entry at PERFORM line (0-based %d)"
+               tag perform_line_0)
+            (List.mem perform_line_0 lines);
+          let counts = mappings_src_loc_counts mappings in
+          let at line =
+            try Hashtbl.find counts (line, col) with Not_found -> 0
+          in
+          assert_equal
+            ~msg:
+              (Printf.sprintf
+                 "%s: pasted body not at PERFORM line (0-based %d, col %d)"
+                 tag perform_line_0 col)
+            ~printer:string_of_int want (at perform_line_0);
+          assert_equal
+            ~msg:
+              (Printf.sprintf
+                 "%s: pasted body leaks onto preceding IF line (0-based %d, \
+                  col %d)"
+                 tag if_line_0 col)
+            ~printer:string_of_int if_n (at if_line_0)))
     levels
 
 (** Refusal cell for a NEW round-3 refusal: HEAD refuses with [sub]
@@ -574,16 +649,10 @@ let check_refuse_new name ~source ~datum ~sub ~base3 ~base2 _ =
           assert_failure
             (Printf.sprintf "%s: HEAD evaluated (%s), want refusal with %S" tag
                line sub));
-      (match base3_exe with
-      | None -> skip_if true (tag ^ ": BASE3 not provided")
-      | Some exe ->
-          check_base tag level base3_exe base3
-            (run_exe exe ~label:(name ^ "-b3") source level datum));
-      (match base2_exe with
-      | None -> skip_if true (tag ^ ": BASE2 not provided")
-      | Some exe ->
-          check_base tag level base2_exe base2
-            (run_exe exe ~label:(name ^ "-b2") source level datum)))
+      check_base tag level base3_exe base3
+        (run_exe base3_exe ~label:(name ^ "-b3") source level datum);
+      check_base tag level base2_exe base2
+        (run_exe base2_exe ~label:(name ^ "-b2") source level datum))
     levels
 
 (** Lane 40 T1: identical declarations bind first-match, so both
@@ -2913,7 +2982,9 @@ let suite =
                 ~head:int1 ~base3:(`Value bs_empty) ~base2:(`Value int1);
          (* S3 *)
          "s3_sm6d"
-         >:: check_map_same "s3_sm6d" ~source:s3_sm6d ~perform_line_0:25;
+         >:: check_map_attribution "s3_sm6d" ~source:s3_sm6d
+                ~perform_line_0:25 ~if_line_0:22 ~perform_default:1
+                ~perform_o1:8 ~if_n:4;
          (* P3 *)
          "p3_map_g"
          >:: check_value "p3_map_g" ~source:p3_map_g ~datum:d_map ~head:int7

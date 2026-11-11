@@ -625,6 +625,10 @@ let assert_cli_rejected ~label ~needle source =
 
 let non_constr_arg = U.I (Z.of_int 5)
 
+(* Scope (user decision 2026-11-11): a no-purpose (R1) script is exempt
+   from ruling 18's ledger-context checks. It compiles to
+   `(lam ctx (con unit ()))` and accepts any argument, so every cell
+   below pins accept. *)
 let test_r1_matrix _ =
   let artifact = compile_cli ~label:"r1-accept" r1_accept_src in
   let base = spending_base_ctx () in

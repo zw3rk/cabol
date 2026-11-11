@@ -323,7 +323,9 @@ let test_m2_named_minting_only _test_ctxt =
     Ctx.malformed_script_infos
 
 (* ------------------------------------------------------------------ *)
-(* R1 accepts everything, including malformed contexts.               *)
+(* R1 accepts everything, including malformed contexts: scope (user   *)
+(* decision 2026-11-11) exempts no-purpose scripts from ruling 18's    *)
+(* ledger-context checks — R1 compiles to (lam ctx (con unit ())).     *)
 (* ------------------------------------------------------------------ *)
 
 let test_m2_r1_accepts_all _test_ctxt =
