@@ -9,7 +9,9 @@
 # cabol.validation -> src/validation; see src/midnight/dune and
 # src/midnight_audit/dune), anything under src/midnight* (Midnight itself,
 # the midnight_test_support library and the audit executable), the Midnight
-# test and goldens (test/test_midnight*, test/golden/midnight),
+# test and goldens (test/test_midnight*, test/golden/midnight), the
+# other gated suites' own modules (test/reg_M49_bounded_tool_invocations*,
+# test/property/test_generated_properties*; lane 75 review r2 B2),
 # scripts/test/skip_unless.sh (a (deps ...) entry of all three Midnight
 # stanzas), test/property/generated_*.ml (modules of
 # test_generated_properties), or a Midnight-affected stanza of test/dune
@@ -145,7 +147,7 @@ for p in $paths; do
   case "$p" in
     src/common/*|src/parser/*|src/validation/*|src/midnight*|test/test_midnight*|test/golden/midnight/*)
       printf '%s\n' "$p"; hit=0;;
-    scripts/test/skip_unless.sh|test/property/generated_*.ml)
+    scripts/test/skip_unless.sh|test/property/generated_*.ml|test/reg_M49_bounded_tool_invocations*|test/property/test_generated_properties*)
       printf '%s\n' "$p"; hit=0;;
     test/dune|test/property/dune)
       if dune_touches_midnight "$p" "$base" "$head"; then

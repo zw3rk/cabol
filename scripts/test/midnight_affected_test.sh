@@ -135,5 +135,13 @@ check "N5 gaps: skip_unless + generated_model edit" 0 "$r2" HEAD^ HEAD
 (cd "$r2" && sed 's/nor a comment) ok/nor a comment) ok2/' test/dune > test/dune.new && mv test/dune.new test/dune && g commit -qam plain-edit) || exit 1
 check "plain non-Midnight test stanza edit" 1 "$r2" HEAD^ HEAD
 
+# Case 11 (review r2 B2): editing a gated suite's own module counts as
+# affected (exit 0): reg_M49's test file and test_generated_properties.ml.
+(cd "$r2" && printf '(* m49 *)\n' > test/reg_M49_bounded_tool_invocations.ml && printf '(* gp *)\n' > test/property/test_generated_properties.ml && g add test/reg_M49_bounded_tool_invocations.ml test/property/test_generated_properties.ml && g commit -qm suites) || exit 1
+(cd "$r2" && printf '(* m49 2 *)\n' > test/reg_M49_bounded_tool_invocations.ml && g commit -qam m49-edit) || exit 1
+check "B2: reg_M49 module edit" 0 "$r2" HEAD^ HEAD
+(cd "$r2" && printf '(* gp 2 *)\n' > test/property/test_generated_properties.ml && g commit -qam gp-edit) || exit 1
+check "B2: test_generated_properties module edit" 0 "$r2" HEAD^ HEAD
+
 if [ "$fail" = 0 ]; then printf 'midnight_affected_test: all cases pass\n'; fi
 exit "$fail"
