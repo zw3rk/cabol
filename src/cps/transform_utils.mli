@@ -164,19 +164,23 @@ end
 module ListUpdate : sig
   val update_at_index :
     ?wrap_data:primop ->
+    ?raw:bool ->
     term -> int -> term -> identifier -> term -> term
   (** [update_at_index list_term n new_value dest body] produces a CPS
       term that constructs [list_term] with element at static index [n]
       replaced by [new_value], binds the result to [dest], and runs
       [body] in the resulting scope. [wrap_data] selects the
       [PIData]/[PBData] element constructor (G3; defaults to
-      [PIData]). *)
+      [PIData]). [~raw:true] conses [new_value] unchanged (lane 76
+      ITEM B: the value is already Data). *)
 
   val update_at_dynamic_index :
     ?wrap_data:primop ->
+    ?raw:bool ->
     term -> term -> term -> identifier -> term -> term
   (** Dynamic-index variant. Currently emits a [TError] at runtime — a
       proper implementation needs a recursive [fix] traversal.
       [wrap_data] selects the [PIData]/[PBData] element constructor
-      (G3; defaults to [PIData]). *)
+      (G3; defaults to [PIData]). [~raw:true] conses [new_value]
+      unchanged (lane 76 ITEM B: the value is already Data). *)
 end

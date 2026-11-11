@@ -2423,6 +2423,60 @@ and transform_stmt_body ctx stmt =
         in
         desc_of src.node
       in
+      (* Lane 76 (ITEM A: CBL-85 for every Data value; ITEM B: the
+         DATA-table-element write wrap below): whether this MOVE's
+         source denotes a Data value — not only a USAGE DATA scalar
+         or table element from the DATA DIVISION (lane 72), but also
+         a SELECT-declared Data name or MAP-OF MapData iteration
+         binder that is live here (the shared lane-34 fact: voided
+         or re-bound names stay on the historical path), an EVALUATE
+         MATCHING arm bind holding raw Data (in the arm's scope;
+         PIC-converted binds unwrap and are not Data), a CALL ...
+         RETURNING name registered Data-bound, a SCRIPT-PARAMETERS
+         name, or a FUNCTION result of Data type (I-DATA, B-DATA,
+         LIST-DATA, CONSTR-DATA, HEAD-LIST, TAIL-LIST). Groups,
+         tables and MAP-OF items never count (CBL-62 refuses a bare
+         table source before this runs; group-to-group MOVE and
+         group-into-DATA are out of scope). Term-free. *)
+      let div_is_group_or_table src_id =
+        let container (d : data_description) =
+          has_data_children d || d.occurs <> None || d.occurs_dynamic
+          || d.map_of <> None
+        in
+        (match Transform_expr.find_datum_description ctx.linkage_records
+                 src_id with
+        | Some d when container d -> true
+        | _ -> (
+            match Transform_expr.find_data_desc ctx src_id with
+            | Some d when container d -> true
+            | _ -> false))
+      in
+      let src_is_data_value =
+        (match src_raw_data_desc with
+        | Some src_desc ->
+            src_desc.usage = Some Data && not (has_data_children src_desc)
+        | None -> false)
+        ||
+        (match src.node with
+        | OpIdentifier src_id when not (div_is_group_or_table src_id) -> (
+            (match
+               Transform_expr.lane34_binder_kind ~site:`Compare ctx src.node
+                 (Transform_expr.resolve_operand_decl ctx src.node)
+             with
+            | Some `Data -> true
+            | _ -> false)
+            || (Transform_expr.is_pattern_bound ctx src_id
+               && Utils.is_data_bound src_id)
+            || Utils.is_data_bound src_id)
+        | OpFunctionCall (fname, _) -> (
+            match
+              Cabol_validation.Type_checker.function_result_kind
+                (Cabol_validation.Type_checker.normalise_function_name fname)
+            with
+            | Cabol_validation.Type_checker.RData -> true
+            | _ -> false)
+        | _ -> false)
+      in
       let bind_src id =
         let dest_desc = Transform_expr.find_data_desc ctx id in
         let dest_is_group =
@@ -2430,65 +2484,10 @@ and transform_stmt_body ctx stmt =
           | Some d -> has_data_children d
           | None -> false
         in
-        (* Lane 76 ITEM A (extends the CBL-85 arm above to every Data
-           value, same user decision 2026-11-11): a MOVE source that
-           denotes a Data value — not only a USAGE DATA scalar or
-           table element from the DATA DIVISION, but also a
-           SELECT-declared Data name or MAP-OF MapData iteration
-           binder that is live here (the shared lane-34 fact: voided
-           or re-bound names stay on the historical path), an
-           EVALUATE MATCHING arm bind holding raw Data (in the arm's
-           scope; PIC-converted binds unwrap and are not Data), a
-           CALL ... RETURNING name registered Data-bound, a
-           SCRIPT-PARAMETERS name, or a FUNCTION result of Data type
-           (I-DATA, B-DATA, LIST-DATA, CONSTR-DATA, HEAD-LIST,
-           TAIL-LIST) — into a group is the same located compile
-           error. Groups, tables and MAP-OF items keep the historical
-           path below (CBL-62 refuses a bare table source before this
-           runs; group-to-group MOVE and group-into-DATA are out of
-           scope). The check consults only the source's Data-ness, so
-           every non-group destination lowers exactly as before. *)
-        let div_is_group_or_table src_id =
-          let container (d : data_description) =
-            has_data_children d || d.occurs <> None || d.occurs_dynamic
-            || d.map_of <> None
-          in
-          (match Transform_expr.find_datum_description ctx.linkage_records
-                   src_id with
-          | Some d when container d -> true
-          | _ -> (
-              match Transform_expr.find_data_desc ctx src_id with
-              | Some d when container d -> true
-              | _ -> false))
-        in
-        let src_is_data_value =
-          (match src_raw_data_desc with
-          | Some src_desc ->
-              src_desc.usage = Some Data && not (has_data_children src_desc)
-          | None -> false)
-          ||
-          (match src.node with
-          | OpIdentifier src_id when not (div_is_group_or_table src_id) -> (
-              (match
-                 Transform_expr.lane34_binder_kind ~site:`Compare ctx
-                   src.node
-                   (Transform_expr.resolve_operand_decl ctx src.node)
-               with
-              | Some `Data -> true
-              | _ -> false)
-              || (Transform_expr.is_pattern_bound ctx src_id
-                 && Utils.is_data_bound src_id)
-              || Utils.is_data_bound src_id)
-          | OpFunctionCall (fname, _) -> (
-              match
-                Cabol_validation.Type_checker.function_result_kind
-                  (Cabol_validation.Type_checker.normalise_function_name
-                     fname)
-              with
-              | Cabol_validation.Type_checker.RData -> true
-              | _ -> false)
-          | _ -> false)
-        in
+        (* CBL-85 (user decision 2026-11-11, lane 76 ITEM A): a Data
+           value into a group is a located compile error — before,
+           the members kept their VALUE defaults (scalar silent
+           no-op) or the transaction faulted (element). *)
         if src_is_data_value && dest_is_group then
           Error.raise_located !Utils.current_stmt_loc
             (Printf.sprintf
@@ -2625,12 +2624,58 @@ and transform_stmt_body ctx stmt =
               apart. Term-free ([array_elem_wrap_primop] never raises),
               so computing it before the lowering does not affect
               precedence. *)
+           (* Lane 76 ITEM B: a PIC-less USAGE DATA table element takes
+              its writes' kind (USAGE.md CBL-85/CBL-67: a written DATA
+              item takes the kind of its writes) — a bytes literal is
+              stored with [bData], an integer with [iData], and a value
+              that is already Data is stored raw (like the scalar
+              DATA-item write, which copies raw). Before, every value
+              wrapped with the destination fallback ([iData]), so a
+              bytestring write faulted [Expected integer] at run time.
+              Term-free like the G3 decision above. *)
+           let dest_is_data_table =
+             match Transform_expr.find_data_desc ctx arr with
+             | Some d ->
+                 d.usage = Some Data && d.picture = None && d.map_of = None
+                 && not (has_data_children d)
+             | None -> false
+           in
+           let data_table_wrap =
+             if src_is_data_value then PIData (* unused: raw store below *)
+             else
+               match src.node with
+               | OpLiteral _ -> PBData
+               | OpInteger _ | OpBool _ -> PIData
+               | OpArrayAccess _ | OpQualifiedArray _ as arr_op -> (
+                   match
+                     Transform_expr.array_elem_unwrap_primop ctx arr_op
+                   with
+                   | Some PUnBData -> PBData
+                   | _ -> PIData)
+               | OpFunctionCall (fname, _) -> (
+                   match
+                     Cabol_validation.Type_checker.function_result_kind
+                       (Cabol_validation.Type_checker.normalise_function_name
+                          fname)
+                   with
+                   | Cabol_validation.Type_checker.RBytes -> PBData
+                   | _ -> PIData)
+               | _ -> (
+                   match Transform_expr.cbl77_dispatch_pic ctx src.node with
+                   | Some pic
+                     when String.contains pic 'X' || String.contains pic 'A' ->
+                       PBData
+                   | _ -> PIData)
+           in
+           let raw_store = dest_is_data_table && src_is_data_value in
            let wrap_data =
-             (* Multiply-bound arrays keep the base [iData] default via
-                the shared helper's single-binding rule. *)
-             match Transform_expr.array_elem_wrap_primop ctx dest with
-             | Some p -> p
-             | None -> PIData
+             if dest_is_data_table && not raw_store then data_table_wrap
+             else
+               (* Multiply-bound arrays keep the base [iData] default via
+                  the shared helper's single-binding rule. *)
+               (match Transform_expr.array_elem_wrap_primop ctx dest with
+               | Some p -> p
+               | None -> PIData)
            in
            (match indices with
             | [idx] ->
@@ -2643,11 +2688,12 @@ and transform_stmt_body ctx stmt =
                 let t =
                   (match idx with
                    | OpInteger n ->
-                       ListUpdate.update_at_index ~wrap_data arr_term n
-                         src_term arr (mk_value VUnit)
+                       ListUpdate.update_at_index ~wrap_data ~raw:raw_store
+                         arr_term n src_term arr (mk_value VUnit)
                    | _ ->
-                       ListUpdate.update_at_dynamic_index ~wrap_data arr_term
-                         idx_term src_term arr (mk_value VUnit))
+                       ListUpdate.update_at_dynamic_index ~wrap_data
+                         ~raw:raw_store arr_term idx_term src_term arr
+                         (mk_value VUnit))
                 in
                 Transform_expr.check_move_literal_width ctx src dest;
                 t
