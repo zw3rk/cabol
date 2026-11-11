@@ -27,6 +27,9 @@ type compile_options = {
   midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
   midnight_summary_json : bool;
+  midnight_zkir_version : string option;
+  midnight_ledger_version : string option;
+  midnight_ir_major : int option;
   midnight_product_common : Midnight_product_cli.common;
   blaster_dir : string option;
   blaster_prep_fuel : int;
@@ -149,6 +152,9 @@ let parse_args ?(raise_errors=false) () =
   let midnight_network = ref None in
   let midnight_state_directory = ref None in
   let midnight_timeout_seconds = ref None in
+  let midnight_zkir_version = ref None in
+  let midnight_ledger_version = ref None in
+  let midnight_ir_major = ref None in
   let replay_json = ref false in
   let replay_json_explicit = ref false in
   let replay_json_alias_explicit = ref false in
@@ -301,6 +307,18 @@ let parse_args ?(raise_errors=false) () =
        match int_of_string_opt s with
        | Some n when n > 0 && n <= 86400 && !midnight_timeout_seconds = None -> midnight_timeout_seconds := Some n
        | _ -> raise (Arg.Bad "Invalid or repeated --timeout")), "SECONDS Midnight product deadline");
+    ("--zkir-version", Arg.String (fun s ->
+       let t = String.trim s in
+       if t = "" || !midnight_zkir_version <> None then raise (Arg.Bad "Invalid or repeated --zkir-version");
+       midnight_zkir_version := Some t), "VERSION Explicit ZKIR version allowlist (2.1.0 default; 3.0/3.1 need a v9 profile)");
+    ("--ledger-version", Arg.String (fun s ->
+       let t = String.trim s in
+       if t = "" || !midnight_ledger_version <> None then raise (Arg.Bad "Invalid or repeated --ledger-version");
+       midnight_ledger_version := Some t), "VERSION Explicit ledger version allowlist (8.0.3 default; 9.1.0.x need a v9 profile)");
+    ("--ir-major", Arg.String (fun s ->
+       match int_of_string_opt (String.trim s) with
+       | Some n when (n = 2 || n = 3) && !midnight_ir_major = None -> midnight_ir_major := Some n
+       | _ -> raise (Arg.Bad "Invalid or repeated --ir-major (want 2 or 3)")), "N Explicit IR major version (2 default; 3 needs a v9 profile)");
   ] in
   
   let usage_msg =
@@ -360,7 +378,9 @@ let parse_args ?(raise_errors=false) () =
     failwith "--json/--replay-json is only valid with the replay command";
   if cmd <> "compile" &&
      (!midnight_profile_path <> None || !midnight_network <> None ||
-      !midnight_state_directory <> None || !midnight_timeout_seconds <> None) then
+      !midnight_state_directory <> None || !midnight_timeout_seconds <> None ||
+      !midnight_zkir_version <> None || !midnight_ledger_version <> None ||
+      !midnight_ir_major <> None) then
     failwith "Midnight product profile options require the compile command";
   if cmd <> "compile" && !params_sidecar <> None then
     failwith
@@ -449,11 +469,15 @@ let parse_args ?(raise_errors=false) () =
         midnight_managed_reference_root = !midnight_managed_reference_root;
         midnight_official_serializer_pin = !midnight_official_serializer_pin;
         midnight_summary_json = !midnight_summary_json;
+        midnight_zkir_version = !midnight_zkir_version;
+        midnight_ledger_version = !midnight_ledger_version;
+        midnight_ir_major = !midnight_ir_major;
         midnight_product_common = {
           Midnight_product_cli.profile_path = !midnight_profile_path;
           network = !midnight_network; state_directory = !midnight_state_directory;
           witness_config_path = None; timeout_seconds = !midnight_timeout_seconds;
-          json = !replay_json };
+          json = !replay_json; zkir_version = !midnight_zkir_version;
+          ledger_version = !midnight_ledger_version; ir_major = !midnight_ir_major };
         blaster_dir = !blaster_dir;
         blaster_prep_fuel = !blaster_prep_fuel;
         blaster_solver_timeout = !blaster_solver_timeout;

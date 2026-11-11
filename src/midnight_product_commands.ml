@@ -210,12 +210,15 @@ let serializer_revision = function
          pin.source_repository_ref <> Some Cabol_midnight.Direct_toolchain.serializer_revision
       then fail "ENVIRONMENT";
       pin.source_repository_ref
-let compile ~common ~input_file ~program ~output_dir ~serializer_pin_path ~summary_json =
+let compile ~common ~zkir_version:(zkir_version : string option) ~ledger_version:(ledger_version : string option) ~ir_major:(ir_major : int option) ~input_file ~program ~output_dir ~serializer_pin_path ~summary_json =
   match guard (fun () ->
     let prepared = lowered program in
     let selected = unwrap (Midnight_product_config.load common) in
     let serializer_revision = serializer_revision serializer_pin_path in
-    let toolchain = unwrap (Midnight_product_config.toolchain ?serializer_revision selected) in
+    let zkir_version = match zkir_version with Some _ as v -> v | None -> common.Midnight_product_cli.zkir_version in
+    let ledger_version = match ledger_version with Some _ as v -> v | None -> common.Midnight_product_cli.ledger_version in
+    let ir_major = match ir_major with Some _ as v -> v | None -> common.Midnight_product_cli.ir_major in
+    let toolchain = unwrap (Midnight_product_config.toolchain ?serializer_revision ?zkir_version ?ledger_version ?ir_major selected) in
     let source_digest = match Cabol_midnight.Direct_toolchain.file_sha256 input_file with
       | Ok digest -> digest | Error _ -> fail "INPUT" in
     let result = match Cabol_midnight.Product_service.compile

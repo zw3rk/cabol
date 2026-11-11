@@ -2,6 +2,8 @@ type common = {
   profile_path : string option; network : string option;
   state_directory : string option; witness_config_path : string option;
   timeout_seconds : int option; json : bool;
+  zkir_version : string option; ledger_version : string option;
+  ir_major : int option;
 }
 type contract_action = Read | Describe
   | Call of { entrypoint : string; arguments : string list;
@@ -28,6 +30,9 @@ Options:
   --state-dir PATH        Local registry, encrypted state, and recovery journal
   --witness-config PATH   Explicit local witness configuration
   --timeout SECONDS       Positive bounded operation deadline (at most 86400)
+  --zkir-version VERSION  Explicit ZKIR version (2.1.0 default; 3.0/3.1 need v9 profile)
+  --ledger-version VERSION Explicit ledger version (8.0.3 default; 9.1.0.x need v9 profile)
+  --ir-major N            Explicit IR major (2 default; 3 needs v9 profile)
   --package PATH          Checked bundle for an unregistered contract address
   --json                  Machine-readable result or deployment receipt
   --                      Treat remaining call arguments literally
@@ -49,6 +54,7 @@ let parse args =
          let profile_path = ref None and network = ref None in
          let state_directory = ref None and witness_config_path = ref None in
          let timeout_seconds = ref None and json = ref false in
+        let zkir_version = ref None and ledger_version = ref None and ir_major = ref None in
          let package = ref None and scenarios_file = ref None in
          let arguments_file = ref None and copy_dirs = ref [] in
          let read = ref false and describe = ref false in
@@ -89,7 +95,26 @@ let parse args =
                     timeout_seconds := Some seconds
                 | _ -> bad "--timeout requires a positive whole number at most 86400");
                collect remaining
-           | "--json" :: remaining -> once "--json"; json := true; collect remaining
+           | "--zkir-version" :: remaining ->
+              once "--zkir-version";
+              let v, remaining = value "--zkir-version" remaining in
+              if String.trim v = "" then bad "--zkir-version requires a nonempty version";
+              zkir_version := Some (String.trim v);
+              collect remaining
+          | "--ledger-version" :: remaining ->
+              once "--ledger-version";
+              let v, remaining = value "--ledger-version" remaining in
+              if String.trim v = "" then bad "--ledger-version requires a nonempty version";
+              ledger_version := Some (String.trim v);
+              collect remaining
+          | "--ir-major" :: remaining ->
+              once "--ir-major";
+              let v, remaining = value "--ir-major" remaining in
+              (match int_of_string_opt (String.trim v) with
+               | Some n when n = 2 || n = 3 -> ir_major := Some n
+               | _ -> bad "--ir-major requires 2 or 3");
+              collect remaining
+          | "--json" :: remaining -> once "--json"; json := true; collect remaining
            | "--package" :: remaining ->
                only "contract" "--package";
                collect (text "--package" package remaining)
@@ -121,6 +146,8 @@ let parse args =
            state_directory = !state_directory;
            witness_config_path = !witness_config_path;
            timeout_seconds = !timeout_seconds; json = !json;
+           zkir_version = !zkir_version; ledger_version = !ledger_version;
+           ir_major = !ir_major;
          } in
          let command = match name, List.rev !positional with
            | "check", [path] ->

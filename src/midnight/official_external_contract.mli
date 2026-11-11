@@ -30,8 +30,35 @@ val selected_proof_runner_binary_tool_name : string
 val pre_release_channel : string
 val pre_release_ledger : string
 val pre_release_zkir_crate_version : string
+val pre_release_zkir_crate_versions : string list
+val pre_release_ledger_package : string
+val pre_release_ledger_package_version : string
+val pre_release_ledger_package_versions : string list
+val pre_release_runtime_family : string
+val pre_release_runtime_version : string
+val pre_release_ir_source_format : string
+val pre_release_ir_source_tag : string
+val pre_release_ir_instruction_tag : string
+val pre_release_compact_version : string
 val pre_release_observed_in : string
 val pre_release_selection_status : string
+type era = V2_ledger8 | V3_ledger9
+val supported_zkir_versions : string list
+val supported_ledger_versions : string list
+val default_zkir_version : string
+val default_ledger_version : string
+val string_of_era : era -> string
+val era_of_zkir_version : string -> era option
+val era_of_ledger_version : string -> era option
+val is_supported_zkir_version : string -> bool
+val is_supported_ledger_version : string -> bool
+val v8_tags : string list
+val v9_tags : string list
+val tags_for_era : era -> string list
+val ir_source_tag_for_era : era -> string
+val ir_instruction_tag_for_era : era -> string
+val eras_compatible : string -> string -> bool
+val check_compatible : zkir_version:string -> ledger_version:string -> (era, string) result
 val retarget_policy : string
 val official_success_policy : string
 val string_list_json : 'a list -> [> `List of [> `String of 'a ] list ]

@@ -8,6 +8,9 @@ type common = {
   witness_config_path : string option;
   timeout_seconds : int option;
   json : bool;
+  zkir_version : string option;
+  ledger_version : string option;
+  ir_major : int option;
 }
 
 type contract_action =

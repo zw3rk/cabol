@@ -11,5 +11,6 @@ val checked_bundle : state_directory:string -> network:string -> address:string 
 val runner : ?getenv:(string -> string option) -> unit ->
   (string, Midnight_product_bridge.error) result
 val toolchain : ?getenv:(string -> string option) ->
-  ?serializer_revision:string -> selected ->
+  ?serializer_revision:string -> ?zkir_version:string ->
+  ?ledger_version:string -> ?ir_major:int -> selected ->
   (Cabol_midnight.Direct_toolchain.resolved, Midnight_product_bridge.error) result

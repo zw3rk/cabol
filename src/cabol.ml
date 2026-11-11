@@ -238,8 +238,11 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
   let common = opts.midnight_product_common in
   let product_selected = common.json || common.profile_path <> None ||
     common.network <> None || common.state_directory <> None || common.timeout_seconds <> None ||
+    common.zkir_version <> None || common.ledger_version <> None || common.ir_major <> None ||
+    opts.midnight_zkir_version <> None || opts.midnight_ledger_version <> None || opts.midnight_ir_major <> None ||
     List.exists (fun name -> Sys.getenv_opt name <> None)
-      ["CABOL_MIDNIGHT_PROFILE";"CABOL_MIDNIGHT_DEFAULT_PROFILE";"CABOL_MIDNIGHT_STATE_DIR"] ||
+      ["CABOL_MIDNIGHT_PROFILE";"CABOL_MIDNIGHT_DEFAULT_PROFILE";"CABOL_MIDNIGHT_STATE_DIR";
+       "CABOL_MIDNIGHT_ZKIR_VERSION";"CABOL_MIDNIGHT_LEDGER_VERSION";"CABOL_MIDNIGHT_IR_MAJOR"] ||
     (match Midnight_product_config.state_directory common with
      | Ok state -> Sys.file_exists (Filename.concat state "profiles/active.json")
      | Error _ -> false) in
@@ -259,7 +262,11 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
         Printf.eprintf "error: [MIDNIGHT-OUTPUT-001] Midnight compile requires a bundle directory.\n";
         compile_error_exit opts "INPUT"
     | Ok output_dir -> exit (Midnight_product_commands.compile
-        ~common:opts.midnight_product_common ~input_file:opts.input_file ~program ~output_dir
+        ~common:opts.midnight_product_common
+        ~zkir_version:opts.midnight_zkir_version
+        ~ledger_version:opts.midnight_ledger_version
+        ~ir_major:opts.midnight_ir_major
+        ~input_file:opts.input_file ~program ~output_dir
         ~serializer_pin_path:opts.midnight_official_serializer_pin ~summary_json:false)
   end
 
@@ -738,7 +745,13 @@ let compile_command (opts : Cli_args.compile_options) =
          opts.midnight_product_common.profile_path <> None ||
          opts.midnight_product_common.network <> None ||
          opts.midnight_product_common.state_directory <> None ||
-         opts.midnight_product_common.timeout_seconds <> None then begin
+         opts.midnight_product_common.timeout_seconds <> None ||
+         opts.midnight_product_common.zkir_version <> None ||
+         opts.midnight_product_common.ledger_version <> None ||
+         opts.midnight_product_common.ir_major <> None ||
+         opts.midnight_zkir_version <> None ||
+         opts.midnight_ledger_version <> None ||
+         opts.midnight_ir_major <> None then begin
         Printf.eprintf "error: [TARGET-COMMAND] Midnight product compile options require COMPILER-TARGET. MIDNIGHT-ZKIR-V1.\n";
         compile_error_exit opts "INPUT"
       end;

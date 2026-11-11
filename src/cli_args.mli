@@ -24,6 +24,9 @@ type compile_options = {
   midnight_managed_reference_root : string option;
   midnight_official_serializer_pin : string option;
   midnight_summary_json : bool;
+  midnight_zkir_version : string option;
+  midnight_ledger_version : string option;
+  midnight_ir_major : int option;
   midnight_product_common : Midnight_product_cli.common;
   blaster_dir : string option;
   blaster_prep_fuel : int;

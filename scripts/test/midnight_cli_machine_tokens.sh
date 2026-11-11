@@ -102,6 +102,7 @@ if (
   unset CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERIFIED
   unset CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_NAME CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERSION
   unset CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_AUTHORITY
+  unset CABOL_MIDNIGHT_DEFAULT_PROFILE CABOL_MIDNIGHT_INSTALLED_TOOLS
   "$cabol" compile "$midnight_src" -o "$work/out6" --midnight-summary-json
 ) >"$work/l6.out" 2>"$work/l6.err"; then
   fail "leg6 unconfigured legacy summary exited 0 (want exit 1)"

@@ -137,6 +137,7 @@ let parse args =
              witness_config_path = None;
              timeout_seconds = !timeout_seconds;
              json = !json;
+            zkir_version = None; ledger_version = None; ir_major = None;
            };
          }
        with
