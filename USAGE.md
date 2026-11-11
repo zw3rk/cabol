@@ -542,11 +542,14 @@ descent crossing a `DYNAMIC` table at any level (an outermost or
 middle `DYNAMIC` group, or a `DYNAMIC` table sitting directly under
 `SCRIPT-INFO`), a `TAG` group, a `MAP` group, a `REDEFINES` group,
 an `OPTIONAL` group, or a declared-type (`USAGE`-typed) item, is a
-located compile error instead of a runtime fault. A qualified
-subscripted read through a nested descent (`INPUT-N OF H(1)`) refuses
-the same way at the read. The qualifier selects the declaration: a
-qualified read whose declaration is a flat leaf (`INPUT-N OF REC2 (2)`
-where REC2's `INPUT-N` carries its own `OCCURS`) keeps the flat read:
+located compile error instead of a runtime fault. The qualifier
+selects the declaration: a qualified read lowers exactly like the
+unqualified read of the selected declaration, so a well-supplied
+qualified nested read (`INPUT-N OF H (2)` for one `OCCURS` level)
+reads the value, while a wrong subscript count refuses the same way
+at the read. A qualified read whose declaration is a flat leaf
+(`INPUT-N OF REC2 (2)` where REC2's `INPUT-N` carries its own
+`OCCURS`) keeps the flat read:
 
 ```
 prog.cabol:27:24: error: [CBL-82] INPUT-N needs 2 subscripts (one per OCCURS level: G, H); got 1
