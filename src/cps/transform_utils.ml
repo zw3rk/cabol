@@ -502,7 +502,11 @@ module ListUpdate = struct
            caller passes [new_value] as a raw scalar (e.g. integer 42
            from a MOVE, or the result of a PAdd), so we wrap it via
            [wrap_data] before cons-ing — unless [raw], when the value
-           is already Data and cons-es unchanged. *)
+           is already Data and cons-es unchanged. [new_data] is
+           allocated before [cons_new] in both modes (unused in [raw]
+           mode) so the global fresh-variable numbering of existing
+           programs is unchanged. *)
+        let new_data = fresh_var "lu_newd" in
         let cons_new = fresh_var "lu_acc" in
         let store data_term =
           bind_primop PMkCons [data_term; TVar suffix_var] cons_new
@@ -521,7 +525,6 @@ module ListUpdate = struct
         in
         if raw then store new_value
         else
-          let new_data = fresh_var "lu_newd" in
           bind_primop wrap_data [new_value] new_data
             (store (TVar new_data))
       in
