@@ -494,6 +494,37 @@ let compile_arts path policy =
               (List.map Cabol_backend.Diagnostic.to_string
                  out.Compile.diagnostics)))
 
+(* Lane 78r3: rejection-kind pins. The named checks lower to the
+   error term; a dropped structural guard lets the following builtin
+   fault instead. *)
+type kind = Accept | Reject_check | Reject_evaluator
+
+let show_kind = function
+  | Accept -> "accept"
+  | Reject_check -> "reject/check"
+  | Reject_evaluator -> "reject/evaluator"
+
+let kind_of label = function
+  | E.Success (E.VConst U.Unit) -> Accept
+  | E.Failure "error term" -> Reject_check
+  | E.Failure _ -> Reject_evaluator
+  | E.Success _ | E.Unsupported _ ->
+      assert_failure (label ^ ": unexpected evaluation outcome")
+
+let assert_kind label expected actual =
+  assert_equal ~msg:label ~printer:show_kind expected actual
+
+(* Whole-context malformations that hit the shared gate's structural
+   guards rather than a retained tag check: a non-Constr context and a
+   short (2-field) context. *)
+let malformed_non_constr _data = U.I Z.zero
+
+let malformed_short_list data =
+  match data with
+  | U.Constr (tag, txinfo :: redeemer :: _ :: _) ->
+      U.Constr (tag, [ txinfo; redeemer ])
+  | _ -> assert_failure "fixture is not a 3-field ScriptContext"
+
 (* Lane 78: the FC05 dispatch gate threads the effective policy. The
    unchecked build differs from the checked build; the valid claim
    accepts on both; a context-tag mutation the checked gate rejects
@@ -610,7 +641,24 @@ let test_fc05_dispatch_unchecked_fault_guards _ =
     (not
        (eval_unchecked
           (fc05_context ~redeemer:unknown_redeemer ~signatories:[ "ben" ]
-             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ())))
+             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ())));
+  (* Lane 78r3: pin the rejection kind. The outer-tag case above still
+     hits a retained tag check, so these whole-context malformations
+     exercise the dropped guards instead. *)
+  let kind_checked data =
+    kind_of "fc05-fault-off" (E.evaluate_validator_with_data checked data)
+  in
+  let kind_unchecked data =
+    kind_of "fc05-fault-off" (E.evaluate_validator_with_data unchecked data)
+  in
+  assert_kind "checked rejects non-constr by named check" Reject_check
+    (kind_checked (malformed_non_constr claim_ok));
+  assert_kind "unchecked rejects non-constr by builtin fault" Reject_evaluator
+    (kind_unchecked (malformed_non_constr claim_ok));
+  assert_kind "checked rejects short list by named check" Reject_check
+    (kind_checked (malformed_short_list claim_ok));
+  assert_kind "unchecked rejects short list by builtin fault" Reject_evaluator
+    (kind_unchecked (malformed_short_list claim_ok))
 
 (* Lane 78r2 B2: same contract for the FC06 dispatch gate. *)
 let test_fc06_dispatch_unchecked_fault_guards _ =
@@ -661,7 +709,24 @@ let test_fc06_dispatch_unchecked_fault_guards _ =
        (eval_unchecked
           (ctx
              ~redeemer:(U.Constr (Z.zero, [ U.B (Bytes.of_string "guess") ]))
-             ~signatories:[ buyer ] ~lower:0)))
+             ~signatories:[ buyer ] ~lower:0)));
+  (* Lane 78r3: pin the rejection kind. The outer-tag case above still
+     hits a retained tag check, so these whole-context malformations
+     exercise the dropped guards instead. *)
+  let kind_checked data =
+    kind_of "fc06-fault-off" (E.evaluate_validator_with_data checked data)
+  in
+  let kind_unchecked data =
+    kind_of "fc06-fault-off" (E.evaluate_validator_with_data unchecked data)
+  in
+  assert_kind "checked rejects non-constr by named check" Reject_check
+    (kind_checked (malformed_non_constr claim_ok));
+  assert_kind "unchecked rejects non-constr by builtin fault" Reject_evaluator
+    (kind_unchecked (malformed_non_constr claim_ok));
+  assert_kind "checked rejects short list by named check" Reject_check
+    (kind_checked (malformed_short_list claim_ok));
+  assert_kind "unchecked rejects short list by builtin fault" Reject_evaluator
+    (kind_unchecked (malformed_short_list claim_ok))
 
 let suite =
   "fc05_fc06_family" >::: [
