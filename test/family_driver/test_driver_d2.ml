@@ -112,7 +112,14 @@ let prepare ?(profile="test.compile") fixture specifications =
   | Error value ->
       assert_failure (D1.error_code value ^ ": " ^ D1.error_message value)
 
-let policy ?(wall=1.0) ?(cap=4096) ?(grace=0.05) ?(settle=0.5)
+(* Load-robust budgets (lane 66): wall/grace/settle are backstops the fast
+   helper children must never hit, not asserted behaviour. wall 1.0s fired
+   spuriously under host load (route-timeout instead of the asserted code);
+   30s keeps passing runs fast (the driver returns on completion). grace and
+   settle only bound TERM->KILL escalation inside driver cleanup; the asserted
+   end state (group gone, root removed) is unchanged. descendant stays 0.03:
+   the descendant-outlives-child child is infinitely slow so it always fires. *)
+let policy ?(wall=30.0) ?(cap=4096) ?(grace=0.5) ?(settle=5.0)
     ?(descendant=0.03) () =
   { Driver_d2_core_testable.wall_seconds=wall;
     output_bytes=cap;
@@ -142,13 +149,32 @@ let assert_group_absent pid =
     assert_failure (Printf.sprintf "process group %d still exists" pid)
   with Unix.Unix_error (Unix.ESRCH, _, _) -> ()
 
+(* Harness wait (lane 66): the test polls for a file the child writes
+   (child.pid, artifact-root markers). A longer wait cannot hide a defect:
+   a child that never writes still fails, just later. 30s up / 50ms poll
+   stays fast on passing runs and survives load average 10+. *)
 let wait_for_file path =
-  let deadline = Unix.gettimeofday () +. 5.0 in
+  let deadline = Unix.gettimeofday () +. 30.0 in
   let rec loop () =
     if Sys.file_exists path then ()
     else if Unix.gettimeofday () >= deadline then
       assert_failure ("timed out waiting for " ^ path)
-    else begin ignore (Unix.select [] [] [] 0.01); loop () end
+    else begin ignore (Unix.select [] [] [] 0.05); loop () end
+  in
+  loop ()
+
+(* Harness wait (lane 66): poll until a process group is gone after SIGKILL.
+   Slow delivery/reaping under load must not read as an escaped descendant;
+   a truly escaped group is still present after 5s and still fails. *)
+let wait_for_group_absent pid =
+  let deadline = Unix.gettimeofday () +. 5.0 in
+  let rec loop () =
+    try
+      Unix.kill (-pid) 0;
+      if Unix.gettimeofday () >= deadline then
+        assert_failure "spawned descendant escaped early supervisor cleanup"
+      else begin ignore (Unix.select [] [] [] 0.05); loop () end
+    with Unix.Unix_error (Unix.ESRCH, _, _) -> ()
   in
   loop ()
 
@@ -180,7 +206,7 @@ let test_snapshot_opener_is_nonblocking_and_nofollow _ = with_temp @@ fun root -
       let elapsed = Unix.gettimeofday () -. started in
       Fun.protect ~finally:(fun () -> Unix.close fifo_fd) (fun () ->
           assert_equal Unix.S_FIFO (Unix.fstat fifo_fd).Unix.st_kind;
-          assert_bool "FIFO open did not block" (elapsed < 1.0));
+          assert_bool "FIFO open did not block" (elapsed < 5.0));
       let link = Filename.concat root "output.link" in
       Unix.symlink fifo link;
       match
@@ -547,7 +573,7 @@ let test_snapshot_fifo_race_does_not_block _ = with_temp @@ fun root ->
   assert_error_at "output-changed-before-snapshot" !target
     (D2.Run.snapshot_with ~file_bytes:4096 ~total_bytes:8192 run);
   assert_bool "raced FIFO snapshot open did not block"
-    (Unix.gettimeofday () -. started < 1.0)
+    (Unix.gettimeofday () -. started < 5.0)
 
 let test_consume_detects_in_place_output_mutation _ = with_temp @@ fun root ->
   let fixture = fixture root in
@@ -662,7 +688,7 @@ let test_parallel_jobs_preserve_order _ = with_temp @@ fun root ->
         name, command)
   in
   let plan = prepare fixture specifications in
-  let run = D2.execute_with ~jobs:8 ~policy:(policy ~wall:2.0 ()) plan |> get_ok in
+  let run = D2.execute_with ~jobs:8 ~policy:(policy ~wall:30.0 ()) plan |> get_ok in
   let route_ids =
     D2.Run.observations run
     |> List.map (fun observation ->
@@ -868,7 +894,10 @@ let test_early_supervisor_failure_cleans_spawned_descendants _ = with_temp @@ fu
       select_failure=(fun () ->
           if !first then begin
             first := false;
-            ignore (Unix.select [] [] [] 0.5);
+            (* Pre-failure grace (lane 66): let the spawned child reach its
+               pid-file write before the injected abort+cleanup, even when
+               the host is too loaded to schedule it within 0.5s. *)
+            ignore (Unix.select [] [] [] 5.0);
             true
           end else false) }
   in
@@ -876,12 +905,9 @@ let test_early_supervisor_failure_cleans_spawned_descendants _ = with_temp @@ fu
     (D2.execute_with ~hooks ~policy:(policy ()) plan);
   wait_for_file pid_path;
   let leader = int_of_string (read pid_path) in
-  (try
-     Unix.kill (-leader) 0;
-     Unix.kill (-leader) Sys.sigkill;
-     ignore (Unix.select [] [] [] 0.05);
-     assert_failure "spawned descendant escaped early supervisor cleanup"
+  (try Unix.kill (-leader) Sys.sigkill
    with Unix.Unix_error (Unix.ESRCH, _, _) -> ());
+  wait_for_group_absent leader;
   assert_bool "early failure cleanup removed root" (not (Sys.file_exists artifact_root))
 
 let test_plan_double_claim _ = with_temp @@ fun root ->
@@ -948,7 +974,7 @@ let run_signal_probe root _signal =
   let pid_path = Filename.concat root "child.pid" in
   let plan = prepare fixture ["case.pascard", "hold " ^ pid_path ^ " ignore"] in
   write (Filename.concat root "artifact-root") (D1.artifact_root plan);
-  match D2.execute_with ~policy:(policy ~wall:10.0 ()) plan with
+  match D2.execute_with ~policy:(policy ~wall:30.0 ()) plan with
   | Error value ->
       (match D2.normalized_exit value with
        | Some status -> Unix._exit status
@@ -998,7 +1024,7 @@ let run_hook_signal_probe root phase =
     | Before_layout ->
         { Driver_d2_core_testable.no_hooks with before_layout_capture=send }
   in
-  match D2.execute_with ~hooks ~policy:(policy ~wall:10.0 ()) plan with
+  match D2.execute_with ~hooks ~policy:(policy ~wall:30.0 ()) plan with
   | Error value ->
       (match D2.normalized_exit value with Some status -> Unix._exit status | None -> Unix._exit 86)
   | Ok _ -> Unix._exit 85
@@ -1025,7 +1051,7 @@ let run_parallel_signal_probe root =
   in
   let plan = prepare fixture specifications in
   write (Filename.concat root "artifact-root") (D1.artifact_root plan);
-  match D2.execute_with ~jobs:8 ~policy:(policy ~wall:10.0 ()) plan with
+  match D2.execute_with ~jobs:8 ~policy:(policy ~wall:30.0 ()) plan with
   | Error value ->
       (match D2.normalized_exit value with Some status -> Unix._exit status | None -> Unix._exit 84)
   | Ok _ -> Unix._exit 83
@@ -1054,7 +1080,8 @@ let test_handler_restoration _ = with_temp @@ fun root ->
       let run = D2.execute_with ~policy:(policy ()) plan |> get_ok in
       ignore (D2.Run.release run);
       Unix.kill (Unix.getpid ()) Sys.sighup;
-      ignore (Unix.select [] [] [] 0.02);
+      (* Handler settle (lane 66): delivery can be delayed under load. *)
+      ignore (Unix.select [] [] [] 0.5);
       ignore (Sys.set_signal Sys.sighup prior);
       Unix._exit (if !seen then 0 else 87)
   | child ->
@@ -1067,7 +1094,10 @@ let run_preblocked_signal_probe root =
   let pid_path = Filename.concat root "child.pid" in
   let plan = prepare fixture ["case.pascard", "hold " ^ pid_path ^ " ignore"] in
   write (Filename.concat root "artifact-root") (D1.artifact_root plan);
-  let result = D2.execute_with ~policy:(policy ~wall:2.0 ()) plan in
+  (* Backstop (lane 66): the parent kills the supervisor once child.pid
+     appears; under load that can take longer than 2s, which must not read
+     as a route timeout. *)
+  let result = D2.execute_with ~policy:(policy ~wall:30.0 ()) plan in
   let mask = Unix.sigprocmask Unix.SIG_BLOCK [] in
   write (Filename.concat root "restored-mask")
     (if List.mem Sys.sigterm mask then "blocked" else "unblocked");

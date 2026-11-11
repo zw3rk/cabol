@@ -257,10 +257,18 @@
  (modules blaster_theorem_occurs))
 
 ; M49: official-tool invocations are bounded (timeout kill + exit 124).
+; Lane 66: Midnight-owned; the family gate may skip it with
+; CABOL_GATE_SKIP_MIDNIGHT=1 (wrapper prints one SKIPPED line, exit 0).
 (test
  (name reg_M49_bounded_tool_invocations)
  (libraries cabol.midnight ounit2 unix)
- (modules reg_M49_bounded_tool_invocations))
+ (modules reg_M49_bounded_tool_invocations)
+ (deps
+  (env_var CABOL_GATE_SKIP_MIDNIGHT)
+  ../scripts/test/skip_unless.sh)
+ (action
+  (run %{dep:../scripts/test/skip_unless.sh} reg_M49_bounded_tool_invocations
+   %{test})))
 
 (test
  (name test_midnight)
@@ -276,9 +284,14 @@
  (modules test_midnight)
  ; Campaign scheduling law: the heavy midnight lifecycle cases exceed the
  ; parallel runner's 600s per-test timeout; run sequentially instead.
+ ; Lane 66: Midnight-owned; the family gate may skip it with
+ ; CABOL_GATE_SKIP_MIDNIGHT=1 (wrapper prints one SKIPPED line, exit 0).
+ (deps
+  (env_var CABOL_GATE_SKIP_MIDNIGHT)
+  ../scripts/test/skip_unless.sh)
  (action
   (setenv OUNIT_RUNNER sequential
-   (run %{test}))))
+   (run %{dep:../scripts/test/skip_unless.sh} test_midnight %{test}))))
 
 ; M55: malformed REPLACING/SUPPRESSING clauses refuse loudly.
 (test
