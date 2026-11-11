@@ -7160,6 +7160,20 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                 Transform_perform.transform_perform_varying_map
                   transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
                   ~key_var ~value_var ~map_name body)
+        | Some kapp, PerformStmt p -> (
+            (* Lane 68: a single TIMES or WITH TEST AFTER loop as the
+               whole tail threads the return application through the
+               same rest-threading the multi-statement path uses;
+               without this the chunk drops it and the call never
+               resumes (the body's value becomes the call's). Any
+               other form keeps today's shape. *)
+            match p with
+            | PerformTimes _ | PerformTestAfter _ ->
+                Utils.with_stmt_node s (fun () ->
+                    Transform_perform.transform_perform_stmt_with_rest
+                      transform_stmts ctx ~rest_stmts:[] ~cps_rest:kapp
+                      p)
+            | _ -> transform_stmt ctx s)
         | _ -> transform_stmt ctx s)
     | s :: ((next :: rest_after) as rest) -> (
         let rec continue_with_statement ctx =
