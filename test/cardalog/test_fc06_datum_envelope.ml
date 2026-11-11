@@ -261,12 +261,13 @@ let test_shared_nothing_prefix _ =
           (fun (_, var) -> contains var shared_tag)
           (bare_var_equals uplc 1)
       in
-      (* B2: the gate-Maybe splice duplicates the envelope's Nothing
-         test at O0 (one per exclusive arm); O1+ merge them. *)
+      (* B2: the gate-Maybe splice duplicated the envelope's Nothing
+         test at O0 (one per exclusive arm); O1+ merge them. Lane
+         67r2 B1(a): the Maybe/tag join point binds the body once, so
+         O0 keeps one Nothing test at every level. *)
       let expected_nothing =
         match level with
-        | OL.O0 -> 2
-        | OL.O1 | OL.O2 | OL.O3 -> 1
+        | OL.O0 | OL.O1 | OL.O2 | OL.O3 -> 1
       in
       (match on_shared with
       | found when List.length found = expected_nothing -> ()
@@ -320,10 +321,16 @@ let test_shared_nothing_prefix _ =
          from evaluator faults to the named check (new test below); F2
          first-direction verdicts unchanged, the reverse duals now name
          the TxInfo check. O0 (29,4,62), O1/O2 (17,2,43), O3 (17,2,39):
-         O3 floats one field head away. *)
+         O3 floats one field head away.
+         Lane 67r2 B1(a): the Maybe/tag join point binds the body
+         once, so O0 no longer splices it per arm: O0 (17,2,43), the
+         same single body O1/O2 carry (their counts are unchanged: the
+         sweep had already merged the copies). Value-level evidence:
+         this suite's own cells (valid accept, dual-invalid and TxInfo
+         envelope verdicts at default and -O1) pass unchanged. *)
       let expected_counts =
         match level with
-        | OL.O0 -> (29, 4, 62)
+        | OL.O0 -> (17, 2, 43)
         | OL.O1 | OL.O2 -> (17, 2, 43)
         | OL.O3 -> (17, 2, 39)
       in
