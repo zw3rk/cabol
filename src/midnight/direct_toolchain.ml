@@ -147,47 +147,22 @@ let parse_int_opt name = function None -> None | Some s -> (match int_of_string_
 let nonblank = function None -> None | Some s -> let t = String.trim s in if t = "" then None else Some t
 let environment_overrides ?(getenv = Sys.getenv_opt) () = guard (fun () ->
     let get suffix = getenv ("CABOL_MIDNIGHT_" ^ suffix) in
-    let get2 a b = match get a with Some _ as v -> v | None -> get b in
-    let ir_minor = parse_int_opt "IR minor" (get "IR_MINOR") in
-    let from_zkir_version () =
-      match get "ZKIR_VERSION" with
-      | None -> None
-      | Some v when String.trim v = "" -> None
-      | Some v -> (match Official_external_contract.era_of_zkir_version v with
-        | Some Official_external_contract.V3_ledger9 -> Some 3
-        | Some Official_external_contract.V2_ledger8 -> Some 2
-        | None -> None) in
-    let ir_major = match get2 "IR_MAJOR" "IR_MAJOR_VERSION" with
-      | None -> from_zkir_version ()
-      | Some s when String.trim s = "" -> from_zkir_version ()
-      | Some s -> parse_int_opt "IR major" (Some s) in
-    let zkir_version = nonblank (get2 "ZKIR_VERSION" "ZKIR_VERSION_OVERRIDE") in
-    let ledger_version = nonblank (get2 "LEDGER_VERSION" "LEDGER_VERSION_OVERRIDE") in
-    (* The same single authority as every other route: unknown versions,
-       ZKIR/IR_MAJOR conflicts, and cross-era mixes fail closed here with
-       the shared diagnostic instead of silently picking one side. *)
-    let () =
-      match
-        Official_external_contract.resolve_version_selection
-          ?zkir_version
-          ?ledger_version
-          ?ir_major
-          ()
-      with
-      | Ok _ -> ()
-      | Error detail -> fail "configuration-invalid" detail
-    in
-    (* The env combination was validated above but is never synthesized:
-       an unset CABOL_MIDNIGHT_ZKIR_VERSION stays None (even with
-       IR_MAJOR=3) so resolve() falls back to the selected profile's own
-       pin instead of a hardcoded default that contradicts a 3.1.0
-       profile. Present values are canonicalized (3.1 = 3.1.0). *)
+    let get2 a b = match nonblank (get a) with Some _ as v -> v | None -> nonblank (get b) in
+    let ir_minor = parse_int_opt "IR minor" (nonblank (get "IR_MINOR")) in
+    let ir_major = parse_int_opt "IR major" (get2 "IR_MAJOR" "IR_MAJOR_VERSION") in
+    (* Never infer ir_major from ZKIR_VERSION or pre-validate cross-field
+       combinations here: CLI flags override env per setting inside
+       resolve(), so a CLI flag must be able to override or repair its
+       own CABOL_MIDNIGHT_* counterpart before resolve_version_selection
+       checks the merged triple. Unset pins stay None so resolve() falls
+       back to the selected profile's own pin. *)
     let zkir_version =
-      Option.map Official_external_contract.canonical_zkir_version zkir_version
+      Option.map Official_external_contract.canonical_zkir_version
+        (get2 "ZKIR_VERSION" "ZKIR_VERSION_OVERRIDE")
     in
     let ledger_version =
       Option.map Official_external_contract.canonical_ledger_version
-        ledger_version
+        (get2 "LEDGER_VERSION" "LEDGER_VERSION_OVERRIDE")
     in
     {tool_path=get "ZKIR";tool_sha256=get "ZKIR_SHA256";serializer_revision=get "SERIALIZER_REVISION";ir_minor;zkir_version;ledger_version;ir_major})
 let installed_tools_of_json json = guard(fun () ->

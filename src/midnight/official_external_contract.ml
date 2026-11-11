@@ -310,21 +310,32 @@ let version_selection_of_env ?(getenv = Sys.getenv_opt) ?zkir_version
   (* CLI overrides win per setting; env fills the rest. Blank strings count
      as unset on both sides so `VAR= cmd --flag ...` cannot smuggle an
      empty value past conflict detection. *)
+  let get2 a b =
+    match nonblank_opt (getenv a) with
+    | Some _ as v -> v
+    | None -> nonblank_opt (getenv b)
+  in
   let zkir =
     match nonblank_opt zkir_version with
     | Some _ as v -> v
-    | None -> nonblank_opt (getenv "CABOL_MIDNIGHT_ZKIR_VERSION")
+    | None ->
+        get2 "CABOL_MIDNIGHT_ZKIR_VERSION"
+          "CABOL_MIDNIGHT_ZKIR_VERSION_OVERRIDE"
   in
   let ledger =
     match nonblank_opt ledger_version with
     | Some _ as v -> v
-    | None -> nonblank_opt (getenv "CABOL_MIDNIGHT_LEDGER_VERSION")
+    | None ->
+        get2 "CABOL_MIDNIGHT_LEDGER_VERSION"
+          "CABOL_MIDNIGHT_LEDGER_VERSION_OVERRIDE"
   in
   let major =
     match ir_major with
     | Some _ as m -> Ok m
     | None -> (
-        match nonblank_opt (getenv "CABOL_MIDNIGHT_IR_MAJOR") with
+        match
+          get2 "CABOL_MIDNIGHT_IR_MAJOR" "CABOL_MIDNIGHT_IR_MAJOR_VERSION"
+        with
         | None -> Ok None
         | Some s -> (
             match int_of_string_opt s with

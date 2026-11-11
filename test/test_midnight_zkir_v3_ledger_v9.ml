@@ -1521,7 +1521,11 @@ let rec remove_dir_recursive path =
     else try Sys.remove path with Sys_error _ -> ()
 
 let with_output_dir prefix f =
-  let dir = Filename.temp_dir "caboltest" prefix in
+  let dir =
+    try Filename.temp_dir "caboltest" prefix
+    with Sys_error _ ->
+      Filename.temp_dir ~temp_dir:"/private/tmp" "caboltest" prefix
+  in
   Fun.protect ~finally:(fun () -> remove_dir_recursive dir) (fun () -> f dir)
 
 let run_legacy_summary ?(extra_args = []) contract_path output_dir =
@@ -1730,20 +1734,91 @@ let test_legacy_cli_version_flags _ =
 
 (* The midnight frontend forwards --zkir-version/--ledger-version/--ir-major
    into version validation (check) and the product toolchain (compile):
-   conflicting or unsupported selections fail closed before source
-   admission, while valid selections reach the language check_source. *)
+   conflicting or unsupported selections fail closed with exit code 4
+   (MIDNIGHT-PRODUCT-ENVIRONMENT) before source admission on an existing
+   contract file, valid selections reach check_source and succeed on check,
+   and compile forwards the flags into Midnight_product_config.toolchain. *)
+let valid_frontend_checked () =
+  let module C = Cabol_midnight.Checked_input in
+  let span =
+    {
+      C.filename = "callback.cabol";
+      line_start = 1;
+      col_start = 0;
+      line_end = 1;
+      col_end = 10;
+    }
+  in
+  let id ordinal = { C.frontend = "test"; ordinal } in
+  let ledger_id = id 0 and argument_id = id 1 in
+  let contract =
+    {
+      C.frontend = "test";
+      name = "BOOLEAN-TRANSITION";
+      target = C.Midnight_zkir_v1;
+      declarations =
+        [
+          {
+            C.id = ledger_id;
+            name = "CURRENT";
+            value_type = C.Boolean;
+            storage = C.Public_ledger;
+            initial_value = Some false;
+            span;
+          };
+          {
+            C.id = argument_id;
+            name = "PROPOSED";
+            value_type = C.Boolean;
+            storage = C.Public_argument;
+            initial_value = None;
+            span;
+          };
+        ];
+      entries =
+        [
+          {
+            C.id = id 2;
+            name = "TRANSITION";
+            arguments = [ argument_id ];
+            effects =
+              [
+                C.Write_public
+                  {
+                    target = ledger_id;
+                    value = C.Reference (argument_id, span);
+                    span;
+                  };
+                C.Return_unit span;
+              ];
+            result_type = C.Unit;
+            span;
+          };
+        ];
+      span;
+    }
+  in
+  match C.check contract with
+  | Ok checked -> checked
+  | Error _ ->
+      assert_failure "test typed contract did not satisfy shared admission"
+
 let test_frontend_cli_version_flags _ =
   let module F = Cabol_midnight_frontend.Frontend_cli in
   let module MC = Cabol_midnight_frontend.Midnight_product_cli in
-  let stub_check called ~filename:_ ~source:_ =
+  let contract =
+    project_file "examples/midnight/privacy_bulletin_board.cabol"
+  in
+  assert_bool "real contract exists on disk" (Sys.file_exists contract);
+  let ok_check called ~filename:_ ~source:_ =
     called := true;
-    Error []
+    Ok (valid_frontend_checked ())
   in
   (* Flags are parsed into common. *)
   (match
      F.parse
        [
-         "compile"; "source.cabol"; "-o"; "bundle"; "--zkir-version"; "3.1.0";
+         "compile"; contract; "-o"; "bundle"; "--zkir-version"; "3.1.0";
          "--ledger-version"; "9.1.0.1"; "--ir-major"; "3";
        ]
    with
@@ -1754,60 +1829,227 @@ let test_frontend_cli_version_flags _ =
       assert_equal (Some 3) common.MC.ir_major
   | F.Help _ -> assert_failure "version flags must parse"
   | F.Error error -> assert_failure ("version flags rejected: " ^ error.F.message));
-  (* Conflicting CLI versions fail closed on check before source admission. *)
+  (* Conflicting CLI versions fail closed on check before source admission
+     (exit code 4 = ENVIRONMENT; without version validation, reading the
+     existing contract and calling ok_check would return exit code 0). *)
   clear_version_env (fun () ->
       let called = ref false in
       let status =
-        F.run ~check_source:(stub_check called)
+        F.run ~check_source:(ok_check called)
           [
-            "check"; "source.cabol"; "--zkir-version"; "2.1.0"; "--ir-major";
-            "3";
+            "check"; contract; "--zkir-version"; "2.1.0"; "--ir-major";
+            "3"; "--json";
           ]
       in
-      assert_bool "conflict exits nonzero" (status <> 0);
+      assert_equal ~msg:"conflict exits 4 (ENVIRONMENT)" 4 status;
       assert_bool "conflict precedes source admission" (not !called));
-  (* Unsupported versions fail closed without reaching the toolchain. *)
+  (* Unsupported versions fail closed without reaching source admission. *)
   clear_version_env (fun () ->
       let called = ref false in
       let status =
-        F.run ~check_source:(stub_check called)
-          [ "check"; "source.cabol"; "--zkir-version"; "9.9.9" ]
+        F.run ~check_source:(ok_check called)
+          [ "check"; contract; "--zkir-version"; "9.9.9"; "--json" ]
       in
-      assert_bool "unsupported exits nonzero" (status <> 0);
+      assert_equal ~msg:"unsupported exits 4 (ENVIRONMENT)" 4 status;
       assert_bool "unsupported precedes source admission" (not !called));
   (* Mixed CLI+env conflicts fail closed on check. *)
   with_env [ ("CABOL_MIDNIGHT_LEDGER_VERSION", "8.0.3") ] (fun () ->
       let called = ref false in
       let status =
-        F.run ~check_source:(stub_check called)
-          [ "check"; "source.cabol"; "--ir-major"; "3" ]
+        F.run ~check_source:(ok_check called)
+          [ "check"; contract; "--ir-major"; "3"; "--json" ]
       in
-      assert_bool "mixed conflict exits nonzero" (status <> 0);
+      assert_equal ~msg:"mixed conflict exits 4 (ENVIRONMENT)" 4 status;
       assert_bool "mixed conflict precedes source admission" (not !called));
-  (* Compile forwards the flags: conflicts fail before profile/toolchain. *)
+  (* Compile conflicts fail closed before source admission or profile load. *)
   clear_version_env (fun () ->
       let called = ref false in
       let status =
-        F.run ~check_source:(stub_check called)
+        F.run ~check_source:(ok_check called)
           [
-            "compile"; "source.cabol"; "-o"; "bundle"; "--ledger-version";
-            "8.0.3"; "--ir-major"; "3";
+            "compile"; contract; "-o"; "bundle"; "--ledger-version";
+            "8.0.3"; "--ir-major"; "3"; "--json";
           ]
       in
-      assert_bool "compile conflict exits nonzero" (status <> 0);
+      assert_equal ~msg:"compile conflict exits 4 (ENVIRONMENT)" 4 status;
       assert_bool "compile conflict precedes source admission" (not !called));
-  (* Valid selections reach source admission (the stub refusal still fails). *)
+  (* Valid selections reach source admission and succeed on check. *)
   clear_version_env (fun () ->
-      let contract =
-        project_file "examples/midnight/privacy_bulletin_board.cabol"
-      in
       let called = ref false in
       let status =
-        F.run ~check_source:(stub_check called)
-          [ "check"; contract; "--zkir-version"; "3.1.0" ]
+        F.run ~check_source:(ok_check called)
+          [ "check"; contract; "--zkir-version"; "3.1.0"; "--json" ]
       in
-      assert_bool "valid selection admits the source" !called;
-      assert_bool "stub refusal still fails" (status <> 0))
+      assert_equal ~msg:"valid selection succeeds on check" 0 status;
+      assert_bool "valid selection admits the source" !called);
+  (* A CLI flag repairs its own conflicting env counterpart on check. *)
+  with_env
+    [
+      ("CABOL_MIDNIGHT_ZKIR_VERSION", "2.1.0");
+      ("CABOL_MIDNIGHT_LEDGER_VERSION", "9.1.0.1");
+    ]
+    (fun () ->
+      let called = ref false in
+      let status =
+        F.run ~check_source:(ok_check called)
+          [ "check"; contract; "--zkir-version"; "3.1.0"; "--json" ]
+      in
+      assert_equal ~msg:"CLI repair over env conflict succeeds on check" 0 status;
+      assert_bool "repaired selection admits the source" !called);
+  (* In-process (zero temp files): options parsed from `compile` with
+     --profile profile-v9-zkir-v3.json flow through Midnight_product_config.load
+     and Midnight_product_config.toolchain: --zkir-version 2.1.0 is rejected
+     against the v9 profile, while --zkir-version 3.1.0 repairs a conflicting
+     CABOL_MIDNIGHT_ZKIR_VERSION=2.1.0 in the environment. *)
+  let module MPC = Cabol_midnight_frontend.Midnight_product_config in
+  let v9_profile_path =
+    project_file "test/midnight_product/fixtures/profile-v9-zkir-v3.json"
+  in
+  let parse_compile_common args =
+    match F.parse args with
+    | F.Parsed options -> options.F.common
+    | F.Help _ -> assert_failure "expected parsed compile options"
+    | F.Error e -> assert_failure ("compile parse failed: " ^ e.F.message)
+  in
+  with_temp_tool (fun tool digest ->
+      clear_version_env (fun () ->
+          with_env
+            [
+              ("CABOL_MIDNIGHT_ZKIR", tool);
+              ("CABOL_MIDNIGHT_ZKIR_SHA256", digest);
+            ]
+            (fun () ->
+              let common_bad =
+                parse_compile_common
+                  [
+                    "compile"; contract; "-o"; "bundle"; "--profile";
+                    v9_profile_path; "--zkir-version"; "2.1.0";
+                  ]
+              in
+              let selected =
+                match MPC.load common_bad with
+                | Ok s -> s
+                | Error e ->
+                    assert_failure
+                      ("v9 profile load: "
+                     ^ e.Cabol_midnight_frontend.Midnight_product_bridge.message)
+              in
+              (match
+                 MPC.toolchain ?zkir_version:common_bad.MC.zkir_version
+                   ?ledger_version:common_bad.MC.ledger_version
+                   ?ir_major:common_bad.MC.ir_major selected
+               with
+              | Ok _ ->
+                  assert_failure
+                    "--zkir-version 2.1.0 against v9 profile must fail toolchain"
+              | Error _ -> ())));
+      clear_version_env (fun () ->
+          with_env
+            [
+              ("CABOL_MIDNIGHT_ZKIR", tool);
+              ("CABOL_MIDNIGHT_ZKIR_SHA256", digest);
+              ("CABOL_MIDNIGHT_ZKIR_VERSION", "2.1.0");
+              ("CABOL_MIDNIGHT_LEDGER_VERSION", "9.1.0.1");
+            ]
+            (fun () ->
+              let common_repaired =
+                parse_compile_common
+                  [
+                    "compile"; contract; "-o"; "bundle"; "--profile";
+                    v9_profile_path; "--zkir-version"; "3.1.0";
+                  ]
+              in
+              let selected =
+                match MPC.load common_repaired with
+                | Ok s -> s
+                | Error e ->
+                    assert_failure
+                      ("v9 profile load: "
+                     ^ e.Cabol_midnight_frontend.Midnight_product_bridge.message)
+              in
+              (match
+                 MPC.toolchain ?zkir_version:common_repaired.MC.zkir_version
+                   ?ledger_version:common_repaired.MC.ledger_version
+                   ?ir_major:common_repaired.MC.ir_major selected
+               with
+              | Error e ->
+                  assert_failure
+                    ("CLI --zkir-version 3.1.0 must repair env conflict: "
+                   ^ e.Cabol_midnight_frontend.Midnight_product_bridge.message)
+              | Ok resolved ->
+                  assert_equal ~msg:"repaired compile toolchain zkir" "3.1.0"
+                    resolved.Cabol_midnight.Direct_toolchain.profile
+                      .zkir_version))));
+  (* Compile forwards --zkir-version/--ledger-version/--ir-major into
+     Midnight_product_config.toolchain:
+     1) A valid v3 CLI selection (--zkir-version 3.1.0) passes up-front
+        validation and source admission (!called = true), then fails inside
+        Midnight_product_config.toolchain against a v8 profile before
+        Product_service.compile touches the output directory.
+     2) A CLI --zkir-version 2.1.0 overriding CABOL_MIDNIGHT_ZKIR_VERSION=3.1.0
+        in the environment satisfies Midnight_product_config.toolchain on the
+        same v8 profile and reaches Product_service.compile (which creates the
+        output parent and lockfile). *)
+  with_temp_tool (fun tool digest ->
+      with_output_dir "frontend_compile" (fun scratch_dir ->
+          let v8_profile_path =
+            Filename.concat scratch_dir "v8-profile.json"
+          in
+          let out = open_out_bin v8_profile_path in
+          Fun.protect
+            ~finally:(fun () -> close_out_noerr out)
+            (fun () ->
+              output_string out
+                (Yojson.Safe.pretty_to_string (protocol_profile_json ()) ^ "\n"));
+          let sub_mismatch = Filename.concat scratch_dir "sub_mismatch" in
+          clear_version_env (fun () ->
+              with_env
+                [
+                  ("CABOL_MIDNIGHT_ZKIR", tool);
+                  ("CABOL_MIDNIGHT_ZKIR_SHA256", digest);
+                ]
+                (fun () ->
+                  let called = ref false in
+                  let status =
+                    F.run ~check_source:(ok_check called)
+                      [
+                        "compile"; contract; "-o";
+                        Filename.concat sub_mismatch "bundle";
+                        "--profile"; v8_profile_path;
+                        "--zkir-version"; "3.1.0"; "--json";
+                      ]
+                  in
+                  assert_equal ~msg:"v3 flag against v8 profile exits 4" 4
+                    status;
+                  assert_bool "source was admitted before toolchain check"
+                    !called;
+                  assert_bool
+                    "toolchain rejected v3 flag before Product_service.compile"
+                    (not (Sys.file_exists sub_mismatch))));
+          let sub_repaired = Filename.concat scratch_dir "sub_repaired" in
+          clear_version_env (fun () ->
+              with_env
+                [
+                  ("CABOL_MIDNIGHT_ZKIR", tool);
+                  ("CABOL_MIDNIGHT_ZKIR_SHA256", digest);
+                  ("CABOL_MIDNIGHT_ZKIR_VERSION", "3.1.0");
+                ]
+                (fun () ->
+                  let called = ref false in
+                  let _status =
+                    F.run ~check_source:(ok_check called)
+                      [
+                        "compile"; contract; "-o";
+                        Filename.concat sub_repaired "bundle";
+                        "--profile"; v8_profile_path;
+                        "--zkir-version"; "2.1.0"; "--json";
+                      ]
+                  in
+                  assert_bool "source was admitted" !called;
+                  assert_bool
+                    "forwarded --zkir-version 2.1.0 overrode env 3.1.0 and reached Product_service.compile"
+                    (Sys.file_exists
+                       (Filename.concat sub_repaired ".bundle.cabol-lock"))))))
 
 (* The ledger-v9 map-key gate rejects nested Vector/Map keys on the v3
    emission path while scalar/bytes keys pass silently. *)
@@ -2286,7 +2528,77 @@ let test_toolchain_ir_major_v9_profile _ =
       | Error e ->
           assert_equal
             ~msg:"version matching passes; only the binary probe fails"
-            "tool-pin-missing" e.T.code))
+            "tool-pin-missing" e.T.code));
+  (* Per-setting CLI precedence on the product path:
+     1) CABOL_MIDNIGHT_ZKIR_VERSION=2.1.0 in env (with IR_MAJOR unset) does
+        not infer environment.ir_major = Some 2, so CLI --zkir-version 3.1.0
+        resolves cleanly against the v9 profile.
+     2) A conflicting environment (ZKIR_VERSION=2.1.0 + LEDGER_VERSION=9.1.0.1)
+        is repaired by CLI --zkir-version 3.1.0 in Midnight_product_config.toolchain,
+        while the unrepaired conflict still fails closed. *)
+  let module MPC = Cabol_midnight_frontend.Midnight_product_config in
+  let v9_path =
+    project_file "test/midnight_product/fixtures/profile-v9-zkir-v3.json"
+  in
+  let selected_v9 =
+    {
+      MPC.state_directory = "/private/tmp";
+      profile_path = v9_path;
+      profile_json = v9_profile_json ();
+      tool_profile = profile;
+    }
+  in
+  with_temp_tool (fun tool digest ->
+      clear_version_env (fun () ->
+          with_env
+            [
+              ("CABOL_MIDNIGHT_ZKIR", tool);
+              ("CABOL_MIDNIGHT_ZKIR_SHA256", digest);
+              ("CABOL_MIDNIGHT_ZKIR_VERSION", "2.1.0");
+            ]
+            (fun () ->
+              let env_ov =
+                match T.environment_overrides () with
+                | Ok ov -> ov
+                | Error e -> assert_failure ("env_overrides: " ^ e.T.detail)
+              in
+              assert_equal
+                ~msg:"ZKIR_VERSION=2.1.0 does not synthesize ir_major"
+                None env_ov.T.ir_major;
+              (match MPC.toolchain ~zkir_version:"3.1.0" selected_v9 with
+              | Error e ->
+                  assert_failure
+                    ("CLI --zkir-version 3.1.0 must override env 2.1.0: "
+                   ^ e.Cabol_midnight_frontend.Midnight_product_bridge.message)
+              | Ok resolved ->
+                  assert_equal ~msg:"resolved v9 zkir after CLI override"
+                    "3.1.0" resolved.T.profile.T.zkir_version;
+                  assert_equal ~msg:"resolved v9 ir_major after CLI override"
+                    3 resolved.T.profile.T.ir_major)));
+      clear_version_env (fun () ->
+          with_env
+            [
+              ("CABOL_MIDNIGHT_ZKIR", tool);
+              ("CABOL_MIDNIGHT_ZKIR_SHA256", digest);
+              ("CABOL_MIDNIGHT_ZKIR_VERSION", "2.1.0");
+              ("CABOL_MIDNIGHT_LEDGER_VERSION", "9.1.0.1");
+            ]
+            (fun () ->
+              (* Unrepaired env conflict fails closed in toolchain. *)
+              (match MPC.toolchain selected_v9 with
+              | Ok _ ->
+                  assert_failure
+                    "unrepaired env conflict must fail Midnight_product_config.toolchain"
+              | Error _ -> ());
+              (* CLI --zkir-version 3.1.0 repairs the conflicting ZKIR_VERSION=2.1.0. *)
+              (match MPC.toolchain ~zkir_version:"3.1.0" selected_v9 with
+              | Error e ->
+                  assert_failure
+                    ("CLI --zkir-version 3.1.0 must repair env conflict: "
+                   ^ e.Cabol_midnight_frontend.Midnight_product_bridge.message)
+              | Ok resolved ->
+                  assert_equal ~msg:"repaired v9 zkir" "3.1.0"
+                    resolved.T.profile.T.zkir_version))))
 
 (* The production replay path threads ~ledger_v9 into
    replay_map_lookup_evidence_validation (backend.ml calls the official

@@ -298,15 +298,15 @@ let run ?(bounded_source : bounded_source option)
           | _, _, _, Some bounded when bounded.claims_source ~filename ~source ->
               (match bounded.check_source ~filename ~source with
                | Error diagnostics -> Error diagnostics
-               | Ok checked -> Cabol_midnight.Product_service.prepare_bounded_vector checked)
+               | Ok checked -> Cabol_midnight.Product_service.prepare_bounded_vector ~ir_major:sel.sel_ir_major checked)
           | Some composition, _, _, _ when composition.claims_source ~filename ~source ->
               (match composition.check_source ~filename ~source with
                | Error diagnostics -> Error diagnostics
-               | Ok checked -> Cabol_midnight.Product_service.prepare_map_privacy checked)
+               | Ok checked -> Cabol_midnight.Product_service.prepare_map_privacy ~ir_major:sel.sel_ir_major checked)
           | _, Some map, _, _ when map.claims_source ~filename ~source ->
               (match map.check_source ~filename ~source with
                | Error diagnostics -> Error diagnostics
-               | Ok checked -> Cabol_midnight.Product_service.prepare_map checked)
+               | Ok checked -> Cabol_midnight.Product_service.prepare_map ~ir_major:sel.sel_ir_major checked)
           | _, _, Some privacy, _ when privacy.claims_source ~filename ~source ->
               (match privacy.check_source ~filename ~source with
                | Error diagnostics -> Error diagnostics
