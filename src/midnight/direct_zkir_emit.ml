@@ -527,7 +527,6 @@ let ir_source_version_string major minor =
    identifiers ("%v0", "%v1", ...); immediates are canonical little-endian
    0x hex strings with trailing zero bytes stripped (the v3 Operand rule:
    Immediate Fr is 0x LE hex, optional "-" prefix, trailing zeros stripped). *)
-let v3_ssa index = Printf.sprintf "%%v%d" index
 
 let v3_canonical_imm hex =
   let neg, digits =
@@ -551,13 +550,22 @@ let v3_canonical_imm hex =
   (if neg then "-0x" else "0x") ^ bare
 
 (* v2 numeric memory-index fields that become %-prefixed SSA references on
-   the v3 path. "bits"/"count" stay integers (they are widths, not refs);
-   "imm" is rewritten by v3_canonical_imm; "inputs" lists map elementwise. *)
+   the v3 path. "bits"/"count"/"skipped" stay integers (they are widths,
+   not refs); "imm" is rewritten by v3_canonical_imm; "inputs" and output
+   "vals" lists map elementwise. *)
 let v3_var_ref_fields =
   [ "var"; "a"; "b"; "bit"; "cond"; "a_x"; "a_y"; "b_x"; "b_y"; "scalar";
     "divisor"; "modulus"; "guard" ]
 
-let v3_rewrite_instruction json =
+(* v3 SSA naming. Memory indices [0, num_inputs) are the circuit's declared
+   inputs and name as %in0..%in(k-1) (matching the "inputs" envelope);
+   allocated temporaries name as %v0.. (slot = index - num_inputs). *)
+let v3_var ~num_inputs index =
+  if index < 0 then invalid_arg "ZKIR v3 SSA index is negative"
+  else if index < num_inputs then Printf.sprintf "%%in%d" index
+  else Printf.sprintf "%%v%d" (index - num_inputs)
+
+let v3_rewrite_instruction ~num_inputs json =
   match json with
   | `Assoc fields -> (
       let op =
@@ -565,120 +573,287 @@ let v3_rewrite_instruction json =
         | Some (`String op) -> op
         | _ -> ""
       in
-      if op = "declare_pub_input" || op = "pi_skip" then None
-      else
-        let op =
-          match op with
-          | "load_imm" -> "load_constant"
-          | other -> other
-        in
-        let rewrite_field (key, value) =
-          if key = "op" then (key, `String op)
-          else if key = "imm" then
-            match value with
-            | `String hex -> (key, `String (v3_canonical_imm hex))
-            | _ -> (key, value)
-          else if key = "inputs" then
-            match value with
-            | `List items ->
-                ( key,
-                  `List
-                    (List.map
-                       (function `Int n -> `String (v3_ssa n) | other -> other)
-                       items) )
-            | _ -> (key, value)
-          else if List.mem key v3_var_ref_fields then
-            match value with
-            | `Int n -> (key, `String (v3_ssa n))
-            | _ -> (key, value)
-          else (key, value)
-        in
-        let output_val =
-          if op = "output" then
-            match List.assoc_opt "var" fields with
-            | Some (`Int n) -> Some (`List [ `String (v3_ssa n) ])
-            | _ -> None
-          else None
-        in
-        let fields = List.map rewrite_field fields in
-        let fields =
-          match output_val with
-          | Some vals ->
-              List.filter (fun (key, _) -> key <> "var") fields @ [ ("vals", vals) ]
-          | None -> fields
-        in
-        Some (`Assoc fields))
-  | _ -> Some json
+      let op =
+        match op with
+        | "load_imm" -> "load_constant"
+        | other -> other
+      in
+      let rewrite_field (key, value) =
+        if key = "op" then (key, `String op)
+        else if key = "imm" then
+          match value with
+          | `String hex -> (key, `String (v3_canonical_imm hex))
+          | _ -> (key, value)
+        else if key = "inputs" then
+          match value with
+          | `List items ->
+              ( key,
+                `List
+                  (List.map
+                     (function
+                       | `Int n -> `String (v3_var ~num_inputs n)
+                       | other -> other)
+                     items) )
+          | _ -> (key, value)
+        else if List.mem key v3_var_ref_fields then
+          match value with
+          | `Int n -> (key, `String (v3_var ~num_inputs n))
+          | _ -> (key, value)
+        else (key, value)
+      in
+      let output_val =
+        if op = "output" then
+          match List.assoc_opt "var" fields with
+          | Some (`Int n) -> Some (`List [ `String (v3_var ~num_inputs n) ])
+          | _ -> None
+        else None
+      in
+      let fields = List.map rewrite_field fields in
+      let fields =
+        match output_val with
+        | Some vals ->
+            List.filter (fun (key, _) -> key <> "var") fields @ [ ("vals", vals) ]
+        | None -> fields
+      in
+      `Assoc fields)
+  | other -> other
 
-(* WP4: on the v3 path the v2 declare_pub_input + pi_skip sequence fuses
-   into guarded Native impact groups (pi=[binding](+[commitment])+Impact):
-   each fused group carries its guard, the declared vals, and the skipped
-   count kappa. Absence of declare_pub_input/pi_skip in v3 output is
-   asserted by the WP6 suite. Fusion runs on the v2 list (numeric indices)
-   before SSA rewriting; the fused impact op then rewrites like any other. *)
-let v3_extract_impact instructions =
-  let declared = ref [] and skipped = ref 0 and guard = ref `Null in
-  let others = ref [] in
-  List.iter
-    (fun json ->
-      match json with
-      | `Assoc fields -> (
-          match List.assoc_opt "op" fields with
-          | Some (`String "declare_pub_input") -> (
-              match List.assoc_opt "var" fields with
-              | Some (`Int n) -> declared := !declared @ [ `String (v3_ssa n) ]
-              | Some (`String name) -> declared := !declared @ [ `String name ]
-              | _ -> ())
-          | Some (`String "pi_skip") -> (
-              (match List.assoc_opt "count" fields with
-              | Some (`Int n) -> skipped := !skipped + n
-              | _ -> ());
-              (match List.assoc_opt "guard" fields with
-              | Some (`Int n) when !guard = `Null ->
-                  guard := `String (v3_ssa n)
-              | Some (`String _ as g) when !guard = `Null -> guard := g
-              | _ -> ()))
-          | _ -> others := !others @ [ json ])
-      | _ -> others := !others @ [ json ])
-    instructions;
-  let impact =
-    if !declared = [] && !skipped = 0 then []
-    else
-      [
-        `Assoc
-          [
-            ("op", `String "impact");
-            ("type", `String "Scalar<BLS12-381>");
-            ("guard", !guard);
-            ("vals", `List !declared);
-            ("skipped", `Int !skipped);
-          ];
-      ]
-  in
-  (!others, impact)
-
-let v3_typed_inputs num_inputs =
-  List.init num_inputs (fun index ->
-      `Assoc
+(* In-place contiguous-run impact fusion. The v2 declare_pub_input/pi_skip
+   annotations never interleave with value definitions in a way the v3
+   consumer can observe positionally, so each maximal contiguous run of
+   declare_pub_input/pi_skip with a uniform guard fuses in place (at the
+   run's position) into one impact recording the guard, the ordered vals,
+   and the summed skipped count. A guard change mid-run closes the current
+   impact and opens a new one; any other instruction closes the open run.
+   declare_pub_input/pi_skip never appear in v3 output. *)
+let v3_emit_impact guard vals skipped =
+  if vals = [] && skipped = 0 then None
+  else
+    Some
+      (`Assoc
         [
-          ("name", `String (Printf.sprintf "%%in%d" index));
+          ("op", `String "impact");
           ("type", `String "Scalar<BLS12-381>");
+          ("guard", guard);
+          ("vals", `List (List.map (fun name -> `String name) vals));
+          ("skipped", `Int skipped);
         ])
 
-let v3_typed_outputs circuit =
-  let compact =
-    match circuit.return_type with Some typ -> typ | None -> "Field"
+(* Fuse (json, dest-slot) pairs in place: impact groups define no slots,
+   every other instruction keeps its recorded destination slots. *)
+let v3_fuse_pairs paired =
+  let flush_run acc = function
+    | None -> acc
+    | Some (guard, vals, skipped) -> (
+        match v3_emit_impact guard vals skipped with
+        | None -> acc
+        | Some impact -> (impact, []) :: acc)
   in
-  let v3type =
-    match Midnight_ir.zkir_v3_type_of_compact_type compact with
-    | Some v3type -> v3type
-    | None -> Midnight_ir.V3Native
+  let rec loop acc run = function
+    | [] -> List.rev (flush_run acc run)
+    | (json, dest) :: rest -> (
+        match json with
+        | `Assoc fields -> (
+            match List.assoc_opt "op" fields with
+            | Some (`String "declare_pub_input") -> (
+                let name =
+                  match List.assoc_opt "var" fields with
+                  | Some (`String name) -> Some name
+                  | _ -> None
+                in
+                let run =
+                  match (run, name) with
+                  | _, None -> run
+                  | None, Some name -> Some (`Null, [ name ], 0)
+                  | Some (guard, vals, skipped), Some name ->
+                      Some (guard, vals @ [ name ], skipped)
+                in
+                loop acc run rest)
+            | Some (`String "pi_skip") -> (
+                let count =
+                  match List.assoc_opt "count" fields with
+                  | Some (`Int n) -> n
+                  | _ -> 0
+                in
+                let guard =
+                  match List.assoc_opt "guard" fields with
+                  | Some ((`String _ | `Int _) as g) -> g
+                  | _ -> `Null
+                in
+                let acc, run =
+                  match run with
+                  | None -> (acc, Some (guard, [], count))
+                  | Some (`Null, vals, skipped) ->
+                      (acc, Some (guard, vals, skipped + count))
+                  | Some (run_guard, vals, skipped) ->
+                      if run_guard = guard then
+                        (acc, Some (run_guard, vals, skipped + count))
+                      else (flush_run acc run, Some (guard, [], count))
+                in
+                loop acc run rest)
+            | _ -> loop ((json, dest) :: flush_run acc run) None rest)
+        | _ -> loop ((json, dest) :: flush_run acc run) None rest)
   in
-  [ Midnight_ir.zkir_v3_serde_json v3type ]
+  loop [] None paired
 
-let v3_instructions_of_v2 instructions =
-  let others, impact = v3_extract_impact instructions in
-  List.filter_map v3_rewrite_instruction others @ impact
+let v3_fuse_impact instructions =
+  List.map fst
+    (v3_fuse_pairs (List.map (fun json -> (json, [])) instructions))
+
+let v3_name_is_var = function
+  | `String s -> String.length s > 1 && s.[0] = '%'
+  | _ -> false
+
+(* Every %-variable read by a v3 instruction: the scalar ref fields plus
+   the elementwise "inputs" and output "vals" lists. *)
+let v3_uses_of_instruction json =
+  match json with
+  | `Assoc fields ->
+      let scalar =
+        List.filter_map
+          (fun (key, value) ->
+            if List.mem key v3_var_ref_fields && v3_name_is_var value then
+              Some value
+            else None)
+          fields
+      in
+      let listed key =
+        match List.assoc_opt key fields with
+        | Some (`List items) ->
+            List.filter_map
+              (fun item -> if v3_name_is_var item then Some item else None)
+              items
+        | _ -> []
+      in
+      scalar @ listed "inputs" @ listed "vals"
+  | _ -> []
+
+(* v3 SSA well-formedness: every %-variable read as an operand is already
+   bound (declared in "inputs" or defined by an earlier instruction's
+   destination slots), and no %-variable is defined twice. [dests] aligns
+   with [instructions]: the raw memory indices each v3 instruction defines
+   (empty for annotation/use-only ops), named with the same v3_var rule as
+   the rewrite. Fails closed with Invalid_argument. *)
+let validate_v3_ssa_ir ~num_inputs ~dests instructions =
+  if List.length dests <> List.length instructions then
+    invalid_arg
+      "ZKIR v3 SSA validation: destination log length does not match the \
+       instruction stream";
+  let bound = Hashtbl.create (num_inputs + (8 * List.length instructions)) in
+  for index = 0 to num_inputs - 1 do
+    Hashtbl.replace bound (Printf.sprintf "%%in%d" index) ()
+  done;
+  let defined = Hashtbl.create (8 * List.length instructions) in
+  List.iter2
+    (fun json dest ->
+      let op =
+        match json with
+        | `Assoc fields -> (
+            match List.assoc_opt "op" fields with
+            | Some (`String op) -> op
+            | _ -> "<unknown>")
+        | _ -> "<unknown>"
+      in
+      List.iter
+        (fun operand ->
+          match operand with
+          | `String name ->
+              if not (Hashtbl.mem bound name) then
+                invalid_arg
+                  (Printf.sprintf
+                     "ZKIR v3 SSA violation in op %s: operand %s is not bound \
+                      by inputs or an earlier instruction"
+                     op name)
+              else ()
+          | _ -> ())
+        (v3_uses_of_instruction json);
+      List.iter
+        (fun index ->
+          let name = v3_var ~num_inputs index in
+          if Hashtbl.mem defined name then
+            invalid_arg
+              (Printf.sprintf
+                 "ZKIR v3 SSA violation in op %s: %s is defined more than \
+                  once"
+                 op name)
+          else (
+            Hashtbl.replace defined name ();
+            Hashtbl.replace bound name ()))
+        dest)
+    instructions dests
+
+let v3_typed_inputs ~num_inputs ~slot_types =
+  if List.length slot_types <> num_inputs then
+    invalid_arg
+      "ZKIR v3 typed inputs: slot type list length does not match num_inputs";
+  List.mapi
+    (fun index compact_type ->
+      let v3type =
+        match compact_type with
+        | None -> Midnight_ir.V3Native
+        | Some typ -> (
+            match Midnight_ir.zkir_v3_type_of_compact_type typ with
+            | Some v3type -> v3type
+            | None -> Midnight_ir.V3Native)
+      in
+      let entry =
+        [
+          ("name", `String (Printf.sprintf "%%in%d" index));
+          ("type", Midnight_ir.zkir_v3_serde_json v3type);
+          ("encodedLen", `Int (Midnight_ir.zkir_v3_encoded_len v3type));
+        ]
+      in
+      let entry =
+        match compact_type with
+        | Some typ -> (
+            match Midnight_ir.zkir_v3_type_of_compact_type typ with
+            | Some (Midnight_ir.V3Bytes width) ->
+                entry
+                @ [
+                    ("wireBytes", `Int width);
+                    ( "wireFields",
+                      `Int (Field_policy.field_elements_for_bytes width) );
+                  ]
+            | _ -> entry)
+        | None -> entry
+      in
+      `Assoc entry)
+    slot_types
+
+(* v3 outputs mirror the emitted output instructions exactly: one entry per
+   output instruction, typed by its operand's wire type (falling back to
+   the circuit return type, then to the native scalar). A circuit with zero
+   output instructions emits an empty list. *)
+let v3_typed_outputs ~return_type ~output_operands =
+  List.map
+    (fun (_var, wire_type) ->
+      let compact =
+        match wire_type with
+        | Some typ -> typ
+        | None -> ( match return_type with Some typ -> typ | None -> "Field")
+      in
+      let v3type =
+        match Midnight_ir.zkir_v3_type_of_compact_type compact with
+        | Some v3type -> v3type
+        | None -> Midnight_ir.V3Native
+      in
+      Midnight_ir.zkir_v3_serde_json v3type)
+    output_operands
+
+let v3_instructions_of_v2 ~num_inputs ~dests instructions =
+  let rewritten = List.map (v3_rewrite_instruction ~num_inputs) instructions in
+  let paired =
+    if List.length dests <> List.length instructions then
+      invalid_arg
+        "ZKIR v3 transform: destination log length does not match the v2 \
+         instruction stream"
+    else List.combine rewritten dests
+  in
+  let fused = v3_fuse_pairs paired in
+  validate_v3_ssa_ir ~num_inputs
+    ~dests:(List.map snd fused)
+    (List.map fst fused);
+  List.map fst fused
 
 let official_serializer_pin_failures pin =
   let failures = ref [] in
@@ -4360,6 +4535,13 @@ type ir_source_emit_context = {
   mutable next_index : int;
   mutable instructions_rev : Yojson.Safe.t list;
   mutable instruction_mappings_rev : Yojson.Safe.t list;
+  (* v3 destination log: per emitted instruction (same order as
+     instructions_rev, newest first), the raw memory indices that
+     instruction defines. Recorded at reserve/add time, read only on the
+     explicit ir_major = 3 path for SSA naming and validation. The v2
+     instruction and map JSON are untouched by this log. *)
+  mutable pending_reserve_rev : int list list;
+  mutable ir_source_dest_log_rev : int list list;
   mutable memory_layout_rev : Yojson.Safe.t list;
   mutable sequence : int;
   mutable skipped_operation_ids : string list;
@@ -4416,6 +4598,8 @@ let make_ir_source_context ~num_inputs ~search_index_compacts =
     next_index = num_inputs;
     instructions_rev = [];
     instruction_mappings_rev = [];
+    pending_reserve_rev = [];
+    ir_source_dest_log_rev = [];
     memory_layout_rev = [];
     sequence = 0;
     skipped_operation_ids = [];
@@ -4474,7 +4658,11 @@ let instruction_skipped ctx (instruction : instruction) =
 let reserve_memory_indices ctx count =
   let start = ctx.next_index in
   ctx.next_index <- ctx.next_index + count;
-  List.init count (fun offset -> start + offset)
+  let indices = List.init count (fun offset -> start + offset) in
+  (* Stage the reservation for the destination log; the next emitted
+     instruction drains it (see add_ir_source_instruction). *)
+  ctx.pending_reserve_rev <- indices :: ctx.pending_reserve_rev;
+  indices
 
 let wire_layout_json ~binding_kind (wire : wire) widths indices =
   `Assoc
@@ -4572,6 +4760,14 @@ let add_ir_source_instruction ?source_instruction ?output_kind ?output_wire_id
     ?(mapping_fields = []) ctx instruction =
   ctx.sequence <- ctx.sequence + 1;
   ctx.instructions_rev <- instruction :: ctx.instructions_rev;
+  (* Drain staged reservations into this instruction's destination slots,
+     oldest first. Value ops reserve exactly once before emitting;
+     annotation ops (constrain/assert/declare/skip/output) drain nothing. *)
+  let dest =
+    List.concat (List.rev ctx.pending_reserve_rev)
+  in
+  ctx.pending_reserve_rev <- [];
+  ctx.ir_source_dest_log_rev <- dest :: ctx.ir_source_dest_log_rev;
   let source_instruction_id, wire_opcode, source_ref =
     match source_instruction with
     | None -> (`Null, `Null, `Null)
@@ -10513,11 +10709,14 @@ and branch_working_eval_branch ctx circuit env instruction =
                         select env [] target_ids))))
 
 let restore_ir_source_instruction_state ctx ~next_index ~sequence
-    ~instructions_rev ~instruction_mappings_rev =
+    ~instructions_rev ~instruction_mappings_rev ~pending_reserve_rev
+    ~ir_source_dest_log_rev =
   ctx.next_index <- next_index;
   ctx.sequence <- sequence;
   ctx.instructions_rev <- instructions_rev;
-  ctx.instruction_mappings_rev <- instruction_mappings_rev
+  ctx.instruction_mappings_rev <- instruction_mappings_rev;
+  ctx.pending_reserve_rev <- pending_reserve_rev;
+  ctx.ir_source_dest_log_rev <- ir_source_dest_log_rev
 
 let lower_branch_working_tree_merge_instruction ctx circuit instruction =
   match instruction.encoder_payload with
@@ -10531,9 +10730,12 @@ let lower_branch_working_tree_merge_instruction ctx circuit instruction =
       let sequence = ctx.sequence in
       let instructions_rev = ctx.instructions_rev in
       let instruction_mappings_rev = ctx.instruction_mappings_rev in
+      let pending_reserve_rev = ctx.pending_reserve_rev in
+      let ir_source_dest_log_rev = ctx.ir_source_dest_log_rev in
       let restore () =
         restore_ir_source_instruction_state ctx ~next_index ~sequence
-          ~instructions_rev ~instruction_mappings_rev
+          ~instructions_rev ~instruction_mappings_rev ~pending_reserve_rev
+          ~ir_source_dest_log_rev
       in
       match branch_working_eval_branch ctx circuit [] instruction with
       | Error "official-irsource-branch-arm-shape-unsupported" ->
@@ -13303,6 +13505,61 @@ let index_access_over_transcript_bound_value circuit =
 let platform_unprovable_pure_circuit_blocker =
   "official-irsource-pure-circuit-platform-unprovable"
 
+(* Raw memory index -> compact type reverse map from the wire memory
+   bindings recorded during lowering. Feeds v3 per-slot input typing and
+   per-output-instruction typing. *)
+let v3_index_type_map ctx circuit =
+  let map = Hashtbl.create 64 in
+  Hashtbl.iter
+    (fun wire_id indices ->
+      match wire_by_id_tables (dependency_tables circuit) wire_id with
+      | Some wire -> (
+          match wire.typ with
+          | Some typ ->
+              List.iter (fun index -> Hashtbl.replace map index typ) indices
+          | None -> ())
+      | None -> ())
+    ctx.wire_indices;
+  map
+
+let v3_input_slot_types ~num_inputs ctx circuit =
+  let index_types = v3_index_type_map ctx circuit in
+  List.init num_inputs (fun index -> Hashtbl.find_opt index_types index)
+
+let v3_output_operands ctx circuit instructions =
+  let index_types = v3_index_type_map ctx circuit in
+  List.filter_map
+    (function
+      | `Assoc fields -> (
+          match List.assoc_opt "op" fields with
+          | Some (`String "output") -> (
+              match List.assoc_opt "var" fields with
+              | Some (`Int var) -> Some (var, Hashtbl.find_opt index_types var)
+              | _ -> None)
+          | _ -> None)
+      | _ -> None)
+    instructions
+
+(* ledger-v9 map-key gate for the v3 path: every Map<K, V> wire key must
+   satisfy EncodingShape via MapKey (nested Vector/Map keys are rejected).
+   Returns blocker strings so the v3 candidate fails closed while v2
+   behavior is untouched. *)
+let v3_map_key_blockers circuit =
+  List.filter_map
+    (fun (wire : wire) ->
+      match wire.typ with
+      | None -> None
+      | Some typ -> (
+          match map_type_parts (Some typ) with
+          | None -> None
+          | Some (key_type, _) -> (
+              match Midnight_ir.validate_map_key_for_ledger_v9 key_type with
+              | Ok () -> None
+              | Error _ ->
+                  Some
+                    ("official-irsource-v9-map-key-unsupported:" ^ key_type))))
+    circuit.wires
+
 let official_ir_source_candidate_json ?ir_minor ?ir_major ~contract ?(search_index_compacts = [])
     ?(source_shape_blockers = []) ?(ledger_cells = []) circuit =
   let ir_minor = match ir_minor with
@@ -13370,12 +13627,17 @@ let official_ir_source_candidate_json ?ir_minor ?ir_major ~contract ?(search_ind
       @ map_read_modify_binding_blockers circuit transcript_queries
       @ repeated_deferred_read_blockers transcript_queries
   in
+  (* The ledger-v9 map-key gate applies only on the explicit v3 path;
+     the default v2 route never sees these blockers. *)
+  let v9_blockers =
+    if ir_major <> 3 then [] else v3_map_key_blockers circuit
+  in
   let initial_blockers =
     circuit.structural_blockers
     @
     (circuit_validation_issues circuit
     |> List.map (fun issue -> issue.reason))
-    @ transcript_blockers
+    @ transcript_blockers @ v9_blockers
   in
   if initial_blockers <> [] then
     {
@@ -13491,19 +13753,34 @@ let official_ir_source_candidate_json ?ir_minor ?ir_major ~contract ?(search_ind
       let instructions = List.rev ctx.instructions_rev in
       let ir_json =
         if ir_major = 3 then
-          (* WP4: ZKIR v3 IrSource envelope: typed inputs/outputs replace
-             positional num_inputs; instructions use %-prefixed SSA names,
-             canonical 0x immediates, load_constant, multi-value output,
-             and fused impact groups. Communication commitment covers
+          (* ZKIR v3 IrSource envelope: per-slot typed inputs (wired to the
+             circuit's compact parameter types via zkir_v3_type_of_compact_type,
+             with framed multi-field values carrying their wire framing);
+             outputs mirroring the emitted output instructions exactly;
+             instructions with %-prefixed SSA names (%in for inputs),
+             canonical 0x immediates, load_constant, in-place fused impact
+             groups, and emission-time destination slots validated by
+             validate_v3_ssa_ir. Communication commitment covers
              raw P.inputs ++ encode(omega) (recorded in the candidate map). *)
+          let dests = List.rev ctx.ir_source_dest_log_rev in
           `Assoc
             [
               ( "version",
                 `Assoc [ ("major", `Int 3); ("minor", `Int ir_minor) ] );
               ("do_communications_commitment", `Bool true);
-              ("inputs", `List (v3_typed_inputs num_inputs));
-              ("outputs", `List (v3_typed_outputs circuit));
-              ("instructions", `List (v3_instructions_of_v2 instructions));
+              ( "inputs",
+                `List
+                  (v3_typed_inputs ~num_inputs
+                     ~slot_types:
+                       (v3_input_slot_types ~num_inputs ctx circuit)) );
+              ( "outputs",
+                `List
+                  (v3_typed_outputs ~return_type:circuit.return_type
+                     ~output_operands:
+                       (v3_output_operands ctx circuit instructions)) );
+              ( "instructions",
+                `List (v3_instructions_of_v2 ~num_inputs ~dests instructions)
+              );
             ]
         else
           `Assoc

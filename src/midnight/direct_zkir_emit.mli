@@ -237,11 +237,23 @@ val ir_major_version_env_var : string
 val ir_major_zkir_version_env_var : string
 val ir_major_version_from_env : unit -> int
 val ir_source_version_string : int -> int -> string
-val v3_ssa : int -> string
+val v3_var : num_inputs:int -> int -> string
 val v3_canonical_imm : string -> string
-val v3_instructions_of_v2 : Yojson.Safe.t list -> Yojson.Safe.t list
-val v3_typed_inputs : int -> Yojson.Safe.t list
-val v3_typed_outputs : circuit -> Yojson.Safe.t list
+val v3_rewrite_instruction :
+  num_inputs:int -> Yojson.Safe.t -> Yojson.Safe.t
+val v3_fuse_impact : Yojson.Safe.t list -> Yojson.Safe.t list
+val v3_uses_of_instruction : Yojson.Safe.t -> Yojson.Safe.t list
+val validate_v3_ssa_ir :
+  num_inputs:int -> dests:int list list -> Yojson.Safe.t list -> unit
+val v3_instructions_of_v2 :
+  num_inputs:int -> dests:int list list -> Yojson.Safe.t list -> Yojson.Safe.t list
+val v3_typed_inputs :
+  num_inputs:int -> slot_types:string option list -> Yojson.Safe.t list
+val v3_typed_outputs :
+  return_type:string option ->
+  output_operands:(int * string option) list ->
+  Yojson.Safe.t list
+val v3_map_key_blockers : circuit -> string list
 val official_serializer_pin_failures : official_serializer_pin -> string list
 val official_serializer_pin_validation_json :
   official_serializer_pin option ->
@@ -925,6 +937,8 @@ type ir_source_emit_context = {
   mutable next_index : int;
   mutable instructions_rev : Yojson.Safe.t list;
   mutable instruction_mappings_rev : Yojson.Safe.t list;
+  mutable pending_reserve_rev : int list list;
+  mutable ir_source_dest_log_rev : int list list;
   mutable memory_layout_rev : Yojson.Safe.t list;
   mutable sequence : int;
   mutable skipped_operation_ids : string list;
@@ -972,6 +986,16 @@ val wire_layout_json :
 val set_wire_memory :
   ir_source_emit_context ->
   binding_kind:string -> circuit -> string -> int list -> int list -> unit
+val v3_input_slot_types :
+  num_inputs:int ->
+  ir_source_emit_context ->
+  circuit ->
+  string option list
+val v3_output_operands :
+  ir_source_emit_context ->
+  circuit ->
+  Yojson.Safe.t list ->
+  (int * string option) list
 val set_wire_uint_range :
   ir_source_emit_context -> string -> uint_range -> unit
 val set_wire_uint_exact : ir_source_emit_context -> string -> Z.t -> unit
@@ -1664,7 +1688,9 @@ val restore_ir_source_instruction_state :
   next_index:int ->
   sequence:int ->
   instructions_rev:Yojson.Safe.t list ->
-  instruction_mappings_rev:Yojson.Safe.t list -> unit
+  instruction_mappings_rev:Yojson.Safe.t list ->
+  pending_reserve_rev:int list list ->
+  ir_source_dest_log_rev:int list list -> unit
 val lower_branch_working_tree_merge_instruction :
   ir_source_emit_context -> circuit -> instruction -> bool
 val lower_branch_ledger_write_instruction :

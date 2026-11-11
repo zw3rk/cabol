@@ -63,6 +63,19 @@ let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sour
  let provable=List.filter(fun(c:Direct_executor_template.circuit)->c.classification="provable")circuits in
  let expected=List.sort String.compare(List.map(fun(c:Direct_executor_template.circuit)->c.compact_name)provable) in
  if List.sort String.compare(List.map fst ir_sources)<>expected then fail "lifecycle-input" "Native IR source set must exactly match provable circuits";
+ (* ZKIR v3 (ir-source[v3-generic]) key generation requires a zkir 3.x tool
+    binary. The OCaml serializer emits a tagged JSON envelope for v3 rather
+    than the upstream binary format, so a 2.1.0 binary must never be invoked
+    on a v3 bundle: fail closed here with an actionable diagnostic instead
+    of feeding the wrong format to `zkir compile`. (A 2.x binary paired with
+    a v9 profile additionally fails the later tool-version probe.) *)
+ let v3_sources=List.filter(fun(_,text)->
+   try Yojson.Safe.Util.(Yojson.Safe.from_string text|>member "version"|>member "major"|>to_int)=3
+   with Yojson.Json_error _|Yojson.Safe.Util.Type_error _->false)ir_sources in
+ if v3_sources<>[] then
+   (match Official_external_contract.era_of_zkir_version toolchain.profile.zkir_version with
+    | Some Official_external_contract.V3_ledger9 -> ()
+    | _ -> fail "keygen-unavailable" ("ZKIR v3 key generation requires a zkir 3.x tool binary (the selected profile pins " ^ toolchain.profile.zkir_version ^ "); the 2.1.0 line cannot compile ir-source[v3-generic] bundles"));
  ensure_parent(Filename.dirname output_dir);
  let parent=Unix.realpath(Filename.dirname output_dir) and base=Filename.basename output_dir in
  if base="." || base=".." || base="" then fail "lifecycle-input" "Invalid output destination";
