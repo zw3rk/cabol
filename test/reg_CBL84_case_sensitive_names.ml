@@ -565,6 +565,25 @@ let prog_using ~id ~main_body ~extra_paras =
   ^ main_body ^ extra_paras
   ^ Printf.sprintf "       END CONTRACT %s.\n" id
 
+(** Lane 69 r3: the same program with a case-only USING clause. The
+    LINKAGE 01 stays exact; only the clause differs in letter
+    case. *)
+let prog_using_lower ~id ~main_body ~extra_paras =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ linkage_epilogue
+  ^ "       PROCEDURE DIVISION USING script-context.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ main_body ^ extra_paras
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
 (** Four cells per class on a custom builder: pasted/shared x
     default/budget-0. [build] takes the test id, main body, and extra
     paragraphs; [decl_at]/[decl_at_shared] are the "declared at"
@@ -659,7 +678,33 @@ let r2_classes =
         ^ "               MOVE K TO WS-B\n"
         ^ "           END-PERFORM.\n")
       ~ref_needle:"MOVE K TO" ~ref_offset:5 ~ref_name:"K" ~decl_name:"k"
-      ~decl_at:"22:12" ~decl_at_shared:"26:12" ();
+      ~decl_at:"22:28" ~decl_at_shared:"26:28" ();
+    custom_cells ~tag:"MAP-AFTER" ~build:prog_map
+      ~key:
+        ("           PERFORM VARYING k, v IN M\n"
+        ^ "               MOVE k TO WS-B\n"
+        ^ "           END-PERFORM.\n"
+        ^ "           MOVE K TO WS-B.\n")
+      ~ref_needle:"MOVE K TO" ~ref_offset:5 ~ref_name:"K" ~decl_name:"k"
+      ~decl_at:"22:28" ~decl_at_shared:"26:28" ();
+    custom_cells ~tag:"MAP-AFTER-V" ~build:prog_map
+      ~key:
+        ("           PERFORM VARYING k, v IN M\n"
+        ^ "               MOVE k TO WS-B\n"
+        ^ "           END-PERFORM.\n"
+        ^ "           MOVE V TO WS-B.\n")
+      ~ref_needle:"MOVE V TO" ~ref_offset:5 ~ref_name:"V" ~decl_name:"v"
+      ~decl_at:"22:31" ~decl_at_shared:"26:31" ();
+    custom_cells ~tag:"PV-AFTER-UNDECL"
+      ~build:(fun ~id ~main_body ~extra_paras ->
+        prog ~id ~main_body ~extra_paras ())
+      ~key:
+        ("           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+        ^ "               COMPUTE L = L + QQ\n"
+        ^ "           END-PERFORM.\n"
+        ^ "           COMPUTE L = L + qq.\n")
+      ~ref_needle:"L + qq" ~ref_offset:4 ~ref_name:"qq" ~decl_name:"QQ"
+      ~decl_at:"32:28" ~decl_at_shared:"36:28" ();
     custom_cells ~tag:"SEARCH-NONIDX" ~build:prog_t2
       ~key:
         ("           SEARCH T2 VARYING ws-i\n"
@@ -674,6 +719,116 @@ let r2_classes =
       ~ref_name:"script-context" ~decl_name:"SCRIPT-CONTEXT"
       ~decl_at:"11:11" ~decl_at_shared:"11:11" ();
   ]
+
+(** Lane 69 r3 USING-clause cells: the case-only clause is refused by
+    validation (PURP004 owns the clause), pasted and shared. The
+    clause check runs once before lowering, so it is
+    route- and budget-independent: two variants pin the same text.
+    The exact clause stays validation-clean (control). *)
+let using_clause_cells ~tag ~key ~ref_needle ~ref_offset ~ref_name
+    ~decl_name ~decl_at () =
+  let goback = "           GOBACK RETURNING L.\n" in
+  let cases = [ ("-pasted", `Pasted); ("-shared", `Shared) ] in
+  List.map
+    (fun (suffix, which) ->
+      let main_body, extra_paras =
+        match which with
+        | `Pasted -> (key ^ goback, "")
+        | `Shared -> shared_of ~main_tail:goback key
+      in
+      let id = "REG-C84-" ^ tag ^ suffix in
+      let source = prog_using_lower ~id ~main_body ~extra_paras in
+      let label = id in
+      (tag ^ suffix) >:: (fun _ ->
+          let program =
+            match Parse.parse_string ~filename:(label ^ ".cabol") source
+            with
+            | Error err ->
+                assert_failure
+                  (Printf.sprintf "%s: test program must parse: %s" label
+                     (Parse.format_error err))
+            | Ok program -> program
+          in
+          let ref_idx = index_of ~label source ref_needle + ref_offset in
+          let line, col0 = line_col_of_index source ref_idx in
+          let expected =
+            Printf.sprintf
+              "%s.cabol:%d:%d: error: [CBL-84] %s is not declared; did \
+               you mean %s (declared at %s)? Names are case-sensitive."
+              label line (col0 + 1) ref_name decl_name decl_at
+          in
+          let errors =
+            match Cabol_validation.Validator.validate_program program with
+            | Cabol_validation.Validator.Valid -> []
+            | Cabol_validation.Validator.Invalid errors -> errors
+          in
+          let errs =
+            List.filter
+              (fun (e : Cabol_validation.Validator.validation_error) ->
+                e.severity = Cabol_validation.Validator.Error)
+              errors
+          in
+          (match errs with
+          | [ err ] ->
+              let actual =
+                Printf.sprintf "%s:%d:%d: error: [%s] %s"
+                  err.location.filename err.location.line_start
+                  (err.location.col_start + 1)
+                  err.code err.message
+              in
+              assert_equal expected actual
+                ~msg:(Printf.sprintf "%s: clause refusal text and location"
+                        label)
+          | _ ->
+              assert_failure
+                (Printf.sprintf
+                   "%s: expected a single CBL-84 error, got: %s" label
+                   (String.concat "; "
+                      (List.map
+                         (fun
+                           (e :
+                             Cabol_validation.Validator.validation_error) ->
+                           Printf.sprintf "[%s] %s" e.code e.message)
+                         errs))))))
+    cases
+
+let using_clause_suite =
+  [
+    using_clause_cells ~tag:"USING-CLAUSE"
+      ~key:"           CONTINUE.\n"
+      ~ref_needle:"USING script-context" ~ref_offset:6
+      ~ref_name:"script-context" ~decl_name:"SCRIPT-CONTEXT"
+      ~decl_at:"11:11" ();
+  ]
+
+(** The exact USING clause stays validation-clean (control for the
+    clause cells above: the CBL-84 is case-specific). *)
+let test_using_clause_exact _ =
+  let label = "REG-C84-USING-CLAUSE-EXACT" in
+  let source =
+    prog_using ~id:label
+      ~main_body:"           CONTINUE.\n           GOBACK RETURNING L.\n"
+      ~extra_paras:""
+  in
+  let program =
+    match Parse.parse_string ~filename:(label ^ ".cabol") source with
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "%s: test program must parse: %s" label
+             (Parse.format_error err))
+    | Ok program -> program
+  in
+  match Cabol_validation.Validator.validate_program program with
+  | Cabol_validation.Validator.Valid -> ()
+  | Cabol_validation.Validator.Invalid errors ->
+      let errs =
+        List.filter
+          (fun (e : Cabol_validation.Validator.validation_error) ->
+            e.severity = Cabol_validation.Validator.Error)
+          errors
+      in
+      assert_equal [] (List.map (fun e -> e.Cabol_validation.Validator.code) errs)
+        ~msg:(Printf.sprintf "%s: exact clause must validate clean" label)
 
 (** Lane 69 r2 exact-spelling controls: the twin of each new refusal
     class compiles (pasted, default budget). Byte identity against
@@ -962,6 +1117,8 @@ let suite =
            List.concat classes;
            para_cells;
            List.concat r2_classes;
+           List.concat using_clause_suite;
+           [ "using-clause-exact" >:: test_using_clause_exact ];
            r2_exact_cells;
            [ "twin77" >:: test_twin77 ];
            twin83_cells;

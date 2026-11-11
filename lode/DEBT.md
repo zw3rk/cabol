@@ -3050,3 +3050,34 @@ AdaBasic ANY CONTEXT, Karda anyValidator. Whether they emit the
 ruling-18 ledger-context checks, and at what fee, is unknown. Extend the
 lane-73 survey (`T/nopurpose/r1/work/survey_nopurpose.py`) to those three
 routes at default, -O1 and `--unchecked=ledger-context` before closing.
+
+## Name-case lane 69 (2026-11-11, branch family/name-case-20261111)
+
+### DEBT-NAMECASE-R3-TYPE004-HOMONYM: validation type checker keys data names case-insensitively (open)
+
+A MAP-OF binder `k` (bytestring) beside a WORKING-STORAGE item
+`01 K PIC 9(3)` makes the exact-spelled `MOVE k TO WS-B` fail
+`[TYPE004] MOVE: numeric source to alphanumeric destination` on HEAD
+and on the pre-lane-69 base alike: the validation-phase type checker
+resolves the binder read through its case-insensitive symbol table and
+types it as the WS item. Under the user decision (2026-11-11, names
+are case-sensitive) the exact spelling should read the binder. Probe:
+`T/namecase/review-r2/probes4/map3_tc_homonym.pasted.cbl`
+(`MOVE k TO WS-B` after `PERFORM VARYING k, v IN M`), refused
+`23:38` on HEAD and `23:37` on the base. Pre-existing, not a
+regression. The fix touches `src/validation` (linked by the Midnight
+gate); follow-up work.
+
+### DEBT-NAMECASE-R3-AFTER-LOOP-SCOPE: exact binder use after its loop keeps route-dependent behavior (open, lane-68 area)
+
+The lowering drops loop binders at `END-PERFORM` on both routes, so an
+exact-spelled binder use after its loop is dangling there: a live read
+fails `[BE-CPS-WF] Free variable in CPS` (unlocated) on both routes,
+while a dead read is eliminated before the check and the program
+compiles on the pasted route. The apparent pasted-vs-shared difference
+is dead-code-elimination timing, not a scope difference, and an exact
+spelling is unaffected by the CBL-84 after-loop rule (lane 69 r3),
+which only refuses case-variant references. A case-variant reference
+after the loop is now a located CBL-84 naming the binder on both
+routes. Probes: `T/namecase/review-r2/probes4/map3_after_loop_exact.*`
+and `pv3_undecl_after_exact.*`. Do not change here.

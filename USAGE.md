@@ -648,11 +648,14 @@ the target name), `REDEFINES` targets (refused at the alias
 declaration), `SCRIPT-PARAMETERS` items, `SELECT` binder names
 (reads, writes, and `SEARCH VARYING`), flow-local binders
 (`EVALUATE MATCHING` / `WHEN CONSTR` binds, `MAP-OF` key/value,
-`SEARCH` stepped names — a case-variant use names the binding
-statement), a `SEARCH VARYING` name over a table without
-`INDEXED BY` matching a declaration or in-scope binder, and
-`PROCEDURE DIVISION USING` names (through the `LINKAGE` item they
-must denote). A name nothing declares keeps today's diagnostic
+`SEARCH` stepped names), and a `SEARCH VARYING` name over a table
+without `INDEXED BY` matching a declaration or in-scope binder. A
+case-variant use of a binder after its loop is refused the same way,
+naming the binding (the `VARYING` counter operand, the `MAP-OF`
+binder token). The `PROCEDURE DIVISION USING` clause is checked in
+validation instead (PURP004 owns the clause): a case-only mismatch
+with the `LINKAGE` 01 record is the same located CBL-84 at the
+clause name. A name nothing declares keeps today's diagnostic
 (`CBL-83` for `SEARCH VARYING`, `UndefinedCondition` for 88s, the
 paragraph/lowering errors otherwise). `Midnight` targets are
 unaffected. Register entry: CBL-84
@@ -669,7 +672,10 @@ under `COMPILER-TARGET. MIDNIGHT-ZKIR-V1` is unchanged, including
 `ENTRY-POINT ... USING`). Location notes: a `SELECT` binding has
 no per-clause source span, so its "declared at" is the
 `ENVIRONMENT DIVISION` holding the clause; an `INDEXED BY`
-"declared at" points at the index name in the clause; a paragraph
+"declared at" points at the index name in the clause; a `MAP-OF`
+key/value "declared at" points at the binder token; a `MATCHING`
+bind "declared at" is the `EVALUATE` statement (the parser drops
+binder spans today); a paragraph
 refusal sits at the target name in every `PERFORM` form.
 
 ## MOVE of a USAGE DATA value into a group is an error (CBL-85)
