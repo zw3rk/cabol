@@ -199,6 +199,17 @@ lists `ledger-context, fault-guards, purpose, payload-shape`. `all` belongs only
 `--checked`. `IS ON` and `ON` of a known class parse and leave the class on;
 an unknown name is an error for `ON` as well as `OFF`.
 
+Scope (user decision 2026-11-11): the `ledger-context` checks apply to
+scripts that declare or read a purpose. A script that declares no
+purpose (R1) compiles to `(lam ctx (con unit ()))` and accepts any
+argument, under every flag. The five R1 forms:
+
+- CABOL: no `SCRIPT-PURPOSE`, no `LINKAGE`, no `USING`; `PROCEDURE DIVISION` with `ACCEPT`.
+- PasCard: `program AlwaysAccept; plutus v3; begin accept end.` (no params).
+- AdaBasic: `CONTRACT T TARGET PlutusV3 VALIDATOR Main ACCEPT END VALIDATOR END CONTRACT`.
+- Karda: `PlutusV3.validator[alwaysAccept]` with nullary `alwaysAccept:{[] 1b}`.
+- CardaLog: `main(_).`
+
 `payload-shape` (lane 48, purpose-shape parity) owns the CABOL V3
 preamble payload-shape checks: the TxOutRef, Credential, and
 ProposalProcedure envelopes and their field kinds. It is on by
