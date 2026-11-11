@@ -3137,3 +3137,54 @@ CONTEXT, Karda anyValidator and the CardaLog variable-head routes now do
 too, inside the walk each route already performs (D2: named check at
 -O0/-O1, guarded builtin fault at default/O3; `--unchecked=ledger-context`
 equals MAIN).
+
+Follow-up (lane 77r3, review r1 B1, closed 2026-11-12): the "held
+everywhere" claim above was false for one route. The CardaLog variable
+head without a transaction read (`main(script_context(_Tx, _R, _Info)).`)
+left the TxInfo envelope unchecked: `I 0`, `Constr 1 [...]` and 15-field
+TxInfo accepted at default and -O1, while the sibling R2 walks, CABOL ANY
+and CardaLog's own named heads all rejected without reading the
+transaction. The r1 survey had measured CardaLog R2 only with a tx read,
+so the gap hid inside this closure. The controller ruled (user decision
+2026-11-12, ruling 18) that the variable head must check the TxInfo
+envelope (Constr 0, exactly 16 fields) whether or not the body reads the
+transaction. The fix (`lower_tx` in `src/cardalog/locked_lower_common.ml`,
+flagged per clause by the lane-71 skip analysis in `src/cardalog/locked_lower.ml`):
+the head decodes the envelope when no body read does; a body read keeps
+the lane-71 skip so the two never double-walk (no TxInfo walk added to
+the tx-reading route: same flat size, normalised-structure diff confined
+to the lane-77 SI region). Re-surveyed on all 60 columns at default, -O1 and
+unchecked: only the `txinfo:*` rows of the no-read variant move, from
+accept to reject; `--unchecked=ledger-context` stays byte-identical to
+MAIN; R1 (`main(_).`) stays accept-any. New pins:
+`test/cardalog/test_locked_purpose.ml` (`test_variable_info`, unread
+program) plus one non-Constr-SI cell each at default and -O1 in
+`test_ep_locked_m2.ml`, `test_ep_m2_general.ml`, `test_ep_karda_m1.ml`.
+
+## R2 lane 77 round 3 (2026-11-12, branch family/r2-routes-20261112)
+
+### DEBT-R2-CARDALOG-REDUNDANT-SI-HEAD-CHECK: the R2 head kind check stays when the body later narrows the ScriptInfo (open, cost-only)
+
+**OPEN (recorded 2026-11-12, lane 77r3; review r1 N2).** `lower_si`
+fires for every variable/ignored ScriptInfo field of a `script_context`
+head, before the body runs. When the body later narrows the ScriptInfo
+itself (e.g. `main(script_context(_Tx,_R,Info)) :-
+spending_outref(Info,_Ref).`), both walks run: the head check rejects
+every non-Spending and non-Constr SI identically on MAIN and HEAD, so
+verdicts never change, but HEAD pays the redundant walk (review-measured
++5 flat bytes at default, 157 -> 162, about +220 lovelace, and +44 at
+-O1, 500 -> 544). The lane-77 exemption ("never a purpose constructor,
+whose own walk proves the kind") covers head patterns only, not body
+narrowing. A body-narrowing exemption would need the same
+every-path-decodes proof the lane-71 skip analysis runs for TxInfo.
+
+### DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA: R2 mint-view bodies unwrap the ScriptInfo twice (open, cost-only)
+
+**OPEN (recorded 2026-11-12, lane 77r3; review r1 N3).**
+`expect_data_kind` (`src/karda/locked_emit.ml`) does not register the
+unwrap as an opening, so in an R2 body that reads a mint view
+`derive_own_policy` (the `lookup_opening scriptinfo = None` branch)
+unwraps the same cell again: double `unConstrData`. Cost only; the D2
+fault set stays exactly the non-Constr Data. The `~is_r2` threading
+through the six `emit_stmts` sites is mechanical and readable; a field
+in `lenv` or a `cp_kind` ref would save the churn but is not required.

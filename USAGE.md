@@ -215,6 +215,9 @@ AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps
 the envelope checks and additionally requires the `ScriptInfo` to be a
 constructor (user decision 2026-11-12); its tag, arity and payload stay raw
 by design, and `--unchecked=ledger-context` restores the old raw bind.
+CardaLog proves the `TxInfo` envelope (tag 0, exactly 16 fields) in the
+variable head itself when no body read decodes the transaction; a body
+read keeps the lane-71 skip so the walk runs once.
 
 `payload-shape` (lane 48, purpose-shape parity) owns the CABOL V3
 preamble payload-shape checks: the TxOutRef, Credential, and
