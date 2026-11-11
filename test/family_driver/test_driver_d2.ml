@@ -655,12 +655,21 @@ let test_output_caps _ =
   cap_case "emit-both 4 4" 8 `Pass;
   cap_case "emit-both 4 5" 8 `Fail
 
+(* Lane 75 (ITEM C): the `hold` child never finishes, so the route wall
+   only needs to exceed route-start spawn latency — including the
+   child's first scheduling under host load, before it writes child.pid
+   — while still pinning the asserted end state (route-timeout fires,
+   the process group is gone, the artifact root is removed). A 2.0s
+   wall expired before the pid file appeared at load average 10 (gate
+   r79: "timeout TERM ignoring KILL": timed out waiting for child.pid);
+   10s keeps the failure mode (the child holds forever) while letting
+   the child start and record its pid first. *)
 let timeout_case mode _ = with_temp @@ fun root ->
   let fixture = fixture root in
   let pid_path = Filename.concat root "child.pid" in
   let plan = prepare fixture ["case.pascard", "hold " ^ pid_path ^ " " ^ mode] in
   let artifact_root = D1.artifact_root plan in
-  let result = D2.execute_with ~policy:(policy ~wall:2.0 ()) plan in
+  let result = D2.execute_with ~policy:(policy ~wall:10.0 ()) plan in
   assert_error_at "route-timeout" "r000" result;
   wait_for_file pid_path;
   assert_group_absent (int_of_string (read pid_path));
