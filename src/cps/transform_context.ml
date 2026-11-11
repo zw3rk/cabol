@@ -444,6 +444,16 @@ type context = {
       matching (case-insensitively, like SELECT resolution) a
       listed spelling has ended: the lowering reads the write's
       binding, not the original. *)
+  lane34_plain_written_spellings : string list;
+  (** Lane 76 r2 (B1): authored spellings targeted by at least one
+      non-binder procedure write that is not a [CALL ... RETURNING]
+      anywhere in the program, from the same write walk the lane-37
+      fixpoint consumes. A [CALL ... RETURNING] binds Data (or the
+      transaction faults), so its own write keeps a Data-bound mark;
+      any other procedure write (MOVE, SET, COMPUTE, UNSTRING,
+      INSPECT, a PERFORM counter step, ...) stores bytes or an
+      integer, ending what the mark describes. Tested
+      case-insensitively, like the void rule. *)
   lane34_rebind_counts : (string * int) list;
   (** Lane 34 round 11 (Z1): uppercase spelling to program-wide
       binder-form bind occurrence count — one entry per SEARCH
@@ -605,6 +615,7 @@ let empty_context =
     iteration_binders = [];
     lane34_binder_stack = [];
     lane34_void_spellings = [];
+    lane34_plain_written_spellings = [];
     lane34_rebind_counts = [];
     lane34_data_kinds = [];
     string_digits_use = ref None;

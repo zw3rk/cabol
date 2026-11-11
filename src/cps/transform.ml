@@ -2425,18 +2425,27 @@ and transform_stmt_body ctx stmt =
       in
       (* Lane 76 (ITEM A: CBL-85 for every Data value; ITEM B: the
          DATA-table-element write wrap below): whether this MOVE's
-         source denotes a Data value — not only a USAGE DATA scalar
-         or table element from the DATA DIVISION (lane 72), but also
-         a SELECT-declared Data name or MAP-OF MapData iteration
-         binder that is live here (the shared lane-34 fact: voided
-         or re-bound names stay on the historical path), an EVALUATE
-         MATCHING arm bind holding raw Data (in the arm's scope;
-         PIC-converted binds unwrap and are not Data), a CALL ...
-         RETURNING name registered Data-bound, a SCRIPT-PARAMETERS
-         name, or a FUNCTION result of Data type (I-DATA, B-DATA,
-         LIST-DATA, CONSTR-DATA, HEAD-LIST, TAIL-LIST). Groups,
-         tables and MAP-OF items never count (CBL-62 refuses a bare
-         table source before this runs; group-to-group MOVE and
+         source denotes a Data value at this MOVE. A USAGE DATA
+         scalar or table element from the DATA DIVISION (lane 72)
+         counts by declaration, as does a SCRIPT-PARAMETERS name
+         declared Data. Every other source counts by what the source
+         HOLDS here, never by a program-global mark: a live
+         SELECT-declared Data name or MAP-OF MapData iteration
+         binder (the shared lane-34 fact: voided or re-bound names
+         stay on the historical path), a TxOutRef Data term (a
+         SELECT name assigned TO UTXO-REFERENCE, or
+         CURRENT-SPENDING-UTXO under Spending — lane 76 r2 N1/N2),
+         an EVALUATE MATCHING arm bind holding raw Data in the arm's
+         scope (PIC-converted binds unwrap and are not Data), a CALL
+         ... RETURNING name whose Data-bound mark is still live
+         ([Transform_expr.lane76_data_mark_live]: no plain rewrite
+         anywhere, and binder-bound names only inside their own
+         scope), or a FUNCTION result of Data type (I-DATA, B-DATA,
+         LIST-DATA, CONSTR-DATA, HEAD-LIST, TAIL-LIST).
+         CURRENT-POLICY-ID answers Bytes (never Data), so it keeps
+         the alphanumeric-to-group behaviour. Groups, tables and
+         MAP-OF items never count (CBL-62 refuses a bare table
+         source before this runs; group-to-group MOVE and
          group-into-DATA are out of scope). Term-free. *)
       let div_is_group_or_table src_id =
         let container (d : data_description) =
@@ -2463,11 +2472,22 @@ and transform_stmt_body ctx stmt =
                Transform_expr.lane34_binder_kind ~site:`Compare ctx src.node
                  (Transform_expr.resolve_operand_decl ctx src.node)
              with
-            | Some `Data -> true
+            | Some (`Data | `Utxo) -> true
             | _ -> false)
-            || (Transform_expr.is_pattern_bound ctx src_id
-               && Utils.is_data_bound src_id)
-            || Utils.is_data_bound src_id)
+            || Transform_expr.lane76_data_mark_live ctx src_id
+            || (match
+                  Transform_expr.operand_runtime_kind ~site:`Compare ctx
+                    src.node
+                with
+               | `Utxo -> true
+               (* Lane 76 r2 (N2): CURRENT-SPENDING-UTXO answers
+                  Utxo exactly where the lowering reads the
+                  preamble-bound TxOutRef Data term (a WS/LINKAGE
+                  homonym resolves to its declaration instead, and
+                  a targeting write drops the proof to Unknown, so
+                  neither reaches this arm as Utxo).
+                  CURRENT-POLICY-ID answers Bytes, never Utxo. *)
+               | _ -> false))
         | OpFunctionCall (fname, _) -> (
             match
               Cabol_validation.Type_checker.function_result_kind
@@ -2640,11 +2660,13 @@ and transform_stmt_body ctx stmt =
                  && not (has_data_children d)
              | None -> false
            in
+           (* Lane 76 r2 (N6): no placeholder arm — [raw_store]
+              below selects the raw store whenever the source is a
+              Data value, so this wrap only runs for non-Data
+              sources. *)
            let data_table_wrap =
-             if src_is_data_value then PIData (* unused: raw store below *)
-             else
-               match src.node with
-               | OpLiteral _ -> PBData
+             match src.node with
+             | OpLiteral _ -> PBData
                | OpInteger _ | OpBool _ -> PIData
                | OpArrayAccess _ | OpQualifiedArray _ as arr_op -> (
                    match
@@ -11141,7 +11163,8 @@ let transform_program_unlocked
         lane37_written_keys,
         lane34_void_spellings,
         lane34_rebind_counts,
-        lane34_data_kinds ) =
+        lane34_data_kinds,
+        lane34_plain_written_spellings ) =
     Transform_expr.collect_lane37_storage_kinds ctx
       prog.procedure.node.paragraphs
       (List.map
@@ -11203,6 +11226,7 @@ let transform_program_unlocked
       lane34_void_spellings;
       lane34_rebind_counts;
       lane34_data_kinds;
+      lane34_plain_written_spellings;
       program_bound_names;
       data_index_names;
       program_binders_available = true;

@@ -5499,13 +5499,18 @@ and lane37_plain_binder proofs_of writes ctx scope decl op =
     VARYING] binds FROM first, stepped by BY); [W_always]
     unconditionally (arithmetic, counters, [LENGTH OF], PIC-directed
     [MATCHING] binds, [STRING INTO]/[SET] condition values);
-    [W_never] for anything unproven ([CALL ... RETURNING],
-    [UNSTRING INTO], [INSPECT] targets, ...). *)
+    [W_never] for anything unproven ([UNSTRING INTO], [INSPECT]
+    targets, ...). [W_call] is a [CALL ... RETURNING] write: like
+    [W_never] it proves no representation kind, but it binds Data
+    (or the transaction faults) — lane 76 r2 (B1) keeps a
+    Data-bound mark through it while any other procedure write
+    ends the mark. *)
 type lane37_write =
   | W_copy of Cabol_common.Ast.operand
   | W_copy2 of Cabol_common.Ast.operand * Cabol_common.Ast.operand
   | W_always of [ `Int | `Bytes | `Bool | `List ]
   | W_never
+  | W_call
 
 (** H2: ONE shared MOVE CORRESPONDING group lookup + leaf pairing
     for the lowering ([Transform.transform_move_corresponding]), the
@@ -6291,7 +6296,7 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
          else [])
   | CallStmt c -> (
       match c.returning with
-      | Some r -> at_here (lane37_write_keys ctx r) W_never (Some r)
+      | Some r -> at_here (lane37_write_keys ctx r) W_call (Some r)
       | None -> [])
   | PerformStmt (PerformVarying { varying; from; by; body; _ }) ->
       (* The counter write stays at the homonym's keys (the
@@ -7031,7 +7036,7 @@ let lane37_fixpoint ctx stored_kinds writes =
                 && List.mem p
                      (lane37_operand_proofs proofs_of writes ctx scope b)
             | W_always q -> p = q
-            | W_never -> false)
+            | W_never | W_call -> false)
           relevant)
       proofs
   in
@@ -7079,6 +7084,25 @@ let lane34_void_spellings_of_writes writes =
          | _ -> None)
        writes)
 
+(** Lane 76 r2 (B1): [lane34_void_spellings_of_writes] minus [CALL
+    ... RETURNING] — authored spellings with a procedure write that
+    stores bytes or an integer (MOVE, SET, COMPUTE, UNSTRING,
+    INSPECT, a PERFORM counter step, ...), from the same write walk.
+    A [CALL ... RETURNING] write binds Data (or the transaction
+    faults), so it never lands here; any listed spelling holds its
+    write's value, not an earlier Data-bound mark. Binder installs
+    never land here either (in-region reads observe the binding).
+    Same list shape and case-insensitive test as the void rule. *)
+let lane34_plain_written_spellings_of_writes writes =
+  List.sort_uniq String.compare
+    (List.filter_map
+       (fun (_, _, write, spelling, binder) ->
+         match (spelling, binder, write) with
+         | Some _, false, W_call -> None
+         | Some s, false, _ -> Some s
+         | _ -> None)
+       writes)
+
 (** Lane 34 round 9 (lane 45 R3: plus USAGE BINARY): true iff [d]
     is a scalar WS USAGE DATA/BINARY description the N1/N2 rule
     (and the lane-45 integer-storage join) reasons about — the same
@@ -7110,8 +7134,8 @@ let lane34_data_source_kinds proofs_of writes ctx scope op =
 (** Lane 34 round 9: the representation kinds one write entry
     stores — the fixpoint's rule per write form ([W_copy2] keeps a
     kind only when both operands prove it; [W_always] stores its
-    kind; [W_never] (CALL RETURNING, UNSTRING INTO, ...) proves
-    nothing). *)
+    kind; [W_never] (UNSTRING INTO, ...) and [W_call] (CALL
+    RETURNING) prove nothing). *)
 let lane34_data_write_kinds proofs_of writes ctx (scope, w) =
   match w with
   | W_copy op -> lane34_data_source_kinds proofs_of writes ctx scope op
@@ -7121,7 +7145,7 @@ let lane34_data_write_kinds proofs_of writes ctx (scope, w) =
       List.filter (fun k -> List.mem k kb) ka
   | W_always q -> (
       match q with `Int -> [ `Int ] | `Bytes -> [ `Bytes ] | _ -> [])
-  | W_never -> []
+  | W_never | W_call -> []
 
 (** Lane 34 round 9 (N1; lane 45 R3: plus USAGE BINARY, and a
     D2-honest initial): written scalar WS USAGE DATA/BINARY storage
@@ -7275,7 +7299,7 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
              (lane37_operand_proofs proofs_of writes ctx scope b)
     | W_always `Bytes -> true
     | W_always _ -> false
-    | W_never -> false
+    | W_never | W_call -> false
   in
   let writes_to name =
     List.filter_map
@@ -7330,6 +7354,7 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
      from the same write walk (flow-insensitive, any procedure write
      counts). *)
   let lane34_void = lane34_void_spellings_of_writes writes in
+  let lane34_plain = lane34_plain_written_spellings_of_writes writes in
   let lane34_data =
     lane34_data_kinds_of_writes ctx by_key kinds writes written
   in
@@ -7365,7 +7390,13 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
         | Some n -> (spelling, n + 1) :: List.remove_assoc spelling acc)
       [] binds
   in
-  (kinds, dropped, written, lane34_void, lane34_rebind_counts, lane34_data)
+  ( kinds,
+    dropped,
+    written,
+    lane34_void,
+    lane34_rebind_counts,
+    lane34_data,
+    lane34_plain )
 
 (** Lane 37 round 7 (controller decision 1 + addendum B), round 9
     (controller decision 2): ONE entry point to the run-time
@@ -8010,6 +8041,46 @@ let lane34_binder_kind ~site ctx op decl =
           else Some `Int)
       | _ -> None)
   | _ -> None
+
+(** Lane 76 r2 (B1, review r1): whether a [Utils.is_data_bound] mark
+    on [id] describes the value a [MOVE] source holds here — the
+    CBL-85 mark arm the refusal site in [Transform] consults. The
+    program-global mark table alone is flow-insensitive (a [CALL ...
+    RETURNING] mark survives a later plain write; a loop/arm binder
+    mark survives its scope), so a bare mark consult refuses
+    programs whose moved value is bytes or an integer. The mark
+    counts only when:
+
+    - no plain (non-[CALL], non-binder-install) procedure write
+      targets the spelling anywhere in the program
+      ([lane34_plain_written_spellings], tested case-insensitively
+      like the void rule): the name still holds the marked Data;
+      and
+    - the name is not bound by any binder form anywhere in the
+      program ([lane34_rebind_counts], uppercase), or the read is
+      inside that binder's own scope — the loop body
+      ([is_iteration_binder]) or the MATCHING arm body
+      ([is_pattern_bound]): after the scope ends the name resolves
+      to its declared item again.
+
+    A [CALL ... RETURNING]-marked name no binder binds (rebind
+    count 0) keeps its mark: it holds the returned Data. The rule
+    is flow-insensitive (any program write ends the mark), so a
+    [MOVE] on a path where the name still holds Data stays lenient
+    when another path rewrites it — accepted gap, recorded in the
+    backlog (lane 76 r2). Sound in the lane-34 sense (Unknown never
+    refuses). *)
+let lane76_data_mark_live ctx id =
+  Utils.is_data_bound id
+  && not
+       (List.exists
+          (fun s -> same_ident s id)
+          ctx.lane34_plain_written_spellings)
+  && (is_pattern_bound ctx id || is_iteration_binder ctx id
+     || Option.value ~default:0
+          (List.assoc_opt (String.uppercase_ascii id)
+             ctx.lane34_rebind_counts)
+        = 0)
 
 (** Lane 45 R1/R2/R4: true iff [d] declares a scalar WS USAGE
     BINARY/DATA numeric item — the shape a CBL-79 character-role
