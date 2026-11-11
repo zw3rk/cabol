@@ -737,18 +737,37 @@ let rec kernel_params t =
     into the exits on its name alone would rebind the rest's reading
     to the in-flight iteration value (lane 41 r8 merge: lane-34 Z1
     voids a paragraph counter rebind precisely so the outer binder
-    is read). The machinery increment computes through a
-    continuation ([TLet (p, TLetCont _, self-app)]); a body write
-    rebound by [TLet] around the same call rebinds an
-    already-computed variable and is accumulator state, so only the
-    continuation-computed shape counts. Lest a TEST BEFORE
-    ([PerformUntil]/[PerformTimes]) loop whose body ends in an
-    accumulator write lose the accumulator from the dataflow gate:
-    its second copy then restarts from the stale outer binding.
-    Accumulator parameters are otherwise threaded only through call
-    arguments and are never rebound this way; nested loops carry
-    their own [self], so only this spine's drivers match. *)
+    is read). Which rebound names are machinery is a matter of
+    ORIGIN, not term shape: each loop lowering registers the counter
+    (or step) variables it generated for its own fix spine (VARYING
+    and TIMES register their counter; UNTIL and VARYING MAP register
+    none — those forms generate no counter rebind, so every rebound
+    kernel parameter in their spines is a body write). A body-write
+    accumulator stays in the gate however it is lowered — ADD,
+    SUBTRACT, MULTIPLY, DIVIDE, COMPUTE with any expression, MOVE,
+    SET, STRING, INSPECT, CALL RETURNING, SEARCH WHEN writes, IF-arm
+    writes — because the lowering named it for the body, not for the
+    loop's own counter, condition or step. In particular a COMPUTE
+    lowering binds its result through a continuation ([TLetCont]),
+    exactly like the VARYING/TIMES step does; classifying by shape
+    strips the accumulator and the second pasted copy restarts from
+    the stale outer binding. Spines from non-PERFORM fix builders
+    have no registration and keep the historical shape rule, so
+    their behavior is unchanged. Nested loops carry their own
+    [self], so only this spine's drivers match. *)
 let rebound_drivers self params t =
+  (* Origin of this spine's machinery: the lowering that built it.
+     [Some vars] strips exactly those names; [None] (unknown spine)
+     keeps the historical continuation-computed shape rule. *)
+  let machinery = Utils.loop_machinery_of self in
+  let is_driver x e =
+    List.mem x params
+    &&
+    (match machinery with
+    | Some vars -> List.mem x vars
+    | None -> (
+        match strip_located_term e with TLetCont _ -> true | _ -> false))
+  in
   let rec walk acc t =
     match strip_located_term t with
     | TLet (x, e, b) ->
@@ -756,10 +775,7 @@ let rebound_drivers self params t =
           match strip_located_term b with
           | TApp (f, _) -> (
               match strip_located_term f with
-              | TVar s when s = self && List.mem x params -> (
-                  match strip_located_term e with
-                  | TLetCont _ -> VarSet.add x acc
-                  | _ -> acc)
+              | TVar s when s = self && is_driver x e -> VarSet.add x acc
               | _ -> acc)
           | _ -> acc
         in
@@ -3285,6 +3301,9 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     varying
     (Transform_expr.binding_kind_of ctx varying);
   let counter_var = lookup_var ctx varying in
+  (* Lane 68 r2 B1: origin of this spine's machinery — the step the
+     lowering generates below rebinds exactly this counter. *)
+  Utils.mark_loop_machinery self_v [ counter_var ];
   let from_term = Transform_expr.transform_operand ~loc:from.loc ctx from.node in
   let by_term = Transform_expr.transform_operand ~loc:by.loc ctx by.node in
 
@@ -3523,6 +3542,11 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   let loop_var = fresh_var "loop" in
   (* DEF-B-09: freshen the fix-combinator self binder (see above). *)
   let self_v = fresh_var "self" in
+  (* Lane 68 r2 B1: UNTIL generates no counter rebind of its own (the
+     next-iteration logic is the bare self application, or a test
+     around it), so every rebound kernel parameter in this spine is a
+     body write and stays in the dataflow gate. *)
+  Utils.mark_loop_machinery self_v [];
 
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values
@@ -3928,6 +3952,11 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
 
   (* DEF-B-09: freshen the fix-combinator self binder. *)
   let self_v = fresh_var "self" in
+  (* Lane 68 r2 B1: VARYING MAP generates no counter rebind of its
+     own (the next-iteration logic is the bare self application with
+     the advanced entry list), so every rebound kernel parameter in
+     this spine is a body write and stays in the dataflow gate. *)
+  Utils.mark_loop_machinery self_v [];
   let recursive_call =
     TApp (mk_var self_v,
       TVar "mtail" :: List.map mk_var accumulators)
@@ -4011,6 +4040,10 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
   (* DEF-B-09: freshen the fix-combinator self binder (see above). *)
   let self_v = fresh_var "self" in
   let counter_var = fresh_var "times" in
+  (* Lane 68 r2 B1: origin of this spine's machinery — the step the
+     lowering generates below rebinds exactly this counter. The body
+     cannot utter this fresh name, so no body write can collide. *)
+  Utils.mark_loop_machinery self_v [ counter_var ];
   (* Lane 44 r9 (review R5 B3): check the ORIGINAL count operand
      before the alias is introduced. The synthesized UNTIL
      comparison below reads the fresh [times_n] alias, so it can
