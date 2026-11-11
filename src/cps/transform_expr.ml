@@ -4179,6 +4179,23 @@ let check_cbl77_program ctx prog =
               (!current_caller, targets, ctx.cbl84_binder_locs)
               :: !perform_sites)
     in
+    (* CBL-84 (lane 69 r6, R5-B1): paragraph exit binders — what the
+       lowering leaves visible when a performed paragraph returns.
+       [substitute_paragraph_markers] splices each performed body
+       inline at its site (the paragraph's terminal unit becomes the
+       statements after the site), so a counter retained at a loop
+       exit inside the paragraph stays visible past the return, and
+       likewise through THRU members and into later PERFORMed
+       paragraphs. Filled by the fixpoint below before the walks; the
+       walks and the path sets below read it. *)
+    let para_exits : (string * (string * loc) list) list ref =
+      ref (List.map (fun (n, _) -> (n, [])) paragraphs)
+    in
+    let exit_lookup name =
+      match List.assoc_opt name !para_exits with
+      | Some bs -> bs
+      | None -> []
+    in
     let rec stmts ctx ss = ignore (stmts_thread ctx ss)
     (* Threading twin of [stmts]: returns the scope at the end of the
        list, so the paragraph/entry-point fold below carries binder
@@ -4190,10 +4207,26 @@ let check_cbl77_program ctx prog =
           stmt ctx st;
           stmts_thread (after_stmt ctx st) rest
     and after_stmt ctx st =
-      match escaping_binders ctx st with
+      match perform_exit_binders st @ escaping_binders ctx st with
       | [] -> ctx
       | binds ->
           { ctx with cbl84_binder_locs = binds @ ctx.cbl84_binder_locs }
+    (* CBL-84 (lane 69 r6, R5-B1): binders a PERFORM leaves visible
+       afterwards — the lowering splices the callee body inline at
+       the site, so the callee's exit binders (loop counters retained
+       at loop exit, transitively through its own PERFORMs and THRU
+       ranges) scope over the statements after the site. For the
+       CBL-84 check only. Non-PERFORM statements contribute nothing
+       here (their own escaping is handled above). *)
+    and perform_exit_binders st =
+      match st.node with
+      | PerformStmt (PerformParagraph name) -> exit_lookup name
+      | PerformStmt (PerformThru { from_para; to_para }) ->
+          let names =
+            thru_range_here (List.map fst paragraphs) from_para to_para
+          in
+          List.concat_map exit_lookup (List.rev names)
+      | _ -> []
     (* CBL-84 (lane 69 r3, user decision 2026-11-11): a case-variant
        reference to a flow-local binder after its loop is still a
        reference to that binder, so the binder's spelling and site
@@ -4658,6 +4691,67 @@ let check_cbl77_program ctx prog =
             clauses
     in
     let proc = prog.procedure.node in
+    (* CBL-84 (lane 69 r6, R5-B1): fill [para_exits] before the walks
+       (which thread them past PERFORM sites). Each paragraph's exit
+       set mirrors what the lowering keeps visible at its return: the
+       paragraph's own top-level escaping binders (loop counters
+       retained at loop exit, SEARCH stepped names) plus, spliced at
+       each top-level PERFORM, the exits of the performed paragraphs
+       (later members first, mirroring shadowing). Nested scopes (IF
+       arms, loop bodies, WHEN bodies) stay contained — a binder
+       introduced by a PERFORM nested in a loop body is not visible
+       after the loop (a free variable in the lowering). No
+       diagnostics here; the collection only reads binder structure.
+       Transitive PERFORMs and cycles resolve by fixpoint: the binder
+       sets grow monotonically over finite source positions, so
+       iteration terminates. *)
+    let () =
+      let para_sentence_lists name =
+        match
+          List.find_opt
+            (fun (p : paragraph node) -> p.node.name = name)
+            proc.paragraphs
+        with
+        | Some p -> p.node.sentences
+        | None -> []
+      in
+      let add_exit_pairs acc pairs =
+        List.filter (fun b -> not (List.mem b acc)) pairs @ acc
+      in
+      let stmt_exit_binders st =
+        match st.node with
+        | PerformStmt (PerformParagraph name) -> exit_lookup name
+        | PerformStmt (PerformThru { from_para; to_para }) ->
+            let names =
+              thru_range_here (List.map fst paragraphs) from_para to_para
+            in
+            List.concat_map exit_lookup (List.rev names)
+        | _ -> escaping_binders ctx st
+      in
+      let exit_changed = ref true in
+      while !exit_changed do
+        exit_changed := false;
+        List.iter
+          (fun (n, _) ->
+            let scope =
+              List.fold_left
+                (fun acc sentence ->
+                  List.fold_left
+                    (fun acc st -> add_exit_pairs acc (stmt_exit_binders st))
+                    acc sentence)
+                [] (para_sentence_lists n)
+            in
+            let cur = List.assoc n !para_exits in
+            let same_set =
+              List.for_all (fun b -> List.mem b cur) scope
+              && List.for_all (fun b -> List.mem b scope) cur
+            in
+            if not same_set then (
+              para_exits := (n, scope) :: List.remove_assoc n !para_exits;
+              exit_changed := true))
+          paragraphs
+      done
+    in
     (* CBL-84 (lane 69 r3): the binder scope threads across the
        sentences of one paragraph or entry point (the lowering
        flattens them), so an after-loop case-variant reference in a
@@ -4674,28 +4768,33 @@ let check_cbl77_program ctx prog =
       (fun ep ->
         ignore (List.fold_left stmts_thread ctx ep.node.entry_sentences))
       proc.entry_points;
-    (* CBL-84 (lane 69 r4, R3-B1; lane 69 r5, R4-B1): a performed
-       paragraph executes inside its callers' binder scope (the
-       lowering pastes or shares the paragraph body inside the loop at
-       each PERFORM site), but the walk above checks each paragraph
-       body with the original context. A case-only reference in a
-       performed paragraph to a flow-local binder live at a PERFORM
-       site of that paragraph therefore misses CBL-84: a live read
-       dies unlocated downstream ([BE-CPS-WF] free variable) and a
-       dead write compiles silently. Re-check each paragraph body
-       against EACH distinct live-binder set of its call sites
-       (deduplicated; transitively through nested PERFORMs, since a
-       paragraph performed from a paragraph performed inside a loop
-       executes inside that loop). The sets are never flattened into
-       one union: an exact binder at one PERFORM site must not pardon
-       a case-only reference executed under another site. A reference
-       is CBL-84 when, under some call site's set, it matches nothing
-       exactly but matches a binder case-insensitively; the diagnostic
-       names that site's binder. Exact-spelling references never
-       refuse ([refuse_cbl84_unknown_binder] is a no-op on exact
-       spellings and no other check reads [cbl84_binder_locs]), so
-       exact programs compile exactly as before. Deterministic: sites
-       in walk order, paragraphs in source order, fixpoint over finite
+    (* CBL-84 (lane 69 r4, R3-B1; lane 69 r5, R4-B1; lane 69 r6,
+       R5-B1): a performed paragraph executes inside its callers'
+       binder scope (the lowering pastes or shares the paragraph body
+       inside the loop at each PERFORM site), but the walk above
+       checks each paragraph body with the original context. A
+       case-only reference in a performed paragraph to a flow-local
+       binder live at a PERFORM site of that paragraph therefore
+       misses CBL-84: a live read dies unlocated downstream
+       ([BE-CPS-WF] free variable) and a dead write compiles silently.
+       Re-check each paragraph body against EACH distinct live-binder
+       set of its call sites (deduplicated; transitively through
+       nested PERFORMs, since a paragraph performed from a paragraph
+       performed inside a loop executes inside that loop). The sets
+       are never flattened into one union: an exact binder at one
+       PERFORM site must not pardon a case-only reference executed
+       under another site. A reference is CBL-84 when, under some call
+       site's set, it matches nothing exactly but matches a binder
+       case-insensitively; the diagnostic names that site's binder.
+       The site sets also carry the exits of preceding THRU members
+       (a member executes after the earlier members, whose exit
+       binders the lowering keeps visible) and of PERFORMs earlier in
+       the caller's sentence list (threaded past the site by
+       [after_stmt]). Exact-spelling references never refuse
+       ([refuse_cbl84_unknown_binder] is a no-op on exact spellings
+       and no other check reads [cbl84_binder_locs]), so exact
+       programs compile exactly as before. Deterministic: sites in
+       walk order, paragraphs in source order, fixpoint over finite
        path sets. *)
     collecting_sites := false;
     let sites = List.rev !perform_sites in
@@ -4731,8 +4830,22 @@ let check_cbl77_program ctx prog =
               (fun (caller, targets, binders) ->
                 if not (List.mem n targets) then []
                 else
+                  (* In a THRU range the members execute in order, so
+                     a member also sees the exit binders of the
+                     members before it (later members first,
+                     mirroring shadowing). *)
+                  let before =
+                    let rec aux = function
+                      | [] -> []
+                      | m :: rest -> if m = n then [] else m :: aux rest
+                    in
+                    aux targets
+                  in
+                  let direct =
+                    List.concat_map exit_lookup (List.rev before) @ binders
+                  in
                   match caller with
-                  | None -> [ binders ]
+                  | None -> [ direct ]
                   | Some q -> (
                       match List.assoc_opt q !effective with
                       | None -> []
@@ -4742,9 +4855,9 @@ let check_cbl77_program ctx prog =
                              level (its direct sites contribute their
                              bare sets); sites inside
                              never-performed paragraphs never execute. *)
-                          if Some q = root_para then [ binders ] else []
+                          if Some q = root_para then [ direct ] else []
                       | Some paths ->
-                          List.map (extend_path binders) paths))
+                          List.map (extend_path direct) paths))
               sites
           in
           let cur = List.assoc n !effective in

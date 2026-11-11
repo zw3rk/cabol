@@ -1535,6 +1535,230 @@ let r5_shadow_value_cells =
       ])
     r5_shadow_specs
 
+(** Lane 69 r6 (R5-B1): a counter a performed paragraph exposes after
+    it returns is visible to the statements that follow. The lowering
+    splices each performed body inline (its terminal unit becomes the
+    rest), so the VARYING counter retained at the loop exit stays in
+    scope past the return: through a plain PERFORM, through the later
+    members of a PERFORM THRU range, and into a later PERFORMed
+    paragraph. A case-variant use there is a located CBL-84 naming the
+    counter's introduction; the exact twin compiles and evaluates to 7
+    (P adds 3 to L, the exposed counter exits at 4). Each refusal
+    shape is pinned at default and budget-0; the read twins also pin
+    value 7 with the real pluc at both budgets, the write twins pin
+    compilation (their values are 3, and 0 for the THRU write twin,
+    matching the lowering on every revision). *)
+
+let r6_return_prog ~id ~tail =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           PERFORM P.\n" ^ tail
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "           ADD 1 TO L\n"
+  ^ "           END-PERFORM.\n"
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r6_thru_prog ~id ~qtail =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           PERFORM P THRU Q.\n"
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "           ADD 1 TO L\n"
+  ^ "           END-PERFORM.\n"
+  ^ "       Q.\n" ^ qtail
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r6_sequential_prog ~id ~qtail =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           PERFORM P.\n"
+  ^ "           PERFORM Q.\n"
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "           ADD 1 TO L\n"
+  ^ "           END-PERFORM.\n"
+  ^ "       Q.\n" ^ qtail
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r6_read_tail = "           COMPUTE L = L + qq.\n"
+let r6_write_tail = "           MOVE 1 TO qq.\n"
+let r6_read_exact_tail = "           COMPUTE L = L + QQ.\n"
+let r6_write_exact_tail = "           MOVE 1 TO QQ.\n"
+
+(** Tag, program builder, bad-statement tails, reference needle and
+    offset, reference name, binder needle and offset. Positions are
+    computed from the needles, so the CONTRACT-ID substitution cannot
+    shift them. *)
+let r6_refusal_specs =
+  [
+    ( "RETURN-READ",
+      (fun ~id tail -> r6_return_prog ~id ~tail),
+      r6_read_tail,
+      "L + qq",
+      4,
+      "qq",
+      "VARYING QQ",
+      8 );
+    ( "RETURN-WRITE",
+      (fun ~id tail -> r6_return_prog ~id ~tail),
+      r6_write_tail,
+      "TO qq",
+      3,
+      "qq",
+      "VARYING QQ",
+      8 );
+    ( "THRU-EXIT-READ",
+      (fun ~id qtail -> r6_thru_prog ~id ~qtail),
+      r6_read_tail,
+      "L + qq",
+      4,
+      "qq",
+      "VARYING QQ",
+      8 );
+    ( "THRU-EXIT-WRITE",
+      (fun ~id qtail -> r6_thru_prog ~id ~qtail),
+      r6_write_tail,
+      "TO qq",
+      3,
+      "qq",
+      "VARYING QQ",
+      8 );
+    ( "SEQUENTIAL-READ",
+      (fun ~id qtail -> r6_sequential_prog ~id ~qtail),
+      r6_read_tail,
+      "L + qq",
+      4,
+      "qq",
+      "VARYING QQ",
+      8 );
+    ( "SEQUENTIAL-WRITE",
+      (fun ~id qtail -> r6_sequential_prog ~id ~qtail),
+      r6_write_tail,
+      "TO qq",
+      3,
+      "qq",
+      "VARYING QQ",
+      8 );
+  ]
+
+let r6_refusal_cells =
+  List.concat_map
+    (fun ( tag,
+           build,
+           tail,
+           ref_needle,
+           ref_offset,
+           ref_name,
+           decl_needle,
+           decl_offset ) ->
+      List.map
+        (fun (suffix, budget) ->
+          let id = "REG-C84-" ^ tag ^ suffix in
+          let source = build ~id tail in
+          let label = id in
+          (tag ^ suffix) >:: (fun _ ->
+              let text =
+                refusal_text_isolated ~label ~source ~budget
+              in
+              let ref_idx = index_of ~label source ref_needle + ref_offset in
+              let line, col0 = line_col_of_index source ref_idx in
+              let decl_idx =
+                index_of ~label source decl_needle + decl_offset
+              in
+              let decl_line, decl_col0 = line_col_of_index source decl_idx in
+              let expected =
+                Printf.sprintf
+                  "%s.cabol:%d:%d: error: [CBL-84] %s is not declared; did \
+                   you mean QQ (declared at %d:%d)? Names are \
+                   case-sensitive."
+                  label line (col0 + 1) ref_name decl_line (decl_col0 + 1)
+              in
+              assert_equal expected text
+                ~msg:(Printf.sprintf "%s: refusal text and location" label)))
+        [ ("", None); ("-b0", Some 0) ])
+    r6_refusal_specs
+
+let r6_exact_specs =
+  [
+    ("RETURN-READ-EXACT", r6_read_exact_tail, true);
+    ("RETURN-WRITE-EXACT", r6_write_exact_tail, false);
+    ("THRU-EXIT-READ-EXACT", r6_read_exact_tail, true);
+    ("THRU-EXIT-WRITE-EXACT", r6_write_exact_tail, false);
+    ("SEQUENTIAL-READ-EXACT", r6_read_exact_tail, true);
+    ("SEQUENTIAL-WRITE-EXACT", r6_write_exact_tail, false);
+  ]
+
+let r6_exact_build tag tail ~id =
+  match tag with
+  | "RETURN-READ-EXACT" | "RETURN-WRITE-EXACT" ->
+      r6_return_prog ~id ~tail
+  | "THRU-EXIT-READ-EXACT" | "THRU-EXIT-WRITE-EXACT" ->
+      r6_thru_prog ~id ~qtail:tail
+  | _ -> r6_sequential_prog ~id ~qtail:tail
+
+let test_r6_exact_value ~tag ~suffix ~tail ~budget _ =
+  require_pluc ();
+  let id = "REG-C84-" ^ tag ^ suffix in
+  let source = r6_exact_build tag tail ~id in
+  let uplc = compile_isolated ~label:id ~source ~budget in
+  let status, out = eval_uplc uplc "(con unit ())" in
+  assert_bool
+    (Printf.sprintf "%s: expected ACCEPT, got %d out %s" id status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status = 0);
+  assert_equal "(program 1.1.0 (con integer 7))" (first_line out)
+    ~msg:(id ^ ": value")
+
+let test_r6_exact_compiles ~tag ~suffix ~tail ~budget _ =
+  let id = "REG-C84-" ^ tag ^ suffix in
+  let source = r6_exact_build tag tail ~id in
+  let text = refusal_text_isolated ~label:id ~source ~budget in
+  assert_equal "COMPILED" text
+    ~msg:(Printf.sprintf "%s: exact twin must compile" tag)
+
+let r6_exact_cells =
+  List.concat_map
+    (fun (tag, tail, pins_value) ->
+      List.map
+        (fun (suffix, budget) ->
+          if pins_value then
+            tag ^ suffix
+            >:: test_r6_exact_value ~tag ~suffix ~tail ~budget
+          else
+            tag ^ suffix
+            >:: test_r6_exact_compiles ~tag ~suffix ~tail ~budget)
+        [ ("", None); ("-b0", Some 0) ])
+    r6_exact_specs
+
 let suite =
   "reg_CBL84_case_sensitive_names"
   >::: List.concat
@@ -1548,6 +1772,8 @@ let suite =
            r5_conflict_cells;
            r5_shadow_compile_cells;
            r5_shadow_value_cells;
+           r6_refusal_cells;
+           r6_exact_cells;
            List.concat using_clause_suite;
            [ "using-clause-exact" >:: test_using_clause_exact ];
            r2_exact_cells;
