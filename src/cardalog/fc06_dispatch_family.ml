@@ -661,8 +661,10 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
      datum first (the F2 envelope-before-TxInfo order pin is unchanged).
      Lane 67 (ruling 18, D2): the gate also proves the TxInfo envelope
      (tag 0, exactly 16 Conway fields), which no walk on this route
-     decoded; the arms never read TxInfo, so malformed TxInfo faulted
-     builtins instead of the named check. This dispatch route does not
+     decoded; the arms never read TxInfo fields, but the shared
+     context unwrap still destructures the ScriptContext whose field
+     0 is the TxInfo constr, so a malformed TxInfo faulted a raw
+     unConstrData instead of a named check. This dispatch route does not
      thread check policy today (it emits full checks under every flag),
      so the gate runs under [all_on], matching the route contract. Datum
      contents inside Just stay readers' business, as do per-variant TxCert
