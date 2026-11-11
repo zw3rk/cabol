@@ -289,7 +289,11 @@ let t_perform_varying_map _ =
 (* Round 3: the SEARCH index installs a flow-local binding in the
    transform (transform.ml) independently of WORKING-STORAGE — the
    search_local.cabol probe (VARYING N, no WS N) compiles and evaluates
-   at base, and VARYING INPUT-I is the same shape. *)
+   at base, and VARYING INPUT-I is the same shape.
+   Lane 65 r3 (B5): the CBL-57 refusal fires only where the COBOL
+   offset rule would otherwise read the VARYING item's entry value
+   (INDEXED BY table, integer-reading name); this WS table declares
+   no INDEXED BY, so the VARYING name still binds locally here. *)
 let t_search_varying _ =
   assert_compiles ~needle:"SEARCH WS-TABLE"
     (program_of_stmts

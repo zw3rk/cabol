@@ -378,6 +378,17 @@ val search_varying_reads_as_integer :
     (LINKAGE-denoting, unshadowed) and needs a [PUnIData] unwrap. *)
 val search_varying_is_data : Transform_context.context -> string -> bool
 
+(** Lane 65 r3 (N1): whether [SEARCH ... VARYING v] over [table_name]
+    uses a name nothing declares (undeclared on an INDEXED BY table;
+    tables without one always answer false). *)
+val search_varying_is_undeclared :
+  Transform_context.context -> string -> string -> bool
+
+(** Lane 65 r3 (N1): located CBL-83 refusal for an undeclared
+    [SEARCH ... VARYING] name on an INDEXED BY table. *)
+val refuse_undeclared_search_varying :
+  Transform_context.context -> string -> string -> unit
+
 (** The declared picture an [EVALUATE MATCHING] arm bind converts by
     (round 12, F3): the picture of the declaration the shared bare
     resolution binds; [None] when the bind shadows no declared

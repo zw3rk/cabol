@@ -136,28 +136,15 @@ let compile_with ?requested_optimization ~(beneficiary : (string * int) option)
                  ~reject:"pascard: script context unreadable"
                  ~body:(fun context -> legs context ~ben_var ~ddl_var))))
   in
-  (* Lane 61: prove the Spending ScriptInfo payload shape the legs leave
-     unread (the spent TxOutRef subtree and the Maybe envelope) before
-     the body runs. The shared backend gate is unconditional; this legacy
-     route refuses [--unchecked] outright, so the wrapper matches the
-     route contract. Datum contents inside Just stay readers' business. *)
-  let term = F.term fragment in
-  let gate_sp =
-    Cabol_backend.Cps_builder.synthetic_span ~filename:"pascard-datum-bound"
-      ()
-  in
-  let gated =
-    Cabol_backend.Purpose_gate.gate_payload_term ~sp:gate_sp
-      ~context_var:"ctx"
-      ~reject:"pascard: malformed Spending ScriptInfo payload"
-      ~purpose:
-        (Cabol_backend.Purpose_gate.of_kernel_purpose
-           Cabol_kernel.Script_context.Spending)
-      ~body:term
-  in
+  (* Lane 63: the discharged guard proves the Spending ScriptInfo payload
+     shape the legs leave unread in its own walk, instead of a separate
+     pre-walk. The fused gate is unconditional; this legacy route refuses
+     [--unchecked] outright, so it matches the route contract. Datum
+     contents inside Just stay readers' business. *)
+  let term = F.term ~payload:true fragment in
   let program =
     Cabol_backend.Cps_builder.program ~name:"pascard-datum-bound"
-      ~params:[ "ctx" ] ~body:gated ()
+      ~params:[ "ctx" ] ~body:term ()
   in
   let config =
     let c = Backend_config.default () in

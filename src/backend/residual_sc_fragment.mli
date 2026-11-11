@@ -1116,8 +1116,12 @@ val bounded_value_paid_to_at_least_bound_in_context :
   (fragment, error) result
 
 (** The CPS body, with the frontend-supplied context variable expected as its
-    sole parameter. *)
-val term : fragment -> Cabol_cps.Cps_ast.term
+    sole parameter. Lane 63: [~payload:true] (default [false]) fuses the
+    ScriptInfo payload checks into the discharged guard's own walk;
+    [~skip_guard:true] (default [false]) discharges nothing, for callers
+    whose outer policy gate already covers tag, arity and payload. *)
+val term :
+  ?payload:bool -> ?skip_guard:bool -> fragment -> Cabol_cps.Cps_ast.term
 
 (** Convert the retained evidence to the backend input shape.  This validates
     [output_file] and never synthesizes or overwrites mappings. *)

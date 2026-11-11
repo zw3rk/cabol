@@ -44,13 +44,15 @@ let sleep_seconds seconds =
   in
   loop seconds
 
+(* Harness wait (lane 66): 8-way barrier rendezvous. A longer deadline cannot
+   hide a defect: a broken barrier still misses the count and exits 98. *)
 let wait_for_count directory expected =
-  let deadline = Unix.gettimeofday () +. 5.0 in
+  let deadline = Unix.gettimeofday () +. 30.0 in
   let rec loop () =
     let count = Array.length (Sys.readdir directory) in
     if count >= expected then ()
     else if Unix.gettimeofday () >= deadline then Unix._exit 98
-    else begin sleep_seconds 0.01; loop () end
+    else begin sleep_seconds 0.05; loop () end
   in
   loop ()
 

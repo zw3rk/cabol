@@ -20,8 +20,16 @@
 ; corpus property executable so generated model/replay failures can grow
 ; their own command surface without changing corpus determinism checks.
 
+; Lane 66: Midnight-only seeded properties; the family gate may skip them
+; with CABOL_GATE_SKIP_MIDNIGHT=1 (wrapper prints one SKIPPED line, exit 0).
 (test
  (name test_generated_properties)
  (libraries cabol.parser cabol.common cabol.midnight midnight_test_support
    yojson unix)
- (modules generated_model generated_renderer test_generated_properties))
+ (modules generated_model generated_renderer test_generated_properties)
+ (deps
+  (env_var CABOL_GATE_SKIP_MIDNIGHT)
+  ../../scripts/test/skip_unless.sh)
+ (action
+  (run %{dep:../../scripts/test/skip_unless.sh} test_generated_properties
+   %{test})))

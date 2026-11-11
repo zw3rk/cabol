@@ -1611,8 +1611,12 @@ let transform_inspect ctx target tallying for_what =
           ctx.linkage_records ctx.linkage_param_names id
       in
       let id_path_crosses_occurs =
-        Field_resolver.find_occurs_parent
-          ctx.linkage_records ctx.linkage_param_names id <> None
+        match
+          Field_resolver.find_occurs_descent
+            ctx.linkage_records ctx.linkage_param_names id
+        with
+        | Field_resolver.No_occurs_above -> false
+        | Field_resolver.Supported _ | Field_resolver.Unsupported _ -> true
       in
       let is_ws_name n =
         (* Walk the WS hierarchy without going through
@@ -1879,8 +1883,12 @@ let count_body =
           ctx.linkage_records ctx.linkage_param_names id
       in
       let id_path_crosses_occurs =
-        Field_resolver.find_occurs_parent
-          ctx.linkage_records ctx.linkage_param_names id <> None
+        match
+          Field_resolver.find_occurs_descent
+            ctx.linkage_records ctx.linkage_param_names id
+        with
+        | Field_resolver.No_occurs_above -> false
+        | Field_resolver.Supported _ | Field_resolver.Unsupported _ -> true
       in
       let is_ws_name n =
         (* Walk the WS hierarchy without going through

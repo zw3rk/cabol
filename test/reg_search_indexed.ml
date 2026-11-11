@@ -267,6 +267,34 @@ let loop_varying_prog =
 let loop_times_prog =
   "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. REG-SIDX-LPT.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       01 R PIC 9(5) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES INDEXED BY GI.\n                20 INPUT-N PIC 9(3).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           SET GI TO 1.\n           PERFORM 1 TIMES\n               SEARCH G\n                   WHEN INPUT-N(GI) = 7\n                       ADD 1 TO L\n               END-SEARCH\n           END-PERFORM.\n           COMPUTE R = L * 10 + GI.\n           GOBACK RETURNING R.\n       END CONTRACT REG-SIDX-LPT.\n"
 
+(* Lane 65 r3: LINKAGE VARYING programs (B5). DATUM holds JJ and the
+   G table with its GI index; the pasted program SEARCHes inline, the
+   shared one in a twice-performed paragraph (shared lowering route at
+   budget 0). Both are refused CBL-57 at the VARYING operand. *)
+let vary_link_prog ~id ~shared =
+  let body =
+    if shared then
+      "           PERFORM M.\n           PERFORM M.\n           COMPUTE R = L * 100 + GI * 10 + JJ.\n           GOBACK RETURNING R.\n       M.\n           SET GI TO 1.\n           SEARCH G VARYING JJ\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n"
+    else
+      "           SET GI TO 1.\n           SEARCH G VARYING JJ\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n           COMPUTE R = L * 100 + GI * 10 + JJ.\n           GOBACK RETURNING R.\n"
+  in
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       01 R PIC 9(5) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 JJ PIC 9(3).\n             15 G OCCURS 2 TIMES INDEXED BY GI.\n                20 INPUT-N PIC 9(3).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n%s       END CONTRACT %s.\n"
+    id body id
+
+(* Lane 65 r3: undeclared VARYING name on an INDEXED BY table (N1).
+   Refused CBL-83 at the VARYING operand. *)
+let vary_undecl_prog ~id =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       01 R PIC 9(5) VALUE 0.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES INDEXED BY GI.\n                20 INPUT-N PIC 9(3).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           SET GI TO 2.\n           SEARCH G VARYING Q\n               WHEN INPUT-N(Q) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n           COMPUTE R = L * 10 + GI.\n           GOBACK RETURNING R.\n       END CONTRACT %s.\n"
+    id id
+
+(* Lane 65 r3: WORKING-STORAGE VARYING in a twice-performed paragraph.
+   Compiles on both paths (WS writes are allowed); entry J = 5,
+   datum [5, 7] hits at 2 each pass, so J steps 5 -> 6 -> 7. *)
+let vary_ws_shared_prog =
+  "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. REG-SIDX-VWS.\n       SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01 L PIC 9(3) VALUE 0.\n       01 R PIC 9(5) VALUE 0.\n       01 J PIC 9(3) VALUE 5.\n       LINKAGE SECTION.\n       01 SCRIPT-CONTEXT.\n       05 TX.\n          10 FILLER PIC X.\n       05 RDM.\n          10 FILLER PIC X.\n       05 SCRIPT-INFO.\n          10 DATUM.\n             15 G OCCURS 2 TIMES INDEXED BY GI.\n                20 INPUT-N PIC 9(3).\n       PROCEDURE DIVISION.\n       MAIN-LOGIC.\n           PERFORM M.\n           PERFORM M.\n           COMPUTE R = L * 100 + GI * 10 + J.\n           GOBACK RETURNING R.\n       M.\n           SET GI TO 1.\n           SEARCH G VARYING J\n               WHEN INPUT-N(GI) = 7\n                   COMPUTE L = 1\n           END-SEARCH.\n       END CONTRACT REG-SIDX-VWS.\n"
+
 (* Lane 65 r2: a WHEN body that modifies the index; the body runs
    inside the position binding, so GI reads 9 after the search.
    (Built on [vary_prog] for the declared R; J is unused here.) *)
@@ -307,6 +335,138 @@ let test_value ~label ~source ~datum ~want ?(shares = false) _ =
         ~label:(label ^ " " ^ budget_name)
         ~uplc ~arg:(spending_arg datum) ~want)
     budgets
+
+(** Lane 65 r3: refusal cells across budgets. Forks an isolated child
+    (same discipline as [compile_isolated]), compiles [source], and
+    expects the transform to refuse with [code] naming [name] — at
+    ambient (pasted path) and at [CABOL_DEBUG_PERFORM_CALL_BUDGET=0].
+    The twice-performed ([shared]) programs take the shared lowering
+    route at budget 0; the refusal fires before the split, in
+    [transform_search_unrolled], on both routes. *)
+let compile_refusal ~label ~source ~budget ~code ~name =
+  let out_path = Filename.temp_file "reg_sidx_ref_" ".txt" in
+  match Unix.fork () with
+  | 0 -> (
+      (try
+         (match budget with
+         | Some n ->
+             Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
+               (string_of_int n)
+         | None -> ())
+       with _ -> ());
+      (try
+         let _ = compile_source ~label ~source in
+         let oc = open_out_bin out_path in
+         Fun.protect
+           ~finally:(fun () -> close_out_noerr oc)
+           (fun () -> output_string oc "COMPILED");
+         exit 2
+       with
+       | Cabol_cps.Transform_error.Error err ->
+           let oc = open_out_bin out_path in
+           Fun.protect
+             ~finally:(fun () -> close_out_noerr oc)
+             (fun () ->
+               output_string oc
+                 (Cabol_cps.Transform_error.to_string err));
+           exit 0
+       | exn ->
+           let oc = open_out_bin out_path in
+           Fun.protect
+             ~finally:(fun () -> close_out_noerr oc)
+             (fun () -> output_string oc ("OTHER: " ^ Printexc.to_string exn));
+           exit 1))
+  | pid -> (
+      let _, status = Unix.waitpid [] pid in
+      let text = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ ->
+          assert_failure
+            (Printf.sprintf "%s: expected refusal, child failed: %s" label
+               text));
+      assert_bool
+        (Printf.sprintf "%s: expected [%s] naming %s, got: %s" label code
+           name text)
+        (count_sub ("[" ^ code ^ "]") text > 0 && count_sub name text > 0))
+  | exception _ -> assert_failure (label ^ ": fork failed")
+
+let test_refusal ~label ~source ~code ~name _ =
+  List.iter
+    (fun (budget_name, budget) ->
+      compile_refusal
+        ~label:(label ^ "-" ^ budget_name)
+        ~source ~budget ~code ~name)
+    budgets
+
+(** 1-based line, 0-based column of the [needle] occurrence: the lexer
+    reports a token where it starts. *)
+let line_col_of_index source idx =
+  let before = String.sub source 0 idx in
+  let line = 1 + (List.length (String.split_on_char '\n' before) - 1) in
+  let bol =
+    match String.rindex_opt before '\n' with Some i -> i + 1 | None -> 0
+  in
+  (line, idx - bol)
+
+let index_of ~label source needle =
+  let n = String.length needle in
+  let rec find i =
+    if i + n > String.length source then
+      assert_failure (label ^ ": needle not found: " ^ needle)
+    else if String.sub source i n = needle then i
+    else find (i + 1)
+  in
+  find 0
+
+(** Lane 65 r3: the refusal text and the VARYING operand location.
+    Parses, requires clean validation (the CLI validates before
+    lowering), lowers in-process, and pins the exact
+    [file:line:col: error: [CODE] message] line for a [SEARCH ...
+    VARYING <varying>] program ([varying] is the written operand). *)
+let check_refused ~label ~source ~varying ~code ~message _ =
+  let program =
+    match Parse.parse_string ~filename:(label ^ ".cabol") source with
+    | Error err ->
+        assert_failure
+          (Printf.sprintf "%s: test program must parse: %s" label
+             (Parse.format_error err))
+    | Ok program -> program
+  in
+  (match Cabol_validation.Validator.validate_program program with
+  | Cabol_validation.Validator.Valid -> ()
+  | Cabol_validation.Validator.Invalid errors ->
+      assert_failure
+        (Printf.sprintf "%s: expected clean validation before lowering, got: %s"
+           label
+           (String.concat "; "
+              (List.map Cabol_validation.Validator.format_validation_error
+                 errors))));
+  let err =
+    match
+      (try
+         let _ = Transform.transform_program program in
+         None
+       with Cabol_cps.Transform_error.Error err ->
+         Some (Cabol_cps.Transform_error.to_string err))
+    with
+    | None ->
+        assert_failure
+          (Printf.sprintf "%s: expected refusal, the program lowered" label)
+    | Some err -> err
+  in
+  let operand_idx =
+    index_of ~label source ("VARYING " ^ varying) + String.length "VARYING "
+  in
+  let expected_line, expected_col0 = line_col_of_index source operand_idx in
+  let expected =
+    Printf.sprintf "%s.cabol:%d:%d: error: [%s] %s" label expected_line
+      (expected_col0 + 1)
+      code message
+  in
+  assert_equal expected err
+    ~msg:(Printf.sprintf "%s: refusal text and location" label)
 
 let suite =
   "reg_search_indexed"
@@ -464,6 +624,47 @@ let suite =
            ~source:(len_prog ~id:"REG-SIDX-LEN")
            ~shares:true ~datum:datum_5bytes
            ~want:"(program 1.1.0 (con integer 5))";
+         (* Lane 65 r3 B5: VARYING a LINKAGE item refuses CBL-57 at the
+            VARYING operand, pasted and shared, at default and b0. *)
+         "vary-link-pasted-refuses" >:: test_refusal
+           ~label:"REG-SIDX-VLINK"
+           ~source:(vary_link_prog ~id:"REG-SIDX-VLINK" ~shared:false)
+           ~code:"CBL-57" ~name:"JJ";
+         "vary-link-shared-refuses" >:: test_refusal
+           ~label:"REG-SIDX-VLINKS"
+           ~source:(vary_link_prog ~id:"REG-SIDX-VLINKS" ~shared:true)
+           ~code:"CBL-57" ~name:"JJ";
+         (* Lane 65 r3 N1: VARYING an undeclared name on an INDEXED BY
+            table refuses CBL-83, at default and b0. *)
+         "vary-undeclared-refuses" >:: test_refusal
+           ~label:"REG-SIDX-VUNDECL"
+           ~source:(vary_undecl_prog ~id:"REG-SIDX-VUNDECL")
+           ~code:"CBL-83" ~name:"Q";
+         (* Lane 65 r3: exact refusal text and VARYING-operand
+            location, in-process with clean validation. *)
+         "vary-link-located" >:: check_refused
+           ~label:"REG-SIDX-VLINKLOC"
+           ~source:(vary_link_prog ~id:"REG-SIDX-VLINKLOC" ~shared:false)
+           ~varying:"JJ" ~code:"CBL-57"
+           ~message:
+             "JJ is a LINKAGE item (read-only transaction input); MOVE it \
+              into a WORKING-STORAGE item and write that.";
+         "vary-undeclared-located" >:: check_refused
+           ~label:"REG-SIDX-VUNDECLLOC"
+           ~source:(vary_undecl_prog ~id:"REG-SIDX-VUNDECLLOC")
+           ~varying:"Q" ~code:"CBL-83"
+           ~message:
+             "Q is not declared (no DATA DIVISION item, INDEXED BY index, \
+              or flow-local binder spells it); SEARCH VARYING needs a \
+              declared data item or index name.";
+         (* Lane 65 r3: WORKING-STORAGE VARYING still compiles on the
+            shared path with the parallel offset. The paragraph runs
+            twice: J = 5 steps to 6 on the first pass and to 7 on the
+            second (entry GI = 1 both times), so R = 127 — the COBOL
+            value, one past the pasted single-pass 126. *)
+         "vary-shared-ws" >:: test_value ~label:"vary-shared-ws"
+           ~source:vary_ws_shared_prog ~shares:true ~datum:datum57
+           ~want:"(program 1.1.0 (con integer 127))";
        ]
 
 let () = run_test_tt_main suite

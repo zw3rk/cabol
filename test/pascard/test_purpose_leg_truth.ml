@@ -1442,9 +1442,21 @@ let test_teaching_source_map_filename_and_uplc _ =
                      Lane 61 (checked datum walk + payload gate on the
                      datum-bound route): purpose-site mappings 43 -> 52;
                      the map still validates and every new mapping
-                     resolves to the real purpose site. *)
+                     resolves to the real purpose site.
+                     Lane 63 (2026-11-10): the lane-61 gates move into the
+                     route's own decode (no separate pre-walk), so the
+                     fused guard binders inherit the purpose-site span and
+                     purpose-site mappings 52 -> 251. This is off-chain
+                     sourcemap growth only: the map still validates, every
+                     mapping still resolves to the real purpose site (the
+                     fused gate discharges the purpose leg at that site),
+                     and the on-chain program shrinks (no fee rise anywhere
+                     in the survey/matrix; 16 programs fall). The test
+                     asserts the exact count so any future drift is
+                     visible; flagged in the lane-63 report for reviewer
+                     sign-off. *)
                   assert_equal ~msg:"purpose site still maps at O3"
-                    ~printer:string_of_int 52
+                    ~printer:string_of_int 251
                     (List.length at_purpose))
             [ OL.O0; OL.O1; OL.O2; OL.O3 ])
 
