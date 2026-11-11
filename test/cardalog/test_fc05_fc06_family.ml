@@ -581,6 +581,88 @@ let test_fc06_dispatch_unchecked_ledger_context _ =
              ~redeemer:(U.Constr (Z.zero, [ U.B (Bytes.of_string "guess") ]))
              ~signatories:[ buyer ] ~lower:0)))
 
+(* Lane 78r2 B2: the dispatch gate honours fault-guards. The
+   unchecked build differs from the checked build; the valid leg
+   accepts on both; a malformed shape still rejects (the dropped
+   named guard becomes a builtin fault, so only the kind moves). *)
+let test_fc05_dispatch_unchecked_fault_guards _ =
+  let checked = compile_arts dispatch_path CP.all_on in
+  let unchecked = compile_arts dispatch_path (policy_off "fault-guards") in
+  assert_bool "unchecked fault-guards changes FC05 dispatch UPLC"
+    (checked.uplc_text <> unchecked.uplc_text);
+  let claim_ok =
+    fc05_context ~redeemer:claim_redeemer ~signatories:[ "ben" ]
+      ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ()
+  in
+  let eval_checked data =
+    E.is_unit_success (E.evaluate_validator_with_data checked data)
+  in
+  let eval_unchecked data =
+    E.is_unit_success (E.evaluate_validator_with_data unchecked data)
+  in
+  assert_bool "checked claim accepts" (eval_checked claim_ok);
+  assert_bool "unchecked claim accepts" (eval_unchecked claim_ok);
+  assert_bool "checked rejects bad context tag"
+    (not (eval_checked (malformed_outer_tag claim_ok)));
+  assert_bool "unchecked still rejects bad context tag"
+    (not (eval_unchecked (malformed_outer_tag claim_ok)));
+  assert_bool "unchecked still rejects unknown redeemer"
+    (not
+       (eval_unchecked
+          (fc05_context ~redeemer:unknown_redeemer ~signatories:[ "ben" ]
+             ~outputs:[ "ben", 20; "ben", 25 ] ~lower:1000 ())))
+
+(* Lane 78r2 B2: same contract for the FC06 dispatch gate. *)
+let test_fc06_dispatch_unchecked_fault_guards _ =
+  let checked = compile_arts fc06_dispatch_path CP.all_on in
+  let unchecked = compile_arts fc06_dispatch_path (policy_off "fault-guards") in
+  assert_bool "unchecked fault-guards changes FC06 dispatch UPLC"
+    (checked.uplc_text <> unchecked.uplc_text);
+  let seller = "seller" and buyer = "buyer" in
+  let preimage = Bytes.of_string "open-sesame" in
+  let hashlock = Cabol_common.Sha256.sha256_bytes preimage in
+  let deadline = 2000 in
+  let datum =
+    U.Constr
+      ( Z.zero,
+        [ U.B (Bytes.of_string seller);
+          U.B (Bytes.of_string buyer);
+          U.B hashlock;
+          U.I (Z.of_int deadline) ] )
+  in
+  let claim = U.Constr (Z.zero, [ U.B preimage ]) in
+  let ctx ~redeemer ~signatories ~lower =
+    let base =
+      F.to_script_context_data ~signatories ~output_addrs:[] ~validity_lower:lower
+        (F.Spending
+           { tx_id = "tx"; out_index = 0; redeemer_int = 0;
+             deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
+             datum_beneficiary = "" })
+    in
+    base
+    |> with_redeemer_and_script_info ~redeemer
+         ~script_info:(spending_script_info datum)
+  in
+  let claim_ok = ctx ~redeemer:claim ~signatories:[ buyer ] ~lower:0 in
+  let eval_checked data =
+    E.is_unit_success (E.evaluate_validator_with_data checked data)
+  in
+  let eval_unchecked data =
+    E.is_unit_success (E.evaluate_validator_with_data unchecked data)
+  in
+  assert_bool "checked claim accepts" (eval_checked claim_ok);
+  assert_bool "unchecked claim accepts" (eval_unchecked claim_ok);
+  assert_bool "checked rejects bad context tag"
+    (not (eval_checked (malformed_outer_tag claim_ok)));
+  assert_bool "unchecked still rejects bad context tag"
+    (not (eval_unchecked (malformed_outer_tag claim_ok)));
+  assert_bool "unchecked still rejects wrong preimage"
+    (not
+       (eval_unchecked
+          (ctx
+             ~redeemer:(U.Constr (Z.zero, [ U.B (Bytes.of_string "guess") ]))
+             ~signatories:[ buyer ] ~lower:0)))
+
 let suite =
   "fc05_fc06_family" >::: [
     "fc05 dispatch vectors" >:: test_fc05_dispatch_vectors;
@@ -595,6 +677,10 @@ let suite =
     >:: test_fc05_dispatch_unchecked_ledger_context;
     "fc06 dispatch honors unchecked ledger-context"
     >:: test_fc06_dispatch_unchecked_ledger_context;
+    "fc05 dispatch honors unchecked fault-guards"
+    >:: test_fc05_dispatch_unchecked_fault_guards;
+    "fc06 dispatch honors unchecked fault-guards"
+    >:: test_fc06_dispatch_unchecked_fault_guards;
     "cli compiles family ports" >:: test_cli_compiles_family_ports;
     "cli refuses malformed port" >:: test_cli_refuses_malformed_port ]
 

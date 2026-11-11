@@ -356,29 +356,44 @@ let test_txinfo_envelope _ =
   check off "non-constr" arg_minting_txinfo_non_constr Accept;
   check off "wrong-tag" arg_minting_txinfo_wrong_tag Accept
 
-(* Lane 48 N1: fault-guards off changes nothing on this route. No
-   builtin follows a kind test, so per ruling 18 the kind tests are
-   ledger-context checks and every verdict matches the default
-   profile — rejects stay the error term, never a fault or an
-   accept. *)
+(* Lane 78r2 B2 (replaces lane-48 N1): fault-guards off drops the
+   structural guards a faulting builtin follows — the [with_pair] kind
+   test before [PUnConstrData] and the per-step null tests before
+   [PHeadList]/[PTailList] — so a malformed shape faults instead of
+   failing a named check. Verdicts are unchanged: valid contexts still
+   accept, malformed ones still reject, never accept. Tag equalities,
+   the end surplus test and the payload [expect_kind] probes stay
+   (no faulting builtin follows them), so those rows still reject
+   with the error term. Per-payload kinds below: where the first
+   broken read is a guarded builtin the row faults ([Evaluator]);
+   where it is a payload kind probe or a tag/surplus check the row
+   stays [Check]. *)
 let test_fault_off _ =
   let policy = policy_off "fault-guards" in
+  let expected purpose vector =
+    match vector with
+    | "own-ok" -> Accept
+    | "other-purpose" | "wrong-arity" | "unknown-tag" -> Reject_check
+    | "zero-fields" -> Reject_evaluator
+    | "ill-typed" -> (
+        match purpose with
+        | "spending" | "rewarding" | "voting" -> Reject_evaluator
+        | "minting" | "certifying" | "proposing" -> Reject_check
+        | _ -> assert_failure ("unknown purpose " ^ purpose))
+    | _ -> assert_failure ("unknown vector " ^ vector)
+  in
   List.iter
     (fun purpose ->
       let src = src_of_purpose purpose in
-      let check vector expected =
+      let check vector =
         assert_verdict
           ("fault-off/" ^ purpose ^ "/" ^ vector)
-          expected
+          (expected purpose vector)
           (check_case ("fault-off/" ^ purpose ^ "/" ^ vector) src policy
              (arg_of purpose vector))
       in
-      check "own-ok" Accept;
-      check "other-purpose" Reject_check;
-      check "ill-typed" Reject_check;
-      check "zero-fields" Reject_check;
-      check "wrong-arity" Reject_check;
-      check "unknown-tag" Reject_check)
+      List.iter check
+        [ "own-ok"; "other-purpose"; "ill-typed"; "zero-fields"; "wrong-arity"; "unknown-tag" ])
     purposes
 
 (* Lane 48 N2: the in-source [:- unchecked(<class>).] form means what

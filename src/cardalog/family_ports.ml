@@ -3897,6 +3897,24 @@ let try_compile_checked ?requested_optimization ?output_file ?optimization ~file
   let policy = active_policy () in
   if not (CP.class_on policy CP.Purpose) then Some (typed_refusal ~filename ~source policy)
   else
+    (* Lane 78r2 B1: the fixed-fragment exact ports below thread no check
+       policy — their lowerings are byte-identical under every flag. A
+       program one of them claims must not silently keep the checked bytes
+       when [ledger-context] or [fault-guards] is off, so the claim turns
+       into the located route-typed refusal (CLOG-E2840); a miss still
+       falls through to the next port. Ports that already receive the
+       policy (the purpose-gated nullary heads via the shared gate, the
+       FC05/FC06 dispatches via [check_policy]) honour it instead and are
+       not wrapped. *)
+    let or_refuse_fixed ~filename ~source = function
+      | Some _ as claimed ->
+          if
+            (not (CP.class_on policy CP.Ledger_context))
+            || not (CP.class_on policy CP.Fault_guards)
+          then Some (typed_refusal ~filename ~source policy)
+          else claimed
+      | None -> None
+    in
     let run checked =
     first_some
       [
@@ -3905,23 +3923,33 @@ let try_compile_checked ?requested_optimization ?output_file ?optimization ~file
            constr_redeemer schema used by a clause) is unambiguous, and a
            recognized program must be refused HERE (located) rather than
            mismatch some FC* exact shape. *)
-        Constr_redeemer_head.try_compile_with ?requested_optimization ~filename ~source checked;
-        try_bound_hex_pkh_policy ?requested_optimization ?output_file ?optimization ~filename ~source
-          checked;
-        try_signer_count_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
-        try_signer_validity_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
-        try_signer_paid_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
-        try_signer_only_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
-        try_paid_sum_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
-        try_validity_only_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
-        try_mints_exactly_one_exact ?requested_optimization ?output_file ?optimization ~filename ~source
-          checked;
+        or_refuse_fixed ~filename ~source
+          (Constr_redeemer_head.try_compile_with ?requested_optimization ~filename ~source checked);
+        or_refuse_fixed ~filename ~source
+          (try_bound_hex_pkh_policy ?requested_optimization ?output_file ?optimization ~filename ~source
+             checked);
+        or_refuse_fixed ~filename ~source
+          (try_signer_count_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked);
+        or_refuse_fixed ~filename ~source
+          (try_signer_validity_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked);
+        or_refuse_fixed ~filename ~source
+          (try_signer_paid_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked);
+        or_refuse_fixed ~filename ~source
+          (try_signer_only_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked);
+        or_refuse_fixed ~filename ~source
+          (try_paid_sum_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked);
+        or_refuse_fixed ~filename ~source
+          (try_validity_only_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked);
+        or_refuse_fixed ~filename ~source
+          (try_mints_exactly_one_exact ?requested_optimization ?output_file ?optimization ~filename ~source
+             checked);
         try_user_head_purpose_always_accept_exact ?requested_optimization ?output_file ?optimization
           ~filename ~source checked;
         try_user_head_always_accept_exact ?requested_optimization ?output_file ?optimization ~filename
           ~source checked;
-        try_sha256_signer_exact ?requested_optimization ?output_file ?optimization ~filename ~source
-          checked;
+        or_refuse_fixed ~filename ~source
+          (try_sha256_signer_exact ?requested_optimization ?output_file ?optimization ~filename ~source
+             checked);
         (* ADDENDUM (defect campaign 2026-09-13): the FC06 dispatch family
            port must claim its marked programs (heads selected_claim +
            selected_refund) BEFORE the FC05 generic two-leg discovery. The
@@ -3940,11 +3968,16 @@ let try_compile_checked ?requested_optimization ?output_file ?optimization ~file
           ~check_policy:policy ~filename ~source checked;
         Fc05_dispatch_family.try_compile_with ?requested_optimization
           ~check_policy:policy ~filename ~source checked;
-        try_fc05_claim_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
-        try_fc05_cancel_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
-        try_custodian_cancel_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
-        try_fc06_claim_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
-        try_fc06_refund_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked;
+        or_refuse_fixed ~filename ~source
+          (try_fc05_claim_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked);
+        or_refuse_fixed ~filename ~source
+          (try_fc05_cancel_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked);
+        or_refuse_fixed ~filename ~source
+          (try_custodian_cancel_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked);
+        or_refuse_fixed ~filename ~source
+          (try_fc06_claim_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked);
+        or_refuse_fixed ~filename ~source
+          (try_fc06_refund_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked);
         try_refuse_negated_enrolled_policy checked;
         try_refuse_uncomposed_sha256_extra checked;
       ]
