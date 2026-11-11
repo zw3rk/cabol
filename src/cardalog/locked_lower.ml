@@ -889,14 +889,27 @@ let backend_purpose (program : T.program) =
      aggregation the variable is consumed in Count/Fold mode, and a
      comparison constrains without proving the envelope; a Count-mode
      fault before the Bool decode would also move an -O0/-O1 named
-     check to an evaluator fault (D2). Matching is by variable name at
-     each clause boundary (the call-site actual to the callee head
-     variable); there is no unification or equality goal in the typed
-     AST (comparisons are [>=]/[>]/[<=] only, aggregates bind a numeric
-     result), so a second name for the same value cannot arise inside a
-     clause body -- the whole-goal mention check below covers every
-     channel by which the tracked name can appear, including aggregate
-     value/result binders and negation interiors at any depth.
+     check to an evaluator fault (D2).
+   - SIBLING CALLS (lane 71r3, review r2 B3): EVERY top-level [G_call]
+     goal of the clause that passes the tracked variable at ANY argument
+     position must decode that position recursively (every callee clause
+     disqualification-free and decoding, in every alternative); a call
+     that fails disqualifies the clause. A plain call never disqualifies
+     on its own, but it still consumes the value: a sibling (or nested)
+     call that negates or counts lowers in Count/Fold mode before the
+     Bool decode runs, and the same actual passed twice binds two
+     callee formals to one value, so each position is tracked under its
+     own callee name. Matching is by variable name at each clause
+     boundary (the call-site actual to the callee head variable). There
+     is no unification or equality goal in the typed AST (comparisons
+     are [>=]/[>]/[<=] only, aggregates bind a numeric result), so a
+     second name for the same value cannot arise inside one clause body
+     and exact-name matching covers every intra-body channel, including
+     aggregate value/result binders and negation interiors at any depth;
+     across the call boundary aliasing IS expressible (one actual at two
+     positions), and the per-position rule above covers it. A callee
+     with no clauses fails the decode check: the walk stays whenever
+     unsure.
    - Every other goal form keeps the walk. The matches below are
      exhaustive over [T.goal], so a future goal constructor fails to
      compile here until its author places it on one side.
@@ -949,12 +962,29 @@ let rec txinfo_skip_goal_vars (goal : T.goal) acc =
    variable anywhere inside it disqualifies the clause: the variable is
    consumed in Count/Fold mode (a malformed TxInfo is a skipped row or
    a fault, not a reject) or constrained without proving the envelope.
-   Plain [G_call] goals never disqualify on their own. *)
+   Plain [G_call] goals never disqualify on their own (they are checked
+   by [txinfo_skip_calls_decode] below instead). *)
 let txinfo_skip_goal_disqualifies var (goal : T.goal) =
   match goal with
   | T.G_call _ -> false
   | T.G_not _ | T.G_aggregate _ | T.G_compare _ ->
       List.mem var (txinfo_skip_goal_vars goal [])
+
+(* The argument positions at which one clause-body goal passes the
+   tracked variable to a plain call. Only top-level [G_call] conjuncts
+   appear here; a call nested under [G_not] or [G_aggregate] already
+   disqualifies the clause through [txinfo_skip_goal_disqualifies]. *)
+let txinfo_skip_call_tracked_positions var (goal : T.goal) =
+  match goal with
+  | T.G_call { name; arity; args; _ } ->
+      List.filter_map
+        (fun (index, arg) ->
+          match arg with
+          | T.A_var actual when String.equal actual var ->
+              Some ((name, arity), index)
+          | _ -> None)
+        (List.mapi (fun index arg -> (index, arg)) args)
+  | T.G_not _ | T.G_compare _ | T.G_aggregate _ -> []
 
 let txinfo_skip_callee_clauses (program : T.program) name arity =
   let from groups =
@@ -985,6 +1015,22 @@ let rec txinfo_skip_goal_decodes memo (program : T.program) var
      malformed TxInfo instead of rejecting it. *)
   | T.G_not _ | T.G_compare _ | T.G_aggregate _ -> false
 
+and txinfo_skip_calls_decode memo (program : T.program) var
+    (body : T.goal list) seen =
+  (* Lane 71r3 (review r2 B3): EVERY plain call in the clause that passes
+     the tracked variable at any argument position must decode that
+     position recursively. A sibling call that consumes the transaction
+     under [not]/[count] lowers in Count/Fold mode before the Bool
+     decode runs, moving an -O0/-O1 named check to an evaluator fault;
+     the same actual passed twice is tracked under both callee names
+     because every position is required. A callee with no clauses fails
+     [txinfo_skip_relation_decodes]: the walk stays whenever unsure. *)
+  List.for_all
+    (fun ((callee_name, callee_arity), index) ->
+      txinfo_skip_relation_decodes memo program (callee_name, callee_arity)
+        index seen)
+    (List.concat_map (txinfo_skip_call_tracked_positions var) body)
+
 and txinfo_skip_relation_decodes memo (program : T.program)
     (name, arity) position seen =
   let key = ((name, arity), position) in
@@ -1009,7 +1055,9 @@ and txinfo_skip_relation_decodes memo (program : T.program)
                          goal of the clause that consumes the head
                          variable in Count/Fold mode (or constrains it
                          without decoding) means this clause does not
-                         prove the envelope on every path. *)
+                         prove the envelope on every path. The sibling
+                         rule holds too: every plain call passing the
+                         head variable must decode its position. *)
                       (not
                          (List.exists
                             (txinfo_skip_goal_disqualifies head_var)
@@ -1019,6 +1067,8 @@ and txinfo_skip_relation_decodes memo (program : T.program)
                              txinfo_skip_goal_decodes memo program head_var
                                goal (key :: seen))
                            clause.T.body
+                      && txinfo_skip_calls_decode memo program head_var
+                           clause.T.body (key :: seen)
                   | _ -> false)
                 clauses
             in
@@ -1040,6 +1090,7 @@ let txinfo_skip_entry_clause memo (program : T.program) (clause : T.clause) =
           && List.exists
                (fun goal -> txinfo_skip_goal_decodes memo program name goal [])
                clause.T.body
+          && txinfo_skip_calls_decode memo program name clause.T.body []
       | _ -> false)
   | _ -> false
 
