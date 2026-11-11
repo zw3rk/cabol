@@ -3063,3 +3063,27 @@ unchanged. Also fixed in passing: the lane-61 ACCEPT pin in
 `test_locked_purpose.ml` on ignores-tx heads, stale since the lane-67
 envelope (verified failing on the untouched lane-67 base), now rejects
 per ruling 18.
+
+**REVISE and repair, round 2 (lane 71r2).** Independent review r1
+(`lode/critical-review/txinfo-dedup/REVIEW.md`, Claude Fable, REVISE)
+found the r1 analysis unsound: a decode under `not(...)` was credited
+as proving the envelope, but negation lowers in Count mode, where a
+malformed TxInfo is a skipped row, not a reject (Constr-1 and 17-field
+TxInfo went from BASE reject to HEAD accept at default, -O0 and -O1;
+same for a negated helper and a callee made total by a negated clause),
+and disqualification was checked on the entry clause only, moving
+-O0/-O1 named checks to evaluator faults through callee clauses.
+The analysis is now an explicit allow-list (`locked_lower.ml`: only a
+top-level call conjunct counts as a decode; negated goals never decode;
+any not/count/sum/compare goal mentioning the tracked variable
+anywhere disqualifies, on the entry clause and every callee clause
+transitively; everything else keeps the walk). The five reviewer
+probes plus negation-removed twins are value-level cells in
+`test_ledgershape_payload.ml` (default/-O0/-O1; malformed rows reject
+with a named check at -O0/-O1); the p1..p3 tag1/17 rows accept 36/36
+on the pre-fix `7b4fed875`. Re-validated: survey 212 records, zero
+verdict changes and only the two blessed back-to-check kind moves;
+456 adversarial cells identical; 191-module sweep 764 cells, zero
+rises, the same 22 programs keep the skip and none lost it; headroom
+floors hold at the measured 371/85/96/232; fees fall vs MAIN
+(41665.60/133394.86). Entry stays CLOSED on this evidence.
