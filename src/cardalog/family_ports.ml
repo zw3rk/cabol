@@ -4087,10 +4087,13 @@ let strip_recorded_directives (directives : CP.source_directive list) (syntax : 
       | None -> true)
     syntax
 
-(* Lane 78: the effective policy when it suppresses a class the
-   bounded-auth port cannot drop ([None] when the port may compile).
-   The product prepare path ([Cardalog_tooling]) consults the same
-   predicate so the refusal fires before lowering, not after.
+(* Lane 78 (timing corrected lane 78r2): the effective policy when it
+   suppresses a class the bounded-auth port cannot drop ([None] when
+   the port may compile). The product prepare path ([Cardalog_tooling])
+   consults the same predicate: prepare already lowered by then
+   ([Bounded_auth_cps.compile_with]), so the refusal fires after
+   lowering but before any artifact is published. The residual path
+   likewise substitutes the refusal for the already-lowered claim.
    [purpose] off never reaches either site: the product guard refuses
    it first. *)
 let bounded_refusal_policy () =

@@ -2244,11 +2244,13 @@ let refusal_failure ~filename ~route policy =
           message;
         }
 
-(** Lane 48: the typed route honours [ledger-context] and
-    [fault-guards] on its purpose-gated path ([Family_ports]), so on the
-    product route only a [purpose] suppression is refused here. Every
-    other product route, and every public route, keeps the historical
-    rule: any suppression is refused. *)
+(** Lane 48, narrowed lane 78r2 B1: the typed route honours
+    [ledger-context] and [fault-guards] on its purpose-gated and
+    dispatch paths ([Family_ports]) and refuses them with CLOG-E2840 on
+    the fixed exact ports, so on the product route only a [purpose]
+    suppression is refused here. Every other product route, and every
+    public route, keeps the historical rule: any suppression is
+    refused. *)
 let product_typed_refusal ~filename ~route policy =
   if Cabol_common.Check_policy.class_on policy Cabol_common.Check_policy.Purpose then
     None
@@ -2324,9 +2326,12 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
         | Ok () ->
         match prepare_bounded_auth_structured_with ~requested_optimization ~input_file with
         | Ok prepared -> (
-            (* Lane 78: the bounded-auth lower threads no check policy, so
-               a class it cannot drop is refused here (CLOG-E2840, route
-               typed) instead of compiling the checked program silently.
+            (* Lane 78 (timing corrected lane 78r2): the bounded-auth
+               lower threads no check policy, so a class it cannot drop
+               is refused here (CLOG-E2840, route typed) instead of
+               publishing the checked program silently. Prepare already
+               lowered above ([Bounded_auth_cps.compile_with]), so the
+               refusal fires after lowering but before publication.
                [purpose] off never reaches here: the product guard above
                refuses it first. *)
             let refusal =
