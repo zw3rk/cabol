@@ -383,6 +383,21 @@ let check_refusal ~label ~source ~needle ~group ~budget =
         (label ^ ": compiled without artifacts: " ^ String.concat "; " diags)
   | `Child_failed msg -> assert_failure (label ^ ": child failed: " ^ msg)
 
+(* An exact-refusal cell for non-CBL-85 controls (generated r3 probes):
+   pins the full diagnostic text with the suite-local file name. *)
+let check_exact_refusal ~label ~source ~budget ~expected =
+  match fork_compile ~label ~source ~budget with
+  | `Ok _ ->
+      assert_failure (label ^ ": expected refusal, but compiled clean")
+  | `Refused text ->
+      assert_equal ~msg:(label ^ ": refusal text and location") expected
+        (String.trim text)
+  | `Parse_fail msg -> assert_failure (label ^ ": parse failed: " ^ msg)
+  | `Diagnostics diags ->
+      assert_failure
+        (label ^ ": compiled without artifacts: " ^ String.concat "; " diags)
+  | `Child_failed msg -> assert_failure (label ^ ": child failed: " ^ msg)
+
 (* A shared-path program: the key MOVE runs in a twice-performed
    paragraph M (the shared lowering route at budget 0). *)
 let shared_prog ~id ~ws ?(link = linkage_rec2) ?(select = "")
@@ -729,6 +744,19 @@ let d_mapi = "Constr 0 [Map [(I 1, I 2)]]"
 
 (* Datum whose DATUM scalar is Constr 0 [I 42]. *)
 let d_mm = "Constr 0 [Constr 0 [I 42]]"
+
+let d_int7 =
+  "Constr 0 [Constr 0 [List [I 100, Constr 3 [I 200], I 300]], I 7]"
+let d_mapd_elem =
+  "Constr 0 [Map [(B #6b, Constr 3 [I 200])]]"
+let d_rebind_int =
+  "Constr 0 [Map [(B #6b, Constr 3 [I 200])], Map [(B #6b, I 42)]]"
+let d_rebind_bytes =
+  "Constr 0 [Map [(B #6b, Constr 3 [I 200])], Map [(B #6b, B #616263)]]"
+let d_fnarg_link =
+  "Constr 0 [Constr 0 [List [B #616263, Constr 3 [I 200], I 300]], Constr 3 [I 200]]"
+let d_bytes_abc =
+  "Constr 0 [Constr 0 [B #616263]]"
 
 let seven = "(program 1.1.0 (con integer 7))"
 
@@ -1337,6 +1365,5014 @@ let test_wint_elem_to_picx _ =
     ~arg:(spending_arg d_int300) ~head:"unBData";
   check_unwrap_counts ~label:"d76-wim" ~uplc ~unb:1 ~uni:0
 
+(* ---------- Lane 76 r3: round-1 and review-r2 probes ---------- *)
+
+(* Lane 76 r3 probe r1/call-pasted: HEAD refuses CBL-85 at 27:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r1_call_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-CALL-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(10).
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+           MOVE MV TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-CALL-P.
+|} in
+  check_refusal ~label:"r1-call-pasted" ~source:src ~needle:"MOVE MV TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r1/call-shared: HEAD refuses CBL-85 at 32:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r1_call_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-CALL-S.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV2 PIC X(10).
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       M.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV2.
+           MOVE MV2 TO GD.
+       END CONTRACT M-CALL-S.
+|} in
+  check_refusal ~label:"r1-call-shared" ~source:src ~needle:"MOVE MV2 TO GD."
+    ~group:"GD" ~budget:(Some 0)
+
+(* Lane 76 r3 probe r1/ctrl-grp-pasted: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r1_ctrl_grp_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-GRP-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       01 GS.
+          05 SA PIC 9(5) VALUE 1.
+          05 SB PIC X(3) VALUE "xyz".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE GS TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-GRP-P.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-ctrl-grp-pasted" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-ctrl-grp-pasted: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-ctrl-grp-pasted: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-ctrl-grp-pasted" ~uplc ~arg:(spending_arg d_constr)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r1/ctrl-pic9-pasted: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r1_ctrl_pic9_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-PIC9-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WN PIC 9(5) VALUE 4.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE WN TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-PIC9-P.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-ctrl-pic9-pasted" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-ctrl-pic9-pasted: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-ctrl-pic9-pasted: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-ctrl-pic9-pasted" ~uplc ~arg:(spending_arg d_constr)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r1/ctrl-pic9-shared: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r1_ctrl_pic9_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-PIC9-S.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WN PIC 9(5) VALUE 4.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       M.
+           MOVE WN TO GD.
+       END CONTRACT M-PIC9-S.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-ctrl-pic9-shared" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-ctrl-pic9-shared: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-ctrl-pic9-shared: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-ctrl-pic9-shared" ~uplc ~arg:(spending_arg d_constr)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r1/ctrl-table-pasted: HEAD refuses (non-CBL-85 control, identical on BASE).) *)
+let test_r1_ctrl_table_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-TBL-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE WS-T TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-TBL-P.
+|} in
+  check_exact_refusal ~label:"r1-ctrl-table-pasted" ~source:src ~budget:None
+    ~expected:"r1-ctrl-table-pasted.cabol:28:17: error: [CBL-62] WS-T is a table field (WS-T OCCURS 3); use WS-T(n)"
+
+(* Lane 76 r3 probe r1/ctrl-wsd-pasted: HEAD refuses CBL-85 at 28:12; BASE refuses.) *)
+let test_r1_ctrl_wsd_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-WSD-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-D USAGE DATA.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE WS-D TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-WSD-P.
+|} in
+  check_refusal ~label:"r1-ctrl-wsd-pasted" ~source:src ~needle:"MOVE WS-D TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r1/ctrl-wsd-shared: HEAD refuses CBL-85 at 33:12; BASE refuses.) *)
+let test_r1_ctrl_wsd_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-WSD-S.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-D USAGE DATA.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       M.
+           MOVE WS-D TO GD.
+       END CONTRACT M-WSD-S.
+|} in
+  check_refusal ~label:"r1-ctrl-wsd-shared" ~source:src ~needle:"MOVE WS-D TO GD."
+    ~group:"GD" ~budget:(Some 0)
+
+(* Lane 76 r3 probe r1/ctrl-wsel-pasted: HEAD refuses CBL-85 at 28:12; BASE refuses.) *)
+let test_r1_ctrl_wsel_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-WSEL-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE WS-T(2) TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-WSEL-P.
+|} in
+  check_refusal ~label:"r1-ctrl-wsel-pasted" ~source:src ~needle:"MOVE WS-T(2) TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r1/fn-bdata-pasted: HEAD refuses CBL-85 at 27:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r1_fn_bdata_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-FNB-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION B-DATA("a") TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-FNB-P.
+|} in
+  check_refusal ~label:"r1-fn-bdata-pasted" ~source:src ~needle:"MOVE FUNCTION B-DATA(\"a\") TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r1/fn-constr-pasted: HEAD refuses CBL-85 at 27:12; BASE faults Type mismatch: Expected integer constant.) *)
+let test_r1_fn_constr_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-FNC-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION CONSTR-DATA(3, FUNCTION LIST-DATA()) TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-FNC-P.
+|} in
+  check_refusal ~label:"r1-fn-constr-pasted" ~source:src ~needle:"MOVE FUNCTION CONSTR-DATA(3, FUNCTION LIST-DATA()) TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r1/fn-head-pasted: HEAD refuses CBL-85 at 28:12; BASE faults Type mismatch: Expected integer constant.) *)
+let test_r1_fn_head_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-FNH-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 HL USAGE DATA.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION HEAD-LIST(FUNCTION LIST-DATA(1, 2)) TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-FNH-P.
+|} in
+  check_refusal ~label:"r1-fn-head-pasted" ~source:src ~needle:"MOVE FUNCTION HEAD-LIST(FUNCTION LIST-DATA(1, 2)) TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r1/fn-idata-pasted: HEAD refuses CBL-85 at 27:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r1_fn_idata_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-FNI-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(5) TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-FNI-P.
+|} in
+  check_refusal ~label:"r1-fn-idata-pasted" ~source:src ~needle:"MOVE FUNCTION I-DATA(5) TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r1/fn-int-pasted: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r1_fn_int_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-FNX-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION LENGTH-BYTESTRING("a") TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-FNX-P.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-fn-int-pasted" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-fn-int-pasted: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-fn-int-pasted: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-fn-int-pasted" ~uplc ~arg:(spending_arg d_constr)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r1/fn-shared: HEAD refuses CBL-85 at 32:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r1_fn_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-FN-S.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       M.
+           MOVE FUNCTION B-DATA("a") TO GD.
+       END CONTRACT M-FN-S.
+|} in
+  check_refusal ~label:"r1-fn-shared" ~source:src ~needle:"MOVE FUNCTION B-DATA(\"a\") TO GD."
+    ~group:"GD" ~budget:(Some 0)
+
+(* Lane 76 r3 probe r1/map-int-pasted: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r1_map_int_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-MAPI-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MI MAP-OF INTEGER TO INTEGER.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KI, VI IN MI
+               MOVE VI TO GD
+           END-PERFORM.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-MAPI-P.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-map-int-pasted" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-map-int-pasted: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-map-int-pasted: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-map-int-pasted" ~uplc ~arg:(spending_arg d_mapi)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r1/map-pasted: HEAD refuses CBL-85 at 26:16; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r1_map_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-MAP-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KD, VD IN MD
+               MOVE VD TO GD
+           END-PERFORM.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-MAP-P.
+|} in
+  check_refusal ~label:"r1-map-pasted" ~source:src ~needle:"MOVE VD TO GD"
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r1/map-shared: HEAD refuses CBL-85 at 31:16; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r1_map_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-MAP-S.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       M.
+           PERFORM VARYING KD2, VD2 IN MD
+               MOVE VD2 TO GD
+           END-PERFORM.
+       END CONTRACT M-MAP-S.
+|} in
+  check_refusal ~label:"r1-map-shared" ~source:src ~needle:"MOVE VD2 TO GD"
+    ~group:"GD" ~budget:(Some 0)
+
+(* Lane 76 r3 probe r1/match-pasted: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r1_match_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-MAT-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           EVALUATE MATCHING MM
+               WHEN CONSTR 0 (MBIND)
+                   MOVE MBIND TO GD
+               WHEN OTHER
+                   MOVE 0 TO L
+           END-EVALUATE.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-MAT-P.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-match-pasted" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-match-pasted: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-match-pasted: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-match-pasted" ~uplc ~arg:(spending_arg d_mm)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r1/match-shared: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r1_match_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-MAT-S.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       M.
+           EVALUATE MATCHING MM
+               WHEN CONSTR 0 (MBIND2)
+                   MOVE MBIND2 TO GD
+               WHEN OTHER
+                   MOVE 0 TO L
+           END-EVALUATE.
+       END CONTRACT M-MAT-S.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-match-shared" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-match-shared: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-match-shared: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-match-shared" ~uplc ~arg:(spending_arg d_mm)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r1/ng-fn-to-data: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r1_ng_fn_to_data _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-NGFN-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WD-NG USAGE DATA.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION B-DATA("a") TO WD-NG.
+           CALL "data-equals" USING WD-NG WD-NG RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT M-NGFN-P.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-ng-fn-to-data" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-ng-fn-to-data: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-ng-fn-to-data: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-ng-fn-to-data" ~uplc ~arg:(spending_arg d_constr)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r1/ng-fn-to-picx: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r1_ng_fn_to_picx _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-NGFX-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WO PIC X(3).
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION B-DATA("a") TO WO.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-NGFX-P.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-ng-fn-to-picx" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-ng-fn-to-picx: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-ng-fn-to-picx: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-ng-fn-to-picx" ~uplc ~arg:(spending_arg d_constr)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r1/ng-sel-to-data: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r1_ng_sel_to_data _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-NGSEL-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+       SELECT SLX ASSIGN TO KEY-HASH "4142".
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WD-NG USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE SLX TO WD-NG.
+           CALL "data-equals" USING WD-NG WD-NG RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT M-NGSEL-P.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-ng-sel-to-data" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-ng-sel-to-data: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-ng-sel-to-data: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-ng-sel-to-data" ~uplc ~arg:(spending_arg d_constr)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r1/scriptparam-pasted: HEAD refuses CBL-85 at 37:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r1_scriptparam_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-SP-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 SP-PARAM USAGE DATA.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 REDEEMER USAGE DATA.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-LOGIC.
+           MOVE SP-PARAM TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-SP-P.
+|} in
+  check_refusal ~label:"r1-scriptparam-pasted" ~source:src ~needle:"MOVE SP-PARAM TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r1/sel-pasted: HEAD refuses CBL-85 at 19:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r1_sel_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-SEL-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+       SELECT SLX ASSIGN TO KEY-HASH "4142".
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE SLX TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-SEL-P.
+|} in
+  check_refusal ~label:"r1-sel-pasted" ~source:src ~needle:"MOVE SLX TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r1/sel-shared: HEAD refuses CBL-85 at 24:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r1_sel_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-SEL-S.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+       SELECT SLX ASSIGN TO KEY-HASH "4142".
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       M.
+           MOVE SLX TO GD.
+       END CONTRACT M-SEL-S.
+|} in
+  check_refusal ~label:"r1-sel-shared" ~source:src ~needle:"MOVE SLX TO GD."
+    ~group:"GD" ~budget:(Some 0)
+
+(* Lane 76 r3 probe r1/sel-utxo-pasted: HEAD refuses CBL-85 at 19:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r1_sel_utxo_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-SELU-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-INPUT-CONTROL.
+       SELECT SLU ASSIGN TO UTXO-REFERENCE "0000000000000000000000000000000000000000000000000000000000000000#2".
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE SLU TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-SELU-P.
+|} in
+  check_refusal ~label:"r1-sel-utxo-pasted" ~source:src ~needle:"MOVE SLU TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r1/w-bytes-pasted: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r1_w_bytes_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-WB-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE "abc" TO WS-T(2).
+           MOVE WS-T(2) TO WD.
+           CALL "data-equals" USING WD EXPECTED RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.       END CONTRACT M-WB-P.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-w-bytes-pasted" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-w-bytes-pasted: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-w-bytes-pasted: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-w-bytes-pasted" ~uplc ~arg:(spending_arg d_babc)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r1/w-bytes-shared: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r1_w_bytes_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-WB-S.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           MOVE "abc" TO WS-T(2).
+           MOVE WS-T(2) TO WD.
+           CALL "data-equals" USING WD EXPECTED RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+       END CONTRACT M-WB-S.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-w-bytes-shared" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-w-bytes-shared: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-w-bytes-shared: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-w-bytes-shared" ~uplc ~arg:(spending_arg d_babc)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r1/w-data-pasted: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r1_w_data_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-WD-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE DN(3) TO WS-T(2).
+           MOVE WS-T(2) TO WD.
+           CALL "data-equals" USING WD EXPECTED RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.       END CONTRACT M-WD-P.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-w-data-pasted" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-w-data-pasted: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-w-data-pasted: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-w-data-pasted" ~uplc ~arg:(spending_arg d_int300)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r1/w-int-pasted: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r1_w_int_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-WI-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 300 TO WS-T(2).
+           MOVE WS-T(2) TO WD.
+           CALL "data-equals" USING WD EXPECTED RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.       END CONTRACT M-WI-P.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-w-int-pasted" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-w-int-pasted: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-w-int-pasted: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-w-int-pasted" ~uplc ~arg:(spending_arg d_int300)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r1/w-pic9-pasted: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r1_w_pic9_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-WN2-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WN2 PIC 9(3) VALUE 7.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE WN2 TO WS-T(2).
+           MOVE WS-T(2) TO WD.
+           CALL "data-equals" USING WD EXPECTED RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.       END CONTRACT M-WN2-P.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-w-pic9-pasted" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-w-pic9-pasted: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-w-pic9-pasted: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-w-pic9-pasted" ~uplc ~arg:(spending_arg d_int7)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r1/w-picx-pasted: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r1_w_picx_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-WX-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WA PIC X(3) VALUE "zzz".
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE WA TO WS-T(2).
+           MOVE WS-T(2) TO WD.
+           CALL "data-equals" USING WD EXPECTED RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.       END CONTRACT M-WX-P.
+|} in
+  let uplc =
+    match fork_compile ~label:"r1-w-picx-pasted" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r1-w-picx-pasted: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r1-w-picx-pasted: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r1-w-picx-pasted" ~uplc ~arg:(spending_arg d_bzz)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/a-ctrl-wsd-pasted: HEAD refuses CBL-85 at 28:12; BASE refuses.) *)
+let test_r2_a_ctrl_wsd_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-WSD-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-D USAGE DATA.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE WS-D TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-WSD-P.
+|} in
+  check_refusal ~label:"r2-a-ctrl-wsd-pasted" ~source:src ~needle:"MOVE WS-D TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/a-ctrl-wsel-pasted: HEAD refuses CBL-85 at 28:12; BASE refuses.) *)
+let test_r2_a_ctrl_wsel_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-WSEL-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE WS-T(2) TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-WSEL-P.
+|} in
+  check_refusal ~label:"r2-a-ctrl-wsel-pasted" ~source:src ~needle:"MOVE WS-T(2) TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/a-fn-bdata-pasted: HEAD refuses CBL-85 at 27:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_a_fn_bdata_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-FNB-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION B-DATA("a") TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-FNB-P.
+|} in
+  check_refusal ~label:"r2-a-fn-bdata-pasted" ~source:src ~needle:"MOVE FUNCTION B-DATA(\"a\") TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/a-fn-constr-pasted: HEAD refuses CBL-85 at 27:12; BASE faults Type mismatch: Expected integer constant.) *)
+let test_r2_a_fn_constr_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-FNC-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION CONSTR-DATA(3, FUNCTION LIST-DATA()) TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-FNC-P.
+|} in
+  check_refusal ~label:"r2-a-fn-constr-pasted" ~source:src ~needle:"MOVE FUNCTION CONSTR-DATA(3, FUNCTION LIST-DATA()) TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/a-fn-head-pasted: HEAD refuses CBL-85 at 28:12; BASE faults Type mismatch: Expected integer constant.) *)
+let test_r2_a_fn_head_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-FNH-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 HL USAGE DATA.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION HEAD-LIST(FUNCTION LIST-DATA(1, 2)) TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-FNH-P.
+|} in
+  check_refusal ~label:"r2-a-fn-head-pasted" ~source:src ~needle:"MOVE FUNCTION HEAD-LIST(FUNCTION LIST-DATA(1, 2)) TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/a-fn-idata-pasted: HEAD refuses CBL-85 at 27:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_a_fn_idata_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-FNI-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(5) TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-FNI-P.
+|} in
+  check_refusal ~label:"r2-a-fn-idata-pasted" ~source:src ~needle:"MOVE FUNCTION I-DATA(5) TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/a-scriptparam-pasted: HEAD refuses CBL-85 at 37:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_a_scriptparam_pasted _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. M-SP-P.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       SCRIPT-PARAMETERS SECTION.
+       05 SP-PARAM USAGE DATA.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT USAGE DATA TAG 0.
+          02 TX-INFO USAGE DATA TAG 0.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+             03 FILLER USAGE DATA.
+          02 REDEEMER USAGE DATA.
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       MAIN-LOGIC.
+           MOVE SP-PARAM TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT M-SP-P.
+|} in
+  check_refusal ~label:"r2-a-scriptparam-pasted" ~source:src ~needle:"MOVE SP-PARAM TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/q1-call-rewrite: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r2_q1_call_rewrite _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q1CR.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3).
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+           MOVE "xyz" TO MV.
+           MOVE MV TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q1CR.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q1-call-rewrite" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q1-call-rewrite: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q1-call-rewrite: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q1-call-rewrite" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r2/q1-call-rewrite-elem: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r2_q1_call_rewrite_elem _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q1CRE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3).
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WO PIC X(3).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+           MOVE "xyz" TO MV.
+           MOVE MV TO WS-T(2).
+           MOVE WS-T(2) TO WO.
+           IF WO = "xyz" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q1CRE.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q1-call-rewrite-elem" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q1-call-rewrite-elem: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q1-call-rewrite-elem: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q1-call-rewrite-elem" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q1-call-rewrite-holds: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_q1_call_rewrite_holds _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q1CRH.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3).
+       01 WO PIC X(3).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+           MOVE "xyz" TO MV.
+           IF MV = "xyz" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q1CRH.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q1-call-rewrite-holds" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q1-call-rewrite-holds: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q1-call-rewrite-holds: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q1-call-rewrite-holds" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q1-call-rewrite-para: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r2_q1_call_rewrite_para _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q1CRP.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3).
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM P1.
+           MOVE "xyz" TO MV.
+           PERFORM P2.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       P1.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+       P2.
+           MOVE MV TO GD.
+       END CONTRACT Q1CRP.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q1-call-rewrite-para" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q1-call-rewrite-para: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q1-call-rewrite-para: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q1-call-rewrite-para" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r2/q1-call-rewrite-shared: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r2_q1_call_rewrite_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q1CRS.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3).
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+           MOVE "xyz" TO MV.
+           MOVE MV TO GD.
+           MOVE 7 TO L.
+       END CONTRACT Q1CRS.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q1-call-rewrite-shared" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q1-call-rewrite-shared: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q1-call-rewrite-shared: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q1-call-rewrite-shared" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r2/q1-map-after: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r2_q1_map_after _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q1MA.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KD, VD IN MD
+               MOVE 1 TO K
+           END-PERFORM.
+           MOVE VD TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q1MA.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q1-map-after" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q1-map-after: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q1-map-after: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q1-map-after" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r2/q1-map-homonym: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r2_q1_map_homonym _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q1MH.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 VD PIC X(3) VALUE "zzz".
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KD, VD IN MD
+               MOVE 1 TO K
+           END-PERFORM.
+           MOVE VD TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q1MH.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q1-map-homonym" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q1-map-homonym: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q1-map-homonym: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q1-map-homonym" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r2/q1-map-homonym-holds: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_q1_map_homonym_holds _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q1MHH.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 VD PIC X(3) VALUE "zzz".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KD, VD IN MD
+               MOVE 1 TO L
+           END-PERFORM.
+           IF VD = "zzz" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q1MHH.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q1-map-homonym-holds" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q1-map-homonym-holds: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q1-map-homonym-holds: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q1-map-homonym-holds" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q1-map-homonym-shared-r2: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r2_q1_map_homonym_shared_r2 _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q1MH.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 VD PIC X(3) VALUE "zzz".
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           PERFORM VARYING KD, VD IN MD
+               MOVE 1 TO K
+           END-PERFORM.
+           MOVE VD TO GD.
+           MOVE 7 TO L.
+       END CONTRACT Q1MH.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q1-map-homonym-shared-r2" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q1-map-homonym-shared-r2: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q1-map-homonym-shared-r2: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q1-map-homonym-shared-r2" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r2/q1-match-binary: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r2_q1_match_binary _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q1MB.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MB USAGE BINARY VALUE 5.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           EVALUATE MATCHING MM
+               WHEN CONSTR 0 (MB)
+                   MOVE 1 TO K
+               WHEN OTHER
+                   MOVE 0 TO K
+           END-EVALUATE.
+           MOVE 5 TO MB.
+           MOVE MB TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q1MB.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q1-match-binary" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q1-match-binary: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q1-match-binary: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q1-match-binary" ~uplc ~arg:(spending_arg d_mm)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r2/q1-match-binary-holds: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_q1_match_binary_holds _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q1MBH.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MB USAGE BINARY VALUE 5.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           EVALUATE MATCHING MM
+               WHEN CONSTR 0 (MB)
+                   MOVE 1 TO L
+               WHEN OTHER
+                   MOVE 0 TO L
+           END-EVALUATE.
+           MOVE 6 TO MB.
+           IF MB = 6 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q1MBH.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q1-match-binary-holds" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q1-match-binary-holds: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q1-match-binary-holds: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q1-match-binary-holds" ~uplc ~arg:(spending_arg d_mm)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q1-match-binary-shared-r2: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r2_q1_match_binary_shared_r2 _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q1MB.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MB USAGE BINARY VALUE 5.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           EVALUATE MATCHING MM
+               WHEN CONSTR 0 (MB)
+                   MOVE 1 TO K
+               WHEN OTHER
+                   MOVE 0 TO K
+           END-EVALUATE.
+           MOVE 5 TO MB.
+           MOVE MB TO GD.
+           MOVE 7 TO L.
+       END CONTRACT Q1MB.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q1-match-binary-shared-r2" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q1-match-binary-shared-r2: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q1-match-binary-shared-r2: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q1-match-binary-shared-r2" ~uplc ~arg:(spending_arg d_mm)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r2/q2-call: HEAD refuses CBL-85 at 27:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_call _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2CALL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3).
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+           MOVE MV TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q2CALL.
+|} in
+  check_refusal ~label:"r2-q2-call" ~source:src ~needle:"MOVE MV TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/q2-call-into-data-ok: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_q2_call_into_data_ok _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2CD.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3).
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+           MOVE MV TO WD.
+           CALL "data-equals" USING WD WD RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q2CD.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q2-call-into-data-ok" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q2-call-into-data-ok: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q2-call-into-data-ok: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q2-call-into-data-ok" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q2-call-shared-r2: HEAD refuses CBL-85 at 31:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_call_shared_r2 _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2CALL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3).
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+           MOVE MV TO GD.
+           MOVE 7 TO L.
+       END CONTRACT Q2CALL.
+|} in
+  check_refusal ~label:"r2-q2-call-shared-r2" ~source:src ~needle:"MOVE MV TO GD."
+    ~group:"GD" ~budget:(Some 0)
+
+(* Lane 76 r3 probe r2/q2-current-policy: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_current_policy _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2CPI.
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE CURRENT-POLICY-ID TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q2CPI.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q2-current-policy" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q2-current-policy: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q2-current-policy: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q2-current-policy" ~uplc ~arg:minting_arg
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r2/q2-current-utxo: HEAD refuses CBL-85 at 27:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_current_utxo _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2CSU.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE CURRENT-SPENDING-UTXO TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q2CSU.
+|} in
+  check_refusal ~label:"r2-q2-current-utxo" ~source:src ~needle:"MOVE CURRENT-SPENDING-UTXO TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/q2-current-utxo-shared-r2: HEAD refuses CBL-85 at 31:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_current_utxo_shared_r2 _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2CSU.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           MOVE CURRENT-SPENDING-UTXO TO GD.
+           MOVE 7 TO L.
+       END CONTRACT Q2CSU.
+|} in
+  check_refusal ~label:"r2-q2-current-utxo-shared-r2" ~source:src ~needle:"MOVE CURRENT-SPENDING-UTXO TO GD."
+    ~group:"GD" ~budget:(Some 0)
+
+(* Lane 76 r3 probe r2/q2-elem-dyn: HEAD refuses CBL-85 at 28:12; BASE refuses.) *)
+let test_r2_q2_elem_dyn _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2ED.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 IX PIC 9(3) VALUE 2.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE DN(IX) TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q2ED.
+|} in
+  check_refusal ~label:"r2-q2-elem-dyn" ~source:src ~needle:"MOVE DN(IX) TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/q2-fn-len: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_fn_len _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2FNX.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION LENGTH-BYTESTRING("a") TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q2FNX.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q2-fn-len" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q2-fn-len: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q2-fn-len: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q2-fn-len" ~uplc ~arg:(spending_arg d_constr)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r2/q2-fn-list: HEAD refuses CBL-85 at 27:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_fn_list _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2FNL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION LIST-DATA(DN(1)) TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q2FNL.
+|} in
+  check_refusal ~label:"r2-q2-fn-list" ~source:src ~needle:"MOVE FUNCTION LIST-DATA(DN(1)) TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/q2-fn-tail: HEAD refuses CBL-85 at 27:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_fn_tail _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2FNT.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION TAIL-LIST(DN) TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q2FNT.
+|} in
+  check_refusal ~label:"r2-q2-fn-tail" ~source:src ~needle:"MOVE FUNCTION TAIL-LIST(DN) TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/q2-map: HEAD refuses CBL-85 at 26:16; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_map _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2MAP.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KD, VD IN MD
+               MOVE VD TO GD
+           END-PERFORM.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q2MAP.
+|} in
+  check_refusal ~label:"r2-q2-map" ~source:src ~needle:"MOVE VD TO GD"
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/q2-map-shared-r2: HEAD refuses CBL-85 at 30:16; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_map_shared_r2 _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2MAP.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           PERFORM VARYING KD, VD IN MD
+               MOVE VD TO GD
+           END-PERFORM.
+           MOVE 7 TO L.
+       END CONTRACT Q2MAP.
+|} in
+  check_refusal ~label:"r2-q2-map-shared-r2" ~source:src ~needle:"MOVE VD TO GD"
+    ~group:"GD" ~budget:(Some 0)
+
+(* Lane 76 r3 probe r2/q2-match: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_match _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2MAT.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           EVALUATE MATCHING MM
+               WHEN CONSTR 0 (MBIND)
+                   MOVE MBIND TO GD
+               WHEN OTHER
+                   MOVE 0 TO L
+           END-EVALUATE.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q2MAT.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q2-match" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q2-match: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q2-match: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q2-match" ~uplc ~arg:(spending_arg d_mm)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r2/q2-match-picx: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_match_picx _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2MATX.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MBX PIC X(3).
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           EVALUATE MATCHING MM
+               WHEN CONSTR 0 (MBX)
+                   MOVE MBX TO GD
+               WHEN OTHER
+                   MOVE 0 TO L
+           END-EVALUATE.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q2MATX.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q2-match-picx" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q2-match-picx: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q2-match-picx: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q2-match-picx" ~uplc ~arg:(spending_arg d_bytes_abc)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r2/q2-match-shared-r2: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_match_shared_r2 _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2MAT.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           EVALUATE MATCHING MM
+               WHEN CONSTR 0 (MBIND)
+                   MOVE MBIND TO GD
+               WHEN OTHER
+                   MOVE 0 TO L
+           END-EVALUATE.
+           MOVE 7 TO L.
+       END CONTRACT Q2MAT.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q2-match-shared-r2" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q2-match-shared-r2: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q2-match-shared-r2: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q2-match-shared-r2" ~uplc ~arg:(spending_arg d_mm)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r3 probe r2/q2-sel: HEAD refuses CBL-85 at 30:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_sel _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2SEL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+       SELECT SLX ASSIGN TO KEY-HASH "4142".
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE SLX TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q2SEL.
+|} in
+  check_refusal ~label:"r2-q2-sel" ~source:src ~needle:"MOVE SLX TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/q2-sel-shared: HEAD refuses CBL-85 at 34:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_sel_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2SELS.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+       SELECT SLX ASSIGN TO KEY-HASH "4142".
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           MOVE SLX TO GD.
+           MOVE 7 TO L.
+       END CONTRACT Q2SELS.
+|} in
+  check_refusal ~label:"r2-q2-sel-shared" ~source:src ~needle:"MOVE SLX TO GD."
+    ~group:"GD" ~budget:(Some 0)
+
+(* Lane 76 r3 probe r2/q2-utxo: HEAD refuses CBL-85 at 30:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_utxo _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2UTXO.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-INPUT-CONTROL.
+       SELECT SLU ASSIGN TO UTXO-REFERENCE "0000000000000000000000000000000000000000000000000000000000000000#2".
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE SLU TO GD.
+           MOVE 7 TO L.
+           GOBACK RETURNING L.
+       END CONTRACT Q2UTXO.
+|} in
+  check_refusal ~label:"r2-q2-utxo" ~source:src ~needle:"MOVE SLU TO GD."
+    ~group:"GD" ~budget:None
+
+(* Lane 76 r3 probe r2/q2-utxo-isdata: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_q2_utxo_isdata _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2UD.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-INPUT-CONTROL.
+       SELECT SLU ASSIGN TO UTXO-REFERENCE "0000000000000000000000000000000000000000000000000000000000000000#2".
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE SLU TO WD.
+           CALL "data-equals" USING WD SLU RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q2UD.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q2-utxo-isdata" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q2-utxo-isdata: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q2-utxo-isdata: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q2-utxo-isdata" ~uplc ~arg:(spending_arg d_constr)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q2-utxo-shared-r2: HEAD refuses CBL-85 at 34:12; BASE returns (program 1.1.0 (con integer 7)).) *)
+let test_r2_q2_utxo_shared_r2 _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2UTXO.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-INPUT-CONTROL.
+       SELECT SLU ASSIGN TO UTXO-REFERENCE "0000000000000000000000000000000000000000000000000000000000000000#2".
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           MOVE SLU TO GD.
+           MOVE 7 TO L.
+       END CONTRACT Q2UTXO.
+|} in
+  check_refusal ~label:"r2-q2-utxo-shared-r2" ~source:src ~needle:"MOVE SLU TO GD."
+    ~group:"GD" ~budget:(Some 0)
+
+(* Lane 76 r3 probe r2/q3-bytes-compare: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r2_q3_bytes_compare _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3BC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE "abc" TO WS-T(2).
+           IF WS-T(2) = "abc" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3BC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-bytes-compare" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-bytes-compare: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-bytes-compare: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-bytes-compare" ~uplc ~arg:(spending_arg d_babc)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-bytes-compare-int-twin: both compilers fault (unIData); BASE faults the same.) *)
+let test_r2_q3_bytes_compare_int_twin _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3BCI.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE "abc" TO WS-T(2).
+           IF WS-T(2) = 5 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3BCI.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-bytes-compare-int-twin" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-bytes-compare-int-twin: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-bytes-compare-int-twin: child failed: " ^ msg)
+  in
+  check_fault ~label:"r2-q3-bytes-compare-int-twin" ~uplc ~arg:(spending_arg d_babc) ~head:"unIData"
+
+(* Lane 76 r3 probe r2/q3-bytes-compare-neg: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r2_q3_bytes_compare_neg _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3BCN.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE "abc" TO WS-T(2).
+           IF WS-T(2) = "abd" MOVE 0 TO K ELSE MOVE 1 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3BCN.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-bytes-compare-neg" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-bytes-compare-neg: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-bytes-compare-neg: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-bytes-compare-neg" ~uplc ~arg:(spending_arg d_babc)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-bytes-dataequals: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r2_q3_bytes_dataequals _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3BDE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE "abc" TO WS-T(2).
+           MOVE WS-T(2) TO WD.
+           CALL "data-equals" USING WD EXPECTED RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3BDE.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-bytes-dataequals" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-bytes-dataequals: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-bytes-dataequals: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-bytes-dataequals" ~uplc ~arg:(spending_arg d_babc)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-bytes-dataequals-direct: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r2_q3_bytes_dataequals_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3BDD.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE "abc" TO WS-T(2).
+           CALL "data-equals" USING WS-T(2) EXPECTED RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3BDD.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-bytes-dataequals-direct" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-bytes-dataequals-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-bytes-dataequals-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-bytes-dataequals-direct" ~uplc ~arg:(spending_arg d_babc)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-bytes-fn-arg: both compilers fault (unIData); BASE faults the same.) *)
+let test_r2_q3_bytes_fn_arg _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3BFA.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE "abc" TO WS-T(2).
+           MOVE FUNCTION LENGTH-BYTESTRING(WS-T(2)) TO K.
+           IF K = 3 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3BFA.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-bytes-fn-arg" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-bytes-fn-arg: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-bytes-fn-arg: child failed: " ^ msg)
+  in
+  check_fault ~label:"r2-q3-bytes-fn-arg" ~uplc ~arg:(spending_arg d_babc) ~head:"unIData"
+
+(* Lane 76 r3 probe r2/q3-bytes-shared: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r2_q3_bytes_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3BS.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           MOVE "abc" TO WS-T(2).
+           MOVE WS-T(2) TO WD.
+           CALL "data-equals" USING WD EXPECTED RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+       END CONTRACT Q3BS.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-bytes-shared" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-bytes-shared: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-bytes-shared: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-bytes-shared" ~uplc ~arg:(spending_arg d_babc)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-bytes-shared-readafter: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r2_q3_bytes_shared_readafter _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3BSR.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           MOVE WS-T(2) TO WD.
+           CALL "data-equals" USING WD EXPECTED RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       M.
+           MOVE "abc" TO WS-T(2).
+       END CONTRACT Q3BSR.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-bytes-shared-readafter" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-bytes-shared-readafter: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-bytes-shared-readafter: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-bytes-shared-readafter" ~uplc ~arg:(spending_arg d_babc)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-bytes-to-picx: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r2_q3_bytes_to_picx _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3BPX.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       01 WO PIC X(3).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE "abc" TO WS-T(2).
+           MOVE WS-T(2) TO WO.
+           IF WO = "abc" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3BPX.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-bytes-to-picx" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-bytes-to-picx: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-bytes-to-picx: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-bytes-to-picx" ~uplc ~arg:(spending_arg d_babc)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-data-to-pic9: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r2_q3_data_to_pic9 _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3DP.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       01 WN PIC 9(3).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE DN(3) TO WS-T(2).
+           MOVE WS-T(2) TO WN.
+           IF WN = 300 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3DP.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-data-to-pic9" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-data-to-pic9: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-data-to-pic9: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-data-to-pic9" ~uplc ~arg:(spending_arg d_int300)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-fn-arg-linkage: both compilers fault (unIData); BASE faults the same.) *)
+let test_r2_q3_fn_arg_linkage _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3FAL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION LENGTH-BYTESTRING(DN(1)) TO K.
+           IF K = 3 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3FAL.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-fn-arg-linkage" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-fn-arg-linkage: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-fn-arg-linkage: child failed: " ^ msg)
+  in
+  check_fault ~label:"r2-q3-fn-arg-linkage" ~uplc ~arg:(spending_arg d_fnarg_link) ~head:"unIData"
+
+(* Lane 76 r3 probe r2/q3-fn-arg-wsdata: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_q3_fn_arg_wsdata _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3FAW.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE "abc" TO WD.
+           MOVE FUNCTION LENGTH-BYTESTRING(WD) TO K.
+           IF K = 3 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3FAW.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-fn-arg-wsdata" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-fn-arg-wsdata: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-fn-arg-wsdata: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-fn-arg-wsdata" ~uplc ~arg:(spending_arg d_constr)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-fnbytes: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r2_q3_fnbytes _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3FB.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       01 WO PIC X(6).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION APPEND-BYTESTRING("ab", "c") TO WS-T(2).
+           MOVE WS-T(2) TO WO.
+           IF WO = "abc" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3FB.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-fnbytes" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-fnbytes: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-fnbytes: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-fnbytes" ~uplc ~arg:(spending_arg d_babc)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-int-compare: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_q3_int_compare _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3IC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 300 TO WS-T(2).
+           IF WS-T(2) = 300 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3IC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-int-compare" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-int-compare: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-int-compare: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-int-compare" ~uplc ~arg:(spending_arg d_int300)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-int-shared: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_q3_int_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3IS.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           MOVE 300 TO WS-T(2).
+           MOVE WS-T(2) TO WD.
+           CALL "data-equals" USING WD EXPECTED RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+       END CONTRACT Q3IS.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-int-shared" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-int-shared: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-int-shared: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-int-shared" ~uplc ~arg:(spending_arg d_int300)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-int-to-pic9: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_q3_int_to_pic9 _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3IP.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       01 WN PIC 9(3).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 300 TO WS-T(2).
+           MOVE WS-T(2) TO WN.
+           IF WN = 300 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3IP.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-int-to-pic9" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-int-to-pic9: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-int-to-pic9: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-int-to-pic9" ~uplc ~arg:(spending_arg d_int300)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-int-to-picx-twin: both compilers fault (unBData); BASE faults the same.) *)
+let test_r2_q3_int_to_picx_twin _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3IXT.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       01 WO PIC X(3).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 300 TO WS-T(2).
+           MOVE WS-T(2) TO WO.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3IXT.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-int-to-picx-twin" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-int-to-picx-twin: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-int-to-picx-twin: child failed: " ^ msg)
+  in
+  check_fault ~label:"r2-q3-int-to-picx-twin" ~uplc ~arg:(spending_arg d_int300) ~head:"unBData"
+
+(* Lane 76 r3 probe r2/q3-loop-dyn: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r2_q3_loop_dyn _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3LD.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       01 I PIC 9(3) VALUE 0.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+               MOVE "abc" TO WS-T(I)
+           END-PERFORM.
+           MOVE WS-T(3) TO WD.
+           CALL "data-equals" USING WD EXPECTED RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3LD.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-loop-dyn" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-loop-dyn: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-loop-dyn: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-loop-dyn" ~uplc ~arg:(spending_arg d_babc)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-mixed: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r2_q3_mixed _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3MX.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       01 WO PIC X(3).
+       01 WN PIC 9(3).
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE "abc" TO WS-T(1).
+           MOVE 300 TO WS-T(2).
+           MOVE DN(2) TO WS-T(3).
+           MOVE WS-T(1) TO WO.
+           MOVE WS-T(2) TO WN.
+           MOVE WS-T(3) TO WD.
+           IF WO = "abc" AND WN = 300 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1
+               CALL "data-equals" USING WD EXPECTED RETURNING K
+           END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3MX.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-mixed" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-mixed: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-mixed: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-mixed" ~uplc ~arg:(spending_arg d_constr)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q3-picx-compare: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+let test_r2_q3_picx_compare _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q3XC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       01 WA PIC X(3) VALUE "zzz".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE WA TO WS-T(2).
+           IF WS-T(2) = "zzz" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q3XC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q3-picx-compare" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q3-picx-compare: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q3-picx-compare: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q3-picx-compare" ~uplc ~arg:(spending_arg d_bzz)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q4-data-int-only: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_q4_data_int_only _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q4DI.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+       01 WD USAGE DATA.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 300 TO WS-T(2).
+           MOVE WS-T(2) TO WD.
+           CALL "data-equals" USING WD EXPECTED RETURNING K.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q4DI.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q4-data-int-only" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q4-data-int-only: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q4-data-int-only: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q4-data-int-only" ~uplc ~arg:(spending_arg d_int300)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q4-pic9-table: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_q4_pic9_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q4P9.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 TN PIC 9(3) OCCURS 3 TIMES.
+       01 IX PIC 9(3) VALUE 2.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 5 TO TN(2).
+           MOVE 6 TO TN(IX).
+           ADD 1 TO TN(1).
+           IF TN(2) = 6 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q4P9.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q4-pic9-table" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q4-pic9-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q4-pic9-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q4-pic9-table" ~uplc ~arg:(spending_arg d_constr)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q4-pic9-table-shared: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_q4_pic9_table_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q4P9S.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 TN PIC 9(3) OCCURS 3 TIMES.
+       01 IX PIC 9(3) VALUE 2.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           MOVE 5 TO TN(2).
+           MOVE 6 TO TN(IX).
+           IF TN(2) = 6 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+       END CONTRACT Q4P9S.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q4-pic9-table-shared" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q4-pic9-table-shared: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q4-pic9-table-shared: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q4-pic9-table-shared" ~uplc ~arg:(spending_arg d_constr)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/q4-picx-table: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_q4_picx_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q4PX.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 TX2 PIC X(3) OCCURS 3 TIMES.
+       01 IX PIC 9(3) VALUE 2.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 REC2.
+                20 DN USAGE DATA OCCURS 3 TIMES.
+             15 EXPECTED USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE "abc" TO TX2(2).
+           MOVE "def" TO TX2(IX).
+           IF TX2(2) = "def" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT Q4PX.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-q4-picx-table" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-q4-picx-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-q4-picx-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-q4-picx-table" ~uplc ~arg:(spending_arg d_constr)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-call-conditional: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_call_conditional _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XCC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3) VALUE "xyz".
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           IF K = 1
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV
+           END-IF.
+           MOVE MV TO GD.
+           IF MV = "xyz" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XCC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-call-conditional" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-call-conditional: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-call-conditional: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-call-conditional" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-call-conditional-holds: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_call_conditional_holds _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XCC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3) VALUE "xyz".
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           IF K = 1
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV
+           END-IF.
+           CONTINUE.
+           IF MV = "xyz" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XCC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-call-conditional-holds" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-call-conditional-holds: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-call-conditional-holds: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-call-conditional-holds" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-call-integer-call: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_call_integer_call _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XCIC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC 9(3).
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+           CALL "data-equals" USING MD2 MD2 RETURNING MV.
+           MOVE MV TO GD.
+           IF MV = 1 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XCIC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-call-integer-call" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-call-integer-call: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-call-integer-call: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-call-integer-call" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-call-integer-call-element: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_call_integer_call_element _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XCIC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC 9(3).
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+           CALL "data-equals" USING MD2 MD2 RETURNING MV.
+           MOVE MV TO WT(2).
+           IF WT(2) = 1 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XCIC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-call-integer-call-element" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-call-integer-call-element: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-call-integer-call-element: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-call-integer-call-element" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-call-integer-call-holds: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_call_integer_call_holds _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XCIC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC 9(3).
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+           CALL "data-equals" USING MD2 MD2 RETURNING MV.
+           CONTINUE.
+           IF MV = 1 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XCIC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-call-integer-call-holds" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-call-integer-call-holds: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-call-integer-call-holds: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-call-integer-call-holds" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-call-paragraphs: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_call_paragraphs _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XCP.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3).
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM C.
+           PERFORM W.
+           PERFORM M.
+           PERFORM M.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       C.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+       W.
+           MOVE "xyz" TO MV.
+       M.
+           MOVE MV TO GD.
+           IF MV = "xyz" MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+       END CONTRACT XCP.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-call-paragraphs" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-call-paragraphs: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-call-paragraphs: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-call-paragraphs" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-leniency-call: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_leniency_call _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XLC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3).
+       01 WD USAGE DATA.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+           MOVE MV TO GD.
+           MOVE MV TO WD.
+           CALL "data-equals" USING WD MV RETURNING K.
+           IF K = 1 AND GA = 0 AND GB = "abc"
+               MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       NEVER-CALLED.
+           MOVE "xyz" TO MV.
+       END CONTRACT XLC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-leniency-call" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-leniency-call: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-leniency-call: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-leniency-call" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-leniency-match: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_leniency_match _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XLM.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MB USAGE BINARY VALUE 5.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           EVALUATE MATCHING MM
+               WHEN CONSTR 0 (MB)
+                   MOVE MB TO GD
+                   CALL "data-equals" USING MB MB RETURNING K
+               WHEN OTHER MOVE 0 TO K
+           END-EVALUATE.
+           IF K = 1 AND GA = 0 AND GB = "abc"
+               MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       NEVER-CALLED.
+           MOVE 6 TO MB.
+       END CONTRACT XLM.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-leniency-match" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-leniency-match: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-leniency-match: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-leniency-match" ~uplc ~arg:(spending_arg d_mm)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-match-ws-elsewhere: both compilers fault (Expected integer constant); BASE faults the same.) *)
+let test_r2_x_match_ws_elsewhere _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XMW.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MB USAGE BINARY VALUE 5.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM W.
+           EVALUATE MATCHING MM
+               WHEN CONSTR 0 (MB) MOVE 1 TO K
+               WHEN OTHER MOVE 0 TO K
+           END-EVALUATE.
+           MOVE MB TO GD.
+           IF MB = 6 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       W.
+           MOVE 6 TO MB.
+       END CONTRACT XMW.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-match-ws-elsewhere" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-match-ws-elsewhere: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-match-ws-elsewhere: child failed: " ^ msg)
+  in
+  check_fault ~label:"r2-x-match-ws-elsewhere" ~uplc ~arg:(spending_arg d_mm) ~head:"Expected integer constant"
+
+(* Lane 76 r3 probe r2/x-rebind-bytestring: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_rebind_bytestring _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XRB.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+             15 MI MAP-OF BYTESTRING TO BYTESTRING.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KD, V IN MD
+               MOVE 1 TO K
+           END-PERFORM.
+           PERFORM VARYING KI, V IN MI
+               MOVE V TO GD
+               IF V = "abc" MOVE 1 TO K ELSE MOVE 0 TO K END-IF
+           END-PERFORM.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XRB.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-rebind-bytestring" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-rebind-bytestring: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-rebind-bytestring: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-rebind-bytestring" ~uplc ~arg:(spending_arg d_rebind_bytes)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-rebind-bytestring-element: both compilers fault (Expected integer constant); BASE faults the same.) *)
+let test_r2_x_rebind_bytestring_element _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XRB.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+             15 MI MAP-OF BYTESTRING TO BYTESTRING.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KD, V IN MD
+               MOVE 1 TO K
+           END-PERFORM.
+           PERFORM VARYING KI, V IN MI
+               MOVE V TO WT(2)
+               IF WT(2) = "abc" MOVE 1 TO K ELSE MOVE 0 TO K END-IF
+           END-PERFORM.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XRB.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-rebind-bytestring-element" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-rebind-bytestring-element: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-rebind-bytestring-element: child failed: " ^ msg)
+  in
+  check_fault ~label:"r2-x-rebind-bytestring-element" ~uplc ~arg:(spending_arg d_rebind_bytes) ~head:"Expected integer constant"
+
+(* Lane 76 r3 probe r2/x-rebind-bytestring-holds: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_rebind_bytestring_holds _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XRB.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+             15 MI MAP-OF BYTESTRING TO BYTESTRING.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KD, V IN MD
+               MOVE 1 TO K
+           END-PERFORM.
+           PERFORM VARYING KI, V IN MI
+               CONTINUE
+               IF V = "abc" MOVE 1 TO K ELSE MOVE 0 TO K END-IF
+           END-PERFORM.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XRB.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-rebind-bytestring-holds" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-rebind-bytestring-holds: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-rebind-bytestring-holds: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-rebind-bytestring-holds" ~uplc ~arg:(spending_arg d_rebind_bytes)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-rebind-bytestring-shared: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_rebind_bytestring_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XRB.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+             15 MI MAP-OF BYTESTRING TO BYTESTRING.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       M.
+           PERFORM VARYING KD, V IN MD
+               MOVE 1 TO K
+           END-PERFORM.
+           PERFORM VARYING KI, V IN MI
+               MOVE V TO GD
+               IF V = "abc" MOVE 1 TO K ELSE MOVE 0 TO K END-IF
+           END-PERFORM.
+       END CONTRACT XRB.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-rebind-bytestring-shared" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-rebind-bytestring-shared: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-rebind-bytestring-shared: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-rebind-bytestring-shared" ~uplc ~arg:(spending_arg d_rebind_bytes)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-rebind-integer: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_rebind_integer _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XRB.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+             15 MI MAP-OF BYTESTRING TO INTEGER.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KD, V IN MD
+               MOVE 1 TO K
+           END-PERFORM.
+           PERFORM VARYING KI, V IN MI
+               MOVE V TO GD
+               IF V = 42 MOVE 1 TO K ELSE MOVE 0 TO K END-IF
+           END-PERFORM.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XRB.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-rebind-integer" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-rebind-integer: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-rebind-integer: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-rebind-integer" ~uplc ~arg:(spending_arg d_rebind_int)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-rebind-integer-element: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_rebind_integer_element _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XRB.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+             15 MI MAP-OF BYTESTRING TO INTEGER.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KD, V IN MD
+               MOVE 1 TO K
+           END-PERFORM.
+           PERFORM VARYING KI, V IN MI
+               MOVE V TO WT(2)
+               IF WT(2) = 42 MOVE 1 TO K ELSE MOVE 0 TO K END-IF
+           END-PERFORM.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XRB.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-rebind-integer-element" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-rebind-integer-element: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-rebind-integer-element: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-rebind-integer-element" ~uplc ~arg:(spending_arg d_rebind_int)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-rebind-integer-holds: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_rebind_integer_holds _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XRB.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+             15 MI MAP-OF BYTESTRING TO INTEGER.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KD, V IN MD
+               MOVE 1 TO K
+           END-PERFORM.
+           PERFORM VARYING KI, V IN MI
+               CONTINUE
+               IF V = 42 MOVE 1 TO K ELSE MOVE 0 TO K END-IF
+           END-PERFORM.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XRB.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-rebind-integer-holds" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-rebind-integer-holds: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-rebind-integer-holds: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-rebind-integer-holds" ~uplc ~arg:(spending_arg d_rebind_int)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/x-rebind-integer-shared: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_x_rebind_integer_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XRB.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD MAP-OF BYTESTRING TO DATA.
+             15 MI MAP-OF BYTESTRING TO INTEGER.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       M.
+           PERFORM VARYING KD, V IN MD
+               MOVE 1 TO K
+           END-PERFORM.
+           PERFORM VARYING KI, V IN MI
+               MOVE V TO GD
+               IF V = 42 MOVE 1 TO K ELSE MOVE 0 TO K END-IF
+           END-PERFORM.
+       END CONTRACT XRB.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-x-rebind-integer-shared" ~source:src ~budget:(Some 0) with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-x-rebind-integer-shared: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-x-rebind-integer-shared: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-x-rebind-integer-shared" ~uplc ~arg:(spending_arg d_rebind_int)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r3 probe r2/z-match-ws-after-paragraph: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)), byte-identical UPLC; BASE=(program 1.1.0 (con integer 1)).) *)
+let test_r2_z_match_ws_after_paragraph _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XMW.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MB USAGE BINARY VALUE 5.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           EVALUATE MATCHING MM
+               WHEN CONSTR 0 (MB) MOVE 1 TO K
+               WHEN OTHER MOVE 0 TO K
+           END-EVALUATE.
+           PERFORM W.
+           MOVE MB TO GD.
+           IF MB = 6 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       W.
+           MOVE 6 TO MB.
+       END CONTRACT XMW.
+|} in
+  let uplc =
+    match fork_compile ~label:"r2-z-match-ws-after-paragraph" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r2-z-match-ws-after-paragraph: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r2-z-match-ws-after-paragraph: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r2-z-match-ws-after-paragraph" ~uplc ~arg:(spending_arg d_mm)
+    ~want:"(program 1.1.0 (con integer 1))"
+
 let suite =
   "reg_CBL85_move_data_to_group"
   >::: [
@@ -1453,6 +6489,121 @@ let suite =
          "wbytes_elem_to_pic9" >:: test_wbytes_elem_to_pic9;
          "wdata_elem_to_pic9" >:: test_wdata_elem_to_pic9;
          "wint_elem_to_picx" >:: test_wint_elem_to_picx;
+         (* Lane 76 r3: round-1 and review-r2 probes. *)
+         "call-pasted" >:: test_r1_call_pasted;
+         "call-shared" >:: test_r1_call_shared;
+         "ctrl-grp-pasted" >:: test_r1_ctrl_grp_pasted;
+         "ctrl-pic9-pasted" >:: test_r1_ctrl_pic9_pasted;
+         "ctrl-pic9-shared" >:: test_r1_ctrl_pic9_shared;
+         "ctrl-table-pasted" >:: test_r1_ctrl_table_pasted;
+         "ctrl-wsd-pasted" >:: test_r1_ctrl_wsd_pasted;
+         "ctrl-wsd-shared" >:: test_r1_ctrl_wsd_shared;
+         "ctrl-wsel-pasted" >:: test_r1_ctrl_wsel_pasted;
+         "fn-bdata-pasted" >:: test_r1_fn_bdata_pasted;
+         "fn-constr-pasted" >:: test_r1_fn_constr_pasted;
+         "fn-head-pasted" >:: test_r1_fn_head_pasted;
+         "fn-idata-pasted" >:: test_r1_fn_idata_pasted;
+         "fn-int-pasted" >:: test_r1_fn_int_pasted;
+         "fn-shared" >:: test_r1_fn_shared;
+         "map-int-pasted" >:: test_r1_map_int_pasted;
+         "map-pasted" >:: test_r1_map_pasted;
+         "map-shared" >:: test_r1_map_shared;
+         "match-pasted" >:: test_r1_match_pasted;
+         "match-shared" >:: test_r1_match_shared;
+         "ng-fn-to-data" >:: test_r1_ng_fn_to_data;
+         "ng-fn-to-picx" >:: test_r1_ng_fn_to_picx;
+         "ng-sel-to-data" >:: test_r1_ng_sel_to_data;
+         "scriptparam-pasted" >:: test_r1_scriptparam_pasted;
+         "sel-pasted" >:: test_r1_sel_pasted;
+         "sel-shared" >:: test_r1_sel_shared;
+         "sel-utxo-pasted" >:: test_r1_sel_utxo_pasted;
+         "w-bytes-pasted" >:: test_r1_w_bytes_pasted;
+         "w-bytes-shared" >:: test_r1_w_bytes_shared;
+         "w-data-pasted" >:: test_r1_w_data_pasted;
+         "w-int-pasted" >:: test_r1_w_int_pasted;
+         "w-pic9-pasted" >:: test_r1_w_pic9_pasted;
+         "w-picx-pasted" >:: test_r1_w_picx_pasted;
+         "a-ctrl-wsd-pasted" >:: test_r2_a_ctrl_wsd_pasted;
+         "a-ctrl-wsel-pasted" >:: test_r2_a_ctrl_wsel_pasted;
+         "a-fn-bdata-pasted" >:: test_r2_a_fn_bdata_pasted;
+         "a-fn-constr-pasted" >:: test_r2_a_fn_constr_pasted;
+         "a-fn-head-pasted" >:: test_r2_a_fn_head_pasted;
+         "a-fn-idata-pasted" >:: test_r2_a_fn_idata_pasted;
+         "a-scriptparam-pasted" >:: test_r2_a_scriptparam_pasted;
+         "q1-call-rewrite" >:: test_r2_q1_call_rewrite;
+         "q1-call-rewrite-elem" >:: test_r2_q1_call_rewrite_elem;
+         "q1-call-rewrite-holds" >:: test_r2_q1_call_rewrite_holds;
+         "q1-call-rewrite-para" >:: test_r2_q1_call_rewrite_para;
+         "q1-call-rewrite-shared" >:: test_r2_q1_call_rewrite_shared;
+         "q1-map-after" >:: test_r2_q1_map_after;
+         "q1-map-homonym" >:: test_r2_q1_map_homonym;
+         "q1-map-homonym-holds" >:: test_r2_q1_map_homonym_holds;
+         "q1-map-homonym-shared-r2" >:: test_r2_q1_map_homonym_shared_r2;
+         "q1-match-binary" >:: test_r2_q1_match_binary;
+         "q1-match-binary-holds" >:: test_r2_q1_match_binary_holds;
+         "q1-match-binary-shared-r2" >:: test_r2_q1_match_binary_shared_r2;
+         "q2-call" >:: test_r2_q2_call;
+         "q2-call-into-data-ok" >:: test_r2_q2_call_into_data_ok;
+         "q2-call-shared-r2" >:: test_r2_q2_call_shared_r2;
+         "q2-current-policy" >:: test_r2_q2_current_policy;
+         "q2-current-utxo" >:: test_r2_q2_current_utxo;
+         "q2-current-utxo-shared-r2" >:: test_r2_q2_current_utxo_shared_r2;
+         "q2-elem-dyn" >:: test_r2_q2_elem_dyn;
+         "q2-fn-len" >:: test_r2_q2_fn_len;
+         "q2-fn-list" >:: test_r2_q2_fn_list;
+         "q2-fn-tail" >:: test_r2_q2_fn_tail;
+         "q2-map" >:: test_r2_q2_map;
+         "q2-map-shared-r2" >:: test_r2_q2_map_shared_r2;
+         "q2-match" >:: test_r2_q2_match;
+         "q2-match-picx" >:: test_r2_q2_match_picx;
+         "q2-match-shared-r2" >:: test_r2_q2_match_shared_r2;
+         "q2-sel" >:: test_r2_q2_sel;
+         "q2-sel-shared" >:: test_r2_q2_sel_shared;
+         "q2-utxo" >:: test_r2_q2_utxo;
+         "q2-utxo-isdata" >:: test_r2_q2_utxo_isdata;
+         "q2-utxo-shared-r2" >:: test_r2_q2_utxo_shared_r2;
+         "q3-bytes-compare" >:: test_r2_q3_bytes_compare;
+         "q3-bytes-compare-int-twin" >:: test_r2_q3_bytes_compare_int_twin;
+         "q3-bytes-compare-neg" >:: test_r2_q3_bytes_compare_neg;
+         "q3-bytes-dataequals" >:: test_r2_q3_bytes_dataequals;
+         "q3-bytes-dataequals-direct" >:: test_r2_q3_bytes_dataequals_direct;
+         "q3-bytes-fn-arg" >:: test_r2_q3_bytes_fn_arg;
+         "q3-bytes-shared" >:: test_r2_q3_bytes_shared;
+         "q3-bytes-shared-readafter" >:: test_r2_q3_bytes_shared_readafter;
+         "q3-bytes-to-picx" >:: test_r2_q3_bytes_to_picx;
+         "q3-data-to-pic9" >:: test_r2_q3_data_to_pic9;
+         "q3-fn-arg-linkage" >:: test_r2_q3_fn_arg_linkage;
+         "q3-fn-arg-wsdata" >:: test_r2_q3_fn_arg_wsdata;
+         "q3-fnbytes" >:: test_r2_q3_fnbytes;
+         "q3-int-compare" >:: test_r2_q3_int_compare;
+         "q3-int-shared" >:: test_r2_q3_int_shared;
+         "q3-int-to-pic9" >:: test_r2_q3_int_to_pic9;
+         "q3-int-to-picx-twin" >:: test_r2_q3_int_to_picx_twin;
+         "q3-loop-dyn" >:: test_r2_q3_loop_dyn;
+         "q3-mixed" >:: test_r2_q3_mixed;
+         "q3-picx-compare" >:: test_r2_q3_picx_compare;
+         "q4-data-int-only" >:: test_r2_q4_data_int_only;
+         "q4-pic9-table" >:: test_r2_q4_pic9_table;
+         "q4-pic9-table-shared" >:: test_r2_q4_pic9_table_shared;
+         "q4-picx-table" >:: test_r2_q4_picx_table;
+         "x-call-conditional" >:: test_r2_x_call_conditional;
+         "x-call-conditional-holds" >:: test_r2_x_call_conditional_holds;
+         "x-call-integer-call" >:: test_r2_x_call_integer_call;
+         "x-call-integer-call-element" >:: test_r2_x_call_integer_call_element;
+         "x-call-integer-call-holds" >:: test_r2_x_call_integer_call_holds;
+         "x-call-paragraphs" >:: test_r2_x_call_paragraphs;
+         "x-leniency-call" >:: test_r2_x_leniency_call;
+         "x-leniency-match" >:: test_r2_x_leniency_match;
+         "x-match-ws-elsewhere" >:: test_r2_x_match_ws_elsewhere;
+         "x-rebind-bytestring" >:: test_r2_x_rebind_bytestring;
+         "x-rebind-bytestring-element" >:: test_r2_x_rebind_bytestring_element;
+         "x-rebind-bytestring-holds" >:: test_r2_x_rebind_bytestring_holds;
+         "x-rebind-bytestring-shared" >:: test_r2_x_rebind_bytestring_shared;
+         "x-rebind-integer" >:: test_r2_x_rebind_integer;
+         "x-rebind-integer-element" >:: test_r2_x_rebind_integer_element;
+         "x-rebind-integer-holds" >:: test_r2_x_rebind_integer_holds;
+         "x-rebind-integer-shared" >:: test_r2_x_rebind_integer_shared;
+         "z-match-ws-after-paragraph" >:: test_r2_z_match_ws_after_paragraph;
        ]
 
 let () = run_test_tt_main suite
