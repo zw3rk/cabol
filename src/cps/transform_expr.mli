@@ -285,9 +285,9 @@ val collect_lane37_storage_kinds :
   (string * [ `Int | `Bytes | `Bool | `List ] list) list * string list
   * string list * string list * (string * int) list
   * (string * [ `Int | `Bytes | `Data | `Unknown ]) list * string list
-(** The final component (lane 76 r2, B1) is the authored spellings
-    with a non-binder, non-[CALL] procedure write — see
-    [Transform_context.lane34_plain_written_spellings]. *)
+(** The final component (lane 76 r3) is the uppercase spellings
+    proven Data by CALL — see
+    [Transform_context.lane76_data_call_names]. *)
 
 val find_pic :
   Transform_context.context ->
@@ -635,13 +635,13 @@ val lane34_binder_kind :
   operand_decl ->
   [ `Bytes | `Data | `Int | `Utxo ] option
 
-(** Lane 76 r2 (B1, review r1): whether a [Transform_utils.is_data_bound]
-    mark on the name describes the value a [MOVE] source holds here.
-    The CBL-85 mark arm the refusal site in [Transform] consults: a
-    mark counts only with no plain (non-[CALL], non-binder) write to
-    the spelling and, for binder-bound names, only inside the
-    binder's own scope. See the [.ml] comment. *)
-val lane76_data_mark_live : Transform_context.context -> string -> bool
+(** Lane 76 r3: uppercase spellings proven Data by CALL — every
+    procedure write to the spelling is an unconditional
+    Data-returning [CALL ... RETURNING]. See the [.ml] comment. *)
+val lane76_data_call_names_of_stmts :
+  Transform_context.context ->
+  Cabol_common.Ast.paragraph Cabol_common.Ast.node list ->
+  Cabol_common.Ast.sentence list list -> string list
 
 (** Lane 37 round 4: true iff the description's bound value is a
     UPLC integer (mirror of [Transform_perf.scalar_default]). *)

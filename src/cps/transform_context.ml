@@ -444,15 +444,15 @@ type context = {
       matching (case-insensitively, like SELECT resolution) a
       listed spelling has ended: the lowering reads the write's
       binding, not the original. *)
-  lane34_plain_written_spellings : string list;
-  (** Lane 76 r2 (B1): authored spellings targeted by at least one
-      non-binder procedure write that is not a [CALL ... RETURNING]
-      anywhere in the program, from the same write walk the lane-37
-      fixpoint consumes. A [CALL ... RETURNING] binds Data (or the
-      transaction faults), so its own write keeps a Data-bound mark;
-      any other procedure write (MOVE, SET, COMPUTE, UNSTRING,
-      INSPECT, a PERFORM counter step, ...) stores bytes or an
-      integer, ending what the mark describes. Tested
+  lane76_data_call_names : string list;
+  (** Lane 76 r3 (controller ruling, review r2 B2/B3): uppercase
+      spellings proven Data by CALL for the CBL-85 / DATA-table
+      decision — every procedure write to the spelling is an
+      unconditional (straight-line) [CALL ... RETURNING] whose
+      callee's own signature returns raw Data
+      ([Transform_expr.lane76_data_call_names_of_stmts]). A
+      conditional CALL, an integer-returning CALL ([data-equals]),
+      a plain rewrite, or a counter step ends the proof. Tested
       case-insensitively, like the void rule. *)
   lane34_rebind_counts : (string * int) list;
   (** Lane 34 round 11 (Z1): uppercase spelling to program-wide
@@ -615,7 +615,7 @@ let empty_context =
     iteration_binders = [];
     lane34_binder_stack = [];
     lane34_void_spellings = [];
-    lane34_plain_written_spellings = [];
+    lane76_data_call_names = [];
     lane34_rebind_counts = [];
     lane34_data_kinds = [];
     string_digits_use = ref None;

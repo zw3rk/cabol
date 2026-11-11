@@ -2425,23 +2425,34 @@ and transform_stmt_body ctx stmt =
       in
       (* Lane 76 (ITEM A: CBL-85 for every Data value; ITEM B: the
          DATA-table-element write wrap below): whether this MOVE's
-         source denotes a Data value at this MOVE. A USAGE DATA
-         scalar or table element from the DATA DIVISION (lane 72)
-         counts by declaration, as does a SCRIPT-PARAMETERS name
-         declared Data. Every other source counts by what the source
-         HOLDS here, never by a program-global mark: a live
-         SELECT-declared Data name or MAP-OF MapData iteration
-         binder (the shared lane-34 fact: voided or re-bound names
-         stay on the historical path), a TxOutRef Data term (a
-         SELECT name assigned TO UTXO-REFERENCE, or
-         CURRENT-SPENDING-UTXO under Spending — lane 76 r2 N1/N2),
-         an EVALUATE MATCHING arm bind holding raw Data in the arm's
-         scope (PIC-converted binds unwrap and are not Data), a CALL
-         ... RETURNING name whose Data-bound mark is still live
-         ([Transform_expr.lane76_data_mark_live]: no plain rewrite
-         anywhere, and binder-bound names only inside their own
-         scope), or a FUNCTION result of Data type (I-DATA, B-DATA,
-         LIST-DATA, CONSTR-DATA, HEAD-LIST, TAIL-LIST).
+         source denotes a Data value at this MOVE. A source counts
+         ONLY when one of the following PROVES it (lane 76 r3,
+         controller ruling — the program-global mark,
+         [lane76_data_mark_live], is removed from this decision
+         after review r2 B1/B2/B3):
+         (a) declaration: a USAGE DATA scalar or table element from
+         the DATA DIVISION (lane 72), or a SCRIPT-PARAMETERS name
+         (the grammar admits only `LEVEL NAME USAGE DATA`, so every
+         script parameter is declared Data);
+         (b) the active lane-34 binder fact: a SELECT / MAP-OF /
+         MATCHING binder used inside its own binding scope where
+         [lane34_binder_kind] proves Data or Utxo (voided or
+         re-bound names stay on the historical path; a pure
+         MATCHING arm bind proves nothing — it stays lenient);
+         (c) a direct Data-typed expression: a FUNCTION result typed
+         Data (I-DATA, B-DATA, LIST-DATA, CONSTR-DATA, HEAD-LIST,
+         TAIL-LIST), a TxOutRef Data term (a SELECT name assigned
+         TO UTXO-REFERENCE, or CURRENT-SPENDING-UTXO under Spending
+         — the operand-kind Utxo arm), or a name whose every
+         procedure write is an unconditional CALL whose callee's own
+         signature returns raw Data
+         ([ctx.lane76_data_call_names]: [data-equals] returns a
+         native integer, so it never proves; a conditional CALL, a
+         plain rewrite, or a counter step ends the proof).
+         Everything else keeps BASE's behaviour byte-for-byte —
+         including a PIC-declared name written by a CALL RETURNING
+         Data with a competing write or a conditional production
+         (recorded leniency, DEBT-CBL85-MARK-FLOW-LENIENCY).
          CURRENT-POLICY-ID answers Bytes (never Data), so it keeps
          the alphanumeric-to-group behaviour. Groups, tables and
          MAP-OF items never count (CBL-62 refuses a bare table
@@ -2468,13 +2479,23 @@ and transform_stmt_body ctx stmt =
         ||
         (match src.node with
         | OpIdentifier src_id when not (div_is_group_or_table src_id) -> (
-            (match
-               Transform_expr.lane34_binder_kind ~site:`Compare ctx src.node
-                 (Transform_expr.resolve_operand_decl ctx src.node)
-             with
-            | Some (`Data | `Utxo) -> true
+            let decl = Transform_expr.resolve_operand_decl ctx src.node in
+            (* (a) SCRIPT-PARAMETERS: declared Data by grammar. *)
+            (match decl with
+            | Transform_expr.D_bare (Transform_expr.R_script_param _) -> true
             | _ -> false)
-            || Transform_expr.lane76_data_mark_live ctx src_id
+            (* (b) the active binder fact (SELECT Data/Utxo, MAP-OF
+               MapData Data). *)
+            || (match
+                  Transform_expr.lane34_binder_kind ~site:`Compare ctx
+                    src.node decl
+                with
+               | Some (`Data | `Utxo) -> true
+               | _ -> false)
+            (* (c) CALL: every write an unconditional Data CALL. *)
+            || List.exists
+                 (fun s -> Transform_expr.same_ident s src_id)
+                 ctx.lane76_data_call_names
             || (match
                   Transform_expr.operand_runtime_kind ~site:`Compare ctx
                     src.node
@@ -11164,7 +11185,7 @@ let transform_program_unlocked
         lane34_void_spellings,
         lane34_rebind_counts,
         lane34_data_kinds,
-        lane34_plain_written_spellings ) =
+        lane76_data_call_names ) =
     Transform_expr.collect_lane37_storage_kinds ctx
       prog.procedure.node.paragraphs
       (List.map
@@ -11226,7 +11247,7 @@ let transform_program_unlocked
       lane34_void_spellings;
       lane34_rebind_counts;
       lane34_data_kinds;
-      lane34_plain_written_spellings;
+      lane76_data_call_names;
       program_bound_names;
       data_index_names;
       program_binders_available = true;
