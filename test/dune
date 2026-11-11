@@ -1517,3 +1517,25 @@
    (run %{exe:../src/parser/test_parser.exe}
      %{dep:fixtures/parse_tools_invalid.cabol}))))
 
+
+; WP6: focused ZKIR v3 / ledger-v9 suite. Sequential: the suite mutates
+; process env for version-gating probes within one address space.
+(copy_files ../src/midnight_product_cli.ml)
+(copy_files ../src/midnight_product_cli.mli)
+
+(test
+ (name test_midnight_zkir_v3_ledger_v9)
+ (libraries
+  cabol_parser
+  cabol_common
+  cabol_validation
+  cabol.midnight
+  ounit2
+  str
+  unix
+  zarith
+  yojson)
+ (modules test_midnight_zkir_v3_ledger_v9 midnight_product_cli)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
