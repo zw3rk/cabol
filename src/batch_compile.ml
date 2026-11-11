@@ -119,6 +119,29 @@ let compile_midnight_file (opts : compile_options) output_file program =
   if opts.source_map then
     Printf.eprintf
       "warning: [MIDNIGHT-SOURCEMAP-SKIP] --source-map is Cardano UPLC-only; Midnight artifacts carry source spans in contract.midnight-ir.json.\n";
+  let sel =
+    match
+      ( opts.midnight_zkir_version,
+        opts.midnight_ledger_version,
+        opts.midnight_ir_major )
+    with
+    | None, None, None -> (
+        match
+          Cabol_midnight.Official_external_contract.version_selection_of_env
+            ()
+        with
+        | Ok sel -> sel
+        | Error detail -> raise (Failure ("MIDNIGHT-VERSION-001: " ^ detail)))
+    | _ -> (
+        match
+          Cabol_midnight.Official_external_contract.resolve_version_selection
+            ?zkir_version:opts.midnight_zkir_version
+            ?ledger_version:opts.midnight_ledger_version
+            ?ir_major:opts.midnight_ir_major ()
+        with
+        | Ok sel -> sel
+        | Error detail -> raise (Failure ("MIDNIGHT-VERSION-001: " ^ detail)))
+  in
   let result =
     match
       Cli_support.load_midnight_official_serializer_pin
@@ -133,6 +156,9 @@ let compile_midnight_file (opts : compile_options) output_file program =
         Cabol_midnight.Backend.compile_to_directory
           ?official_serializer_pin ~backend_mode:opts.midnight_backend
           ?managed_reference_root:opts.midnight_managed_reference_root
+          ~ir_major:sel.Cabol_midnight.Official_external_contract.sel_ir_major
+          ~ledger_v9:
+            (sel.Cabol_midnight.Official_external_contract.sel_ir_major = 3)
           ~output_dir program
   in
   List.iter Cli_support.print_midnight_diagnostic result.diagnostics;

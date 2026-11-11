@@ -196,13 +196,55 @@ let compile_midnight_legacy_command (opts : Cli_args.compile_options) program =
       exit 1
   | Ok output_dir ->
       (* The legacy route resolves through the same single version authority
-         as the product route: conflicting or unknown CABOL_MIDNIGHT_*
-         versions fail closed before any artifact is written. *)
-      (match Cabol_midnight.Official_external_contract.version_selection_of_env () with
-      | Ok _ -> ()
-      | Error detail ->
-          Printf.eprintf "error: [MIDNIGHT-VERSION-001] %s\n" detail;
-          exit 1);
+         as the product route: CLI flags win over env, env wins over the
+         deployed defaults. Conflicting, cross-era, or unknown versions
+         fail closed before any artifact is written. *)
+      let sel =
+        match
+          ( opts.midnight_zkir_version,
+            opts.midnight_ledger_version,
+            opts.midnight_ir_major )
+        with
+        | None, None, None -> (
+            match
+              Cabol_midnight.Official_external_contract
+              .version_selection_of_env ()
+            with
+            | Ok sel -> sel
+            | Error detail ->
+                Printf.eprintf "error: [MIDNIGHT-VERSION-001] %s\n" detail;
+                exit 1)
+        | _ -> (
+            match
+              Cabol_midnight.Official_external_contract
+              .resolve_version_selection
+                ?zkir_version:opts.midnight_zkir_version
+                ?ledger_version:opts.midnight_ledger_version
+                ?ir_major:opts.midnight_ir_major ()
+            with
+            | Ok sel -> sel
+            | Error detail ->
+                Printf.eprintf "error: [MIDNIGHT-VERSION-001] %s\n" detail;
+                exit 1)
+      in
+      let ir_minor =
+        match Sys.getenv_opt "CABOL_MIDNIGHT_IR_MINOR" with
+        | Some value when String.trim value <> "" -> (
+            match String.trim value with
+            | "0" -> Some 0
+            | "1" -> Some 1
+            | _ ->
+                Printf.eprintf
+                  "error: [MIDNIGHT-VERSION-001] ZKIR IR minor is not \
+                   supported: %s (want 0 or 1)\n"
+                  value;
+                exit 1)
+        | _ ->
+            Some
+              (if sel.sel_ir_major = 3 then
+                 if sel.sel_zkir_version = "3.1.0" then 1 else 0
+               else 1)
+      in
       let official_serializer_pin =
         match
           Cli_support.load_midnight_official_serializer_pin
@@ -217,6 +259,8 @@ let compile_midnight_legacy_command (opts : Cli_args.compile_options) program =
         Cabol_midnight.Backend.compile_to_directory
           ?official_serializer_pin ~backend_mode:opts.midnight_backend
           ?managed_reference_root:opts.midnight_managed_reference_root
+          ?ir_minor ~ir_major:sel.sel_ir_major
+          ~ledger_v9:(sel.sel_ir_major = 3)
           ~output_dir program
       in
       List.iter Cli_support.print_midnight_diagnostic result.diagnostics;

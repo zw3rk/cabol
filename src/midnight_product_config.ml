@@ -97,35 +97,32 @@ let runner ?(getenv=Sys.getenv_opt) () = guard (fun () ->
   | _ -> fail "ENVIRONMENT")
 
 let toolchain ?(getenv=Sys.getenv_opt) ?serializer_revision ?zkir_version ?ledger_version ?ir_major selected = guard (fun () ->
-  let first canonical legacy = match getenv canonical with Some value -> Some value | None -> getenv legacy in
-  let nonblank = function None -> None | Some s -> let t = String.trim s in if t = "" then None else Some t in
-  let ir_minor = match getenv "CABOL_MIDNIGHT_IR_MINOR" with
-    | None -> None | Some value ->
-        (match int_of_string_opt (String.trim value) with Some value -> Some value | None -> fail "INPUT") in
   (* WP2: explicit --zkir-version/--ledger-version allowlist gating.
      CLI args win over env; env wins over profile defaults. Unknown versions
-     and cross-era mixes fail closed inside Direct_toolchain.resolve. *)
-  let req_zkir = match zkir_version with Some _ as v -> v | None -> nonblank (match getenv "CABOL_MIDNIGHT_ZKIR_VERSION" with Some _ as v -> v | None -> getenv "CABOL_MIDNIGHT_IR_MAJOR" |> Option.map (fun m -> if String.trim m = "3" then "3.0.0" else if String.trim m = "2" then "2.1.0" else "")) in
-  let req_zkir = match req_zkir with Some "" -> None | v -> v in
-  (* Short/long spellings of one release compare equal downstream
-     (Direct_toolchain.resolve canonicalizes both sides), so normalize here
-     as well: `--zkir-version 3.1` selects the same release as `"3.1.0"`. *)
-  let req_zkir = Option.map Cabol_midnight.Official_external_contract.canonical_zkir_version req_zkir in
-  let req_ledger = match ledger_version with Some _ as v -> v | None -> nonblank (getenv "CABOL_MIDNIGHT_LEDGER_VERSION") in
-  let req_ledger = Option.map Cabol_midnight.Official_external_contract.canonical_ledger_version req_ledger in
-  let req_major = match ir_major with Some _ as v -> v | None ->
-    (match getenv "CABOL_MIDNIGHT_IR_MAJOR" with None -> None | Some s ->
-      (match int_of_string_opt (String.trim s) with Some n -> Some n | None -> fail "INPUT")) in
-  let environment : Cabol_midnight.Direct_toolchain.overrides = {
-    tool_path=first "CABOL_MIDNIGHT_ZKIR" "CABOL_MIDNIGHT_OFFICIAL_ZKIR";
-    tool_sha256=first "CABOL_MIDNIGHT_ZKIR_SHA256" "CABOL_MIDNIGHT_OFFICIAL_ZKIR_SHA256";
-    serializer_revision=getenv "CABOL_MIDNIGHT_SERIALIZER_REVISION";ir_minor;
-    zkir_version=req_zkir;ledger_version=req_ledger;ir_major=req_major} in
+     and cross-era mixes fail closed inside Direct_toolchain.resolve. The
+     environment half comes from Direct_toolchain.environment_overrides, so
+     it has a live production caller; the CLI half carries only the explicit
+     flags (canonicalized). IR_MAJOR=3 alone never synthesizes a 3.0.0 pin:
+     it matches a 3.1.0 v9 profile cleanly through the profile default. *)
+  let environment =
+    match Cabol_midnight.Direct_toolchain.environment_overrides ~getenv () with
+    | Ok environment -> environment
+    | Error _ -> fail "ENVIRONMENT" in
+  let canonical_zkir =
+    Option.map Cabol_midnight.Official_external_contract.canonical_zkir_version in
+  let canonical_ledger =
+    Option.map
+      Cabol_midnight.Official_external_contract.canonical_ledger_version in
   let installed = match getenv "CABOL_MIDNIGHT_INSTALLED_TOOLS" with
     | None -> None
     | Some path ->
         (match Cabol_midnight.Direct_toolchain.installed_tools_of_json (read_json "ENVIRONMENT" path) with
          | Ok installed -> Some installed | Error _ -> fail "ENVIRONMENT") in
-  let cli = {Cabol_midnight.Direct_toolchain.empty_overrides with serializer_revision} in
+  let cli : Cabol_midnight.Direct_toolchain.overrides =
+    {Cabol_midnight.Direct_toolchain.empty_overrides with
+     serializer_revision;
+     zkir_version=canonical_zkir zkir_version;
+     ledger_version=canonical_ledger ledger_version;
+     ir_major} in
   match Cabol_midnight.Direct_toolchain.resolve ~cli ~environment ?installed selected.tool_profile with
   | Ok resolved -> resolved | Error _ -> fail "ENVIRONMENT")

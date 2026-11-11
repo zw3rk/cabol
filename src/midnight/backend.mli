@@ -893,8 +893,8 @@ type official_proof_runner_contract_result = {
 val official_serializer_artifact_specs : string -> (string * string) list
 val official_text_candidate_path : string -> string
 val official_text_candidate_map_path : string -> string
-val official_ir_source_candidate_path : string -> string
-val official_ir_source_candidate_map_path : string -> string
+val official_ir_source_candidate_path : ?ir_major:int -> string -> string
+val official_ir_source_candidate_map_path : ?ir_major:int -> string -> string
 type official_serializer_candidate_input_report = {
   candidate_inputs_ready : bool;
   candidate_input_status : string;
@@ -2325,7 +2325,10 @@ val official_replay_input_validation_json :
                       | `String of string ])
                     list ] ->
   proof_artifacts_file:string ->
-  replay_input_path:string option -> official_replay_input_validation_result
+  ?ledger_v9:bool ->
+  replay_input_path:string option ->
+  unit ->
+  official_replay_input_validation_result
 val official_proof_runner_command :
   prove_and_verify_template:string option ->
   runner_command:string ->
@@ -2855,6 +2858,7 @@ val official_proof_runner_contract_result :
   official_proof_runner_config:official_proof_runner_config ->
   official_proof_tool_lifecycle:official_proof_tool_lifecycle_result option ->
   midnight_abi:[> `Assoc of (string * Yojson.Safe.t) list ] ->
+  ?ledger_v9:bool ->
   unit -> official_proof_runner_contract_result
 val json_string_byte_length :
   'a ->
@@ -3943,6 +3947,9 @@ val compile_ir_to_directory :
   ?official_proof_runner_config:official_proof_runner_config ->
   ?official_serializer_tool_config:official_serializer_tool_config ->
   ?official_serializer_pin:Direct_zkir_emit.official_serializer_pin ->
+  ?ir_minor:int ->
+  ?ir_major:int ->
+  ?ledger_v9:bool ->
   output_dir:String.t -> Midnight_ir.t -> compile_result
 val compile_to_directory :
   ?invoke_toolchain:bool ->
@@ -3954,6 +3961,9 @@ val compile_to_directory :
   ?official_proof_runner_config:official_proof_runner_config ->
   ?official_serializer_tool_config:official_serializer_tool_config ->
   ?official_serializer_pin:Direct_zkir_emit.official_serializer_pin ->
+  ?ir_minor:int ->
+  ?ir_major:int ->
+  ?ledger_v9:bool ->
   output_dir:String.t -> Cabol_common.Ast.program -> compile_result
 val has_errors : compile_result -> bool
 

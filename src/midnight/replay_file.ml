@@ -2595,6 +2595,7 @@ let generated_map_abi_contract_replay json payload =
                     ~requested_official:true ~output_dir:dir
                     ~midnight_abi:mutated_abi ~proof_artifacts_file
                     ~replay_input_path:(Some replay_input_path)
+                ()
                 in
                 if validation.Backend.replay_input_valid then
                   [ "map ABI contract exact replay unexpectedly validated" ]
@@ -2756,6 +2757,7 @@ let generated_map_proof_spoof_replay json payload =
                         ~requested_official:true ~output_dir:dir
                         ~midnight_abi ~proof_artifacts_file
                         ~replay_input_path:(Some replay_input_path)
+                    ()
                     in
                     if validation.Backend.replay_input_valid then
                       [ "map proof-spoof exact replay unexpectedly validated" ]
@@ -3042,6 +3044,7 @@ let generated_map_lookup_fail_closed_replay json payload =
                     ~midnight_abi:midnight_abi_for_validation
                     ~proof_artifacts_file
                     ~replay_input_path:(Some replay_input_path)
+                ()
                 in
                 if validation.Backend.replay_input_valid then
                   [
@@ -4125,6 +4128,7 @@ let generated_map_read_transcript_replay json payload =
                     ~requested_official:true ~output_dir:dir ~midnight_abi
                     ~proof_artifacts_file
                     ~replay_input_path:(Some replay_input_path)
+                ()
                 in
                 if not validation.Backend.replay_input_valid then
                   [

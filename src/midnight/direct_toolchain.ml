@@ -140,8 +140,8 @@ let resolve ?(cli=empty_overrides) ?(environment=empty_overrides) ?installed (pr
     {profile;executable;sha256})
 let parse_int_opt name = function None -> None | Some s -> (match int_of_string_opt (String.trim s) with Some n -> Some n | None -> fail "configuration-invalid" ("Invalid " ^ name ^ " override"))
 let nonblank = function None -> None | Some s -> let t = String.trim s in if t = "" then None else Some t
-let environment_overrides () = guard (fun () ->
-    let get suffix = Sys.getenv_opt ("CABOL_MIDNIGHT_" ^ suffix) in
+let environment_overrides ?(getenv = Sys.getenv_opt) () = guard (fun () ->
+    let get suffix = getenv ("CABOL_MIDNIGHT_" ^ suffix) in
     let get2 a b = match get a with Some _ as v -> v | None -> get b in
     let ir_minor = parse_int_opt "IR minor" (get "IR_MINOR") in
     let from_zkir_version () =
@@ -161,7 +161,7 @@ let environment_overrides () = guard (fun () ->
     (* The same single authority as every other route: unknown versions,
        ZKIR/IR_MAJOR conflicts, and cross-era mixes fail closed here with
        the shared diagnostic instead of silently picking one side. *)
-    let selected =
+    let () =
       match
         Official_external_contract.resolve_version_selection
           ?zkir_version
@@ -169,15 +169,21 @@ let environment_overrides () = guard (fun () ->
           ?ir_major
           ()
       with
-      | Ok selected -> selected
+      | Ok _ -> ()
       | Error detail -> fail "configuration-invalid" detail
     in
-    let zkir_version = match (zkir_version, ir_major) with
-      | (None, Some _) -> Some selected.Official_external_contract.sel_zkir_version
-      | (v, _) -> v in
-    (* ledger_version stays exactly as set: resolve() already falls back to
-       the profile default when it is None, and synthesizing a default here
-       would wrongly contradict non-default profile ledgers. *)
+    (* The env combination was validated above but is never synthesized:
+       an unset CABOL_MIDNIGHT_ZKIR_VERSION stays None (even with
+       IR_MAJOR=3) so resolve() falls back to the selected profile's own
+       pin instead of a hardcoded default that contradicts a 3.1.0
+       profile. Present values are canonicalized (3.1 = 3.1.0). *)
+    let zkir_version =
+      Option.map Official_external_contract.canonical_zkir_version zkir_version
+    in
+    let ledger_version =
+      Option.map Official_external_contract.canonical_ledger_version
+        ledger_version
+    in
     {tool_path=get "ZKIR";tool_sha256=get "ZKIR_SHA256";serializer_revision=get "SERIALIZER_REVISION";ir_minor;zkir_version;ledger_version;ir_major})
 let installed_tools_of_json json = guard(fun () ->
     if string(field "format" json) <> "cabol-midnight-installed-tools" || int(field "version" json) <> 1 then fail "profile-invalid" "Unsupported installed tools metadata";

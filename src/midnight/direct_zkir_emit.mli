@@ -232,7 +232,7 @@ val official_serializer_pin_from_file :
 val official_serializer_pin_path_from_sources :
   ?cli_path:string -> ?env_path:string -> unit -> string option
 val official_serializer_pin_path_from_env : unit -> string option
-val ir_minor_version_from_env : unit -> int
+val ir_minor_version_from_env : ?ir_major:int -> unit -> int
 val ir_major_version_env_var : string
 val ir_major_zkir_version_env_var : string
 val ir_major_version_from_env : unit -> int
@@ -240,7 +240,7 @@ val ir_source_version_string : int -> int -> string
 val v3_var : num_inputs:int -> int -> string
 val v3_canonical_imm : string -> string
 val v3_rewrite_instruction :
-  num_inputs:int -> Yojson.Safe.t -> Yojson.Safe.t
+  num_inputs:int -> dest:int list -> Yojson.Safe.t -> Yojson.Safe.t
 val v3_fuse_impact : Yojson.Safe.t list -> Yojson.Safe.t list
 val v3_uses_of_instruction : Yojson.Safe.t -> Yojson.Safe.t list
 val validate_v3_ssa_ir :
@@ -248,7 +248,10 @@ val validate_v3_ssa_ir :
 val v3_instructions_of_v2 :
   num_inputs:int -> dests:int list list -> Yojson.Safe.t list -> Yojson.Safe.t list
 val v3_typed_inputs :
-  num_inputs:int -> slot_types:string option list -> Yojson.Safe.t list
+  num_inputs:int ->
+  slot_types:string option list ->
+  slot_multi:bool list ->
+  Yojson.Safe.t list
 val v3_typed_outputs :
   return_type:string option ->
   output_operands:(int * string option) list ->

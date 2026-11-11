@@ -595,14 +595,38 @@ let assert_refusal name verb code =
     (name ^ ": expected " ^ code ^ " in [" ^ String.concat ", " codes ^ "]")
     (List.mem code codes)
 
+(* Upstream zkir-v3 instruction set (zkir-v3/src/ir.rs Instruction, serde
+   snake_case with an "op" tag): immediates load via copy, impacts bind
+   public inputs under a guard, and the terminator carries vals. There is
+   no load_constant/load_imm on this line. *)
 let v3_instruction_opcodes =
   [
-    "add"; "mul"; "neg"; "inv"; "not"; "test_eq"; "less_than"; "cond_select";
-    "copy"; "assert"; "constrain_eq"; "constrain_to_boolean"; "constrain_bits";
-    "div_mod_power_of_two"; "reconstitute_field"; "encode"; "transient_hash";
-    "persistent_hash"; "keccak256"; "sha512"; "and"; "or"; "xor"; "slice";
-    "nth"; "concat"; "reverse"; "load_constant"; "to_bytes"; "from_bytes";
-    "public_input"; "private_input"; "impact"; "output";
+    "copy"; "constrain_bits"; "constrain_eq"; "constrain_to_boolean";
+    "cond_select"; "assert"; "test_eq"; "add"; "mul"; "neg"; "inv"; "not";
+    "less_than"; "public_input"; "private_input"; "impact"; "transient_hash";
+    "persistent_hash"; "keccak256"; "hash_to_curve"; "ec_mul";
+    "ec_mul_generator"; "into_coordinates"; "from_coordinates";
+    "div_mod_power_of_two"; "reconstitute_field"; "jubjub_scalar_from_native";
+    "encode"; "into_bytes32"; "from_bytes32"; "bytes32_into_low_high";
+    "bytes32_from_low_high"; "output";
+  ]
+
+(* Value-producing v3 ops name exactly one destination slot (transcript
+   inputs witness one free value each). *)
+let v3_single_output_opcodes =
+  [
+    "copy"; "cond_select"; "test_eq"; "not"; "add"; "mul"; "neg"; "inv";
+    "less_than"; "transient_hash"; "hash_to_curve"; "ec_mul";
+    "ec_mul_generator"; "reconstitute_field"; "jubjub_scalar_from_native";
+    "into_bytes32"; "from_bytes32"; "bytes32_from_low_high";
+    "from_coordinates"; "public_input"; "private_input";
+  ]
+
+(* Value-producing v3 ops naming two or more destination slots. *)
+let v3_multi_output_opcodes =
+  [
+    "persistent_hash"; "keccak256"; "div_mod_power_of_two"; "encode";
+    "into_coordinates"; "bytes32_into_low_high";
   ]
 
 let is_hex_digit = function
@@ -731,7 +755,10 @@ let test_v3_formatting _ =
   assert_equal "-0x01" (E.v3_canonical_imm "-01");
   assert_equal "0xab" (E.v3_canonical_imm "AB")
 
-(* Every %-operand of a v3 instruction, in textual order. *)
+(* Every %-operand read by a v3 instruction, in textual order: upstream
+   operand keys ("val" for copy/constrain, the value keys, guards) plus the
+   elementwise "inputs" and output "vals" lists. Destination "output" /
+   "outputs" names are definitions, not reads. *)
 let v3_operands instructions =
   let refs = ref [] in
   let push = function
@@ -747,8 +774,9 @@ let v3_operands instructions =
           | Some (`String _ as v) -> push v
           | Some (`List items) -> List.iter push items
           | _ -> ())
-        [ "var"; "a"; "b"; "bit"; "cond"; "a_x"; "a_y"; "b_x"; "b_y"; "scalar";
-          "divisor"; "modulus"; "guard"; "inputs"; "vals" ])
+        [ "val"; "a"; "b"; "bit"; "cond"; "a_x"; "a_y"; "b_x"; "b_y"; "scalar";
+          "divisor"; "modulus"; "guard"; "input"; "bytes"; "native"; "point";
+          "inputs"; "vals" ])
     instructions;
   List.rev !refs
 
@@ -790,19 +818,30 @@ let test_v3_envelope _ =
   (match List.assoc_opt "num_inputs" (json_assoc candidate) with
   | Some _ -> assert_failure "v3 must not carry positional num_inputs"
   | None -> ());
-  (* Typed inputs: one framed declaration per slot, named %inK, carrying
-     the wire's v3 type plus its encoded length. *)
+  (* Typed inputs: exactly {"name", "type"} per slot (upstream
+     TypedIdentifier), named %inK. Decomposed multi-field wires surface as
+     one native scalar per slot. *)
   let inputs = json_field "inputs" candidate |> json_list in
   assert_bool "v3 inputs nonempty" (inputs <> []);
   List.iteri
     (fun index input ->
+      let fields = json_assoc input in
+      let names = List.sort compare (List.map fst fields) in
+      assert_equal ~msg:("v3 input keys: %in" ^ string_of_int index)
+        [ "name"; "type" ] names;
       let name = json_field "name" input |> json_string in
       assert_equal (Printf.sprintf "%%in%d" index) name;
       let typ = json_field "type" input |> json_string in
-      assert_bool ("v3 input type nonempty: " ^ name) (typ <> "");
-      let encoded = json_field "encodedLen" input |> json_int in
-      assert_bool ("v3 input encodedLen positive: " ^ name) (encoded >= 1))
+      assert_bool ("v3 input type nonempty: " ^ name) (typ <> ""))
     inputs;
+  (* The ABI-to-v3 wire framing survives in the candidate map sidecar. *)
+  let map = json_field "officialIrSourceJsonCandidateMap" row in
+  (match map with
+  | `Null -> assert_failure "ready v3 candidate must carry a map"
+  | json -> (
+      match List.assoc_opt "inputWireTypes" (json_assoc json) with
+      | Some (`List (_ :: _)) -> ()
+      | _ -> assert_failure "v3 map carries nonempty inputWireTypes"));
   (* Outputs mirror the emitted output instructions exactly: the board
      entry points return nothing, so outputs is the empty list. *)
   let text2 = E.official_text_json ~ir_major:2 ir in
@@ -825,26 +864,70 @@ let test_v3_envelope _ =
     (fun output ->
       assert_bool "v3 output type nonempty" (json_string output <> ""))
     outputs;
-  (* Instructions: supported opcodes, canonical immediates, and no raw
-     numeric references in any operand position. *)
+  (* Instructions: upstream zkir-v3 schema. Supported opcodes, canonical
+     immediates wherever an immediate operand appears, no raw numeric
+     references in any operand position, and per-op field shapes:
+     value producers name their destination slot(s), constrain/copy read
+     "val" (never "var"), and impact carries only guard + inputs. *)
+  let is_imm_operand = function
+    | `String s ->
+        (String.length s >= 2 && String.sub s 0 2 = "0x")
+        || (String.length s >= 3 && String.sub s 0 3 = "-0x")
+    | _ -> false
+  in
+  let rec check_canonical = function
+    | `String _ as v ->
+        if is_imm_operand v then
+          assert_bool
+            ("v3 immediate canonical hex: " ^ Yojson.Safe.to_string v)
+            (is_canonical_v3_imm v)
+    | `List items -> List.iter check_canonical items
+    | _ -> ()
+  in
   let instructions = json_field "instructions" candidate |> json_list in
   assert_bool "v3 instructions nonempty" (instructions <> []);
   List.iter
     (fun instruction ->
+      let fields = json_assoc instruction in
       let op = json_field "op" instruction |> json_string in
       assert_bool
         ("v3 opcode supported: " ^ op)
         (List.mem op v3_instruction_opcodes);
-      (match List.assoc_opt "imm" (json_assoc instruction) with
-      | Some imm -> assert_bool "v3 imm canonical hex" (is_canonical_v3_imm imm)
-      | None -> ());
+      List.iter check_canonical (List.map snd fields);
       List.iter
         (fun key ->
-          match List.assoc_opt key (json_assoc instruction) with
+          match List.assoc_opt key fields with
           | Some (`Int _) ->
               assert_failure ("v3 " ^ op ^ "." ^ key ^ " must be %-prefixed")
           | _ -> ())
-        [ "var"; "a"; "b"; "bit"; "cond"; "guard" ])
+        [ "val"; "a"; "b"; "bit"; "cond"; "guard" ];
+      assert_bool
+        ("v3 " ^ op ^ " never carries var")
+        (List.assoc_opt "var" fields = None);
+      assert_bool
+        ("v3 " ^ op ^ " never carries load_imm/load_constant")
+        (op <> "load_imm" && op <> "load_constant");
+      if List.mem op v3_single_output_opcodes then (
+        match List.assoc_opt "output" fields with
+        | Some (`String _) -> ()
+        | _ -> assert_failure ("v3 " ^ op ^ " names its output slot"));
+      if List.mem op v3_multi_output_opcodes then (
+        match List.assoc_opt "outputs" fields with
+        | Some (`List (_ :: _)) -> ()
+        | _ -> assert_failure ("v3 " ^ op ^ " names its output slots"));
+      if op = "constrain_bits" || op = "constrain_to_boolean" || op = "copy"
+      then (
+        match List.assoc_opt "val" fields with
+        | Some _ -> ()
+        | None -> assert_failure ("v3 " ^ op ^ " reads val"));
+      if op = "impact" then
+        assert_equal ~msg:"v3 impact keys"
+          [ "guard"; "inputs"; "op" ]
+          (List.sort compare (List.map fst fields));
+      if op = "output" then (
+        match List.assoc_opt "vals" fields with
+        | Some (`List [ _ ]) -> ()
+        | _ -> assert_failure "v3 output carries a single val"))
     instructions;
   let ops =
     List.map
@@ -870,6 +953,66 @@ let test_v3_envelope _ =
   if List.mem "impact" ops then
     assert_contains "v3 text fuses impact" "impact" text3
   else assert_not_contains "v3 text has no impact" "impact" text3
+
+(* post_message lowers one Bytes<64> ABI argument into three native-scalar
+   field slots (%in0..%in2, constrained via constrain_bits 16/248/248).
+   Upstream TypedIdentifier is exactly {"name", "type"}, so the v3 envelope
+   declares one native scalar per slot: three inputs, each
+   {"name": "%inK", "type": "Scalar<BLS12-381>"} with no extra keys, and the
+   summed encoded_len across inputs equals numInputs (3). The Bytes<64>
+   framing (3 slots) is preserved in the candidate map's inputWireTypes. *)
+let test_v3_post_message_inputs _ =
+  let module E = Cabol_midnight.Direct_zkir_emit in
+  let ir = lower_board () in
+  let text3 = E.official_text_json ~ir_major:3 ir in
+  let rows = circuits_of_text text3 in
+  let row =
+    match
+      List.find_opt
+        (fun row ->
+          match json_field "compactName" row with
+          | `String name -> name = "post_message"
+          | _ -> false)
+        rows
+    with
+    | Some row -> row
+    | None -> assert_failure "board has a post_message circuit"
+  in
+  let candidate =
+    match json_field "officialIrSourceJsonCandidate" row with
+    | `Null -> assert_failure "post_message carries a v3 candidate"
+    | json -> json
+  in
+  let inputs = json_field "inputs" candidate |> json_list in
+  assert_equal ~msg:"post_message declares three input slots" 3
+    (List.length inputs);
+  List.iteri
+    (fun index input ->
+      let fields = json_assoc input in
+      let names = List.sort compare (List.map fst fields) in
+      assert_equal ~msg:"post_message input keys" [ "name"; "type" ] names;
+      assert_equal
+        (Printf.sprintf "%%in%d" index)
+        (json_field "name" input |> json_string);
+      assert_equal ~msg:"post_message slot is a native scalar"
+        "Scalar<BLS12-381>"
+        (json_field "type" input |> json_string))
+    inputs;
+  (* Every slot contributes exactly one encoded field: 3 slots, numInputs 3. *)
+  let num_inputs = List.length inputs in
+  assert_equal ~msg:"post_message slot count is numInputs" 3 num_inputs;
+  assert_equal ~msg:"post_message returns nothing" []
+    (json_field "outputs" candidate |> json_list);
+  let map = json_field "officialIrSourceJsonCandidateMap" row in
+  (match map with
+  | `Null -> assert_failure "post_message carries a candidate map"
+  | json -> (
+      match List.assoc_opt "inputWireTypes" (json_assoc json) with
+      | Some (`List [ `Assoc wire ]) -> (
+          assert_equal (`String "Bytes<64>")
+            (List.assoc "compactType" wire);
+          assert_equal (`Int 3) (List.assoc "slots" wire))
+      | _ -> assert_failure "post_message map pins one Bytes<64> input wire"))
 
 (* §5.1: SSA well-formedness on a compiled CABOL contract under ir_major=3.
    Building the v3 text runs validate_v3_ssa_ir over the exact
@@ -918,22 +1061,33 @@ let test_v3_ssa_on_board _ =
     operands
 
 (* The validator is load-bearing, not vacuous: unbound operands, double
-   definitions, and dest/stream length mismatches all fail closed, while a
-   well-formed stream passes. *)
+   definitions, dest/stream length mismatches, and JSON output/outputs
+   fields disagreeing with the destination log all fail closed, while a
+   well-formed stream passes. Vectors use the upstream schema (copy for
+   immediates, output naming the destination slot). *)
 let test_v3_ssa_validator_unit _ =
   let module E = Cabol_midnight.Direct_zkir_emit in
-  (* Value producers carry no operand-naming field: their destination
-     slots come from the emission-time log, so the JSON only names uses. *)
-  let load_in0 =
-    `Assoc [ ("op", `String "load_constant"); ("imm", `String "0x01") ]
-  in
-  let add_in1_v0 =
+  let copy_imm_in0 =
     `Assoc
-      [ ("op", `String "add"); ("a", `String "%in1"); ("b", `String "%v0") ]
+      [
+        ("op", `String "copy");
+        ("val", `String "0x01");
+        ("output", `String "%v0");
+      ]
   in
-  (* Well-formed: %in0/%in1 bound by inputs, %v0/%v1 defined once in order. *)
+  let add_in1_v0_v1 =
+    `Assoc
+      [
+        ("op", `String "add");
+        ("a", `String "%in1");
+        ("b", `String "%v0");
+        ("output", `String "%v1");
+      ]
+  in
+  (* Well-formed: %in0/%in1 bound by inputs, %v0/%v1 defined once in order,
+     output fields matching the destination log. *)
   E.validate_v3_ssa_ir ~num_inputs:2 ~dests:[ [ 2 ]; [ 3 ] ]
-    [ load_in0; add_in1_v0 ];
+    [ copy_imm_in0; add_in1_v0_v1 ];
   (* Unbound operand fails closed. *)
   (try
      E.validate_v3_ssa_ir ~num_inputs:2 ~dests:[ [ 2 ] ]
@@ -943,6 +1097,7 @@ let test_v3_ssa_validator_unit _ =
              ("op", `String "add");
              ("a", `String "%in1");
              ("b", `String "%v9");
+             ("output", `String "%v0");
            ];
        ];
      assert_failure "unbound operand must fail closed"
@@ -950,20 +1105,48 @@ let test_v3_ssa_validator_unit _ =
   (* Double definition fails closed. *)
   (try
      E.validate_v3_ssa_ir ~num_inputs:1 ~dests:[ [ 1 ]; [ 1 ] ]
-       [ load_in0; load_in0 ];
+       [ copy_imm_in0; copy_imm_in0 ];
      assert_failure "double definition must fail closed"
    with Invalid_argument _ -> ());
   (* Dest log / stream length mismatch fails closed. *)
   (try
      E.validate_v3_ssa_ir ~num_inputs:1 ~dests:[ [ 1 ] ]
-       [ load_in0; load_in0 ];
+       [ copy_imm_in0; copy_imm_in0 ];
      assert_failure "dest length mismatch must fail closed"
+   with Invalid_argument _ -> ());
+  (* A JSON output disagreeing with the destination log fails closed. *)
+  (try
+     E.validate_v3_ssa_ir ~num_inputs:2 ~dests:[ [ 2 ] ]
+       [
+         `Assoc
+           [
+             ("op", `String "add");
+             ("a", `String "%in1");
+             ("b", `String "%in0");
+             ("output", `String "%v9");
+           ];
+       ];
+     assert_failure "output/dest mismatch must fail closed"
+   with Invalid_argument _ -> ());
+  (* A JSON outputs list disagreeing with the destination log fails closed. *)
+  (try
+     E.validate_v3_ssa_ir ~num_inputs:2 ~dests:[ [ 2; 3 ] ]
+       [
+         `Assoc
+           [
+             ("op", `String "persistent_hash");
+             ("inputs", `List [ `String "%in0" ]);
+             ("outputs", `List [ `String "%v0" ]);
+           ];
+       ];
+     assert_failure "outputs/dest mismatch must fail closed"
    with Invalid_argument _ -> ())
 
-(* §5.2: in-place impact fusion preserves instruction order and keeps guard
-   groups separate. A contiguous declare/skip run fuses at its own
-   position; a guard change mid-run closes the impact and opens a new one;
-   any other instruction breaks the run. *)
+(* §5.2: in-place impact fusion (upstream Impact { guard, inputs }).
+   A declare binds to its own skip: pending declares accumulate until the
+   next skip assigns them a guard; a guard change closes the run and opens
+   a new one; any other instruction flushes at its position. A declare
+   after a skip never joins the previous guard's run. *)
 let test_v3_fusion_unit _ =
   let module E = Cabol_midnight.Direct_zkir_emit in
   let declare name =
@@ -977,19 +1160,35 @@ let test_v3_fusion_unit _ =
         ("count", `Int count);
       ]
   in
-  let load name =
+  let copy imm output =
     `Assoc
-      [ ("op", `String "load_constant"); ("var", `String name); ("imm", `String "0x01") ]
+      [
+        ("op", `String "copy");
+        ("val", `String imm);
+        ("output", `String output);
+      ]
+  in
+  let assert_impact json ~guard ~inputs =
+    match json with
+    | `Assoc fields ->
+        let names = List.sort compare (List.map fst fields) in
+        assert_equal ~msg:"impact keys" [ "guard"; "inputs"; "op" ] names;
+        assert_equal (`String "impact") (List.assoc "op" fields);
+        assert_equal (`String guard) (List.assoc "guard" fields);
+        assert_equal
+          (`List (List.map (fun name -> `String name) inputs))
+          (List.assoc "inputs" fields)
+    | _ -> assert_failure "expected an impact instruction"
   in
   let fused =
     E.v3_fuse_impact
       [
-        load "%v0";
+        copy "0x01" "%v0";
         declare "%v1";
         skip "%v0" 1;
         declare "%v2";
         skip "%v0" 2;
-        load "%v3";
+        copy "0x02" "%v3";
         declare "%v4";
         skip "%v5" 1;
       ]
@@ -997,44 +1196,41 @@ let test_v3_fusion_unit _ =
   let ops =
     List.map (fun i -> json_field "op" i |> json_string) fused
   in
-  assert_equal [ "load_constant"; "impact"; "load_constant"; "impact" ] ops;
-  (match List.nth fused 1 with
-  | `Assoc fields ->
-      assert_equal (`String "%v0") (List.assoc "guard" fields);
-      assert_equal
-        (`List [ `String "%v1"; `String "%v2" ])
-        (List.assoc "vals" fields);
-      assert_equal (`Int 3) (List.assoc "skipped" fields)
-  | _ -> assert_failure "first fused impact shape");
-  (match List.nth fused 3 with
-  | `Assoc fields ->
-      assert_equal (`String "%v5") (List.assoc "guard" fields);
-      assert_equal (`List [ `String "%v4" ]) (List.assoc "vals" fields);
-      assert_equal (`Int 1) (List.assoc "skipped" fields)
-  | _ -> assert_failure "second fused impact shape");
+  assert_equal [ "copy"; "impact"; "copy"; "impact" ] ops;
+  assert_impact (List.nth fused 1) ~guard:"%v0" ~inputs:[ "%v1"; "%v2" ];
+  assert_impact (List.nth fused 3) ~guard:"%v5" ~inputs:[ "%v4" ];
   (* A guard change mid-run splits the impact in place. *)
   let split =
     E.v3_fuse_impact [ declare "%v1"; skip "%v0" 1; skip "%v5" 2 ]
   in
   assert_equal 2 (List.length split);
-  (match List.nth split 0 with
-  | `Assoc fields ->
-      assert_equal (`String "%v0") (List.assoc "guard" fields);
-      assert_equal (`List [ `String "%v1" ]) (List.assoc "vals" fields);
-      assert_equal (`Int 1) (List.assoc "skipped" fields)
-  | _ -> assert_failure "split impact head shape");
-  (match List.nth split 1 with
-  | `Assoc fields ->
-      assert_equal (`String "%v5") (List.assoc "guard" fields);
-      assert_equal (`List []) (List.assoc "vals" fields);
-      assert_equal (`Int 2) (List.assoc "skipped" fields)
-  | _ -> assert_failure "split impact tail shape")
+  assert_impact (List.nth split 0) ~guard:"%v0" ~inputs:[ "%v1" ];
+  assert_impact (List.nth split 1) ~guard:"%v5" ~inputs:[];
+  (* A declare after a skip binds to its own skip: different guards fuse
+     to two separate impacts; one shared guard fuses to a single impact. *)
+  let different_guards =
+    E.v3_fuse_impact
+      [ declare "%v1"; skip "%v0" 1; declare "%v2"; skip "%v5" 1 ]
+  in
+  assert_equal 2 (List.length different_guards);
+  assert_impact (List.nth different_guards 0) ~guard:"%v0" ~inputs:[ "%v1" ];
+  assert_impact (List.nth different_guards 1) ~guard:"%v5" ~inputs:[ "%v2" ];
+  let same_guard =
+    E.v3_fuse_impact
+      [ declare "%v1"; skip "%v0" 1; declare "%v2"; skip "%v0" 1 ]
+  in
+  assert_equal 1 (List.length same_guard);
+  assert_impact (List.nth same_guard 0) ~guard:"%v0"
+    ~inputs:[ "%v1"; "%v2" ];
+  (* Orphan declares (no skip) fuse under a constant-true guard. *)
+  let orphaned = E.v3_fuse_impact [ declare "%v1"; copy "0x01" "%v0" ] in
+  assert_equal 2 (List.length orphaned);
+  assert_impact (List.nth orphaned 0) ~guard:"0x01" ~inputs:[ "%v1" ]
 
 (* In-place fusion on the real contract: dropping annotations must not move
    any value instruction. The v3 non-impact opcode sequence equals the v2
-   opcode sequence with declare_pub_input/pi_skip removed (load_constant
-   maps back to load_imm), and one impact is emitted per v2 annotation
-   run. *)
+   opcode sequence with declare_pub_input/pi_skip removed (copy maps back
+   to load_imm), and one impact is emitted per v2 annotation run. *)
 let test_v3_fusion_order_on_board _ =
   let module E = Cabol_midnight.Direct_zkir_emit in
   let ir = lower_board () in
@@ -1052,7 +1248,7 @@ let test_v3_fusion_order_on_board _ =
     | `Null -> assert_failure "ready v3 candidate must carry JSON"
     | json -> json
   in
-  let norm2 = function "load_imm" -> "load_constant" | op -> op in
+  let norm2 = function "load_imm" -> "copy" | op -> op in
   let ops2 =
     List.filter_map
       (fun i ->
@@ -1298,14 +1494,16 @@ let read_all path =
     ~finally:(fun () -> close_in_noerr channel)
     (fun () -> really_input_string channel (in_channel_length channel))
 
-let run_legacy_summary contract_path output_dir =
+let run_legacy_summary ?(extra_args = []) contract_path output_dir =
   let bin = cabol_binary () in
   let stdout_path = Filename.temp_file "caboltest" ".stdout" in
   let stderr_path = Filename.temp_file "caboltest" ".stderr" in
   let stdout_fd = Unix.openfile stdout_path [ Unix.O_WRONLY ] 0o600 in
   let stderr_fd = Unix.openfile stderr_path [ Unix.O_WRONLY ] 0o600 in
   let argv =
-    [| bin; "compile"; "--midnight-summary-json"; contract_path; "-o"; output_dir |]
+    Array.of_list
+      ([ bin; "compile" ] @ extra_args
+      @ [ "--midnight-summary-json"; contract_path; "-o"; output_dir ])
   in
   let pid = Unix.create_process bin argv Unix.stdin stdout_fd stderr_fd in
   Unix.close stdout_fd;
@@ -1373,6 +1571,77 @@ let test_legacy_cli_fail_closed _ =
           (list_files_recursive text_dir)
       in
       assert_bool "v3 candidate files written" (v3 <> []))
+
+(* CLI version flags reach the legacy route: --ir-major 3 and
+   --zkir-version 3.0.0 (with env unset) emit *.ir-source-v3.zkir with
+   version {major: 3, minor: 0}, while --ir-major 3 --zkir-version 2.1.0
+   fails closed with MIDNIGHT-VERSION-001 and writes zero files. *)
+let v3_candidate_version path =
+  match Yojson.Safe.from_file path with
+  | `Assoc fields -> (
+      match List.assoc_opt "version" fields with
+      | Some (`Assoc version) -> (
+          match
+            ( List.assoc_opt "major" version,
+              List.assoc_opt "minor" version )
+          with
+          | Some (`Int major), Some (`Int minor) -> (major, minor)
+          | _ -> assert_failure ("v3 candidate has a version: " ^ path))
+      | _ -> assert_failure ("v3 candidate has a version: " ^ path))
+  | _ -> assert_failure ("v3 candidate is an object: " ^ path)
+
+let assert_v3_candidate_files output_dir =
+  let text_dir = Filename.concat output_dir "direct-zkir/official-text" in
+  assert_bool "official text written" (Sys.file_exists text_dir);
+  let v3 =
+    List.filter
+      (fun path ->
+        let suffix = ".ir-source-v3.zkir" in
+        let n = String.length path and m = String.length suffix in
+        n >= m && String.sub path (n - m) m = suffix)
+      (list_files_recursive text_dir)
+  in
+  assert_bool "v3 candidate files written" (v3 <> []);
+  List.iter
+    (fun path ->
+      assert_equal ~msg:("v3 candidate version: " ^ path) (3, 0)
+        (v3_candidate_version path))
+    v3
+
+let test_legacy_cli_version_flags _ =
+  let contract = project_file "examples/midnight/privacy_bulletin_board.cabol" in
+  (* --ir-major 3 with a clean environment selects the v3 line. *)
+  clear_version_env (fun () ->
+      let output_dir = Filename.temp_dir "caboltest" "cliv3" in
+      let _, _, stderr =
+        run_legacy_summary ~extra_args:[ "--ir-major"; "3" ] contract
+          output_dir
+      in
+      assert_not_contains "no version diagnostic" "MIDNIGHT-VERSION-001"
+        stderr;
+      assert_v3_candidate_files output_dir);
+  (* --zkir-version 3.0.0 with a clean environment selects v3 at minor 0. *)
+  clear_version_env (fun () ->
+      let output_dir = Filename.temp_dir "caboltest" "cliv3" in
+      let _, _, stderr =
+        run_legacy_summary ~extra_args:[ "--zkir-version"; "3.0.0" ] contract
+          output_dir
+      in
+      assert_not_contains "no version diagnostic" "MIDNIGHT-VERSION-001"
+        stderr;
+      assert_v3_candidate_files output_dir);
+  (* A cross-era CLI mix fails closed before writing anything. *)
+  clear_version_env (fun () ->
+      let output_dir = Filename.temp_dir "caboltest" "cliv3conflict" in
+      let exit_code, _, stderr =
+        run_legacy_summary
+          ~extra_args:[ "--ir-major"; "3"; "--zkir-version"; "2.1.0" ]
+          contract output_dir
+      in
+      assert_bool "conflict exits nonzero" (exit_code <> 0);
+      assert_contains "conflict diagnostic" "MIDNIGHT-VERSION-001" stderr;
+      assert_equal ~msg:"conflict writes no artifacts" []
+        (list_files_recursive output_dir))
 
 (* The ledger-v9 map-key gate rejects nested Vector/Map keys on the v3
    emission path while scalar/bytes keys pass silently. *)
@@ -1798,6 +2067,129 @@ let test_backend_v9_replay _ =
        "official-proof-runner-replay-transcript-ops-ledger-v9-conformance"
        failures_conformance)
 
+(* CABOL_MIDNIGHT_IR_MAJOR=3 against the v9 profile fixture (zkir 3.1.0)
+   passes Direct_toolchain version matching: no ZKIR version is
+   synthesized, so the profile's own 3.1.0 pin applies and only the tool
+   binary probe fails (path = null). *)
+let test_toolchain_ir_major_v9_profile _ =
+  let module T = Cabol_midnight.Direct_toolchain in
+  let profile =
+    match T.profile_of_json (v9_profile_json ()) with
+    | Error e -> assert_failure ("v9 fixture must parse: " ^ e.T.detail)
+    | Ok profile -> profile
+  in
+  with_env [ ("CABOL_MIDNIGHT_IR_MAJOR", "3") ] (fun () ->
+      let environment =
+        match T.environment_overrides () with
+        | Error e ->
+            assert_failure ("env overrides must parse: " ^ e.T.detail)
+        | Ok environment -> environment
+      in
+      assert_equal ~msg:"IR_MAJOR=3 synthesizes no ZKIR pin" None
+        environment.T.zkir_version;
+      assert_equal ~msg:"IR_MAJOR=3 survives" (Some 3) environment.T.ir_major;
+      match T.resolve ~environment profile with
+      | Ok _ ->
+          assert_failure "resolve without a tool binary must not succeed"
+      | Error e ->
+          assert_equal
+            ~msg:"version matching passes; only the binary probe fails"
+            "tool-pin-missing" e.T.code)
+
+(* The production replay path threads ~ledger_v9 into
+   replay_map_lookup_evidence_validation: a non-canonical transcript key
+   parses on the default v2/v8 line but is rejected in v9 mode, and the
+   ledger-9.1.0.x era selection is what the compile route uses to arm it. *)
+let test_production_replay_ledger_v9 _ =
+  let module B = Cabol_midnight.Backend in
+  let module O = Cabol_midnight.Official_external_contract in
+  let atom length =
+    `Assoc
+      [
+        ("tag", `String "atom");
+        ( "value",
+          `Assoc [ ("tag", `String "bytes"); ("length", `Int length) ] );
+      ]
+  in
+  let leaf bytes = `List (List.map (fun b -> `Int b) bytes) in
+  let aligned leaves atoms =
+    `Assoc [ ("value", `List leaves); ("alignment", `List atoms) ]
+  in
+  let stack_entry = `Assoc [ ("tag", `String "stack") ] in
+  let value_entry v = `Assoc [ ("tag", `String "value"); ("value", v) ] in
+  let big_key = aligned [ leaf (List.init 32 (fun _ -> 255)) ] [ atom 32 ] in
+  let program =
+    `List
+      [
+        `Assoc [ ("dup", `Assoc [ ("n", `Int 0) ]) ];
+        `Assoc
+          [
+            ( "idx",
+              `Assoc
+                [
+                  ("cached", `Bool true);
+                  ("pushPath", `Bool false);
+                  ("path", `List [ stack_entry ]);
+                ] );
+          ];
+        `Assoc
+          [
+            ( "idx",
+              `Assoc
+                [
+                  ("cached", `Bool false);
+                  ("pushPath", `Bool false);
+                  ("path", `List [ value_entry big_key ]);
+                ] );
+          ];
+        `Assoc
+          [
+            ( "popeq",
+              `Assoc
+                [
+                  ("cached", `Bool false);
+                  ( "result",
+                    aligned [ leaf [ 7 ] ] [ atom 1 ] );
+                ] );
+          ];
+      ]
+  in
+  let adapter =
+    `Assoc [ ("mapLookupEvidence", `List [ `Assoc [] ]) ]
+  in
+  let replay = `Assoc [ ("transcriptOps", `List [ program ]) ] in
+  let has_code code failures =
+    List.exists
+      (fun failure ->
+        let needle = code ^ ":" in
+        let n = String.length failure
+        and m = String.length needle in
+        n >= m && String.sub failure 0 m = needle)
+      failures
+  in
+  let failures_v9, _ =
+    B.replay_map_lookup_evidence_validation ~proof_semantic_spoofed:false
+      ~ledger_v9:true adapter replay
+  in
+  assert_bool "v9 rejects the non-canonical key on the replay path"
+    (has_code "official-proof-runner-replay-transcript-ops-malformed"
+       failures_v9);
+  let failures_v2, _ =
+    B.replay_map_lookup_evidence_validation ~proof_semantic_spoofed:false
+      adapter replay
+  in
+  assert_bool "default line keeps standing replay behavior"
+    (not
+       (has_code "official-proof-runner-replay-transcript-ops-malformed"
+          failures_v2));
+  (* The compile route arms v9 mode exactly on the V3_ledger9 era. *)
+  with_env [ ("CABOL_MIDNIGHT_LEDGER_VERSION", "9.1.0.1") ] (fun () ->
+      match O.version_selection_of_env () with
+      | Error detail -> assert_failure ("ledger 9 must select v3: " ^ detail)
+      | Ok selection ->
+          assert_equal ~msg:"ledger 9.1.0.1 selects IR major 3" 3
+            selection.O.sel_ir_major)
+
 let test_control_flow_refusals _ =
   (* Lane 44 r7 / Fable note #5: explicit non-goals, deterministically refused. *)
   assert_refusal "PERFORM TIMES" "PERFORM 3 TIMES\n        MOVE 1 TO COUNTER\n    END-PERFORM." "MIDNIGHT-PERFORM-011";
@@ -1828,6 +2220,7 @@ let suite =
         "unified-selection" >:: test_unified_selection;
         "v3-formatting" >:: test_v3_formatting;
         "v3-envelope" >:: test_v3_envelope;
+        "v3-post-message-inputs" >:: test_v3_post_message_inputs;
         "v3-ssa-on-board" >:: test_v3_ssa_on_board;
         "v3-ssa-validator-unit" >:: test_v3_ssa_validator_unit;
         "v3-fusion-unit" >:: test_v3_fusion_unit;
@@ -1838,6 +2231,10 @@ let suite =
         "legacy-manifest-pins" >:: test_legacy_manifest_pins;
         "v3-filenames" >:: test_v3_filenames;
         "legacy-cli-fail-closed" >:: test_legacy_cli_fail_closed;
+        "legacy-cli-version-flags" >:: test_legacy_cli_version_flags;
+        "toolchain-ir-major-v9-profile"
+        >:: test_toolchain_ir_major_v9_profile;
+        "production-replay-ledger-v9" >:: test_production_replay_ledger_v9;
         "v9-map-key-gate" >:: test_v9_map_key_gate;
         "noop-rejection" >:: test_noop_rejection;
         "canonical-field" >:: test_canonical_field;

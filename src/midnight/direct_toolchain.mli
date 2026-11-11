@@ -31,7 +31,8 @@ val resolve : ?cli:overrides -> ?environment:overrides ->
 (** Field precedence: CLI, profile, environment, installed defaults. An explicit
     empty/invalid value is an error. Paths must be absolute; no PATH search. *)
 
-val environment_overrides : unit -> (overrides, error) result
+val environment_overrides :
+  ?getenv:(string -> string option) -> unit -> (overrides, error) result
 (** Reads product variables CABOL_MIDNIGHT_ZKIR, _ZKIR_SHA256,
     _SERIALIZER_REVISION, _IR_MINOR, _ZKIR_VERSION/_LEDGER_VERSION/_IR_MAJOR.
     Invalid explicit values are not ignored.

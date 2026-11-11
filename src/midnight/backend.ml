@@ -2914,11 +2914,11 @@ let official_text_candidate_path circuit =
 let official_text_candidate_map_path circuit =
   official_text_candidate_path circuit ^ ".map.json"
 
-let official_ir_source_candidate_path circuit =
-  Printf.sprintf "direct-zkir/official-text/%s.ir-source-v2.zkir" circuit
+let official_ir_source_candidate_path ?ir_major circuit =
+  Direct_zkir_emit.official_ir_source_candidate_path ?ir_major circuit
 
-let official_ir_source_candidate_map_path circuit =
-  official_ir_source_candidate_path circuit ^ ".map.json"
+let official_ir_source_candidate_map_path ?ir_major circuit =
+  official_ir_source_candidate_path ?ir_major circuit ^ ".map.json"
 
 let fake_serializer_artifact_status_json ~path ~artifact_kind state =
   let content =
@@ -11074,8 +11074,19 @@ let official_verified_replay_run_summary_json run =
       ("proofRunnerOutputValidation", run.verified_replay_output_validation);
     ]
 
+(* ledger-v9 replay conformance follows the selected era: v3/v9 era
+   selection activates the transcript bundle on the production replay
+   path, while the frozen v2/v8 line keeps the historical behavior. *)
+let ledger_v9_of_env () =
+  match Official_external_contract.version_selection_of_env () with
+  | Ok selection ->
+      selection.Official_external_contract.sel_ir_major = 3
+  | Error _ -> false
+
 let official_replay_input_validation_json ~requested_official ~output_dir
-    ~midnight_abi ~proof_artifacts_file ~replay_input_path =
+    ~midnight_abi ~proof_artifacts_file
+    ?(ledger_v9 = ledger_v9_of_env ())
+    ~replay_input_path () =
   let file_status =
     match replay_input_path with
     | None -> `Null
@@ -11301,7 +11312,7 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                         replay_map_lookup_evidence_validation ~midnight_abi
                           ~proof_semantic_spoofed:
                             (proof_semantic_spoof_failures <> [])
-                          row replay_json
+                          ~ledger_v9 row replay_json
                     | _ -> ([], [])
                   in
                   let witness_failures, witness_rows = validate "witnessReturns" in
@@ -12589,6 +12600,7 @@ let proof_output_validation_json ~expected_circuit ~output_contract
 let official_proof_runner_contract_result ?proof_artifacts_file
     ?preflight_version_probe_result ~requested_official ~output_dir
     ~official_proof_runner_config ~official_proof_tool_lifecycle ~midnight_abi
+    ?(ledger_v9 = ledger_v9_of_env ())
     () =
   let runner_command = official_proof_runner_config.runner_command in
   let replay_input_path =
@@ -13157,6 +13169,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file
 	                      ~output_dir ~midnight_abi
 	                      ~proof_artifacts_file:proof_artifacts
 	                      ~replay_input_path:(Some replay_input)
+	                      ~ledger_v9 ()
 	                  in
 	                  if not validation.replay_input_valid then
 	                    let runtime_status =
@@ -16909,10 +16922,30 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
     ?(official_proof_tool_config = official_proof_tool_config_from_env ())
     ?(official_proof_runner_config = official_proof_runner_config_from_env ())
     ?(official_serializer_tool_config = official_serializer_tool_config_from_env ())
-    ?official_serializer_pin
+    ?official_serializer_pin ?ir_minor ?ir_major ?ledger_v9
     ~output_dir (base_ir : Midnight_ir.t) =
   let timings = Phase_timings.from_env () in
   let time phase body = Phase_timings.with_phase timings phase body in
+  (* Explicit CLI/env version selection wins; otherwise the single version
+     authority resolves the effective line from the environment. The
+     defaults preserve the v2/v8 line byte-identically. *)
+  let effective_ir_major =
+    match ir_major with
+    | Some major -> major
+    | None -> Direct_zkir_emit.ir_major_version_from_env ()
+  in
+  let effective_ir_minor =
+    match ir_minor with
+    | Some minor -> minor
+    | None ->
+        Direct_zkir_emit.ir_minor_version_from_env
+          ~ir_major:effective_ir_major ()
+  in
+  let effective_ledger_v9 =
+    match ledger_v9 with
+    | Some selected -> selected
+    | None -> effective_ir_major = 3
+  in
   time Compile_ir (fun () ->
   ensure_dir output_dir;
   let mode_diagnostics = backend_mode_diagnostics backend_mode in
@@ -17004,7 +17037,8 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
   in
   let direct_zkir_official_text =
     time Official_text (fun () ->
-      Direct_zkir_emit.render_official_text ?official_serializer_pin ir)
+      Direct_zkir_emit.render_official_text ~ir_minor:effective_ir_minor
+        ~ir_major:effective_ir_major ?official_serializer_pin ir)
   in
   let direct_zkir_raw_preview =
     time Raw_preview (fun () -> Direct_zkir_raw_preview.render ir)
@@ -17265,6 +17299,7 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
       ~official_proof_runner_config:official_proof_runner_preflight_config
       ~official_proof_tool_lifecycle
       ~midnight_abi:midnight_abi_sidecar_json
+      ~ledger_v9:effective_ledger_v9
       ())
   in
   let replay_input_requested =
@@ -17300,6 +17335,7 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
         ~official_proof_runner_config
         ~official_proof_tool_lifecycle
         ~midnight_abi:midnight_abi_sidecar_json
+        ~ledger_v9:effective_ledger_v9
         ()
     else official_proof_runner_preflight_contract)
   in
@@ -17473,8 +17509,8 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
    Midnight_js_package.emit_package ~output_dir
      ~contract_name:final_ir.Midnight_ir.contract_name
      ~backend_mode:(backend_mode_name backend_mode)
-     ~ir_minor:(Direct_zkir_emit.ir_minor_version_from_env ())
-     ~ir_major:(Direct_zkir_emit.ir_major_version_from_env ())
+     ~ir_minor:effective_ir_minor
+     ~ir_major:effective_ir_major
      ~exec_ir_text:(time Exec_ir (fun () -> Exec_ir_emit.render ir)) ~circuits:package_circuits);
   { ir = final_ir; compact_source; diagnostics; artifact_manifest; output_dir })
 
@@ -17484,7 +17520,7 @@ let compile_to_directory ?(invoke_toolchain = true)
     ?(official_proof_tool_config = official_proof_tool_config_from_env ())
     ?(official_proof_runner_config = official_proof_runner_config_from_env ())
     ?(official_serializer_tool_config = official_serializer_tool_config_from_env ())
-    ?official_serializer_pin
+    ?official_serializer_pin ?ir_minor ?ir_major ?ledger_v9
     ~output_dir program =
   let timings = Phase_timings.from_env () in
   let time phase body = Phase_timings.with_phase timings phase body in
@@ -17501,7 +17537,8 @@ let compile_to_directory ?(invoke_toolchain = true)
   compile_ir_to_directory ~invoke_toolchain ~backend_mode ?compact_tool
     ?compactc_tool ?managed_reference_root ~official_proof_tool_config
     ~official_proof_runner_config ~official_serializer_tool_config
-    ?official_serializer_pin ~output_dir base_ir)
+    ?official_serializer_pin ?ir_minor ?ir_major ?ledger_v9
+    ~output_dir base_ir)
 
 let has_errors result =
   diagnostics_have_errors result.diagnostics

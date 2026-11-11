@@ -73,9 +73,7 @@ let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sour
    try Yojson.Safe.Util.(Yojson.Safe.from_string text|>member "version"|>member "major"|>to_int)=3
    with Yojson.Json_error _|Yojson.Safe.Util.Type_error _->false)ir_sources in
  if v3_sources<>[] then
-   (match Official_external_contract.era_of_zkir_version toolchain.profile.zkir_version with
-    | Some Official_external_contract.V3_ledger9 -> ()
-    | _ -> fail "keygen-unavailable" ("ZKIR v3 key generation requires a zkir 3.x tool binary (the selected profile pins " ^ toolchain.profile.zkir_version ^ "); the 2.1.0 line cannot compile ir-source[v3-generic] bundles"));
+   fail "keygen-unavailable" ("ZKIR v3 key generation is unavailable: ir-source[v3-generic] binary serialization and a pinned zkir 3.x tool binary are not provisioned (selected profile pins " ^ toolchain.profile.zkir_version ^ ")");
  ensure_parent(Filename.dirname output_dir);
  let parent=Unix.realpath(Filename.dirname output_dir) and base=Filename.basename output_dir in
  if base="." || base=".." || base="" then fail "lifecycle-input" "Invalid output destination";

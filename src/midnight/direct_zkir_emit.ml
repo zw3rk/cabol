@@ -499,14 +499,6 @@ let official_serializer_pin_path_from_env () =
 
 let ir_minor_version_env_var = "CABOL_MIDNIGHT_IR_MINOR"
 
-(* Lane K (G0): IR minor flip for the deployed proof-server line (8.0.3
-   accepts IR 2.0 only). Default 1 preserves audit-line behavior until
-   the comparison story exists. *)
-let ir_minor_version_from_env () =
-  match Sys.getenv_opt ir_minor_version_env_var with
-  | Some value when String.trim value = "0" -> 0
-  | _ -> 1
-
 let ir_major_version_env_var = "CABOL_MIDNIGHT_IR_MAJOR"
 
 let ir_major_zkir_version_env_var = "CABOL_MIDNIGHT_ZKIR_VERSION"
@@ -519,6 +511,40 @@ let ir_major_zkir_version_env_var = "CABOL_MIDNIGHT_ZKIR_VERSION"
 let ir_major_version_from_env () =
   (Official_external_contract.version_selection_of_env_exn ())
     .Official_external_contract.sel_ir_major
+
+(* Lane K (G0): IR minor flip for the deployed proof-server line (8.0.3
+   accepts IR 2.0 only). Default 1 preserves audit-line behavior until
+   the comparison story exists. On the v3 line the minor tracks the
+   resolved ZKIR 3.x release (3.0.0 -> 0, 3.1.0 -> 1, matching
+   zkir-v3/src/ir.rs which only accepts minor 0..=0 for the 3.0 envelope
+   and the 3.1 line for 3.1.0); ir_major = 2 keeps the historical
+   default 1. An explicitly set CABOL_MIDNIGHT_IR_MINOR honours "0"/"1"
+   and fails closed on anything else. *)
+let ir_minor_default ~ir_major () =
+  if ir_major <> 3 then 1
+  else
+    let selection =
+      Official_external_contract.version_selection_of_env_exn ()
+    in
+    if
+      selection.Official_external_contract.sel_zkir_version = "3.1.0"
+    then 1
+    else 0
+
+let ir_minor_version_from_env ?ir_major () =
+  let ir_major =
+    match ir_major with
+    | Some major -> major
+    | None -> ir_major_version_from_env ()
+  in
+  match Sys.getenv_opt ir_minor_version_env_var with
+  | Some value when String.trim value = "" -> ir_minor_default ~ir_major ()
+  | None -> ir_minor_default ~ir_major ()
+  | Some value when String.trim value = "0" -> 0
+  | Some value when String.trim value = "1" -> 1
+  | Some value ->
+      invalid_arg
+        ("ZKIR IR minor is not supported: " ^ value ^ " (want 0 or 1)")
 
 let ir_source_version_string major minor =
   if major = 3 then (if minor = 0 then "3.0" else "3.1") else "2.1"
@@ -550,12 +576,15 @@ let v3_canonical_imm hex =
   (if neg then "-0x" else "0x") ^ bare
 
 (* v2 numeric memory-index fields that become %-prefixed SSA references on
-   the v3 path. "bits"/"count"/"skipped" stay integers (they are widths,
-   not refs); "imm" is rewritten by v3_canonical_imm; "inputs" and output
-   "vals" lists map elementwise. *)
+   the v3 path. "bits"/"count" stay integers (they are widths, not refs);
+   "imm" is rewritten by v3_canonical_imm; "inputs"/"outputs" lists and the
+   output "vals" list map elementwise. "val" is the upstream v3 operand key
+   (copy/constrain/divmod read "val", never "var"); "input"/"bytes"/"native"/
+   "point" cover the single-operand value ops with no v2 emitter yet. *)
 let v3_var_ref_fields =
-  [ "var"; "a"; "b"; "bit"; "cond"; "a_x"; "a_y"; "b_x"; "b_y"; "scalar";
-    "divisor"; "modulus"; "guard" ]
+  [ "var"; "val"; "a"; "b"; "bit"; "cond"; "a_x"; "a_y"; "b_x"; "b_y";
+    "scalar"; "divisor"; "modulus"; "guard"; "input"; "bytes"; "native";
+    "point" ]
 
 (* v3 SSA naming. Memory indices [0, num_inputs) are the circuit's declared
    inputs and name as %in0..%in(k-1) (matching the "inputs" envelope);
@@ -565,7 +594,38 @@ let v3_var ~num_inputs index =
   else if index < num_inputs then Printf.sprintf "%%in%d" index
   else Printf.sprintf "%%v%d" (index - num_inputs)
 
-let v3_rewrite_instruction ~num_inputs json =
+(* Upstream v3 instruction shape (zkir-v3/src/ir.rs, serde snake_case with
+   an "op" tag): every value-producing instruction names its destination
+   slot(s) as "output"/"outputs", constrain/copy read "val" (never "var"),
+   impact is {"op", "guard", "inputs"}, and the terminator is
+   {"op", "output", "vals"}. [dest] is the instruction's recorded
+   destination slot list (empty for annotation/use-only ops). *)
+let v3_single_output_ops =
+  [
+    "cond_select"; "test_eq"; "not"; "add"; "mul"; "neg"; "inv";
+    "less_than"; "transient_hash"; "hash_to_curve"; "ec_mul";
+    "ec_mul_generator"; "reconstitute_field"; "jubjub_scalar_from_native";
+    "into_bytes32"; "from_bytes32"; "bytes32_from_low_high";
+    "from_coordinates";
+  ]
+
+let v3_multi_output_ops =
+  [
+    "persistent_hash"; "keccak256"; "div_mod_power_of_two"; "encode";
+    "into_coordinates"; "bytes32_into_low_high";
+  ]
+
+let v3_rewrite_operand ~num_inputs value =
+  match value with
+  | `Int n -> `String (v3_var ~num_inputs n)
+  | other -> other
+
+let v3_rewrite_operand_list ~num_inputs value =
+  match value with
+  | `List items -> `List (List.map (v3_rewrite_operand ~num_inputs) items)
+  | other -> other
+
+let v3_rewrite_instruction ~num_inputs ~dest json =
   match json with
   | `Assoc fields -> (
       let op =
@@ -573,128 +633,168 @@ let v3_rewrite_instruction ~num_inputs json =
         | Some (`String op) -> op
         | _ -> ""
       in
-      let op =
-        match op with
-        | "load_imm" -> "load_constant"
-        | other -> other
+      let output_name index = `String (v3_var ~num_inputs index) in
+      let single_output () =
+        match dest with
+        | [ index ] -> [ ("output", output_name index) ]
+        | _ ->
+            invalid_arg
+              ("ZKIR v3 rewrite: op " ^ op
+             ^ " defines exactly one slot, destination log disagrees")
+      in
+      let multi_outputs () =
+        [ ("outputs", `List (List.map output_name dest)) ]
+      in
+      let drop keys fields =
+        List.filter (fun (key, _) -> not (List.mem key keys)) fields
       in
       let rewrite_field (key, value) =
-        if key = "op" then (key, `String op)
+        if key = "op" then (key, value)
         else if key = "imm" then
           match value with
           | `String hex -> (key, `String (v3_canonical_imm hex))
           | _ -> (key, value)
-        else if key = "inputs" then
-          match value with
-          | `List items ->
-              ( key,
-                `List
-                  (List.map
-                     (function
-                       | `Int n -> `String (v3_var ~num_inputs n)
-                       | other -> other)
-                     items) )
-          | _ -> (key, value)
+        else if key = "inputs" || key = "outputs" || key = "vals" then
+          (key, v3_rewrite_operand_list ~num_inputs value)
         else if List.mem key v3_var_ref_fields then
-          match value with
-          | `Int n -> (key, `String (v3_var ~num_inputs n))
-          | _ -> (key, value)
+          (key, v3_rewrite_operand ~num_inputs value)
         else (key, value)
-      in
-      let output_val =
-        if op = "output" then
-          match List.assoc_opt "var" fields with
-          | Some (`Int n) -> Some (`List [ `String (v3_var ~num_inputs n) ])
-          | _ -> None
-        else None
       in
       let fields = List.map rewrite_field fields in
       let fields =
-        match output_val with
-        | Some vals ->
-            List.filter (fun (key, _) -> key <> "var") fields @ [ ("vals", vals) ]
-        | None -> fields
+        match op with
+        | "load_imm" -> (
+            let imm =
+              match List.assoc_opt "imm" fields with
+              | Some (`String hex) -> hex
+              | _ ->
+                  invalid_arg
+                    "ZKIR v3 rewrite: load_imm carries an immediate"
+            in
+            [ ("op", `String "copy"); ("val", `String imm) ]
+            @ single_output ())
+        | "copy" ->
+            ("op", `String "copy")
+            :: ("val", v3_rewrite_operand ~num_inputs
+                  (match List.assoc_opt "var" fields with
+                  | Some value -> value
+                  | None ->
+                      invalid_arg "ZKIR v3 rewrite: copy carries a var"))
+            :: (drop [ "op"; "var" ] fields @ single_output ())
+        | "constrain_bits" | "constrain_to_boolean" -> (
+            match List.assoc_opt "var" fields with
+            | Some value ->
+                ("op", `String op)
+                :: ("val", v3_rewrite_operand ~num_inputs value)
+                :: drop [ "op"; "var" ] fields
+            | None ->
+                invalid_arg
+                  ("ZKIR v3 rewrite: op " ^ op ^ " carries a var"))
+        | "public_input" | "private_input" ->
+            ("op", `String op)
+            :: ("guard", v3_rewrite_operand ~num_inputs
+                  (match List.assoc_opt "guard" fields with
+                  | Some value -> value
+                  | None -> `Null))
+            :: ("type", `String "Scalar<BLS12-381>")
+            :: (drop [ "op"; "guard"; "type" ] fields @ single_output ())
+        | "div_mod_power_of_two" -> (
+            match List.assoc_opt "var" fields with
+            | Some value ->
+                ("op", `String op)
+                :: ("val", v3_rewrite_operand ~num_inputs value)
+                :: (drop [ "op"; "var" ] fields @ multi_outputs ())
+            | None ->
+                ("op", `String op)
+                :: (drop [ "op" ] fields @ multi_outputs ()))
+        | "output" -> (
+            match List.assoc_opt "var" fields with
+            | Some value ->
+                [
+                  ("op", `String "output");
+                  ("vals", `List [ v3_rewrite_operand ~num_inputs value ]);
+                ]
+            | None ->
+                invalid_arg "ZKIR v3 rewrite: output carries a var")
+        | _ when List.mem op v3_single_output_ops ->
+            fields @ single_output ()
+        | _ when List.mem op v3_multi_output_ops ->
+            fields @ multi_outputs ()
+        | _ -> fields
       in
       `Assoc fields)
   | other -> other
 
-(* In-place contiguous-run impact fusion. The v2 declare_pub_input/pi_skip
-   annotations never interleave with value definitions in a way the v3
-   consumer can observe positionally, so each maximal contiguous run of
-   declare_pub_input/pi_skip with a uniform guard fuses in place (at the
-   run's position) into one impact recording the guard, the ordered vals,
-   and the summed skipped count. A guard change mid-run closes the current
-   impact and opens a new one; any other instruction closes the open run.
-   declare_pub_input/pi_skip never appear in v3 output. *)
-let v3_emit_impact guard vals skipped =
-  if vals = [] && skipped = 0 then None
-  else
-    Some
-      (`Assoc
-        [
-          ("op", `String "impact");
-          ("type", `String "Scalar<BLS12-381>");
-          ("guard", guard);
-          ("vals", `List (List.map (fun name -> `String name) vals));
-          ("skipped", `Int skipped);
-        ])
+(* In-place impact fusion (zkir-v3/src/ir.rs Impact { guard, inputs }:
+   the skip count is inputs.len(), so there are no "type"/"vals"/"skipped"
+   keys). A declare_pub_input only binds to its own pi_skip: pending
+   declares accumulate until the next skip assigns them a guard; a skip
+   either opens a run (no open run), extends it (same guard), or closes it
+   and opens a new one (guard change). Any other instruction (or the end of
+   stream) flushes the open run at its position, then emits orphan declares
+   (no skip seen) under a constant-true guard. declare_pub_input/pi_skip
+   never appear in v3 output. *)
+let v3_emit_impact guard inputs =
+  `Assoc
+    [
+      ("op", `String "impact");
+      ("guard", guard);
+      ("inputs", `List (List.map (fun name -> `String name) inputs));
+    ]
 
 (* Fuse (json, dest-slot) pairs in place: impact groups define no slots,
    every other instruction keeps its recorded destination slots. *)
 let v3_fuse_pairs paired =
-  let flush_run acc = function
+  let flush_closed acc = function
     | None -> acc
-    | Some (guard, vals, skipped) -> (
-        match v3_emit_impact guard vals skipped with
-        | None -> acc
-        | Some impact -> (impact, []) :: acc)
+    | Some (guard, inputs) -> (v3_emit_impact guard inputs, []) :: acc
   in
-  let rec loop acc run = function
-    | [] -> List.rev (flush_run acc run)
+  let flush_pending acc = function
+    | [] -> acc
+    | pending -> (v3_emit_impact (`String "0x01") pending, []) :: acc
+  in
+  let rec loop acc closed pending = function
+    | [] -> List.rev (flush_pending (flush_closed acc closed) pending)
     | (json, dest) :: rest -> (
         match json with
         | `Assoc fields -> (
             match List.assoc_opt "op" fields with
             | Some (`String "declare_pub_input") -> (
-                let name =
+                let pending =
                   match List.assoc_opt "var" fields with
-                  | Some (`String name) -> Some name
-                  | _ -> None
+                  | Some (`String name) -> pending @ [ name ]
+                  | _ -> pending
                 in
-                let run =
-                  match (run, name) with
-                  | _, None -> run
-                  | None, Some name -> Some (`Null, [ name ], 0)
-                  | Some (guard, vals, skipped), Some name ->
-                      Some (guard, vals @ [ name ], skipped)
-                in
-                loop acc run rest)
+                loop acc closed pending rest)
             | Some (`String "pi_skip") -> (
-                let count =
-                  match List.assoc_opt "count" fields with
-                  | Some (`Int n) -> n
-                  | _ -> 0
-                in
                 let guard =
                   match List.assoc_opt "guard" fields with
                   | Some ((`String _ | `Int _) as g) -> g
                   | _ -> `Null
                 in
-                let acc, run =
-                  match run with
-                  | None -> (acc, Some (guard, [], count))
-                  | Some (`Null, vals, skipped) ->
-                      (acc, Some (guard, vals, skipped + count))
-                  | Some (run_guard, vals, skipped) ->
-                      if run_guard = guard then
-                        (acc, Some (run_guard, vals, skipped + count))
-                      else (flush_run acc run, Some (guard, [], count))
+                let acc, closed =
+                  match closed with
+                  | None -> (acc, Some (guard, pending))
+                  | Some (prev_guard, prev_inputs) ->
+                      if prev_guard = guard then
+                        (acc, Some (guard, prev_inputs @ pending))
+                      else
+                        ( flush_closed acc (Some (prev_guard, prev_inputs)),
+                          Some (guard, pending) )
                 in
-                loop acc run rest)
-            | _ -> loop ((json, dest) :: flush_run acc run) None rest)
-        | _ -> loop ((json, dest) :: flush_run acc run) None rest)
+                loop acc closed [] rest)
+            | _ ->
+                loop
+                  ((json, dest)
+                  :: flush_pending (flush_closed acc closed) pending)
+                  None [] rest)
+        | _ ->
+            loop
+              ((json, dest)
+              :: flush_pending (flush_closed acc closed) pending)
+              None [] rest)
   in
-  loop [] None paired
+  loop [] None [] paired
 
 let v3_fuse_impact instructions =
   List.map fst
@@ -733,7 +833,25 @@ let v3_uses_of_instruction json =
    destination slots), and no %-variable is defined twice. [dests] aligns
    with [instructions]: the raw memory indices each v3 instruction defines
    (empty for annotation/use-only ops), named with the same v3_var rule as
-   the rewrite. Fails closed with Invalid_argument. *)
+   the rewrite. The JSON "output"/"outputs" field (when present) must name
+   exactly the mapped destination slots. Fails closed with
+   Invalid_argument. *)
+let v3_json_string_list field fields =
+  match List.assoc_opt field fields with
+  | None -> None
+  | Some (`List items) ->
+      Some
+        (List.map
+           (function
+             | `String name -> name
+             | _ ->
+                 invalid_arg
+                   ("ZKIR v3 SSA validation: " ^ field
+                  ^ " carries variable names"))
+           items)
+  | Some _ ->
+      invalid_arg ("ZKIR v3 SSA validation: " ^ field ^ " is not a list")
+
 let validate_v3_ssa_ir ~num_inputs ~dests instructions =
   if List.length dests <> List.length instructions then
     invalid_arg
@@ -746,13 +864,13 @@ let validate_v3_ssa_ir ~num_inputs ~dests instructions =
   let defined = Hashtbl.create (8 * List.length instructions) in
   List.iter2
     (fun json dest ->
-      let op =
+      let op, fields =
         match json with
         | `Assoc fields -> (
             match List.assoc_opt "op" fields with
-            | Some (`String op) -> op
-            | _ -> "<unknown>")
-        | _ -> "<unknown>"
+            | Some (`String op) -> (op, fields)
+            | _ -> ("<unknown>", fields))
+        | _ -> ("<unknown>", [])
       in
       List.iter
         (fun operand ->
@@ -767,6 +885,29 @@ let validate_v3_ssa_ir ~num_inputs ~dests instructions =
               else ()
           | _ -> ())
         (v3_uses_of_instruction json);
+      let expected = List.map (v3_var ~num_inputs) dest in
+      (match List.assoc_opt "output" fields with
+      | None -> ()
+      | Some (`String name) ->
+          if [ name ] <> expected then
+            invalid_arg
+              (Printf.sprintf
+                 "ZKIR v3 SSA violation in op %s: output %s does not match \
+                  the destination log"
+                 op name)
+      | Some _ ->
+          invalid_arg
+            ("ZKIR v3 SSA violation in op " ^ op
+           ^ ": output is not a variable name"));
+      (match v3_json_string_list "outputs" fields with
+      | None -> ()
+      | Some names ->
+          if names <> expected then
+            invalid_arg
+              (Printf.sprintf
+                 "ZKIR v3 SSA violation in op %s: outputs disagree with the \
+                  destination log"
+                 op));
       List.iter
         (fun index ->
           let name = v3_var ~num_inputs index in
@@ -782,43 +923,40 @@ let validate_v3_ssa_ir ~num_inputs ~dests instructions =
         dest)
     instructions dests
 
-let v3_typed_inputs ~num_inputs ~slot_types =
+(* Per-slot v3 input declarations (zkir-v3/src/ir.rs TypedIdentifier is
+   exactly {"name", "type"}). CABOL lowers multi-field ABI arguments (such
+   as Bytes<64>) into one native-scalar slot per field element, so every
+   decomposed slot in IrSource.inputs is {"name": "%inK", "type":
+   "Scalar<BLS12-381>"}; only a wire that occupies a single slot and maps
+   to a single-slot v3 type keeps its own type name. [slot_multi] marks the
+   slots whose wire spans more than one slot. The ABI-to-v3 wire framing
+   (compact type, encoded length, slot span) is preserved in the candidate
+   map's "inputWireTypes" sidecar instead. *)
+let v3_typed_inputs ~num_inputs ~slot_types ~slot_multi =
   if List.length slot_types <> num_inputs then
     invalid_arg
       "ZKIR v3 typed inputs: slot type list length does not match num_inputs";
+  if List.length slot_multi <> num_inputs then
+    invalid_arg
+      "ZKIR v3 typed inputs: slot span list length does not match num_inputs";
   List.mapi
-    (fun index compact_type ->
-      let v3type =
+    (fun index (compact_type, multi) ->
+      let type_name =
         match compact_type with
-        | None -> Midnight_ir.V3Native
-        | Some typ -> (
+        | Some typ when not multi -> (
             match Midnight_ir.zkir_v3_type_of_compact_type typ with
-            | Some v3type -> v3type
-            | None -> Midnight_ir.V3Native)
+            | Some v3type
+              when Midnight_ir.zkir_v3_encoded_len v3type = 1 ->
+                Midnight_ir.zkir_v3_type_to_string v3type
+            | _ -> "Scalar<BLS12-381>")
+        | _ -> "Scalar<BLS12-381>"
       in
-      let entry =
+      `Assoc
         [
           ("name", `String (Printf.sprintf "%%in%d" index));
-          ("type", Midnight_ir.zkir_v3_serde_json v3type);
-          ("encodedLen", `Int (Midnight_ir.zkir_v3_encoded_len v3type));
-        ]
-      in
-      let entry =
-        match compact_type with
-        | Some typ -> (
-            match Midnight_ir.zkir_v3_type_of_compact_type typ with
-            | Some (Midnight_ir.V3Bytes width) ->
-                entry
-                @ [
-                    ("wireBytes", `Int width);
-                    ( "wireFields",
-                      `Int (Field_policy.field_elements_for_bytes width) );
-                  ]
-            | _ -> entry)
-        | None -> entry
-      in
-      `Assoc entry)
-    slot_types
+          ("type", `String type_name);
+        ])
+    (List.combine slot_types slot_multi)
 
 (* v3 outputs mirror the emitted output instructions exactly: one entry per
    output instruction, typed by its operand's wire type (falling back to
@@ -841,14 +979,16 @@ let v3_typed_outputs ~return_type ~output_operands =
     output_operands
 
 let v3_instructions_of_v2 ~num_inputs ~dests instructions =
-  let rewritten = List.map (v3_rewrite_instruction ~num_inputs) instructions in
-  let paired =
-    if List.length dests <> List.length instructions then
-      invalid_arg
-        "ZKIR v3 transform: destination log length does not match the v2 \
-         instruction stream"
-    else List.combine rewritten dests
+  if List.length dests <> List.length instructions then
+    invalid_arg
+      "ZKIR v3 transform: destination log length does not match the v2 \
+       instruction stream";
+  let rewritten =
+    List.map2
+      (fun dest json -> v3_rewrite_instruction ~num_inputs ~dest json)
+      dests instructions
   in
+  let paired = List.combine rewritten dests in
   let fused = v3_fuse_pairs paired in
   validate_v3_ssa_ir ~num_inputs
     ~dests:(List.map snd fused)
@@ -13505,9 +13645,10 @@ let index_access_over_transcript_bound_value circuit =
 let platform_unprovable_pure_circuit_blocker =
   "official-irsource-pure-circuit-platform-unprovable"
 
-(* Raw memory index -> compact type reverse map from the wire memory
-   bindings recorded during lowering. Feeds v3 per-slot input typing and
-   per-output-instruction typing. *)
+(* Raw memory index -> (compact type, wire slot count) reverse map from
+   the wire memory bindings recorded during lowering. Feeds v3 per-slot
+   input typing (a slot whose wire spans more than one slot is a
+   decomposed native-scalar slot) and per-output-instruction typing. *)
 let v3_index_type_map ctx circuit =
   let map = Hashtbl.create 64 in
   Hashtbl.iter
@@ -13516,7 +13657,10 @@ let v3_index_type_map ctx circuit =
       | Some wire -> (
           match wire.typ with
           | Some typ ->
-              List.iter (fun index -> Hashtbl.replace map index typ) indices
+              let slots = List.length indices in
+              List.iter
+                (fun index -> Hashtbl.replace map index (typ, slots))
+                indices
           | None -> ())
       | None -> ())
     ctx.wire_indices;
@@ -13524,7 +13668,81 @@ let v3_index_type_map ctx circuit =
 
 let v3_input_slot_types ~num_inputs ctx circuit =
   let index_types = v3_index_type_map ctx circuit in
-  List.init num_inputs (fun index -> Hashtbl.find_opt index_types index)
+  List.init num_inputs (fun index ->
+      match Hashtbl.find_opt index_types index with
+      | None -> None
+      | Some (typ, _) -> Some typ)
+
+(* Per-slot decomposed-span flags parallel to v3_input_slot_types: true
+   when the slot's wire spans more than one slot. *)
+let v3_input_slot_multi ~num_inputs ctx circuit =
+  let index_types = v3_index_type_map ctx circuit in
+  List.init num_inputs (fun index ->
+      match Hashtbl.find_opt index_types index with
+      | None -> false
+      | Some (_, slots) -> slots > 1)
+
+(* ABI-to-v3 wire framing sidecar for the candidate map: one row per input
+   wire (ordered by first slot), recording the compact type, the mapped v3
+   type name, its encoded length, and the allocated slot span. Only wires
+   bound in the input leg (every slot below num_inputs) are listed;
+   temporary bindings at and above num_inputs stay out. *)
+let v3_input_wire_types ~num_inputs ctx circuit =
+  let seen = Hashtbl.create 16 in
+  let rows = ref [] in
+  Hashtbl.iter
+    (fun wire_id indices ->
+      let slots = List.sort compare indices in
+      match slots with
+      | [] -> ()
+      | first :: _ when not (Hashtbl.mem seen wire_id) -> (
+          if not (List.for_all (fun slot -> slot < num_inputs) slots) then ()
+          else (
+            Hashtbl.replace seen wire_id ();
+          match wire_by_id_tables (dependency_tables circuit) wire_id with
+          | None -> ()
+          | Some wire -> (
+              let compact_type = wire.typ in
+              let v3type =
+                match compact_type with
+                | Some typ -> Midnight_ir.zkir_v3_type_of_compact_type typ
+                | None -> None
+              in
+              let type_name, encoded_len =
+                match v3type with
+                | Some v3type ->
+                    ( Midnight_ir.zkir_v3_type_to_string v3type,
+                      Midnight_ir.zkir_v3_encoded_len v3type )
+                | None -> ("Scalar<BLS12-381>", 1)
+              in
+              rows :=
+                `Assoc
+                  [
+                    ("wire", `String wire_id);
+                    ( "compactType",
+                      match compact_type with
+                      | Some typ -> `String typ
+                      | None -> `Null );
+                    ("v3type", `String type_name);
+                    ("encodedLen", `Int encoded_len);
+                    ("slots", `Int (List.length slots));
+                    ("slotStart", `Int first);
+                  ]
+                :: !rows)))
+      | _ -> ())
+    ctx.wire_indices;
+  List.sort
+    (fun left right ->
+      let slot_start json =
+        match json with
+        | `Assoc fields -> (
+            match List.assoc_opt "slotStart" fields with
+            | Some (`Int n) -> n
+            | _ -> max_int)
+        | _ -> max_int
+      in
+      compare (slot_start left) (slot_start right))
+    !rows
 
 let v3_output_operands ctx circuit instructions =
   let index_types = v3_index_type_map ctx circuit in
@@ -13534,7 +13752,10 @@ let v3_output_operands ctx circuit instructions =
           match List.assoc_opt "op" fields with
           | Some (`String "output") -> (
               match List.assoc_opt "var" fields with
-              | Some (`Int var) -> Some (var, Hashtbl.find_opt index_types var)
+              | Some (`Int var) -> (
+                  match Hashtbl.find_opt index_types var with
+                  | None -> Some (var, None)
+                  | Some (typ, _) -> Some (var, Some typ))
               | _ -> None)
           | _ -> None)
       | _ -> None)
@@ -13562,15 +13783,15 @@ let v3_map_key_blockers circuit =
 
 let official_ir_source_candidate_json ?ir_minor ?ir_major ~contract ?(search_index_compacts = [])
     ?(source_shape_blockers = []) ?(ledger_cells = []) circuit =
-  let ir_minor = match ir_minor with
-    | None -> ir_minor_version_from_env ()
-    | Some (0 | 1 as minor) -> minor
-    | Some _ -> invalid_arg "Unsupported ZKIR IR minor"
-  in
   let ir_major = match ir_major with
     | None -> ir_major_version_from_env ()
     | Some (2 | 3 as major) -> major
     | Some _ -> invalid_arg "Unsupported ZKIR IR major (want 2 or 3)"
+  in
+  let ir_minor = match ir_minor with
+    | None -> ir_minor_version_from_env ~ir_major ()
+    | Some (0 | 1 as minor) -> minor
+    | Some _ -> invalid_arg "Unsupported ZKIR IR minor"
   in
   let ir_version = ir_source_version_string ir_major ir_minor in
   let name = circuit_name circuit in
@@ -13753,13 +13974,14 @@ let official_ir_source_candidate_json ?ir_minor ?ir_major ~contract ?(search_ind
       let instructions = List.rev ctx.instructions_rev in
       let ir_json =
         if ir_major = 3 then
-          (* ZKIR v3 IrSource envelope: per-slot typed inputs (wired to the
-             circuit's compact parameter types via zkir_v3_type_of_compact_type,
-             with framed multi-field values carrying their wire framing);
-             outputs mirroring the emitted output instructions exactly;
-             instructions with %-prefixed SSA names (%in for inputs),
-             canonical 0x immediates, load_constant, in-place fused impact
-             groups, and emission-time destination slots validated by
+          (* ZKIR v3 IrSource envelope: per-slot typed inputs (each
+             decomposed slot is a native scalar; only single-slot wires
+             keep their own v3 type name, matching TypedIdentifier
+             { name, type } in zkir-v3/src/ir.rs); outputs mirroring the
+             emitted output instructions exactly; instructions with
+             %-prefixed SSA names (%in for inputs), canonical 0x
+             immediates, copy for immediates, in-place fused impact groups,
+             and emission-time destination slots validated by
              validate_v3_ssa_ir. Communication commitment covers
              raw P.inputs ++ encode(omega) (recorded in the candidate map). *)
           let dests = List.rev ctx.ir_source_dest_log_rev in
@@ -13772,7 +13994,9 @@ let official_ir_source_candidate_json ?ir_minor ?ir_major ~contract ?(search_ind
                 `List
                   (v3_typed_inputs ~num_inputs
                      ~slot_types:
-                       (v3_input_slot_types ~num_inputs ctx circuit)) );
+                       (v3_input_slot_types ~num_inputs ctx circuit)
+                     ~slot_multi:
+                       (v3_input_slot_multi ~num_inputs ctx circuit)) );
               ( "outputs",
                 `List
                   (v3_typed_outputs ~return_type:circuit.return_type
@@ -13845,6 +14069,12 @@ let official_ir_source_candidate_json ?ir_minor ?ir_major ~contract ?(search_ind
                  ( "eraDescriptor",
                    Official_external_contract.era_descriptor_json
                      Official_external_contract.V3_ledger9 );
+                 (* ABI-to-v3 wire framing: per input wire (slot order) the
+                    compact type, mapped v3 type, encoded length, and slot
+                    span, so decomposed multi-field arguments stay
+                    recoverable from the map sidecar. *)
+                 ( "inputWireTypes",
+                   `List (v3_input_wire_types ~num_inputs ctx circuit) );
                ]
              else [])
           )
@@ -13881,7 +14111,7 @@ let official_ir_source_candidate_validation_json ?ir_minor ?ir_major ~circuit re
     | Some _ -> invalid_arg "Unsupported ZKIR IR major (want 2 or 3)"
   in
   let ir_minor = match ir_minor with
-    | None -> ir_minor_version_from_env ()
+    | None -> ir_minor_version_from_env ~ir_major ()
     | Some (0 | 1 as minor) -> minor
     | Some _ -> invalid_arg "Unsupported ZKIR IR minor"
   in
@@ -13948,7 +14178,7 @@ let circuit_official_text_candidate_json ?ir_minor ?ir_major ~contract ~source_o
     | Some _ -> invalid_arg "Unsupported ZKIR IR major (want 2 or 3)"
   in
   let ir_minor_resolved = match ir_minor with
-    | None -> ir_minor_version_from_env ()
+    | None -> ir_minor_version_from_env ~ir_major:ir_major_resolved ()
     | Some (0 | 1 as minor) -> minor
     | Some _ -> invalid_arg "Unsupported ZKIR IR minor"
   in

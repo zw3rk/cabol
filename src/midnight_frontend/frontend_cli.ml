@@ -47,6 +47,7 @@ let help = {|Midnight source commands:
   frontend check SOURCE [--target MIDNIGHT-ZKIR-V1] [--json]
   frontend compile SOURCE -o BUNDLE --profile PATH
       [--network NAME] [--timeout SECONDS] [--target MIDNIGHT-ZKIR-V1] [--json]
+      [--zkir-version VERSION] [--ledger-version VERSION] [--ir-major 2|3]
   frontend check BUNDLE [--prove SCENARIOS.json] [--profile PATH]
       [--state-dir PATH] [--witness-config PATH] [--timeout SECONDS] [--json]
 
@@ -64,6 +65,8 @@ let parse args =
          let profile_path = ref None and network = ref None in
          let timeout_seconds = ref None and json = ref false in
          let target = ref None and output_dir = ref None in
+         let zkir_version = ref None and ledger_version = ref None in
+         let ir_major = ref None in
          let source_path = ref None and seen = Hashtbl.create 8 in
          let once option =
            if Hashtbl.mem seen option then bad ("Duplicate option " ^ option);
@@ -94,6 +97,18 @@ let parse args =
                 | Some seconds when seconds > 0 && seconds <= 86400 ->
                     timeout_seconds := Some seconds
                 | _ -> bad "--timeout requires a positive whole number at most 86400");
+               collect remaining
+           | "--zkir-version" :: remaining ->
+               collect (set_text "--zkir-version" zkir_version remaining)
+           | "--ledger-version" :: remaining ->
+               collect (set_text "--ledger-version" ledger_version remaining)
+           | "--ir-major" :: remaining ->
+               once "--ir-major";
+               let value, remaining = value "--ir-major" remaining in
+               (match int_of_string_opt value with
+                | Some major when major = 2 || major = 3 ->
+                    ir_major := Some major
+                | _ -> bad "--ir-major requires 2 or 3");
                collect remaining
            | "--json" :: remaining ->
                once "--json";
@@ -137,7 +152,8 @@ let parse args =
              witness_config_path = None;
              timeout_seconds = !timeout_seconds;
              json = !json;
-            zkir_version = None; ledger_version = None; ir_major = None;
+            zkir_version = !zkir_version; ledger_version = !ledger_version;
+            ir_major = !ir_major;
            };
          }
        with
@@ -157,7 +173,8 @@ let selected ~claims_source args =
         | "--target" :: _ -> true
         | "--source" :: path :: rest -> scan (Some path) rest
         | ("-o" | "--out" | "--compact-out" | "--map" | "--fingerprint"
-          | "--params" | "--mode" | "--profile" | "--network" | "--timeout")
+          | "--params" | "--mode" | "--profile" | "--network" | "--timeout"
+          | "--zkir-version" | "--ledger-version" | "--ir-major")
           :: _ :: rest -> scan source rest
         | flag :: rest when String.starts_with ~prefix:"-" flag -> scan source rest
         | path :: rest -> scan (match source with None -> Some path | _ -> source) rest
