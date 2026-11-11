@@ -85,6 +85,19 @@ let classify label (code, stdout, stderr) =
 
 let show = function Accept -> "accept" | Reject -> "reject"
 
+(* Lane 67r2 N5: at -O1 every gap reject must come from a named check
+   (the script error term), not an evaluator fault. Mirrors the FC06
+   [assert_check]: the error term fires and no [Type mismatch] does. *)
+let assert_named_check label (code, stdout, stderr) =
+  let blob = stdout ^ "\n" ^ stderr in
+  assert_bool
+    (Printf.sprintf "%s: expected the named script-error check, output %s"
+       label
+       (String.escaped blob))
+    (code <> 0
+    && contains blob "Encountered error term"
+    && not (contains blob "Type mismatch"))
+
 let data_text data =
   Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
   |> fun text ->
@@ -406,13 +419,13 @@ let uplc_for opt_label opt =
       Hashtbl.add fc04_cache opt_label uplc;
       uplc
 
-let eval_fc04 opt_label opt label arg =
+let eval_fc04_raw opt_label opt arg =
   let uplc = uplc_for opt_label opt in
   let uplc_path = Filename.temp_file "ledgershape-uplc" ".uplc" in
   write_file uplc_path uplc;
   Fun.protect
     ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
-    (fun () -> classify label (run_pluc uplc_path arg))
+    (fun () -> run_pluc uplc_path arg)
 
 let fc04_suite =
   "adabasic fc04-mint TxInfo envelope and currency"
@@ -421,14 +434,14 @@ let fc04_suite =
            List.map
              (fun (name, arg, expected) ->
                (opt_label ^ "/" ^ name) >:: (fun _ ->
-                 let actual =
-                   eval_fc04 opt_label opt
-                     ("adabasic-fc04/" ^ opt_label ^ "/" ^ name)
-                     arg
-                 in
-                 assert_verdict
-                   ("adabasic-fc04/" ^ opt_label ^ "/" ^ name)
-                   expected actual))
+                 let label = "adabasic-fc04/" ^ opt_label ^ "/" ^ name in
+                 let raw = eval_fc04_raw opt_label opt arg in
+                 let actual = classify label raw in
+                 assert_verdict label expected actual;
+                 (* Lane 67r2 N5: -O1 gap rejects pin the named check. *)
+                 (match (opt_label, expected) with
+                 | ("o1", Reject) -> assert_named_check label raw
+                 | _ -> ())))
              fc04_cells)
          [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
 let () = run_test_tt_main ("all" >::: [ suite; general_suite; fc04_suite ])

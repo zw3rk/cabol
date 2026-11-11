@@ -84,6 +84,19 @@ let classify label (code, stdout, stderr) =
 
 let show = function Accept -> "accept" | Reject -> "reject"
 
+(* Lane 67r2 N5: at -O1 every gap reject must come from a named check
+   (the script error term), not an evaluator fault. Mirrors the FC06
+   [assert_check]: the error term fires and no [Type mismatch] does. *)
+let assert_named_check label (code, stdout, stderr) =
+  let blob = stdout ^ "\n" ^ stderr in
+  assert_bool
+    (Printf.sprintf "%s: expected the named script-error check, output %s"
+       label
+       (String.escaped blob))
+    (code <> 0
+    && contains blob "Encountered error term"
+    && not (contains blob "Type mismatch"))
+
 let port_path =
   match Sys.getenv_opt "KARDA_FC01_PORT" with
   | Some path when Sys.file_exists path -> path
@@ -108,12 +121,14 @@ let compile_port () =
            (String.concat "; "
               (List.map Diagnostic.to_string out.diagnostics)))
 
-let eval_arg uplc label arg =
+let eval_arg_raw uplc arg =
   let uplc_path = Filename.temp_file "ledgershape-uplc" ".uplc" in
   write_file uplc_path uplc;
   Fun.protect
     ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
-    (fun () -> classify label (run_pluc uplc_path arg))
+    (fun () -> run_pluc uplc_path arg)
+
+let eval_arg uplc label arg = classify label (eval_arg_raw uplc arg)
 
 let vesting_claim =
   "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
@@ -310,14 +325,15 @@ let fc04_suite =
            List.map
              (fun (name, arg, expected) ->
                (opt_label ^ "/" ^ name) >:: (fun _ ->
+                 let label = "karda-fc04/" ^ opt_label ^ "/" ^ name in
                  let uplc = uplc_for opt_label opt in
-                 let actual =
-                   eval_arg uplc ("karda-fc04/" ^ opt_label ^ "/" ^ name)
-                     arg
-                 in
-                 assert_equal
-                   ~msg:("karda-fc04/" ^ opt_label ^ "/" ^ name)
-                   ~printer:show expected actual))
+                 let raw = eval_arg_raw uplc arg in
+                 let actual = classify label raw in
+                 assert_equal ~msg:label ~printer:show expected actual;
+                 (* Lane 67r2 N5: -O1 gap rejects pin the named check. *)
+                 (match (opt_label, expected) with
+                 | ("o1", Reject) -> assert_named_check label raw
+                 | _ -> ())))
              fc04_cells)
          [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
 let () = run_test_tt_main ("all" >::: [ suite; ben_only_suite; fc04_suite ])

@@ -83,6 +83,19 @@ let classify label (code, stdout, stderr) =
 
 let show = function Accept -> "accept" | Reject -> "reject"
 
+(* Lane 67r2 N5: at -O1 every gap reject must come from a named check
+   (the script error term), not an evaluator fault. Mirrors the FC06
+   [assert_check]: the error term fires and no [Type mismatch] does. *)
+let assert_named_check label (code, stdout, stderr) =
+  let blob = stdout ^ "\n" ^ stderr in
+  assert_bool
+    (Printf.sprintf "%s: expected the named script-error check, output %s"
+       label
+       (String.escaped blob))
+    (code <> 0
+    && contains blob "Encountered error term"
+    && not (contains blob "Type mismatch"))
+
 let dispatch_path =
   match Sys.getenv_opt "CARDALOG_FC05_DISPATCH" with
   | Some path when Sys.file_exists path -> path
@@ -109,12 +122,14 @@ let compile_dispatch () =
            (String.concat "; "
               (List.map Diagnostic.to_string out.diagnostics)))
 
-let eval_arg uplc label arg =
+let eval_arg_raw uplc arg =
   let uplc_path = Filename.temp_file "ledgershape-uplc" ".uplc" in
   write_file uplc_path uplc;
   Fun.protect
     ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
-    (fun () -> classify label (run_pluc uplc_path arg))
+    (fun () -> run_pluc uplc_path arg)
+
+let eval_arg uplc label arg = classify label (eval_arg_raw uplc arg)
 
 let vault_claim =
   "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 0 [B #82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b], Constr 1 []], Map [(B #, Map [(B #, I 40)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b, B #08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4, I 1000, I 40]]]]))"
@@ -249,16 +264,17 @@ let unused_suite =
                  let si = si_of_purpose purpose in
                  List.iter
                    (fun (name, arg, expected) ->
-                     let actual =
-                       eval_arg uplc
-                         ("cardalog-unused/" ^ opt_label ^ "/" ^ purpose
-                        ^ "/" ^ name)
-                         arg
+                     let label =
+                       "cardalog-unused/" ^ opt_label ^ "/" ^ purpose ^ "/"
+                       ^ name
                      in
-                     assert_equal
-                       ~msg:("cardalog-unused/" ^ opt_label ^ "/" ^ purpose
-                             ^ "/" ^ name)
-                       ~printer:show expected actual)
+                     let raw = eval_arg_raw uplc arg in
+                     let actual = classify label raw in
+                     assert_equal ~msg:label ~printer:show expected actual;
+                     (* Lane 67r2 N5: -O1 gap rejects pin the named check. *)
+                     (match (opt_label, expected) with
+                     | ("o1", Reject) -> assert_named_check label raw
+                     | _ -> ()))
                    (unused_cells si)))
              unused_purposes)
          [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
