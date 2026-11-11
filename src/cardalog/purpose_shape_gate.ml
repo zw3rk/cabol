@@ -211,6 +211,39 @@ let gate_term ?(skip_txinfo_envelope = false) ~policy ~purpose
     let v = fresh () in
     B.letcont sp k [ v ] (k_body v) (B.prim sp op args k)
   in
+  (* Lane 67r2 B1(a): join point. [k] is an OCaml-level continuation
+     whose term is the rest of the program; calling it once per
+     alternative emits the whole body once per alternative (the
+     pre-existing Just/Nothing duplication), which the CPS
+     continuation sweep can no longer re-share once the TxInfo walk
+     pushes depth past [sweep_depth_cap]. Bind the body once under a
+     unit-parameter continuation and enter it from every alternative,
+     so the CPS tree holds the body once regardless of the sweep budget.
+     The binder name carries the sweep's [shared_k_] prefix on
+     purpose: codegen emits a multi-use continuation once as a UPLC
+     lambda only for that prefix (lane-42 W4,
+     src/uplc/codegen_textual.ml), and otherwise inlines a freshened
+     copy per use, which would undo this join. Sharing is strictly
+     profitable here ((uses-1)*|body| dwarfs the two unit
+     applications), so the shape is stable at every level including
+     -O0, where no sweep runs. This is the second producer of the
+     prefix besides [sweep_shared_continuations]. *)
+  let fresh_shared () =
+    let rec loop () =
+      incr counter;
+      let name = Printf.sprintf "shared_k_clog_join_%d" !counter in
+      if Hashtbl.mem taken name then loop ()
+      else (
+        Hashtbl.replace taken name true;
+        name)
+    in
+    loop ()
+  in
+  let join k rest =
+    let j = fresh_shared () in
+    let u = fresh () in
+    B.letcont sp j [ u ] (k ()) (rest (fun () -> B.cont_app sp j [ B.unit sp ]))
+  in
   (* Kind test: [chooseData] with [true] only in the wanted branch. *)
   let expect_kind name (want : PP.kind) k =
     if not check_kind then k ()
@@ -249,13 +282,19 @@ let gate_term ?(skip_txinfo_envelope = false) ~policy ~purpose
     bind1 C.PLt [ var name; B.int sp bound ] (fun ok ->
         B.if_ sp (var ok) (k ()) (error ()))
   in
-  let rec expect_tag_in name wants k =
+  let expect_tag_in name wants k =
     match wants with
     | [] -> error ()
-    | [ want ] -> expect_tag name want k
-    | want :: rest ->
-        bind1 C.PEq [ var name; B.int sp want ] (fun ok ->
-            B.if_ sp (var ok) (k ()) (expect_tag_in name rest k))
+    | _ ->
+        join k (fun enter ->
+            let rec loop = function
+              | [] -> error ()
+              | [ want ] -> expect_tag name want enter
+              | want :: rest ->
+                  bind1 C.PEq [ var name; B.int sp want ] (fun ok ->
+                      B.if_ sp (var ok) (enter ()) (loop rest))
+            in
+            loop wants)
   in
   (* Field projection: null-checked walk when arities are checked, raw
      head/tail chain when the owning family is off (faults allowed).
@@ -312,19 +351,20 @@ let gate_term ?(skip_txinfo_envelope = false) ~policy ~purpose
                       | _ -> error ())))))
   in
   let expect_maybe_datum name k =
-    with_pair name (fun pair ->
-        bind1 C.PFstPair [ var pair ] (fun tag_n ->
-            bind1 C.PSndPair [ var pair ] (fun fields_n ->
-                bind1 C.PEq [ var tag_n; B.int sp PP.maybe_just_tag ]
-                  (fun is_just ->
-                    B.if_ sp (var is_just)
-                      (take_fields ~strict:check_payload_arity fields_n PP.maybe_just_arity []
-                         (function
-                         | [ _datum ] -> k ()
-                         | _ -> error ()))
-                      (expect_tag tag_n PP.maybe_nothing_tag (fun () ->
-                           take_fields ~strict:check_payload_arity fields_n PP.maybe_nothing_arity []
-                             (fun _ -> k ())))))))
+    join k (fun enter ->
+        with_pair name (fun pair ->
+            bind1 C.PFstPair [ var pair ] (fun tag_n ->
+                bind1 C.PSndPair [ var pair ] (fun fields_n ->
+                    bind1 C.PEq [ var tag_n; B.int sp PP.maybe_just_tag ]
+                      (fun is_just ->
+                        B.if_ sp (var is_just)
+                          (take_fields ~strict:check_payload_arity fields_n PP.maybe_just_arity []
+                             (function
+                             | [ _datum ] -> enter ()
+                             | _ -> error ()))
+                          (expect_tag tag_n PP.maybe_nothing_tag (fun () ->
+                               take_fields ~strict:check_payload_arity fields_n PP.maybe_nothing_arity []
+                                 (fun _ -> enter ()))))))))
   in
   let expect_txcert name k =
     with_pair name (fun pair ->
