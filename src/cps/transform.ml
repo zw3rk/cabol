@@ -2424,41 +2424,91 @@ and transform_stmt_body ctx stmt =
         desc_of src.node
       in
       let bind_src id =
-        match src_raw_data_desc with
-        | None ->
-            if src_needs_unwrap then unwrap_with src_unwrap_primop id
-            else bind_scalar id src_term
-        | Some src_desc -> (
-            let dest_desc = Transform_expr.find_data_desc ctx id in
-            let dest_keeps_data =
-              match dest_desc with
-              | Some d -> d.usage = Some Data || has_data_children d
-              | None -> false
-            in
-            (* CBL-85 (user decision 2026-11-11): a USAGE DATA value
-               (scalar or table element, LINKAGE or WS, qualified or
-               not) into a group is a located compile error — before,
-               the members kept their VALUE defaults (scalar silent
-               no-op) or the transaction faulted (element). A group
-               source keeps the historical path below (group-to-group
-               MOVE and group-into-DATA are out of scope). *)
-            let src_is_data_leaf =
+        let dest_desc = Transform_expr.find_data_desc ctx id in
+        let dest_is_group =
+          match dest_desc with
+          | Some d -> has_data_children d
+          | None -> false
+        in
+        (* Lane 76 ITEM A (extends the CBL-85 arm above to every Data
+           value, same user decision 2026-11-11): a MOVE source that
+           denotes a Data value — not only a USAGE DATA scalar or
+           table element from the DATA DIVISION, but also a
+           SELECT-declared Data name or MAP-OF MapData iteration
+           binder that is live here (the shared lane-34 fact: voided
+           or re-bound names stay on the historical path), an
+           EVALUATE MATCHING arm bind holding raw Data (in the arm's
+           scope; PIC-converted binds unwrap and are not Data), a
+           CALL ... RETURNING name registered Data-bound, a
+           SCRIPT-PARAMETERS name, or a FUNCTION result of Data type
+           (I-DATA, B-DATA, LIST-DATA, CONSTR-DATA, HEAD-LIST,
+           TAIL-LIST) — into a group is the same located compile
+           error. Groups, tables and MAP-OF items keep the historical
+           path below (CBL-62 refuses a bare table source before this
+           runs; group-to-group MOVE and group-into-DATA are out of
+           scope). The check consults only the source's Data-ness, so
+           every non-group destination lowers exactly as before. *)
+        let div_is_group_or_table src_id =
+          let container (d : data_description) =
+            has_data_children d || d.occurs <> None || d.occurs_dynamic
+            || d.map_of <> None
+          in
+          (match Transform_expr.find_datum_description ctx.linkage_records
+                   src_id with
+          | Some d when container d -> true
+          | _ -> (
+              match Transform_expr.find_data_desc ctx src_id with
+              | Some d when container d -> true
+              | _ -> false))
+        in
+        let src_is_data_value =
+          (match src_raw_data_desc with
+          | Some src_desc ->
               src_desc.usage = Some Data && not (has_data_children src_desc)
-            in
-            let dest_is_group =
-              match dest_desc with
-              | Some d -> has_data_children d
-              | None -> false
-            in
-            if src_is_data_leaf && dest_is_group then
-              Error.raise_located !Utils.current_stmt_loc
-                (Printf.sprintf
-                   "error: [CBL-85] cannot MOVE a USAGE DATA value into \
-                    the group %s; MOVE it into a USAGE DATA item or a PIC \
-                    field."
-                   id)
-            else if dest_keeps_data then bind_scalar id src_term
-            else if has_data_children src_desc then
+          | None -> false)
+          ||
+          (match src.node with
+          | OpIdentifier src_id when not (div_is_group_or_table src_id) -> (
+              (match
+                 Transform_expr.lane34_binder_kind ~site:`Compare ctx
+                   src.node
+                   (Transform_expr.resolve_operand_decl ctx src.node)
+               with
+              | Some `Data -> true
+              | _ -> false)
+              || (Transform_expr.is_pattern_bound ctx src_id
+                 && Utils.is_data_bound src_id)
+              || Utils.is_data_bound src_id)
+          | OpFunctionCall (fname, _) -> (
+              match
+                Cabol_validation.Type_checker.function_result_kind
+                  (Cabol_validation.Type_checker.normalise_function_name
+                     fname)
+              with
+              | Cabol_validation.Type_checker.RData -> true
+              | _ -> false)
+          | _ -> false)
+        in
+        if src_is_data_value && dest_is_group then
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "error: [CBL-85] cannot MOVE a USAGE DATA value into \
+                the group %s; MOVE it into a USAGE DATA item or a PIC \
+                field."
+               id)
+        else
+          match src_raw_data_desc with
+          | None ->
+              if src_needs_unwrap then unwrap_with src_unwrap_primop id
+              else bind_scalar id src_term
+          | Some src_desc -> (
+              let dest_keeps_data =
+                match dest_desc with
+                | Some d -> d.usage = Some Data || has_data_children d
+                | None -> false
+              in
+              if dest_keeps_data then bind_scalar id src_term
+              else if has_data_children src_desc then
               Error.raise_located !Utils.current_stmt_loc
                 (Printf.sprintf
                    "Cannot MOVE group item %s to scalar %s: a group holds a \

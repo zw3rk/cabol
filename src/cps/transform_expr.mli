@@ -616,6 +616,22 @@ val operand_runtime_kind :
   Cabol_common.Ast.operand ->
   [ `Int | `Bytes | `Bool | `List | `Data | `Utxo | `Unknown ]
 
+(** Lane 34 round 6/8, round-11 Z1 liveness (lane 76 exposes the
+    existing decision for the CBL-85 MOVE-site test): the proven kind
+    of a MAP iteration binder (from the map's declared MAP-OF
+    key/value types) or a SELECT-bound name (non-UTXO-REFERENCE
+    forms prove Data, UTXO-REFERENCE proves Utxo), or [None] when no
+    live binder/SELECT fact covers the operand. Site-gated like
+    [operand_runtime_kind]: the facts answer at [`Compare]. Fires
+    only for live bindings (not voided by a procedure write,
+    rebind-count checked); term-free. *)
+val lane34_binder_kind :
+  site:operand_read_site ->
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  operand_decl ->
+  [ `Bytes | `Data | `Int | `Utxo ] option
+
 (** Lane 37 round 4: true iff the description's bound value is a
     UPLC integer (mirror of [Transform_perf.scalar_default]). *)
 val ws_desc_binds_integer : Cabol_common.Ast.data_description -> bool
