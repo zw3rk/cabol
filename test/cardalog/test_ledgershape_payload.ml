@@ -466,6 +466,215 @@ claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))
     checks(TxInfo, B, D).
 |}
 
+(* Lane 71r3 sources: the review r2 B3 probes byte for byte (q1_sibling,
+   q2_alias, q3_chain, q5_count_sibling), the q4 accept control, and
+   their twins with the negation/count removed (_pos). *)
+let txd_src_q1_sibling =
+{|:- module(q1_sibling, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% a/1 consumes Tx under not (Count mode) and is not the credited decoder;
+% b/2 decodes in Bool mode. The sibling call keeps the walk.
+:- predicate(a/2).
+:- argument(a/2, 1, tx_info, in).
+:- argument(a/2, 2, payment_key_hash, in).
+:- determinism(a/2, semidet).
+:- predicate(b/3).
+:- argument(b/3, 1, tx_info, in).
+:- argument(b/3, 2, payment_key_hash, in).
+:- argument(b/3, 3, integer, in).
+:- determinism(b/3, semidet).
+a(Tx, K) :- not(tx_signer(Tx, K)).
+b(Tx, _K, D) :- tx_validity_start(Tx, From), From >= D.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    a(TxInfo, B),
+    b(TxInfo, B, D).
+|}
+
+let txd_src_q1_pos =
+{|:- module(q1_pos, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% twin of q1 with the negation removed: a decodes in Bool mode.
+:- predicate(a/2).
+:- argument(a/2, 1, tx_info, in).
+:- argument(a/2, 2, payment_key_hash, in).
+:- determinism(a/2, semidet).
+:- predicate(b/3).
+:- argument(b/3, 1, tx_info, in).
+:- argument(b/3, 2, payment_key_hash, in).
+:- argument(b/3, 3, integer, in).
+:- determinism(b/3, semidet).
+a(Tx, K) :- tx_signer(Tx, K).
+b(Tx, _K, D) :- tx_validity_start(Tx, From), From >= D.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    a(TxInfo, B),
+    b(TxInfo, B, D).
+|}
+
+let txd_src_q2_alias =
+{|:- module(q2_alias, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% the same actual passed to two formals: position 0 is consumed under not,
+% position 1 is decoded in Bool mode. The alias keeps the walk.
+:- predicate(h/4).
+:- argument(h/4, 1, tx_info, in).
+:- argument(h/4, 2, tx_info, in).
+:- argument(h/4, 3, payment_key_hash, in).
+:- argument(h/4, 4, integer, in).
+:- determinism(h/4, semidet).
+h(A, B, K, D) :- not(tx_signer(A, K)), tx_validity_start(B, From), From >= D.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    h(TxInfo, TxInfo, B, D).
+|}
+
+let txd_src_q2_pos =
+{|:- module(q2_pos, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% twin of q2 with the negation removed: both formals decode in Bool mode.
+:- predicate(h/4).
+:- argument(h/4, 1, tx_info, in).
+:- argument(h/4, 2, tx_info, in).
+:- argument(h/4, 3, payment_key_hash, in).
+:- argument(h/4, 4, integer, in).
+:- determinism(h/4, semidet).
+h(A, B, K, D) :- tx_signer(A, K), tx_validity_start(B, From), From >= D.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    h(TxInfo, TxInfo, B, D).
+|}
+
+let txd_src_q3_chain =
+{|:- module(q3_chain, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% depth-2: the credited decoder a/3 calls b/2 (plain call) which negates.
+% The nested consumer keeps the walk.
+:- predicate(a/3).
+:- argument(a/3, 1, tx_info, in).
+:- argument(a/3, 2, payment_key_hash, in).
+:- argument(a/3, 3, integer, in).
+:- determinism(a/3, semidet).
+:- predicate(b/2).
+:- argument(b/2, 1, tx_info, in).
+:- argument(b/2, 2, payment_key_hash, in).
+:- determinism(b/2, semidet).
+b(Tx, K) :- not(tx_signer(Tx, K)).
+a(Tx, K, D) :- b(Tx, K), tx_validity_start(Tx, From), From >= D.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    a(TxInfo, B, D).
+|}
+
+let txd_src_q3_pos =
+{|:- module(q3_pos, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% twin of q3 with the negation removed: depth-2 pure decode chain.
+:- predicate(a/3).
+:- argument(a/3, 1, tx_info, in).
+:- argument(a/3, 2, payment_key_hash, in).
+:- argument(a/3, 3, integer, in).
+:- determinism(a/3, semidet).
+:- predicate(b/2).
+:- argument(b/2, 1, tx_info, in).
+:- argument(b/2, 2, payment_key_hash, in).
+:- determinism(b/2, semidet).
+b(Tx, K) :- tx_signer(Tx, K).
+a(Tx, K, D) :- b(Tx, K), tx_validity_start(Tx, From), From >= D.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    a(TxInfo, B, D).
+|}
+
+let txd_src_q4_cmp_callee =
+{|:- module(q4_cmp_callee, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% a user predicate whose body is only a comparison, next to a real decode.
+% The comparison call never mentions the transaction, so the skip stands.
+:- predicate(pos/1).
+:- argument(pos/1, 1, integer, in).
+:- determinism(pos/1, semidet).
+pos(D) :- D >= 0.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    pos(D),
+    tx_signer(TxInfo, B).
+|}
+
+let txd_src_q5_count_sibling =
+{|:- module(q5_count_sibling, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% count in a sibling callee (never the credited decoder), Bool decode in
+% another. The sibling consumer keeps the walk.
+:- predicate(present/2).
+:- argument(present/2, 1, tx_info, in).
+:- argument(present/2, 2, payment_key_hash, out).
+:- determinism(present/2, nondet).
+:- predicate(enough/1).
+:- argument(enough/1, 1, tx_info, in).
+:- determinism(enough/1, semidet).
+present(Tx, K) :- tx_signer(Tx, K).
+enough(Tx) :- count(present(Tx, _), N), N >= 1.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    enough(TxInfo),
+    tx_signer(TxInfo, B),
+    tx_validity_start(TxInfo, From),
+    From >= D.
+|}
+
+let txd_src_q5_pos =
+{|:- module(q5_pos, [claim/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vesting_datum_v1).
+:- plutus(v3).
+:- export_validator(claim/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+
+% twin of q5 with the count removed: sibling helper decodes in Bool mode.
+:- predicate(enough/1).
+:- argument(enough/1, 1, tx_info, in).
+:- determinism(enough/1, semidet).
+enough(Tx) :- tx_validity_start(Tx, From), From >= 0.
+claim(script_context(TxInfo, _R, spending_script(_O, just(vesting_datum(B, D))))) :-
+    enough(TxInfo),
+    tx_signer(TxInfo, B),
+    tx_validity_start(TxInfo, From),
+    From >= D.
+|}
+
 (* Lane 71r2 contexts: scripts/cost/contexts.py vesting_context() (signed)
    and vesting_context(signatories=()) (unsigned), rendered for pluc --arg,
    with the eight TxInfo envelope mutations on each. *)
@@ -523,8 +732,8 @@ let txd_arg_signed_bytes =
 let txd_arg_unsigned_bytes =
   "(con data (Constr 0 [B #78, I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
 
-(* Lane 71r2 driver: each program compiles in-process at default, -O0 and
-   -O1 and evaluates with the real [pluc]. TxAccept pins accept;
+(* Lane 71r2/r3 driver: each program compiles in-process at default, -O0
+   and -O1 and evaluates with the real [pluc]. TxAccept pins accept;
    TxRejectCheck pins a named-check reject (the script error term fires
    and no [Type mismatch] does); TxReject pins the reject verdict only
    (the default-level non-Constr/short-TxInfo rows die in the evaluator
@@ -627,7 +836,16 @@ let txd_programs =
     ("p4_not_then_bool", txd_src_p4_not_then_bool, TxRejectCheck, TxAccept);
     ("p4_pos", txd_src_p4_pos, TxAccept, TxAccept);
     ("p5_count_callee", txd_src_p5_count_callee, TxAccept, TxRejectCheck);
-    ("p5_pos", txd_src_p5_pos, TxAccept, TxRejectCheck) ]
+    ("p5_pos", txd_src_p5_pos, TxAccept, TxRejectCheck);
+    ("q1_sibling", txd_src_q1_sibling, TxRejectCheck, TxAccept);
+    ("q1_pos", txd_src_q1_pos, TxAccept, TxRejectCheck);
+    ("q2_alias", txd_src_q2_alias, TxRejectCheck, TxAccept);
+    ("q2_pos", txd_src_q2_pos, TxAccept, TxRejectCheck);
+    ("q3_chain", txd_src_q3_chain, TxRejectCheck, TxAccept);
+    ("q3_pos", txd_src_q3_pos, TxAccept, TxRejectCheck);
+    ("q4_cmp_callee", txd_src_q4_cmp_callee, TxAccept, TxRejectCheck);
+    ("q5_count_sibling", txd_src_q5_count_sibling, TxAccept, TxRejectCheck);
+    ("q5_pos", txd_src_q5_pos, TxAccept, TxRejectCheck) ]
 
 let txd_mutations =
   [ ("tag1", txd_arg_signed_tag1, txd_arg_unsigned_tag1, TxRejectCheck);
