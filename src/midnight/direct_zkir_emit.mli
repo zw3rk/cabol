@@ -233,6 +233,15 @@ val official_serializer_pin_path_from_sources :
   ?cli_path:string -> ?env_path:string -> unit -> string option
 val official_serializer_pin_path_from_env : unit -> string option
 val ir_minor_version_from_env : unit -> int
+val ir_major_version_env_var : string
+val ir_major_zkir_version_env_var : string
+val ir_major_version_from_env : unit -> int
+val ir_source_version_string : int -> int -> string
+val v3_ssa : int -> string
+val v3_canonical_imm : string -> string
+val v3_instructions_of_v2 : Yojson.Safe.t list -> Yojson.Safe.t list
+val v3_typed_inputs : int -> Yojson.Safe.t list
+val v3_typed_outputs : circuit -> Yojson.Safe.t list
 val official_serializer_pin_failures : official_serializer_pin -> string list
 val official_serializer_pin_validation_json :
   official_serializer_pin option ->
@@ -1741,12 +1750,14 @@ val witness_private_input_lowering_json :
   list
 val official_ir_source_candidate_json :
   ?ir_minor:int ->
+  ?ir_major:int ->
   contract:string ->
   ?search_index_compacts:string list ->
   ?source_shape_blockers:string list ->
   ?ledger_cells:(string * int) list ->
   circuit -> official_ir_source_candidate
 val official_ir_source_candidate_validation_json :
+  ?ir_major:int ->
   circuit:circuit ->
   official_ir_source_candidate ->
   [> `Assoc of
@@ -1768,6 +1779,7 @@ val official_ir_source_candidate_validation_json :
        list ]
 val circuit_official_text_candidate_json :
   ?ir_minor:int ->
+  ?ir_major:int ->
   contract:string ->
   source_official_emitter:string ->
   ?search_index_compacts:string list ->
@@ -1900,6 +1912,7 @@ val official_ir_source_source_shape_blockers_by_circuit :
   Midnight_ir.t -> (string * string list) list
 val official_text_json :
   ?ir_minor:int ->
+  ?ir_major:int ->
   ?official_serializer_pin:official_serializer_pin ->
   ?source_encoder_input:string ->
   ?source_official_emitter:string ->
@@ -2028,11 +2041,12 @@ val official_text_candidate_files :
 val official_text_candidate_map_files :
   Midnight_ir.t -> (string * string * string) list
 val official_ir_source_candidate_files :
-  ?ir_minor:int -> Midnight_ir.t -> (string * string * string) list
+  ?ir_minor:int -> ?ir_major:int -> Midnight_ir.t -> (string * string * string) list
 val official_ir_source_candidate_map_files :
-  ?ir_minor:int -> Midnight_ir.t -> (string * string * string) list
+  ?ir_minor:int -> ?ir_major:int -> Midnight_ir.t -> (string * string * string) list
 val render_official_text :
   ?ir_minor:int ->
+  ?ir_major:int ->
   ?official_serializer_pin:official_serializer_pin ->
   ?source_encoder_input:string ->
   ?source_official_emitter:string ->

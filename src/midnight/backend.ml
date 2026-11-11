@@ -17443,6 +17443,7 @@ let compile_ir_to_directory ?(invoke_toolchain = true)
      ~contract_name:final_ir.Midnight_ir.contract_name
      ~backend_mode:(backend_mode_name backend_mode)
      ~ir_minor:(Direct_zkir_emit.ir_minor_version_from_env ())
+     ~ir_major:(Direct_zkir_emit.ir_major_version_from_env ())
      ~exec_ir_text:(time Exec_ir (fun () -> Exec_ir_emit.render ir)) ~circuits:package_circuits);
   { ir = final_ir; compact_source; diagnostics; artifact_manifest; output_dir })
 

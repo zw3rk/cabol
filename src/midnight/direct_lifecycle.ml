@@ -105,6 +105,7 @@ let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sour
      let j=Yojson.Safe.from_string text in
      let open Yojson.Safe.Util in
      if j|>member "version"|>member "minor"|>to_int <> toolchain.profile.ir_minor then fail "serializer-profile" "IR minor does not match selected profile";
+     if j|>member "version"|>member "major"|>to_int <> toolchain.profile.ir_major then fail "serializer-profile" "IR major does not match selected profile";
      let bytes=match Zkir_binary_emit.serialize_json_text text with Ok b->b|Error e->fail e.code e.detail in
      let z="zkir/"^c.compact_name^".bzkir" and p="keys/"^c.compact_name^".prover" and v="keys/"^c.compact_name^".verifier" in
      write(Filename.concat stage z)bytes;
@@ -123,7 +124,7 @@ let publish_prepared ?(on_diagnostic=fun _->()) ~abi_text ~exec_ir_text ~ir_sour
        trusted=c.classification="provable";pure=c.classification="pure";proof=c.classification="provable"})circuits in
    let contract=Yojson.Safe.Util.(exec|>member "contract"|>to_string) in
    Midnight_js_package.emit_package ~output_dir:stage ~contract_name:contract ~backend_mode:"direct-zkir"
-     ~ir_minor:toolchain.profile.ir_minor ~exec_ir_text ~circuits:package_circuits;
+     ~ir_minor:toolchain.profile.ir_minor ~ir_major:toolchain.profile.ir_major ~exec_ir_text ~circuits:package_circuits;
    (* Re-read and bind every per-circuit result after packaging, not just names. *)
    List.iter(fun a->if tool_result(Direct_toolchain.file_sha256(Filename.concat stage a.path))<>a.sha256 then fail "artifact-changed" "Generated asset changed during packaging")!artifacts;
    checked_result(Direct_package_check.write_manifest ~root:stage ~source_digest ~toolchain ~circuits);
@@ -141,7 +142,7 @@ let compile ?on_diagnostic ~ir ~abi_text ~toolchain ~source_digest ~output_dir (
    let circuits=policy_result ~abi:(Yojson.Safe.from_string abi_text) ~exec:(Yojson.Safe.from_string exec_ir_text) in
    let names=List.filter_map(fun(c:Direct_executor_template.circuit)->if c.classification="provable" then Some c.compact_name else None)circuits in
    let ir_sources=if names=[] then [] else
-     Direct_zkir_emit.official_ir_source_candidate_files ~ir_minor:toolchain.Direct_toolchain.profile.ir_minor ir
+     Direct_zkir_emit.official_ir_source_candidate_files ~ir_minor:toolchain.Direct_toolchain.profile.ir_minor ~ir_major:toolchain.Direct_toolchain.profile.ir_major ir
      |>List.filter_map(fun(n,_,s)->if List.mem n names then Some(n,s)else None) in
    match publish_prepared ?on_diagnostic ~abi_text ~exec_ir_text ~ir_sources ~toolchain ~source_digest ~output_dir () with
    | Ok x->x|Error e->raise(Failed e))

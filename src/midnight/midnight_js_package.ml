@@ -1259,7 +1259,7 @@ let file_json ~path ~available ~digest =
         | None -> `Null );
     ]
 
-let emit_package ~output_dir ~contract_name ~backend_mode ~ir_minor
+let emit_package ~output_dir ~contract_name ~backend_mode ~ir_minor ~ir_major
     ~exec_ir_text ~circuits =
   let timings = Phase_timings.from_env () in
   let time phase body = Phase_timings.with_phase timings phase body in
@@ -1374,13 +1374,15 @@ let emit_package ~output_dir ~contract_name ~backend_mode ~ir_minor
         ("contractName", `String contract_name);
         ( "compiler",
           `Assoc
-            [
+            ([
               ("name", `String Cabol_common.Cip171.default_compiler);
               ( "version",
                 `String Cabol_common.Cip171.default_compiler_version );
               ("midnightBackendMode", `String backend_mode);
               ("irMinorVersion", `Int ir_minor);
-            ] );
+            ]
+            @ (if ir_major = 3 then [ ("irMajorVersion", `Int ir_major) ] else []))
+            );
         ("entrypoint", `String index_rel);
         ("entrypointDigestSha256", `String index_digest);
         ("execIrDigestSha256", `String exec_ir_digest);

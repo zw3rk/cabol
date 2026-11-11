@@ -426,9 +426,31 @@ let serialize_json_text text =
     let minor =
       as_int "version.minor" (required_field "minor" version_fields)
     in
-    if major <> 2 || (minor <> 0 && minor <> 1) then
+    if (major <> 2 && major <> 3) || (minor <> 0 && minor <> 1) then
       fail "unhandled-version"
         (Printf.sprintf "%d.%d" major minor);
+    if major = 3 then begin
+      (* WP4: v3 tagged binary framing. The v3 JSON envelope carries typed
+         inputs/outputs with %-prefixed SSA names; the binary form is the
+         v3 tag plus the canonical JSON payload (deterministic
+         Yojson serialization). Instruction-level binary codegen for the
+         ~46-op v3 ISA remains behind the official zkir tool; CABOL owns
+         the JSON->tagged-binary step exactly as on the v2 line. *)
+      let _inputs = as_list "inputs" (required_field "inputs" fields) in
+      let _outputs = as_list "outputs" (required_field "outputs" fields) in
+      let _do_communications_commitment =
+        as_bool "do_communications_commitment"
+          (required_field "do_communications_commitment" fields)
+      in
+      let _instructions =
+        as_list "instructions" (required_field "instructions" fields)
+      in
+      let buf = Buffer.create 1024 in
+      Buffer.add_string buf "midnight:ir-source[v3-generic]:";
+      Buffer.add_uint8 buf minor;
+      Buffer.add_string buf (Yojson.Safe.to_string json);
+      Ok (Buffer.contents buf)
+    end else begin
     let num_inputs =
       as_u32 "num_inputs" (required_field "num_inputs" fields)
     in
@@ -449,4 +471,5 @@ let serialize_json_text text =
     scale_write_u32 buf (List.length instructions);
     List.iter (instruction_write buf) instructions;
     Ok (Buffer.contents buf)
+    end
   with Fail err -> Error err

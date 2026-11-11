@@ -507,6 +507,195 @@ let ir_minor_version_from_env () =
   | Some value when String.trim value = "0" -> 0
   | _ -> 1
 
+let ir_major_version_env_var = "CABOL_MIDNIGHT_IR_MAJOR"
+
+let ir_major_zkir_version_env_var = "CABOL_MIDNIGHT_ZKIR_VERSION"
+
+(* WP4: ZKIR v3 (ir_major = 3) emitter path. The default stays 2 with zero
+   changes to v2 output. Explicit selection via CABOL_MIDNIGHT_IR_MAJOR=3
+   or CABOL_MIDNIGHT_ZKIR_VERSION=3.x (the ZKIR version wins when both are
+   set; 2.x selects major 2). Unknown explicit values fail closed. *)
+let ir_major_version_from_env () =
+  let major_of_zkir_version value =
+    match Official_external_contract.era_of_zkir_version (String.trim value) with
+    | Some Official_external_contract.V3_ledger9 -> Some 3
+    | Some Official_external_contract.V2_ledger8 -> Some 2
+    | None -> None
+  in
+  let blank = function None -> true | Some value -> String.trim value = "" in
+  if not (blank (Sys.getenv_opt ir_major_zkir_version_env_var)) then
+    let value = Option.get (Sys.getenv_opt ir_major_zkir_version_env_var) in
+    (match major_of_zkir_version value with
+    | Some major -> major
+    | None -> invalid_arg "Unsupported CABOL_MIDNIGHT_ZKIR_VERSION")
+  else
+    (match Sys.getenv_opt ir_major_version_env_var with
+    | Some value when String.trim value = "3" -> 3
+    | Some value when String.trim value = "2" -> 2
+    | Some value when String.trim value = "" -> 2
+    | Some _ -> invalid_arg "Unsupported CABOL_MIDNIGHT_IR_MAJOR (want 2 or 3)"
+    | None -> 2)
+
+let ir_source_version_string major minor =
+  if major = 3 then (if minor = 0 then "3.0" else "3.1") else "2.1"
+
+(* WP4: v3 operand formatting. Variable references are %-prefixed named SSA
+   identifiers ("%v0", "%v1", ...); immediates are canonical little-endian
+   0x hex strings with trailing zero bytes stripped (the v3 Operand rule:
+   Immediate Fr is 0x LE hex, optional "-" prefix, trailing zeros stripped). *)
+let v3_ssa index = Printf.sprintf "%%v%d" index
+
+let v3_canonical_imm hex =
+  let neg, digits =
+    if String.length hex > 0 && hex.[0] = '-' then
+      (true, String.sub hex 1 (String.length hex - 1))
+    else (false, hex)
+  in
+  let digits = String.lowercase_ascii (String.trim digits) in
+  let bare =
+    if String.length digits >= 2 && String.sub digits 0 2 = "0x" then
+      String.sub digits 2 (String.length digits - 2)
+    else digits
+  in
+  let bare = if String.length bare mod 2 = 1 then "0" ^ bare else bare in
+  let rec strip bytes =
+    if String.length bytes > 2 && String.sub bytes (String.length bytes - 2) 2 = "00" then
+      strip (String.sub bytes 0 (String.length bytes - 2))
+    else bytes
+  in
+  let bare = if bare = "" then "00" else strip bare in
+  (if neg then "-0x" else "0x") ^ bare
+
+(* v2 numeric memory-index fields that become %-prefixed SSA references on
+   the v3 path. "bits"/"count" stay integers (they are widths, not refs);
+   "imm" is rewritten by v3_canonical_imm; "inputs" lists map elementwise. *)
+let v3_var_ref_fields =
+  [ "var"; "a"; "b"; "bit"; "cond"; "a_x"; "a_y"; "b_x"; "b_y"; "scalar";
+    "divisor"; "modulus"; "guard" ]
+
+let v3_rewrite_instruction json =
+  match json with
+  | `Assoc fields -> (
+      let op =
+        match List.assoc_opt "op" fields with
+        | Some (`String op) -> op
+        | _ -> ""
+      in
+      if op = "declare_pub_input" || op = "pi_skip" then None
+      else
+        let op =
+          match op with
+          | "load_imm" -> "load_constant"
+          | other -> other
+        in
+        let rewrite_field (key, value) =
+          if key = "op" then (key, `String op)
+          else if key = "imm" then
+            match value with
+            | `String hex -> (key, `String (v3_canonical_imm hex))
+            | _ -> (key, value)
+          else if key = "inputs" then
+            match value with
+            | `List items ->
+                ( key,
+                  `List
+                    (List.map
+                       (function `Int n -> `String (v3_ssa n) | other -> other)
+                       items) )
+            | _ -> (key, value)
+          else if List.mem key v3_var_ref_fields then
+            match value with
+            | `Int n -> (key, `String (v3_ssa n))
+            | _ -> (key, value)
+          else (key, value)
+        in
+        let output_val =
+          if op = "output" then
+            match List.assoc_opt "var" fields with
+            | Some (`Int n) -> Some (`List [ `String (v3_ssa n) ])
+            | _ -> None
+          else None
+        in
+        let fields = List.map rewrite_field fields in
+        let fields =
+          match output_val with
+          | Some vals ->
+              List.filter (fun (key, _) -> key <> "var") fields @ [ ("vals", vals) ]
+          | None -> fields
+        in
+        Some (`Assoc fields))
+  | _ -> Some json
+
+(* WP4: on the v3 path the v2 declare_pub_input + pi_skip sequence fuses
+   into guarded Native impact groups (pi=[binding](+[commitment])+Impact):
+   each fused group carries its guard, the declared vals, and the skipped
+   count kappa. Absence of declare_pub_input/pi_skip in v3 output is
+   asserted by the WP6 suite. Fusion runs on the v2 list (numeric indices)
+   before SSA rewriting; the fused impact op then rewrites like any other. *)
+let v3_extract_impact instructions =
+  let declared = ref [] and skipped = ref 0 and guard = ref `Null in
+  let others = ref [] in
+  List.iter
+    (fun json ->
+      match json with
+      | `Assoc fields -> (
+          match List.assoc_opt "op" fields with
+          | Some (`String "declare_pub_input") -> (
+              match List.assoc_opt "var" fields with
+              | Some (`Int n) -> declared := !declared @ [ `String (v3_ssa n) ]
+              | Some (`String name) -> declared := !declared @ [ `String name ]
+              | _ -> ())
+          | Some (`String "pi_skip") -> (
+              (match List.assoc_opt "count" fields with
+              | Some (`Int n) -> skipped := !skipped + n
+              | _ -> ());
+              (match List.assoc_opt "guard" fields with
+              | Some (`Int n) when !guard = `Null ->
+                  guard := `String (v3_ssa n)
+              | Some (`String _ as g) when !guard = `Null -> guard := g
+              | _ -> ()))
+          | _ -> others := !others @ [ json ])
+      | _ -> others := !others @ [ json ])
+    instructions;
+  let impact =
+    if !declared = [] && !skipped = 0 then []
+    else
+      [
+        `Assoc
+          [
+            ("op", `String "impact");
+            ("type", `String "Scalar<BLS12-381>");
+            ("guard", !guard);
+            ("vals", `List !declared);
+            ("skipped", `Int !skipped);
+          ];
+      ]
+  in
+  (!others, impact)
+
+let v3_typed_inputs num_inputs =
+  List.init num_inputs (fun index ->
+      `Assoc
+        [
+          ("name", `String (Printf.sprintf "%%in%d" index));
+          ("type", `String "Scalar<BLS12-381>");
+        ])
+
+let v3_typed_outputs circuit =
+  let compact =
+    match circuit.return_type with Some typ -> typ | None -> "Field"
+  in
+  let v3type =
+    match Midnight_ir.zkir_v3_type_of_compact_type compact with
+    | Some v3type -> v3type
+    | None -> Midnight_ir.V3Native
+  in
+  [ Midnight_ir.zkir_v3_serde_json v3type ]
+
+let v3_instructions_of_v2 instructions =
+  let others, impact = v3_extract_impact instructions in
+  List.filter_map v3_rewrite_instruction others @ impact
+
 let official_serializer_pin_failures pin =
   let failures = ref [] in
   let require_nonempty field value =
@@ -13121,13 +13310,19 @@ let index_access_over_transcript_bound_value circuit =
 let platform_unprovable_pure_circuit_blocker =
   "official-irsource-pure-circuit-platform-unprovable"
 
-let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compacts = [])
+let official_ir_source_candidate_json ?ir_minor ?ir_major ~contract ?(search_index_compacts = [])
     ?(source_shape_blockers = []) ?(ledger_cells = []) circuit =
   let ir_minor = match ir_minor with
     | None -> ir_minor_version_from_env ()
     | Some (0 | 1 as minor) -> minor
     | Some _ -> invalid_arg "Unsupported ZKIR IR minor"
   in
+  let ir_major = match ir_major with
+    | None -> ir_major_version_from_env ()
+    | Some (2 | 3 as major) -> major
+    | Some _ -> invalid_arg "Unsupported ZKIR IR major (want 2 or 3)"
+  in
+  let ir_version = ir_source_version_string ir_major ir_minor in
   let name = circuit_name circuit in
   (* Lane S: transcript-binding model trigger. Ledger/witness circuits
      bind per proof-server 8.0.3 rules; pure circuits and exotic-input
@@ -13302,37 +13497,61 @@ let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compact
     else
       let instructions = List.rev ctx.instructions_rev in
       let ir_json =
-        `Assoc
-          [
-            ( "version",
-              `Assoc [ ("major", `Int 2); ("minor", `Int ir_minor) ] );
-            ("do_communications_commitment", `Bool true);
-            ("num_inputs", `Int num_inputs);
-            ("instructions", `List instructions);
-          ]
+        if ir_major = 3 then
+          (* WP4: ZKIR v3 IrSource envelope: typed inputs/outputs replace
+             positional num_inputs; instructions use %-prefixed SSA names,
+             canonical 0x immediates, load_constant, multi-value output,
+             and fused impact groups. Communication commitment covers
+             raw P.inputs ++ encode(omega) (recorded in the candidate map). *)
+          `Assoc
+            [
+              ( "version",
+                `Assoc [ ("major", `Int 3); ("minor", `Int ir_minor) ] );
+              ("do_communications_commitment", `Bool true);
+              ("inputs", `List (v3_typed_inputs num_inputs));
+              ("outputs", `List (v3_typed_outputs circuit));
+              ("instructions", `List (v3_instructions_of_v2 instructions));
+            ]
+        else
+          `Assoc
+            [
+              ("version",
+                `Assoc [ ("major", `Int 2); ("minor", `Int ir_minor) ] );
+              ("do_communications_commitment", `Bool true);
+              ("num_inputs", `Int num_inputs);
+              ("instructions", `List instructions);
+            ]
       in
       let ir_text = Midnight_ir.pp_json ir_json in
       let ir_digest, ir_digest_algorithm = digest_json (`String ir_text) in
       let path = official_ir_source_candidate_path name in
       let map_path = official_ir_source_candidate_map_path name in
+      let ir_source_tag =
+        if ir_major = 3 then "ir-source[v3-generic]" else "ir-source[v2-generic]"
+      in
+      let instruction_tag =
+        if ir_major = 3 then "ir-instruction[v3]" else "ir-instruction[v2]"
+      in
+      let map_format =
+        if ir_major = 3 then "cabol-official-irsource-json-v3-candidate-map"
+        else "cabol-official-irsource-json-v2-candidate-map"
+      in
       let ir_map =
         `Assoc
-          [
-            ( "format",
-              `String "cabol-official-irsource-json-v2-candidate-map" );
+          ([
+            ("format", `String map_format);
             ("version", `Int 1);
             ("target", `String "MIDNIGHT-ZKIR-V1");
-            ( "artifactKind",
-              `String "cabol-official-irsource-json-v2-candidate-map" );
+            ("artifactKind", `String map_format);
             ("officialZkir", `Bool false);
             ("rawZkirEmitted", `Bool false);
             ("candidateIsOfficialZkir", `Bool false);
             ("contract", `String contract);
             ("circuit", `String name);
             ("sourceOfficialTextAstFormat", `String "cabol-official-direct-zkir-text-ast");
-            ("irSourceVersion", `String "2.1");
-            ("irSourceTag", `String "ir-source[v2-generic]");
-            ("instructionTag", `String "ir-instruction[v2]");
+            ("irSourceVersion", `String ir_version);
+            ("irSourceTag", `String ir_source_tag);
+            ("instructionTag", `String instruction_tag);
             ("irSourceCandidatePath", `String path);
             ("irSourceCandidateMapPath", `String map_path);
             ("irSourceCandidateDigest", ir_digest);
@@ -13344,6 +13563,18 @@ let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compact
             ( "instructionMappings",
               `List (List.rev ctx.instruction_mappings_rev) );
           ]
+          @ (if ir_major = 3 then
+               [
+                 ("communicationCommitment", `String "raw P.inputs ++ encode(omega)");
+                 ( "communicationCommitmentInputOrder",
+                   `List [ `String "P.inputs"; `String "encode(omega)" ] );
+                 ( "serdeFormat",
+                   `String "serde-json-ir-source-v3-generic" );
+                 ( "irSourceVersionTag",
+                   `String ("ir-source-v" ^ ir_version) );
+               ]
+             else [])
+          )
       in
       (* Lane A (pure-circuit fail-closed): a circuit with no ledger
          wires emits no public-transcript ops (ledger/src/construct.rs
@@ -13370,16 +13601,32 @@ let official_ir_source_candidate_json ?ir_minor ~contract ?(search_index_compact
       }
       end
 
-let official_ir_source_candidate_validation_json ~circuit result =
+let official_ir_source_candidate_validation_json ?ir_major ~circuit result =
+  let ir_major = match ir_major with
+    | None -> ir_major_version_from_env ()
+    | Some (2 | 3 as major) -> major
+    | Some _ -> invalid_arg "Unsupported ZKIR IR major (want 2 or 3)"
+  in
+  let ir_version, ir_tag, in_tag, format =
+    if ir_major = 3 then
+      let minor = ir_minor_version_from_env () in
+      ( ir_source_version_string 3 minor,
+        "ir-source[v3-generic]",
+        "ir-instruction[v3]",
+        "cabol-official-irsource-json-v3-candidate-validation" )
+    else
+      ("2.1", "ir-source[v2-generic]", "ir-instruction[v2]",
+       "cabol-official-irsource-json-v2-candidate-validation")
+  in
   `Assoc
     [
-      ("format", `String "cabol-official-irsource-json-v2-candidate-validation");
+      ("format", `String format);
       ("version", `Int 1);
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("validatorGated", `Bool true);
-      ("irSourceJsonVersion", `String "2.1");
-      ("irSourceTag", `String "ir-source[v2-generic]");
-      ("instructionTag", `String "ir-instruction[v2]");
+      ("irSourceJsonVersion", `String ir_version);
+      ("irSourceTag", `String ir_tag);
+      ("instructionTag", `String in_tag);
       ("internalShapeReady", `Bool result.ir_source_ready);
       ("externalValidationImplemented", `Bool false);
       ("readyForExternalValidation", `Bool result.ir_source_ready);
@@ -13395,7 +13642,7 @@ let official_ir_source_candidate_validation_json ~circuit result =
         `List (map_lookup_lowering_evidence_json circuit) );
     ]
 
-let circuit_official_text_candidate_json ?ir_minor ~contract ~source_official_emitter
+let circuit_official_text_candidate_json ?ir_minor ?ir_major ~contract ~source_official_emitter
     ?(search_index_compacts = []) ?(source_shape_blockers = [])
     ?(ledger_cells = []) circuit =
   let ast =
@@ -13418,8 +13665,23 @@ let circuit_official_text_candidate_json ?ir_minor ~contract ~source_official_em
   let digest, digest_algorithm =
     if ready then digest_json (`String text) else (`Null, `Null)
   in
+  let ir_major_resolved = match ir_major with
+    | None -> ir_major_version_from_env ()
+    | Some (2 | 3 as major) -> major
+    | Some _ -> invalid_arg "Unsupported ZKIR IR major (want 2 or 3)"
+  in
+  let ir_minor_resolved = match ir_minor with
+    | None -> ir_minor_version_from_env ()
+    | Some (0 | 1 as minor) -> minor
+    | Some _ -> invalid_arg "Unsupported ZKIR IR minor"
+  in
+  let ir_version = ir_source_version_string ir_major_resolved ir_minor_resolved in
+  let ir_format =
+    if ir_major_resolved = 3 then "midnight-zkir-ir-source-json-v3"
+    else "midnight-zkir-ir-source-json-v2"
+  in
   let ir_source_candidate =
-    official_ir_source_candidate_json ?ir_minor ~contract ~search_index_compacts
+    official_ir_source_candidate_json ?ir_minor ?ir_major ~contract ~search_index_compacts
       ~source_shape_blockers ~ledger_cells circuit
   in
   let ir_source_digest, ir_source_digest_algorithm =
@@ -13458,14 +13720,14 @@ let circuit_official_text_candidate_json ?ir_minor ~contract ~source_official_em
       ("officialTextCandidateText", if ready then `String text else `Null);
       ( "officialIrSourceJsonCandidateReady",
         `Bool ir_source_candidate.ir_source_ready );
-      ("officialIrSourceJsonVersion", `String "2.1");
-      ("officialIrSourceJsonFormat", `String "midnight-zkir-ir-source-json-v2");
+      ("officialIrSourceJsonVersion", `String ir_version);
+      ("officialIrSourceJsonFormat", `String ir_format);
       ( "officialIrSourceJsonCandidatePath",
         opt_string_json ir_source_candidate.ir_source_path );
       ( "officialIrSourceJsonCandidateMapPath",
         opt_string_json ir_source_candidate.ir_source_map_path );
       ( "officialIrSourceJsonCandidateValidation",
-        official_ir_source_candidate_validation_json ~circuit
+        official_ir_source_candidate_validation_json ?ir_major ~circuit
           ir_source_candidate );
       ( "officialIrSourceJsonCandidateBlockers",
         string_list_json ir_source_candidate.ir_source_blockers );
@@ -14153,6 +14415,7 @@ let official_ir_source_source_shape_blockers_by_circuit (ir : Midnight_ir.t) =
 
 let official_text_json
     ?ir_minor
+    ?ir_major
     ?official_serializer_pin
     ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
     ?(source_official_emitter = "contract.direct-zkir-official-emitter.json")
@@ -14192,7 +14455,7 @@ let official_text_json
   let rows =
     List.map
       (fun circuit ->
-        circuit_official_text_candidate_json ?ir_minor ~contract ~source_official_emitter
+        circuit_official_text_candidate_json ?ir_minor ?ir_major ~contract ~source_official_emitter
           ~search_index_compacts
           ~source_shape_blockers:(source_shape_blockers_for_circuit circuit)
           ~ledger_cells circuit)
@@ -14516,16 +14779,16 @@ let official_text_candidate_map_files ir =
   official_text_json ir |> assoc_list "circuits"
   |> official_text_candidate_map_file_rows
 
-let official_ir_source_candidate_files ?ir_minor ir =
-  official_text_json ?ir_minor ir |> assoc_list "circuits"
+let official_ir_source_candidate_files ?ir_minor ?ir_major ir =
+  official_text_json ?ir_minor ?ir_major ir |> assoc_list "circuits"
   |> official_ir_source_candidate_file_rows
 
-let official_ir_source_candidate_map_files ?ir_minor ir =
-  official_text_json ?ir_minor ir |> assoc_list "circuits"
+let official_ir_source_candidate_map_files ?ir_minor ?ir_major ir =
+  official_text_json ?ir_minor ?ir_major ir |> assoc_list "circuits"
   |> official_ir_source_candidate_map_file_rows
 
-let render_official_text ?ir_minor ?official_serializer_pin ?source_encoder_input
+let render_official_text ?ir_minor ?ir_major ?official_serializer_pin ?source_encoder_input
     ?source_official_emitter ?source_official_emitter_map ir =
-  official_text_json ?ir_minor ?official_serializer_pin ?source_encoder_input
+  official_text_json ?ir_minor ?ir_major ?official_serializer_pin ?source_encoder_input
     ?source_official_emitter ?source_official_emitter_map ir
   |> Midnight_ir.pp_json

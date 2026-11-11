@@ -77,3 +77,22 @@ let boundary_metadata_fields ?usage compact_type =
         ("fieldMaximumInteger", `String maximum_value);
         ("fieldModulus", `String modulus);
       ]
+
+(* WP3/WP4: ZKIR v3 field framing (midnight-zkir 3.x, BYTES_PER_FIELD_ELEMENT=31).
+   Bytes<n> values frame as ceil(n / 31) field elements; the 32-byte key
+   case splits [1; 31] exactly as the transcript layer already does. *)
+let bytes_per_field_element = 31
+
+let field_elements_for_bytes width =
+  if width <= 0 then 0 else (width + bytes_per_field_element - 1) / bytes_per_field_element
+
+(* Canonical BLS12-381 scalar check: 0 <= x < field_modulus.
+   Non-canonical encodings are rejected as InvalidBuiltinDecode on ledger-v9. *)
+let is_canonical_scalar_z value =
+  let modulus = Z.of_string modulus in
+  Z.geq value Z.zero && Z.lt value modulus
+
+let decimal_string_is_canonical_scalar value =
+  match normalized_decimal_string value with
+  | None -> false
+  | Some normalized -> decimal_compare normalized modulus < 0

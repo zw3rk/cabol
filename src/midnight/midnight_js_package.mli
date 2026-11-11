@@ -38,6 +38,7 @@ val emit_package :
   contract_name:string ->
   backend_mode:string ->
   ir_minor:int ->
+  ir_major:int ->
   exec_ir_text:string ->
   circuits:circuit_files list ->
   unit
