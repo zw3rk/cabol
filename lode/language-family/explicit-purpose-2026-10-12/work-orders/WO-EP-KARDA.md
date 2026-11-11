@@ -99,6 +99,9 @@ Add them in today's tables. M4 moves them into the library; the tests stay.
   ``ctx`redeemer`` as raw data. A read below ``ctx`scriptInfo`` is a located
   error: it is unnarrowed. The compiled script decodes the context and has no
   purpose check. This needs an index at depth with more than two keys.
+  R2 still requires the `scriptInfo` to be a constructor (user decision
+  2026-11-12); its tag, arity and payload stay raw, and
+  `--unchecked=ledger-context` keeps the old raw bind.
 - **Named purposes** stay as they are. One combinator per file stays the
   rule (`KARD-E2831`).
 - `karda eval` and `karda cost` refuse every locked file today. Make them

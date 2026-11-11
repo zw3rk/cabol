@@ -134,6 +134,9 @@ datum, malformed script info, and each of the five other purposes.
 - **Any purpose (R2):** `params ctx: PlutusV3.ScriptContext` and no
   `ScriptInfo` cast. The script decodes the context and has no purpose check.
   A read below `ctx.ScriptInfo`, such as `.Datum`, needs the cast.
+  R2 still requires the `ScriptInfo` to be a constructor (user decision
+  2026-11-12); its tag, arity and payload stay raw, and
+  `--unchecked=ledger-context` keeps the old raw bind.
 
   ```
   program TimeLock;

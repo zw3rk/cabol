@@ -210,6 +210,12 @@ argument, under every flag. The five R1 forms:
 - Karda: `PlutusV3.validator[alwaysAccept]` with nullary `alwaysAccept:{[] 1b}`.
 - CardaLog: `main(_).`
 
+R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
+AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps
+the envelope checks and additionally requires the `ScriptInfo` to be a
+constructor (user decision 2026-11-12); its tag, arity and payload stay raw
+by design, and `--unchecked=ledger-context` restores the old raw bind.
+
 `payload-shape` (lane 48, purpose-shape parity) owns the CABOL V3
 preamble payload-shape checks: the TxOutRef, Credential, and
 ProposalProcedure envelopes and their field kinds. It is on by

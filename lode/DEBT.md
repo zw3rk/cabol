@@ -3039,14 +3039,17 @@ above may raise the floor.
 
 ## No-purpose lane 73 (2026-11-11, branch family/no-purpose-20261111)
 
-### DEBT-NOPURPOSE-R2-UNMEASURED: purpose-agnostic R2 routes unmeasured vs ruling 18 (open)
+### DEBT-NOPURPOSE-R2-UNMEASURED: purpose-agnostic R2 routes measured; SI Constr decided (closed 2026-11-12)
 
-measure: purpose-agnostic R2 routes vs ruling 18. Lane 73 measured only
-the no-purpose R1 routes (all five compile to `(lam ctx (con unit ()))`
-and accept any argument; user decision 2026-11-11 keeps them
-accept-any). Three purpose-agnostic R2 routes decode the context without
-declaring a purpose and were NOT measured: PasCard params-without-cast,
-AdaBasic ANY CONTEXT, Karda anyValidator. Whether they emit the
-ruling-18 ledger-context checks, and at what fee, is unknown. Extend the
-lane-73 survey (`T/nopurpose/r1/work/survey_nopurpose.py`) to those three
-routes at default, -O1 and `--unchecked=ledger-context` before closing.
+measured: lane 77 surveyed all five R2 routes with real pluc at default,
+-O1 and `--unchecked=ledger-context` (60 columns each); all six valid
+purposes accept on every route. Envelope checks held everywhere. The one
+family gap — non-Constr ScriptInfo accepted in the four non-CABOL walks —
+is closed by user decision 2026-11-12: R2 keeps the envelope checks and
+additionally requires the ScriptInfo to be a constructor; measured
+(envelope + SI Constr checked; SI tag/payload raw by design). CABOL ANY
+already enforced this (S-02A); PasCard params-without-cast, AdaBasic ANY
+CONTEXT, Karda anyValidator and the CardaLog variable-head routes now do
+too, inside the walk each route already performs (D2: named check at
+-O0/-O1, guarded builtin fault at default/O3; `--unchecked=ledger-context`
+equals MAIN).

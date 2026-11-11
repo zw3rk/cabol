@@ -111,6 +111,9 @@ any well-typed program lowers, and modules are files.
   located error. The compiled script decodes the context and has no purpose
   check. The shared `Residual_sc_fragment` always adds a purpose check, so
   build this decode with `Cps_builder` in your own directory.
+  R2 still requires the `ScriptInfo` to be a constructor (user decision
+  2026-11-12); its tag, arity and payload stay raw, and
+  `--unchecked=ledger-context` keeps the old raw bind.
 - **One table classes every read:** the 28 intrinsics, the context fields,
   the `WITH` paths, a datum `DIM`, `PARAMETER`, bare `REDEEMER`. Each is one
   of: needs no context, reads the transaction, reads the redeemer, or needs
