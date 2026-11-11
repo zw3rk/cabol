@@ -70,6 +70,30 @@ let is_data_bound name =
 let unmark_data_bound name =
   Hashtbl.remove data_bound_names name
 
+(** Lane 68 r2 B1: loop-machinery provenance. Maps a loop fix spine's
+    self binder to the variable names the lowering generated for the
+    loop's own counter or step (VARYING/TIMES: the single counter;
+    UNTIL/MAP: none — those forms generate no counter rebind). A
+    loop-body accumulator write rebinds a kernel parameter too, but it
+    is a body write, not machinery, however it is lowered. The gate in
+    [Transform_perform] consults this table instead of guessing by
+    term shape. Populated by the four loop lowerings as they build
+    their spines; cleared by [reset_var_counter] between
+    compilations. Entries from an earlier compilation can never
+    collide: the self binder is a process-unique fresh name within a
+    compilation (the counter resets only alongside this table), and
+    every spine built in this compilation registers before any gate
+    reads it. Spines from non-PERFORM fix builders have no entry and
+    keep the historical shape rule. *)
+let loop_machinery_names : (string, string list) Hashtbl.t =
+  Hashtbl.create 16
+
+let mark_loop_machinery self vars =
+  Hashtbl.replace loop_machinery_names self vars
+
+let loop_machinery_of self =
+  Hashtbl.find_opt loop_machinery_names self
+
 let fresh_var prefix =
   incr var_counter;
   let name = Printf.sprintf "%s_%d" prefix !var_counter in
@@ -143,6 +167,7 @@ let reset_var_counter () =
   var_counter := 0;
   Hashtbl.clear fresh_var_locs;
   Hashtbl.clear data_bound_names;
+  Hashtbl.clear loop_machinery_names;
   current_stmt_loc := None;
   current_stmt_node := None;
   lane38_pending := []

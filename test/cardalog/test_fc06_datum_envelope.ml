@@ -156,7 +156,8 @@ let pluc_run ~label program arg =
 let pluc_blob result =
   Bytes.to_string result.Pluc.stdout ^ Bytes.to_string result.Pluc.stderr
 
-(* F2: the envelope rejects before any TxInfo decode. *)
+(* F2: the envelope rejects before any TxInfo decode (first direction);
+   lane 67: the named TxInfo envelope check rejects first (reverse). *)
 let assert_check ~label program arg =
   let result = pluc_run ~label program arg in
   let output = pluc_blob result in
@@ -167,16 +168,11 @@ let assert_check ~label program arg =
     && contains output "Encountered error term"
     && not (contains output "Type mismatch"))
 
-(* F2 reverse: the envelope's own datum decode faults first. *)
-let assert_evaluator ~label program arg =
-  let result = pluc_run ~label program arg in
-  let output = pluc_blob result in
-  assert_bool
-    (Printf.sprintf "%s: expected a builtin fault, output %s" label
-       (String.escaped output))
-    (result.Pluc.status <> Pluc.Exited 0
-    && contains output "Type mismatch"
-    && not (contains output "Encountered error term"))
+(* F2 reverse (lane 61): the envelope's own datum decode faulted first.
+   Lane 67 (ruling 18, D2): the gate proves the TxInfo envelope before
+   the ScriptInfo payload, so a wrong-tag TxInfo now rejects with the
+   named check even when the datum is also malformed; the reverse duals
+   below pin that order (assert_check covers both directions now). *)
 
 let test_dual_invalid_order _ =
   let uplc = dispatch_uplc "f2/order" in
@@ -184,9 +180,9 @@ let test_dual_invalid_order _ =
     arg_claim_datum_bad_txinfo_int;
   assert_check ~label:"f2/refund/datum-99+txinfo-int" uplc
     arg_refund_datum_bad_txinfo_int;
-  assert_evaluator ~label:"f2/claim/datum-int+txinfo-99" uplc
+  assert_check ~label:"f2/claim/datum-int+txinfo-99" uplc
     arg_claim_datum_int_txinfo_bad;
-  assert_evaluator ~label:"f2/refund/datum-int+txinfo-99" uplc
+  assert_check ~label:"f2/refund/datum-int+txinfo-99" uplc
     arg_refund_datum_int_txinfo_bad
 
 (* Backend binder names encode the scope, site and role of every check
@@ -265,12 +261,13 @@ let test_shared_nothing_prefix _ =
           (fun (_, var) -> contains var shared_tag)
           (bare_var_equals uplc 1)
       in
-      (* B2: the gate-Maybe splice duplicates the envelope's Nothing
-         test at O0 (one per exclusive arm); O1+ merge them. *)
+      (* B2: the gate-Maybe splice duplicated the envelope's Nothing
+         test at O0 (one per exclusive arm); O1+ merge them. Lane
+         67r2 B1(a): the Maybe/tag join point binds the body once, so
+         O0 keeps one Nothing test at every level. *)
       let expected_nothing =
         match level with
-        | OL.O0 -> 2
-        | OL.O1 | OL.O2 | OL.O3 -> 1
+        | OL.O0 | OL.O1 | OL.O2 | OL.O3 -> 1
       in
       (match on_shared with
       | found when List.length found = expected_nothing -> ()
@@ -314,12 +311,28 @@ let test_shared_nothing_prefix _ =
          the cost-matrix guard compare (no flips at --profile d2); F2
          verdicts unchanged. O0 (28,4,46), O1/O2 (16,2,27), O3 (16,2,24):
          the duplicate context/ScriptInfo unwraps and their headList
-         descents are gone. *)
+         descents are gone.
+         Lane 67 (ruling 18, D2): the gate also proves the TxInfo
+         envelope (tag 0, exactly 16 Conway fields) the skipped inner
+         walk used to cover, so the shared decode gains one unConstrData
+         site and the 16 field-head descents. Value-level evidence: the
+         valid claim still accepts and every mutated row still rejects
+         exactly as before except the six closed TxInfo rows, which move
+         from evaluator faults to the named check (new test below); F2
+         first-direction verdicts unchanged, the reverse duals now name
+         the TxInfo check. O0 (29,4,62), O1/O2 (17,2,43), O3 (17,2,39):
+         O3 floats one field head away.
+         Lane 67r2 B1(a): the Maybe/tag join point binds the body
+         once, so O0 no longer splices it per arm: O0 (17,2,43), the
+         same single body O1/O2 carry (their counts are unchanged: the
+         sweep had already merged the copies). Value-level evidence:
+         this suite's own cells (valid accept, dual-invalid and TxInfo
+         envelope verdicts at default and -O1) pass unchanged. *)
       let expected_counts =
         match level with
-        | OL.O0 -> (28, 4, 46)
-        | OL.O1 | OL.O2 -> (16, 2, 27)
-        | OL.O3 -> (16, 2, 24)
+        | OL.O0 -> (17, 2, 43)
+        | OL.O1 | OL.O2 -> (17, 2, 43)
+        | OL.O3 -> (17, 2, 39)
       in
       assert_equal ~msg:"f1/envelope/decode sites pin the shared decode"
         ~printer:(fun (a, b, c) -> Printf.sprintf "%d/%d/%d" a b c)
@@ -390,11 +403,62 @@ let test_spent_outref_gate _ =
           ("index-bytes", arg_b2_index_bytes) ])
     cfgs
 
+(* Lane 67 (ruling 18, D2): the FC06 dispatch gate proves the TxInfo
+   envelope (Constr 0 with exactly 16 Conway fields, each of the right
+   Data kind) alongside the ScriptContext triple and the ScriptInfo
+   payload. Every case evaluates the compiled dispatch with the real
+   [pluc] against the ledger-valid htlc claim (must accept) and
+   against single-node TxInfo mutations (must reject with the named
+   script error term). The mutated rows are the fixed G2a holes.
+   Default and -O1. *)
+let htlc_ctx3 tx rd si =
+  Printf.sprintf "(con data (Constr 0 [%s, %s, %s]))" tx rd si
+let htlc_rd = "Constr 0 [B #6333322d72362d707265696d616765]"
+let htlc_si = "Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #a1e4a4b39ec06b72a482b0e49fbadafac78d9aa6ed4a8f38982e0be6, B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24, B #33905a1932ad0b35c24569969bdf7a75aeb53246685533755f9eb8d414f9a8cd, I 1000]]]"
+let htlc_tx_valid = "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []]"
+let htlc_tx_kind_int = "I 0"
+let htlc_tx_kind_bytes = "B #"
+let htlc_tx_kind_list = "List []"
+let htlc_tx_kind_map = "Map []"
+let htlc_tx_tag1 = "Constr 1 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []]"
+let htlc_tx_f15 = "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 []]"
+let htlc_tx_f17 = "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a63e64f76f37f1f4507b987e02a76d5df03c27820eda3caf38dd3f24], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 [], I 0]"
+let htlc_tx_f0 = "Constr 0 []"
+
+let txinfo_cells =
+  [ ("valid", htlc_ctx3 htlc_tx_valid htlc_rd htlc_si);
+    ("txinfo-int", htlc_ctx3 htlc_tx_kind_int htlc_rd htlc_si);
+    ("txinfo-bytes", htlc_ctx3 htlc_tx_kind_bytes htlc_rd htlc_si);
+    ("txinfo-list", htlc_ctx3 htlc_tx_kind_list htlc_rd htlc_si);
+    ("txinfo-map", htlc_ctx3 htlc_tx_kind_map htlc_rd htlc_si);
+    ("txinfo-tag1", htlc_ctx3 htlc_tx_tag1 htlc_rd htlc_si);
+    ("txinfo-15", htlc_ctx3 htlc_tx_f15 htlc_rd htlc_si);
+    ("txinfo-17", htlc_ctx3 htlc_tx_f17 htlc_rd htlc_si);
+    ("txinfo-0", htlc_ctx3 htlc_tx_f0 htlc_rd htlc_si)
+  ]
+
+let test_txinfo_envelope _ =
+  let cfgs =
+    [ ("default", dispatch_uplc "txinfo/envelope");
+      ( "o1",
+        (dispatch_artifacts ~level:OL.O1 "txinfo/envelope")
+          .Cabol_backend.Backend_artifacts.uplc_text ) ]
+  in
+  List.iter
+    (fun (cfg, uplc) ->
+      let valid = List.hd txinfo_cells in
+      assert_accept ~label:("txinfo/" ^ cfg ^ "/valid") uplc (snd valid);
+      List.iter
+        (fun (name, arg) ->
+          assert_check ~label:("txinfo/" ^ cfg ^ "/" ^ name) uplc arg)
+        (List.tl txinfo_cells))
+    cfgs
 let suite =
   "fc06 datum envelope"
   >::: [ "dual-invalid order rejects by kind" >:: test_dual_invalid_order;
          "shared prefix keeps one Nothing test" >:: test_shared_nothing_prefix;
-         "spent outref gate rejects wrong kinds" >:: test_spent_outref_gate
+         "spent outref gate rejects wrong kinds" >:: test_spent_outref_gate;
+         "txinfo envelope rejects by named check" >:: test_txinfo_envelope
        ]
 
 let () = run_test_tt_main suite

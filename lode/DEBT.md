@@ -2977,3 +2977,62 @@ each use to its own representation) instead of the single
 per-name mark. Pinned by `test/reg_ws_databind_flows.ml`
 (`move-chain-hit` / `move-chain-miss`, marked RECORDED GAP in the
 test per controller ruling G3).
+
+## TxInfo-envelope lane 67 (2026-11-11, branch family/txinfo-envelope-20261110)
+
+### DEBT-TXINFO-GATE-DUPLICATE-WALK: the gate re-walks TxInfo the body already decodes (open)
+
+`Purpose_shape_gate.gate_term` (`src/cardalog/purpose_shape_gate.ml`)
+always proves the TxInfo envelope (tag 0, exactly 16 Conway fields
+plus the surplus test) while ledger-context checks are on. On programs
+whose lowered entry clauses already decode `tx_info` with named checks
+(the vesting family, `rewarding.clog`, CU-125 and the other TxInfo-binding
+locked modules), that walk duplicates a walk the body performs anyway.
+Review r2 (ACCEPT) declined the skip for want of per-clause tracking;
+this entry records the recipe and the margins so a later session can
+land it.
+
+Cost of the duplicate walk (HEAD dd7c3da2d vs MAIN 218d230e1):
+
+- pluc nesting headroom on the FC01 fixture, measured with the r2
+  wrap probe (artifact wrapped in N extra `[(lam z BODY) (con integer 1)]`
+  layers must still flat-encode): default 337, -O2 169, -O1 12, -O0 1
+  extra layers (MAIN, reviewer-measured in r2: -O0 70, -O1 170).
+  The 7 boundary_id vesting
+  variants are the same shape (`owner_wins.clog`: 337/169/12/3).
+- Flat bytes per TxInfo-binding program: +146..+197 B at default
+  (fixture +165, `rewarding.clog` +146, CU-125 +197), +407..+414 B at
+  -O1 (fixture and shadows +411, CU-214/CU-125/CU-031 +414; from the
+  lane-67r2 92-module sweep, `T/txinfoenv/r2/sweep/summary.txt`).
+- Fees on the valid row (review r2 §5): locked vesting +8680.12
+  lovelace at default / +22132.41 at -O1 vs MAIN.
+
+Recipe (b): in the CardaLog lowering, track per entry clause whether
+`tx_info` is decoded through the gate's named-check readers under the
+effective policy, and pass `~skip_txinfo_envelope:true` at the
+`gate_term` call sites (`src/cardalog/locked_lower.ml:959`,
+`src/cardalog/family_ports.ml:1005`,
+`src/cardalog/fc05_dispatch_family.ml:1344`,
+`src/cardalog/fc06_dispatch_family.ml:678`) only when every entry
+clause qualifies. A mixed `Tx`/`_` program (some clause binds the
+transaction to `_`) must keep the walk. Expected effect: flat bytes
+back to ~MAIN on the binding programs, nesting headroom restored, and
+the two N3 rows below flipping back from the evaluator fault to the
+named check.
+
+The two remaining N3 moves (default profile, verdict unchanged,
+`reject/check` on MAIN, `reject/evaluator` on HEAD: `headList` faults
+on the same short list; `-O1` keeps the named check) are the duplicate
+walk faulting where the body would check; rows from the lane-67r2 guard
+matrices (`T/txinfoenv/r2/guard/matrix-MAIN.json` vs
+`matrix-HEAD.json`):
+
+- `locked-fc01-cardalog` / `mutate.vesting_claim.root.0:missing_field`
+- `rewarding-cardalog` / `mutate.reward_signed.root.0:missing_field`
+
+Guard: `test/cardalog/test_guard_blueprint.ml` ("txinfo envelope flat
+headroom") compiles the locked FC01 fixture and `owner_wins.clog` at
+-O0/-O1/-O2/default with `--blueprint`, asserts flat bytes, the
+double-CBOR blueprint coherence, and the headroom floors (O0: 1,
+O1: 12, O2: 169, default: 337). A later improvement landing the recipe
+above may raise the floor.

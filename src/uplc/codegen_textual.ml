@@ -315,10 +315,14 @@ let rec generate_term_with_origin origin env = function
          use (lexical scoping with fresh binders), and each use applies
          the same arguments the inline copy received. The gate is the
          binder name (lane 42 R2 option B): [sweep_shared_continuations]
-         is the only producer of the ["shared"] fresh prefix
+         is the main producer of the ["shared"] fresh prefix
          ([shared_k_<n>]), and sweep-created names survive the optimizer
          to codegen (verified on CU-044: [shared_k_140]/[shared_k_148]/
-         [shared_k_168] emit once). The UPLC-node profit test alone does
+         [shared_k_168] emit once). Lane 67r2 B1(a) is the second
+         producer: the CardaLog purpose gate binds its Maybe/tag
+         join points as [shared_k_clog_join_<n>] so a many-node body
+         shared by two check branches emits once at every level
+         (the profit test passes overwhelmingly there). The UPLC-node profit test alone does
          not predict flat bytes — measured: two tiny natural multi-use
          continuations (7 and 18 CPS nodes) net +2114 flat bytes on FC02
          hello-owner AdaBasic via de Bruijn index shifts — so natural

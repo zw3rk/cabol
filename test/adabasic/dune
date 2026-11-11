@@ -1090,10 +1090,12 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
    (run %{test}))))
 
 ; Lane 61: ledger-shape payload regressions (value level, real pluc).
+; Lane 67: fc04-mint TxInfo envelope regressions share this suite.
 (test
  (name test_ledgershape_payload)
  (modules test_ledgershape_payload)
  (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common unix ounit2 str zarith)
+ (deps ../../examples/family/contracts/FC04-nft-mint-one-shot/adabasic/port.abas)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

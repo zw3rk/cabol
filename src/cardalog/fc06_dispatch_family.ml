@@ -658,13 +658,16 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
      Spending ScriptInfo payload shape here -- the outref tag, arity and
      field kinds plus the Maybe envelope. The gate wraps the shared
      fragment term, so the Maybe/datum envelope still rejects a malformed
-     datum first (the F2 envelope-before-TxInfo order pin is unchanged);
-     [~skip_txinfo_envelope:true] skips the TxInfo walk the shared
-     envelope already decoded, proving only the ScriptContext triple and
-     the ScriptInfo payload. This dispatch route does not thread check
-     policy today (it emits full checks under every flag), so the gate
-     runs under [all_on], matching the route contract. Datum contents
-     inside Just stay readers' business, as do per-variant TxCert
+     datum first (the F2 envelope-before-TxInfo order pin is unchanged).
+     Lane 67 (ruling 18, D2): the gate also proves the TxInfo envelope
+     (tag 0, exactly 16 Conway fields), which no walk on this route
+     decoded; the arms never read TxInfo fields, but the shared
+     context unwrap still destructures the ScriptContext whose field
+     0 is the TxInfo constr, so a malformed TxInfo faulted a raw
+     unConstrData instead of a named check. This dispatch route does not
+     thread check policy today (it emits full checks under every flag),
+     so the gate runs under [all_on], matching the route contract. Datum
+     contents inside Just stay readers' business, as do per-variant TxCert
      arities (the envelope-only law). *)
   (* Lane 63: the outer policy gate already proves tag, arity and the
      payload, so the discharged backend tag walk would be dead code;
@@ -672,7 +675,7 @@ let build_dispatch ?output_file (claim : claim_legs) (refund : refund_legs)
   let term = Fragment.term ~skip_guard:true fragment in
   let gate_names = Purpose_shape_gate.binder_names term in
   let gate_term =
-    Purpose_shape_gate.gate_term ~skip_txinfo_envelope:true
+    Purpose_shape_gate.gate_term
       ~policy:Cabol_common.Check_policy.all_on
       ~purpose:Cabol_kernel.Script_context.Spending ~context_var:"ctx"
       ~reject:"FC06 dispatch: malformed Spending ScriptInfo" ~body:term
