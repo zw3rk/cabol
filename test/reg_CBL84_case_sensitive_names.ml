@@ -599,9 +599,67 @@ let prog_using_lower ~id ~main_body ~extra_paras =
     default/budget-0. [build] takes the test id, main body, and extra
     paragraphs; [decl_at]/[decl_at_shared] are the "declared at"
     renderings on the pasted and shared routes (binder sites move
-    into M on the shared route; DATA and ENVIRONMENT sites stay). *)
+    into M on the shared route; DATA and ENVIRONMENT sites stay).
+    [expect_pasted]/[expect_shared] override the default CBL-84
+    refusal pin per route: [LegacyFail var] pins the unlocated
+    BE-CPS-WF the base compiler also dies with (the ruling took the
+    binder out of scope), [Compiled value] pins silent compilation
+    (plus the unit-arg value when given). *)
+type custom_expect =
+  | Refuse
+  | LegacyFail of string
+  | Compiled of string option
+
+(** Forked compile returning the UPLC text (r7: hoisted above
+    [custom_cells], which calls it for [Compiled (Some v)] cells). *)
+let compile_isolated ~label ~source ~budget =
+  let out_path = Filename.temp_file "reg_c84_uplc_" ".uplc" in
+  let err_path = Filename.temp_file "reg_c84_err_" ".txt" in
+  match Unix.fork () with
+  | 0 -> (
+      (try
+         (match budget with
+         | Some n ->
+             Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
+               (string_of_int n)
+         | None -> ())
+       with _ -> ());
+      (try
+         let uplc = compile_source ~label ~source in
+         let oc = open_out_bin out_path in
+         Fun.protect
+           ~finally:(fun () -> close_out_noerr oc)
+           (fun () -> output_string oc uplc);
+         exit 0
+       with exn ->
+         (try
+            let oc = open_out_bin err_path in
+            Fun.protect
+              ~finally:(fun () -> close_out_noerr oc)
+              (fun () -> output_string oc (Printexc.to_string exn))
+          with Sys_error _ -> ());
+         exit 1))
+  | pid -> (
+      let _, status = Unix.waitpid [] pid in
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ ->
+          let msg =
+            try read_file err_path with Sys_error _ -> "child failed"
+          in
+          (try Sys.remove out_path with Sys_error _ -> ());
+          (try Sys.remove err_path with Sys_error _ -> ());
+          assert_failure
+            (Printf.sprintf "%s: isolated compile failed: %s" label msg));
+      let uplc = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ());
+      uplc)
+  | exception _ -> assert_failure (label ^ ": fork failed")
+
 let custom_cells ~tag ~build ~key ~ref_needle ~ref_offset ~ref_name
-    ~decl_name ~decl_at ~decl_at_shared () =
+    ~decl_name ~decl_at ~decl_at_shared
+    ?(expect_pasted = Refuse) ?(expect_shared = Refuse) () =
   let goback = "           GOBACK RETURNING L.\n" in
   let cases =
     [
@@ -621,6 +679,9 @@ let custom_cells ~tag ~build ~key ~ref_needle ~ref_offset ~ref_name
       let id = "REG-C84-" ^ tag ^ suffix in
       let source = build ~id ~main_body ~extra_paras in
       let label = id in
+      let expect =
+        match which with `Pasted -> expect_pasted | `Shared -> expect_shared
+      in
       let expect_at =
         match which with `Pasted -> decl_at | `Shared -> decl_at_shared
       in
@@ -628,16 +689,51 @@ let custom_cells ~tag ~build ~key ~ref_needle ~ref_offset ~ref_name
           let text =
             refusal_text_isolated ~label ~source ~budget
           in
-          let ref_idx = index_of ~label source ref_needle + ref_offset in
-          let line, col0 = line_col_of_index source ref_idx in
-          let expected =
-            Printf.sprintf
-              "%s.cabol:%d:%d: error: [CBL-84] %s is not declared; did \
-               you mean %s (declared at %s)? Names are case-sensitive."
-              label line (col0 + 1) ref_name decl_name expect_at
-          in
-          assert_equal expected text
-            ~msg:(Printf.sprintf "%s: refusal text and location" label)))
+          match expect with
+          | Refuse ->
+              let ref_idx =
+                index_of ~label source ref_needle + ref_offset
+              in
+              let line, col0 = line_col_of_index source ref_idx in
+              let expected =
+                Printf.sprintf
+                  "%s.cabol:%d:%d: error: [CBL-84] %s is not declared; \
+                   did you mean %s (declared at %s)? Names are \
+                   case-sensitive."
+                  label line (col0 + 1) ref_name decl_name expect_at
+              in
+              assert_equal expected text
+                ~msg:(Printf.sprintf "%s: refusal text and location" label)
+          | LegacyFail var ->
+              (* Lane 69 r7: the isolated child runs the in-process
+                 compile, whose BE-CPS-WF surfaces wrapped
+                 (OUnit_failure + [BE-CPS-WF] rendering + note), so
+                 match the diagnostic core as a substring. *)
+              let core =
+                Printf.sprintf
+                  "[BE-CPS-WF] Free variable in CPS (compiler bug): %s"
+                  var
+              in
+              assert_bool
+                (Printf.sprintf "%s: expected legacy BE-CPS-WF %s, got %s"
+                   label var text)
+                (contains_sub core text)
+          | Compiled value ->
+              assert_equal "COMPILED" text
+                ~msg:(Printf.sprintf "%s: silent compile" label);
+              (match value with
+              | None -> ()
+              | Some v ->
+                  require_pluc ();
+                  let uplc = compile_isolated ~label ~source ~budget in
+                  let status, out = eval_uplc uplc "(con unit ())" in
+                  assert_bool
+                    (Printf.sprintf "%s: expected ACCEPT, got %d out %s"
+                       label status
+                       (String.sub out 0 (min 200 (String.length out))))
+                    (status = 0);
+                  assert_equal v (first_line out)
+                    ~msg:(label ^ ": value"))))
     cases
 
 (** Lane 69 r2 refusal classes (controller ruling: SCRIPT-PARAMETERS,
@@ -697,7 +793,8 @@ let r2_classes =
         ^ "           END-PERFORM.\n"
         ^ "           MOVE K TO WS-B.\n")
       ~ref_needle:"MOVE K TO" ~ref_offset:5 ~ref_name:"K" ~decl_name:"k"
-      ~decl_at:"22:28" ~decl_at_shared:"26:28" ();
+      ~decl_at:"22:28" ~decl_at_shared:"26:28"
+      ~expect_pasted:(Compiled None) ~expect_shared:(LegacyFail "K") ();
     custom_cells ~tag:"MAP-AFTER-V" ~build:prog_map
       ~key:
         ("           PERFORM VARYING k, v IN M\n"
@@ -705,7 +802,8 @@ let r2_classes =
         ^ "           END-PERFORM.\n"
         ^ "           MOVE V TO WS-B.\n")
       ~ref_needle:"MOVE V TO" ~ref_offset:5 ~ref_name:"V" ~decl_name:"v"
-      ~decl_at:"22:31" ~decl_at_shared:"26:31" ();
+      ~decl_at:"22:31" ~decl_at_shared:"26:31"
+      ~expect_pasted:(Compiled None) ~expect_shared:(LegacyFail "V") ();
     custom_cells ~tag:"PV-AFTER-UNDECL"
       ~build:(fun ~id ~main_body ~extra_paras ->
         prog ~id ~main_body ~extra_paras ())
@@ -981,8 +1079,17 @@ let called_cases = [ ("-pasted", 1, None); ("-pasted-b0", 1, Some 0) ]
 
 let called_shared_cases = [ ("-shared", 2, None); ("-shared-b0", 2, Some 0) ]
 
+(** Lane 69 r7: on the shared route (twice-performed paragraph at
+    budget 0) the lowering reports the case-only mismatch at the
+    shared-call construction site, not the spliced use. Statements
+    lower tail-first, so the textually LAST sequential call site is
+    the first error in lowering order (ruling 5); [ref_needle_b0]
+    locates it with [index_of_last]. The binder is unchanged, so the
+    declaration needles default to the standard ones. *)
 let called_refusal_cells ~tag ~build ~loop_name ~para_body ~ref_needle
-    ~ref_offset ~ref_name ~decl_name ~decl_needle ~decl_offset () =
+    ~ref_offset ~ref_name ~decl_name ~decl_needle ~decl_offset
+    ?(ref_needle_b0 = "") ?(ref_offset_b0 = 0)
+    ?(decl_needle_b0 = "") ?(decl_offset_b0 = 0) () =
   List.map
     (fun (suffix, nperforms, budget) ->
       let id = "REG-C84-" ^ tag ^ suffix in
@@ -996,9 +1103,22 @@ let called_refusal_cells ~tag ~build ~loop_name ~para_body ~ref_needle
           let text =
             refusal_text_isolated ~label ~source ~budget
           in
-          let ref_idx = index_of ~label source ref_needle + ref_offset in
+          let shared_b0 =
+            match budget with
+            | Some _ -> suffix = "-shared-b0"
+            | None -> false
+          in
+          let ref_idx =
+            if shared_b0 && ref_needle_b0 <> "" then
+              index_of_last ~label source ref_needle_b0 + ref_offset_b0
+            else index_of ~label source ref_needle + ref_offset
+          in
           let line, col0 = line_col_of_index source ref_idx in
-          let decl_idx = index_of ~label source decl_needle + decl_offset in
+          let decl_idx =
+            if shared_b0 && decl_needle_b0 <> "" then
+              index_of ~label source decl_needle_b0 + decl_offset_b0
+            else index_of ~label source decl_needle + decl_offset
+          in
           let decl_line, decl_col0 = line_col_of_index source decl_idx in
           let expected =
             Printf.sprintf
@@ -1007,7 +1127,7 @@ let called_refusal_cells ~tag ~build ~loop_name ~para_body ~ref_needle
               label line (col0 + 1) ref_name decl_name decl_line
               (decl_col0 + 1)
           in
-          assert_equal expected text
+          assert_equal ~printer:(fun s -> s) expected text
             ~msg:(Printf.sprintf "%s: refusal text and location" label)))
     (called_cases @ called_shared_cases)
 
@@ -1017,7 +1137,8 @@ let r4_called_classes =
       ~loop_name:"P"
       ~para_body:"       P.\n           COMPUTE L = L + qq.\n"
       ~ref_needle:"L + qq" ~ref_offset:4 ~ref_name:"qq" ~decl_name:"QQ"
-      ~decl_needle:"VARYING QQ" ~decl_offset:8 ();
+      ~decl_needle:"VARYING QQ" ~decl_offset:8 ~ref_needle_b0:"PERFORM P"
+      ();
     called_refusal_cells ~tag:"CALLED-WRITE" ~build:called_prog
       ~loop_name:"P"
       ~para_body:"       P.\n           MOVE QQ TO qq.\n"
@@ -1029,24 +1150,28 @@ let r4_called_classes =
         ("       P.\n           MOVE 0 TO L.\n"
         ^ "       Q.\n           COMPUTE L = L + qq.\n")
       ~ref_needle:"L + qq" ~ref_offset:4 ~ref_name:"qq" ~decl_name:"QQ"
-      ~decl_needle:"VARYING QQ" ~decl_offset:8 ();
+      ~decl_needle:"VARYING QQ" ~decl_offset:8
+      ~ref_needle_b0:"PERFORM P THRU Q" ();
     called_refusal_cells ~tag:"CALLED-NESTED" ~build:called_prog
       ~loop_name:"Q"
       ~para_body:
         ("       Q.\n           PERFORM R.\n"
         ^ "       R.\n           COMPUTE L = L + qq.\n")
       ~ref_needle:"L + qq" ~ref_offset:4 ~ref_name:"qq" ~decl_name:"QQ"
-      ~decl_needle:"VARYING QQ" ~decl_offset:8 ();
+      ~decl_needle:"VARYING QQ" ~decl_offset:8 ~ref_needle_b0:"PERFORM Q"
+      ();
     called_refusal_cells ~tag:"CALLED-MAP" ~build:called_map_prog
       ~loop_name:"P"
       ~para_body:"       P.\n           MOVE K TO WS-B.\n"
       ~ref_needle:"MOVE K TO" ~ref_offset:5 ~ref_name:"K" ~decl_name:"k"
-      ~decl_needle:"VARYING k, v" ~decl_offset:8 ();
+      ~decl_needle:"VARYING k, v" ~decl_offset:8 ~ref_needle_b0:"PERFORM P"
+      ();
     called_refusal_cells ~tag:"CALLED-MATCH" ~build:called_match_prog
       ~loop_name:"P"
       ~para_body:"       P.\n           COMPUTE L = AMT.\n"
       ~ref_needle:"= AMT" ~ref_offset:2 ~ref_name:"AMT" ~decl_name:"amt"
-      ~decl_needle:"EVALUATE MATCHING RDM" ~decl_offset:0 ();
+      ~decl_needle:"EVALUATE MATCHING RDM" ~decl_offset:0
+      ~ref_needle_b0:"PERFORM P" ();
   ]
 
 (** Lane 69 r4 exact-spelling twins: the exact control of each called
@@ -1230,51 +1355,8 @@ let exact_ok_source =
       ^ "           GOBACK RETURNING L.\n")
     ~extra_paras:"" ()
 
-let compile_isolated ~label ~source ~budget =
-  let out_path = Filename.temp_file "reg_c84_uplc_" ".uplc" in
-  let err_path = Filename.temp_file "reg_c84_err_" ".txt" in
-  match Unix.fork () with
-  | 0 -> (
-      (try
-         (match budget with
-         | Some n ->
-             Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
-               (string_of_int n)
-         | None -> ())
-       with _ -> ());
-      (try
-         let uplc = compile_source ~label ~source in
-         let oc = open_out_bin out_path in
-         Fun.protect
-           ~finally:(fun () -> close_out_noerr oc)
-           (fun () -> output_string oc uplc);
-         exit 0
-       with exn ->
-         (try
-            let oc = open_out_bin err_path in
-            Fun.protect
-              ~finally:(fun () -> close_out_noerr oc)
-              (fun () -> output_string oc (Printexc.to_string exn))
-          with Sys_error _ -> ());
-         exit 1))
-  | pid -> (
-      let _, status = Unix.waitpid [] pid in
-      (match status with
-      | Unix.WEXITED 0 -> ()
-      | _ ->
-          let msg =
-            try read_file err_path with Sys_error _ -> "child failed"
-          in
-          (try Sys.remove out_path with Sys_error _ -> ());
-          (try Sys.remove err_path with Sys_error _ -> ());
-          assert_failure
-            (Printf.sprintf "%s: isolated compile failed: %s" label msg));
-      let uplc = read_file out_path in
-      (try Sys.remove out_path with Sys_error _ -> ());
-      (try Sys.remove err_path with Sys_error _ -> ());
-      uplc)
-  | exception _ -> assert_failure (label ^ ": fork failed")
-
+(** [compile_isolated] is hoisted above [custom_cells] (r7); the
+    value tests below use that early definition. *)
 let test_exact_value ~budget_name ~budget _ =
   require_pluc ();
   let label = "REG-C84-EXACT-OK-" ^ budget_name in
@@ -1399,11 +1481,16 @@ let r5_two_arms ~id =
   ^ "           COMPUTE L = L + amt.\n"
   ^ Printf.sprintf "       END CONTRACT %s.\n" id
 
+(** Lane 69 r7: [ref_pos_b0] is the reference rendering on the
+    budget-0 shared route. Pasted paragraphs report the spliced use;
+    the shared route reports the first call site in lowering order
+    (ruling 5), with the same binding. *)
 let r5_conflict_specs =
   [
     ( "TWO-LOOPS-WRITE",
       (fun ~id -> r5_two_loops ~id ~para_body:"           MOVE 1 TO QQ.\n"),
       "23:22",
+      "18:12",
       "QQ",
       "qq",
       "17:28" );
@@ -1411,20 +1498,31 @@ let r5_conflict_specs =
       (fun ~id ->
         r5_two_loops ~id ~para_body:"           COMPUTE L = L + QQ.\n"),
       "23:28",
+      "18:12",
       "QQ",
       "qq",
       "17:28" );
-    ("TWO-ARMS-MATCH-READ", r5_two_arms, "35:28", "amt", "AMT", "27:12");
+    ( "TWO-ARMS-MATCH-READ",
+      r5_two_arms,
+      "35:28",
+      "29:12",
+      "amt",
+      "AMT",
+      "27:12" );
   ]
 
 let r5_conflict_cells =
   List.concat_map
-    (fun (tag, source_of, ref_pos, ref_name, decl_name, decl_pos) ->
+    (fun (tag, source_of, ref_pos, ref_pos_b0, ref_name, decl_name,
+          decl_pos) ->
       List.map
         (fun (suffix, budget) ->
           let id = "REG-C84-" ^ tag ^ suffix in
           let source = source_of ~id in
           let label = id in
+          let ref_at =
+            match budget with Some _ -> ref_pos_b0 | None -> ref_pos
+          in
           (tag ^ suffix) >:: (fun _ ->
               let text =
                 refusal_text_isolated ~label ~source ~budget
@@ -1433,7 +1531,7 @@ let r5_conflict_cells =
                 Printf.sprintf
                   "%s.cabol:%s: error: [CBL-84] %s is not declared; did \
                    you mean %s (declared at %s)? Names are case-sensitive."
-                  label ref_pos ref_name decl_name decl_pos
+                  label ref_at ref_name decl_name decl_pos
               in
               assert_equal expected text
                 ~msg:(Printf.sprintf "%s: refusal text and location" label)))
@@ -1784,14 +1882,6 @@ let r6_refusal_specs =
       "qq",
       "VARYING QQ",
       8 );
-    ( "THRU-EXIT-WRITE",
-      (fun ~id qtail -> r6_thru_prog ~id ~qtail),
-      r6_write_tail,
-      "TO qq",
-      3,
-      "qq",
-      "VARYING QQ",
-      8 );
     ( "SEQUENTIAL-READ",
       (fun ~id qtail -> r6_sequential_prog ~id ~qtail),
       r6_read_tail,
@@ -1846,16 +1936,16 @@ let r6_refusal_specs =
       "L + qq",
       4,
       "qq",
-      "CONSTR 0 (QQ)",
-      10 );
+      "EVALUATE MATCHING",
+      0 );
     ( "MATCH-HALT-WRITE",
       (fun ~id tail -> r6_match_prog ~id ~tail),
       r6_write_tail,
       "TO qq",
       3,
       "qq",
-      "CONSTR 0 (QQ)",
-      10 );
+      "EVALUATE MATCHING",
+      0 );
     ( "WRAPPER-EXIT-READ",
       (fun ~id tail -> r6_wrapper_prog ~id ~tail),
       r6_read_tail,
@@ -1981,23 +2071,31 @@ let r6_new_exact_specs =
     ("WRAPPER-EXIT-READ-EXACT",
      (fun ~id tail -> r6_wrapper_prog ~id ~tail),
      r6_read_exact_tail, Some "(program 1.1.0 (con integer 7))");
+    ("THRU-EXIT-WRITE",
+     (fun ~id tail -> r6_thru_prog ~id ~qtail:tail),
+     r6_write_tail, Some "(program 1.1.0 (con integer 0))");
     ("WRAPPER-SHADOW-EXACT", (fun ~id _tail -> r6_shadow_prog ~id),
      "", Some "(program 1.1.0 (con integer 10))");
   ]
 
 let test_r6_new_exact ~tag ~build ~tail ~value ~suffix ~budget _ =
-  require_pluc ();
   let id = "REG-C84-" ^ tag ^ suffix in
   let source = build ~id tail in
-  let uplc = compile_isolated ~label:id ~source ~budget in
-  let status, out = eval_uplc uplc "(con unit ())" in
-  assert_bool
-    (Printf.sprintf "%s: expected ACCEPT, got %d out %s" id status
-       (String.sub out 0 (min 200 (String.length out))))
-    (status = 0);
   match value with
-  | None -> ()
+  | None ->
+      (* Compilation-only twin (MATCHING twins take script-context
+         arguments; the r7 probe driver covers them with the real V3
+         context). *)
+      let text = refusal_text_isolated ~label:id ~source ~budget in
+      assert_equal "COMPILED" text ~msg:(id ^ ": compiles")
   | Some v ->
+      require_pluc ();
+      let uplc = compile_isolated ~label:id ~source ~budget in
+      let status, out = eval_uplc uplc "(con unit ())" in
+      assert_bool
+        (Printf.sprintf "%s: expected ACCEPT, got %d out %s" id status
+           (String.sub out 0 (min 200 (String.length out))))
+        (status = 0);
       assert_equal v (first_line out) ~msg:(id ^ ": value")
 
 let r6_new_exact_cells =
