@@ -1540,3 +1540,23 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Work order 3c: first Midnight PERFORM loop family WITH ledger effects.
+; Sequential: version-sensitive IrSource probes share one address space.
+(test
+ (name test_midnight_ledger_loop)
+ (libraries
+  cabol_parser
+  cabol_common
+  cabol_validation
+  cabol.midnight
+  ounit2
+  str
+  unix
+  yojson)
+ (modules test_midnight_ledger_loop)
+ (deps ../examples/midnight/r7_ledger_loop.cabol)
+ (action
+  (chdir %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))

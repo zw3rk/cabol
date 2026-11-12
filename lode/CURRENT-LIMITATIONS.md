@@ -478,10 +478,18 @@ emitted. Forcing keys anyway (native `zkir compile` succeeds — keygen
 is pure crypto) yields artifacts the proof server rejects at `/check`:
 **keygen success does not imply provability.**
 
-**Consequences.** (a) The R7 loop families are all stateless, so no R7
-on-chain call demo is possible on ANY route; a demo needs a loop
-family WITH ledger effects (none exists in the corpus yet — future
-work). (b) **CABOL backend soundness gap — RESOLVED 2026-10-02
+**Consequences.** (a) The original `r7_dyn_*` / `r7_compound_until`
+loop families are all stateless, so no R7 on-chain call demo was
+possible on ANY route; a demo needs a loop family WITH ledger effects.
+That gap is now closed: `examples/midnight/r7_ledger_loop.cabol`
+provides the corpus's first stateful `PERFORM VARYING` / `UNTIL` loop
+family with disclosed ledger effects (scalar `ACCUMULATED-TOTAL` plus
+straight-line disclosed `BALANCES` map inserts), with
+`officialIrSourceJsonCandidateReady = true` and zero blockers across
+ZKIR v2 (`ir_minor` 0 and 1) and v3, tested in
+`test/test_midnight_ledger_loop.ml`. The original stateless families
+remain compile-time refused for proving by the pure-circuit gate.
+(b) **CABOL backend soundness gap — RESOLVED 2026-10-02
 (Lane A, dossier
 `lode/critical-review/midnight-pure-circuit-fail-closed-2026-10-02/`,
 tracked in `lode/GAPS.md`):** the backend now fails closed at compile
