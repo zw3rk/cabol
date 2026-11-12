@@ -1,9 +1,12 @@
 (* OCaml JSON→bzkir serializer for official Midnight ZKIR.
 
    Byte-equal reimplementation of upstream [IrSource::load] +
-   [IrSource::serialize_to_tagged] (midnight-ledger `zkir/src/ir.rs` at the
-   pinned tree b3551952593f44e82308ca4802bfb849453ea199), i.e. of
-   `@midnight-ntwrk/zkir-v2` [jsonIrToBinary] on the deployed line. *)
+   [IrSource::serialize_to_tagged] (midnight-ledger `zkir/src/ir.rs` and
+   `zkir-v3/src/ir.rs` at the pinned tree
+   b3551952593f44e82308ca4802bfb849453ea199), i.e. of
+   `@midnight-ntwrk/zkir-v2` [jsonIrToBinary] on the deployed line plus
+   the authentic `serialize::tagged_serialize` binary form for
+   `midnight_zkir_v3::IrSource` (`midnight:ir-source[v3-generic]:`). *)
 
 type error = { code : string; detail : string }
 
@@ -18,11 +21,14 @@ val supported_op_names : string list
 
    - "json-parse-error" / "json-shape-invalid" / "json-field-missing":
      input is not a JSON object usable as IR source.
-   - "unhandled-version": version is not {"major":2,"minor":0|1}
-     (mirrors upstream "Unhandled version").
+   - "unhandled-version": version is not {"major":2,"minor":0|1} or
+     {"major":3,"minor":0} (mirrors upstream "Unhandled version").
    - "operand-invalid" / "operand-out-of-range": a field has the wrong
      JSON type or falls outside u32 range (mirrors serde type errors).
-   - "unknown-op": instruction op outside the 26-op upstream set.
+   - "unknown-op": instruction op outside the upstream set (26 ops on the
+     v2 line, 33 ops on the v3 line).
+   - "unknown-ir-type": a v3 type string outside the 7 upstream IrType
+     spellings.
    - "imm-invalid": load_imm hex is odd-length, non-hex, longer than 32
      bytes, or >= the BLS12-381 scalar field modulus. A leading '-'
      negates modulo the field modulus (as upstream field_deser does).

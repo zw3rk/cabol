@@ -9,12 +9,16 @@
    Binary format (midnight-serialize `serialize` crate):
    - tagged envelope: "midnight:" ^ tag ^ ":" then payload
      (serializable.rs `tagged_serialize`).
-   - minor 0 → old shape, tag "ir-source[v2]":
+   - v2 minor 0 → old shape, tag "ir-source[v2]":
      num_inputs:u32, do_communications_commitment:bool,
      instructions:Vec — no version byte (ir.rs `OldIrSource`,
      `serialize_to_tagged`).
-   - minor 1 → new shape, tag "ir-source[v2-generic]":
+   - v2 minor 1 → new shape, tag "ir-source[v2-generic]":
      version:u8 (=1), then the same three fields (ir.rs `IrSource`).
+   - v3 (major 3, minor 0) → tag "ir-source[v3-generic]":
+     version:u8 (=0 for IrMinorVersion::V0), inputs:Vec<TypedIdentifier>,
+     outputs:Vec<IrType>, do_communications_commitment:bool,
+     instructions:Arc<Vec<Instruction>> (zkir-v3/src/ir.rs `IrSource`).
    - structs: fields concatenated in declaration order; enums: u8
      0-based discriminant + fields in order (serialize-macros).
    - u32/u64/u128: SCALE-compact (util.rs `via_scale`/`ScaleBigInt`);
@@ -404,6 +408,329 @@ let supported_op_names =
   ]
 
 (* ------------------------------------------------------------------ *)
+(* ZKIR v3 (ir-source[v3-generic]) encoding. Mirrors upstream            *)
+(* midnight-ledger zkir-v3/src/ir.rs + ir_types.rs via the serialize     *)
+(* crate (tagged_serialize, Serializable derive, util.rs SCALE compact,  *)
+(* base-crypto FAB alignment): tag "midnight:ir-source[v3-generic]:",   *)
+(* version u8, Vec<TypedIdentifier> inputs, Vec<IrType> outputs, bool    *)
+(* do_communications_commitment, Arc<Vec<Instruction>> instructions.      *)
+(* Structs write fields in declaration order; enums write a u8           *)
+(* discriminant plus fields in order; Vec writes a SCALE u32 length;     *)
+(* tuples write elements with no length prefix; Option writes 0x00/0x01. *)
+(* ------------------------------------------------------------------ *)
+
+let v3_ir_type_byte = function
+  | "Scalar<BLS12-381>" -> 0
+  | "Bytes<32>" -> 1
+  | "Point<Jubjub>" -> 2
+  | "Scalar<Jubjub>" -> 3
+  | "Point<Secp256k1>" -> 4
+  | "Base<Secp256k1>" -> 5
+  | "Scalar<Secp256k1>" -> 6
+  | s -> fail "unknown-ir-type" s
+
+let v3_ir_type_write buf where json =
+  Buffer.add_uint8 buf (v3_ir_type_byte (as_string where json))
+
+let v3_string_write buf s =
+  scale_write_u32 buf (String.length s);
+  Buffer.add_string buf s
+
+let v3_identifier_write buf where json =
+  let s = as_string where json in
+  if String.length s < 2 || s.[0] <> '%' then
+    fail "operand-invalid" (where ^ ":expected-variable-identifier");
+  v3_string_write buf s
+
+let v3_identifier_vec_write buf where json =
+  let values = as_list where json in
+  scale_write_u32 buf (List.length values);
+  List.iter (v3_identifier_write buf where) values
+
+let starts_with_0x s =
+  String.starts_with ~prefix:"0x" s || String.starts_with ~prefix:"0X" s
+
+let starts_with_neg_0x s =
+  String.starts_with ~prefix:"-0x" s || String.starts_with ~prefix:"-0X" s
+
+(* Canonicalize a validated field value to the exact string
+   Operand::serialize produces: trimmed 32-byte LE repr as lowercase hex. *)
+let v3_canon_imm_string fr_z =
+  let le32 = le_bytes_of_z fr_z 32 in
+  let len = ref 32 in
+  while !len > 1 && Bytes.get_uint8 le32 (!len - 1) = 0 do
+    decr len
+  done;
+  let out = Buffer.create (!len * 2) in
+  for i = 0 to !len - 1 do
+    Printf.bprintf out "%02x" (Bytes.get_uint8 le32 i)
+  done;
+  "0x" ^ Buffer.contents out
+
+let v3_operand_write buf where json =
+  let s = as_string where json in
+  if String.length s > 0 && s.[0] = '%' then (
+    if String.length s < 2 then
+      fail "operand-invalid" (where ^ ":empty-variable-identifier");
+    Buffer.add_uint8 buf 0;
+    v3_string_write buf s)
+  else if starts_with_0x s || starts_with_neg_0x s then (
+    let negate, rest =
+      if s.[0] = '-' then (true, String.sub s 1 (String.length s - 1)) else (false, s)
+    in
+    let hex_str = String.sub rest 2 (String.length rest - 2) in
+    if String.length hex_str = 0 then fail "imm-invalid" (where ^ ":empty-hex");
+    let bytes, length =
+      imm_to_scale_bytes where (if negate then "-" ^ hex_str else hex_str)
+    in
+    let fr_z = z_of_le_bytes bytes length in
+    let canon = v3_canon_imm_string fr_z in
+    Buffer.add_uint8 buf 1;
+    v3_string_write buf canon)
+  else fail "operand-invalid" (where ^ ":expected-%-or-0x-operand")
+
+let v3_operand_vec_write buf where json =
+  let values = as_list where json in
+  scale_write_u32 buf (List.length values);
+  List.iter (v3_operand_write buf where) values
+
+let v3_operand_pair_write buf where json =
+  let values = as_list where json in
+  if List.length values <> 2 then
+    fail "operand-invalid" (where ^ ":expected-pair");
+  v3_operand_write buf (where ^ "[0]") (List.nth values 0);
+  v3_operand_write buf (where ^ "[1]") (List.nth values 1)
+
+let v3_identifier_pair_write buf where json =
+  let values = as_list where json in
+  if List.length values <> 2 then
+    fail "operand-invalid" (where ^ ":expected-pair");
+  v3_identifier_write buf (where ^ "[0]") (List.nth values 0);
+  v3_identifier_write buf (where ^ "[1]") (List.nth values 1)
+
+let v3_guard_write buf where = function
+  | `Null -> Buffer.add_uint8 buf 0
+  | json ->
+      Buffer.add_uint8 buf 1;
+      v3_operand_write buf where json
+
+let v3_operand_field buf op fields name =
+  v3_operand_write buf (op ^ "." ^ name) (required_field name fields)
+
+let v3_identifier_field buf op fields name =
+  v3_identifier_write buf (op ^ "." ^ name) (required_field name fields)
+
+let v3_u32_field buf op fields name =
+  scale_write_u32 buf
+    (as_u32 (op ^ "." ^ name) (required_field name fields))
+
+let v3_operand_vec_field buf op fields name =
+  v3_operand_vec_write buf (op ^ "." ^ name) (required_field name fields)
+
+let v3_identifier_vec_field buf op fields name =
+  v3_identifier_vec_write buf (op ^ "." ^ name) (required_field name fields)
+
+let v3_type_field buf op fields name =
+  v3_ir_type_write buf (op ^ "." ^ name) (required_field name fields)
+
+let v3_guard_field buf op fields =
+  match List.assoc_opt "guard" fields with
+  | None | Some `Null -> Buffer.add_uint8 buf 0
+  | Some json -> v3_guard_write buf (op ^ ".guard") json
+
+let v3_alignment_field buf op fields =
+  alignment_write buf (op ^ ".alignment") (required_field "alignment" fields)
+
+(* Instruction discriminants are the ir.rs declaration order (0..32). *)
+let v3_instruction_write buf json =
+  let fields = assoc_list json in
+  let op = as_string "op" (required_field "op" fields) in
+  (match op with
+  | "encode" ->
+      Buffer.add_uint8 buf 0;
+      v3_operand_field buf op fields "input";
+      v3_identifier_vec_field buf op fields "outputs"
+  | "assert" ->
+      Buffer.add_uint8 buf 1;
+      v3_operand_field buf op fields "cond"
+  | "cond_select" ->
+      Buffer.add_uint8 buf 2;
+      v3_operand_field buf op fields "bit";
+      v3_operand_field buf op fields "a";
+      v3_operand_field buf op fields "b";
+      v3_identifier_field buf op fields "output"
+  | "constrain_bits" ->
+      Buffer.add_uint8 buf 3;
+      v3_operand_field buf op fields "val";
+      v3_u32_field buf op fields "bits"
+  | "constrain_eq" ->
+      Buffer.add_uint8 buf 4;
+      v3_operand_field buf op fields "a";
+      v3_operand_field buf op fields "b"
+  | "constrain_to_boolean" ->
+      Buffer.add_uint8 buf 5;
+      v3_operand_field buf op fields "val"
+  | "copy" ->
+      Buffer.add_uint8 buf 6;
+      v3_operand_field buf op fields "val";
+      v3_identifier_field buf op fields "output"
+  | "impact" ->
+      Buffer.add_uint8 buf 7;
+      v3_operand_field buf op fields "guard";
+      v3_operand_vec_field buf op fields "inputs"
+  | "ec_mul" ->
+      Buffer.add_uint8 buf 8;
+      v3_operand_field buf op fields "a";
+      v3_operand_field buf op fields "scalar";
+      v3_identifier_field buf op fields "output"
+  | "ec_mul_generator" ->
+      Buffer.add_uint8 buf 9;
+      v3_operand_field buf op fields "scalar";
+      v3_identifier_field buf op fields "output"
+  | "hash_to_curve" ->
+      Buffer.add_uint8 buf 10;
+      v3_operand_vec_field buf op fields "inputs";
+      v3_identifier_field buf op fields "output"
+  | "into_coordinates" ->
+      Buffer.add_uint8 buf 11;
+      v3_operand_field buf op fields "point";
+      v3_identifier_pair_write buf (op ^ ".outputs")
+        (required_field "outputs" fields)
+  | "from_coordinates" ->
+      Buffer.add_uint8 buf 12;
+      v3_operand_pair_write buf (op ^ ".inputs")
+        (required_field "inputs" fields);
+      v3_identifier_field buf op fields "output"
+  | "into_bytes32" ->
+      Buffer.add_uint8 buf 13;
+      v3_operand_field buf op fields "input";
+      v3_identifier_field buf op fields "output"
+  | "from_bytes32" ->
+      Buffer.add_uint8 buf 14;
+      v3_operand_field buf op fields "bytes";
+      v3_type_field buf op fields "type";
+      v3_identifier_field buf op fields "output"
+  | "bytes32_into_low_high" ->
+      Buffer.add_uint8 buf 15;
+      v3_operand_field buf op fields "bytes";
+      v3_identifier_pair_write buf (op ^ ".outputs")
+        (required_field "outputs" fields)
+  | "bytes32_from_low_high" ->
+      Buffer.add_uint8 buf 16;
+      v3_operand_pair_write buf (op ^ ".inputs")
+        (required_field "inputs" fields);
+      v3_identifier_field buf op fields "output"
+  | "div_mod_power_of_two" ->
+      Buffer.add_uint8 buf 17;
+      v3_operand_field buf op fields "val";
+      v3_u32_field buf op fields "bits";
+      v3_identifier_vec_field buf op fields "outputs"
+  | "reconstitute_field" ->
+      Buffer.add_uint8 buf 18;
+      v3_operand_field buf op fields "divisor";
+      v3_operand_field buf op fields "modulus";
+      v3_u32_field buf op fields "bits";
+      v3_identifier_field buf op fields "output"
+  | "transient_hash" ->
+      Buffer.add_uint8 buf 19;
+      v3_operand_vec_field buf op fields "inputs";
+      v3_identifier_field buf op fields "output"
+  | "persistent_hash" ->
+      Buffer.add_uint8 buf 20;
+      v3_alignment_field buf op fields;
+      v3_operand_vec_field buf op fields "inputs";
+      v3_identifier_vec_field buf op fields "outputs"
+  | "keccak256" ->
+      Buffer.add_uint8 buf 21;
+      v3_alignment_field buf op fields;
+      v3_operand_vec_field buf op fields "inputs";
+      v3_identifier_vec_field buf op fields "outputs"
+  | "test_eq" ->
+      Buffer.add_uint8 buf 22;
+      v3_operand_field buf op fields "a";
+      v3_operand_field buf op fields "b";
+      v3_identifier_field buf op fields "output"
+  | "add" ->
+      Buffer.add_uint8 buf 23;
+      v3_operand_field buf op fields "a";
+      v3_operand_field buf op fields "b";
+      v3_identifier_field buf op fields "output"
+  | "mul" ->
+      Buffer.add_uint8 buf 24;
+      v3_operand_field buf op fields "a";
+      v3_operand_field buf op fields "b";
+      v3_identifier_field buf op fields "output"
+  | "neg" ->
+      Buffer.add_uint8 buf 25;
+      v3_operand_field buf op fields "a";
+      v3_identifier_field buf op fields "output"
+  | "inv" ->
+      Buffer.add_uint8 buf 26;
+      v3_operand_field buf op fields "a";
+      v3_identifier_field buf op fields "output"
+  | "not" ->
+      Buffer.add_uint8 buf 27;
+      v3_operand_field buf op fields "a";
+      v3_identifier_field buf op fields "output"
+  | "less_than" ->
+      Buffer.add_uint8 buf 28;
+      v3_operand_field buf op fields "a";
+      v3_operand_field buf op fields "b";
+      v3_u32_field buf op fields "bits";
+      v3_identifier_field buf op fields "output"
+  | "jubjub_scalar_from_native" ->
+      Buffer.add_uint8 buf 29;
+      v3_operand_field buf op fields "native";
+      v3_identifier_field buf op fields "output"
+  | "public_input" ->
+      Buffer.add_uint8 buf 30;
+      v3_guard_field buf op fields;
+      v3_type_field buf op fields "type";
+      v3_identifier_field buf op fields "output"
+  | "private_input" ->
+      Buffer.add_uint8 buf 31;
+      v3_guard_field buf op fields;
+      v3_type_field buf op fields "type";
+      v3_identifier_field buf op fields "output"
+  | "output" ->
+      Buffer.add_uint8 buf 32;
+      v3_operand_vec_field buf op fields "vals"
+  | unknown -> fail "unknown-op" unknown)
+
+let v3_ir_source_write buf fields =
+  (* Upstream IrSource: version (IrMinorVersion V0 = u8 0), inputs,
+     outputs, do_communications_commitment, instructions. *)
+  Buffer.add_uint8 buf 0;
+  let inputs = as_list "inputs" (required_field "inputs" fields) in
+  scale_write_u32 buf (List.length inputs);
+  List.iter
+    (fun input ->
+      let input_fields = assoc_list input in
+      let name =
+        as_string "inputs.name" (required_field "name" input_fields)
+      in
+      if String.length name = 0 || name.[0] <> '%' then
+        fail "operand-invalid" ("inputs.name:expected-%-prefix:" ^ name);
+      v3_string_write buf name;
+      v3_ir_type_write buf "inputs.type"
+        (required_field "type" input_fields))
+    inputs;
+  let outputs = as_list "outputs" (required_field "outputs" fields) in
+  scale_write_u32 buf (List.length outputs);
+  List.iter (v3_ir_type_write buf "outputs") outputs;
+  Buffer.add_uint8 buf
+    (if
+       as_bool "do_communications_commitment"
+         (required_field "do_communications_commitment" fields)
+     then 1
+     else 0);
+  let instructions =
+    as_list "instructions" (required_field "instructions" fields)
+  in
+  scale_write_u32 buf (List.length instructions);
+  List.iter (v3_instruction_write buf) instructions
+
+(* ------------------------------------------------------------------ *)
 (* Top level: version gate + tagged envelope.                           *)
 (* ------------------------------------------------------------------ *)
 
@@ -426,29 +753,18 @@ let serialize_json_text text =
     let minor =
       as_int "version.minor" (required_field "minor" version_fields)
     in
-    if (major <> 2 && major <> 3) || (minor <> 0 && minor <> 1) then
-      fail "unhandled-version"
-        (Printf.sprintf "%d.%d" major minor);
+    (* Upstream IrSource::load (zkir-v3/src/ir.rs): major 2 admits minor
+       0..=1; major 3 admits only minor 0 (IrMinorVersion::V0). *)
+    if major = 2 then (
+      if minor <> 0 && minor <> 1 then
+        fail "unhandled-version" (Printf.sprintf "2.%d" minor))
+    else if major = 3 then (
+      if minor <> 0 then fail "unhandled-version" ("3." ^ string_of_int minor))
+    else fail "unhandled-version" (Printf.sprintf "%d.%d" major minor);
     if major = 3 then begin
-      (* WP4: v3 tagged binary framing. The v3 JSON envelope carries typed
-         inputs/outputs with %-prefixed SSA names; the binary form is the
-         v3 tag plus the canonical JSON payload (deterministic
-         Yojson serialization). Instruction-level binary codegen for the
-         ~46-op v3 ISA remains behind the official zkir tool; CABOL owns
-         the JSON->tagged-binary step exactly as on the v2 line. *)
-      let _inputs = as_list "inputs" (required_field "inputs" fields) in
-      let _outputs = as_list "outputs" (required_field "outputs" fields) in
-      let _do_communications_commitment =
-        as_bool "do_communications_commitment"
-          (required_field "do_communications_commitment" fields)
-      in
-      let _instructions =
-        as_list "instructions" (required_field "instructions" fields)
-      in
       let buf = Buffer.create 1024 in
       Buffer.add_string buf "midnight:ir-source[v3-generic]:";
-      Buffer.add_uint8 buf minor;
-      Buffer.add_string buf (Yojson.Safe.to_string json);
+      v3_ir_source_write buf fields;
       Ok (Buffer.contents buf)
     end else begin
     let num_inputs =

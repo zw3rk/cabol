@@ -2667,6 +2667,297 @@ let test_control_flow_refusals _ =
     "PERFORM VARYING COUNTER FROM 1 BY 1 UNTIL COUNTER IS GREATER THAN LIMIT-VALUE\n        EXIT PERFORM CYCLE\n    END-PERFORM."
     "MIDNIGHT-PERFORM-013"
 
+(* ------------------------------------------------------------------ *)
+(* WO3a: authentic v3 binary serializer + 3.x keygen lifecycle          *)
+(* ------------------------------------------------------------------ *)
+
+let hex_of_string s =
+  let out = Buffer.create (String.length s * 2) in
+  String.iter (fun c -> Printf.bprintf out "%02x" (Char.code c)) s;
+  Buffer.contents out
+
+let assert_v3_error ~msg ~code text =
+  match Cabol_midnight.Zkir_binary_emit.serialize_json_text text with
+  | Ok _ -> assert_failure (msg ^ ": expected Error " ^ code)
+  | Error e ->
+      assert_equal ~msg:(msg ^ " code") code
+        e.Cabol_midnight.Zkir_binary_emit.code
+
+let v3_envelope ~minor ~inputs ~outputs ~dcc ~instructions =
+  Printf.sprintf
+    {|{"version":{"major":3,"minor":%d},"inputs":[%s],"outputs":[%s],"do_communications_commitment":%s,"instructions":[%s]}|}
+    minor inputs outputs
+    (if dcc then "true" else "false")
+    instructions
+
+let v3_copy_output_source ~val_operand =
+  v3_envelope ~minor:0
+    ~inputs:{|{"name":"%in0","type":"Scalar<BLS12-381>"}|}
+    ~outputs:{|"Scalar<BLS12-381>"|} ~dcc:true
+    ~instructions:
+      (Printf.sprintf
+         {|{"op":"copy","val":"%s","output":"%%v0"},{"op":"output","vals":["%%v0"]}|}
+         val_operand)
+
+let test_v3_binary_authentic _ =
+  let module Z = Cabol_midnight.Zkir_binary_emit in
+  let unwrap = function
+    | Ok bytes -> bytes
+    | Error e -> assert_failure ("v3 serializes: " ^ e.Z.code ^ ":" ^ e.Z.detail)
+  in
+  (* Exact byte-by-byte structure: tag, version 0, one typed input, one
+     output type, commitment flag, copy (6) + output (32) with %-operands. *)
+  let minimal = v3_copy_output_source ~val_operand:"%in0" in
+  let actual = unwrap (Z.serialize_json_text minimal) in
+  let expected =
+    "midnight:ir-source[v3-generic]:"
+    ^ "\x00\x04\x10%in0\x00\x04\x00\x01\x08\x06\x00\x10%in0\x0c%v0\x20\x04\x00\x0c%v0"
+  in
+  assert_equal ~msg:"authentic v3 bytes"
+    ~printer:hex_of_string expected actual;
+  (* Immediate canonicalization: "0x0100" and "0x01" name the same field
+     value, so both spellings serialize to identical bytes. *)
+  let padded = unwrap (Z.serialize_json_text (v3_copy_output_source ~val_operand:"0x0100")) in
+  let short = unwrap (Z.serialize_json_text (v3_copy_output_source ~val_operand:"0x01")) in
+  assert_equal ~msg:"0x0100 canonicalizes to 0x01" ~printer:hex_of_string short padded;
+  (* 2-tuple outputs carry no length prefix: into_coordinates writes the
+     point operand then the two identifiers back to back. *)
+  let pair_source =
+    v3_envelope ~minor:0
+      ~inputs:{|{"name":"%in0","type":"Scalar<BLS12-381>"}|}
+      ~outputs:"" ~dcc:false
+      ~instructions:
+        {|{"op":"into_coordinates","point":"%in0","outputs":["%v0","%v1"]}|}
+  in
+  let pair_actual = unwrap (Z.serialize_json_text pair_source) in
+  let pair_expected =
+    "midnight:ir-source[v3-generic]:"
+    ^ "\x00\x04\x10%in0\x00\x00\x00\x04\x0b\x00\x10%in0\x0c%v0\x0c%v1"
+  in
+  assert_equal ~msg:"v3 pair has no length prefix" ~printer:hex_of_string
+    pair_expected pair_actual;
+  (* Default guard: public_input without a guard serializes with the
+     Option None byte (discriminant 30, guard 0). *)
+  let guard_source =
+    v3_envelope ~minor:0 ~inputs:"" ~outputs:{|"Scalar<BLS12-381>"|}
+      ~dcc:false
+      ~instructions:
+        {|{"op":"public_input","type":"Scalar<BLS12-381>","output":"%v0"}|}
+  in
+  let guard_actual = unwrap (Z.serialize_json_text guard_source) in
+  let guard_expected =
+    "midnight:ir-source[v3-generic]:" ^ "\x00\x00\x04\x00\x00\x04\x1e\x00\x00\x0c%v0"
+  in
+  assert_equal ~msg:"v3 default guard is None" ~printer:hex_of_string
+    guard_expected guard_actual;
+  (* All seven upstream IrType discriminants in declaration order. *)
+  let types_source =
+    v3_envelope ~minor:0 ~inputs:""
+      ~outputs:
+        {|"Scalar<BLS12-381>","Bytes<32>","Point<Jubjub>","Scalar<Jubjub>","Point<Secp256k1>","Base<Secp256k1>","Scalar<Secp256k1>"|}
+      ~dcc:false ~instructions:""
+  in
+  let types_actual = unwrap (Z.serialize_json_text types_source) in
+  let types_expected =
+    "midnight:ir-source[v3-generic]:"
+    ^ "\x00\x00\x1c\x00\x01\x02\x03\x04\x05\x06\x00\x00"
+  in
+  assert_equal ~msg:"v3 IrType discriminants" ~printer:hex_of_string
+    types_expected types_actual;
+  (* Fail-closed rejections. *)
+  assert_v3_error ~msg:"major 3 minor 1" ~code:"unhandled-version"
+    (v3_envelope ~minor:1 ~inputs:"" ~outputs:"" ~dcc:false ~instructions:"");
+  assert_v3_error ~msg:"non-% input name" ~code:"operand-invalid"
+    (v3_envelope ~minor:0 ~inputs:{|{"name":"in0","type":"Scalar<BLS12-381>"}|}
+       ~outputs:"" ~dcc:false ~instructions:"");
+  assert_v3_error ~msg:"unknown IrType" ~code:"unknown-ir-type"
+    (v3_envelope ~minor:0 ~inputs:"" ~outputs:{|"Bool"|} ~dcc:false
+       ~instructions:"");
+  assert_v3_error ~msg:"unknown op" ~code:"unknown-op"
+    (v3_envelope ~minor:0 ~inputs:"" ~outputs:"" ~dcc:false
+       ~instructions:{|{"op":"load_imm","imm":"0x01"}|});
+  assert_v3_error ~msg:"bare operand" ~code:"operand-invalid"
+    (v3_envelope ~minor:0 ~inputs:"" ~outputs:"" ~dcc:false
+       ~instructions:{|{"op":"copy","val":"42","output":"%v0"}|});
+  assert_v3_error ~msg:"short pair" ~code:"operand-invalid"
+    (v3_envelope ~minor:0 ~inputs:"" ~outputs:"" ~dcc:false
+       ~instructions:
+         {|{"op":"into_coordinates","point":"%in0","outputs":["%v0"]}|});
+  assert_v3_error ~msg:"empty hex" ~code:"imm-invalid"
+    (v3_envelope ~minor:0 ~inputs:"" ~outputs:"" ~dcc:false
+       ~instructions:{|{"op":"copy","val":"0x","output":"%v0"}|});
+  assert_v3_error ~msg:"odd hex" ~code:"imm-invalid"
+    (v3_envelope ~minor:0 ~inputs:"" ~outputs:"" ~dcc:false
+       ~instructions:{|{"op":"copy","val":"0x1","output":"%v0"}|});
+  assert_v3_error ~msg:"out-of-range field" ~code:"imm-invalid"
+    (v3_envelope ~minor:0 ~inputs:"" ~outputs:"" ~dcc:false
+       ~instructions:
+         (Printf.sprintf {|{"op":"copy","val":"0x%s","output":"%%v0"}|}
+            (String.make 64 'f')))
+
+let board_abi_text () =
+  let path =
+    project_file "test/midnight_product/lifecycle/fixtures/board.abi.json"
+  in
+  (match Yojson.Safe.from_file path with
+  | `Assoc xs ->
+      `Assoc
+        (("backendMode", `String "direct-zkir")
+        :: List.remove_assoc "backendMode" xs)
+  | json -> json)
+  |> Yojson.Safe.to_string
+
+let board_exec_text () =
+  read_all
+    (project_file "test/midnight_product/lifecycle/fixtures/board.exec.json")
+
+let v3_minimal_source_text () =
+  v3_envelope ~minor:0 ~inputs:"" ~outputs:"" ~dcc:false
+    ~instructions:{|{"op":"output","vals":[]}|}
+
+let v3_board_sources () =
+  [
+    ("post_message", v3_minimal_source_text ());
+    ("clear_message", v3_minimal_source_text ());
+  ]
+
+(* A 2.x tool pin fails closed on v3 bundles before any key generation.
+   (zkir 2.2.0 is not an allowlisted version, so the era's 2.1.0 pin
+   stands in as the 2.x representative.) *)
+let test_v3_lifecycle_2x_fail_closed _ =
+  let module T = Cabol_midnight.Direct_toolchain in
+  let module L = Cabol_midnight.Direct_lifecycle in
+  let v8 =
+    match T.profile_of_json (protocol_profile_json ()) with
+    | Ok profile -> profile
+    | Error e -> assert_failure ("v8 parse: " ^ e.T.detail)
+  in
+  with_temp_tool (fun tool digest ->
+      let installed = { T.zkir_path = tool; T.zkir_sha256 = digest } in
+      let toolchain =
+        match T.resolve ~installed v8 with
+        | Ok resolved -> resolved
+        | Error e -> assert_failure ("v8 resolve: " ^ e.T.detail)
+      in
+      assert_equal ~msg:"2.x pin" "2.1.0" toolchain.T.profile.T.zkir_version;
+      with_output_dir "v3keygen2x" (fun dir ->
+          match
+            L.publish_prepared ~abi_text:(board_abi_text ())
+              ~exec_ir_text:(board_exec_text ())
+              ~ir_sources:(v3_board_sources ()) ~toolchain
+              ~source_digest:(String.make 64 'a')
+              ~output_dir:(Filename.concat dir "bundle") ()
+          with
+          | Ok _ -> assert_failure "2.x toolchain must not keygen a v3 bundle"
+          | Error e -> assert_equal ~msg:"fail-closed code" "keygen-unavailable" e.L.code))
+
+(* A 3.x tool binary proceeds through the normal per-circuit loop: the
+   mock zkir verifies the input .bzkir starts with
+   "midnight:ir-source[v3-generic]:\x00" and writes non-empty keys. *)
+let test_v3_lifecycle_3x_keygen _ =
+  let module T = Cabol_midnight.Direct_toolchain in
+  let module L = Cabol_midnight.Direct_lifecycle in
+  with_output_dir "v3keygen3x" (fun dir ->
+      let mock = Filename.concat dir "mock-zkir" in
+      let channel = open_out_bin mock in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr channel)
+        (fun () ->
+          output_string channel
+            ("#!/bin/sh\n"
+            ^ "if [ \"$1\" = \"--version\" ]; then printf 'midnight-zkir \
+               3.0.0\\n'; exit 0; fi\n"
+            ^ "if [ \"$1\" != \"compile\" ]; then exit 7; fi\n"
+            ^ "prefix=$(head -c 31 \"$2\")\n"
+            ^ "if [ \"$prefix\" != \"midnight:ir-source[v3-generic]:\" ]; \
+               then exit 7; fi\n"
+            ^ "b=$(od -An -tu1 -j31 -N1 \"$2\" | tr -d ' \\n')\n"
+            ^ "if [ \"$b\" != \"0\" ]; then exit 7; fi\n"
+            ^ "printf 'midnight:prover-key[v7](ir-source[v3-generic]):mock' > \"$3\"\n"
+            ^ "printf 'midnight:verifier-key[v4]:mock' > \"$4\"\n"));
+      Unix.chmod mock 0o700;
+      let digest =
+        match T.file_sha256 mock with
+        | Ok digest -> digest
+        | Error e -> assert_failure ("mock sha256: " ^ e.T.detail)
+      in
+      let assoc = function
+        | `Assoc xs -> xs
+        | _ -> assert_failure "expected JSON object"
+      in
+      let base = assoc (v9_profile_json ()) in
+      let zkir_obj = assoc (List.assoc "zkir" base) in
+      let ser_obj = assoc (List.assoc "serializer" base) in
+      let zkir' =
+        `Assoc
+          (("path", `String mock)
+          :: ("version", `String "3.0.0")
+          :: ("sha256", `String digest)
+          :: List.filter
+               (fun (key, _) -> key <> "path" && key <> "version" && key <> "sha256")
+               zkir_obj)
+      in
+      let ser' =
+        `Assoc
+          (("minor", `Int 0)
+          :: List.remove_assoc "minor" ser_obj)
+      in
+      let profile_json =
+        `Assoc
+          (("irMinor", `Int 0)
+          :: ("zkir", zkir')
+          :: ("serializer", ser')
+          :: List.filter
+               (fun (key, _) ->
+                 key <> "irMinor" && key <> "zkir" && key <> "serializer")
+               base)
+      in
+      let profile =
+        match T.profile_of_json profile_json with
+        | Ok profile -> profile
+        | Error e -> assert_failure ("synthetic v9 profile: " ^ e.T.detail)
+      in
+      let toolchain =
+        match T.resolve profile with
+        | Ok resolved -> resolved
+        | Error e ->
+            assert_failure ("synthetic resolve: " ^ e.T.code ^ ": " ^ e.T.detail)
+      in
+      assert_equal ~msg:"3.x pin" "3.0.0" toolchain.T.profile.T.zkir_version;
+      assert_equal ~msg:"v3 major" 3 toolchain.T.profile.T.ir_major;
+      assert_equal ~msg:"v3 minor" 0 toolchain.T.profile.T.ir_minor;
+      let output_dir = Filename.concat dir "bundle" in
+      (match
+         L.publish_prepared ~abi_text:(board_abi_text ())
+           ~exec_ir_text:(board_exec_text ()) ~ir_sources:(v3_board_sources ())
+           ~toolchain
+           ~source_digest:(Cabol_common.Sha256.hex_string "v3-keygen-test")
+           ~output_dir ()
+       with
+      | Error e ->
+          assert_failure ("3.x keygen must succeed: " ^ e.L.code ^ ": " ^ e.L.detail)
+      | Ok result ->
+          assert_bool "compile succeeded" result.L.compile_succeeded;
+          assert_bool "artifacts ready" result.L.artifact_ready;
+          assert_bool "deployment ready" result.L.deployment_ready;
+          assert_equal ~msg:"two circuits x three assets" 6
+            (List.length result.L.artifacts);
+          List.iter
+            (fun (artifact : L.artifact) ->
+              assert_bool
+                ("nonempty asset: " ^ artifact.L.path)
+                (artifact.L.size > 0))
+            result.L.artifacts);
+      (* The emitted bundle carries authentic v3 binaries. *)
+      let bzkir =
+        read_all (Filename.concat output_dir "zkir/post_message.bzkir")
+      in
+      let tag = "midnight:ir-source[v3-generic]:" in
+      assert_bool "v3 tag prefix"
+        (String.length bzkir > String.length tag
+        && String.sub bzkir 0 (String.length tag) = tag);
+      assert_equal ~msg:"v3 version byte" '\x00' bzkir.[String.length tag])
+
 let suite =
   "midnight-zkir-v3-ledger-v9"
   >::: [
@@ -2713,6 +3004,9 @@ let suite =
         "v9-transcript-tags" >:: test_v9_transcript_tags;
         "value-only-commitment" >:: test_value_only_commitment;
         "valid-transcripts-v8-v9" >:: test_valid_transcripts_v8_v9;
+        "v3-binary-authentic" >:: test_v3_binary_authentic;
+        "v3-lifecycle-2x-fail-closed" >:: test_v3_lifecycle_2x_fail_closed;
+        "v3-lifecycle-3x-keygen" >:: test_v3_lifecycle_3x_keygen;
       ]
 
 let () = run_test_tt_main suite
