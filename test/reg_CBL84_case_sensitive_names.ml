@@ -1079,17 +1079,17 @@ let called_cases = [ ("-pasted", 1, None); ("-pasted-b0", 1, Some 0) ]
 
 let called_shared_cases = [ ("-shared", 2, None); ("-shared-b0", 2, Some 0) ]
 
-(** Lane 69 r7: on the shared route (twice-performed paragraph at
-    budget 0) the lowering reports the case-only mismatch at the
-    shared-call construction site, not the spliced use. Statements
-    lower tail-first, so the textually LAST sequential call site is
-    the first error in lowering order (ruling 5); [ref_needle_b0]
-    locates it with [index_of_last]. The binder is unchanged, so the
-    declaration needles default to the standard ones. *)
+(** Lane 69 r8 (review r7 B4): on the shared route (twice-performed
+    paragraph) the lowering reports the case-only mismatch at the
+    body's own operand span — the call-site argument carries the
+    operand through ([build_call] records it) — never at the
+    shared-call construction site. Statements lower tail-first, so
+    the textually LAST sequential call site is still the first error
+    in lowering order (ruling 5), but every call site reports the
+    same operand. The binder is unchanged, so the declaration
+    needles default to the standard ones. *)
 let called_refusal_cells ~tag ~build ~loop_name ~para_body ~ref_needle
-    ~ref_offset ~ref_name ~decl_name ~decl_needle ~decl_offset
-    ?(ref_needle_b0 = "") ?(ref_offset_b0 = 0)
-    ?(decl_needle_b0 = "") ?(decl_offset_b0 = 0) () =
+    ~ref_offset ~ref_name ~decl_name ~decl_needle ~decl_offset () =
   List.map
     (fun (suffix, nperforms, budget) ->
       let id = "REG-C84-" ^ tag ^ suffix in
@@ -1103,22 +1103,9 @@ let called_refusal_cells ~tag ~build ~loop_name ~para_body ~ref_needle
           let text =
             refusal_text_isolated ~label ~source ~budget
           in
-          let shared_b0 =
-            match budget with
-            | Some _ -> suffix = "-shared-b0"
-            | None -> false
-          in
-          let ref_idx =
-            if shared_b0 && ref_needle_b0 <> "" then
-              index_of_last ~label source ref_needle_b0 + ref_offset_b0
-            else index_of ~label source ref_needle + ref_offset
-          in
+          let ref_idx = index_of ~label source ref_needle + ref_offset in
           let line, col0 = line_col_of_index source ref_idx in
-          let decl_idx =
-            if shared_b0 && decl_needle_b0 <> "" then
-              index_of ~label source decl_needle_b0 + decl_offset_b0
-            else index_of ~label source decl_needle + decl_offset
-          in
+          let decl_idx = index_of ~label source decl_needle + decl_offset in
           let decl_line, decl_col0 = line_col_of_index source decl_idx in
           let expected =
             Printf.sprintf
@@ -1137,8 +1124,7 @@ let r4_called_classes =
       ~loop_name:"P"
       ~para_body:"       P.\n           COMPUTE L = L + qq.\n"
       ~ref_needle:"L + qq" ~ref_offset:4 ~ref_name:"qq" ~decl_name:"QQ"
-      ~decl_needle:"VARYING QQ" ~decl_offset:8 ~ref_needle_b0:"PERFORM P"
-      ();
+      ~decl_needle:"VARYING QQ" ~decl_offset:8 ();
     called_refusal_cells ~tag:"CALLED-WRITE" ~build:called_prog
       ~loop_name:"P"
       ~para_body:"       P.\n           MOVE QQ TO qq.\n"
@@ -1150,28 +1136,24 @@ let r4_called_classes =
         ("       P.\n           MOVE 0 TO L.\n"
         ^ "       Q.\n           COMPUTE L = L + qq.\n")
       ~ref_needle:"L + qq" ~ref_offset:4 ~ref_name:"qq" ~decl_name:"QQ"
-      ~decl_needle:"VARYING QQ" ~decl_offset:8
-      ~ref_needle_b0:"PERFORM P THRU Q" ();
+      ~decl_needle:"VARYING QQ" ~decl_offset:8 ();
     called_refusal_cells ~tag:"CALLED-NESTED" ~build:called_prog
       ~loop_name:"Q"
       ~para_body:
         ("       Q.\n           PERFORM R.\n"
         ^ "       R.\n           COMPUTE L = L + qq.\n")
       ~ref_needle:"L + qq" ~ref_offset:4 ~ref_name:"qq" ~decl_name:"QQ"
-      ~decl_needle:"VARYING QQ" ~decl_offset:8 ~ref_needle_b0:"PERFORM Q"
-      ();
+      ~decl_needle:"VARYING QQ" ~decl_offset:8 ();
     called_refusal_cells ~tag:"CALLED-MAP" ~build:called_map_prog
       ~loop_name:"P"
       ~para_body:"       P.\n           MOVE K TO WS-B.\n"
       ~ref_needle:"MOVE K TO" ~ref_offset:5 ~ref_name:"K" ~decl_name:"k"
-      ~decl_needle:"VARYING k, v" ~decl_offset:8 ~ref_needle_b0:"PERFORM P"
-      ();
+      ~decl_needle:"VARYING k, v" ~decl_offset:8 ();
     called_refusal_cells ~tag:"CALLED-MATCH" ~build:called_match_prog
       ~loop_name:"P"
       ~para_body:"       P.\n           COMPUTE L = AMT.\n"
       ~ref_needle:"= AMT" ~ref_offset:2 ~ref_name:"AMT" ~decl_name:"amt"
-      ~decl_needle:"EVALUATE MATCHING RDM" ~decl_offset:0
-      ~ref_needle_b0:"PERFORM P" ();
+      ~decl_needle:"EVALUATE MATCHING RDM" ~decl_offset:0 ();
   ]
 
 (** Lane 69 r4 exact-spelling twins: the exact control of each called
@@ -1481,16 +1463,19 @@ let r5_two_arms ~id =
   ^ "           COMPUTE L = L + amt.\n"
   ^ Printf.sprintf "       END CONTRACT %s.\n" id
 
-(** Lane 69 r7: [ref_pos_b0] is the reference rendering on the
-    budget-0 shared route. Pasted paragraphs report the spliced use;
-    the shared route reports the first call site in lowering order
-    (ruling 5), with the same binding. *)
+(** Lane 69 r8 (review r7 B4): [ref_pos_b0] is the reference rendering
+    on the budget-0 shared route — the body's own operand span, the
+    same as pasted (the call-site argument carries the operand
+    through). Statements lower tail-first, so the textually LAST
+    sequential call site is still the first error in lowering order
+    (ruling 5), but every call site reports the same operand, with
+    the same binding. *)
 let r5_conflict_specs =
   [
     ( "TWO-LOOPS-WRITE",
       (fun ~id -> r5_two_loops ~id ~para_body:"           MOVE 1 TO QQ.\n"),
       "23:22",
-      "18:12",
+      "23:22",
       "QQ",
       "qq",
       "17:28" );
@@ -1498,14 +1483,14 @@ let r5_conflict_specs =
       (fun ~id ->
         r5_two_loops ~id ~para_body:"           COMPUTE L = L + QQ.\n"),
       "23:28",
-      "18:12",
+      "23:28",
       "QQ",
       "qq",
       "17:28" );
     ( "TWO-ARMS-MATCH-READ",
       r5_two_arms,
       "35:28",
-      "29:12",
+      "35:28",
       "amt",
       "AMT",
       "27:12" );

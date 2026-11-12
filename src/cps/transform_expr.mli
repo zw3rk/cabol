@@ -99,6 +99,13 @@ val check_write_target :
 val check_plain_write_target :
   Transform_context.context -> target:int -> string -> unit
 
+(** Lane 69 r8, rule 1: record an unbound write emission for a
+    WS-first counter/target position (INSPECT TALLYING and REPLACING
+    target) at its own written-operand span, in lowering order (no
+    CPS effect). Only [R_unknown] names are recorded. *)
+val record_cbl84_unbound_write :
+  Transform_context.context -> target:int -> string -> unit
+
 (** For a qualified write destination: refuse when the qualifiers
     resolve to LINKAGE storage (CBL-57, like a bare LINKAGE write),
     before the transform's unimplemented-qualified-write Unsupported

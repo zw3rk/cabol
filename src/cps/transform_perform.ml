@@ -6122,19 +6122,99 @@ let build_call ~ctx ?site spec rest =
     tag site v;
     TLetCont (kk, [ v ], k (mk_var v), TPrimApp (primop, [ chain ], kk))
   in
+  (* Lane 69 r8, rules 1+5: anchor this call site for the
+     post-splice check (no CPS effect). Every non-linkage parameter
+     — and every result rebinding — carries its OWN source operand
+     span: the body's read (resp. write) emission for that spelling
+     within the called paragraph's transitive body (pasted callees
+     included), falling back to the call-site span only when the
+     body has no such emission (an exact/bound name, which never
+     produces a candidate). SEARCH VARYING references in the
+     transitive body are copied to this call site: the walk
+     evaluates them against the caller's scope here (rule 5). *)
+  let record_cbl84_call_site () =
+    match site with
+    | None -> ()
+    | Some call_site ->
+        let para_stmts = ctx.paragraph_stmts in
+        let rec closure seen name =
+          if List.mem name seen then seen
+          else
+            let seen = name :: seen in
+            match List.assoc_opt name para_stmts with
+            | None -> seen
+            | Some stmts ->
+                List.fold_left closure seen
+                  (direct_callees ctx.paragraph_names stmts)
+        in
+        let body_names = closure [] spec.pname in
+        let body_stmts =
+          List.concat_map
+            (fun n ->
+              match List.assoc_opt n para_stmts with
+              | Some ss -> ss
+              | None -> [])
+            body_names
+        in
+        let within_stmt inner outer =
+          inner.Cabol_common.Ast.filename
+          = outer.Cabol_common.Ast.filename
+          && (outer.Cabol_common.Ast.line_start,
+              outer.Cabol_common.Ast.col_start)
+             <= (inner.Cabol_common.Ast.line_start,
+                 inner.Cabol_common.Ast.col_start)
+          && (inner.Cabol_common.Ast.line_end,
+              inner.Cabol_common.Ast.col_end)
+             <= (outer.Cabol_common.Ast.line_end,
+                 outer.Cabol_common.Ast.col_end)
+        in
+        let in_body s =
+          List.exists
+            (fun (st : Cabol_common.Ast.statement Cabol_common.Ast.node) ->
+              within_stmt s st.Cabol_common.Ast.loc)
+            body_stmts
+        in
+        (* The body's own operand span and statement for this
+           parameter or result ([None] when the body has no
+           unbound-name emission for it — an exact or bound name,
+           which never produces a candidate, so nothing is
+           recorded). *)
+        let body_span table name =
+          match
+            List.find_opt
+              (fun (n, _, s, _) -> n = name && in_body s)
+              table
+          with
+          | Some (_, o, st, _) -> Some (o, st)
+          | None -> None
+        in
+        List.iter
+          (fun p ->
+            if not (is_linkage_param p) then
+              match body_span !Utils.cbl84_unbound_uses p with
+              | Some (o, st) ->
+                  Utils.cbl84_record_callarg p o st call_site spec.pname
+              | None -> ())
+          spec.params;
+        List.iter
+          (fun r ->
+            match body_span !Utils.cbl84_unbound_writes r with
+            | Some (o, st) ->
+                Utils.cbl84_record_callarg r o st call_site spec.pname
+            | None -> ())
+          spec.results;
+        List.iter
+          (fun (v, op, anchor, _) ->
+            if in_body anchor then
+              Utils.cbl84_record_searchref v op call_site)
+          !Utils.cbl84_search_refs
+  in
+  let () = record_cbl84_call_site () in
   let rec build_args params k =
     match params with
     | [] -> k []
     | p :: ps ->
         if not (is_linkage_param p) then begin
-          (* Lane 69 r7: a shared-call argument naming a value no
-             binder dominates is a free variable in the final term.
-             Record the construction at the call-site span (no CPS
-             effect); the post-splice check consumes it only for free
-             spellings. *)
-          (match site with
-          | Some l -> Utils.cbl84_record_callarg p l
-          | None -> ());
           build_args ps (fun args -> k (mk_var p :: args))
         end
         else

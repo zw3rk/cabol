@@ -1989,43 +1989,77 @@ let cbl84_map_binder_span ctx fallback name =
   | Some (_, loc) -> loc
   | None -> fallback
 
-(** Lane 69 r7 (controller ruling 2026-11-12, shrink the seam): the
-    post-splice flow-scope check for CBL-84. For FLOW-LOCAL binders
-    (VARYING counters, MAP-OF k/v, MATCHING / WHEN CONSTR binds,
-    SELECT binders where flow-scoped) the check no longer predicts
-    scope syntactically: it walks the final spliced CPS — the term
-    whose scope the lowering actually produced, including paragraph
-    splicing, pasted and shared PERFORM capture, and loop exit
-    retention — tracking the binders that dominate each position.
+(** Lane 69 r8 (controller ruling 2026-11-12, review r7 B1-B5):
+    per-use, per-binding post-splice check for CBL-84. The walk
+    tracks the binders dominating each position of the final spliced
+    CPS — including paragraph splicing, pasted and shared PERFORM
+    capture, and loop exit retention — and every scope binding
+    carries the identity of its own installation (rule 2).
 
-    A free variable use (necessarily unbound: no exact binder
-    dominates it) whose innermost case-insensitive scope match names
-    a different spelling is a case-only mismatch: the exact twin
-    binds there and compiles, so the reference refuses as CBL-84 at
-    its operand span, naming the binding and its definition site.
+    Rules (each use is independent; spellings never group uses):
 
-    A [TLet]-bound name with no exact declaration that the
-    introducing statement did not install (i.e. not a recorded
-    VARYING / MAP / MATCHING / SEARCH introduction — those are
-    references-free by rule 3 — and not dominated by an exact
-    homonym, which is legitimate shadowing), dominated by a
-    case-differing binder, is a case-only write: the lowering would
-    otherwise silently introduce or drop it, so it refuses the same
-    way.
+    1. Per use, not per spelling: every unresolved read or write
+       emission carries its own operand span (the source operand
+       token, also through shared-PERFORM capture arguments and
+       INSPECT/STRING/UNSTRING operands) and its own lowering
+       sequence number. A walk occurrence resolves to the emission
+       at its own operand span (else the smallest same-spelling
+       operand inside its span, else the call-site argument's
+       body-operand span); generated code with no emission keeps the
+       legacy path.
+    2. Per binding, not per spelling: a scope entry links to the
+       installation whose installing statement is the binder's own
+       structural site — never the first installation of the
+       spelling anywhere. Otherwise the walk's scope (authoritative
+       for dominance) selects among same-spelling installations by
+       containment of the anchor — the use for direct occurrences,
+       the call site for shared call-site arguments (a pasted body
+       lives in another paragraph, so the binder's statement never
+       contains the use itself): the innermost containing
+       installation wins, disjoint sites (another paragraph,
+       another arm) never match. With no containing installation, a
+       unique same-spelling record still identifies a scope
+       binder's installation (nothing else to name); with several,
+       the use keeps the legacy path instead of naming the wrong
+       binding. A use with no case-differing scope binder resolves
+       only against an installation containing its call site
+       (genuinely dominating the call); without dominance it keeps
+       the legacy path too.
+    3. Each use is checked against the bindings in scope at that use:
+       CBL-84 when no exact binding/denotation exists and a binding
+       differing only by case is in scope; the innermost such
+       binding is named, at its own installation site. Different
+       uses of one spelling are independent.
+    4. First error: the case-mismatch use with the smallest own
+       sequence number wins (exact uses never contribute: bound or
+       exactly-denoted occurrences never become candidates). Ties
+       (duplicate spliced copies share every span) fall back to the
+       binder's installation sequence, then the use position, then
+       the spelling — a total order.
+    5. SEARCH VARYING: the reference is compiled away (the unrolling
+       binds the stepped names to literals), so the lowering records
+       it ([Utils.cbl84_record_searchref]) and the walk evaluates it
+       against the scope at its anchor — the SEARCH statement span
+       (inline, pasted, exit-retained) or a shared call-site span
+       planted by [build_call] (shared route). A case-differing
+       live binder refuses at the VARYING operand, naming the
+       binder's own installation site. Inside a shared-function body
+       the scope is not source scope, so anchored evaluations run
+       only outside one; call-site copies cover shared callees. The
+       declaration-side checks (UNIQUE-denotation CBL-84, CBL-83 on
+       INDEXED BY tables) run first at lowering and keep precedence.
+    6. The R_unknown-only filter stays (declared WS/LINKAGE names
+       belong to the static checks), as do the introduction rule
+       (recorded VARYING / MAP / MATCHING introductions are not
+       references; SEARCH stepped bindings are skipped the same way
+       so only rule 5 fires for them) and the static checks of
+       rounds 1-3.
 
-    Positions come from the lowering's own records: the use span is
-    the first unbound-name emission of that spelling in lowering
-    order at the use's statement (else that spelling's first emission,
-    else the use statement); the binding site is the installation's
-    recorded definition span (else the binder's statement). Across
-    several mismatches the first in lowering order wins, so the same
-    input always gives the same diagnostic — including when a
-    paragraph is lowered more than once (duplicate emissions
-    collapse). Exact programs are untouched: they contribute no free
-    variable and no undeclared write under a case-differing binder,
-    so the walk never fires and the CPS is byte-identical. No-op off
-    the Cardano target and when the lowering installed no flow-local
-    binder at all. *)
+    Exact programs are untouched: they contribute no free variable,
+    no undeclared write under a case-differing binder, and no
+    unanchored SEARCH reference, so the walk never fires and the CPS
+    is byte-identical. No-op off the Cardano target and when the
+    lowering installed no flow-local binder at all. *)
 let check_cbl84_flow_scope ctx body =
   if not ctx.cbl57_active then ()
   else
@@ -2035,10 +2069,15 @@ let check_cbl84_flow_scope ctx body =
       let uses = !Utils.cbl84_unbound_uses in
       let writes = !Utils.cbl84_unbound_writes in
       let callargs = !Utils.cbl84_callarg_uses in
-      let install_of name =
-        List.find_opt
-          (fun (n, _, _, _) -> n = name)
-          installs
+      let searchrefs = !Utils.cbl84_search_refs in
+      (* Structural equality on source spans (names aside): two
+         wrappers around one statement share every field. *)
+      let loc_equal (a : loc) (b : loc) =
+        a.filename = b.filename
+        && a.line_start = b.line_start
+        && a.col_start = b.col_start
+        && a.line_end = b.line_end
+        && a.col_end = b.col_end
       in
       (* Span containment shared by the scope walk: the use's
          innermost location wrapper can be operand-granular
@@ -2051,69 +2090,243 @@ let check_cbl84_flow_scope ctx body =
         && (inner.line_end, inner.col_end)
            <= (outer.line_end, outer.col_end)
       in
-      (* Lane 69 r7: installation fallback for shared-function
-         bodies. On the budgeted (shared) route the lowering can
-         abstract a loop/arm body away from its source binder names
-         (call arguments), so the spliced CPS scope shows no
-         case-differing binder for a genuinely nested free use. The
-         earliest installation in lowering order that differs only
-         by case and whose statement contains the use's statement
-         then stands in for the scope binder. Uses outside every
-         such statement (past a loop exit, past a match join, a
-         THRU write landing outside its counter's scope) keep the
-         legacy path, exactly like the base compiler. *)
-      let fallback_install name use_stmt =
+      (* Lane 69 r8, rule 2: the identity of a scope binding's own
+         installation — the install record whose installing statement
+         is the binder's own structural site. No global
+         first-installation lookup: [installs] holds one entry per
+         (spelling, statement) lowering, so the (name, statement)
+         pair identifies the installation. *)
+      let install_at name bloc =
+        List.find_opt
+          (fun (n, _, s, _) -> n = name && loc_equal s bloc)
+          installs
+      in
+      (* Lane 69 r8, rule 2: select the scope binder's own
+         installation among the same-spelling records. The walk's
+         scope is authoritative for dominance; this only chooses
+         between same-spelling installations: the innermost statement
+         containing the anchor (the use for direct occurrences, the
+         call site for shared call-site arguments — a pasted body
+         lives in another paragraph, so the binder's statement
+         never contains the use itself). Nested same-spelling loops
+         resolve to the inner one; disjoint sites (another
+         paragraph, another arm) do not contain the anchor and are
+         never chosen. With no containing installation, a unique
+         same-spelling record still identifies the binding (nothing
+         else to name); with several, the use keeps the legacy
+         path. Never the first installation of the spelling:
+         ambiguity without a dominating installation is not a
+         located refusal. [exclude] skips installations at one
+         statement (a SEARCH's own stepped bindings, which the
+         rule-5 evaluation excludes). [~exact:true] matches the
+         binder's own spelling (the walk's scope binder is
+         authoritative; its installation spells it exactly); the
+         default matches case-differing records (binder-less
+         call-site uses, where the installation supplies the
+         binder). [~require_contained:true] drops the unique
+         fallback: binder-less call-site uses resolve only against
+         an installation containing the call site (genuinely
+         dominating it); without dominance the use keeps the legacy
+         path. *)
+      let resolve_install ?(exclude = None) ?(exact = false)
+          ?(require_contained = false) name pos =
+        let cands =
+          List.filter
+            (fun (n, _, s, _) ->
+              (if exact then n = name
+               else same_ident n name && n <> name)
+              && (match exclude with
+                 | None -> true
+                 | Some e -> not (loc_equal s e)))
+            installs
+        in
+        let span_size (s : loc) =
+          (s.line_end - s.line_start, s.col_end - s.col_start)
+        in
         match
           List.sort
-            (fun (_, _, _, s1) (_, _, _, s2) -> compare s1 s2)
-            (List.filter
-               (fun (n, _, s, _) ->
-                 same_ident n name && n <> name
-                 && within_stmt use_stmt s)
-               installs)
+            (fun (_, _, s1, q1) (_, _, s2, q2) ->
+              match compare (span_size s1) (span_size s2) with
+              | 0 -> compare q1 q2
+              | c -> c)
+            (List.filter (fun (_, _, s, _) -> within_stmt pos s) cands)
         with
-        | (b, _, _, q) :: _ -> Some (b, q)
-        | [] -> None
+        | best :: _ -> Some best
+        | [] ->
+            (match require_contained with
+            | true -> None
+            | false -> (match cands with [ one ] -> Some one | _ -> None))
       in
-      let use_emissions name =
-        List.filter (fun (n, _, _, _) -> n = name) uses
+      (* Lane 69 r8, rule 1: the lowering-order emission for this
+         exact use occurrence — same spelling at the same operand
+         span; else the smallest same-spelling operand inside the
+         use's span (an unwrapped occurrence). Tables are
+         chronological, so the first match is the earliest in
+         lowering order. [None] when the lowering never emitted one
+         (generated code keeps the legacy path). *)
+      let use_emission x cur =
+        match cur with
+        | None -> None
+        | Some c -> (
+          match
+            List.find_opt (fun (n, o, _, _) -> n = x && loc_equal o c)
+              uses
+          with
+          | Some _ as found -> found
+          | None ->
+              let within =
+                List.filter
+                  (fun (n, o, _, _) -> n = x && within_stmt o c)
+                  uses
+              in
+              let span_size (s : loc) =
+                (s.line_end - s.line_start, s.col_end - s.col_start)
+              in
+              (match
+                 List.sort
+                   (fun (_, o1, _, q1) (_, o2, _, q2) ->
+                     match compare (span_size o1) (span_size o2) with
+                     | 0 -> compare q1 q2
+                     | c -> c)
+                   within
+               with
+              | best :: _ -> Some best
+              | [] -> None))
       in
-      let callarg_emissions name =
-        List.filter (fun (n, _, _, _) -> n = name) callargs
+      (* Lane 69 r8, rule 1: the shared call-site argument standing
+         for this use — same spelling anchored at the call site (a
+         broader enclosing span counts: chunked helpers share one
+         recorded site). Carries the body's own operand span, the
+         body emission's statement (dominance inside the callee)
+         and its own lowering sequence number. *)
+      let callarg_for x cur =
+        match cur with
+        | None -> None
+        | Some c -> (
+          match
+            List.find_opt
+              (fun (n, _, _, s, _, _) -> n = x && loc_equal s c)
+              callargs
+          with
+          | Some _ as found -> found
+          | None ->
+              List.find_opt
+                (fun (n, _, _, s, _, _) -> n = x && within_stmt s c)
+                callargs)
       in
-      let write_emissions name =
-        List.filter (fun (n, _, _, _) -> n = name) writes
+      (* Lane 69 r8, rule 1: the write emission for this exact
+         [TLet] occurrence — same spelling recorded at this
+         statement with an operand inside it (else any same-spelling
+         operand inside the occurrence span). *)
+      let write_emission x cur =
+        match cur with
+        | None -> None
+        | Some c -> (
+          match
+            List.find_opt
+              (fun (n, o, s, _) ->
+                n = x && loc_equal s c && within_stmt o c)
+              writes
+          with
+          | Some _ as found -> found
+          | None ->
+              List.find_opt
+                (fun (n, o, _, _) -> n = x && within_stmt o c)
+                writes)
       in
-      (* Binder scope: innermost first, each with its binding statement
-         span (the enclosing [TLocated]; [None] above every location
-         wrapper — those binders cannot be introductions, which the
-         lowering always wraps). *)
+      (* Lane 69 r8, rule 3: the innermost scope binding denoting
+         this use case-insensitively (exact or case-differing). *)
+      let innermost_case scope x =
+        List.find_opt (fun (n, _, _) -> same_ident n x) scope
+      in
+      (* Lane 69 r8, rule 2: the definition site for the scope
+         binder — its own installation's recorded site. A binder
+         carrying its installation resolves immediately; otherwise
+         only an installation containing the use identifies one.
+         [exclude_stmt] skips the SEARCH's own stepped bindings in
+         the rule-5 evaluation. *)
+      let resolve_binder_site b _bloc inst_opt exclude_stmt use_pos =
+        match inst_opt with
+        | Some (_, def, _, iseq) -> Some (def, iseq)
+        | None -> (
+          match use_pos with
+          | None -> None
+          | Some pos -> (
+            match resolve_install ~exact:true ~exclude:exclude_stmt b pos with
+            | Some (_, def, _, iseq) -> Some (def, iseq)
+            | None -> None))
+      in
+      (* A shared-function definition binds its parameters under a
+         generated name ([Transform_perform] mints
+         ["__cabol_perf_fn_" ^ pname], [Transform] mints chunk
+         helpers under ["__cabol_perf_chunk_" ^ pname]); user
+         identifiers can never spell these (the lexer reserves the
+         underscore spelling for generated names). Inside such a
+         body the scope is not source scope: anchored SEARCH
+         evaluations are suppressed there (the call-site copies
+         planted by [build_call] cover shared callees). *)
+      let is_shared_fn name =
+        let prefix p =
+          String.length name >= String.length p
+          && String.sub name 0 (String.length p) = p
+        in
+        prefix "__cabol_perf_fn_" || prefix "__cabol_perf_chunk_"
+      in
+      (* Binder scope: innermost first. Each entry carries its
+         binding-statement span (the enclosing [TLocated]; [dummy_loc]
+         above every location wrapper) and the identity of its own
+         installation ([install_at] at push time) — rule 2. *)
       let free_uses = ref [] in
       let write_cands = ref [] in
-      let rec walk scope cur = function
-        | TLocated (loc, t) -> walk scope (Some loc) t
+      let search_cands = ref [] in
+      let rec walk scope cur infn = function
+        | TLocated (loc, t) ->
+            walk_search_here scope loc infn;
+            walk scope (Some loc) infn t
         | TValue _ | TError _ -> ()
         | TVar x -> (
-            match List.exists (fun (n, _) -> n = x) scope with
+            match List.exists (fun (n, _, _) -> n = x) scope with
             | true -> ()
             | false -> (
-                (* Record the use with its scope binder when one
-                   differs only by case; otherwise record it
-                   binder-less — the grouping step resolves those
-                   against the lowering's installation table
-                   ([fallback_install]). *)
-                match
-                  List.find_opt (fun (n, _) -> same_ident n x) scope
-                with
-                | Some (b, bloc) ->
-                    free_uses := (x, Some b, bloc, cur) :: !free_uses
-                | None ->
-                    free_uses :=
-                      (x, None, dummy_loc, cur) :: !free_uses))
+                (* Record the occurrence with the scope dominating
+                   it; resolution is per occurrence below (rule 3),
+                   never grouped by spelling (rule 1). *)
+                free_uses := (x, scope, cur) :: !free_uses))
+        | t -> walk_cases scope cur infn t
+      and walk_search_here scope loc infn =
+        (* Lane 69 r8, rule 5: evaluate every SEARCH VARYING
+           reference anchored at this statement — the SEARCH's own
+           span (inline, pasted, exit-retained) or a shared call-site
+           span — against the scope here. Exact binder dominates:
+           not a mismatch. Suppressed inside shared-function bodies
+           (not source scope). *)
+        if infn then ()
+        else
+          List.iter
+            (fun (v, op, anchor, seq) ->
+              if not (loc_equal anchor loc) then ()
+              else if List.exists (fun (n, _, _) -> n = v) scope then
+                ()
+              else
+                match resolve_bare_decl ctx v with
+                | R_unknown -> (
+                  match innermost_case scope v with
+                  | None -> ()
+                  | Some (b, bloc, inst) -> (
+                    match
+                      resolve_binder_site b bloc inst (Some anchor)
+                        (Some loc)
+                    with
+                    | None -> ()
+                    | Some (def, iseq) ->
+                        search_cands :=
+                          (seq, iseq, v, op, b, def) :: !search_cands))
+                | _ -> ())
+            searchrefs
+      and walk_cases scope cur infn = function
         | TLet (x, e, rest) ->
-            walk scope cur e;
-            (match List.find_opt (fun (n, _) -> same_ident n x) scope with
-            | Some (b, _) when b <> x ->
+            (match innermost_case scope x with
+            | Some (b, _, _) when b <> x ->
                 write_cands := (x, cur, scope) :: !write_cands
             | _ -> ());
             let bloc =
@@ -2121,7 +2334,12 @@ let check_cbl84_flow_scope ctx body =
               | Some l -> l
               | None -> dummy_loc
             in
-            walk ((x, bloc) :: scope) cur rest
+            let inst = install_at x bloc in
+            (* The shared-function flag covers the definition body
+               only: the continuation keeps the outer flag, so
+               call sites after a definition still evaluate. *)
+            walk scope cur (is_shared_fn x || infn) e;
+            walk ((x, bloc, inst) :: scope) cur infn rest
         | TLetCont (_, params, b, rest) ->
             let bloc =
               match cur with
@@ -2129,17 +2347,18 @@ let check_cbl84_flow_scope ctx body =
               | None -> dummy_loc
             in
             let scope' =
-              List.map (fun p -> (p, bloc)) params @ scope
+              List.map (fun p -> (p, bloc, install_at p bloc)) params
+              @ scope
             in
-            walk scope' cur b;
-            walk scope cur rest
+            walk scope' cur infn b;
+            walk scope cur infn rest
         | TApp (TValue (VBuiltin "lambda"), args) -> (
-            (* A shared-function abstraction binds every parameter
-               (last argument is the body); the single-parameter
-               shape is the common case, but budgeted sharing passes
-               several same-name binders. Without them in scope the
-               body reads look free and the installation fallback
-               can misfire on exact references. *)
+            (* A lambda abstraction binds every parameter (last
+               argument is the body); the single-parameter shape is
+               the common case, but budgeted sharing passes several
+               same-name binders. Without them in scope the body
+               reads look free. Each binding carries its own
+               installation identity (rule 2). *)
             match List.rev args with
             | b :: rev_params ->
                 let bloc =
@@ -2151,226 +2370,118 @@ let check_cbl84_flow_scope ctx body =
                   List.fold_left
                     (fun sc arg ->
                       match arg with
-                      | TVar p -> (p, bloc) :: sc
+                      | TVar p -> (p, bloc, install_at p bloc) :: sc
                       | _ -> sc)
                     scope rev_params
                 in
-                walk scope' cur b;
+                walk scope' cur infn b;
                 List.iter
                   (function
                     | TVar _ -> ()
-                    | a -> walk scope cur a)
+                    | a -> walk scope cur infn a)
                   rev_params
             | [] -> ())
         | TApp (f, args) ->
-            walk scope cur f;
-            List.iter (walk scope cur) args
-        | TContApp (_, args) -> List.iter (walk scope cur) args
-        | TPrimApp (_, args, _) -> List.iter (walk scope cur) args
+            walk scope cur infn f;
+            List.iter (walk scope cur infn) args
+        | TContApp (_, args) -> List.iter (walk scope cur infn) args
+        | TPrimApp (_, args, _) -> List.iter (walk scope cur infn) args
         | TIf (c, t, e) ->
-            walk scope cur c;
-            walk scope cur t;
-            walk scope cur e
-        | TSelect (e, _) -> walk scope cur e
-        | THalt t -> walk scope cur t
+            walk scope cur infn c;
+            walk scope cur infn t;
+            walk scope cur infn e
+        | TSelect (e, _) -> walk scope cur infn e
+        | THalt t -> walk scope cur infn t
+        | (TLocated _ | TValue _ | TVar _ | TError _) -> ()
       in
-      walk [] None body;
-      (* Group free uses by spelling: every free use must agree on
-         one case-differing binder, otherwise the exact twin would
-         not bind at every copy and the program keeps its legacy
-         failure. *)
+      walk [] None false body;
+      (* Lane 69 r8, rules 1-4: one candidate per free occurrence —
+         no grouping by spelling. The use span and the ordering key
+         come from this occurrence's own emission (rule 1); the
+         binding site from its scope binder's own installation
+         (rule 2); the check runs against the bindings in scope at
+         this use (rule 3); exact uses never contribute. Declared
+         names belong to the static checks (kept): only
+         [R_unknown] names are flow-scope candidates — an exact
+         binding or declaration in the lowering's environment means
+         the lowering binds the reference exactly (a WS homonym
+         under a case-differing flow binder reads the homonym),
+         never a case-only reference. *)
       let read_cands =
-        let by_name = Hashtbl.create 8 in
-        List.iter
-          (fun (x, b, bloc, cur) ->
-            let prev =
-              match Hashtbl.find_opt by_name x with
-              | Some l -> l
-              | None -> []
-            in
-            Hashtbl.replace by_name x ((b, bloc, cur) :: prev))
-          !free_uses;
-        (* Match by span containment ([within_stmt]), not equality. *)
-        let min_by_seq = function
-          | [] -> None
-          | _ :: _ as l -> (
-              match
-                List.sort
-                  (fun (_, _, _, s1) (_, _, _, s2) -> compare s1 s2)
-                  l
-              with
-              | best :: _ -> Some best
-              | [] -> None)
-        in
-        let by_name_list =
-          List.sort
-            (fun (x1, _) (x2, _) -> compare x1 x2)
-            (Hashtbl.fold (fun x occs acc -> (x, occs) :: acc) by_name [])
-        in
-        (* Lane 69 r7: mirror the write path — declared names belong
-           to the static checks (kept); only undeclared names are
-           flow-scope candidates. An exact binding or declaration in
-           the lowering's environment means the lowering binds the
-           reference exactly (a WS homonym under a case-differing
-           flow binder reads the homonym), never a case-only
-           reference. *)
-        let by_name_list =
-          List.filter
-            (fun (x, _) ->
+        List.filter_map
+          (fun (x, scope, cur) ->
+            (* An exactly dominated occurrence binds: never a
+               case-only reference. *)
+            if List.exists (fun (n, _, _) -> n = x) scope then None
+            else
               match resolve_bare_decl ctx x with
-              | R_unknown -> true
-              | _ -> false)
-            by_name_list
-        in
-        List.fold_left
-          (fun acc (x, occs) ->
-            match occs with
-            | [] -> acc
-            | _ -> (
-                (* Resolve every occurrence to one binder: the scope
-                   binder when the spliced scope shows one, else the
-                   installation fallback. Unanimity is still
-                   required — a use the lowering cannot bind the same
-                   way at every copy keeps its legacy failure. *)
-                (* Emission-anchored installation: the first
-                   unbound-name emission in lowering order whose
-                   statement an installation contains. Shared bodies
-                   can carry call-site-tagged occurrence spans, which
-                   cannot see into the shared body; the
-                   definition-span emission can. The occurrence span
-                   is replaced by the emission operand so the
-                   diagnostic points at the use. *)
-                let emission_anchored () =
-                  match
-                    List.filter_map
-                      (fun (_, o, s, _) ->
-                        match fallback_install x s with
-                        | Some (b, _) -> Some (b, o)
+              | R_unknown -> (
+                match innermost_case scope x with
+                | Some (b, bloc, inst) -> (
+                    (* Rule 1: this occurrence's own span and
+                       sequence — its own emission, else the
+                       call-site argument's body operand. The
+                       install anchor is the call site for a
+                       call-site argument (a pasted body lives in
+                       another paragraph), else the use itself. *)
+                    let span_anchor =
+                      match use_emission x cur with
+                      | Some (_, o, _, q) -> Some (o, q, cur)
+                      | None -> (
+                        match callarg_for x cur with
+                        | Some (_, o, _, site, _, q) ->
+                            Some (o, q, Some site)
                         | None -> None)
-                      (use_emissions x)
-                  with
-                  | (b, o) :: _ -> Some (b, dummy_loc, Some o)
-                  | [] -> None
-                in
-                let resolved =
-                  List.filter_map
-                    (fun (b_opt, bloc, cur) ->
-                      match b_opt with
-                      | Some b -> Some (b, bloc, cur)
-                      | None -> (
-                          let use_stmt =
-                            match cur with
-                            | Some l -> l
-                            | None -> dummy_loc
-                          in
-                          (match fallback_install x use_stmt with
-                          | Some (b, _) -> Some (b, dummy_loc, cur)
-                          | None -> emission_anchored ())))
-                    occs
-                in
-                (match resolved with
-                | (b0, _, _) :: rest
-                  when List.for_all (fun (b, _, _) -> b = b0) rest -> (
-                    let occs = resolved in
-                let ems = use_emissions x in
-                let cems = callarg_emissions x in
-                (* Lane 69 r7: the use span comes from the lowering
-                   witnesses — emissions whose statement contains a
-                   free use. The representative use is the one with
-                   the earliest witness in lowering order (first
-                   error in lowering order, also across duplicated
-                   paragraphs and repeated call sites); a
-                   constructed shared-call argument counts when it
-                   sits at the use. With no witness at any use, the
-                   earliest direct lowering anywhere (the splicer
-                   rewraps threaded code under completion points, so
-                   the operand span stays the source-true position);
-                   else the representative use's statement itself.
-                   The ordering key stays the first lowering. *)
-                let witnessed =
-                  List.filter_map
-                    (fun (b, bloc, cur) ->
-                      let use_stmt =
-                        match cur with
-                        | Some l -> l
-                        | None -> dummy_loc
-                      in
+                    in
+                    (match span_anchor with
+                    | None -> None
+                    | Some (at, q, anchor) -> (
                       match
-                        min_by_seq
-                          (List.filter
-                             (fun (_, _, s, _) -> within_stmt use_stmt s)
-                             (ems @ cems))
+                        resolve_binder_site b bloc inst None anchor
                       with
-                      | Some ((_, _, _, s) as e) ->
-                          Some (s, e, b, bloc, use_stmt)
-                      | None -> None)
-                    occs
-                in
-                let at, def_at =
-                  match
-                    List.sort
-                      (fun (s1, _, _, _, _) (s2, _, _, _, _) ->
-                        compare s1 s2)
-                      witnessed
-                  with
-                  | (_, (_, o, _, _), _, _, _) :: _ ->
-                      let def_at =
-                        match install_of b0 with
-                        | Some (_, d, _, _) -> d
-                        | None -> (
-                            match occs with
-                            | (_, bloc, _) :: _ -> bloc
-                            | [] -> dummy_loc)
-                      in
-                      (o, def_at)
-                  | [] -> (
-                      match min_by_seq ems with
-                      | Some (_, o, _, _) ->
-                          let def_at =
-                            match install_of b0 with
-                            | Some (_, d, _, _) -> d
-                            | None -> (
-                                match occs with
-                                | (_, bloc, _) :: _ -> bloc
-                                | [] -> dummy_loc)
-                          in
-                          (o, def_at)
+                      | None -> None
+                      | Some (def, iseq) ->
+                          Some (q, iseq, x, at, b, def))))
+                | None -> (
+                    (* No case-differing binder dominates: only a
+                       shared call-site argument still resolves —
+                       against an installation dominating the call
+                       site (the binder called under) or the body
+                       use (the binder called in), in that order
+                       (rule 2) — at the body's own operand span
+                       (rule 1). Dominance elsewhere, or ambiguity
+                       without it, keeps the legacy path. *)
+                    match callarg_for x cur with
+                    | None -> None
+                    | Some (_, body_op, body_stmt, site, _, q) -> (
+                      match
+                        resolve_install ~require_contained:true x site
+                      with
+                      | Some (b, def, _, iseq) ->
+                          Some (q, iseq, x, body_op, b, def)
                       | None -> (
-                          let use_stmt =
-                            match occs with
-                            | (_, _, Some l) :: _ -> l
-                            | _ -> dummy_loc
-                          in
-                          let def_at =
-                            match install_of b0 with
-                            | Some (_, d, _, _) -> d
-                            | None -> (
-                                match occs with
-                                | (_, bloc, _) :: _ -> bloc
-                                | [] -> dummy_loc)
-                          in
-                          (use_stmt, def_at)))
-                in
-                let aseq =
-                  match ems with
-                  | (_, _, _, s) :: _ -> s
-                  | [] -> max_int
-                in
-                (* Ruling 5: the first error in lowering order wins.
-                   The candidate's lowering is identified by the
-                   installation sequence of the binder it resolves
-                   against — duplicate spliced copies share every
-                   source span, so only the install order tells the
-                   lowerings apart. *)
-                let bseq =
-                  match install_of b0 with
-                  | Some (_, _, _, s) -> s
-                  | None -> max_int
-                in
-                (aseq, bseq, x, at, b0, def_at) :: acc)
-                | _ -> acc)))
-          [] by_name_list
+                        match
+                          resolve_install ~require_contained:true x
+                            body_stmt
+                        with
+                        | None -> None
+                        | Some (b, def, _, iseq) ->
+                            Some (q, iseq, x, body_op, b, def)))))
+              | _ -> None)
+          !free_uses
       in
+      (* Lane 69 r8, rules 1-4: one candidate per [TLet]
+         occurrence. A recorded introduction is not a reference
+         (rule 6): the binder the installing statement bound. A
+         write rebinding or shadowing an exactly visible binder —
+         the loop increment stepping its own counter, a retained
+         counter update — is legitimate lowering mechanics or a
+         plain exact write, never a case-only reference. Declared
+         writes belong to the static checks (kept). The span and
+         sequence come from this occurrence's own write emission
+         (rule 1) — else a shared call-site result rebinding, at
+         the body's own operand span; the site from the scope
+         binder's own installation (rule 2). *)
       let write_hits =
         List.filter_map
           (fun (x, cur, scope) ->
@@ -2379,101 +2490,87 @@ let check_cbl84_flow_scope ctx body =
               | Some l -> l
               | None -> dummy_loc
             in
-            (* A recorded introduction is not a reference (rule 3):
+            (* A recorded introduction is not a reference (rule 6):
                the binder the installing statement bound. *)
             let is_install =
-              match cur with
+              match install_at x t with
+              | Some _ -> true
               | None -> false
-              | Some _ ->
-                  List.exists
-                    (fun (n, _, s, _) -> n = x && s = t)
-                    installs
             in
             if is_install then None
-            else if List.exists (fun (n, _) -> n = x) scope then
-              (* A write rebinding or shadowing an exactly visible
-                 binder — the loop increment stepping its own
-                 counter, a retained counter update — is legitimate
-                 lowering mechanics or a plain exact write, never a
-                 case-only reference. *)
+            else if List.exists (fun (n, _, _) -> n = x) scope then
               None
             else
-              (* Declared writes belong to the static checks (kept);
-                 only undeclared names are flow-scope candidates. *)
               match resolve_bare_decl ctx x with
               | R_unknown -> (
-                  (* The scope binder when the spliced CPS shows one
-                     differing only by case, else the installation
-                     fallback: first anchored on the use statement,
-                     then on the definition-span unbound-write
-                     emissions (shared bodies can carry
-                     call-site-tagged use spans). *)
-                  match
-                    (match
-                       List.find_opt
-                         (fun (n, _) -> same_ident n x)
-                         scope
-                     with
-                    | Some (b, bloc) when b <> x -> Some (b, bloc, t)
-                    | _ -> (
-                        match fallback_install x t with
-                        | Some (b, _) -> Some (b, dummy_loc, t)
-                        | None -> (
-                            match
-                              List.filter_map
-                                (fun (_, o, s, _) ->
-                                  match fallback_install x s with
-                                  | Some (b, _) -> Some (b, o)
-                                  | None -> None)
-                                (write_emissions x)
-                            with
-                            | (b, o) :: _ -> Some (b, dummy_loc, o)
-                            | [] -> None)))
-                  with
-                  | Some (b, bloc, t) ->
-                      let ems = write_emissions x in
-                      (* Lane 69 r7: as for reads — the earliest
-                         lowering in lowering order whose statement
-                         contains the use, else the use statement
-                         itself (ruling 5: the first error in
-                         lowering order wins). *)
-                      let at =
+                  let span_anchor =
+                    match write_emission x cur with
+                    | Some (_, o, _, q) -> Some (o, q, cur)
+                    | None -> (
+                      match callarg_for x cur with
+                      | Some (_, o, _, site, _, q) ->
+                          Some (o, q, Some site)
+                      | None -> None)
+                  in
+                  match span_anchor with
+                  | None -> None
+                  | Some (at, q, anchor) -> (
+                    match innermost_case scope x with
+                    | Some (b, bloc, inst) -> (
+                      match
+                        resolve_binder_site b bloc inst None anchor
+                      with
+                      | None -> None
+                      | Some (def, iseq) ->
+                          Some (q, iseq, x, at, b, def))
+                    | None -> (
+                      (* A binder-less write (a call-site result
+                         rebinding): anchor to an installation
+                         dominating the call site or the body use,
+                         in that order. *)
+                      match anchor with
+                      | None -> None
+                      | Some c -> (
                         match
-                          List.filter
-                            (fun (_, _, s, _) -> within_stmt t s)
-                            ems
+                          (match
+                             resolve_install ~require_contained:true x c
+                           with
+                          | Some _ as found -> found
+                          | None -> (
+                            match callarg_for x cur with
+                            | Some (_, _, body_stmt, _, _, _) ->
+                                resolve_install
+                                  ~require_contained:true x body_stmt
+                            | None -> None))
                         with
-                        | (_, o, _, _) :: _ -> o
-                        | [] -> t
-                      in
-                      let aseq =
-                        match ems with
-                        | (_, _, _, s) :: _ -> s
-                        | [] -> max_int
-                      in
-                      let bseq, def_at =
-                        match install_of b with
-                        | Some (_, d, _, s) -> (s, d)
-                        | None -> (max_int, bloc)
-                      in
-                      Some (aseq, bseq, x, at, b, def_at)
-                  | _ -> None)
+                        | None -> None
+                        | Some (b, def, _, iseq) ->
+                            Some (q, iseq, x, at, b, def)))))
               | _ -> None)
-          (List.rev !write_cands)
+          !write_cands
       in
-      (* Ruling 5: the first error in lowering order wins. Ties on
-         the first-lowering key fall back to the binder's
-         installation sequence (duplicate spliced copies share every
-         source span), then the spelling — a total order, so no two
-         runs can disagree. *)
-      let all = read_cands @ write_hits in
+      (* Lane 69 r8, rule 4: the first error in lowering order wins —
+         the case-mismatch use with the smallest own sequence number
+         (exact uses never contribute: they never become
+         candidates). Ties (duplicate spliced copies share every
+         span) fall back to the binder's installation sequence, then
+         the use position, then the spelling — a total order, so no
+         two runs can disagree. *)
+      let all = read_cands @ write_hits @ !search_cands in
       match
         List.stable_sort
-          (fun (s1, q1, x1, _, _, _) (s2, q2, x2, _, _, _) ->
+          (fun (s1, q1, x1, at1, _, _) (s2, q2, x2, at2, _, _) ->
             match compare s1 s2 with
             | 0 -> (
                 match compare q1 q2 with
-                | 0 -> compare x1 x2
+                | 0 -> (
+                  match
+                    compare
+                      (at1.line_start, at1.col_start)
+                      (at2.line_start, at2.col_start)
+                  with
+                  | 0 -> compare x1 x2
+                  | c -> c)
                 | c -> c)
             | c -> c)
           all
@@ -4315,6 +4412,25 @@ let check_plain_write_target ctx ~target name =
     | Some base when not (is_iteration_binder ctx name) ->
         refuse_linkage_write_at ctx ~target ~written:name ~linkage:base
     | _ -> ()
+
+(** Lane 69 r8, rule 1: record an unbound write emission for a
+    WS-first counter/target position (INSPECT TALLYING and REPLACING
+    target): the name's own written-operand span and the enclosing
+    statement, in lowering order (no CPS effect). Only [R_unknown]
+    names are recorded — an exact or declared denotation binds
+    (or is refused by the static checks), never a case-only
+    reference. *)
+let record_cbl84_unbound_write ctx ~target name =
+  match resolve_bare_decl ctx name with
+  | R_unknown ->
+      let at = write_operand_loc ctx ~target in
+      let stmt_loc =
+        match !Utils.current_stmt_loc with
+        | Some l -> l
+        | None -> dummy_loc
+      in
+      Utils.cbl84_record_write name at stmt_loc
+  | _ -> ()
 
 (** [check_qualified_write_target ctx ~target field records]: for a
     qualified write destination [field OF Q1 OF Q2 ...] (nearest-first
@@ -13471,35 +13587,25 @@ let refuse_undeclared_search_varying ctx table_name v =
      below only sees names nothing declares, and only over an INDEXED
      BY table. Ambiguous names stay with the declaration checks. *)
   check_cbl84_varying ctx ~loc:(write_operand_loc ctx ~target:0) v;
-  (* Lane 69 r7: the ruling's Write case at the lowering's own
-     resolution site. The unrolled SEARCH carries no user-named
-     binder for the VARYING name into the CPS (fresh index
-     machinery), so the post-splice walk cannot see it. Against the
-     lowering's live environment, a case-differing binder means the
-     lowering silently introduces (or shadows into) an undeclared
-     write: refuse located at the VARYING operand, naming the live
-     binder and its latest installation site. Exact spellings and
-     names nothing live spells case-differently keep the legacy
-     paths. *)
+  (* Lane 69 r8, rule 5: record the VARYING reference for the
+     post-splice walk. The unrolled SEARCH binds the stepped names
+     to integer literals, so the walk cannot see the reference; the
+     walk evaluates it against the scope at its anchor instead
+     ([check_cbl84_flow_scope]). Only [R_unknown] names are
+     recorded — the declaration-side checks above already refused
+     (or own) every other denotation. Recorded unconditionally on
+     the Cardano target; the walk decides inline, pasted, shared
+     (via [build_call]'s call-site copies) and exit-retained
+     shapes. *)
   (if ctx.cbl57_active then
      match resolve_bare_decl ctx v with
      | R_unknown -> (
-         match
-           List.find_opt
-             (fun (b, _) -> b <> v && same_ident b v)
-             ctx.local_overrides
-         with
-         | Some (b, _) -> (
-             match
-               List.find_opt
-                 (fun (n, _, _, _) -> n = b)
-                 (List.rev !Utils.cbl84_flow_installs)
-             with
-             | Some (_, d, _, _) ->
-                 let at = write_operand_loc ctx ~target:0 in
-                 refuse_case_mismatch at v b (cbl84_decl_at at.filename d)
-             | None -> ())
-         | None -> ())
+       match !Utils.current_stmt_loc with
+       | Some stmt_loc ->
+           Utils.cbl84_record_searchref v
+             (write_operand_loc ctx ~target:0)
+             stmt_loc
+       | None -> ())
      | _ -> ());
   if search_varying_is_undeclared ctx table_name v then
     Error.raise

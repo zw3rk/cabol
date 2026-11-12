@@ -195,25 +195,59 @@ let cbl84_unbound_uses : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc *
 let cbl84_unbound_writes : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref =
   ref []
 
-(** Lane 69 r7: shared-PERFORM call arguments. On the budgeted
-    (shared-function) route a call passes its parameters by name
+(** Lane 69 r8 (review r7 B4): shared-PERFORM call arguments. On the
+    shared-function route a call passes its parameters by name
     ([build_call]); an argument naming a value no binder dominates
     is a free variable in the final term, exactly like an unbound
-    source read. These emissions carry the call-site span for both
-    positions (a constructed argument has no operand of its own).
-    Only consumed for free spellings, like the other tables. *)
-let cbl84_callarg_uses : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref =
+    source read. Each emission carries its OWN source operand span:
+    the operand token of the body's read or write the argument (or
+    result rebinding) stands for — [build_call] resolves it from the
+    body's unbound-name emissions within the called paragraph's
+    transitive body (nothing is recorded when the body has no such
+    emission: an exact or bound name never produces a candidate).
+    The body emission's statement anchors dominance inside the
+    callee; the call-site span anchors it at the call; [pname] scopes
+    body-operand and SEARCH-copy lookups to the called paragraph's
+    transitive body. Only consumed for free spellings, like the
+    other tables. *)
+let cbl84_callarg_uses : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * Cabol_common.Ast.loc * string * int) list ref =
   ref []
 
-let cbl84_record_callarg name site_loc =
+let cbl84_record_callarg name body_op_loc body_stmt_loc site_loc pname =
   if not
        (List.exists
-          (fun (n, o, _, _) -> n = name && o = site_loc)
+          (fun (n, o, _, c, _, _) ->
+            n = name && o = body_op_loc && c = site_loc)
           !cbl84_callarg_uses)
   then
     cbl84_callarg_uses :=
       !cbl84_callarg_uses
-      @ [ (name, site_loc, site_loc, next_cbl84_seq ()) ]
+      @ [ (name, body_op_loc, body_stmt_loc, site_loc, pname,
+            next_cbl84_seq ()) ]
+
+(** Lane 69 r8 (review r7 B2): SEARCH VARYING references. The unrolled
+    SEARCH compiles the VARYING operand away (it binds the stepped
+    names to literals), so the post-splice walk cannot see the
+    reference. The lowering records every R_unknown VARYING name here
+    — the VARYING operand span, the anchor span the post-splice check
+    evaluates (the SEARCH statement span; a call-site span for copies
+    planted by [build_call] for shared callees) — in lowering order.
+    The walk evaluates each entry against the scope at its anchor:
+    CBL-84 when no exact binder dominates and a case-differing binder
+    does. The declaration-side checks (CBL-84 for UNIQUE denotations,
+    CBL-83 on INDEXED BY tables) run first at lowering and keep
+    precedence. *)
+let cbl84_search_refs : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref =
+  ref []
+
+let cbl84_record_searchref name vary_op_loc anchor_loc =
+  if not
+       (List.exists
+          (fun (n, _, a, _) -> n = name && a = anchor_loc)
+          !cbl84_search_refs)
+  then
+    cbl84_search_refs :=
+      !cbl84_search_refs @ [ (name, vary_op_loc, anchor_loc, next_cbl84_seq ()) ]
 
 let cbl84_record_install name def_loc stmt_loc =
   if not
@@ -247,7 +281,8 @@ let cbl84_tables_clear () =
   cbl84_flow_installs := [];
   cbl84_unbound_uses := [];
   cbl84_unbound_writes := [];
-  cbl84_callarg_uses := []
+  cbl84_callarg_uses := [];
+  cbl84_search_refs := []
 
 let reset_var_counter () =
   var_counter := 0;

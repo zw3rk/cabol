@@ -57,9 +57,27 @@ val cbl84_record_write :
   string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> unit
 
 val cbl84_callarg_uses :
+  (string
+   * Cabol_common.Ast.loc
+   * Cabol_common.Ast.loc
+   * Cabol_common.Ast.loc
+   * string
+   * int)
+    list ref
+
+val cbl84_record_callarg :
+  string ->
+  Cabol_common.Ast.loc ->
+  Cabol_common.Ast.loc ->
+  Cabol_common.Ast.loc ->
+  string ->
+  unit
+
+val cbl84_search_refs :
   (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref
 
-val cbl84_record_callarg : string -> Cabol_common.Ast.loc -> unit
+val cbl84_record_searchref :
+  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> unit
 
 val cbl84_tables_clear : unit -> unit
 
