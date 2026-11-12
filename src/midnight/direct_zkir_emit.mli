@@ -949,13 +949,9 @@ type ir_source_emit_context = {
   wire_widths : (string, int list) Hashtbl.t;
   wire_uint_ranges : (string, uint_range) Hashtbl.t;
   wire_byte_constants : (string, string) Hashtbl.t;
-  map_lookup_selected_entry_commitment_indices : (string, int list) Hashtbl.t;
   mutable transcript_binding_model : bool;
   write_value_indices : (string, int list) Hashtbl.t;
   deferred_ledger_read_indices : (string, int list) Hashtbl.t;
-  map_lookup_membership_proof_indices : (string, int list) Hashtbl.t;
-  map_lookup_selected_value_membership_binding_indices :
-    (string, int list) Hashtbl.t;
   search_index_compacts : string list;
   mutable working_branch_selection_lowered : bool;
   mutable working_branch_search_selection_lowered : bool;
@@ -1413,15 +1409,6 @@ val map_lookup_selected_value_membership_binding_input_bound :
   instruction_id:String.t ->
   map_wire_id:String.t ->
   key_wire_id:String.t -> output_wire_id:String.t -> bool
-val emit_map_lookup_selected_entry_commitment_assertion :
-  ir_source_emit_context ->
-  instruction ->
-  key_wire_id:string ->
-  output_wire_id:string ->
-  key_type:string option -> value_type:string option -> unit
-val emit_map_lookup_selected_value_membership_binding_assertion :
-  ir_source_emit_context ->
-  instruction -> output_wire_id:string -> value_type:string option -> bool
 val lower_map_lookup_instruction :
   ir_source_emit_context -> circuit -> instruction -> unit
 val map_insert_promoted_status : string

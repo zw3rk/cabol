@@ -4689,7 +4689,6 @@ type ir_source_emit_context = {
   wire_widths : (string, int list) Hashtbl.t;
   wire_uint_ranges : (string, uint_range) Hashtbl.t;
   wire_byte_constants : (string, string) Hashtbl.t;
-  map_lookup_selected_entry_commitment_indices : (string, int list) Hashtbl.t;
   (* Lane S: transcript-binding model. When true, ledger reads bind via
      PublicInput ops, witness returns via PrivateInput ops, query programs
      are declared per transcript op, and num_inputs covers the input leg
@@ -4705,9 +4704,6 @@ type ir_source_emit_context = {
      bind the reference output directly after the preceding same-cell write,
      even when the ledger's write output has its own SSA wire. *)
   deferred_ledger_read_indices : (string, int list) Hashtbl.t;
-  map_lookup_membership_proof_indices : (string, int list) Hashtbl.t;
-  map_lookup_selected_value_membership_binding_indices :
-    (string, int list) Hashtbl.t;
   search_index_compacts : string list;
   mutable working_branch_selection_lowered : bool;
   mutable working_branch_search_selection_lowered : bool;
@@ -4747,9 +4743,6 @@ let make_ir_source_context ~num_inputs ~search_index_compacts =
     wire_widths = Hashtbl.create 32;
     wire_uint_ranges = Hashtbl.create 32;
     wire_byte_constants = Hashtbl.create 32;
-    map_lookup_selected_entry_commitment_indices = Hashtbl.create 8;
-    map_lookup_membership_proof_indices = Hashtbl.create 8;
-    map_lookup_selected_value_membership_binding_indices = Hashtbl.create 8;
     transcript_binding_model = false;
     write_value_indices = Hashtbl.create 8;
     deferred_ledger_read_indices = Hashtbl.create 8;
@@ -9126,136 +9119,6 @@ let map_lookup_selected_value_membership_binding_input_bound circuit
       && String.equal candidate_key_wire_id key_wire_id
       && String.equal candidate_output_wire_id output_wire_id)
     (map_lookup_selected_value_membership_binding_inputs circuit)
-
-(* RETIRED by Lane M2b/E3: the phantom commitment/membership assertions
-   below are no longer called from any emission path — map reads bind
-   through the transcript op program (emit_transcript_map_read_block).
-   The bodies remain ONLY because the hand-written .mli still exports
-   them; the follow-up cell should drop both the .mli declarations and
-   these bodies. They read ctx hashtables nothing fills anymore. *)
-let emit_map_lookup_selected_entry_commitment_assertion ctx
-    (instruction : instruction) ~key_wire_id ~output_wire_id ~key_type
-    ~value_type =
-  match
-    ( wire_memory ctx key_wire_id,
-      wire_memory ctx output_wire_id,
-      Hashtbl.find_opt ctx.map_lookup_selected_entry_commitment_indices
-        instruction.instruction_id,
-      hash_alignment_json_for_type key_type,
-      hash_alignment_json_for_type value_type )
-  with
-  | ( Ok key_indices,
-      Ok value_indices,
-      Some commitment_indices,
-      Ok key_alignment,
-      Ok value_alignment ) ->
-      if commitment_indices = [] then
-        add_ir_source_blocker ctx
-          "official-irsource-map-lookup-selected-entry-commitment-proof-input-empty"
-      else
-        let hash_indices =
-          emit_persistent_hash ~source_instruction:instruction ctx
-            ~alignment:[ key_alignment; value_alignment ]
-            ~inputs:(key_indices @ value_indices)
-            ~output_count:(List.length commitment_indices)
-        in
-        let equality_indices =
-          List.map2
-            (fun a b -> emit_test_eq ~source_instruction:instruction ctx ~a ~b)
-            hash_indices commitment_indices
-        in
-        let assertion_result =
-          emit_boolean_and ~source_instruction:instruction ctx equality_indices
-        in
-        (match assertion_result with
-        | Error reason -> add_ir_source_blocker ctx reason
-        | Ok assertion_index ->
-            emit_assert ~source_instruction:instruction ctx assertion_index)
-  | Error "official-irsource-wire-memory-unbound", _, _, _, _
-  | _, Error "official-irsource-wire-memory-unbound", _, _, _ ->
-      raise Ir_source_deferred
-  | Error reason, _, _, _, _ | _, Error reason, _, _, _ ->
-      add_ir_source_blocker ctx reason
-  | _, _, None, _, _ ->
-      add_ir_source_blocker ctx
-        "official-irsource-map-lookup-selected-entry-commitment-proof-input-unbound"
-  | _, _, _, Error _, _ | _, _, _, _, Error _ ->
-      add_ir_source_blocker ctx
-        "official-irsource-map-lookup-selected-entry-commitment-hash-alignment-unsupported"
-
-let emit_map_lookup_selected_value_membership_binding_assertion ctx
-    (instruction : instruction) ~output_wire_id ~value_type =
-  match
-    ( wire_memory ctx output_wire_id,
-      Hashtbl.find_opt ctx.map_lookup_selected_entry_commitment_indices
-        instruction.instruction_id,
-      Hashtbl.find_opt ctx.map_lookup_membership_proof_indices
-        instruction.instruction_id,
-      Hashtbl.find_opt
-        ctx.map_lookup_selected_value_membership_binding_indices
-        instruction.instruction_id,
-      hash_alignment_json_for_type value_type,
-      hash_alignment_json_for_type (Some map_selected_entry_commitment_type),
-      hash_alignment_json_for_type (Some map_membership_proof_type) )
-  with
-  | ( Ok value_indices,
-      Some selected_entry_indices,
-      Some membership_proof_indices,
-      Some binding_indices,
-      Ok value_alignment,
-      Ok selected_entry_alignment,
-      Ok membership_proof_alignment ) ->
-      if binding_indices = [] then (
-        add_ir_source_blocker ctx
-          "official-irsource-map-lookup-selected-value-membership-binding-proof-input-empty";
-        false)
-      else
-        let hash_indices =
-          emit_persistent_hash ~source_instruction:instruction ctx
-            ~alignment:
-              [ value_alignment; selected_entry_alignment; membership_proof_alignment ]
-            ~inputs:
-              (value_indices @ selected_entry_indices @ membership_proof_indices)
-            ~output_count:(List.length binding_indices)
-        in
-        let equality_indices =
-          List.map2
-            (fun a b -> emit_test_eq ~source_instruction:instruction ctx ~a ~b)
-            hash_indices binding_indices
-        in
-        let assertion_result =
-          emit_boolean_and ~source_instruction:instruction ctx equality_indices
-        in
-        (match assertion_result with
-        | Error reason ->
-            add_ir_source_blocker ctx reason;
-            false
-        | Ok assertion_index ->
-            emit_assert ~source_instruction:instruction ctx assertion_index;
-            true)
-  | Error "official-irsource-wire-memory-unbound", _, _, _, _, _, _ ->
-      raise Ir_source_deferred
-  | Error reason, _, _, _, _, _, _ ->
-      add_ir_source_blocker ctx reason;
-      false
-  | _, None, _, _, _, _, _ ->
-      add_ir_source_blocker ctx
-        "official-irsource-map-lookup-selected-entry-commitment-proof-input-unbound";
-      false
-  | _, _, None, _, _, _, _ ->
-      add_ir_source_blocker ctx
-        "official-irsource-map-lookup-membership-proof-input-unbound";
-      false
-  | _, _, _, None, _, _, _ ->
-      add_ir_source_blocker ctx
-        "official-irsource-map-lookup-selected-value-membership-binding-proof-input-unbound";
-      false
-  | _, _, _, _, Error _, _, _
-  | _, _, _, _, _, Error _, _
-  | _, _, _, _, _, _, Error _ ->
-      add_ir_source_blocker ctx
-        "official-irsource-map-lookup-selected-value-membership-binding-hash-alignment-unsupported";
-      false
 
 (* Lane M2b/E3: the map lookup lowers as a transcript-bound read. The
    skeleton prologue binds the claimed result as a public input and

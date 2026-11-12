@@ -45377,6 +45377,170 @@ let test_midnight_map_insert_twice_versions_per_generation _ =
   assert_equal ~msg:"one ins op per insert generation" 2 (imm_count "91");
   assert_equal ~msg:"one cached ins op per insert generation" 2 (imm_count "A1")
 
+(* Lane M2b deferred item 2 (WO 3b, 2026-11-12): unrolled PERFORM map inserts
+   on the direct ZKIR path. An unrolled loop writing an invariant key must
+   NOT trip the collapsed-wire failure — per-generation <name>@v<N> output
+   wires are minted, as in map_insert_twice. The same-key collision is
+   instead governed by the duplicate-key policy
+   (reject-duplicate-normalized-map-output-keys-v1), enforced at
+   proof-output time. A contract with distinct keys across multiple inserts
+   mints distinct per-generation wires with no wire failure and passes the
+   same proof-output guard. *)
+let test_midnight_map_insert_unrolled_perform_key_policy _ =
+  let invariant_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-INSERT-INVARIANT-KEY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01  BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+    05  NEW-BALANCE PIC 9.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT UPDATE-BALANCE USING ACCOUNT-KEY NEW-BALANCE.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > 2
+        MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-INSERT-INVARIANT-KEY.
+|}
+  in
+  let distinct_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-INSERT-DISTINCT-KEYS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  ACCOUNT-KEY-A OCTET-VECTOR LENGTH 32.
+    05  ACCOUNT-KEY-B OCTET-VECTOR LENGTH 32.
+    05  NEW-BALANCE PIC 9.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT UPDATE-BALANCE USING ACCOUNT-KEY-A ACCOUNT-KEY-B NEW-BALANCE.
+    MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY-A) WITH DISCLOSURE.
+    MOVE NEW-BALANCE TO BALANCES(ACCOUNT-KEY-B) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-INSERT-DISTINCT-KEYS.
+|}
+  in
+  let lower_source ~filename source =
+    let program = parse_source ~filename source in
+    let ir = Cabol_midnight.Midnight_ir.lower_program program in
+    assert_equal [] ir.diagnostics;
+    (program, ir)
+  in
+  let assert_per_generation_wires label ir =
+    let official = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+    assert_not_contains
+      (label ^ " avoids the collapsed-wire failure")
+      "official-duplicate-output-wire" official;
+    assert_contains
+      (label ^ " mints the first-generation output wire")
+      "balances@v1" official;
+    assert_contains
+      (label ^ " mints the second-generation output wire")
+      "balances@v2" official;
+    assert_contains
+      (label ^ " ir source candidate is ready")
+      {|"officialIrSourceJsonCandidateReady": true|} official;
+    assert_contains
+      (label ^ " ir source candidate has no blockers")
+      {|"officialIrSourceJsonCandidateBlockers": []|} official
+  in
+  let invariant_program, invariant_ir =
+    lower_source ~filename:"map_insert_invariant_key.cabol" invariant_source
+  in
+  assert_per_generation_wires "invariant unrolled key" invariant_ir;
+  let _, distinct_ir =
+    lower_source ~filename:"map_insert_distinct_keys.cabol" distinct_source
+  in
+  assert_per_generation_wires "distinct keys" distinct_ir;
+  (* The same-key collision is governed by the duplicate-key policy carried
+     by this compile's own proof output contract — not by the wire check. *)
+  let dir = make_temp_dir "cabol_midnight_map_insert_unrolled_key_policy" in
+  ignore
+    (Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+       ~output_dir:dir invariant_program);
+  let output_contract =
+    read_file (Filename.concat dir "contract.proof-artifacts.json")
+    |> Yojson.Safe.from_string
+    |> json_field "officialDirectProofRunner"
+    |> json_field "proofRunnerOutputContract"
+  in
+  let output_circuit =
+    output_contract |> json_list_field "circuits"
+    |> only_json "unrolled key policy output circuits"
+  in
+  assert_equal ~msg:"unrolled inserts record two map writes" 2
+    (json_int_field "mapLedgerWriteOutputCount" output_circuit);
+  assert_equal ~msg:"unrolled inserts carry the duplicate-key policy"
+    "reject-duplicate-normalized-map-output-keys-v1"
+    (json_string_field "mapLedgerWriteDuplicateKeyPolicy" output_circuit);
+  assert_equal ~msg:"duplicate-key policy is enforced at proof-output"
+    "proof-output"
+    (json_string_field "mapLedgerWriteDuplicateKeyPolicyPhase" output_circuit);
+  assert_equal ~msg:"duplicate-key policy failure code"
+    "official-proof-runner-output-duplicate-map-key"
+    (json_string_field "mapLedgerWriteDuplicateKeyFailureCode" output_circuit);
+  let same_key_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let other_key_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e20"
+  in
+  let proof_output label key_a key_b =
+    let path = Filename.concat dir ("proof." ^ label ^ ".json") in
+    write_text_file path
+      (Printf.sprintf
+         {|{"circuit":"update_balance","proof":"fake-proof","mapLedgerWrites":[{"writeEventId":"ledger-write-event:balances:1","compactName":"balances","key":{"bytesHex":"%s"},"value":{"integer":"7"}},{"writeEventId":"ledger-write-event:balances:2","compactName":"balances","key":{"bytesHex":"%s"},"value":{"integer":"9"}}]}|}
+         key_a key_b);
+    path
+  in
+  let _, same_key_failures =
+    Cabol_midnight.Backend.proof_output_validation_json
+      ~expected_circuit:"update_balance" ~output_contract
+      ~proof_output:(proof_output "same_key" same_key_hex same_key_hex)
+      ~proof_output_file_failures:[]
+  in
+  assert_contains "invariant key collision caught by duplicate-key policy"
+    "official-proof-runner-output-duplicate-map-key:proof-output:mapLedgerWrites:balances"
+    (String.concat "\n" same_key_failures);
+  let distinct_json, distinct_failures =
+    Cabol_midnight.Backend.proof_output_validation_json
+      ~expected_circuit:"update_balance" ~output_contract
+      ~proof_output:(proof_output "distinct_keys" same_key_hex other_key_hex)
+      ~proof_output_file_failures:[]
+  in
+  assert_equal ~msg:"distinct keys pass the duplicate-key guard" []
+    distinct_failures;
+  assert_contains "distinct keys validate"
+    {|"status": "proof-output-valid"|} (Yojson.Safe.pretty_to_string distinct_json)
+
 (* Lane M2b (2026-10-05): DATA-valued map insert (M2b/bugs BUG-2). The
    Field identity widening takes MAP-OF BYTESTRING TO DATA inserts
    through the Field identity width path, so the insert's value boundary
@@ -45632,7 +45796,7 @@ let test_midnight_malformed_replay_fixture (family, expected_failure) =
   let result =
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:out_dir ~midnight_abi:abi_json
-      ~proof_artifacts_file ~replay_input_path:(Some replay_path)
+      ~proof_artifacts_file ~replay_input_path:(Some replay_path) ()
   in
   if Sys.getenv_opt "CABOL_MIDNIGHT_MALFORMED_PROBE" = Some "1" then
     print_endline
@@ -47341,7 +47505,7 @@ END CONTRACT VECTOR-REPLAY-VALIDATION.
     write_text_file replay_input_path (replay_input_for entry_arguments);
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir ~midnight_abi
-      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path) ()
   in
   let valid =
     validate "valid"
@@ -47496,7 +47660,7 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir
       ~midnight_abi:midnight_abi_json
-      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path) ()
   in
   let mutate_map_lookup_evidence_contract_field field replacement abi =
     let mutated = ref false in
@@ -48469,7 +48633,7 @@ let test_midnight_official_replay_validates_witness_returns _ =
     write_text_file replay_input_path (replay_input_for witness_returns);
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir ~midnight_abi
-      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path) ()
   in
   let assert_valid label witness_returns expected_value_ref_present
       expected_payload_shape expected_payload_shape_status
@@ -64451,7 +64615,7 @@ let test_defect_e14_replay_input_verdicts _ =
       Cabol_midnight.Backend.official_replay_input_validation_json
         ~requested_official:true ~output_dir:dir ~midnight_abi:(`Assoc [])
         ~proof_artifacts_file:(Filename.concat dir "proof-artifacts.json")
-        ~replay_input_path:(Some replay_path)
+        ~replay_input_path:(Some replay_path) ()
     in
     result
   in
@@ -65628,7 +65792,7 @@ let test_midnight_replay_schema_freeze_contract _ =
     write_text_file path content;
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:out_dir ~midnight_abi:abi_json
-      ~proof_artifacts_file ~replay_input_path:(Some path)
+      ~proof_artifacts_file ~replay_input_path:(Some path) ()
   in
   let replay_input ~format ~version =
     Printf.sprintf
@@ -65775,7 +65939,7 @@ let test_midnight_replay_schema_freeze_fixtures _ =
       ~requested_official:true ~output_dir:out_dir
       ~midnight_abi:(freeze_family_abi family)
       ~proof_artifacts_file
-      ~replay_input_path:(Some (freeze_fixture_path fixture))
+      ~replay_input_path:(Some (freeze_fixture_path fixture)) ()
   in
   (* Positive: the frozen valid replay input validates. *)
   let valid = validate_replay "pure_hash_commitment" "replay.valid.json" in
@@ -67192,7 +67356,7 @@ let test_midnight_map_replay_rejects_duplicate_keys _ =
   let validation =
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir ~midnight_abi
-      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path) ()
   in
   assert_bool "duplicate map keys fail replay validation"
     (not validation.Cabol_midnight.Backend.replay_input_valid);
@@ -71108,7 +71272,7 @@ let mzk_n_validate_replay ~label ~midnight_abi replay_text =
   write_text_file replay_path replay_text;
   Cabol_midnight.Backend.official_replay_input_validation_json
     ~requested_official:true ~output_dir:dir ~midnight_abi
-    ~proof_artifacts_file ~replay_input_path:(Some replay_path)
+    ~proof_artifacts_file ~replay_input_path:(Some replay_path) ()
 
 let mzk_n_replay_skeleton ~contract ~circuit ~entries ~snapshots ~witnesses
     ?(target = "MIDNIGHT-ZKIR-V1")
@@ -71160,7 +71324,7 @@ let test_midnight_mzk_n_replay_file _ =
   let validate path =
     Cabol_midnight.Backend.official_replay_input_validation_json
       ~requested_official:true ~output_dir:dir ~midnight_abi
-      ~proof_artifacts_file ~replay_input_path:path
+      ~proof_artifacts_file ~replay_input_path:path ()
   in
   let missing =
     validate (Some (Filename.concat dir "does-not-exist.json"))
@@ -74404,7 +74568,7 @@ let map_read_transcript_validate ~dir ~midnight_abi path =
   write_text_file proof_artifacts_file "{}\n";
   Cabol_midnight.Backend.official_replay_input_validation_json
     ~requested_official:true ~output_dir:dir ~midnight_abi
-    ~proof_artifacts_file ~replay_input_path:(Some path)
+    ~proof_artifacts_file ~replay_input_path:(Some path) ()
 
 (* positive bundle: the golden replay input validates against the live
    map_read_js ABI, and the generated-transcript exact-replay leg binds
@@ -74705,6 +74869,158 @@ let test_midnight_map_read_transcript_absent_fails_closed _ =
     {|"readOnlyLookupEvidencePromotionStatus":"blocked-official-map-membership-proof-not-lowered"|}
     validation_json
 
+(* Lane M3 deferred item (WO 3b, 2026-11-12): builder-leg wide case. The
+   map_lookup_transcript_replay_input_for builder with a wide Uint<64>
+   claimed value must emit transcriptOps whose popeq result bytes match
+   Transcript_repr (minimal little-endian leaves over the claimed
+   magnitude) and must validate cleanly through the official replay-input
+   validation. Both the full-width 2^64-1 and an asymmetric multi-byte
+   value (pinning byte ORDER, not just width) are covered. *)
+let test_midnight_map_lookup_builder_wide_claim _ =
+  let _, midnight_abi = map_read_transcript_fixture () in
+  let dir = make_temp_dir "cabol_midnight_map_lookup_builder_wide" in
+  let cell =
+    match
+      Cabol_midnight.Backend.replay_ledger_map_cell_index ~midnight_abi
+        ~map_name:"balances"
+    with
+    | Some cell -> cell
+    | None ->
+        assert_failure "map_read_js ABI lacks the balances ledger cell binding"
+  in
+  let ops_printer ops = tr_field_list_printer (Tr.encode ops) in
+  let ops_equal left right =
+    try tr_field_list_equal (Tr.encode left) (Tr.encode right)
+    with Invalid_argument _ -> false
+  in
+  let leaf_printer leaf =
+    "[" ^ String.concat ";" (List.map string_of_int leaf) ^ "]"
+  in
+  let check_wide_claim claimed_integer =
+    (* minimal little-endian magnitude, the Transcript_repr leaf
+       convention (transcript_repr.mli: leaves carry one minimal
+       little-endian byte magnitude per atom) *)
+    let rec le_bytes magnitude =
+      if Z.equal magnitude Z.zero then []
+      else
+        Z.to_int (Z.rem magnitude (Z.of_int 256))
+        :: le_bytes (Z.div magnitude (Z.of_int 256))
+    in
+    let claimed_z = Z.of_string claimed_integer in
+    let expected_leaf = le_bytes claimed_z in
+    let builder_text =
+      match
+        Cabol_midnight.Replay_file.map_lookup_transcript_replay_input_for
+          ~claimed_integer ~contract_name:"MAP-READ-JS"
+          ~circuit_name:"read_balance" ~map_name:"balances" midnight_abi
+      with
+      | Ok text -> text
+      | Error errors ->
+          assert_failure
+            ("wide builder unexpectedly failed: " ^ String.concat "\n" errors)
+    in
+    let program_json =
+      match Yojson.Safe.from_string builder_text with
+      | `Assoc fields -> (
+          match List.assoc_opt "transcriptOps" fields with
+          | Some (`List [ program ]) -> program
+          | _ ->
+              assert_failure
+                "wide builder replay input lacks a single transcriptOps program"
+          )
+      | _ -> assert_failure "wide builder replay input is not an object"
+    in
+    let builder_ops =
+      match Tr.of_json program_json with
+      | Ok ops -> ops
+      | Error message ->
+          assert_failure
+            ("wide builder transcriptOps do not parse: " ^ message)
+    in
+    let expected_ops =
+      Tr.map_read_program ~cell ~key:tr_key32
+        ~claimed:{ leaves = [ expected_leaf ]; atoms = [ Tr.Bytes 8 ] }
+    in
+    assert_equal ~cmp:ops_equal ~printer:ops_printer
+      ~msg:("wide builder program matches Transcript_repr for " ^ claimed_integer)
+      expected_ops builder_ops;
+    let popeq_leaf =
+      match
+        List.find_opt
+          (function Tr.Popeq _ -> true | _ -> false)
+          builder_ops
+      with
+      | Some (Tr.Popeq { result = { leaves = [ leaf ]; _ }; _ }) -> leaf
+      | _ -> assert_failure "wide builder program lacks a single-leaf popeq"
+    in
+    assert_equal ~printer:leaf_printer
+      ~msg:("wide builder popeq result bytes for " ^ claimed_integer)
+      expected_leaf popeq_leaf;
+    assert_bool
+      ("wide builder popeq leaf decodes to " ^ claimed_integer)
+      (Z.equal (tr_z_le popeq_leaf) claimed_z);
+    let path =
+      Filename.concat dir ("builder-wide-" ^ claimed_integer ^ ".json")
+    in
+    write_text_file path builder_text;
+    let validation = map_read_transcript_validate ~dir ~midnight_abi path in
+    assert_bool
+      ("wide builder claim validates for " ^ claimed_integer)
+      validation.Cabol_midnight.Backend.replay_input_valid;
+    assert_equal ~msg:("wide builder claim status for " ^ claimed_integer)
+      "replay-input-valid"
+      validation.Cabol_midnight.Backend.replay_input_status;
+    assert_contains
+      ("wide builder claim records validated read for " ^ claimed_integer)
+      {|"transcriptOpsStatus":"validated-map-read"|}
+      (Yojson.Safe.to_string
+         validation.Cabol_midnight.Backend.replay_input_json)
+  in
+  check_wide_claim "18446744073709551615";
+  check_wide_claim "12345678901234567890"
+
+(* Lane M4 (WO 3b, 2026-11-12): E5 positive map-insert replay bundle. The
+   frozen bundle test/golden/midnight/map_insert_abi/replay.valid.json
+   carries valid entryArguments for the update_balance circuit and must
+   validate cleanly through the official replay-input validation. *)
+let test_midnight_map_insert_positive_bundle _ =
+  let program =
+    parse_midnight_golden "map_insert_abi" "map_insert_abi.cabol"
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+  in
+  let dir = make_temp_dir "cabol_midnight_map_insert_positive_bundle" in
+  let proof_artifacts_file =
+    Filename.concat dir "contract.proof-artifacts.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  let golden_path =
+    project_file
+      (Filename.concat (midnight_golden_dir "map_insert_abi")
+         "replay.valid.json")
+  in
+  let validation =
+    Cabol_midnight.Backend.official_replay_input_validation_json
+      ~requested_official:true ~output_dir:dir ~midnight_abi
+      ~proof_artifacts_file ~replay_input_path:(Some golden_path) ()
+  in
+  assert_bool
+    ("positive map insert bundle validates: "
+    ^ String.concat "\n"
+        validation.Cabol_midnight.Backend.replay_input_failures)
+    validation.Cabol_midnight.Backend.replay_input_valid;
+  assert_equal ~msg:"positive map insert bundle status" "replay-input-valid"
+    validation.Cabol_midnight.Backend.replay_input_status;
+  assert_equal ~msg:"positive map insert bundle has no failures" []
+    validation.Cabol_midnight.Backend.replay_input_failures;
+  assert_contains "positive map insert bundle binds update_balance"
+    {|"replayInputCircuit":"update_balance"|}
+    (Yojson.Safe.to_string validation.Cabol_midnight.Backend.replay_input_json)
+
 let midnight_transcript_repr_tests =
   [
     "M3 transcript map read pins two idx ops (Lane M3)"
@@ -74729,6 +75045,10 @@ let midnight_map_read_transcript_tests =
     >:: test_midnight_map_read_transcript_wide_values;
     "M3/replay absent transcript ops fail closed (Lane M3)"
     >:: test_midnight_map_read_transcript_absent_fails_closed;
+    "M3/replay builder wide Uint64 claim matches Transcript_repr (Lane M3)"
+    >:: test_midnight_map_lookup_builder_wide_claim;
+    "M4/map_insert positive bundle validates (Lane M4)"
+    >:: test_midnight_map_insert_positive_bundle;
   ]
 
 
@@ -75330,6 +75650,8 @@ let suite =
          >:: test_midnight_map_read_js_executor;
          "map insert twice versions per generation (Lane M2b)"
          >:: test_midnight_map_insert_twice_versions_per_generation;
+         "map insert unrolled PERFORM key policy (Lane M2b)"
+         >:: test_midnight_map_insert_unrolled_perform_key_policy;
          "map data insert Field widening (Lane M2b)"
          >:: test_midnight_map_data_insert_field_widening;
          "ledger read ABI matches golden"
