@@ -481,14 +481,24 @@ is pure crypto) yields artifacts the proof server rejects at `/check`:
 **Consequences.** (a) The original `r7_dyn_*` / `r7_compound_until`
 loop families are all stateless, so no R7 on-chain call demo was
 possible on ANY route; a demo needs a loop family WITH ledger effects.
-That gap is now closed: `examples/midnight/r7_ledger_loop.cabol`
-provides the corpus's first stateful `PERFORM VARYING` / `UNTIL` loop
-family with disclosed ledger effects (scalar `ACCUMULATED-TOTAL` plus
-straight-line disclosed `BALANCES` map inserts), with
-`officialIrSourceJsonCandidateReady = true` and zero blockers across
-ZKIR v2 (`ir_minor` 0 and 1) and v3, tested in
-`test/test_midnight_ledger_loop.ml`. The original stateless families
-remain compile-time refused for proving by the pure-circuit gate.
+The missing stateful example now exists:
+`examples/midnight/r7_ledger_loop.cabol` provides the corpus's first
+stateful `PERFORM VARYING` / `UNTIL` loop family with disclosed ledger
+effects (scalar `ACCUMULATED-TOTAL` and `ITERATION-COUNT` plus
+straight-line disclosed `BALANCES` map inserts). It lowers with zero
+diagnostics and emits candidate-ready ZKIR
+(`officialIrSourceJsonCandidateReady = true`,
+`officialIrSourceJsonCandidateBlockers = []`) across ZKIR v2 (`ir_minor`
+0 and 1) and
+v3, verified by value-level execution and proof-output validation tests
+in `test/test_midnight_ledger_loop.ml`. End-to-end native `zkir` proving
+and on-chain deployment qualification remain separate from
+candidate-readiness and executor tests, so a successful on-chain call
+demo has not been established by these tests. Map inserts stay
+straight-line after the dynamic loop: an insert inside a dynamically
+bounded loop is refused with `official-duplicate-output-wire` (pinned in
+the same test file). The original stateless families remain
+compile-time refused for proving by the pure-circuit gate.
 (b) **CABOL backend soundness gap — RESOLVED 2026-10-02
 (Lane A, dossier
 `lode/critical-review/midnight-pure-circuit-fail-closed-2026-10-02/`,
