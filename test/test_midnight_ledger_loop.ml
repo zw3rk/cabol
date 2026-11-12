@@ -157,11 +157,12 @@ let candidate_files_of_official_text text =
   circuits_of_text text
   |> List.filter_map (fun row ->
          match
-           ( json_field "compactName" row,
+           ( json_field "officialIrSourceJsonCandidateReady" row,
+             json_field "compactName" row,
              json_field "officialIrSourceJsonCandidatePath" row,
-             json_field "officialIrSourceJsonCandidate" row )
+             json_field "officialIrSourceJsonCandidateText" row )
          with
-         | `String name, `String path, `String content ->
+         | `Bool true, `String name, `String path, `String content ->
              Some (name, path, content)
          | _ -> None)
 
@@ -1006,6 +1007,7 @@ let node_modules_dir () =
   let candidates =
     [
       Filename.concat cwd "build/midnight-direct/executor/node_modules";
+      Filename.concat cwd "../../build/midnight-direct/executor/node_modules";
       Filename.concat cwd "../../../build/midnight-direct/executor/node_modules";
       "/Users/angerman/Projects/zw3rk/cabol/build/midnight-devnet-spike/dapp/node_modules";
     ]
@@ -1242,14 +1244,18 @@ let assert_production_scalars ~label scenario ~total ~count =
 let assert_production_rejected ~label scenario ~code =
   assert_equal ~msg:(label ^ " production executor reports failure")
     (`Bool false) (json_field "ok" scenario);
-  assert_contains (label ^ " production executor rejects") code
-    (json_string (json_field "error" scenario))
+  let err_text = json_string (json_field "error" scenario) in
+  assert_contains (label ^ " production executor throws CompactError")
+    "CompactError" err_text;
+  assert_contains (label ^ " production executor rejects") code err_text
 
-let assert_production_balances ~label scenario ~size ~member_a ~entries =
+let assert_production_balances ~label scenario ~size ~member_a ~member_b ~entries =
   assert_equal ~msg:(label ^ " production balances size is " ^ size)
     (`String size) (json_field "size" scenario);
   assert_equal ~msg:(label ^ " production member(keyA)") (`Bool member_a)
     (json_field "memberA" scenario);
+  assert_equal ~msg:(label ^ " production member(keyB)") (`Bool member_b)
+    (json_field "memberB" scenario);
   let got =
     json_list (json_field "entries" scenario)
     |> List.map (function
@@ -1403,7 +1409,7 @@ let test_value_batch_accumulate _ =
   assert_production_scalars ~label:"batch accumulation" batch_production
     ~total:"6" ~count:"3";
   assert_production_balances ~label:"batch accumulation" batch_production
-    ~size:"2" ~member_a:true
+    ~size:"2" ~member_a:true ~member_b:true
     ~entries:[ (key_a_hex, "6"); (key_b_hex, "6") ]
 
 (* 7. Unrolled map generation inside a PERFORM loop (dedicated inline
@@ -1771,7 +1777,7 @@ let test_unrolled_map_generations _ =
   assert_equal ~msg:"unrolled production executor reports ok" (`Bool true)
     (json_field "ok" static_production);
   assert_production_balances ~label:"unrolled inserts" static_production
-    ~size:"1" ~member_a:true
+    ~size:"1" ~member_a:true ~member_b:false
     ~entries:[ (account_key, "2") ]
 
 (* 7b. Boundary pin: the same insert inside a dynamically bounded loop
