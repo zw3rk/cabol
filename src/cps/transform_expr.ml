@@ -2386,11 +2386,25 @@ let check_cbl84_flow_scope ctx body =
       List.iter
         (fun (name, body_seq, body_op, caller_scope) ->
           let bscope_opt = Hashtbl.find_opt occ_scopes body_seq in
+          (* Lane 69 r10 FIX-C (idx_search_varying.shared b0): an
+             exact binder in the body scope settles the occurrence —
+             tagged or not — exactly like the direct walk
+             ([consider] settles on any exact scope entry before
+             consulting declarations). The tagged-only gate above
+             looked past a real untagged exact binder (a SET index
+             destination, untagged since FIX-B because index updates
+             are never value installations) to a case-differing
+             SEARCH VARYING stepper and manufactured a refusal for a
+             program the base compiler accepts. Sharing conduits
+             stay transparent: an occurrence with no body binder at
+             all still falls through to the caller scope below;
+             R9-B2's plant refusal is unaffected (it carries no
+             deferred entry). *)
           let body_real_exact =
             match bscope_opt with
             | None -> false
             | Some bscope ->
-                List.exists (fun (n, i) -> n = name && i <> None) bscope
+                List.exists (fun (n, _) -> n = name) bscope
           in
           if body_real_exact then ()
           else

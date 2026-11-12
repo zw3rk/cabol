@@ -5990,6 +5990,30 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
                 List.sort_uniq String.compare
                   (ws_params @ linkage_params)
               in
+              (* Lane 69 r10 FIX-A (pv2_nested_case.shared b0): the
+                 mixed-case guard below decides paste-vs-share on r9's
+                 parameter set. The r10 undeclared-counter filter
+                 above keeps the counter out of the shared
+                 application's parameters (its threaded write is
+                 never caller state), but dropping it from the guard
+                 set as well un-trips the guard for bodies whose
+                 caller mentions that spelling — the body then shares
+                 with the counter paragraph-local and the outer exit
+                 threads it unbound ([BE-CPS-WF]). The guard
+                 therefore runs on the unfiltered set
+                 ([~body_counters:[]] disables only the r10
+                 exclusion; FIX-3 still applies), restoring exactly
+                 r9's paste-vs-share decision; [params]/[overrides]
+                 below stay filtered for the application itself. *)
+              let ws_params_guard =
+                function_params ~ctx ~trans_writes:writes
+                  ~trans_reads:(trans_reads_of name)
+                  ~body_counters:[] ~raw_body
+              in
+              let guard_params =
+                List.sort_uniq String.compare
+                  (ws_params_guard @ linkage_params)
+              in
               let overrides =
                 List.filter
                   (fun v -> not (is_linkage v && is_direct_write v))
@@ -5997,7 +6021,7 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
               in
               let ws_uppers =
                 List.map String.uppercase_ascii
-                  (List.filter (fun v -> not (is_linkage v)) params)
+                  (List.filter (fun v -> not (is_linkage v)) guard_params)
               in
               let ws_uniq = List.sort_uniq String.compare ws_uppers in
               if List.length ws_uniq <> List.length ws_uppers then begin
