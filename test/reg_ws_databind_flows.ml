@@ -424,6 +424,47 @@ let src_r6_ref_shadow =
       "           IF FUNCTION EQUALS-DATA(FEED, 7)\n               ACCEPT\n           \
        ELSE\n              REJECT BECAUSE \"WRONG-VALUE\"\n           END-IF.\n"
 
+(* Lane 80 r2 (review r1 B1): a write through one spelling and a
+   read through another bind distinct emitted variables, so the
+   write's reaching fact must not answer the read. Each source
+   below writes through [n]/[N] and reads through the other
+   spelling; both exes must take MAIN's declaration decision. *)
+let src_case_fn_mixed =
+  prog ~id:"WSF-CASE-FN-MIXED"
+    ~ws:"       01 N PIC 9 VALUE 7.\n"
+    ~stmts:
+      "           MOVE FUNCTION I-DATA(42) TO n.\n           GOBACK RETURNING FUNCTION LIST-DATA(N).\n"
+
+let src_case_fn_rev =
+  prog ~id:"WSF-CASE-FN-REV"
+    ~ws:"       01 n PIC 9 VALUE 7.\n"
+    ~stmts:
+      "           MOVE FUNCTION I-DATA(42) TO N.\n           GOBACK RETURNING FUNCTION LIST-DATA(n).\n"
+
+let src_case_call_mixed =
+  prog ~id:"WSF-CASE-CALL-MIXED"
+    ~ws:"       01 N PIC 9 VALUE 7.\n       01 K PIC 9 VALUE 0.\n"
+    ~stmts:
+      "           MOVE FUNCTION I-DATA(42) TO n.\n           CALL \"data-equals\" USING N N RETURNING K.\n           GOBACK RETURNING K.\n"
+
+let src_case_group_mixed =
+  prog ~id:"WSF-CASE-GROUP-MIXED"
+    ~ws:"       01 N PIC 9 VALUE 7.\n       01 GRP.\n          05 A PIC 9 VALUE 1.\n"
+    ~stmts:
+      "           MOVE FUNCTION I-DATA(42) TO n.\n           MOVE N TO GRP.\n           GOBACK RETURNING A.\n"
+
+let src_case_dtbl_mixed =
+  prog ~id:"WSF-CASE-DTBL-MIXED"
+    ~ws:"       01 N PIC 9 VALUE 7.\n       01 ARR USAGE DATA OCCURS 3 TIMES.\n"
+    ~stmts:
+      "           MOVE FUNCTION I-DATA(42) TO n.\n           MOVE N TO ARR(1).\n           GOBACK RETURNING ARR(1).\n"
+
+let src_case_direct_mixed =
+  prog ~id:"WSF-CASE-DIRECT-MIXED"
+    ~ws:"       01 N PIC 9 VALUE 7.\n"
+    ~stmts:
+      "           MOVE FUNCTION I-DATA(42) TO n.\n           GOBACK RETURNING N.\n"
+
 let ref_txin =
   "Constr 0 [Constr 0 [B \
    #0000000000000000000000000000000000000000000000000000000000000000, I 0], \
@@ -743,6 +784,39 @@ let suite =
          "r5-chain-implicit" >:: check_cell "r5-chain-implicit"
            ~source:src_r5_chain_implicit ~datum:datum_hit ~head:data_7
            ~main:data_7;
+         (* Lane 80 r2 (review r1 B1): a write through one spelling
+            and a read through another bind distinct emitted
+            variables, so the write's reaching fact must not answer
+            the read. Each mixed-case pair below falls back to MAIN's
+            decision on both exes: the FUNCTION-argument and
+            CALL-argument lifts wrap the native PIC 9 initializer,
+            the group MOVE is no CBL-85 refusal (the read observes no
+            Data value), and the DATA-table store wraps the native
+            value with the destination-driven constructor. *)
+         "case-fn-mixed" >:: check_cell "case-fn-mixed"
+           ~source:src_case_fn_mixed ~datum:datum_hit
+           ~head:(Value "(program 1.1.0 (con data (List [I 7]")
+           ~main:(Value "(program 1.1.0 (con data (List [I 7]");
+         "case-fn-rev" >:: check_cell "case-fn-rev" ~source:src_case_fn_rev
+           ~datum:datum_hit
+           ~head:(Value "(program 1.1.0 (con data (List [I 7]")
+           ~main:(Value "(program 1.1.0 (con data (List [I 7]");
+         "case-call-mixed" >:: check_cell "case-call-mixed"
+           ~source:src_case_call_mixed ~datum:datum_hit
+           ~head:(Value "(program 1.1.0 (con integer 1)")
+           ~main:(Value "(program 1.1.0 (con integer 1)");
+         "case-group-mixed" >:: check_cell "case-group-mixed"
+           ~source:src_case_group_mixed ~datum:datum_hit
+           ~head:(Value "(program 1.1.0 (con integer 1)")
+           ~main:(Value "(program 1.1.0 (con integer 1)");
+         "case-dtbl-mixed" >:: check_cell "case-dtbl-mixed"
+           ~source:src_case_dtbl_mixed ~datum:datum_hit
+           ~head:(Value "(program 1.1.0 (con data (I 7)")
+           ~main:(Value "(program 1.1.0 (con data (I 7)");
+         "case-direct-mixed" >:: check_cell "case-direct-mixed"
+           ~source:src_case_direct_mixed ~datum:datum_hit
+           ~head:(Value "(program 1.1.0 (con integer 7)")
+           ~main:(Value "(program 1.1.0 (con integer 7)");
          (* Lane 59 r6 (controller ruling G1): the SELECT
             REFERENCE-INPUT shadow. FEED is environment-installed, so
             it keeps MAIN's mark and both exes accept on both
