@@ -268,6 +268,56 @@ let cbl58_take_call_spans () =
   cbl58_call_spans := [];
   spans
 
+(* Lane 69 r10 (controller design ruling 2026-11-12): occurrence
+   identity is a parser fact. Every identifier occurrence the grammar
+   reduces — each read, write, binder, call argument and qualifier
+   token — is assigned a unique per-parse id ([cbl84_occ_next]) at the
+   reducing action, recorded here keyed by physical identity of the
+   token string object ([==]). Each IDENTIFIER token carries a fresh
+   string, so two COPY expansions of one copybook line (same spelling,
+   same span) still receive different ids, while two references to the
+   same token object (desugars reusing the AST string) share its id.
+   The [program] rule consumes the list into
+   [program.occ_identities]; the lowering keys its CBL-84 records by
+   these ids and carries them into CPS tags, never by spelling, span,
+   containment or anchor location. Same lifetime discipline as the
+   carriers below: [cbl84_reset_occs] runs at the
+   [identification_division] reduction and the [program] rule clears
+   the table after consuming. Grammar actions run under
+   [Parse.parse_mutex], so no other locking is needed. *)
+let cbl84_occ_next = ref 0
+
+let cbl84_occ_names : (string * int * loc) list ref = ref []
+
+let cbl84_reset_occs () =
+  cbl84_occ_next := 0;
+  cbl84_occ_names := []
+
+let cbl84_note_occ name startpos endpos =
+  match List.find_opt (fun (s, _, _) -> s == name) !cbl84_occ_names with
+  | Some (_, q, _) -> q
+  | None ->
+      let q = !cbl84_occ_next in
+      incr cbl84_occ_next;
+      cbl84_occ_names :=
+        (name, q, mk_loc startpos endpos) :: !cbl84_occ_names;
+      q
+
+let cbl84_take_occs () =
+  let occs = List.rev !cbl84_occ_names in
+  cbl84_reset_occs ();
+  occs
+
+(* Register one qualified reference's every component token (the field
+   plus each qualifier) with its own span, returning the plain
+   qualifier strings for the AST. Lane 69 r10. *)
+let cbl84_note_qual_chain field field_start field_end rest =
+  ignore (cbl84_note_occ field field_start field_end);
+  List.iter
+    (fun (q, qs, qe) -> ignore (cbl84_note_occ q qs qe))
+    rest;
+  List.map (fun (q, _, _) -> q) rest
+
 (* CBL-62 round 3 (review finding 7): source spans of read operands.
    The [operand] rule reduces identifier operands to bare operands with
    no [node], so the span would otherwise be lost and element-position
@@ -298,7 +348,10 @@ let cbl62_note_operand_span op startpos endpos =
 
 let cbl62_note_id_span id startpos endpos =
   cbl62_read_spans :=
-    (OpIdentifier id, mk_loc startpos endpos) :: !cbl62_read_spans
+    (OpIdentifier id, mk_loc startpos endpos) :: !cbl62_read_spans;
+  (* Lane 69 r10: the same token occurrence carries the lowering's
+     occurrence identity (see [cbl84_note_occ]). *)
+  ignore (cbl84_note_occ id startpos endpos)
 
 (* Qualifier lists of the qualifier-dropping read productions
    (VALIDATE SIGNATURE base, VALIDATE TIME-RANGE IS AFTER/BEFORE
@@ -814,7 +867,8 @@ program:
         write_span_stmts = List.rev !cbl57_stmt_spans;
         function_call_spans = cbl58_take_call_spans ();
         read_operand_spans = cbl62_take_read_spans ();
-        read_qual_chains = cbl62_take_qual_chains () } }
+        read_qual_chains = cbl62_take_qual_chains ();
+        occ_identities = cbl84_take_occs () } }
 
 /* IDENTIFICATION DIVISION */
 identification_division:
@@ -840,6 +894,7 @@ identification_division:
       cbl58_reset_call_spans ();
       cbl62_reset_read_spans ();
       cbl62_qual_chains := [];
+      cbl84_reset_occs ();
       mk_node { contract_id; author; version; date_written;
                 contract_hash; minting_policy;
                 script_purpose = purpose;
@@ -2329,9 +2384,12 @@ blaster_predicate:
 blaster_field_operand:
   | id = IDENTIFIER { OpIdentifier id }
   | field = IDENTIFIER OF rest = qualified_chain {
-      match rest with
+      let quals =
+        cbl84_note_qual_chain field $startpos(field) $endpos(field) rest
+      in
+      match quals with
       | [record] -> OpQualified (field, record)
-      | _ -> OpQualifiedMulti (field, rest)
+      | _ -> OpQualifiedMulti (field, quals)
     }
   | fn = blaster_function_operand { fn }
 
@@ -2641,7 +2699,10 @@ when_constr_arm:
        List.filter_map Fun.id binds) }
 
 constr_bind:
-  | id = IDENTIFIER { Some (id, mk_loc $startpos(id) $endpos(id)) }
+  | id = IDENTIFIER
+    { (* Lane 69 r10: the arm-binder occurrence carries identity. *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
+      Some (id, mk_loc $startpos(id) $endpos(id)) }
   | UNDERSCORE { None }
 
 when_constr_arm_list:
@@ -2730,6 +2791,8 @@ perform_statement:
                                    body } in
       let stmt = mk_node (PerformStmt (if test then PerformTestAfter inner else inner)) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(var) $endpos(var)];
+      (* Lane 69 r10: the counter binder occurrence carries identity. *)
+      ignore (cbl84_note_occ var $startpos(var) $endpos(var));
       stmt }
   | PERFORM test = with_test_opt VARYING key_var = IDENTIFIER COMMA_DELIM val_var = IDENTIFIER
     IN map_name = IDENTIFIER
@@ -3308,7 +3371,10 @@ search_statement:
 
 search_varying_opt:
   | (* empty *) { None }
-  | VARYING id = IDENTIFIER { Some (id, mk_loc $startpos(id) $endpos(id)) }
+  | VARYING id = IDENTIFIER
+    { (* Lane 69 r10: the stepped-name binder occurrence carries identity. *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
+      Some (id, mk_loc $startpos(id) $endpos(id)) }
 
 search_at_end:
   | { [] } (* AT END is optional *)
@@ -3494,12 +3560,16 @@ operand:
   | id = IDENTIFIER
     { let op = OpIdentifier id in
       cbl62_note_operand_span op $startpos $endpos;
+      ignore (cbl84_note_occ id $startpos $endpos);
       op }
   | field = IDENTIFIER OF rest = qualified_chain {
+      let quals =
+        cbl84_note_qual_chain field $startpos(field) $endpos(field) rest
+      in
       let op =
-        match rest with
+        match quals with
         | [record] -> OpQualified (field, record)
-        | _ -> OpQualifiedMulti (field, rest)
+        | _ -> OpQualifiedMulti (field, quals)
       in
       cbl62_note_operand_span op $startpos $endpos;
       op
@@ -3507,15 +3577,19 @@ operand:
   | arr = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN
     { let op = OpArrayAccess (arr, indices) in
       cbl62_note_operand_span op $startpos $endpos;
+      ignore (cbl84_note_occ arr $startpos(arr) $endpos(arr));
       op }
   | field = IDENTIFIER OF record = IDENTIFIER LPAREN indices = separated_nonempty_list(COMMA_DELIM, operand) RPAREN
     { let op = OpQualifiedArray (field, record, indices) in
       cbl62_note_operand_span op $startpos $endpos;
+      ignore (cbl84_note_occ field $startpos(field) $endpos(field));
+      ignore (cbl84_note_occ record $startpos(record) $endpos(record));
       op }
   | FUNCTION fname = IDENTIFIER LPAREN args = separated_list(COMMA_DELIM, operand) RPAREN
     { let op = OpFunctionCall (fname, args) in
       cbl58_note_call_span op $startpos $endpos;
       cbl62_note_operand_span op $startpos $endpos;
+      ignore (cbl84_note_occ fname $startpos(fname) $endpos(fname));
       op }
   | lit = STRING_LITERAL { OpLiteral lit }
   | n = INTEGER_LITERAL { OpInteger n }
@@ -3539,9 +3613,13 @@ operand:
   | SPACES { OpLiteral "" }
   | LOW_VALUES { OpIdentifier "LOW-VALUES" }
 
-/* Helper for nested OF chains */
+(* Helper for nested OF chains: each qualifier keeps its own token
+   span (lane 69 r10: the lowering reports the specific mismatching
+   qualifier at its own span and keys each by occurrence identity, so
+   the plain-string chain is no longer enough). *)
 qualified_chain:
-  | id = IDENTIFIER { [id] }
-  | id = IDENTIFIER OF rest = qualified_chain { id :: rest }
+  | id = IDENTIFIER { [(id, $startpos(id), $endpos(id))] }
+  | id = IDENTIFIER OF rest = qualified_chain
+    { (id, $startpos(id), $endpos(id)) :: rest }
 
 %%

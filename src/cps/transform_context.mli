@@ -194,6 +194,10 @@ type context = {
       (** Qualifier lists of the qualifier-dropping read productions
           ([program.read_qual_chains], filled by the parser). See the
           [.ml] comment. *)
+  occ_identities : (string * int * Cabol_common.Ast.loc) list;
+      (** Parser-assigned occurrence identity
+          ([program.occ_identities], filled by the parser). See the
+          [.ml] comment. *)
   iteration_binders : string list;
       (** Genuine flow-local iteration binders (SEARCH VARYING index,
           PERFORM VARYING MAP key+value); loop accumulators are NOT

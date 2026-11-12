@@ -421,6 +421,13 @@ type context = {
       (field-token, qualifiers) pair per reduction, [[]] for the
       unqualified spellings. Lookup is by physical identity of the
       field token object; a miss behaves as [[]]. *)
+  occ_identities : (string * int * Cabol_common.Ast.loc) list;
+  (** Parser-assigned occurrence identity ([program.occ_identities],
+      filled by the parser): one (token object, per-parse id, token
+      span) triple per identifier occurrence. Lookup is by physical
+      identity ([==]) of the token string object, never by spelling
+      or span; a miss means the name has no occurrence identity
+      (a desugared or synthesized identifier). *)
   iteration_binders : string list;
   (** Names bound as iteration variables by the enclosing SEARCH
       VARYING index / PERFORM VARYING MAP key+value constructs — the
@@ -611,6 +618,7 @@ let empty_context =
     function_call_spans = [];
     read_operand_spans = [];
     read_qual_chains = [];
+    occ_identities = [];
     iteration_binders = [];
     lane34_binder_stack = [];
     lane34_void_spellings = [];

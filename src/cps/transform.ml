@@ -11045,6 +11045,7 @@ let transform_program_unlocked
       cbl57_span_stmts = prog.write_span_stmts;
       read_operand_spans = prog.read_operand_spans;
       read_qual_chains = prog.read_qual_chains;
+      occ_identities = prog.occ_identities;
       function_call_spans = prog.function_call_spans;
     }
   in
