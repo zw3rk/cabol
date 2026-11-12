@@ -8224,6 +8224,21 @@ let lane76_reaching_repr ctx op =
       | Cabol_validation.Type_checker.RInt -> Transform_context.Lane76_int
       | _ -> Transform_context.Lane76_unknown)
 
+(** Lane 80: read-lift by the reaching representation. [Some `Raw]
+    passes the read through unwrapped (the reaching value is already
+    Data); [Some (`Wrap primop)] wraps the native reaching value with
+    the constructor of its own kind ([iData] for a native integer,
+    [bData] for a native bytestring); [None] keeps main's lift
+    byte-for-byte (the reaching representation is unproven). Total:
+    [lane76_reaching_repr] only consults raise-free classifiers, so
+    this never refuses where main compiled. *)
+let lane76_read_lift ctx op =
+  match lane76_reaching_repr ctx op with
+  | Transform_context.Lane76_data -> Some `Raw
+  | Transform_context.Lane76_int -> Some (`Wrap PIData)
+  | Transform_context.Lane76_bytes -> Some (`Wrap PBData)
+  | Transform_context.Lane76_unknown -> None
+
 (** Lane 45 R1/R2/R4: true iff [d] declares a scalar WS USAGE
     BINARY/DATA numeric item — the shape a CBL-79 character-role
     refusal reasons about. Groups, tables, MAP-OF and OPTIONAL items
@@ -10574,14 +10589,28 @@ and transform_operand ?(whole = None) ?loc ctx op =
           | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
           | _ -> false
         in
-        if already_data then raw
-        else if whole <> None && whole_read_is_ws_list ctx op then
-          (* A whole-table WORKING-STORAGE read: the term is a UPLC
-             [list data], so it takes [listData] (one Data list), not
-             the scalar lift. *)
-          let listed = fresh_var "whole_list" in
-          bind_primop PListData [raw] listed (TVar listed)
-        else
+        (* Lane 80: the reaching representation decides the lift. A
+             proven Data value passes through; a proven native integer
+             or bytestring wraps with its own constructor; anything
+             unproven, and every whole-table list read, keeps main's
+             lift byte-for-byte. *)
+        (match
+           (if whole <> None && whole_read_is_ws_list ctx op then None
+            else lane76_read_lift ctx op)
+         with
+        | Some `Raw -> raw
+        | Some (`Wrap primop) ->
+            let lifted = fresh_var "lift" in
+            bind_primop primop [raw] lifted (TVar lifted)
+        | None -> (
+            if already_data then raw
+            else if whole <> None && whole_read_is_ws_list ctx op then
+              (* A whole-table WORKING-STORAGE read: the term is a UPLC
+                 [list data], so it takes [listData] (one Data list), not
+                 the scalar lift. *)
+              let listed = fresh_var "whole_list" in
+              bind_primop PListData [raw] listed (TVar listed)
+            else
           (* CBL-77/A3: the PIC is the declaration the shared
              resolution finds for the whole operand
              ([cbl77_dispatch_pic]), so a qualified reference lifts by
@@ -10615,7 +10644,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
             if is_bytestring then PBData else PIData
           in
           let lifted = fresh_var "lift" in
-          bind_primop primop [raw] lifted (TVar lifted)
+          bind_primop primop [raw] lifted (TVar lifted)))
       in
       let build_data_list ?(whole = None) args body_with_list =
         let unit_var = fresh_var "list_data_unit" in
@@ -12373,18 +12402,32 @@ let lift_operand_to_data ?(whole = None) ctx op =
         true
     | _ -> false
   in
-  if already_data then raw
-  else if whole <> None && whole_read_is_ws_list ctx op then
-    (* A whole-table WORKING-STORAGE read: the term is a UPLC
-       [list data], so it takes [listData] (one Data list), not the
-       scalar lift. *)
-    let listed = fresh_var "whole_list" in
-    bind_primop PListData [raw] listed (TVar listed)
-  else
-    let bs = is_bytestring_expr ctx op_node in
-    let primop = if bs then PBData else PIData in
-    let lifted = fresh_var "lift" in
-    bind_primop primop [raw] lifted (TVar lifted)
+  (* Lane 80: the reaching representation decides the lift. A
+     proven Data value passes through; a proven native integer or
+     bytestring wraps with its own constructor; anything unproven,
+     and every whole-table list read, keeps main's lift
+     byte-for-byte. *)
+  (match
+     (if whole <> None && whole_read_is_ws_list ctx op then None
+      else lane76_read_lift ctx op)
+   with
+  | Some `Raw -> raw
+  | Some (`Wrap primop) ->
+      let lifted = fresh_var "lift" in
+      bind_primop primop [raw] lifted (TVar lifted)
+  | None -> (
+      if already_data then raw
+      else if whole <> None && whole_read_is_ws_list ctx op then
+        (* A whole-table WORKING-STORAGE read: the term is a UPLC
+           [list data], so it takes [listData] (one Data list), not the
+           scalar lift. *)
+        let listed = fresh_var "whole_list" in
+        bind_primop PListData [raw] listed (TVar listed)
+      else
+        let bs = is_bytestring_expr ctx op_node in
+        let primop = if bs then PBData else PIData in
+        let lifted = fresh_var "lift" in
+        bind_primop primop [raw] lifted (TVar lifted)))
 
 
 (** Transform arithmetic expression.
