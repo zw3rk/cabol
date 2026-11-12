@@ -2344,7 +2344,7 @@ let check_cbl84_flow_scope ctx body =
            function, then the captured caller binders — never by
            re-anchoring at the PERFORM. *)
         List.iter
-          (fun (v, op, anchor, seq) ->
+          (fun (v, op, anchor, seq, _) ->
             if not (loc_equal anchor loc) then ()
             else if List.exists (fun (n, _) -> n = v) scope then ()
             else
