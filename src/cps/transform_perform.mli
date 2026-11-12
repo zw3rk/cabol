@@ -92,6 +92,8 @@ val collect_body_mutations :
   ?include_arm_binders:bool ->
   ?include_search_indices:bool ->
   ?include_string_aux:bool ->
+  ?include_redefines_bases:bool ->
+  ?include_nested_loop_bodies:bool ->
   Cabol_common.Ast.statement Cabol_common.Ast.node list -> String.t list
 val transform_perform_thru :
   Transform_context.context ->

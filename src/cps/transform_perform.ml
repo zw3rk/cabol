@@ -2659,6 +2659,18 @@ let parent_of_condition condition_values id =
       them). Exemption-only like the three above: loop accumulators
       keep the defaults, so a name written solely by an auxiliary
       stays a free variable on MAIN too (BE-CPS-WF).
+    - [include_redefines_bases]: the REDEFINES base of every
+      collected alias spelling (the lowering splices alias writes
+      into the base field, so the base is what the body binds).
+      Representation-only: threading keeps the historical spelling,
+      so loop accumulators and BASE semantics are unchanged.
+    - [include_nested_loop_bodies]: descend into nested inline
+      PERFORM bodies (default true: threading, the refusal
+      exemption and paragraph invalidation keep the historical
+      recursive set). The loop-exit R set passes false: a nested
+      loop is a closed fix term whose internal bindings never scope
+      over the outer exit — only threaded names escape, and those
+      are already in T.
     STRING/UNSTRING auxiliaries (WITH POINTER, TALLYING IN) are
     deliberately NOT collected: the lowering reads the current
     pointer/tally BEFORE rebinding it (transform_string_stmt's
@@ -2681,7 +2693,8 @@ let parent_of_condition condition_values id =
 let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
     ?(include_map_binders = false) ?(include_handler_bodies = false)
     ?(include_arm_binders = false) ?(include_search_indices = false)
-    ?(include_string_aux = false)
+    ?(include_string_aux = false) ?(include_redefines_bases = false)
+    ?(include_nested_loop_bodies = true)
     stmts =
   (* G3.3: loop accumulators thread the SET write's storage binding
      (via [Transform_expr.set_condition_write_name]), not the bare
@@ -2813,6 +2826,12 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
          | Some stmts -> List.fold_left collect acc stmts
          | None -> acc)
     | PerformStmt (PerformVarying { varying; body; _ }) ->
+        (* Lane 76 r10: with [include_nested_loop_bodies:false] (the
+           loop-exit R set) a nested inline loop contributes nothing:
+           it lowers to a closed fix term whose internal bindings
+           never scope over the outer exit — only threaded names
+           escape, and those are already in T. *)
+        if not include_nested_loop_bodies then acc else (
         (* Lane 44 r3 (A4/P1): the inner loop's counter is written by
            the loop machinery, not by body statements — thread it so
            the counter's final value survives the inner loop
@@ -2847,12 +2866,14 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
               | None -> []
               | Some _ -> [ varying ])
         in
-        List.fold_left collect (inner_acc @ acc) body
+        List.fold_left collect (inner_acc @ acc) body)
     | PerformStmt (PerformTimes { body; _ }) ->
         (* Lane 44 r7 (G1): the TIMES counter is internal (fresh);
            only the body writes thread. The count operand is a read. *)
-        List.fold_left collect acc body
-    | PerformStmt (PerformTestAfter inner) -> (
+        if not include_nested_loop_bodies then acc
+        else List.fold_left collect acc body
+    | PerformStmt (PerformTestAfter inner) ->
+        if not include_nested_loop_bodies then acc else (
         (* Lane 44 r7 (G1): the wrapper is transparent to the write
            set — the wrapped loop's own rule applies. *)
         match inner with
@@ -2871,7 +2892,8 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
             List.fold_left collect acc body
         | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> acc)
     | PerformStmt (PerformUntil { body; _ }) ->
-        List.fold_left collect acc body
+        if not include_nested_loop_bodies then acc
+        else List.fold_left collect acc body
     | PerformStmt (PerformVaryingMap { key_var; value_var; body; _ }) ->
         (* Lane 44 r5 (F2/Z2b): MAP key/value binders are iteration
            rebinds, not counters — never threaded as accumulators
@@ -2880,10 +2902,13 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
            they count as bound, so the undeclared-comparison refusal
            exempts them exactly as main/HEAD3 compile them (a MAP
            binder read inside a performed paragraph). *)
-        let acc =
-          if include_map_binders then value_var :: key_var :: acc else acc
-        in
-        List.fold_left collect acc body
+        if not include_nested_loop_bodies then acc
+        else
+          let acc =
+            if include_map_binders then value_var :: key_var :: acc
+            else acc
+          in
+          List.fold_left collect acc body
     | PerformStmt (PerformParagraph name) ->
         if expand_paragraphs then collect_named acc name else acc
     | PerformStmt (PerformThru { from_para; to_para }) ->
@@ -3059,7 +3084,30 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
       | Some pstmts -> List.fold_left collect acc pstmts
     end
   in
-  List.sort_uniq String.compare (List.fold_left collect [] stmts)
+  let writes = List.fold_left collect [] stmts in
+  (* Lane 76 r10 (review r9 B1/REDEFINES exception): a write through
+     a REDEFINES alias splices into the base field — MOVE, ADD,
+     SUBTRACT and single-target COMPUTE bind the base
+     ([Transform_expr.redefines_splice_write], the same function the
+     lowering uses), never the alias spelling — so the R feed also
+     carries the base. Representation only ([include_redefines_bases]
+     defaults off): threading keeps the historical spelling, so loop
+     accumulators and BASE semantics are unchanged. Without [ctx]
+     there is no redefines table and the spelling stands. *)
+  let writes =
+    if include_redefines_bases then
+      match ctx with
+      | None -> writes
+      | Some c ->
+          List.concat_map
+            (fun v ->
+              match List.assoc_opt v c.Transform_context.redefines with
+              | Some (base, _) -> [ v; base ]
+              | None -> [ v ])
+            writes
+    else writes
+  in
+  List.sort_uniq String.compare writes
 
 (** Lane 65 r2 (B4): every SEARCH-stepped name that stays readable
     after an inline loop — the INDEXED BY indices of searched tables
@@ -3386,6 +3434,42 @@ let lane76_counter_exit_repr ctx ~counter_var ~from_op ~by_op ~mutated =
   then Transform_context.Lane76_int
   else Transform_context.Lane76_unknown
 
+(** Lane 76 r10 (review r9 B1): the representation write set that
+    reaches an inline loop's exit continuation. The historical
+    threading set [collect_body_mutations] with defaults (T) omits
+    what the lowering still binds at the same level: ADD/SUBTRACT/
+    COMPUTE NOT ON SIZE ERROR handler writes (sequenced inline),
+    EVALUATE MATCHING arm binders (the post-body exit transfer is
+    spliced at the body's completion points, inside the arm's
+    binding), STRING/UNSTRING auxiliaries (rebound in the body
+    sequence), SEARCH-stepped indices, and REDEFINES bases (the
+    splice binds the base). A TEST BEFORE exit continuation sits
+    outside the body's bindings, so T stays exact there (see each
+    call site); a WITH TEST AFTER exit is lowered after the body,
+    inside the final body's bindings, so every same-level name the
+    body may bind is Unknown at that exit (Unknown is main's
+    behaviour). Nested inline loops contribute nothing
+    ([include_nested_loop_bodies:false]): a nested loop lowers to a
+    closed fix term whose internal bindings never scope over the
+    outer exit — only threaded names escape, and those are already
+    in T (a nested MAP binder kept at its entry fact is what the
+    post-loop read observes). Threading never uses this set: loop
+    accumulators keep T, so BASE semantics are unchanged. *)
+let collect_repr_exit_writes ctx body =
+  let widened =
+    collect_body_mutations
+      ~condition_values:ctx.Transform_context.condition_values
+      ~set_parent:(Transform_expr.set_condition_write_name ctx)
+      ~ctx body
+      ~include_map_binders:true ~include_handler_bodies:true
+      ~include_arm_binders:true ~include_search_indices:true
+      ~include_string_aux:true ~include_redefines_bases:true
+      ~include_nested_loop_bodies:false
+  in
+  List.sort_uniq String.compare
+    (widened @ function_writes_in_body ctx body
+     @ collect_search_stepped_indices ctx body)
+
 let transform_perform_varying (transform_stmts : transform_stmts_fn)
     ?(tail_stmts : transform_stmts_fn option)
     ?(test_after = false)
@@ -3498,11 +3582,21 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      end state for every name the body may write (plain entry for
      untouched names, Unknown for body-written ones), with the
      counter holding the join of FROM, BY and every body write.
-     Whatever the rest lowering records is the caller's state. *)
+     Whatever the rest lowering records is the caller's state.
+     Lane 76 r10 (review r9 B1): with TEST AFTER the rest is
+     lowered after the body, inside the final body's bindings —
+     handler, MATCHING-arm, MAP-binder, STRING/UNSTRING-aux and
+     SEARCH-stepped writes and REDEFINES bases reach it — so the
+     exit uses the widened R set. TEST BEFORE exits sit outside
+     the body's bindings, so T stays exact there. Threading
+     ([mutated]/[accumulators]) is unchanged. *)
+  let lane76_exit_writes =
+    if test_after then collect_repr_exit_writes ctx body else mutated
+  in
   Transform_context.lane76_restore_repr ctx lane76_entry;
   List.iter
     (Transform_context.lane76_invalidate_repr ctx)
-    (mutated @ accumulators);
+    (lane76_exit_writes @ accumulators);
   Transform_context.lane76_record_repr ctx counter_var
     (lane76_counter_exit_repr ctx ~counter_var ~from_op:from.node
        ~by_op:by.node ~mutated);
@@ -3760,9 +3854,17 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      loop-exit state — the entry map minus every body-written name
      (the loop leaves every written accumulator holding its last
      body value). Whatever the rest lowering records is the
-     caller's state. *)
+     caller's state.
+     Lane 76 r10 (review r9 B1): with TEST AFTER the rest is
+     lowered after the body, inside the final body's bindings, so
+     the exit uses the widened R set ([collect_repr_exit_writes]).
+     TEST BEFORE exits sit outside the body's bindings, so T stays
+     exact there. Threading ([mutated]) is unchanged. *)
+  let lane76_exit_writes =
+    if test_after then collect_repr_exit_writes ctx body else mutated
+  in
   Transform_context.lane76_restore_repr ctx lane76_entry;
-  List.iter (Transform_context.lane76_invalidate_repr ctx) mutated;
+  List.iter (Transform_context.lane76_invalidate_repr ctx) lane76_exit_writes;
   (* DEBT-D9 hybrid: function-body tail loop exits (see above). *)
   let rest_term =
     if rest_stmts = [] then
@@ -4077,7 +4179,12 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
      key/value TLets (outer binder scope): restore the entry map
      minus every body-written name and the loop-local key/value
      binders. Whatever the rest lowering records is the caller's
-     state. *)
+     state.
+     Lane 76 r10 (review r9 B1): MAP has no TEST AFTER shape (the
+     dispatcher refuses it), and the rest keeps the outer binder
+     scope — outside every per-iteration and body binding — so T
+     plus the loop-local binders is the exact exit set here (review
+     r9 nested-MAP negative controls corroborate). *)
   Transform_context.lane76_restore_repr ctx lane76_entry;
   List.iter
     (Transform_context.lane76_invalidate_repr ctx)
@@ -4396,7 +4503,12 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
   (* Lane 76 r8 (rule 3): the rest after the loop observes the
      loop-exit state — the entry map minus every body-written name
      and accumulator. Whatever the rest lowering records is the
-     caller's state. *)
+     caller's state.
+     Lane 76 r10 (review r9 B1): TIMES has no TEST AFTER shape (the
+     dispatcher refuses it), and the exit continuation sits before
+     the body in the kernel — outside every body binding — so T is
+     the exact exit set here (review r9 TEST BEFORE/TIMES negative
+     controls corroborate). *)
   Transform_context.lane76_restore_repr ctx lane76_entry;
   List.iter
     (Transform_context.lane76_invalidate_repr ctx)
@@ -4562,7 +4674,7 @@ let lane76_invalidate_perform_writes ctx ?site perform =
       ~set_parent:(Transform_expr.set_condition_write_name ctx)
       ~ctx ~include_map_binders:true ~include_handler_bodies:true
       ~include_arm_binders:true ~include_search_indices:true
-      ~include_string_aux:true
+      ~include_string_aux:true ~include_redefines_bases:true
       [ { node = PerformStmt perform; loc } ]
   in
   List.iter (Transform_context.lane76_invalidate_repr ctx) writes
