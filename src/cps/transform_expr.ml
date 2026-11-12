@@ -13466,25 +13466,26 @@ let refuse_undeclared_search_varying ctx table_name v =
      binder and its latest installation site. Exact spellings and
      names nothing live spells case-differently keep the legacy
      paths. *)
-  (match resolve_bare_decl ctx v with
-  | R_unknown -> (
-      match
-        List.find_opt
-          (fun (b, _) -> b <> v && same_ident b v)
-          ctx.local_overrides
-      with
-      | Some (b, _) -> (
-          match
-            List.find_opt
-              (fun (n, _, _, _) -> n = b)
-              (List.rev !Utils.cbl84_flow_installs)
-          with
-          | Some (_, d, _, _) ->
-              let at = write_operand_loc ctx ~target:0 in
-              refuse_case_mismatch at v b (cbl84_decl_at at.filename d)
-          | None -> ())
-      | None -> ())
-  | _ -> ());
+  (if ctx.cbl57_active then
+     match resolve_bare_decl ctx v with
+     | R_unknown -> (
+         match
+           List.find_opt
+             (fun (b, _) -> b <> v && same_ident b v)
+             ctx.local_overrides
+         with
+         | Some (b, _) -> (
+             match
+               List.find_opt
+                 (fun (n, _, _, _) -> n = b)
+                 (List.rev !Utils.cbl84_flow_installs)
+             with
+             | Some (_, d, _, _) ->
+                 let at = write_operand_loc ctx ~target:0 in
+                 refuse_case_mismatch at v b (cbl84_decl_at at.filename d)
+             | None -> ())
+         | None -> ())
+     | _ -> ());
   if search_varying_is_undeclared ctx table_name v then
     Error.raise
       (Error.StringRule
