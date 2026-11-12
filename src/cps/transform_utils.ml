@@ -210,22 +210,22 @@ let cbl84_unbound_writes : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc
     body-operand and SEARCH-copy lookups to the called paragraph's
     transitive body. Only consumed for free spellings, like the
     other tables. *)
-let cbl84_callarg_uses : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * Cabol_common.Ast.loc * string * int) list ref =
+let cbl84_callarg_uses : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * Cabol_common.Ast.loc * string * int * int) list ref =
   ref []
 
-let cbl84_record_callarg name body_op_loc body_stmt_loc site_loc pname =
+let cbl84_record_callarg name body_op_loc body_stmt_loc site_loc pname body_seq =
   match
     List.find_opt
-      (fun (n, o, _, c, _, _) ->
+      (fun (n, o, _, c, _, _, _) ->
         n = name && o = body_op_loc && c = site_loc)
       !cbl84_callarg_uses
   with
-  | Some (_, _, _, _, _, q) -> q
+  | Some (_, _, _, _, _, _, q) -> q
   | None ->
       let q = next_cbl84_seq () in
       cbl84_callarg_uses :=
         !cbl84_callarg_uses
-        @ [ (name, body_op_loc, body_stmt_loc, site_loc, pname, q) ];
+        @ [ (name, body_op_loc, body_stmt_loc, site_loc, pname, body_seq, q) ];
       q
 
 (** Lane 69 r8 (review r7 B2): SEARCH VARYING references. The unrolled
@@ -294,6 +294,21 @@ let cbl84_record_write name op_loc stmt_loc =
       cbl84_unbound_writes :=
         !cbl84_unbound_writes @ [ (name, op_loc, stmt_loc, q) ];
       q
+
+(** Lane 69 r9 FIX-1: exact occurrence lookup. A re-lowered shared
+    body (parameter shadowing binds what stage 1 saw unbound)
+    rebuilds its leaves; the rebuilt leaf of the same source
+    occurrence carries the same identity. Both key fields are
+    compared exactly — the source spelling and the operand span the
+    record was made with — never case-folded, never contained. *)
+let cbl84_find_use_exact name op_loc =
+  match
+    List.find_opt
+      (fun (n, o, _, _) -> n = name && o = op_loc)
+      !cbl84_unbound_uses
+  with
+  | Some (_, _, _, q) -> Some q
+  | None -> None
 
 (** Lane 69 r9, rule 1: exact occurrence identity. Every CBL-84
     record above already carries a globally unique lowering sequence

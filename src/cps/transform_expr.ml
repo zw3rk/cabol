@@ -2104,7 +2104,7 @@ let check_cbl84_flow_scope ctx body =
         List.find_opt (fun (_, _, _, qq) -> qq = q) uses
       in
       let find_callarg q =
-        List.find_opt (fun (_, _, _, _, _, qq) -> qq = q) callargs
+        List.find_opt (fun (_, _, _, _, _, _, qq) -> qq = q) callargs
       in
       (* Lane 69 r9, rule 2: a missing identity never refuses — it
          is counted here for the report. *)
@@ -2130,30 +2130,68 @@ let check_cbl84_flow_scope ctx body =
          only through its node tag (a use, LENGTH OF alias or shared
          call-site argument identity); writes link through their
          operand span below. The binding site comes only from the
-         scope binder's own installation identity. *)
+         scope binder's own installation identity. Returns [true]
+         when the call-site scope settled the occurrence (exact
+         binder, declared name, gap or candidate) and [false] when no
+         binder dominates it there — a shared call-site argument then
+         falls through to its body occurrence's own scope (rule
+         FIX-4). *)
       let free_cands = ref [] in
+      (* Duplicate pasted bodies share every span, so one body
+         occurrence reached through several call-site arguments
+         yields the same candidate twice; the first-error order
+         below needs each only once. *)
+      let add_cand ((s, q, n, o, b, d) as cand) =
+        let same (s', q', n', o', b', d') =
+          s = s' && q = q' && n = n' && loc_equal o o' && b = b'
+          && loc_equal d d'
+        in
+        if not (List.exists same !free_cands) then
+          free_cands := cand :: !free_cands
+      in
       let consider occ_seq name op scope =
-        if List.exists (fun (n, _) -> n = name) scope then ()
+        if List.exists (fun (n, _) -> n = name) scope then true
         else
           match resolve_bare_decl ctx name with
           | R_unknown -> (
               match innermost_case scope name with
-              | None -> ()
+              | None -> false
               | Some (b, inst_opt) -> (
                   match inst_opt with
                   | None ->
                       gap "binder" op
-                        (Printf.sprintf "%s under untagged %s" name b)
+                        (Printf.sprintf "%s under untagged %s" name b);
+                      true
                   | Some iseq -> (
                       match find_install iseq with
                       | None ->
                           gap "install" op
-                            (Printf.sprintf "%s install %d" name iseq)
+                            (Printf.sprintf "%s install %d" name iseq);
+                          true
                       | Some (_, def, _, _) ->
-                          free_cands :=
-                            (occ_seq, iseq, name, op, b, def)
-                            :: !free_cands)))
-          | _ -> ()
+                          add_cand (occ_seq, iseq, name, op, b, def);
+                          true)))
+          | _ -> true
+      in
+      (* Lane 69 r9 FIX-1/FIX-4: scope at every tagged leaf, keyed by
+         occurrence identity. A shared call-site argument is evaluated
+         in its body occurrence's own scope (found here by the body
+         sequence the copy site carried) when the call-site scope
+         settles nothing. *)
+      let occ_scopes : (int, (string * int option) list) Hashtbl.t =
+        Hashtbl.create 64
+      in
+      let deferred = ref [] in
+      (* Lane 69 r9 FIX-4: the innermost scope binding denoting this
+         use case-insensitively but NOT exactly. At a shared body
+         occurrence the scope carries the sharing lambda's parameters
+         — exact-name conduits the lowering created for the body's own
+         free names (a real exact binder would have kept the read
+         from the USE table, so no argument would exist). Those
+         conduits never denote the occurrence; the nearest
+         case-differing binder does. *)
+      let innermost_case_diff scope x =
+        List.find_opt (fun (n, _) -> same_ident n x && n <> x) scope
       in
       let rec walk scope cur = function
         | TLocated (loc, t) ->
@@ -2182,15 +2220,22 @@ let check_cbl84_flow_scope ctx body =
                    exact occurrence (plain reads, LENGTH OF alias
                    readers, shared call-site arguments). Pasted
                    bodies share the leaf, so every paste carries the
-                   identity with no copy step. *)
+                   identity with no copy step. The scope at each
+                   identity is indexed so a shared call-site
+                   argument the call-site scope cannot settle falls
+                   through to its body occurrence's own scope. *)
                 List.iter
                   (fun q ->
+                    Hashtbl.replace occ_scopes q scope;
                     match find_use q with
-                    | Some (name, op, _, _) -> consider q name op scope
+                    | Some (name, op, _, _) ->
+                        ignore (consider q name op scope)
                     | None -> (
                         match find_callarg q with
-                        | Some (name, body_op, _, _, _, _) ->
-                            consider q name body_op scope
+                        | Some (name, body_op, _, _, _, body_seq, _) ->
+                            if not (consider q name body_op scope) then
+                              deferred :=
+                                (name, body_seq, body_op) :: !deferred
                         | None ->
                             gap "occurrence"
                               (match cur with
@@ -2228,7 +2273,7 @@ let check_cbl84_flow_scope ctx body =
                               writes
                           with
                           | Some (_, o, _, q) ->
-                              consider q x o scope
+                              ignore (consider q x o scope)
                           | None -> (
                               let cands =
                                 List.filter
@@ -2252,7 +2297,7 @@ let check_cbl84_flow_scope ctx body =
                                   cands
                               with
                               | (_, o, _, q) :: _ ->
-                                  consider q x o scope
+                                  ignore (consider q x o scope)
                               | [] -> ())))
                   | _ -> ()));
             walk ((x, inst) :: scope) cur rest
@@ -2347,6 +2392,52 @@ let check_cbl84_flow_scope ctx body =
           searchrefs
       in
       walk [] None body;
+      (* Lane 69 r9 FIX-1/FIX-4: shared call-site arguments the
+         call-site scope could not settle are evaluated in their
+         body occurrence's own scope — the scope indexed at the body
+         sequence the copy site carried, never a spelling lookup.
+         The occurrence is reported at its own body operand span
+         (rule 1) and named against the binder dominating the body
+         (rule 3); a missing body identity is a coverage gap (rule
+         2), never a refusal. *)
+      List.iter
+        (fun (name, body_seq, body_op) ->
+          match find_use body_seq with
+          | None ->
+              gap "callarg-use" body_op
+                (Printf.sprintf "%s seq %d" name body_seq)
+          | Some _ -> (
+              match Hashtbl.find_opt occ_scopes body_seq with
+              | None ->
+                  gap "callarg-body" body_op
+                    (Printf.sprintf "%s seq %d" name body_seq)
+              | Some bscope -> (
+                  match resolve_bare_decl ctx name with
+                  | R_unknown -> (
+                      match innermost_case_diff bscope name with
+                      | None -> ()
+                      | Some (b, inst_opt) -> (
+                          match inst_opt with
+                          | None ->
+                              gap "binder" body_op
+                                (Printf.sprintf "%s under untagged %s"
+                                   name b)
+                          | Some iseq -> (
+                              match find_install iseq with
+                              | None ->
+                                  gap "install" body_op
+                                    (Printf.sprintf "%s install %d" name
+                                       iseq)
+                              | Some (_, def, _, _) ->
+                                  add_cand
+                                    ( body_seq,
+                                      iseq,
+                                      name,
+                                      body_op,
+                                      b,
+                                      def ))))
+                  | _ -> ())))
+        !deferred;
       (* Lane 69 r9, rules 1-4: every candidate above carries its
          own occurrence identity and its scope binder's own
          installation identity — no grouping by spelling. Exact
@@ -2461,6 +2552,27 @@ let check_cbl84_varying ctx ?loc v =
             | _ -> ()))
     | _ -> ()
   end
+
+(** Lane 69 r9 FIX-3: true when the introduction [name] denotes a
+    declaration case-insensitively but is not spelled exactly like
+    it — the binding site shadows the declaration with a flow-local
+    (a VARYING counter stepping its own value, never the declared
+    item) instead of binding it. Exact spellings and undeclared
+    names keep today's resolution: only the case-only-denoting
+    introduction shadows. REDEFINES resolves exactly, so it never
+    shadows here. *)
+let introduction_shadows_decl ctx name =
+  match resolve_bare_decl ctx name with
+  | R_ws chain -> (
+      match List.rev chain with
+      | last :: _ -> last.Cabol_common.Ast.name <> name
+      | [] -> false)
+  | R_linkage result -> (
+      match List.rev result.Field_resolver.field_path with
+      | last :: _ -> last <> name
+      | [] -> false)
+  | R_script_param decl | R_select decl -> decl <> name
+  | R_override _ | R_redefines _ | R_unknown -> false
 
 (** Refuse a bare VALUE reference naming more than one DATA DIVISION
     declaration. Binder-bound references are scoping, not ambiguity
@@ -4723,14 +4835,31 @@ let check_cbl77_program ctx prog =
              reference — an undeclared counter introduces a NEW
              counter even when case-only-equal to a live binder,
              and VARYING over a DECLARED item introduces too (only
-             genuine multi-declaration ambiguity still refuses). *)
+             genuine multi-declaration ambiguity still refuses). A
+             case-only-denoting introduction shadows the
+             declaration for the loop's own scope (UNTIL and
+             body), exactly like the lowering installs it. *)
           check_cbl77_bare ctx ~introduction:true ~loc:(write_loc st 0)
             varying;
           check_cbl77_operand ctx ~loc:(op_loc st.loc from.node)
             from.node;
           check_cbl77_operand ctx ~loc:(op_loc st.loc by.node) by.node;
-          cond ctx until.loc until.node;
-          stmts ctx body
+          let ctx' =
+            if introduction_shadows_decl ctx varying then
+              (* The shadowed counter holds the FROM value exactly
+                 like an undeclared counter: [K_unknown]. *)
+              {
+                ctx with
+                local_overrides =
+                  (varying, (varying, K_unknown))
+                  :: ctx.local_overrides;
+                iteration_binders =
+                  varying :: ctx.iteration_binders;
+              }
+            else ctx
+          in
+          cond ctx' until.loc until.node;
+          stmts ctx' body
       | PerformUntil { until; body } ->
           cond ctx until.loc until.node;
           stmts ctx body
@@ -4761,14 +4890,27 @@ let check_cbl77_program ctx prog =
           match inner with
           | PerformVarying { varying; from; by; until; body } ->
               (* Lane 69 r9, rule FIX-3: WITH TEST AFTER
-                 introduction, as above. *)
+                 introduction, as above (with the same loop-scope
+                 shadow for a case-only-denoting counter). *)
               check_cbl77_bare ctx ~introduction:true
                 ~loc:(write_loc st 0) varying;
               check_cbl77_operand ctx ~loc:(op_loc st.loc from.node)
                 from.node;
               check_cbl77_operand ctx ~loc:(op_loc st.loc by.node) by.node;
-              cond ctx until.loc until.node;
-              stmts ctx body
+              let ctx' =
+                if introduction_shadows_decl ctx varying then
+                  {
+                    ctx with
+                    local_overrides =
+                      (varying, (varying, K_unknown))
+                      :: ctx.local_overrides;
+                    iteration_binders =
+                      varying :: ctx.iteration_binders;
+                  }
+                else ctx
+              in
+              cond ctx' until.loc until.node;
+              stmts ctx' body
           | PerformUntil { until; body } ->
               cond ctx until.loc until.node;
               stmts ctx body
@@ -10644,7 +10786,21 @@ let rec transform_identifier ?(skip_cbl77 = false) ?loc ctx id =
     with
     | D_bare rd -> (
         match rd with
-          | R_override (local, kind) -> (mk_var local, kind)
+          | R_override (local, kind) ->
+              (* Lane 69 r9 FIX-1: a re-lowered shared body binds
+                 as a parameter what stage 1 saw unbound. The
+                 rebuilt leaf is the same source occurrence, so it
+                 carries the same identity (exact spelling and
+                 operand span — never a spelling lookup). The
+                 post-splice walk then sees the body occurrence in
+                 its own scope even though the sharing lambda binds
+                 it exactly. *)
+              let v = mk_var local in
+              let op_loc, _ = cbl84_unbound_spans ctx ?loc id in
+              (match Utils.cbl84_find_use_exact id op_loc with
+              | Some q -> Utils.cbl84_tag_occ v q
+              | None -> ());
+              (v, kind)
           | R_redefines redef_info ->
               let base_term, base_kind =
                 transform_identifier ~skip_cbl77 ctx redef_info.base_field

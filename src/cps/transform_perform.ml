@@ -3438,8 +3438,24 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let accumulators =
     List.filter (fun v -> same_name v <> same_name counter_var) mutated in
 
+  (* Lane 69 r9 FIX-3: a counter introduction denoting a
+     declaration only by case shadows it with a flow-local for the
+     loop's scope (body, UNTIL, rest) — the loop already steps the
+     exact source spelling ([counter_var] above), so the reads bind
+     the counter instead of refusing against the declaration. Exact
+     and undeclared counters keep today's resolution. *)
+  let counter_shadow =
+    if Transform_expr.introduction_shadows_decl ctx varying then
+      (* The shadowed counter holds the FROM value exactly like an
+         undeclared counter (never the declared item), so it records
+         [K_unknown] — the undeclared-counter kind — not the
+         shadowed declaration's kind. *)
+      [ (varying, (varying, Transform_context.K_unknown)) ]
+    else []
+  in
   let inner_overrides =
-    List.map
+    counter_shadow
+    @ List.map
       (fun acc ->
         (* The accumulator lambda holds its initializer's value, so it
            records the shadowed binding's kind in the installing
@@ -3455,6 +3471,12 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let body_ctx_pre = {
     ctx with
     local_overrides = inner_overrides;
+    (* Lane 69 r9 FIX-3: the shadowing counter is a genuine iteration
+       binder (like MAP key/value): the loop's reads hold the
+       counter's own value, never the declaration's. *)
+    iteration_binders =
+      (if counter_shadow <> [] then [ varying ] else [])
+      @ ctx.iteration_binders;
     (* Lane 34 round 9: the counter binds as the fix-combinator
        parameter, shadowing any outer MAP binder of the same spelling
        (reads observe the counter, never the MAP TLet) — record the
@@ -5515,8 +5537,17 @@ let function_params ~ctx ~trans_writes ~trans_reads ~raw_body =
   let from_reads =
     List.filter (fun v -> not (excluded v)) trans_reads
   in
+  (* Lane 69 r9 FIX-3: a shadowed VARYING counter is loop-local
+     (FROM-initialized, never the declared item), so its threaded
+     "write" is not caller state — passing it as a parameter would
+     hand the call a free variable for a name nothing binds at the
+     call site. Reads (transitive callee needs) still flow. *)
   let from_writes =
-    List.filter (fun v -> not (excluded v)) trans_writes
+    List.filter
+      (fun v ->
+        not (excluded v)
+        && not (Transform_expr.introduction_shadows_decl ctx v))
+      trans_writes
   in
   List.sort_uniq String.compare
     (S.elements from_free @ from_reads @ from_writes)
@@ -6297,10 +6328,10 @@ let build_call ~ctx ?site spec rest =
           (fun p ->
             if not (is_linkage_param p) then
               List.iter
-                (fun (o, st, _) ->
+                (fun (o, st, bq) ->
                   let aq =
                     Utils.cbl84_record_callarg p o st call_site
-                      spec.pname
+                      spec.pname bq
                   in
                   arg_seqs := (p, aq) :: !arg_seqs)
                 (body_spans !Utils.cbl84_unbound_uses p))
@@ -6308,9 +6339,10 @@ let build_call ~ctx ?site spec rest =
         List.iter
           (fun r ->
             List.iter
-              (fun (o, st, _) ->
+              (fun (o, st, bq) ->
                 let aq =
                   Utils.cbl84_record_callarg r o st call_site spec.pname
+                    bq
                 in
                 arg_seqs := (r, aq) :: !arg_seqs)
               (body_spans !Utils.cbl84_unbound_writes r))

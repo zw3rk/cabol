@@ -5007,6 +5007,16 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
         else None
     | _ -> None
   in
+  (* Lane 69 r9 FIX-3: a VARYING name denoting a declaration only by
+     case steps a flow-local, which has no entry value — the offset
+     rule's entry read would be an unbound variable. Fall back to the
+     legacy position-literal binding for every stepped name, exactly
+     as for names the offset rule never applied to. *)
+  let offset_varying =
+    match offset_varying with
+    | Some v when Transform_expr.introduction_shadows_decl ctx v -> None
+    | _ -> offset_varying
+  in
   (* Lane 65 r3 (B5, controller ruling): SEARCH VARYING writes its
      VARYING item, and LINKAGE items are read-only in CABOL (CBL-57)
      — the pasted path otherwise dies with the unlocated

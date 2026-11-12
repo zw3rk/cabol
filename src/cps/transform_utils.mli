@@ -56,12 +56,21 @@ val cbl84_record_use :
 val cbl84_record_write :
   string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> int
 
+val cbl84_find_use_exact :
+  string -> Cabol_common.Ast.loc -> int option
+
+(** Lane 69 r9 FIX-1: a shared call-site argument copies its body
+    occurrence, so the record carries that occurrence's own sequence
+    ([body_seq], the body's USE/WRITE record identity) alongside its
+    own fresh sequence — set where the copy is made, never looked up
+    by spelling. *)
 val cbl84_callarg_uses :
   (string
    * Cabol_common.Ast.loc
    * Cabol_common.Ast.loc
    * Cabol_common.Ast.loc
    * string
+   * int
    * int)
     list ref
 
@@ -71,6 +80,7 @@ val cbl84_record_callarg :
   Cabol_common.Ast.loc ->
   Cabol_common.Ast.loc ->
   string ->
+  int ->
   int
 
 val cbl84_search_refs :

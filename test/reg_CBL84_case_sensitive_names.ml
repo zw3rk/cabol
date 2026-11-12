@@ -450,12 +450,6 @@ let classes =
     refusal_cells ~tag:"IDX-SET" ~mk:(fun _ -> idx_set_key)
       ~ref_needle:"SET ti" ~ref_offset:4 ~ref_name:"ti" ~decl_name:"TI"
       ~decl_at:"19:41" ();
-    refusal_cells ~tag:"SEARCH-VARYING" ~mk:(fun _ -> search_varying_key)
-      ~ref_needle:"VARYING j" ~ref_offset:8 ~ref_name:"j" ~decl_name:"J"
-      ~decl_at:"18:11" ();
-    refusal_cells ~tag:"PERF-VARYING" ~mk:(fun _ -> perf_varying_key)
-      ~ref_needle:"VARYING ws-i" ~ref_offset:8 ~ref_name:"ws-i"
-      ~decl_name:"WS-I" ~decl_at:"17:11" ();
     refusal_cells ~tag:"COND88" ~mk:(fun _ -> cond88_key)
       ~ref_needle:"IF matched" ~ref_offset:3 ~ref_name:"matched"
       ~decl_name:"MATCHED" ~decl_at:"14:11" ();
@@ -752,6 +746,28 @@ let r2_classes =
       ~key:"           IF slx = SLX COMPUTE L = 1 END-IF.\n"
       ~ref_needle:"IF slx =" ~ref_offset:3 ~ref_name:"slx"
       ~decl_name:"SLX" ~decl_at:"4:8" ~decl_at_shared:"4:8" ();
+    (* Lane 69 r9 FIX-3: VARYING introductions shadowing a
+       declaration compile (the loop steps its own flow-local). The
+       [prog] sources are byte-identical to the old refusal cells;
+       only the verdict changed. Values are not pinned: SPENDING-mode
+       VARYING+COMPUTE evaluation is a pre-existing runtime repr gap
+       (exact programs fail identically), tracked in the backlog. *)
+    custom_cells ~tag:"SEARCH-VARYING"
+      ~build:(fun ~id ~main_body ~extra_paras ->
+        prog ~id ~main_body ~extra_paras ())
+      ~key:search_varying_key ~ref_needle:"VARYING j" ~ref_offset:8
+      ~ref_name:"j" ~decl_name:"J" ~decl_at:"18:11" ~decl_at_shared:"18:11"
+      ~expect_pasted:(Compiled None) ~expect_shared:(Compiled None) ();
+    custom_cells ~tag:"PERF-VARYING"
+      ~build:(fun ~id ~main_body ~extra_paras ->
+        prog ~id ~main_body ~extra_paras ())
+      ~key:perf_varying_key ~ref_needle:"VARYING ws-i" ~ref_offset:8
+      ~ref_name:"ws-i" ~decl_name:"WS-I" ~decl_at:"17:11"
+      ~decl_at_shared:"17:11" ~expect_pasted:(Compiled None)
+      ~expect_shared:(Compiled None) ();
+    (* Lane 69 r9 FIX-3: the SELECT-VARYING introduction shadows
+       the SELECT name with a flow-local (values not pinned: see the
+       note on the SEARCH-VARYING class above). *)
     custom_cells ~tag:"SELECT-VARYING" ~build:prog_sel
       ~key:
         ("           SEARCH T VARYING slx\n"
@@ -759,7 +775,8 @@ let r2_classes =
         ^ "           WHEN TV(slx) = 7 CONTINUE\n"
         ^ "           END-SEARCH.\n")
       ~ref_needle:"VARYING slx" ~ref_offset:8 ~ref_name:"slx"
-      ~decl_name:"SLX" ~decl_at:"4:8" ~decl_at_shared:"4:8" ();
+      ~decl_name:"SLX" ~decl_at:"4:8" ~decl_at_shared:"4:8"
+      ~expect_pasted:(Compiled None) ~expect_shared:(Compiled None) ();
     custom_cells ~tag:"PERF-UNDECL"
       ~build:(fun ~id ~main_body ~extra_paras ->
         prog ~id ~main_body ~extra_paras ())
@@ -814,6 +831,9 @@ let r2_classes =
         ^ "           COMPUTE L = L + qq.\n")
       ~ref_needle:"L + qq" ~ref_offset:4 ~ref_name:"qq" ~decl_name:"QQ"
       ~decl_at:"32:28" ~decl_at_shared:"36:28" ();
+    (* Lane 69 r9 FIX-3: the VARYING introduction over a
+       non-INDEXED BY table shadows the declaration (values not
+       pinned: see the note on the SEARCH-VARYING class above). *)
     custom_cells ~tag:"SEARCH-NONIDX" ~build:prog_t2
       ~key:
         ("           SEARCH T2 VARYING ws-i\n"
@@ -821,7 +841,8 @@ let r2_classes =
         ^ "           WHEN F(ws-i) = 7 CONTINUE\n"
         ^ "           END-SEARCH.\n")
       ~ref_needle:"VARYING ws-i" ~ref_offset:8 ~ref_name:"ws-i"
-      ~decl_name:"WS-I" ~decl_at:"10:11" ~decl_at_shared:"10:11" ();
+      ~decl_name:"WS-I" ~decl_at:"10:11" ~decl_at_shared:"10:11"
+      ~expect_pasted:(Compiled None) ~expect_shared:(Compiled None) ();
     custom_cells ~tag:"USING-PROC" ~build:prog_using
       ~key:"           DISPLAY script-context.\n"
       ~ref_needle:"DISPLAY script-context" ~ref_offset:8
@@ -2169,31 +2190,6 @@ let r7_review_bad_specs =
 ^ "       END CONTRACT PROBE.\n"
 ^ "",
       "17:29", "qq", "QQ", "12:28" );
-    ( "R7-SEARCH-SHARED",
-      "       IDENTIFICATION DIVISION.\n"
-^ "       CONTRACT-ID. AFTER-PARA.\n"
-^ "       ENVIRONMENT DIVISION.\n"
-^ "       CONFIGURATION SECTION.\n"
-^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
-^ "       DATA DIVISION.\n"
-^ "       WORKING-STORAGE SECTION.\n"
-^ "       01 L PIC 9(3) VALUE 0.\n"
-^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
-^ "       PROCEDURE DIVISION.\n"
-^ "       MAIN-LOGIC.\n"
-^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
-^ "           PERFORM P\n"
-^ "           PERFORM P\n"
-^ "           END-PERFORM.\n"
-^ "           GOBACK RETURNING L.\n"
-^ "       P.\n"
-^ "           SEARCH T VARYING qq\n"
-^ "               AT END CONTINUE\n"
-^ "               WHEN T(qq) = 7 CONTINUE\n"
-^ "           END-SEARCH.\n"
-^ "       END CONTRACT AFTER-PARA.\n"
-^ "",
-      "18:29", "qq", "QQ", "12:28" );
     ( "R7-SEARCH-EXIT",
       "       IDENTIFICATION DIVISION.\n"
 ^ "       CONTRACT-ID. AFTER-PARA.\n"
@@ -2410,6 +2406,53 @@ let r7_review_bad_cells =
                   ~msg:(id ^ ": review r7 refusal")))
         [ ("", None); ("-b0", Some 0) ])
     r7_review_bad_specs
+
+(** Lane 69 r9 FIX-4: the shared SEARCH reference resolves in the
+    callee's own scope. P's SEARCH steps its own qq; the caller's
+    loop counter QQ is not captured, so the shared route compiles
+    while the inline route still refuses under the live binder
+    (rule 5, at the executed reference's operand and the binder's
+    own site). *)
+let r7_search_shared_source =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ "       CONTRACT-ID. AFTER-PARA.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "           PERFORM P\n"
+  ^ "           PERFORM P\n"
+  ^ "           END-PERFORM.\n"
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           SEARCH T VARYING qq\n"
+  ^ "               AT END CONTINUE\n"
+  ^ "               WHEN T(qq) = 7 CONTINUE\n"
+  ^ "           END-SEARCH.\n"
+  ^ "       END CONTRACT AFTER-PARA.\n"
+
+let r7_search_shared_split =
+  [
+    ("R7-SEARCH-SHARED" >:: fun _ ->
+      assert_equal
+        "REG-C84-R7-SEARCH-SHARED.cabol:18:29: error: [CBL-84] qq is \
+         not declared; did you mean QQ (declared at 12:28)? Names are \
+         case-sensitive."
+        (refusal_text_isolated ~label:"REG-C84-R7-SEARCH-SHARED"
+           ~source:r7_search_shared_source ~budget:None)
+        ~msg:"REG-C84-R7-SEARCH-SHARED: review r7 refusal (inline)");
+    ("R7-SEARCH-SHARED-b0" >:: fun _ ->
+      assert_equal "COMPILED"
+        (refusal_text_isolated ~label:"REG-C84-R7-SEARCH-SHARED-b0"
+           ~source:r7_search_shared_source ~budget:(Some 0))
+        ~msg:"REG-C84-R7-SEARCH-SHARED-b0: shared route compiles (FIX-4)");
+  ]
 
 let r7_review_exact_value_specs =
   [
@@ -2736,6 +2779,7 @@ let suite =
            r6_exact_cells;
            r6_new_exact_cells;
            r7_review_bad_cells;
+         r7_search_shared_split;
            r7_review_exact_value_cells;
            r7_review_exact_compile_cells;
            List.concat using_clause_suite;

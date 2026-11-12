@@ -692,6 +692,9 @@ val lane37_element_chain :
 val binding_kind_of :
   Transform_context.context -> string -> Transform_context.binding_kind
 
+val introduction_shadows_decl :
+  Transform_context.context -> string -> bool
+
 (** H3: the CBL-62 kind of the 88's OWN WS parent chain (by identity)
     — the twin of [binding_kind_of]'s [R_ws] arm for an explicitly
     supplied chain. *)
