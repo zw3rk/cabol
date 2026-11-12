@@ -825,7 +825,7 @@ let lower_entry_clause scope ?(head_tx_check = false) (clause : T.clause) =
   let span = loc_of_span clause.T.span in
   match clause.T.head with
   | [ pattern ] ->
-      lower_pattern scope ~head_tx_check pattern
+      lower_pattern scope ~head_tx_check ~head_si_check:true pattern
         ~scrutinee:(Builder.var span context_var)
         StringMap.empty (fun bound -> lower_goals scope clause.T.body bound (fun _ ->
             Ok (true_term span)))

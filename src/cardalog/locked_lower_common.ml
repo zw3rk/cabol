@@ -964,6 +964,7 @@ let pattern_marks_user (pattern : T.pattern) =
 
 let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
     ?(user_data = false) ?resolution ?(head_tx_check = false)
+    ?(head_si_check = false)
     (pattern : T.pattern) ~scrutinee bound k =
   match pattern with
   | T.P_ignore -> k bound
@@ -1041,25 +1042,33 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
                 let lower () =
                   lower_pattern scope ~mode ~owned_reader
                     ~user_data:(user_data || pattern_marks_user field)
-                    ~head_tx_check ?resolution field ~scrutinee:field_term
-                    bound continue
+                    ~head_tx_check ~head_si_check ?resolution field
+                    ~scrutinee:field_term bound continue
                 in
                 (* R2 (user decision 2026-11-12): the ScriptInfo position
-                   of a script_context binds Constr-kind-checked when the
-                   pattern itself does not check it (a variable or ignored
-                   field; never a purpose constructor, whose own walk
+                   of an entry script_context head binds Constr-kind-checked
+                   when the pattern itself does not check it (a variable or
+                   ignored field; never a purpose constructor, whose own walk
                    proves the kind). Tag, arity and payload stay raw. D2
                    is the helper's own: at a terminal point the named
                    check drops to the guarded unwrap's fault at
                    default/O3 and stays at -O0/-O1; elsewhere the named
                    check stays. Ledger-context off keeps the MAIN raw
-                   bind. *)
+                   bind.
+                   Entry-head only (lane 77r4): inlined library and helper
+                   patterns (e.g. context_redeemer/2 re-matching the context
+                   for tx_redeemer_constr/1) match the same context value the
+                   entry head or gate already kind-proved, so a check there
+                   can never reject what the outer check accepts — it only
+                   deepens the term (CU-125 lost headroom from exactly this
+                   site). [head_si_check] is true only in
+                   [lower_entry_clause]. *)
                 let lower_si () =
                   match field, field_ty with
                   | T.P_constr _, _ -> lower ()
                   | _, Some (Locked_schema.SNamed "script_info")
                     when String.equal type_head "script_context"
-                         && checks_ledger scope ->
+                         && checks_ledger scope && head_si_check ->
                       expect_data_tag scope ~fault:true loc mode field_term
                         data_tag_constr (fun _ -> lower ())
                   | _ -> lower ()
