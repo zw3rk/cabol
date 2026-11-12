@@ -1086,6 +1086,22 @@ let select_binding ctx id =
   then Some id
   else None
 
+(** Lane 80 r3 (review r2 B1): true iff [resolved] — the binding the
+    read actually resolves to ([Transform_context.lookup_var ctx id])
+    — IS a SELECT binder's binding, compared by exact emitted name.
+    The SELECT wrappers ([Transform.bind_script_hash] and siblings)
+    bind the AST-authored SELECT name verbatim, and
+    [select_script_names]/[select_utxo_names]/[reference_input_names]
+    carry those same authored spellings, so exact equality with one
+    of them means the read emits a reference to the SELECT TLet.
+    A differently cased read (e.g. [N] while SELECT binds [n])
+    references another variable (the WORKING-STORAGE TLet the
+    preamble installed) and must never take the SELECT binder fact. *)
+let select_binds_exact ctx resolved =
+  List.exists (fun n -> String.equal n resolved)
+    (ctx.select_script_names @ ctx.select_utxo_names
+   @ ctx.reference_input_names)
+
 (** Resolve a bare name to the declaration the read binds, following
     [transform_identifier] branch for branch. *)
 let resolve_bare_decl ctx id =
@@ -8158,17 +8174,24 @@ let lane76_reaching_repr ctx op =
            references — never a normalised spelling. A write
            through another spelling binds a different variable, so
            its fact must not answer here; the miss falls to
-           [Lane76_unknown] (main's decision byte-for-byte). *)
-        match
-          Transform_context.lane76_lookup_repr ctx
-            (Transform_context.lookup_var ctx id)
-        with
+           [Lane76_unknown] (main's decision byte-for-byte). Lane
+           80 r3 (review r2 B1): the SELECT arms below additionally
+           require the resolved binding to BE the SELECT binder's
+           binding (exact emitted name); otherwise the cell (or
+           Unknown here) answers. *)
+        let resolved = Transform_context.lookup_var ctx id in
+        match Transform_context.lane76_lookup_repr ctx resolved with
         | Transform_context.Lane76_unknown -> (
             (* Nothing proves the reaching write: only read-only
                bindings answer. A SELECT name keeps its live binder
-               fact (program-wide scope). *)
+               fact (program-wide scope) — but only when the read
+               actually binds the SELECT TLet (exact name); a
+               differently cased read binds another variable and
+               stays Unknown. *)
             match resolve_bare_decl ctx id with
-            | R_select _ as rd -> of_binder_fact id (D_bare rd)
+            | R_select _ as rd when select_binds_exact ctx resolved ->
+                of_binder_fact id (D_bare rd)
+            | R_select _ -> Transform_context.Lane76_unknown
             | R_script_param _ -> Transform_context.Lane76_data
             | R_linkage _ as rd ->
                 of_linkage_leaf
@@ -8190,7 +8213,9 @@ let lane76_reaching_repr ctx op =
             | _ -> Transform_context.Lane76_unknown)
         | r -> (
             (* Lane 80: a SELECT-bound scalar never consults the
-               cell. The environment-installed SELECT binding
+               cell — when the read actually binds the SELECT
+               scalar (exact emitted name, lane 80 r3 review r2
+               B1). The environment-installed SELECT binding
                shadows any VALUE initialiser (and any other cell
                entry recorded under the spelling) at every
                procedure read — the read binds the SELECT scalar,
@@ -8200,9 +8225,14 @@ let lane76_reaching_repr ctx op =
                above. The live binder fact answers (Data, or Data
                for a UTXO-REFERENCE TxOutRef term); a
                written/re-bound SELECT name falls to Unknown, i.e.
-               main's behaviour byte-for-byte. *)
+               main's behaviour byte-for-byte. A differently cased
+               read binds another variable (the WORKING-STORAGE
+               TLet), so the cell fact for the resolved binding
+               answers. *)
             match resolve_bare_decl ctx id with
-            | R_select _ as rd -> of_binder_fact id (D_bare rd)
+            | R_select _ as rd when select_binds_exact ctx resolved ->
+                of_binder_fact id (D_bare rd)
+            | R_select _ -> r
             | _ -> r))
   in
   match op with
