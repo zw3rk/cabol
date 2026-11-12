@@ -1836,17 +1836,30 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
                   | Some idx when is_r2 && ledger_on () ->
                       project_field ~cell:d ~idx (fun si ->
                           (* Lane 79 (DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA):
-                             register this unwrap as the cell's opening, so
-                             [derive_own_policy] reuses its tag and fields
-                             instead of unwrapping the same cell again. The
-                             fault set is unchanged: one checked unwrap with
-                             the same reject, named at -O0/-O1 and a guarded
-                             builtin fault at default/O3. *)
-                          open_cell ~cell:si ~guard:true
-                            ~reject:
-                              "karda locked surface: the ScriptInfo is not \
-                               a constructor"
-                            (fun _ -> continue (Some si)))
+                             only bodies that read an own-policy mint view
+                             need the opening: register this unwrap as the
+                             cell's opening so [derive_own_policy] reuses
+                             its tag and fields instead of unwrapping the
+                             same cell again. Bodies without a mint view
+                             keep the BASE expect_data_kind term, so their
+                             output is byte-identical to MAIN at every
+                             level. The fault set is unchanged on both
+                             arms: one checked unwrap with the same reject,
+                             named at -O0/-O1 and a guarded builtin fault
+                             at default/O3. *)
+                          if body_mentions_mint rest final then
+                            open_cell ~cell:si ~guard:true
+                              ~reject:
+                                "karda locked surface: the ScriptInfo is not \
+                                 a constructor"
+                              (fun _ -> continue (Some si))
+                          else
+                            let unwrapped = H.fresh_var "lk_si_constr" in
+                            expect_data_kind ~cell:si ~want:0
+                              ~reject:
+                                "karda locked surface: the ScriptInfo is not \
+                                 a constructor"
+                              ~unwrapped (continue (Some si)))
                   | Some idx when body_mentions_mint rest final ->
                       project_field ~cell:d ~idx (fun si ->
                           continue (Some si))
