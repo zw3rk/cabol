@@ -8137,36 +8137,48 @@ let lane76_reaching_repr ctx op =
     | None -> Transform_context.Lane76_unknown
   in
   let rec bare_repr id =
-    match Transform_context.lane76_lookup_repr ctx id with
-    | Transform_context.Lane76_unknown -> (
-        (* Nothing proves the reaching write: only read-only
-           bindings answer. A SELECT name keeps its live binder
-           fact (program-wide scope). *)
-        match resolve_bare_decl ctx id with
-        | R_select _ as rd -> of_binder_fact id (D_bare rd)
-        | R_script_param _ -> Transform_context.Lane76_data
-        | R_redefines info ->
-            if redefines_window_is_whole info then
-              bare_repr info.Redefines_types.base_field
-            else Transform_context.Lane76_int
-        | R_linkage _ as rd ->
-            of_linkage_leaf
-              (lane37_linkage_leaf_of_decl ctx (OpIdentifier id)
-                 (D_bare rd))
-        | R_unknown -> (
-            match ctx.script_purpose with
-            | Named Spending when id = "CURRENT-SPENDING-UTXO" ->
-                let dropped =
-                  List.exists
-                    (fun d ->
-                      String.uppercase_ascii d = String.uppercase_ascii id)
-                    ctx.lane38_builtin_dropped
-                in
-                if dropped then Transform_context.Lane76_unknown
-                else Transform_context.Lane76_data
+    (* Lane 76 r8 (rule 4): a REDEFINES alias never consults the
+       cell. The alias's own initializer (recorded at the preamble)
+       describes dead storage the read does not extract — the read
+       resolves to the base or to the numeric extraction — so any
+       cell entry under an alias spelling is stale by construction
+       (review r7 B5). Reads are Unknown unless the read's
+       extracted term is proven: the whole window equals the base
+       (answered by the base's own fact) and the partial window is
+       the numeric extraction (a native integer). *)
+    match resolve_bare_decl ctx id with
+    | R_redefines info ->
+        if redefines_window_is_whole info then
+          bare_repr info.Redefines_types.base_field
+        else Transform_context.Lane76_int
+    | _ -> (
+        match Transform_context.lane76_lookup_repr ctx id with
+        | Transform_context.Lane76_unknown -> (
+            (* Nothing proves the reaching write: only read-only
+               bindings answer. A SELECT name keeps its live binder
+               fact (program-wide scope). *)
+            match resolve_bare_decl ctx id with
+            | R_select _ as rd -> of_binder_fact id (D_bare rd)
+            | R_script_param _ -> Transform_context.Lane76_data
+            | R_linkage _ as rd ->
+                of_linkage_leaf
+                  (lane37_linkage_leaf_of_decl ctx (OpIdentifier id)
+                     (D_bare rd))
+            | R_unknown -> (
+                match ctx.script_purpose with
+                | Named Spending when id = "CURRENT-SPENDING-UTXO" ->
+                    let dropped =
+                      List.exists
+                        (fun d ->
+                          String.uppercase_ascii d
+                          = String.uppercase_ascii id)
+                        ctx.lane38_builtin_dropped
+                    in
+                    if dropped then Transform_context.Lane76_unknown
+                    else Transform_context.Lane76_data
+                | _ -> Transform_context.Lane76_unknown)
             | _ -> Transform_context.Lane76_unknown)
-        | _ -> Transform_context.Lane76_unknown)
-    | r -> r
+        | r -> r)
   in
   match op with
   | Cabol_common.Ast.OpIdentifier id -> bare_repr id

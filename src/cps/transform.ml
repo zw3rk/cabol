@@ -2131,7 +2131,8 @@ and transform_stmt_body ctx stmt =
       in
       let lane76_else = Transform_context.lane76_snapshot_repr ctx in
       Transform_context.lane76_restore_repr ctx lane76_entry;
-      Transform_context.lane76_join_branches ctx lane76_then lane76_else;
+      Transform_context.lane76_join_branches ctx lane76_entry lane76_then
+        lane76_else;
       TIf (test, then_branch, else_branch)
   | MoveDisclosureStmt _ ->
       Error.raise (UnsupportedPattern
@@ -3140,7 +3141,7 @@ and transform_stmt_body ctx stmt =
       let t = transform_call_stmt ctx c in
       (match c with
        | { Cabol_common.Ast.returning = Some result; _ } ->
-           Transform_context.lane76_remove_repr ctx result
+           Transform_context.lane76_invalidate_repr ctx result
        | _ -> ());
       t
   | ExitPerformStmt ->
@@ -4619,7 +4620,7 @@ and transform_unstring_stmt ctx u =
      counter store native integers. Inert until the r7 consumers
      read the cell. *)
   List.iter
-    (fun target -> Transform_context.lane76_remove_repr ctx target)
+    (fun target -> Transform_context.lane76_invalidate_repr ctx target)
     u.targets;
   (match u.unstring_pointer with
    | None -> ()
@@ -5102,13 +5103,13 @@ and transform_set_stmt ctx = function
           in
           (* Lane 76 r7: an 88 write merges into its parent flag —
              unproven for the reaching record. *)
-          Transform_context.lane76_remove_repr ctx write_name;
+          Transform_context.lane76_invalidate_repr ctx write_name;
           TLet (write_name, value_term, mk_value VUnit)
       | None ->
           let bool_term = if bool_val then mk_value (VBool true) else mk_value (VBool false) in
           (* Lane 76 r7: a bare 88 write stores a boolean — outside
              the Data/Int/Bytes record. *)
-          Transform_context.lane76_remove_repr ctx id;
+          Transform_context.lane76_invalidate_repr ctx id;
           TLet (id, bool_term, mk_value VUnit)
 
 (** Transform SEARCH statement *)
@@ -5415,7 +5416,7 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
   List.iter
     (fun s ->
       let cur = Transform_context.lane76_snapshot_repr ctx in
-      Transform_context.lane76_join_branches ctx cur s)
+      Transform_context.lane76_join_branches ctx lane76_entry_search cur s)
     !lane76_search_snaps;
   lane76_search_term
 
@@ -8105,7 +8106,11 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
      state (only one arm's writes happen); the code after the
      EVALUATE observes the join of all arm-end states. The arm
      binder installs above never leak to siblings or WHEN OTHER.
-     Inert until the r7 consumers read the cell. *)
+     Inert until the r7 consumers read the cell.
+     Lane 76 r8 (rule N1): with an explicit WHEN OTHER the arms are
+     exhaustive, so the entry state is not a post state and is not
+     joined in; without OTHER the no-match arm faults and the entry
+     join stays (conservative). *)
   let lane76_entry = Transform_context.lane76_snapshot_repr ctx in
   let other_body =
     match when_other with
@@ -8130,11 +8135,15 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
         (TIf (TVar cmp_result, arm_term, rest))
     ) arms other_body
   in
-  List.iter
-    (fun s ->
-      let cur = Transform_context.lane76_snapshot_repr ctx in
-      Transform_context.lane76_join_branches ctx cur s)
-    !lane76_snaps;
+  (match List.rev !lane76_snaps with
+   | [] -> ()
+   | lane76_first :: lane76_rest_snaps ->
+       Transform_context.lane76_restore_repr ctx lane76_first;
+       List.iter
+         (fun s ->
+           let cur = Transform_context.lane76_snapshot_repr ctx in
+           Transform_context.lane76_join_branches ctx lane76_entry cur s)
+         lane76_rest_snaps);
 
   bind_primop PUnConstrData [scrutinee_term] pair_var (
     bind_primop PFstPair [TVar pair_var] tag_var (
@@ -8650,6 +8659,14 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
          is a single shared value, so its cell would otherwise leak a
          previous program's helper into this one. *)
       string_digits_use = ref None;
+      (* Lane 76 r8 (rule 5): a fresh reaching-representation cell per
+         compilation, exactly as [string_digits_use] above.
+         [empty_context] is a singleton, so without this a
+         successful compilation's facts leak into the next program
+         compiled in the same process (whose SELECT/REDEFINES reads
+         consult the cell before their binder facts; review r7
+         B6). *)
+      lane76_value_repr = ref [];
     }
   in
 
@@ -9147,7 +9164,7 @@ let transform_procedure ctx proc_div =
       in
       let lane76_guard_para lower =
         let saved = Transform_context.lane76_snapshot_repr ctx in
-        List.iter (Transform_context.lane76_remove_repr ctx)
+        List.iter (Transform_context.lane76_invalidate_repr ctx)
           lane76_para_drop;
         let result = lower () in
         Transform_context.lane76_restore_repr ctx saved;
@@ -9393,7 +9410,7 @@ let transform_procedure ctx proc_div =
                      argument values, which vary by call site — a
                      shared chunk binds no site's representation. *)
                   List.iter
-                    (Transform_context.lane76_remove_repr ctx)
+                    (Transform_context.lane76_invalidate_repr ctx)
                     spec.overrides;
                   let body =
                     transform_stmts_with_tail ~cps_tail:kapp
@@ -11608,11 +11625,21 @@ let transform_program_unlocked
      USAGE DATA binds a native integer (B1). INDEXED BY positions
      bind native 1; SCRIPT-PARAMETERS binders receive raw Plutus
      Data from the deployment sidecar. Inert until the r7 consumers
-     read the cell. *)
+     read the cell.
+     Lane 76 r8 (rule 4): REDEFINES aliases record nothing — the
+     alias initializer describes dead storage no read extracts
+     (the read resolves to the base or the numeric extraction;
+     review r7 B5). *)
   (List.iter
      (fun (name, init_val) ->
-       Transform_context.lane76_record_repr ctx name
-         (Transform_expr.lane76_repr_of_init_term init_val))
+       if
+         List.exists
+           (fun (alias, _) -> same_ident alias name)
+           ctx.redefines
+       then ()
+       else
+         Transform_context.lane76_record_repr ctx name
+           (Transform_expr.lane76_repr_of_init_term init_val))
      ws_vars;
    List.iter
      (fun idx_name ->

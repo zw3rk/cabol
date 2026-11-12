@@ -598,12 +598,16 @@ let lane76_record_repr ctx id repr =
   ctx.lane76_value_repr :=
     (lane76_key id, repr) :: !(ctx.lane76_value_repr)
 
-(** Drop every entry for [id]: the reaching representation is no
-    longer proven (CALL RETURNING, alias writes, merge joins). *)
-let lane76_remove_repr ctx id =
-  let key = lane76_key id in
-  ctx.lane76_value_repr :=
-    List.filter (fun (k, _) -> k <> key) !(ctx.lane76_value_repr)
+(** Invalidate [id]: the reaching representation is no longer
+    proven (CALL RETURNING, alias writes, merge joins, PERFORM
+    callee effects, loop-carried writes). Lane 76 r8 (rule 1):
+    invalidation records an explicit [Lane76_unknown] entry, never
+    a removal — joins treat a key missing from any incoming state
+    as that state's value (entry value or [Lane76_unknown]), so a
+    name invalidated in all arms is [Lane76_unknown] after the join
+    instead of resurrecting its stale entry fact (review r7 B1). *)
+let lane76_invalidate_repr ctx id =
+  lane76_record_repr ctx id Lane76_unknown
 
 (** The reaching representation of [id]: the newest install, or
     [Lane76_unknown] when nothing proves it. *)
@@ -626,22 +630,30 @@ let lane76_snapshot_repr ctx = !(ctx.lane76_value_repr)
 (** Restore a snapshot, discarding the region's installs. *)
 let lane76_restore_repr ctx saved = ctx.lane76_value_repr := saved
 
-(** Install the join of two branch-end states: every name writes
-    on either path gets the join of its two reaching
-    representations (any disagreement is [Lane76_unknown]); names
-    untouched on both paths keep their entry state. *)
-let lane76_join_branches ctx s_then s_else =
+(** Install the join of two branch-end states. Lane 76 r8
+    (rule 1): [entry] is the state the branches forked from. A key
+    missing from any incoming state counts as that state's value
+    (its entry value, or [Lane76_unknown] when the entry has none)
+    — a name invalidated in all arms is [Lane76_unknown] after the
+    join (review r7 B1). Names untouched on both paths keep their
+    entry state. *)
+let lane76_join_branches ctx entry s_then s_else =
   let lookup_in s k =
-    match List.assoc_opt k s with Some r -> r | None -> Lane76_unknown
+    match List.assoc_opt k s with
+    | Some r -> r
+    | None -> (
+        match List.assoc_opt k entry with
+        | Some r -> r
+        | None -> Lane76_unknown)
   in
   let keys =
     List.sort_uniq String.compare
-      (List.map fst s_then @ List.map fst s_else)
+      (List.map fst entry @ List.map fst s_then @ List.map fst s_else)
   in
   List.iter
     (fun k ->
       match lane76_join_repr (lookup_in s_then k) (lookup_in s_else k) with
-      | Lane76_unknown -> lane76_remove_repr ctx k
+      | Lane76_unknown -> lane76_invalidate_repr ctx k
       | r ->
           if lane76_lookup_repr ctx k = r then ()
           else lane76_record_repr ctx k r)

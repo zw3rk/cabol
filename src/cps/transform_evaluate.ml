@@ -46,7 +46,9 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
        writes); the code after the EVALUATE observes the join of
        all arm-end states. Conditions lower between the arms in
        source order, as before. Inert until the r7 consumers read
-       the cell. *)
+       the cell.
+       Lane 76 r8 (rule N1): with an explicit WHEN OTHER the arms
+       are exhaustive, so the entry state is not joined in. *)
     let lane76_entry = Transform_context.lane76_snapshot_repr ctx in
     let default = match when_other with
       | Some stmts -> transform_stmts ctx stmts
@@ -73,11 +75,15 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
           TIf (cond_term, arm_term, build_chain rest)
     in
     let chain = build_chain when_clauses in
-    List.iter
-      (fun s ->
-        let cur = Transform_context.lane76_snapshot_repr ctx in
-        Transform_context.lane76_join_branches ctx cur s)
-      !lane76_snaps;
+    (match List.rev !lane76_snaps with
+     | [] -> ()
+     | lane76_first :: lane76_rest_snaps ->
+         Transform_context.lane76_restore_repr ctx lane76_first;
+         List.iter
+           (fun s ->
+             let cur = Transform_context.lane76_snapshot_repr ctx in
+             Transform_context.lane76_join_branches ctx lane76_entry cur s)
+           lane76_rest_snaps);
     chain
   else
     (* EVALUATE <expr> WHEN <value | low THRU high | condition> ...
@@ -194,7 +200,9 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
        state (first match wins); the code after the EVALUATE
        observes the join of all arm-end states. Clause conditions
        lower between the arms in source order, as before. Inert
-       until the r7 consumers read the cell. *)
+       until the r7 consumers read the cell.
+       Lane 76 r8 (rule N1): with an explicit WHEN OTHER the arms
+       are exhaustive, so the entry state is not joined in. *)
     let lane76_entry = Transform_context.lane76_snapshot_repr ctx in
     let default =
       match when_other with
@@ -217,9 +225,13 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
           TIf (cond_term, arm_term, build_chain rest)
     in
     let chain = build_chain when_clauses in
-    List.iter
-      (fun s ->
-        let cur = Transform_context.lane76_snapshot_repr ctx in
-        Transform_context.lane76_join_branches ctx cur s)
-      !lane76_snaps;
+    (match List.rev !lane76_snaps with
+     | [] -> ()
+     | lane76_first :: lane76_rest_snaps ->
+         Transform_context.lane76_restore_repr ctx lane76_first;
+         List.iter
+           (fun s ->
+             let cur = Transform_context.lane76_snapshot_repr ctx in
+             Transform_context.lane76_join_branches ctx lane76_entry cur s)
+           lane76_rest_snaps);
     chain

@@ -276,9 +276,9 @@ type context = {
 val lane76_record_repr :
   context -> Cabol_common.Ast.identifier -> lane76_value_repr -> unit
 
-(** Drop every entry for [id]: the reaching representation is no
-    longer proven (CALL RETURNING, alias writes, merge joins). *)
-val lane76_remove_repr :
+(** Invalidate [id] (lane 76 r8 rule 1): record an explicit
+    [Lane76_unknown] entry, never a removal. *)
+val lane76_invalidate_repr :
   context -> Cabol_common.Ast.identifier -> unit
 
 (** The reaching representation of [id]: the newest install, or
@@ -301,12 +301,13 @@ val lane76_snapshot_repr : context -> (lane76_repr_key * lane76_value_repr) list
 val lane76_restore_repr :
   context -> (lane76_repr_key * lane76_value_repr) list -> unit
 
-(** Install the join of two branch-end states: every name written
-    on either path gets the join of its two reaching
-    representations (any disagreement is [Lane76_unknown]); names
-    untouched on both paths keep their entry state. *)
+(** Install the join of two branch-end states forked from
+    [entry] (lane 76 r8 rule 1): a key missing from any incoming
+    state counts as that state's value (entry value or
+    [Lane76_unknown]). *)
 val lane76_join_branches :
   context ->
+  (lane76_repr_key * lane76_value_repr) list ->
   (lane76_repr_key * lane76_value_repr) list ->
   (lane76_repr_key * lane76_value_repr) list ->
   unit

@@ -2031,7 +2031,7 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
   (* Lane 76 r7: REPLACING rebinds the target to the modified
      string — unproven for the reaching record. Inert until the r7
      consumers read the cell. *)
-  lane76_remove_repr ctx target;
+  lane76_invalidate_repr ctx target;
   (* DEF-B-09: freshen the fix-combinator self binder. *)
   let self_v = fresh_var "self" in
   let target_var = lookup_var ctx target in
