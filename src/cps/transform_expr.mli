@@ -114,6 +114,26 @@ val check_plain_write_target :
 val record_cbl84_unbound_write :
   Transform_context.context -> target:int -> string -> unit
 
+(** Lane 69 r10 (R9-B3): tag a plain-write TLet for a user name (see
+    the [.ml] comment). The [target] is the destination's
+    written-operand index; [node] is the built TLet. *)
+val tag_plain_write_binder :
+  Transform_context.context ->
+  target:int ->
+  string ->
+  Cps_ast.term ->
+  unit
+
+(** Lane 69 r10 (R9-B3): tag every [TLet] binder of [name] in an
+    already-built term (see the [.ml] comment). The term is returned
+    unchanged. *)
+val tag_write_binders_deep :
+  Transform_context.context ->
+  target:int ->
+  string ->
+  Cps_ast.term ->
+  unit
+
 (** For a qualified write destination: refuse when the qualifiers
     resolve to LINKAGE storage (CBL-57, like a bare LINKAGE write),
     before the transform's unimplemented-qualified-write Unsupported

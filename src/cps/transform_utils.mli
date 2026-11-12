@@ -73,6 +73,8 @@ val cbl84_record_write :
   Cabol_common.Ast.loc ->
   int
 
+val cbl84_find_write_occ : int -> int option
+
 val cbl84_find_use_exact :
   ?occ:int option -> string -> Cabol_common.Ast.loc -> int option
 
@@ -252,7 +254,14 @@ end
 
 (** Common CPS patterns *)
 module CpsPatterns : sig
-  val binary_op_assign : primop -> term -> term -> identifier -> string -> term
+  val binary_op_assign :
+    ?bind_tag:(string -> term -> unit) ->
+    primop ->
+    term ->
+    term ->
+    identifier ->
+    string ->
+    term
   val unary_op : primop -> term -> string -> term
   val sequence : term list -> term
   val build_if_chain :
@@ -266,6 +275,7 @@ end
 module ListUpdate : sig
   val update_at_index :
     ?wrap_data:primop ->
+    ?bind_tag:(string -> term -> unit) ->
     term -> int -> term -> identifier -> term -> term
   (** [update_at_index list_term n new_value dest body] produces a CPS
       term that constructs [list_term] with element at static index [n]
@@ -276,6 +286,7 @@ module ListUpdate : sig
 
   val update_at_dynamic_index :
     ?wrap_data:primop ->
+    ?bind_tag:(string -> term -> unit) ->
     term -> term -> term -> identifier -> term -> term
   (** Dynamic-index variant. Currently emits a [TError] at runtime — a
       proper implementation needs a recursive [fix] traversal.

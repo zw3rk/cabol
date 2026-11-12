@@ -2248,7 +2248,12 @@ and transform_stmt_body ctx stmt =
            the extraction reads. *)
         match Transform_expr.redefines_splice_write ctx id value with
         | Some splice -> splice
-        | None -> TLet (id, value, mk_value VUnit)
+        | None ->
+            let t = TLet (id, value, mk_value VUnit) in
+            (* Lane 69 r10 (R9-B3): the MOVE destination binds under
+               its own installation. *)
+            Transform_expr.tag_plain_write_binder ctx ~target:0 id t;
+            t
       in
       let unwrap_with primop id =
         let unwrapped = Utils.fresh_var (id ^ "_uw") in
@@ -2593,10 +2598,14 @@ and transform_stmt_body ctx stmt =
                 let t =
                   (match idx with
                    | OpInteger n ->
-                       ListUpdate.update_at_index ~wrap_data arr_term n
+                       ListUpdate.update_at_index ~wrap_data
+                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                         arr_term n
                          src_term arr (mk_value VUnit)
                    | _ ->
-                       ListUpdate.update_at_dynamic_index ~wrap_data arr_term
+                       ListUpdate.update_at_dynamic_index ~wrap_data
+                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                         arr_term
                          idx_term src_term arr (mk_value VUnit))
                 in
                 Transform_expr.check_move_literal_width ctx src dest;
@@ -2674,7 +2683,9 @@ and transform_stmt_body ctx stmt =
                  | Some splice ->
                      TLetCont (k, [sum], splice, TPrimApp (PAdd, [current; src_val], k))
                  | None ->
-                     Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add"))
+                     Utils.CpsPatterns.binary_op_assign
+                       ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                       PAdd current src_val id "add"))
         | OpIdentifier id ->
             let current =
               fst (Transform_expr.transform_identifier ctx id)
@@ -2682,7 +2693,9 @@ and transform_stmt_body ctx stmt =
             let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             with_unwrapped_element_operand ctx src.node src_raw
               (fun src_val ->
-                Utils.CpsPatterns.binary_op_assign PAdd current src_val
+                Utils.CpsPatterns.binary_op_assign
+                  ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                  PAdd current src_val
                   id "add")
         | OpArrayAccess (arr, indices) ->
             (match indices with
@@ -2698,10 +2711,14 @@ and transform_stmt_body ctx stmt =
                    let idx_term = Transform_expr.transform_operand ctx idx in
                    match idx with
                    | OpInteger n ->
-                       ListUpdate.update_at_index arr_term n (TVar sum) arr
+                       ListUpdate.update_at_index
+                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                         arr_term n (TVar sum) arr
                          (mk_value VUnit)
                    | _ ->
-                       ListUpdate.update_at_dynamic_index arr_term idx_term (TVar sum) arr
+                       ListUpdate.update_at_dynamic_index
+                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                         arr_term idx_term (TVar sum) arr
                          (mk_value VUnit)
                  in
                  with_unwrapped_element_operand ctx                    (OpArrayAccess (arr, indices)) current_raw
@@ -2772,7 +2789,9 @@ and transform_stmt_body ctx stmt =
                  | Some splice ->
                      TLetCont (k, [diff], splice, TPrimApp (PSub, [current; src_val], k))
                  | None ->
-                     Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub"))
+                     Utils.CpsPatterns.binary_op_assign
+                       ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                       PSub current src_val id "sub"))
         | OpIdentifier id ->
             let current =
               fst (Transform_expr.transform_identifier ctx id)
@@ -2780,7 +2799,9 @@ and transform_stmt_body ctx stmt =
             let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             with_unwrapped_element_operand ctx src.node src_raw
               (fun src_val ->
-                Utils.CpsPatterns.binary_op_assign PSub current src_val
+                Utils.CpsPatterns.binary_op_assign
+                  ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                  PSub current src_val
                   id "sub")
         | OpArrayAccess (arr, indices) ->
             (match indices with
@@ -2796,10 +2817,14 @@ and transform_stmt_body ctx stmt =
                    let idx_term = Transform_expr.transform_operand ctx idx in
                    match idx with
                    | OpInteger n ->
-                       ListUpdate.update_at_index arr_term n (TVar diff) arr
+                       ListUpdate.update_at_index
+                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                         arr_term n (TVar diff) arr
                          (mk_value VUnit)
                    | _ ->
-                       ListUpdate.update_at_dynamic_index arr_term idx_term (TVar diff) arr
+                       ListUpdate.update_at_dynamic_index
+                         ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                         arr_term idx_term (TVar diff) arr
                          (mk_value VUnit)
                  in
                  with_unwrapped_element_operand ctx                    (OpArrayAccess (arr, indices)) current_raw
@@ -2889,8 +2914,14 @@ and transform_stmt_body ctx stmt =
          flow, so it is not proven). *)
       let chain =
         List.fold_right
-          (fun extra acc -> TLet (extra, TVar dest, acc))
-          extra_dests
+          (fun (i, extra) acc ->
+            let t = TLet (extra, TVar dest, acc) in
+            (* Lane 69 r10 (R9-B3): each extra destination binds the
+               freshly-bound primary under its own installation. *)
+            Transform_expr.tag_plain_write_binder ctx ~target:(i + 1)
+              extra t;
+            t)
+          (List.mapi (fun i extra -> (i, extra)) extra_dests)
           (mk_value VUnit)
       in
       let compute_body =
@@ -2900,7 +2931,13 @@ and transform_stmt_body ctx stmt =
            splice path does not bind. *)
         match extra_dests, Transform_expr.redefines_splice_write ctx dest expr_term with
         | [], Some splice -> splice
-        | _ -> TLet (dest, expr_term, chain)
+        | _ ->
+            let t = TLet (dest, expr_term, chain) in
+            (* Lane 69 r10 (R9-B3): the primary destination binds
+               under its own installation (see
+               [Transform_expr.tag_plain_write_binder]). *)
+            Transform_expr.tag_plain_write_binder ctx ~target:0 dest t;
+            t
       in
       wrap_size_error_handlers ctx compute_body not_on_size_error on_size_error
   | ValidateStmt vtype -> Transform_validate.transform_validate ctx vtype
@@ -4362,13 +4399,23 @@ and transform_string_stmt ctx s =
          (fun new_bytes ->
            let p_end = fresh_var "str_pend" in
            let kpend = fresh_cont "str_pend" in
-           TLet (s.target, new_bytes,
+           (let t = TLet (s.target, new_bytes,
              match s.string_pointer with
              | None -> mk_value VUnit
              | Some ptr ->
                  TLetCont (kpend, [p_end],
-                   TLet (ptr, TVar p_end, mk_value VUnit),
-                   TPrimApp (PAdd, [TVar p0; TVar total], kpend))))
+                   (let pt = TLet (ptr, TVar p_end, mk_value VUnit) in
+                    (* Lane 69 r10 (R9-B3): the STRING pointer binds
+                       under its own installation. *)
+                    Transform_expr.tag_plain_write_binder ctx ~target:1
+                      ptr pt;
+                    pt),
+                   TPrimApp (PAdd, [TVar p0; TVar total], kpend))) in
+            (* Lane 69 r10 (R9-B3): the STRING destination binds under
+               its own installation. *)
+            Transform_expr.tag_plain_write_binder ctx ~target:0 s.target
+              t;
+            t))
      in
      build_transfers classified [] [])
 
@@ -4547,6 +4594,12 @@ and transform_unstring_stmt ctx u =
               match targets with
               | [] -> finish_unstring p0 examined_v acted_v
               | target :: rest ->
+                  (* Lane 69 r10 (R9-B3): this receiver's
+                     written-operand index (write_spans order:
+                     [targets...]). *)
+                  let target_idx =
+                    List.length u.targets - List.length targets
+                  in
                   let sl = fresh_var "unstr_sl" in
                   let ksl = fresh_cont "unstr_sl" in
                   TLetCont (ksl, [sl],
@@ -4642,9 +4695,10 @@ and transform_unstring_stmt ctx u =
                                         TLetCont (kact1, [act1],
                                           TLetCont (kcendm, [cendm],
                                             split_select target rest
-                                              finders p0 scan_v examined_v
-                                              acted_v ended_v is_match
-                                              nm_len fm_len match_scan nm_ex
+                                              target_idx finders p0
+                                              scan_v examined_v acted_v
+                                              ended_v is_match nm_len
+                                              fm_len match_scan nm_ex
                                               fm_ex act1 cendm,
                                             TPrimApp
                                               (PLt,
@@ -4677,9 +4731,9 @@ and transform_unstring_stmt ctx u =
                      in
                      bind_ms finders []),
                     TPrimApp (PLt, [TVar scan_v; TVar src_len], ksl))
-            and split_select target rest finders p0 scan_v examined_v acted_v
-                ended_v is_match nm_len fm_len match_scan nm_ex fm_ex act1
-                cendm =
+            and split_select target rest target_idx finders p0 scan_v
+                examined_v acted_v ended_v is_match nm_len fm_len
+                match_scan nm_ex fm_ex act1 cendm =
               (* Clamp the evaluated slices: scan_eff = min(scan,
                  src_len); lens are max(0, raw). Unconditional slices
                  then stay in the total slice shapes (clamp at end,
@@ -4736,8 +4790,22 @@ and transform_unstring_stmt ctx u =
                                                mk_value (VBool false),
                                                mk_value (VBool true)),
                                              mk_value (VBool true))),
-                                         TLet (target, TVar new_val,
-                                           TLet (scan_v, TVar new_scan,
+                                         (let bind_target rest =
+                                            (* Lane 69 r10 (R9-B3): the
+                                               UNSTRING receiver binds
+                                               under its own
+                                               installation. *)
+                                            let t =
+                                              TLet (target, TVar new_val,
+                                                rest)
+                                            in
+                                            Transform_expr.tag_plain_write_binder
+                                              ctx ~target:target_idx target
+                                              t;
+                                            t
+                                          in
+                                          bind_target
+                                            (TLet (scan_v, TVar new_scan,
                                              TLet (examined_v,
                                                TVar new_examined,
                                                TLet (acted_v, TVar new_acted,
@@ -4745,7 +4813,7 @@ and transform_unstring_stmt ctx u =
                                                    chain_receivers finders p0
                                                      rest scan_v examined_v
                                                      acted_v
-                                                     ended_v)))))))))),
+                                                     ended_v))))))))))),
                                TPrimApp (PSliceByteString,
                                  [TVar scan_eff; TVar nm_len_ok;
                                   TVar src_var], knm3)),
@@ -4769,7 +4837,14 @@ and transform_unstring_stmt ctx u =
                       fst (Transform_expr.transform_identifier ctx tally)
                     in
                     TLetCont (knew, [t_new],
-                      TLet (tally, TVar t_new, mk_value VUnit),
+                      (let t =
+                         TLet (tally, TVar t_new, mk_value VUnit)
+                       in
+                       (* Lane 69 r10 (R9-B3): the UNSTRING tallying
+                          counter binds under its own installation. *)
+                       Transform_expr.tag_plain_write_binder ctx
+                         ~target:after_pointer tally t;
+                       t),
                       TPrimApp
                         (PAdd, [tally_old; TVar acted_v], knew))
               in
@@ -4777,7 +4852,12 @@ and transform_unstring_stmt ctx u =
                | None -> tally_term
                | Some ptr ->
                    TLetCont (kpend, [p_end],
-                     TLet (ptr, TVar p_end, tally_term),
+                     (let t = TLet (ptr, TVar p_end, tally_term) in
+                      (* Lane 69 r10 (R9-B3): the UNSTRING pointer
+                         binds under its own installation. *)
+                      Transform_expr.tag_plain_write_binder ctx
+                        ~target:after_targets ptr t;
+                      t),
                      TPrimApp (PAdd, [TVar p0_v; TVar examined_v], kpend)))
             in
             bind_delims delim_bound [] start_scan)))
@@ -4794,7 +4874,11 @@ and transform_set_stmt ctx = function
         id
         (Transform_expr.binding_kind_of ctx id);
       let value_term = Transform_expr.transform_operand ctx value in
-      TLet (id, value_term, mk_value VUnit)
+      let t = TLet (id, value_term, mk_value VUnit) in
+      (* Lane 69 r10 (R9-B3): the SET destination binds under its own
+         installation. *)
+      Transform_expr.tag_plain_write_binder ctx ~target:0 id t;
+      t
   | SetCondition (id, bool_val) ->
       let rec find_condition = function
         | [] -> None
@@ -4885,10 +4969,18 @@ and transform_set_stmt ctx = function
                         last.name
                 | _ -> var_name)
           in
-          TLet (write_name, value_term, mk_value VUnit)
+          let t = TLet (write_name, value_term, mk_value VUnit) in
+          (* Lane 69 r10 (R9-B3): the 88 write binds under the 88
+             occurrence's installation (the binder tag matches only
+             same-spelled binders; otherwise this is today's silent
+             bind). *)
+          Transform_expr.tag_plain_write_binder ctx ~target:0 id t;
+          t
       | None ->
           let bool_term = if bool_val then mk_value (VBool true) else mk_value (VBool false) in
-          TLet (id, bool_term, mk_value VUnit)
+          let t = TLet (id, bool_term, mk_value VUnit) in
+          Transform_expr.tag_plain_write_binder ctx ~target:0 id t;
+          t
 
 (** Transform SEARCH statement *)
 and transform_search_stmt ctx = function
@@ -5313,7 +5405,12 @@ and primop_call ~arity primop kname ctx call =
           let k = fresh_cont (kname ^ "_cont") in
           let r = fresh_var (kname ^ "_result") in
           TLetCont (k, [r],
-            TLet (result, TVar r, mk_value VUnit),
+            (let t = TLet (result, TVar r, mk_value VUnit) in
+             (* Lane 69 r10 (R9-B3): CALL RETURNING binds under its
+                own installation. *)
+             Transform_expr.tag_plain_write_binder ctx ~target:0 result
+               t;
+             t),
             TPrimApp (primop, unwrapped, k)))
 
 and unary_primop primop kname  = primop_call ~arity:1 primop kname
@@ -5348,9 +5445,15 @@ and value_of_output_asset ctx call =
           Transform_v3_helpers.output_asset_value_at_index_lookup ctx n
             ~policy_data_term ~name_data_term
       in
-      TLet (result,
-        lookup,
-        mk_value VUnit)
+      let t =
+        TLet (result,
+          lookup,
+          mk_value VUnit)
+      in
+      (* Lane 69 r10 (R9-B3): CALL RETURNING binds under its own
+         installation. *)
+      Transform_expr.tag_plain_write_binder ctx ~target:0 result t;
+      t
   | _ ->
       Error.raise (InvalidCallUsage
         "value-of-output-asset requires (N : Integer, policy, name) \
@@ -5382,9 +5485,15 @@ and value_of_input_asset ctx call =
           Transform_v3_helpers.input_asset_value_at_index_lookup ctx n
             ~policy_data_term ~name_data_term
       in
-      TLet (result,
-        lookup,
-        mk_value VUnit)
+      let t =
+        TLet (result,
+          lookup,
+          mk_value VUnit)
+      in
+      (* Lane 69 r10 (R9-B3): CALL RETURNING binds under its own
+         installation. *)
+      Transform_expr.tag_plain_write_binder ctx ~target:0 result t;
+      t
   | _ ->
       Error.raise (InvalidCallUsage
         "value-of-input-asset requires (N : Integer, policy, name) \
@@ -7205,7 +7314,8 @@ and transform_call_stmt ctx call =
     let lower = String.lowercase_ascii name in
     List.assoc_opt lower dispatch_table
   in
-  match call.call_target with
+  let call_term =
+    match call.call_target with
   | CallLiteral name ->
       (match resolve_name name with
        | Some builder -> builder ctx call
@@ -7298,6 +7408,17 @@ and transform_call_stmt ctx call =
             [id_term; mk_value (VByteString (Bytes.of_string name))], k_eq))
       ) dispatch_table
         (TError (Printf.sprintf "Unknown dynamic CALL target: %s" id))
+  in
+  (* Lane 69 r10 (R9-B3): every CALL builder binds [call.returning]
+     deep inside its own dispatched term; stamp those binders here
+     by physical identity (write_spans order: [returning?] — target
+     0), so later case-only reads resolve through the scope. *)
+  (match call.returning with
+  | None -> ()
+  | Some result ->
+      Transform_expr.tag_write_binders_deep ctx ~target:0 result
+        call_term);
+  call_term
 
 (** Transform multiple statements into sequenced CPS.
 

@@ -2079,17 +2079,9 @@ let check_cbl84_flow_scope ctx body =
         && a.line_end = b.line_end
         && a.col_end = b.col_end
       in
-      (* Span containment shared by the scope walk: the use's
-         innermost location wrapper can be operand-granular
-         (arithmetic and condition lowering wraps subexpressions)
-         while emission statements are statement-granular. *)
-      let within_stmt inner outer =
-        inner.filename = outer.filename
-        && (outer.line_start, outer.col_start)
-           <= (inner.line_start, inner.col_start)
-        && (inner.line_end, inner.col_end)
-           <= (outer.line_end, outer.col_end)
-      in
+      (* Lane 69 r10 (R9-B3): span containment is gone — untagged
+         writes are matched by occurrence tag, never by containment.
+         ([within_stmt] deleted with the writes-table fallback.) *)
       (* Lane 69 r9, rule 1: record lookup by occurrence identity.
          Every table entry carries its lowering sequence number,
          globally unique across all five tables; binder and
@@ -2254,52 +2246,27 @@ let check_cbl84_flow_scope ctx body =
               | Some (_, q) -> Some q
               | None -> None
             in
-            (* A recorded introduction is not a reference: the
-               binder the installing statement bound. *)
-            (match inst with
-            | Some _ -> ()
-            | None -> (
-                if List.exists (fun (n, _) -> n = x) scope then ()
-                else
-                  match resolve_bare_decl ctx x with
-                  | R_unknown -> (
-                      match cur with
-                      | None -> gap "write-anchor" dummy_loc x
-                      | Some c -> (
-                          match
-                            List.find_opt
-                              (fun (n, o, _, _) ->
-                                same_ident n x && loc_equal o c)
-                              writes
-                          with
-                          | Some (_, o, _, q) ->
-                              ignore (consider q x o scope)
-                          | None -> (
-                              let cands =
-                                List.filter
-                                  (fun (n, o, _, _) ->
-                                    same_ident n x && within_stmt o c)
-                                  writes
-                              in
-                              let span_size (s : loc) =
-                                (s.line_end - s.line_start,
-                                 s.col_end - s.col_start)
-                              in
-                              match
-                                List.sort
-                                  (fun (_, o1, _, q1) (_, o2, _, q2) ->
-                                    match
-                                      compare (span_size o1)
-                                        (span_size o2)
-                                    with
-                                    | 0 -> compare q1 q2
-                                    | c -> c)
-                                  cands
-                              with
-                              | (_, o, _, q) :: _ ->
-                                  ignore (consider q x o scope)
-                              | [] -> ())))
-                  | _ -> ()));
+            (* Lane 69 r10 (R9-B3): a plain-write TLet carries its
+               own unbound-write emission as an occurrence tag. The
+               write is checked against the scope outside the binder
+               it installs — identity rederived from the tag, never
+               by spelling, span or containment. A recorded
+               introduction (or any binder without a write tag) is
+               not a reference and is never self-considered. *)
+            List.iter
+              (fun wq ->
+                match
+                  List.find_opt (fun (_, _, _, q) -> q = wq) writes
+                with
+                | Some (name, op, _, _) ->
+                    ignore (consider wq name op scope)
+                | None ->
+                    gap "write-emission"
+                      (match cur with
+                      | Some l -> l
+                      | None -> dummy_loc)
+                      (Printf.sprintf "%s seq %d" x wq))
+              (Utils.cbl84_occ_tagged node);
             walk ((x, inst) :: scope) cur rest
         | (TLetCont (_, params, b, rest) as node) ->
             let tags = Utils.cbl84_binder_tagged node in
@@ -4323,6 +4290,71 @@ let check_plain_write_target ctx ?(introduction = false) ~target name =
     | Some base when not (is_iteration_binder ctx name) ->
         refuse_linkage_write_at ctx ~target ~written:name ~linkage:base
     | _ -> ()
+
+(** Lane 69 r10 (R9-B3): tag a plain-write TLet for a user name
+    (MOVE, COMPUTE, ADD, SUBTRACT, multi-target forms, UNSTRING,
+    STRING, SET, CALL RETURNING, INSPECT). The lowering creates an
+    installation record for the destination occurrence — keyed by the
+    parser-assigned occurrence id, at the destination's own
+    written-operand span — and stamps the TLet binder with it, so the
+    post-splice walk resolves later case-only reads through the scope
+    it traverses instead of hiding the installation behind an
+    untagged binder. When the write itself was recorded as an unbound
+    emission ([record_cbl84_unbound_write]/[check_plain_write_target],
+    R_unknown only), the TLet also carries that emission's sequence as
+    an occurrence tag; the walk rederives it from the tag and checks
+    the write against the scope outside the binder — never by
+    spelling or span. Introductions (VARYING/MAP/MATCHING
+    binders) never pass through here, so they stay exempt. *)
+let tag_plain_write_binder ctx ~target name node =
+  (* Generated plumbing (fresh temporaries, desugared identifiers)
+     has no source occurrence and is never tagged: the walk treats
+     such binders as plain scope entries, exactly as before. *)
+  match Utils.occ_id_of ctx.occ_identities name with
+  | None -> ()
+  | Some occ -> (
+      let def_loc = write_operand_loc ctx ~target in
+      let stmt_loc =
+        match !Utils.current_stmt_loc with
+        | Some l -> l
+        | None -> dummy_loc
+      in
+      let iseq =
+        Utils.cbl84_record_install ~occ:(Some occ) name def_loc stmt_loc
+      in
+      Utils.cbl84_tag_binder node [ (name, iseq) ];
+      match Utils.cbl84_find_write_occ occ with
+      | Some wq -> Utils.cbl84_tag_occ node wq
+      | None -> ())
+
+(** Lane 69 r10 (R9-B3): tag every [TLet] binder of [name] in an
+    already-built term. Some lowerings (CALL builtins) build their
+    destination TLet deep inside dispatched builders; the statement
+    level tags them here by physical identity of the bound name
+    ([==]), never by spelling. [target] is the destination's
+    written-operand index. The term itself is unchanged (tags ride
+    the side tables). Only [TLet] binders are stamped: lambda and
+    continuation parameters binding the same object (call-site
+    conduits) are not plain writes. *)
+let tag_write_binders_deep ctx ~target name term =
+  let tag node = tag_plain_write_binder ctx ~target name node in
+  let rec go t =
+    (match t with
+    | TLet (x, _, _) when x == name -> tag t
+    | _ -> ());
+    match t with
+    | TLet (_, e, rest) -> go e; go rest
+    | TLetCont (_, _, c, a) -> go c; go a
+    | TApp (f, args) -> go f; List.iter go args
+    | TContApp (_, args) -> List.iter go args
+    | TPrimApp (_, args, _) -> List.iter go args
+    | TIf (c, th, el) -> go c; go th; go el
+    | TSelect (e, _) -> go e
+    | TLocated (_, inner) -> go inner
+    | THalt x -> go x
+    | TValue _ | TVar _ | TError _ -> ()
+  in
+  go term
 
 (** Lane 69 r8, rule 1: record an unbound write emission for a
     WS-first counter/target position (INSPECT TALLYING and REPLACING

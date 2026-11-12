@@ -1989,11 +1989,20 @@ let count_body =
                 [mk_value (VInt 0)]),
               mk_value VUnit)))
       in
-      if id_is_already_data then
-        build_fix (mk_var item_var)
-      else
-        bind_primop PIData [mk_var item_var] needle_data
-          (build_fix (TVar needle_data))
+      let inspect_term =
+        (if id_is_already_data then
+          build_fix (mk_var item_var)
+        else
+          bind_primop PIData [mk_var item_var] needle_data
+            (build_fix (TVar needle_data)))
+      in
+      (* Lane 69 r10 (R9-B3): the TALLYING counter TLet binds the
+         counter occurrence itself when undeclared ([lookup_var] is
+         the identity there); stamp it so the post-splice check sees
+         the write (see [Transform_expr.tag_write_binders_deep]). *)
+      Transform_expr.tag_write_binders_deep ctx ~target:1 tallying
+        inspect_term;
+      inspect_term
 
 (** Transform INSPECT REPLACING statement into CPS code.
 
@@ -2213,6 +2222,14 @@ let transform_inspect_replacing ctx target replacing search_op replacement_op =
                pattern doesn't hit a type mismatch — CABOL alphanumeric
                literals are now VByteString everywhere. *)
             [mk_value (VInt 0); mk_value (VByteString Bytes.empty)]),
-          mk_value VUnit)),
+          mk_value VUnit)
+          |> (fun t ->
+               (* Lane 69 r10 (R9-B3): the REPLACING target binds
+                  the target occurrence itself when undeclared
+                  ([lookup_var] is the identity there); stamp it so
+                  the post-splice check sees the write. *)
+               Transform_expr.tag_plain_write_binder ctx ~target:0
+                 target t;
+               t)),
       TPrimApp (PLengthOfByteString, [search_term], k_patlen)),
     TPrimApp (PLengthOfByteString, [mk_var target_var], k_srclen))

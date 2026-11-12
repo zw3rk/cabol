@@ -369,6 +369,13 @@ let cbl84_record_write ?(occ = None) name op_loc stmt_loc =
     leaf of the same source occurrence carries the same identity —
     now the parser-assigned occurrence id, never a spelling or span
     comparison. [None] when the occurrence has no record. *)
+(* Lane 69 r10 (R9-B3): recover a recorded unbound-write emission
+   by occurrence id (see [cbl84_write_by_occ] above). The plain-write
+   TLet carries its write record's sequence as an occurrence tag;
+   the walk rederives the record from the tag — never by spelling or
+   span. *)
+let cbl84_find_write_occ occ = Hashtbl.find_opt cbl84_write_by_occ occ
+
 let cbl84_find_use_exact ?(occ = None) name op_loc =
   match occ with
   | Some q0 -> Hashtbl.find_opt cbl84_use_by_occ q0
@@ -411,12 +418,20 @@ let cbl84_occ_tagged node =
     (fun (n, qs) -> if n == node then qs else [])
     !cbl84_occ_tags
 
+(* Lane 69 r10 (R9-B3): a rebuild carries the whole occurrence
+   identity — binder stamps and occurrence tags together. Rebuilt
+   nodes denote the same source occurrence as their source; dropping
+   either half hides installations (unlocated gaps) or write
+   emissions (silent case-only writes). *)
 let cbl84_carry_binder ~from ~to_ =
   if from == to_ then ()
-  else
-    match cbl84_binder_tagged from with
+  else (
+    (match cbl84_binder_tagged from with
     | [] -> ()
-    | ps -> cbl84_binder_tags := (to_, ps) :: !cbl84_binder_tags
+    | ps -> cbl84_binder_tags := (to_, ps) :: !cbl84_binder_tags);
+    match cbl84_occ_tagged from with
+    | [] -> ()
+    | qs -> cbl84_occ_tags := (to_, qs) :: !cbl84_occ_tags)
 
 let cbl84_carry_occ ~from ~to_ =
   if from == to_ then ()
@@ -679,15 +694,17 @@ end
 
 (** Common CPS patterns *)
 module CpsPatterns = struct
-  (** Binary operation with continuation and assignment *)
-  let binary_op_assign op left right dest cont_prefix =
+  (** Binary operation with continuation and assignment. [bind_tag]
+      stamps the destination binder (lane 69 r10 R9-B3: the caller
+      passes its plain-write tagger); the default leaves generated
+      binders untagged. *)
+  let binary_op_assign ?(bind_tag = fun _ _ -> ()) op left right dest
+      cont_prefix =
     let k = fresh_cont cont_prefix in
     let result = fresh_var (cont_prefix ^ "_result") in
-    TLetCont
-      ( k,
-        [ result ],
-        TLet (dest, TVar result, mk_value VUnit),
-        TPrimApp (op, [ left; right ], k) )
+    let t = TLet (dest, TVar result, mk_value VUnit) in
+    bind_tag dest t;
+    TLetCont (k, [ result ], t, TPrimApp (op, [ left; right ], k))
 
   (** Unary operation with continuation *)
   let unary_op op arg cont_prefix =
@@ -760,8 +777,8 @@ module ListUpdate = struct
       destination array holds bytestrings (PIC X/A), [PIData]
       otherwise. Defaults to [PIData] so integer-producing callers
       (ADD/SUBTRACT) are unchanged. *)
-  let build_update ?(wrap_data = PIData) list_term cobol_idx new_value
-      dest_name body =
+  let build_update ?(wrap_data = PIData) ?(bind_tag = fun _ _ -> ())
+      list_term cobol_idx new_value dest_name body =
     let static_idx = max 0 (cobol_idx - 1) in
     if cobol_idx < 1 then
       TError (Printf.sprintf "Array index %d is not 1-based" cobol_idx)
@@ -807,7 +824,9 @@ module ListUpdate = struct
                | [] ->
                    (* carry_var holds the fully-rebuilt list; rebind to
                       dest_name for the caller. *)
-                   TLet (dest_name, TVar carry_var, body)
+                   let t = TLet (dest_name, TVar carry_var, body) in
+                   bind_tag dest_name t;
+                   t
                | h :: rest ->
                    let next = fresh_var "lu_acc" in
                    bind_primop PMkCons [TVar h; TVar carry_var] next
@@ -821,9 +840,10 @@ module ListUpdate = struct
   (** Continuation-style array update: produces a CPS term that binds
       [dest_name] to the updated list, then runs [body]. [wrap_data]
       selects the element constructor (G3; defaults to [PIData]). *)
-  let update_at_index ?wrap_data list_term static_idx new_value dest_name
-      body =
-    build_update ?wrap_data list_term static_idx new_value dest_name body
+  let update_at_index ?wrap_data ?(bind_tag = fun _ _ -> ()) list_term
+      static_idx new_value dest_name body =
+    build_update ?wrap_data ~bind_tag list_term static_idx new_value
+      dest_name body
 
   (** Update at a runtime (non-literal) COBOL 1-based index.
 
@@ -842,8 +862,9 @@ module ListUpdate = struct
 
       [wrap_data] selects the element constructor (G3; defaults to
       [PIData]). *)
-  let update_at_dynamic_index ?(wrap_data = PIData) list_term idx_term
-      new_value dest_name body =
+  let update_at_dynamic_index ?(wrap_data = PIData)
+      ?(bind_tag = fun _ _ -> ()) list_term idx_term new_value dest_name
+      body =
     (* This operand is consumed by the destination's one-based index
        conversion, even though that conversion follows internal continuations.
        Pin it when this update is built, before later statements are appended.
@@ -910,8 +931,12 @@ module ListUpdate = struct
          TLet (cobol_one, mk_value (VInt 1),
            let k_sub = fresh_cont "upd_zi" in
            TLetCont (k_sub, [zero_based_idx],
-             TLet (dest_name,
-               TApp (TApp (TVar update_fn, [list_term]), [TVar zero_based_idx]),
-               body),
+             (let t =
+                TLet (dest_name,
+                  TApp (TApp (TVar update_fn, [list_term]), [TVar zero_based_idx]),
+                  body)
+              in
+              bind_tag dest_name t;
+              t),
              TPrimApp (PSub, [index_use; TVar cobol_one], k_sub)))))
 end
