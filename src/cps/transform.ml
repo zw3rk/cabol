@@ -2736,6 +2736,38 @@ and transform_stmt_body ctx stmt =
                          ~raw:raw_store arr_term idx_term src_term arr
                          (mk_value VUnit))
                 in
+                (* Lane 80: record the stored element's
+                   representation for the typed-FUNCTION-argument
+                   read. A literal index records the stored kind (the
+                   wrap constructor determines the held value: [bData]
+                   holds bytes, [iData] an integer); a verbatim Data
+                   store chains a proven source-element kind, else the
+                   held value is Data of unproven inner kind. A dynamic
+                   index may write any element, so it invalidates the
+                   whole array. *)
+                (match idx with
+                 | OpInteger n ->
+                     let stored_elem_repr =
+                       if raw_store then
+                         (match src.node with
+                          | OpArrayAccess (arr2, [OpInteger m]) -> (
+                              match
+                                Transform_context.lane76_lookup_elem_repr
+                                  ctx arr2 m
+                              with
+                              | Transform_context.Lane76_bytes
+                              | Transform_context.Lane76_int as r -> r
+                              | _ -> Transform_context.Lane76_data)
+                          | _ -> Transform_context.Lane76_data)
+                       else if wrap_data = PBData then
+                         Transform_context.Lane76_bytes
+                       else Transform_context.Lane76_int
+                     in
+                     Transform_context.lane76_record_elem_repr ctx arr n
+                       stored_elem_repr
+                 | _ ->
+                     Transform_context.lane76_invalidate_array_elems ctx
+                       arr);
                 Transform_expr.check_move_literal_width ctx src dest;
                 t
             | _ ->
@@ -2842,6 +2874,17 @@ and transform_stmt_body ctx stmt =
                  let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
+                   (* Lane 80: arithmetic stores [iData] of the native
+                      sum, so a literal index records Int; a dynamic
+                      index may write any element, so it invalidates the
+                      whole array. *)
+                   (match idx with
+                    | OpInteger n ->
+                        Transform_context.lane76_record_elem_repr ctx arr
+                          n Transform_context.Lane76_int
+                    | _ ->
+                        Transform_context.lane76_invalidate_array_elems
+                          ctx arr);
                    match idx with
                    | OpInteger n ->
                        ListUpdate.update_at_index arr_term n (TVar sum) arr
@@ -2949,6 +2992,17 @@ and transform_stmt_body ctx stmt =
                  let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
+                   (* Lane 80: arithmetic stores [iData] of the native
+                      difference, so a literal index records Int; a
+                      dynamic index may write any element, so it
+                      invalidates the whole array. *)
+                   (match idx with
+                    | OpInteger n ->
+                        Transform_context.lane76_record_elem_repr ctx arr
+                          n Transform_context.Lane76_int
+                    | _ ->
+                        Transform_context.lane76_invalidate_array_elems
+                          ctx arr);
                    match idx with
                    | OpInteger n ->
                        ListUpdate.update_at_index arr_term n (TVar diff) arr
@@ -9164,7 +9218,8 @@ let transform_procedure ctx proc_div =
       in
       let lane76_guard_para lower =
         let saved = Transform_context.lane76_snapshot_repr ctx in
-        List.iter (Transform_context.lane76_invalidate_repr ctx)
+        List.iter
+          (Transform_context.lane76_invalidate_name_for_writes ctx)
           lane76_para_drop;
         let result = lower () in
         Transform_context.lane76_restore_repr ctx saved;
@@ -9417,7 +9472,8 @@ let transform_procedure ctx proc_div =
                      argument values, which vary by call site — a
                      shared chunk binds no site's representation. *)
                   List.iter
-                    (Transform_context.lane76_invalidate_repr ctx)
+                    (Transform_context.lane76_invalidate_name_for_writes
+                       ctx)
                     spec.overrides;
                   let body =
                     transform_stmts_with_tail ~cps_tail:kapp

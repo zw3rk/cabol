@@ -286,6 +286,26 @@ val lane76_invalidate_repr :
 val lane76_lookup_repr :
   context -> Cabol_common.Ast.identifier -> lane76_value_repr
 
+(** Lane 80: record the representation a lowering bind establishes
+    for element [idx] (1-based literal) of DATA table [arr]. *)
+val lane76_record_elem_repr :
+  context -> Cabol_common.Ast.identifier -> int -> lane76_value_repr -> unit
+
+(** Lane 80: the reaching representation of element [idx] of [arr],
+    or [Lane76_unknown] when nothing proves it. *)
+val lane76_lookup_elem_repr :
+  context -> Cabol_common.Ast.identifier -> int -> lane76_value_repr
+
+(** Lane 80: invalidate every tracked element of the array [arr]. *)
+val lane76_invalidate_array_elems :
+  context -> Cabol_common.Ast.identifier -> unit
+
+(** Lane 80: invalidate [id] and every tracked element of the array
+    [id] names (no-op for a pure scalar). Use at every
+    write-list-driven invalidation (loop exits, PERFORM boundaries). *)
+val lane76_invalidate_name_for_writes :
+  context -> Cabol_common.Ast.identifier -> unit
+
 (** Join two reaching representations: agreement keeps it, any
     disagreement is [Lane76_unknown] (main's behaviour
     byte-for-byte). *)

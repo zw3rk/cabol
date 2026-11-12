@@ -10517,6 +10517,20 @@ and transform_operand ?(whole = None) ?loc ctx op =
                      name for [OpQualifiedArray], matching
                      [operand_type] in validation), including its
                      integer fallback for a missing PIC. *)
+                  | OpArrayAccess (arr, [OpInteger n]) as arr_op -> (
+                      (* Lane 80: unwrap a proven element by its own
+                         representation; anything unproven keeps main's
+                         element unwrap byte-for-byte. *)
+                      match
+                        Transform_context.lane76_lookup_elem_repr ctx arr
+                          n
+                      with
+                      | Transform_context.Lane76_bytes -> true
+                      | Transform_context.Lane76_int -> false
+                      | _ -> (
+                          match array_elem_unwrap_primop ctx arr_op with
+                          | Some PUnBData -> true
+                          | _ -> false))
                   | OpArrayAccess _ as arr_op ->
                       (match array_elem_unwrap_primop ctx arr_op with
                        | Some PUnBData -> true

@@ -617,6 +617,55 @@ let lane76_lookup_repr ctx id =
   | Some r -> r
   | None -> Lane76_unknown
 
+(** Lane 80: element-level reaching representation. A DATA-table
+    element's held value is tracked per [(array, 1-based literal
+    index)] under a composite key [[ARR#idx]] in the same cell, so
+    snapshots, restores and branch joins handle it with no extra
+    merge code (those walk keys agnostically). COBOL user names never
+    contain ['#'], so element keys cannot collide with scalar keys.
+    Dynamic-index writes and any other statement that may write an
+    unknown element invalidate every index of the array
+    ([lane76_invalidate_array_elems]). *)
+let lane76_elem_key arr idx = lane76_key arr ^ "#" ^ string_of_int idx
+
+let lane76_record_elem_repr ctx arr idx repr =
+  ctx.lane76_value_repr :=
+    (lane76_elem_key arr idx, repr) :: !(ctx.lane76_value_repr)
+
+let lane76_lookup_elem_repr ctx arr idx =
+  match
+    List.assoc_opt (lane76_elem_key arr idx) !(ctx.lane76_value_repr)
+  with
+  | Some r -> r
+  | None -> Lane76_unknown
+
+let lane76_invalidate_array_elems ctx arr =
+  let prefix = lane76_key arr ^ "#" in
+  let plen = String.length prefix in
+  let keys =
+    List.fold_left
+      (fun acc (k, _) ->
+        if String.length k >= plen
+           && String.sub k 0 plen = prefix
+           && not (List.mem k acc)
+        then k :: acc
+        else acc)
+      [] !(ctx.lane76_value_repr)
+  in
+  List.iter
+    (fun k ->
+      ctx.lane76_value_repr :=
+        (k, Lane76_unknown) :: !(ctx.lane76_value_repr))
+    keys
+
+(** Invalidate [id] and every tracked element of the array [id]
+    names (no-op for a pure scalar: user names never contain ['#']).
+    Use at every write-list-driven invalidation (loop exits, PERFORM
+    boundaries), where the list may carry an array base name. *)
+let lane76_invalidate_name_for_writes ctx id =
+  lane76_invalidate_repr ctx id;
+  lane76_invalidate_array_elems ctx id
+
 (** Join two reaching representations: agreement keeps it, any
     disagreement is [Lane76_unknown] (main's behaviour
     byte-for-byte). *)
