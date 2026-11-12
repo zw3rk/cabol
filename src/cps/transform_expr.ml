@@ -8178,7 +8178,22 @@ let lane76_reaching_repr ctx op =
                     else Transform_context.Lane76_data
                 | _ -> Transform_context.Lane76_unknown)
             | _ -> Transform_context.Lane76_unknown)
-        | r -> r)
+        | r -> (
+            (* Lane 80: a SELECT-bound scalar never consults the
+               cell. The environment-installed SELECT binding
+               shadows any VALUE initialiser (and any other cell
+               entry recorded under the spelling) at every
+               procedure read — the read binds the SELECT scalar,
+               not the WORKING-STORAGE storage — so a VALUE-init
+               cell (e.g. Int from VALUE 7) is stale by
+               construction, exactly like a REDEFINES alias cell
+               above. The live binder fact answers (Data, or Data
+               for a UTXO-REFERENCE TxOutRef term); a
+               written/re-bound SELECT name falls to Unknown, i.e.
+               main's behaviour byte-for-byte. *)
+            match resolve_bare_decl ctx id with
+            | R_select _ as rd -> of_binder_fact id (D_bare rd)
+            | _ -> r))
   in
   match op with
   | Cabol_common.Ast.OpIdentifier id -> bare_repr id
