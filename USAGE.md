@@ -259,29 +259,101 @@ with no entry clauses compiles to the fail-closed always-reject stub with
 one warning naming the entry rule; the uplc.map and the blueprint record
 it under `fail_closed`.
 
-The locked vesting route applies the classes. The CardaLog typed
-purpose-gated path (`purpose(spending|minting|rewarding|certifying|voting|proposing).`
-plus a nullary user head) applies `ledger-context`
-(the purpose tag itself is always checked); `fault-guards` has no
-check to drop there — no builtin follows a kind test — so turning it
-off changes nothing; `--unchecked=purpose`
-stays refused there. Any other route rejects a source or a command
-line that leaves a class off, as a located `file:line:col` diagnostic
-that names that route and the classes left off. `--checked=all`
-leaves every class on, so those routes compile.
+The CardaLog locked vesting route applies every class.
+`--unchecked=ledger-context` drops the envelope kind/arity checks
+(the locked readers keep their own exact-shape reads). `--unchecked=purpose`
+changes the locked output (the route proves the purpose); valid
+contexts keep their verdict. `--unchecked=fault-guards` is a no-op at
+default (D2 already drops those guards) and changes the output at `-O1`.
+
+The CardaLog typed purpose-gated path (an explicit
+`purpose(spending|minting|rewarding|certifying|voting|proposing).`
+fact, or a plain nullary user head with implicit Spending —
+`go.`, `?- go.`, `go :- always_accept.` — plus that nullary head)
+honours `ledger-context` (the purpose tag
+itself is always checked) and `fault-guards` (the structural guards
+drop so the following builtin faults instead of failing a named check;
+payload kind probes, tag equalities and the surplus test stay, so those
+rows still reject with the error term). `--unchecked=purpose` stays
+refused there. Any other route rejects a source or a command line that
+leaves a class off, as a diagnostic that names that route and the
+classes left off (all are located `file:line:col` except AdaBasic
+`contract compile`, noted below). `--checked=all` leaves every class
+on, so those routes compile.
 `compare --profile unchecked` is under Cost measurement and guard.
 
-The FC06 dispatch route
-(`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`)
-does not thread the check policy (pre-existing): it emits the full
-`ledger-context` checks under every flag, so `--unchecked=ledger-context`
-leaves its output byte-identical to the checked output (verified with
-`cmp`). Disclosed cost of the ignored flag, measured on the valid claim
-with the pinned fee rule (44·flat + 0.0577·mem + 0.0000721·cpu), MAIN vs
-HEAD: default 717 → 802 flat bytes (fee 35620.38 → 40595.25,
-+4974.87 lovelace); -O1 1477 → 1887 flat bytes (fee 74902.23 →
-96990.64, +22088.41 lovelace). Threading the policy into this route is
-out of scope.
+The CardaLog FC05 and FC06 dispatch routes
+(`examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog`,
+`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`)
+thread the effective policy into the shared purpose-shape gate:
+`--unchecked=ledger-context` drops the envelope kind/arity checks and
+`--unchecked=fault-guards` drops the structural guards, exactly as on
+the purpose-gated path (the purpose tag and the arms' own exact-shape
+reads stay, so those rows still reject by name). Checked-default D2
+exception: the dispatch gate strips D2 to reproduce the checked
+baseline, so the dispatch default keeps its named guards — unlike the
+blanket default-D2 rule elsewhere. Dispatch and locked ledger-off
+semantics differ, so no route-equivalence is claimed: `ctx:tag1`,
+`ctx:arity4`, `txinfo:tag1` and `txinfo:17` reject by name on dispatch
+but accept on locked, while surplus ScriptInfo fields
+(`payload.root.2:extra_field`, `si:arity_plus1`, `si:arity_plus1_dup`)
+accept on dispatch but reject by name on locked; valid contexts accept
+and user-data verdicts never change on either.
+
+The other typed exact ports thread no policy, so a class they cannot
+drop is refused with located `CLOG-E2840` (`route typed refuses ...`)
+instead of compiling the checked program silently: `constr_redeemer`,
+bound-hex, signer-count, signer-validity, signer-paid, signer-only,
+paid-sum, validity-only, mints-exactly-one, SHA256/signer, the FC05
+exact claim and cancel, custodian-cancel, and the FC06 exact claim and
+refund ports refuse `ledger-context` and `fault-guards`. The CardaLog
+bounded-auth port likewise refuses `ledger-context`/`fault-guards`.
+`--unchecked=purpose` is refused on the whole typed route.
+
+Per-route treatment (same at default and `-O1` unless noted; refusals
+name the route; all refusals are located `file:line:col` diagnostics
+except AdaBasic `contract compile`):
+
+- CABOL cardano backend: honours all three classes. R1 (no purpose)
+  compiles under every flag with identical output (no ledger shape to
+  read). Midnight: refuses (`[CABOL-CHECK-ROUTE] route midnight`).
+- PasCard locked surface: honours (all three; `fault-guards` at default
+  O3 is a no-op by the D2 rule, changes output at `-O1`). Canonical,
+  menhir, legacy, nongoal: refuse (`[PASC-CHECK-ROUTE] route ...`).
+  Legacy is retired and fails without the flag too.
+- AdaBasic general route (locked fixture, general programs, R2):
+  honours (same D2 note). `contract compile` / `compile-contract`:
+  refuses every class with an unlocated error (`error: route contract
+  refuses unchecked check classes: ...`, no `file:line:col`; behaviour
+  unchanged). Pure, core, value, datum, validity-end, rewarding,
+  minting, governance, context, structural, parameters, narrowing:
+  refuse (`[ABAS-CHECK-ROUTE] route ...`, located). Legacy is retired
+  and fails identically with and without the flag.
+- Karda locked route: honours (same D2 note). Canonical, constr,
+  narrowing, script-argument: refuse (`KARD-E2840 route ...`).
+- CardaLog locked route: honours `ledger-context`, `fault-guards`
+  (`-O1` only; default is a D2 no-op) and `purpose`. Since lane 78,
+  `--unchecked=fault-guards` at `-O1` also drops the shared
+  purpose-shape gate's structural guards (named checks become builtin
+  faults); verdicts are unchanged and the default output is unchanged.
+- CardaLog typed purpose-gated path: honours `ledger-context` and
+  `fault-guards`; refuses `purpose` (located `CLOG-E2840`).
+- CardaLog FC05/FC06 dispatch: honour `ledger-context` and
+  `fault-guards` (D2-off gate, disclosed above); refuse `purpose`
+  (located `CLOG-E2840`).
+- CardaLog fixed exact ports (`constr_redeemer`, bound-hex,
+  signer-count, signer-validity, signer-paid, signer-only, paid-sum,
+  validity-only, mints-exactly-one, SHA256/signer, FC05 exact
+  claim/cancel, custodian-cancel, FC06 exact claim/refund) and
+  bounded-auth: refuse `ledger-context`/`fault-guards` (located
+  `CLOG-E2840` `route typed refuses ...`); `purpose` is refused at the
+  route top.
+- CardaLog public `compile --source ...`: refuses every class (located
+  `CLOG-E2840`). Surface, legacy, narrowing-outside-`compile`: refuse
+  or fail closed.
+
+An unknown class is an error listing the known classes, in all five
+compilers.
 
 ## LINKAGE items are read-only (CBL-57)
 

@@ -22,10 +22,13 @@
     [txinfo-arity] the ScriptContext/TxInfo envelope,
     [txoutref-walk] the nested TxOutRef walk, [field-kinds] the
     chooseData kind probes). All-on output is unchanged.
-    - [fault-guards] off changes nothing on this route: the kind
-      tests below guard no builtin (a rejected value never reaches one),
-      so per ruling 18 they are [ledger-context] tests, not fault
-      guards. Tag equalities, arity walks and kind tests all stay.
+    Lane 78r2 B2: [fault-guards] off drops the structural guards a
+    faulting builtin follows ([with_pair]'s kind test before
+    [PUnConstrData], the per-step null tests before
+    [PHeadList]/[PTailList]), so a malformed shape faults instead of
+    failing a named check; verdicts are unchanged. Tag equalities, the
+    end surplus tests and the payload [expect_kind] probes stay: no
+    faulting builtin follows them.
 
     The payload law per purpose (ledger on): the constructor tags the
     ledger fixes plus the first-level Data kind of every field. Nested
@@ -182,11 +185,18 @@ let gate_term ?(skip_txinfo_envelope = false) ~policy ~purpose
   let txinfo_arity_on = CP.class_on policy CP.Txinfo_arity in
   let txoutref_on = CP.class_on policy CP.Txoutref_walk in
   let kinds_on = CP.class_on policy CP.Field_kinds in
+  (* Lane 78r2 B2: fault-guards off drops the structural guards below
+     so the following builtin faults; the checked default (class on)
+     keeps every named guard, byte-identical to before. *)
+  let fault_guards = CP.class_on policy CP.Fault_guards in
   (* constr_skips terminal rule, specialised: tag checks are never
      skipped on this route (purpose stays on); arity and kind checks
-     follow ledger-context. Fault-guards has nothing to drop here: no
-     builtin follows a kind test, so a reject stays the error term
-     whether or not fault-guards is on (ruling 18). *)
+     follow ledger-context. Lane 78r2 B2: with fault-guards off the
+     structural guards drop so the following builtin faults (ruling
+     18): the [with_pair] kind test before [PUnConstrData] and the
+     per-step null tests before [PHeadList]/[PTailList]. Payload
+     [expect_kind] probes and tag equalities stay: no faulting builtin
+     follows them. *)
   let check_kind = ledger && kinds_on in
   let check_envelope_arity = ledger && txinfo_arity_on in
   let check_payload_arity = ledger && si_payload_on in
@@ -262,12 +272,13 @@ let gate_term ?(skip_txinfo_envelope = false) ~policy ~purpose
      D2 (user decision 2026-11-05): with the D2 bit set (default/O3
      level) the kind test drops — the unguarded [PUnConstrData] faults
      on a non-Constr, so the reject kind moves from check to evaluator
-     with the verdict unchanged; -O0/-O1 keep every named check. The
-     [expect_kind] probes below stay regardless: no builtin follows a
-     field-kind test on this route (ruling 18), so dropping one would
-     be fail-open. *)
+     with the verdict unchanged; -O0/-O1 keep every named check. Lane
+     78r2 B2: [--unchecked=fault-guards] drops it at every level for
+     the same reason. The [expect_kind] probes below stay regardless:
+     no builtin follows a field-kind test on this route (ruling 18),
+     so dropping one would be fail-open. *)
   let with_pair name k =
-    if (not check_kind) || CP.d2_on policy then
+    if (not check_kind) || CP.d2_on policy || not fault_guards then
       bind1 C.PUnConstrData [ var name ] (fun pair -> k pair)
     else
       let constrs = List.init 6 (fun i -> B.bool sp (i = kind_constr)) in
@@ -307,15 +318,16 @@ let gate_term ?(skip_txinfo_envelope = false) ~policy ~purpose
      level) the per-step null tests drop — [PHeadList]/[PTailList]
      fault on an empty list, so a short list is still rejected (by the
      evaluator instead of the named check); -O0/-O1 keep every named
-     check. The end surplus test stays under D2: no builtin faults on
-     a long list. *)
+     check. Lane 78r2 B2: [--unchecked=fault-guards] drops them at
+     every level for the same reason. The end surplus test stays under
+     both: no builtin faults on a long list. *)
   let rec take_fields ~strict fields n acc k =
     if n = 0 then
       if not strict then k (List.rev acc)
       else
         bind1 C.PNullList [ var fields ] (fun is_null ->
             B.if_ sp (var is_null) (k (List.rev acc)) (error ()))
-    else if (not strict) || CP.d2_on policy then
+    else if (not strict) || CP.d2_on policy || not fault_guards then
       bind1 C.PHeadList [ var fields ] (fun head ->
           bind1 C.PTailList [ var fields ] (fun tail ->
               take_fields ~strict tail (n - 1) (head :: acc) k))

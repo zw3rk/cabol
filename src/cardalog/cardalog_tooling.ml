@@ -2244,11 +2244,31 @@ let refusal_failure ~filename ~route policy =
           message;
         }
 
-(** Lane 48: the typed route honours [ledger-context] and
-    [fault-guards] on its purpose-gated path ([Family_ports]), so on the
-    product route only a [purpose] suppression is refused here. Every
-    other product route, and every public route, keeps the historical
-    rule: any suppression is refused. *)
+(* Lane 78 (predicate relocated lane 78r4): the effective policy when it
+   suppresses a check class the bounded-auth port cannot drop ([None]
+   when the port may compile). Same predicate [Family_ports] applies on
+   its residual path; this copy reads the same private ambient offered
+   policy instead of a [Family_ports] export, so the installed
+   [Family_ports] interface keeps its approved digest. *)
+let bounded_refusal_policy () =
+  let policy = Cardalog_public_private.offered_check_policy_or_all_on () in
+  if
+    (not
+       (Cabol_common.Check_policy.class_on policy
+          Cabol_common.Check_policy.Ledger_context))
+    || not
+         (Cabol_common.Check_policy.class_on policy
+            Cabol_common.Check_policy.Fault_guards)
+  then Some policy
+  else None
+
+(** Lane 48, narrowed lane 78r2 B1: the typed route honours
+    [ledger-context] and [fault-guards] on its purpose-gated and
+    dispatch paths ([Family_ports]) and refuses them with CLOG-E2840 on
+    the fixed exact ports, so on the product route only a [purpose]
+    suppression is refused here. Every other product route, and every
+    public route, keeps the historical rule: any suppression is
+    refused. *)
 let product_typed_refusal ~filename ~route policy =
   if Cabol_common.Check_policy.class_on policy Cabol_common.Check_policy.Purpose then
     None
@@ -2324,6 +2344,23 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
         | Ok () ->
         match prepare_bounded_auth_structured_with ~requested_optimization ~input_file with
         | Ok prepared -> (
+            (* Lane 78 (timing corrected lane 78r2): the bounded-auth
+               lower threads no check policy, so a class it cannot drop
+               is refused here (CLOG-E2840, route typed) instead of
+               publishing the checked program silently. Prepare already
+               lowered above ([Bounded_auth_cps.compile_with]), so the
+               refusal fires after lowering but before publication.
+               [purpose] off never reaches here: the product guard above
+               refuses it first. *)
+            let refusal =
+              match bounded_refusal_policy () with
+              | None -> None
+              | Some policy ->
+                  refusal_failure ~filename:input_file ~route:"typed" policy
+            in
+            match refusal with
+            | Some failure -> Error failure
+            | None -> (
             (* R4-P1: a bounded-auth (typed-surface) program declares no
                canonical PARAM binders. A non-empty sidecar would silently
                deploy nothing, so it is refused (count mismatch) instead of
@@ -2344,7 +2381,7 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
                           "this program declares no deployment parameters; the \
                            sidecar supplies values for none of them (SUB-PARAM-1: \
                            values bind declared leading binders only)";
-                      }))
+                      })))
         | Error failure -> (
             (* Ownership invariant: parse and IO failures are final. A
                bounded-auth miss that is not parse/IO may reach Family_ports

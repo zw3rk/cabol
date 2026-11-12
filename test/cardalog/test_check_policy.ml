@@ -6,6 +6,7 @@ module CP = Cabol_common.Check_policy
 module Surface = Cabol_cardalog.Locked_surface
 module Lower = Cabol_cardalog.Locked_lower
 module Tooling = Cabol_cardalog.Cardalog_tooling
+module FP = Cabol_cardalog.Family_ports
 
 let fixture =
   let root =
@@ -114,6 +115,118 @@ let test_surface_refuses ctx =
       assert_bool "route" (contains text "surface");
       assert_bool "class" (contains text "purpose")
 
+(* Lane 78: the bounded-auth port threads no check policy, so a class
+   it cannot drop is refused (CLOG-E2840, route typed) instead of
+   compiling the checked program silently. The in-source directive
+   origin is pinned here; the command line routes through the same
+   effective policy. *)
+let bounded_source_with_directive ~directive ctx =
+  let root =
+    match Sys.getenv_opt "CARDALOG_WORKSPACE_ROOT" with
+    | Some root -> root
+    | None -> Sys.getcwd ()
+  in
+  let path =
+    Filename.concat root "test/cardalog/fixtures/lc2_bounded_auth.clog"
+  in
+  let source = read path in
+  let dir = bracket_tmpdir ctx in
+  let out_path = Filename.concat dir "bounded.clog" in
+  Out_channel.with_open_text out_path (fun oc ->
+      Out_channel.output_string oc (directive ^ "\n" ^ source));
+  out_path
+
+let assert_bounded_refused ~label path =
+  match
+    Tooling.compile_bounded_auth_structured ~params_sidecar:None
+      ~input_file:path
+  with
+  | Ok _ -> assert_failure (label ^ ": bounded route accepted an unchecked class")
+  | Error failure ->
+      let text = Tooling.format_compile_failure failure in
+      assert_bool (label ^ ": code") (contains text "CLOG-E2840");
+      assert_bool (label ^ ": refusal")
+        (contains text "refuses unchecked check classes");
+      assert_bool (label ^ ": route") (contains text "route typed")
+
+let test_bounded_refuses_ledger_context ctx =
+  assert_bounded_refused ~label:"ledger-context"
+    (bounded_source_with_directive ~directive:":- unchecked(ledger_context)." ctx)
+
+let test_bounded_refuses_fault_guards ctx =
+  assert_bounded_refused ~label:"fault-guards"
+    (bounded_source_with_directive ~directive:":- unchecked(fault_guards)." ctx)
+
+(* Lane 78r2 B1: the fixed-fragment exact ports thread no check
+   policy, so a class they cannot drop is refused (CLOG-E2840, route
+   typed) instead of compiling the checked program silently — the same
+   claim-then-refuse contract as the bounded-auth port. A miss still
+   falls through to the next port. The checked twin proves the port
+   claims the program, so the refusal cell cannot pass vacuously. *)
+let typed_root =
+  match Sys.getenv_opt "CARDALOG_WORKSPACE_ROOT" with
+  | Some root -> root
+  | None -> Sys.getcwd ()
+
+let exact_port_cases =
+  [
+    ( "constr-redeemer",
+      "pred constr_redeemer(integer::in) is semidet.\n\
+       pred claim() is semidet.\n\
+       claim() :- constr_redeemer(1).\n" );
+    ("validity-only", read (Filename.concat typed_root "examples/cardalog/shared_valid_from.clog"));
+    ( "fc05-claim",
+      read
+        (Filename.concat typed_root
+           "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog") );
+  ]
+
+let assert_exact_checked ~label src =
+  match FP.try_typed_residual_with ~filename:(label ^ ".clog") src with
+  | None -> assert_failure (label ^ ": checked program claimed by no route")
+  | Some outcome ->
+      let open Cabol_backend in
+      (match outcome.Compile.artifacts with
+      | None ->
+          assert_failure
+            (label ^ ": checked program failed: " ^ diag_text outcome.Compile.diagnostics)
+      | Some _ -> ())
+
+let assert_exact_refused ~label src directive =
+  match FP.try_typed_residual_with ~filename:(label ^ ".clog") (directive ^ "\n" ^ src) with
+  | None -> assert_failure (label ^ ": no route claimed the program")
+  | Some outcome ->
+      let open Cabol_backend in
+      (match outcome.Compile.artifacts with
+      | Some _ ->
+          assert_failure (label ^ ": exact port compiled under an unchecked class")
+      | None -> ());
+      assert_bool (label ^ ": expected a compile error")
+        (Diagnostic.has_error outcome.Compile.diagnostics);
+      let codes =
+        List.map (fun (d : Diagnostic.t) -> d.Diagnostic.code) outcome.Compile.diagnostics
+      in
+      assert_bool (label ^ ": expected CLOG-E2840, got " ^ String.concat "," codes)
+        (List.mem "CLOG-E2840" codes);
+      assert_bool (label ^ ": route typed")
+        (List.exists
+           (fun (d : Diagnostic.t) -> contains d.Diagnostic.message "route typed refuses")
+           outcome.Compile.diagnostics)
+
+let test_exact_ports_refuse_ledger_context _ =
+  List.iter
+    (fun (label, src) ->
+      assert_exact_checked ~label src;
+      assert_exact_refused ~label:(label ^ "/ledger-context") src ":- unchecked(ledger_context).")
+    exact_port_cases
+
+let test_exact_ports_refuse_fault_guards _ =
+  List.iter
+    (fun (label, src) ->
+      assert_exact_checked ~label src;
+      assert_exact_refused ~label:(label ^ "/fault-guards") src ":- unchecked(fault_guards).")
+    exact_port_cases
+
 let test_command_line_origin _ =
   let lines = CP.warning_lines (policy_off "purpose") in
   assert_bool "command line" (contains (List.hd lines) "command line");
@@ -186,6 +299,10 @@ let suite =
          "unknown class" >:: test_unknown_class;
          "checked beats source" >:: test_checked_beats_source;
          "surface route refuses" >:: test_surface_refuses;
+         "bounded refuses ledger-context" >:: test_bounded_refuses_ledger_context;
+         "bounded refuses fault-guards" >:: test_bounded_refuses_fault_guards;
+         "exact ports refuse ledger-context" >:: test_exact_ports_refuse_ledger_context;
+         "exact ports refuse fault-guards" >:: test_exact_ports_refuse_fault_guards;
          "command line origin" >:: test_command_line_origin;
          "default identical" >:: test_default_identical;
          "classes change uplc" >:: test_classes_change_uplc;
