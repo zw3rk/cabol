@@ -3165,26 +3165,46 @@ program) plus one non-Constr-SI cell each at default and -O1 in
 
 ### DEBT-R2-CARDALOG-REDUNDANT-SI-HEAD-CHECK: the R2 head kind check stays when the body later narrows the ScriptInfo (open, cost-only)
 
-**OPEN (recorded 2026-11-12, lane 77r3; review r1 N2).** `lower_si`
-fires for every variable/ignored ScriptInfo field of a `script_context`
-head, before the body runs. When the body later narrows the ScriptInfo
-itself (e.g. `main(script_context(_Tx,_R,Info)) :-
+**OPEN (recorded 2026-11-12, lane 77r3; review r1 N2; narrowed 2026-11-12,
+lane 79r1).** `lower_si` fires for every variable/ignored ScriptInfo field
+of a `script_context` head, before the body runs. When the body later
+narrows the ScriptInfo itself (e.g. `main(script_context(_Tx,_R,Info)) :-
 spending_outref(Info,_Ref).`), both walks run: the head check rejects
 every non-Spending and non-Constr SI identically on MAIN and HEAD, so
 verdicts never change, but HEAD pays the redundant walk (review-measured
 +5 flat bytes at default, 157 -> 162, about +220 lovelace, and +44 at
--O1, 500 -> 544). The lane-77 exemption ("never a purpose constructor,
-whose own walk proves the kind") covers head patterns only, not body
-narrowing. A body-narrowing exemption would need the same
-every-path-decodes proof the lane-71 skip analysis runs for TxInfo.
+-O1, 500 -> 544; lane-79 narrow probe at 327 default / 984 -O1, unchanged).
+The lane-77 exemption ("never a purpose constructor, whose own walk proves
+the kind") covers head patterns only, not body narrowing. Lane 79 assessed
+the body-narrowing exemption and left the code unchanged: per-site D2
+equivalence holds (both the head check and a body purpose-constructor narrow
+go through `expect_data_tag ~fault:true`, `src/cardalog/locked_lower_common.ml:502`,
+dropping to the bare unwrap under the identical `skip_kind` conditions), but
+verdict identity additionally needs the narrow to dominate every path that
+could otherwise fail or accept (a pre-narrow failing goal, or a later clause
+accepting without narrowing, diverges from the head-first fault, including
+reject_kind). So the sound rule is first-goal dominance plus a recursive
+every-path narrow proof through inlined helpers/libraries with memo and
+cycle guard, mirroring the lane-71 `txinfo_skip_*` analysis
+(`src/cardalog/locked_lower.ml:928-1077`, `T.goal` has only
+`G_call`/`G_compare`/`G_aggregate`/`G_not` so the shape is bounded, and only
+`P_constr` callee heads count since literals/records have different fault
+behavior): roughly 100 lines in the verdict-critical path plus its own
+verdict-matrix proof, for a cost-only +5B/+44B. A later session can implement
+that rule; until then the head check stays.
 
-### DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA: R2 mint-view bodies unwrap the ScriptInfo twice (open, cost-only)
+### DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA: R2 mint-view bodies unwrap the ScriptInfo twice (closed, cost-only)
 
-**OPEN (recorded 2026-11-12, lane 77r3; review r1 N3).**
-`expect_data_kind` (`src/karda/locked_emit.ml`) does not register the
-unwrap as an opening, so in an R2 body that reads a mint view
-`derive_own_policy` (the `lookup_opening scriptinfo = None` branch)
-unwraps the same cell again: double `unConstrData`. Cost only; the D2
-fault set stays exactly the non-Constr Data. The `~is_r2` threading
-through the six `emit_stmts` sites is mechanical and readable; a field
-in `lenv` or a `cp_kind` ref would save the churn but is not required.
+**CLOSED (recorded 2026-11-12, lane 77r3; review r1 N3; fixed 2026-11-12,
+lane 79r1, commit 17c9056ae).** The R2 ScriptInfo kind check now opens the
+cell (`open_cell ~guard:true` in `emit_stmts`, `src/karda/locked_emit.ml`),
+so `derive_own_policy` reuses its tag and fields instead of unwrapping the
+same cell again: one `unConstrData` with the same reject, named at -O0/-O1
+and a guarded builtin fault at default/O3. Measured on an R2 mint-view body
+(`ctx[`mint;`asset(`script;"6e6674")]>=1` under `anyValidator`): flat bytes
+350 -> 346 at default and 1157 -> 1153 at -O1, cpu -104588 and mem -532 on
+the accepting minting context at both levels (exclusive rerun), fee
+17502.06 -> 17287.82 at default (-214.24) and 57998.07 -> 57783.84 at -O1
+(-214.23). Verdicts: 0 differences over 60 envelope/payload/purpose cells at
+default and -O1 before vs after; all other R2 survey programs byte-identical;
+the 478-file tracked Karda+CardaLog sweep shows no other change.
