@@ -4520,6 +4520,15 @@ and transform_string_stmt ctx s =
          (fun new_bytes ->
            let p_end = fresh_var "str_pend" in
            let kpend = fresh_cont "str_pend" in
+           (* Lane 76 r7: STRING stores concatenated bytes in the
+              target and the native end position in the pointer. *)
+           Transform_context.lane76_record_repr ctx s.target
+             Transform_context.Lane76_bytes;
+           (match s.string_pointer with
+            | None -> ()
+            | Some ptr ->
+                Transform_context.lane76_record_repr ctx ptr
+                  Transform_context.Lane76_int);
            TLet (s.target, new_bytes,
              match s.string_pointer with
              | None -> mk_value VUnit
@@ -4578,6 +4587,24 @@ and transform_unstring_stmt ctx u =
     (fun i target ->
       check_string_target ctx ~target:i target "UNSTRING receiver")
     u.targets;
+  (* Lane 76 r7: UNSTRING stores split pieces (receiver-kind
+     dependent) and native end positions/counts. Receivers are
+     unproven for the reaching record; the pointer and tallying
+     counter store native integers. Inert until the r7 consumers
+     read the cell. *)
+  List.iter
+    (fun target -> Transform_context.lane76_remove_repr ctx target)
+    u.targets;
+  (match u.unstring_pointer with
+   | None -> ()
+   | Some ptr ->
+       Transform_context.lane76_record_repr ctx ptr
+         Transform_context.Lane76_int);
+  (match u.tallying with
+   | None -> ()
+   | Some tally ->
+       Transform_context.lane76_record_repr ctx tally
+         Transform_context.Lane76_int);
   let src_size = unstring_source_size ctx u.source in
   let pointer_need =
     match src_size with Some n -> Some (n + 1) | None -> None
@@ -4952,6 +4979,10 @@ and transform_set_stmt ctx = function
         id
         (Transform_expr.binding_kind_of ctx id);
       let value_term = Transform_expr.transform_operand ctx value in
+      (* Lane 76 r7: a SET index stores its value operand's
+         representation (usually a native integer literal). *)
+      Transform_context.lane76_record_repr ctx id
+        (Transform_expr.lane76_repr_of_term ctx value_term);
       TLet (id, value_term, mk_value VUnit)
   | SetCondition (id, bool_val) ->
       let rec find_condition = function
@@ -5043,9 +5074,15 @@ and transform_set_stmt ctx = function
                         last.name
                 | _ -> var_name)
           in
+          (* Lane 76 r7: an 88 write merges into its parent flag —
+             unproven for the reaching record. *)
+          Transform_context.lane76_remove_repr ctx write_name;
           TLet (write_name, value_term, mk_value VUnit)
       | None ->
           let bool_term = if bool_val then mk_value (VBool true) else mk_value (VBool false) in
+          (* Lane 76 r7: a bare 88 write stores a boolean — outside
+             the Data/Int/Bytes record. *)
+          Transform_context.lane76_remove_repr ctx id;
           TLet (id, bool_term, mk_value VUnit)
 
 (** Transform SEARCH statement *)
@@ -5185,6 +5222,16 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
         List.map (fun v -> (v, B_search)) stepped
         @ ctx.lane34_binder_stack }
   in
+  (* Lane 76 r7: every stepped index binds a native position at
+     each unrolled position (and the found position after) — the
+     offset VARYING binds native arithmetic. Inert until the r7
+     consumers read the cell. WHEN-body joins come with the r7
+     merge handling. *)
+  List.iter
+    (fun v ->
+      Transform_context.lane76_record_repr ctx v
+        Transform_context.Lane76_int)
+    stepped;
   let not_found_branch = transform_stmts inner_ctx at_end in
   (* Lane 65 (ITEM A): [guard_le var bound yes no] runs [yes] iff
      [var] holds a value [<= bound]. The start binder is minted
