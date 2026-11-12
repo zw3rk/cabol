@@ -8747,6 +8747,600 @@ let test_r7_b2_counter_written_data_group _ =
   check_refusal ~label:"r7-b2-counter-written-data-group" ~source:src
     ~needle:"MOVE MV TO GD" ~group:"GD" ~budget:None
 
+(* Lane 76 r8 probe r8-b1-if-both-set: review r7 B1: SET invalidates
+   its 88 parent in BOTH IF arms, so the reaching fact after the
+   join is Unknown (main's behaviour) — the stale pre-IF Data fact
+   no longer resurrects. MV still holds I-DATA(42) at the store,
+   WT(1) = 1, returns 1. *)
+let test_r8_b1_if_both_set _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV USAGE DATA VALUE 0.
+          88 FLAG VALUE 1.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(42) TO MV.
+           IF 1 = 1 SET FLAG TO TRUE ELSE SET FLAG TO TRUE END-IF.
+           MOVE MV TO WT(1).
+           IF WT(1) = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r8-b1-if-both-set" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r8-b1-if-both-set: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r8-b1-if-both-set: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r8-b1-if-both-set" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:one;
+  check_accept_value ~label:"r8-b1-if-both-set-b0"
+    ~uplc:(compile (Some 0)) ~arg:(spending_arg d_mm) ~want:one
+
+(* Lane 76 r8 probe r8-b1-if-both-call-group-ok: review r7 B1
+   CALL twin (a listed false CBL-85): CALL RETURNING invalidates MV
+   in both arms, so MV is Unknown after the join — main's
+   behaviour compiles the group MOVE and returns GA = 7, as BASE
+   does. *)
+let test_r8_b1_if_both_call_group_ok _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(2) VALUE 0.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(42) TO MV.
+           IF 1 = 1
+               CALL "data-equals" USING MM MM RETURNING MV
+           ELSE
+               CALL "data-equals" USING MM MM RETURNING MV
+           END-IF.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match
+      fork_compile ~label:"r8-b1-if-both-call-group-ok" ~source:src ~budget
+    with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r8-b1-if-both-call-group-ok: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r8-b1-if-both-call-group-ok: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r8-b1-if-both-call-group-ok"
+    ~uplc:(compile None) ~arg:(spending_arg d_mm)
+    ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r8-b1-if-both-call-group-ok-b0"
+    ~uplc:(compile (Some 0)) ~arg:(spending_arg d_mm)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r8 probe r8-b2-perform: review r7 B2: the performed
+   paragraph overwrites MV with native 42, so the caller's stale
+   Data fact must not survive the PERFORM — MV is Unknown after
+   the call, the store takes main's behaviour and returns 1. *)
+let test_r8_b2_perform _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV USAGE DATA VALUE 0.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(42) TO MV.
+           PERFORM REWRITE.
+           MOVE MV TO WT(1).
+           IF WT(1) = 42 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       REWRITE.
+           MOVE 42 TO MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r8-b2-perform" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r8-b2-perform: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r8-b2-perform: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r8-b2-perform" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:one;
+  check_accept_value ~label:"r8-b2-perform-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:one
+
+(* Lane 76 r8 probe r8-b2-perform-thru: review r7 B2 THRU twin. *)
+let test_r8_b2_perform_thru _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV USAGE DATA VALUE 0.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(42) TO MV.
+           PERFORM REWRITE THRU DONE.
+           MOVE MV TO WT(1).
+           IF WT(1) = 42 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       REWRITE.
+           MOVE 41 TO MV.
+       DONE.
+           MOVE 42 TO MV.
+       END CONTRACT PROBE.
+|} in
+  let uplc =
+    match fork_compile ~label:"r8-b2-perform-thru" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r8-b2-perform-thru: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r8-b2-perform-thru: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r8-b2-perform-thru" ~uplc
+    ~arg:(spending_arg d_mm) ~want:one
+
+(* Lane 76 r8 probe r8-b2-perform-nested: review r7 B2 nested
+   twin (transitive may-write through OUTER-PARA into REWRITE),
+   over the shared (b0) path. *)
+let test_r8_b2_perform_nested _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV USAGE DATA VALUE 0.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(42) TO MV.
+           PERFORM OUTER-PARA.
+           MOVE MV TO WT(1).
+           IF WT(1) = 42 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       OUTER-PARA.
+           PERFORM REWRITE.
+       REWRITE.
+           MOVE 42 TO MV.
+       END CONTRACT PROBE.
+|} in
+  let uplc =
+    match
+      fork_compile ~label:"r8-b2-perform-nested" ~source:src
+        ~budget:(Some 0)
+    with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r8-b2-perform-nested: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r8-b2-perform-nested: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r8-b2-perform-nested" ~uplc
+    ~arg:(spending_arg d_mm) ~want:one
+
+(* Lane 76 r8 probe r8-b2-perform-group-ok: review r7 B2
+   (a listed false CBL-85): MV (PIC 9) is Unknown after the PERFORM,
+   so main's behaviour compiles the group MOVE and returns GA = 7,
+   as BASE does. *)
+let test_r8_b2_perform_group_ok _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(2) VALUE 0.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(42) TO MV.
+           PERFORM REWRITE.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       REWRITE.
+           MOVE 42 TO MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match
+      fork_compile ~label:"r8-b2-perform-group-ok" ~source:src ~budget
+    with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r8-b2-perform-group-ok: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r8-b2-perform-group-ok: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r8-b2-perform-group-ok" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm)
+    ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r8-b2-perform-group-ok-b0"
+    ~uplc:(compile (Some 0)) ~arg:(spending_arg d_mm)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r8 probe r8-b3-tail-write-times: review r7 B3: the loop
+   rest chain (MOVE 42 TO MV) lowers before the body; its Int fact
+   must survive the post-body restore, so the store takes main's
+   behaviour and WT(1) holds I 42. *)
+let test_r8_b3_tail_write_times _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV USAGE DATA VALUE "abc".
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE "abc" TO MV.
+           IF 1 = 1
+               PERFORM 1 TIMES
+                   CONTINUE
+               END-PERFORM
+               MOVE 42 TO MV
+           END-IF.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match
+      fork_compile ~label:"r8-b3-tail-write-times" ~source:src ~budget
+    with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r8-b3-tail-write-times: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r8-b3-tail-write-times: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r8-b3-tail-write-times" ~uplc:(compile None)
+    ~arg:(spending_arg d_empty)
+    ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r8-b3-tail-write-times-b0"
+    ~uplc:(compile (Some 0)) ~arg:(spending_arg d_empty)
+    ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r8 probe r8-b3-tail-write-varying: review r7 B3 VARYING
+   twin (the same rest-erasure shape through the VARYING spine). *)
+let test_r8_b3_tail_write_varying _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV USAGE DATA VALUE "abc".
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 L PIC 9 VALUE 0.
+       01 I PIC 9 VALUE 0.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE "abc" TO MV.
+           IF 1 = 1
+               PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1
+                   MOVE 1 TO L
+               END-PERFORM
+               MOVE 42 TO MV
+           END-IF.
+           MOVE MV TO WT(1).
+           IF WT(1) = 42 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT PROBE.
+|} in
+  let uplc =
+    match
+      fork_compile ~label:"r8-b3-tail-write-varying" ~source:src
+        ~budget:None
+    with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r8-b3-tail-write-varying: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r8-b3-tail-write-varying: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r8-b3-tail-write-varying" ~uplc
+    ~arg:(spending_arg d_empty) ~want:one
+
+(* Lane 76 r8 probe r8-b3-tail-write-times-group-ok: review r7
+   B3 (a listed false CBL-85): MV is Int after the rest write
+   (native 42, the reaching proof), so main's behaviour compiles
+   the group MOVE and returns GA = 7, as BASE does. *)
+let test_r8_b3_tail_write_times_group_ok _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 L PIC 9 VALUE 0.
+       01 I PIC 9 VALUE 0.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           IF 1 = 1
+               PERFORM 1 TIMES
+                   MOVE 1 TO I
+               END-PERFORM
+               MOVE 42 TO MV
+           END-IF.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match
+      fork_compile ~label:"r8-b3-tail-write-times-group-ok" ~source:src
+        ~budget
+    with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure
+          ("r8-b3-tail-write-times-group-ok: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure
+          ("r8-b3-tail-write-times-group-ok: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r8-b3-tail-write-times-group-ok"
+    ~uplc:(compile None) ~arg:(spending_arg d_empty)
+    ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r8-b3-tail-write-times-group-ok-b0"
+    ~uplc:(compile (Some 0)) ~arg:(spending_arg d_empty)
+    ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r8 probe r8-b4-counter-from-data: review r7 B4: the body
+   overwrites the VARYING counter, so the counter (and the store fed
+   by it) is Unknown in later iterations — main's behaviour wraps
+   the native 43 and returns Data (I 43), as BASE does. *)
+let test_r8_b4_counter_from_data _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV USAGE DATA VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 J PIC 9 VALUE 0.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING MV FROM FUNCTION I-DATA(1) BY 1
+               UNTIL J > 1
+               IF J = 1 MOVE MV TO WT(1) END-IF
+               MOVE 42 TO MV
+               ADD 1 TO J
+           END-PERFORM.
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match
+      fork_compile ~label:"r8-b4-counter-from-data" ~source:src ~budget
+    with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r8-b4-counter-from-data: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r8-b4-counter-from-data: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r8-b4-counter-from-data" ~uplc:(compile None)
+    ~arg:(spending_arg d_empty)
+    ~want:"(program 1.1.0 (con data (I 43)))";
+  check_accept_value ~label:"r8-b4-counter-from-data-b0"
+    ~uplc:(compile (Some 0)) ~arg:(spending_arg d_empty)
+    ~want:"(program 1.1.0 (con data (I 43)))"
+
+(* Lane 76 r8 probe r8-b5-alias-whole: review r7 B5: the whole
+   REDEFINES window reads the base (native 42), not the alias's own
+   PIC X initializer — the store takes the integer wrapper and
+   returns 1. *)
+let test_r8_b5_alias_whole _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(2) VALUE 42.
+       01 AV REDEFINES MV PIC X(2).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE AV TO WT(1).
+           IF WT(1) = 42 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r8-b5-alias-whole" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r8-b5-alias-whole: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r8-b5-alias-whole: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r8-b5-alias-whole" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:one;
+  check_accept_value ~label:"r8-b5-alias-whole-b0"
+    ~uplc:(compile (Some 0)) ~arg:(spending_arg d_mm) ~want:one
+
+(* Lane 76 r8 probe r8-b5-alias-partial: review r7 B5 partial
+   twin (LO window of a group alias reads the native integer 34). *)
+let test_r8_b5_alias_partial _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 1234.
+       01 AV REDEFINES MV.
+          05 HI PIC X(2).
+          05 LO PIC X(2).
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE LO TO WT(1).
+           IF WT(1) = 34 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT PROBE.
+|} in
+  let uplc =
+    match
+      fork_compile ~label:"r8-b5-alias-partial" ~source:src ~budget:None
+    with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r8-b5-alias-partial: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r8-b5-alias-partial: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r8-b5-alias-partial" ~uplc
+    ~arg:(spending_arg d_mm) ~want:one
+
+(* Lane 76 r8 probe r8-b6-process-isolation: review r7 B6: the
+   reaching cell lived in the singleton empty_context, so compiling
+   prime (MV PIC X(3)) before target (SELECT MV ...) in one process
+   leaked MV=Bytes into the second compilation (bData around Data).
+   The cell is now fresh per compilation: the sequential in-process
+   compile matches a fresh (forked) compile, and the target returns
+   the raw SELECT Data. *)
+let test_r8_b6_process_isolation _ =
+  require_pluc ();
+  let prime = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC X(3) VALUE "abc".
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           GOBACK RETURNING 1.
+       END CONTRACT PROBE.
+|} in
+  let target = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. MINTING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       ON-CHAIN-IO SECTION.
+       REFERENCE-SCRIPT-CONTROL.
+           SELECT MV ASSIGN TO SCRIPT-HASH
+             "abababababababababababababababababababababcafe5011550100".
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let _prime_uplc = compile_source ~label:"r8-b6-prime" ~source:prime
+    Opt.default in
+  let seq_uplc =
+    compile_source ~label:"r8-b6-target-seq" ~source:target Opt.default
+  in
+  let fresh_uplc =
+    match
+      fork_compile ~label:"r8-b6-target-fresh" ~source:target ~budget:None
+    with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r8-b6-process-isolation: fresh refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r8-b6-process-isolation: child failed: " ^ msg)
+  in
+  assert_equal ~msg:"r8-b6-process-isolation: sequential UPLC = fresh UPLC"
+    fresh_uplc seq_uplc;
+  check_accept_value ~label:"r8-b6-target-value" ~uplc:seq_uplc
+    ~arg:minting_arg
+    ~want:
+      "(program 1.1.0 (con data (B \
+       #abababababababababababababababababababababcafe5011550100)))"
+
 (* Lane 76 r6 probe qualified-fallback: review r5 B3: a qualified source
    whose resolution drops the qualifier reads the INTEGER MAP binder, a
    native integer, so the DATA-table store takes BASE's wrapper. BASE
@@ -9259,6 +9853,22 @@ let suite =
          "r7-b1-ws-data-init" >:: test_r7_b1_ws_data_init;
          "r7-b2-counter-written-data-group"
          >:: test_r7_b2_counter_written_data_group;
+         (* Lane 76 r8: review r7 B1-B6 minimal programs. *)
+         "r8-b1-if-both-set" >:: test_r8_b1_if_both_set;
+         "r8-b1-if-both-call-group-ok"
+         >:: test_r8_b1_if_both_call_group_ok;
+         "r8-b2-perform" >:: test_r8_b2_perform;
+         "r8-b2-perform-thru" >:: test_r8_b2_perform_thru;
+         "r8-b2-perform-nested" >:: test_r8_b2_perform_nested;
+         "r8-b2-perform-group-ok" >:: test_r8_b2_perform_group_ok;
+         "r8-b3-tail-write-times" >:: test_r8_b3_tail_write_times;
+         "r8-b3-tail-write-varying" >:: test_r8_b3_tail_write_varying;
+         "r8-b3-tail-write-times-group-ok"
+         >:: test_r8_b3_tail_write_times_group_ok;
+         "r8-b4-counter-from-data" >:: test_r8_b4_counter_from_data;
+         "r8-b5-alias-whole" >:: test_r8_b5_alias_whole;
+         "r8-b5-alias-partial" >:: test_r8_b5_alias_partial;
+         "r8-b6-process-isolation" >:: test_r8_b6_process_isolation;
          "r6-qualified-fallback" >:: test_r6_qualified_fallback;
          "r6-occurs-element-bytes" >:: test_r6_occurs_element_bytes;
          "r6-occurs-picx-numeric-init" >:: test_r6_occurs_picx_numeric_init;
