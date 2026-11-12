@@ -13456,6 +13456,35 @@ let refuse_undeclared_search_varying ctx table_name v =
      below only sees names nothing declares, and only over an INDEXED
      BY table. Ambiguous names stay with the declaration checks. *)
   check_cbl84_varying ctx ~loc:(write_operand_loc ctx ~target:0) v;
+  (* Lane 69 r7: the ruling's Write case at the lowering's own
+     resolution site. The unrolled SEARCH carries no user-named
+     binder for the VARYING name into the CPS (fresh index
+     machinery), so the post-splice walk cannot see it. Against the
+     lowering's live environment, a case-differing binder means the
+     lowering silently introduces (or shadows into) an undeclared
+     write: refuse located at the VARYING operand, naming the live
+     binder and its latest installation site. Exact spellings and
+     names nothing live spells case-differently keep the legacy
+     paths. *)
+  (match resolve_bare_decl ctx v with
+  | R_unknown -> (
+      match
+        List.find_opt
+          (fun (b, _) -> b <> v && same_ident b v)
+          ctx.local_overrides
+      with
+      | Some (b, _) -> (
+          match
+            List.find_opt
+              (fun (n, _, _, _) -> n = b)
+              (List.rev !Utils.cbl84_flow_installs)
+          with
+          | Some (_, d, _, _) ->
+              let at = write_operand_loc ctx ~target:0 in
+              refuse_case_mismatch at v b (cbl84_decl_at at.filename d)
+          | None -> ())
+      | None -> ())
+  | _ -> ());
   if search_varying_is_undeclared ctx table_name v then
     Error.raise
       (Error.StringRule
