@@ -8152,7 +8152,17 @@ let lane76_reaching_repr ctx op =
           bare_repr info.Redefines_types.base_field
         else Transform_context.Lane76_int
     | _ -> (
-        match Transform_context.lane76_lookup_repr ctx id with
+        (* Lane 80 r2 (review r1 B1): consult the cell under the
+           exact binding this read resolves to — the name
+           [lookup_var] returns, i.e. the variable the emitted term
+           references — never a normalised spelling. A write
+           through another spelling binds a different variable, so
+           its fact must not answer here; the miss falls to
+           [Lane76_unknown] (main's decision byte-for-byte). *)
+        match
+          Transform_context.lane76_lookup_repr ctx
+            (Transform_context.lookup_var ctx id)
+        with
         | Transform_context.Lane76_unknown -> (
             (* Nothing proves the reaching write: only read-only
                bindings answer. A SELECT name keeps its live binder
