@@ -3207,4 +3207,11 @@ the accepting minting context at both levels (exclusive rerun), fee
 17502.06 -> 17287.82 at default (-214.24) and 57998.07 -> 57783.84 at -O1
 (-214.23). Verdicts: 0 differences over 60 envelope/payload/purpose cells at
 default and -O1 before vs after; all other R2 survey programs byte-identical;
-the 478-file tracked Karda+CardaLog sweep shows no other change.
+the 478-file tracked Karda+CardaLog sweep shows no other change. Follow-up
+the same session: the reuse first bound the opening's variables through
+alias lets, which stay live at -O0 (+1 flat byte, +68 mem, fee +47.30 there);
+`derive_own_policy` now takes the tag/fields variables as parameters and a
+recorded opening is reused directly with no alias lets (the unrecorded path
+emits the identical term). Final: -4 flat bytes at default, -O1 and -O0
+(350 -> 346, 1157 -> 1153, 1181 -> 1177), fee -214.24 / -214.23 / -214.24,
+no rise on any program or config.
