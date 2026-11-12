@@ -618,6 +618,35 @@ let lane76_lookup_repr ctx id =
     byte-for-byte). *)
 let lane76_join_repr a b = if a = b then a else Lane76_unknown
 
+(** Snapshot the current record (branch/loop/paragraph merge
+    handling): later [lane76_restore_repr] brings it back,
+    discarding installs made inside the merged region. *)
+let lane76_snapshot_repr ctx = !(ctx.lane76_value_repr)
+
+(** Restore a snapshot, discarding the region's installs. *)
+let lane76_restore_repr ctx saved = ctx.lane76_value_repr := saved
+
+(** Install the join of two branch-end states: every name writes
+    on either path gets the join of its two reaching
+    representations (any disagreement is [Lane76_unknown]); names
+    untouched on both paths keep their entry state. *)
+let lane76_join_branches ctx s_then s_else =
+  let lookup_in s k =
+    match List.assoc_opt k s with Some r -> r | None -> Lane76_unknown
+  in
+  let keys =
+    List.sort_uniq String.compare
+      (List.map fst s_then @ List.map fst s_else)
+  in
+  List.iter
+    (fun k ->
+      match lane76_join_repr (lookup_in s_then k) (lookup_in s_else k) with
+      | Lane76_unknown -> lane76_remove_repr ctx k
+      | r ->
+          if lane76_lookup_repr ctx k = r then ()
+          else lane76_record_repr ctx k r)
+    keys
+
 (** Empty context for initialization *)
 let empty_context =
   {

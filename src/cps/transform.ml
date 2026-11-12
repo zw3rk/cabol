@@ -2116,12 +2116,22 @@ and transform_stmt_body ctx stmt =
           TIf (test, TError (reject_message reason), mk_value VUnit))
   | IfStmt { condition; then_stmts; else_stmts } ->
       let test = Transform_expr.transform_condition ~position:"IF" ctx condition in
+      (* Lane 76 r7: each arm lowers under the entry record; the
+         code after the IF observes the join of the two arm-end
+         states (any disagreement is Unknown). Inert until the r7
+         consumers read the cell. *)
+      let lane76_entry = Transform_context.lane76_snapshot_repr ctx in
       let then_branch = transform_stmts ctx then_stmts in
+      let lane76_then = Transform_context.lane76_snapshot_repr ctx in
+      Transform_context.lane76_restore_repr ctx lane76_entry;
       let else_branch =
         match else_stmts with
         | Some stmts -> transform_stmts ctx stmts
         | None -> mk_value VUnit
       in
+      let lane76_else = Transform_context.lane76_snapshot_repr ctx in
+      Transform_context.lane76_restore_repr ctx lane76_entry;
+      Transform_context.lane76_join_branches ctx lane76_then lane76_else;
       TIf (test, then_branch, else_branch)
   | MoveDisclosureStmt _ ->
       Error.raise (UnsupportedPattern
@@ -5224,15 +5234,23 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
   in
   (* Lane 76 r7: every stepped index binds a native position at
      each unrolled position (and the found position after) — the
-     offset VARYING binds native arithmetic. Inert until the r7
-     consumers read the cell. WHEN-body joins come with the r7
-     merge handling. *)
-  List.iter
-    (fun v ->
-      Transform_context.lane76_record_repr ctx v
-        Transform_context.Lane76_int)
-    stepped;
+     offset VARYING binds native arithmetic. WHEN bodies are
+     alternatives (only one runs); the code after the SEARCH
+     observes the join of at_end and every WHEN-body end state.
+     Inert until the r7 consumers read the cell. *)
+  let lane76_entry_search = Transform_context.lane76_snapshot_repr ctx in
+  let install_stepped () =
+    List.iter
+      (fun v ->
+        Transform_context.lane76_record_repr ctx v
+          Transform_context.Lane76_int)
+      stepped
+  in
+  install_stepped ();
+  let lane76_search_snaps = ref [] in
   let not_found_branch = transform_stmts inner_ctx at_end in
+  let lane76_search_def = Transform_context.lane76_snapshot_repr ctx in
+  Transform_context.lane76_restore_repr ctx lane76_entry_search;
   (* Lane 65 (ITEM A): [guard_le var bound yes no] runs [yes] iff
      [var] holds a value [<= bound]. The start binder is minted
      lazily below: minting it unconditionally would renumber
@@ -5284,7 +5302,15 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
             Transform_expr.transform_condition ~position:"SEARCH WHEN"
               body_ctx cond
           in
+          (* Lane 76 r7: each WHEN body runs in the entry state
+             with the stepped installs; alternatives join after
+             the SEARCH. *)
+          Transform_context.lane76_restore_repr ctx lane76_entry_search;
+          install_stepped ();
           let then_branch = transform_stmts body_ctx stmts in
+          lane76_search_snaps :=
+            Transform_context.lane76_snapshot_repr ctx
+            :: !lane76_search_snaps;
           TIf (cond_term, then_branch, test_clauses rest)
     in
     let at_position =
@@ -5324,6 +5350,7 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
     in
     TLet (start_var, TVar first_idx, after_index)
   in
+  let lane76_search_term =
   match indexed_by with
   | None ->
       let rec build i =
@@ -5364,6 +5391,17 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
         else test_at (Some start_var) i (rebuild (i + 1))
       in
       with_entry start_var first_idx (rebuild 1)
+  in
+  (* Lane 76 r7: install the join of at_end and every WHEN-body end
+     state, seeded from the at_end state (which carries the stepped
+     installs). Inert until the r7 consumers read the cell. *)
+  Transform_context.lane76_restore_repr ctx lane76_search_def;
+  List.iter
+    (fun s ->
+      let cur = Transform_context.lane76_snapshot_repr ctx in
+      Transform_context.lane76_join_branches ctx cur s)
+    !lane76_search_snaps;
+  lane76_search_term
 
 (** Look up the OCCURS count for a table identifier — first in
     working_storage_entries, then in linkage_records. Defaults to 0
@@ -8015,6 +8053,20 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
       | name :: rest ->
         let head_var = fresh_var "em_head" in
         let tail_var = fresh_var "em_tail" in
+        (* Lane 76 r7: the arm binds this name to the unwrapped
+           leaf (raw Data, or a native of the unwrap's kind) —
+           shadowing any same-named declaration for the arm body.
+           Inert until the r7 consumers read the cell. *)
+        (match unwrap_for_bind name with
+         | None ->
+             Transform_context.lane76_record_repr body_ctx name
+               Transform_context.Lane76_data
+         | Some PUnBData ->
+             Transform_context.lane76_record_repr body_ctx name
+               Transform_context.Lane76_bytes
+         | Some _ ->
+             Transform_context.lane76_record_repr body_ctx name
+               Transform_context.Lane76_int);
         bind_primop PHeadList [TVar current_var] head_var (
           (match unwrap_for_bind name with
            | None ->
@@ -8033,23 +8085,40 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
     walk fields_var binds
   in
 
+  (* Lane 76 r7: WHEN OTHER and every WHEN arm run in the entry
+     state (only one arm's writes happen); the code after the
+     EVALUATE observes the join of all arm-end states. The arm
+     binder installs above never leak to siblings or WHEN OTHER.
+     Inert until the r7 consumers read the cell. *)
+  let lane76_entry = Transform_context.lane76_snapshot_repr ctx in
   let other_body =
     match when_other with
     | Some stmts -> transform_stmts ctx stmts
     | None ->
         TError "EVALUATE MATCHING: no arm matched (no WHEN OTHER)"
   in
-
+  let lane76_snaps = ref [Transform_context.lane76_snapshot_repr ctx] in
+  Transform_context.lane76_restore_repr ctx lane76_entry;
   let arm_chain =
     List.fold_right (fun arm rest ->
       let cmp_result = fresh_var "em_iseq" in
+      Transform_context.lane76_restore_repr ctx lane76_entry;
+      let arm_term =
+        build_arm_body (arm_ctx_of arm) arm.arm_binds arm.arm_stmts
+      in
+      lane76_snaps :=
+        Transform_context.lane76_snapshot_repr ctx :: !lane76_snaps;
+      Transform_context.lane76_restore_repr ctx lane76_entry;
       bind_primop PEq
         [TVar tag_var; mk_value (VInt arm.arm_tag)] cmp_result
-        (TIf (TVar cmp_result,
-              build_arm_body (arm_ctx_of arm) arm.arm_binds arm.arm_stmts,
-              rest))
+        (TIf (TVar cmp_result, arm_term, rest))
     ) arms other_body
   in
+  List.iter
+    (fun s ->
+      let cur = Transform_context.lane76_snapshot_repr ctx in
+      Transform_context.lane76_join_branches ctx cur s)
+    !lane76_snaps;
 
   bind_primop PUnConstrData [scrutinee_term] pair_var (
     bind_primop PFstPair [TVar pair_var] tag_var (
@@ -8201,6 +8270,19 @@ and transform_group_move_bytes ctx
             with
             | [] -> split src_bytes (off + w) rest body
             | name :: names ->
+                (* Lane 76 r7: the byte path stores the parsed slice
+                   (bytes for alphanumeric leaves, a native integer
+                   for numeric ones) through every storage binding.
+                   Inert until the r7 consumers read the cell. *)
+                let stored =
+                  match leaf.Transform_expr.gm_kind with
+                  | `Alpha _ -> Transform_context.Lane76_bytes
+                  | `Num _ -> Transform_context.Lane76_int
+                in
+                List.iter
+                  (fun n ->
+                    Transform_context.lane76_record_repr ctx n stored)
+                  (name :: names);
                 TLet
                   ( name,
                     value,

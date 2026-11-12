@@ -292,6 +292,25 @@ val lane76_lookup_repr :
 val lane76_join_repr :
   lane76_value_repr -> lane76_value_repr -> lane76_value_repr
 
+(** Snapshot the current record (branch/loop/paragraph merge
+    handling): later [lane76_restore_repr] brings it back,
+    discarding installs made inside the merged region. *)
+val lane76_snapshot_repr : context -> (lane76_repr_key * lane76_value_repr) list
+
+(** Restore a snapshot, discarding the region's installs. *)
+val lane76_restore_repr :
+  context -> (lane76_repr_key * lane76_value_repr) list -> unit
+
+(** Install the join of two branch-end states: every name written
+    on either path gets the join of its two reaching
+    representations (any disagreement is [Lane76_unknown]); names
+    untouched on both paths keep their entry state. *)
+val lane76_join_branches :
+  context ->
+  (lane76_repr_key * lane76_value_repr) list ->
+  (lane76_repr_key * lane76_value_repr) list ->
+  unit
+
 val empty_context : context
 val lookup_var :
   context -> Cabol_common.Ast.identifier -> Cps_ast.var
