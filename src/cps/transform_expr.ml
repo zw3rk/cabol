@@ -8222,6 +8222,24 @@ let lane76_source_repr ctx op =
       | Cabol_validation.Type_checker.RInt -> ReprInt
       | _ -> ReprUnknown)
 
+(** Lane 76 r7: the representation of a WORKING-STORAGE preamble
+    initial-value term — the exact mirror of
+    [Transform_perf.scalar_default], taken from the term it built
+    (no parallel model, no drift: whatever that function binds for
+    a VALUE, this classifies the same). OCCURS list builds and
+    every other non-scalar shape answer [Lane76_unknown]. *)
+let lane76_repr_of_init_term term =
+  let rec strip = function
+    | Cps_ast.TLocated (_, t) -> strip t
+    | t -> t
+  in
+  match strip term with
+  | Cps_ast.TValue (Cps_ast.VInt _) -> Transform_context.Lane76_int
+  | Cps_ast.TValue (Cps_ast.VInteger _) -> Transform_context.Lane76_int
+  | Cps_ast.TValue (Cps_ast.VByteString _) ->
+      Transform_context.Lane76_bytes
+  | _ -> Transform_context.Lane76_unknown
+
 (** Lane 45 R1/R2/R4: true iff [d] declares a scalar WS USAGE
     BINARY/DATA numeric item — the shape a CBL-79 character-role
     refusal reasons about. Groups, tables, MAP-OF and OPTIONAL items

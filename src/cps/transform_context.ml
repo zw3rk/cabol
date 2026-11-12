@@ -203,6 +203,20 @@ let cbl77_record_display d =
   | top :: _ -> top
 
 (** Transformation context passed through all CPS transforms *)
+
+(** Lane 76 r7: the representation of the value the lowering binds
+    for a user name: raw Plutus Data, a native integer, a native
+    bytestring, or unknown (fall back to main's decision
+    byte-for-byte). *)
+type lane76_value_repr =
+  | Lane76_data
+  | Lane76_int
+  | Lane76_bytes
+  | Lane76_unknown
+
+(** Uppercase user-name spelling used as a [lane76_value_repr] key. *)
+type lane76_repr_key = string
+
 type context = {
   vars : (identifier * var) list;
   (** Variable name mappings *)
@@ -555,7 +569,54 @@ type context = {
       binder lists may set this to [true] to opt into the refusal.
       Set once per program in [Transform.transform_program_
       unlocked]; default [false]. *)
+  lane76_value_repr : (lane76_repr_key * lane76_value_repr) list ref;
+  (** Lane 76 r7: user-name spelling (uppercase) to the
+      representation of the value a read of that name observes at
+      the current lowering point: the representation of the term
+      the lowering itself bound (VALUE initialisation, MOVE/
+      COMPUTE/STRING/SET writes, CALL RETURNING invalidation, loop
+      counter/accumulator installs, MAP/SELECT/MATCHING binder
+      installs, paragraph and branch joins), or [Lane76_unknown]
+      (fall back to main's decision byte-for-byte). A reference
+      cell so every [{ ctx with ... }] copy shares one
+      program-order record, like [string_digits_use]: straight-line
+      lowering order is program order, so a write site's install is
+      visible to every later read; every merge point (IF/EVALUATE
+      arms, loop back-edges and exits, paragraph PERFORM
+      boundaries, scoped binder installs) snapshots, restores and
+      joins explicitly — never leaks across scopes. *)
 }
+
+(** Normalise a user-name spelling to its map key (COBOL names are
+    case-insensitive; the lexer preserves authored case). *)
+let lane76_key id = String.uppercase_ascii id
+
+(** Record the representation a lowering bind establishes for [id],
+    shadowing any older entry (straight-line program order: the
+    newest install is the reaching write). *)
+let lane76_record_repr ctx id repr =
+  ctx.lane76_value_repr :=
+    (lane76_key id, repr) :: !(ctx.lane76_value_repr)
+
+(** Drop every entry for [id]: the reaching representation is no
+    longer proven (CALL RETURNING, alias writes, merge joins). *)
+let lane76_remove_repr ctx id =
+  let key = lane76_key id in
+  ctx.lane76_value_repr :=
+    List.filter (fun (k, _) -> k <> key) !(ctx.lane76_value_repr)
+
+(** The reaching representation of [id]: the newest install, or
+    [Lane76_unknown] when nothing proves it. *)
+let lane76_lookup_repr ctx id =
+  let key = lane76_key id in
+  match List.assoc_opt key !(ctx.lane76_value_repr) with
+  | Some r -> r
+  | None -> Lane76_unknown
+
+(** Join two reaching representations: agreement keeps it, any
+    disagreement is [Lane76_unknown] (main's behaviour
+    byte-for-byte). *)
+let lane76_join_repr a b = if a = b then a else Lane76_unknown
 
 (** Empty context for initialization *)
 let empty_context =
@@ -616,6 +677,7 @@ let empty_context =
     program_bound_names = [];
     data_index_names = [];
     program_binders_available = false;
+    lane76_value_repr = ref [];
   }
 
 (** {2 LINKAGE ScriptContext pieces}

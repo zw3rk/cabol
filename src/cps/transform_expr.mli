@@ -462,6 +462,17 @@ val lane76_source_repr :
   Cabol_common.Ast.operand ->
   lane76_source_repr
 
+(** Lane 76 r7: the representation of a WORKING-STORAGE preamble
+    initial-value term — the exact mirror of
+    [Transform_perf.scalar_default]: an integer VALUE (even under
+    USAGE DATA) or a value-less numeric picture binds a native
+    integer; a literal, LOW-VALUE or empty VALUE binds a native
+    bytestring. Anything else (OCCURS list builds and other
+    non-scalar shapes) answers [Lane76_unknown]: bare table names
+    never reach the scalar consumers (CBL-62 refuses them first). *)
+val lane76_repr_of_init_term :
+  Cps_ast.term -> Transform_context.lane76_value_repr
+
 (** Lane 37 round 7 (controller decision 5): the digit width of a
     LINKAGE scalar leaf read ([Some w] iff [name] denotes LINKAGE,
     is not an iteration binder, and its LINKAGE description proves

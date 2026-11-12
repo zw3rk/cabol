@@ -11320,6 +11320,33 @@ let transform_program_unlocked
      bindings are wrapped outside the V3 preamble below so synthesized
      preamble code (notably filtered REFERENCE-INPUT walkers) can use
      named constants such as REF-POLICY / REF-NAME. *)
+  (* Lane 76 r7: install the representation of every WORKING-STORAGE
+     preamble binding before any procedure statement lowers, so every
+     read observes the reaching write in program order (the shared
+     cell is visible to the whole lowering; straight-line order is
+     program order). The term mirror
+     [Transform_expr.lane76_repr_of_init_term] classifies exactly
+     what the preamble binds — in particular a VALUE integer under
+     USAGE DATA binds a native integer (B1). INDEXED BY positions
+     bind native 1; SCRIPT-PARAMETERS binders receive raw Plutus
+     Data from the deployment sidecar. Inert until the r7 consumers
+     read the cell. *)
+  (List.iter
+     (fun (name, init_val) ->
+       Transform_context.lane76_record_repr ctx name
+         (Transform_expr.lane76_repr_of_init_term init_val))
+     ws_vars;
+   List.iter
+     (fun idx_name ->
+       Transform_context.lane76_record_repr ctx idx_name
+         Transform_context.Lane76_int)
+     (List.sort_uniq String.compare
+        (Transform_expr.collect_data_index_names ctx));
+   List.iter
+     (fun (name, _) ->
+       Transform_context.lane76_record_repr ctx name
+         Transform_context.Lane76_data)
+     ctx.script_params);
   let body = transform_procedure ctx prog.procedure in
   (* Lane 37 (S1): bind the shared COBOL-digits formatter around the
      lowered body — inside the WS/SELECT wrappers below, so every
