@@ -2425,117 +2425,41 @@ and transform_stmt_body ctx stmt =
       in
       (* Lane 76 (ITEM A: CBL-85 for every Data value; ITEM B: the
          DATA-table-element write wrap below): whether this MOVE's
-         source denotes a Data value at this MOVE. A source counts
-         ONLY when one of the following PROVES it (lane 76 r4,
-         controller ruling — the program-global mark,
-         [lane76_data_mark_live], is removed from this decision
-         after review r2 B1/B2/B3, and the CALL-name proof is deleted
-         after review r3 B1/B2/B3: a CALL is a statement, never a
-         MOVE source, so rule (c) never fires through a name):
-         (a) declaration: a USAGE DATA scalar or table element from
-         the DATA DIVISION (lane 72), or a SCRIPT-PARAMETERS name
-         (the grammar admits only `LEVEL NAME USAGE DATA`, so every
-         script parameter is declared Data);
-         (b) the active lane-34 binder fact: a SELECT / MAP-OF
-         binder used inside its own binding scope where
-         [lane34_binder_kind] proves Data or Utxo (voided or
-         re-bound names stay on the historical path; a pure
-         MATCHING arm bind proves nothing — it stays lenient);
-         (c) a direct Data-typed expression: a FUNCTION result typed
-         Data (I-DATA, B-DATA, LIST-DATA, CONSTR-DATA, HEAD-LIST,
-         TAIL-LIST), a TxOutRef Data term (a SELECT name assigned
-         TO UTXO-REFERENCE, or CURRENT-SPENDING-UTXO under Spending
-         — the operand-kind Utxo arm).
-         Everything else keeps BASE's behaviour byte-for-byte —
-         including any name written by a CALL RETURNING (declared
-         PIC or undeclared: a CALL is a statement, not a MOVE
-         source; recorded leniency,
+         source denotes a Data value at this MOVE. Since lane 76 r6
+         (controller ruling, review r5 B1/B2/B3) this is the
+         representation of the value the lowering actually produces
+         for the source operand
+         ([Transform_expr.lane76_source_repr], next to the operand
+         read path — one arm per resolution outcome, each stating
+         what term the read produces). Everything else keeps BASE's
+         behaviour byte-for-byte — including any name written by a
+         CALL RETURNING (declared PIC or undeclared: a CALL is a
+         statement, not a MOVE source; recorded leniency,
          DEBT-CBL85-MARK-FLOW-LENIENCY).
          CURRENT-POLICY-ID answers Bytes (never Data), so it keeps
          the alphanumeric-to-group behaviour. Groups, tables and
          MAP-OF items never count (CBL-62 refuses a bare table
          source before this runs; group-to-group MOVE and
          group-into-DATA are out of scope). Term-free. *)
-      let div_is_group_or_table src_id =
-        let container (d : data_description) =
-          has_data_children d || d.occurs <> None || d.occurs_dynamic
-          || d.map_of <> None
-        in
-        (match Transform_expr.find_datum_description ctx.linkage_records
-                 src_id with
-        | Some d when container d -> true
-        | _ -> (
-            match Transform_expr.find_data_desc ctx src_id with
-            | Some d when container d -> true
-            | _ -> false))
-      in
-      (* Lane 76 r5 (controller ruling, review r4 B2): proof (a) — the
-         DATA DIVISION declaration — applies only when the name's
-         ACTIVE binding at the MOVE is its declaration. A SELECT /
-         MAP-OF / MATCHING / VARYING binder of the same spelling
-         shadows the declaration ([resolve_operand_decl] answers
-         [R_override]/[R_select]; MATCHING arms bind
-         [pattern_binders]), so the MOVE reads the binder's value,
-         not the declared one: rule (a) does not fire and rule (b)
-         ([lane34_binder_kind]) alone decides. Same guard for both
-         consumers (the CBL-85 refusal above and [raw_store] below).
-         Qualified and subscripted sources keep their
-         resolution-driven proof: the qualifier selects the
-         declaration (or the read faults), never a same-spelled
-         flow-local binder. *)
-      let decl_is_active_binding =
-        match src.node with
-        | OpIdentifier src_id -> (
-            match Transform_expr.resolve_operand_decl ctx src.node with
-            | Transform_expr.D_bare
-                (Transform_expr.R_override _ | Transform_expr.R_select _) ->
-                false
-            | _ -> not (Transform_expr.is_pattern_bound ctx src_id))
-        | _ -> true
-      in
+      (* Lane 76 r6 (controller ruling, review r5 B1/B2/B3): the
+         separate declaration/binder/kind models are REMOVED
+         ([decl_is_active_binding], the rule-(a)/(b)/(c) disjunction).
+         Data-ness for both consumers (the CBL-85 group refusal in
+         [bind_src] and [raw_store] below) is the representation of
+         the value the lowering actually produces for the source
+         operand at this MOVE
+         ([Transform_expr.lane76_source_repr], next to the operand
+         read path: one arm per resolution outcome, each stating what
+         term the read produces). An accumulator override holding a
+         DATA item's storage is Data (B1 keeps the BASE refusal); a
+         VARYING counter is a native integer (B2 stores BASE's
+         wrapper); a MAP binder has its map's value kind and a
+         qualified fallback takes what the fallback reads (B3 stores
+         BASE's wrapper); an array Data read is raw Data (N1 stores
+         raw). [ReprUnknown] is BASE behaviour byte-for-byte. *)
+      let src_repr = Transform_expr.lane76_source_repr ctx src.node in
       let src_is_data_value =
-        (match src_raw_data_desc with
-        | Some src_desc ->
-            decl_is_active_binding && src_desc.usage = Some Data
-            && not (has_data_children src_desc)
-        | None -> false)
-        ||
-        (match src.node with
-        | OpIdentifier src_id when not (div_is_group_or_table src_id) -> (
-            let decl = Transform_expr.resolve_operand_decl ctx src.node in
-            (* (a) SCRIPT-PARAMETERS: declared Data by grammar. *)
-            (match decl with
-            | Transform_expr.D_bare (Transform_expr.R_script_param _) -> true
-            | _ -> false)
-            (* (b) the active binder fact (SELECT Data/Utxo, MAP-OF
-               MapData Data). *)
-            || (match
-                  Transform_expr.lane34_binder_kind ~site:`Compare ctx
-                    src.node decl
-                with
-               | Some (`Data | `Utxo) -> true
-               | _ -> false)
-            || (match
-                  Transform_expr.operand_runtime_kind ~site:`Compare ctx
-                    src.node
-                with
-               | `Utxo -> true
-               (* Lane 76 r2 (N2): CURRENT-SPENDING-UTXO answers
-                  Utxo exactly where the lowering reads the
-                  preamble-bound TxOutRef Data term (a WS/LINKAGE
-                  homonym resolves to its declaration instead, and
-                  a targeting write drops the proof to Unknown, so
-                  neither reaches this arm as Utxo).
-                  CURRENT-POLICY-ID answers Bytes, never Utxo. *)
-               | _ -> false))
-        | OpFunctionCall (fname, _) -> (
-            match
-              Cabol_validation.Type_checker.function_result_kind
-                (Cabol_validation.Type_checker.normalise_function_name fname)
-            with
-            | Cabol_validation.Type_checker.RData -> true
-            | _ -> false)
-        | _ -> false)
+        src_repr = Transform_expr.ReprData
       in
       let bind_src id =
         let dest_desc = Transform_expr.find_data_desc ctx id in
@@ -2700,20 +2624,22 @@ and transform_stmt_body ctx stmt =
                  && not (has_data_children d)
              | None -> false
            in
-           (* Lane 76 r2 (N6): no placeholder arm — [raw_store]
-              below selects the raw store whenever the source is a
-              Data value, so this wrap only runs for non-Data
-              sources. *)
+           (* Lane 76 r6 (controller ruling, review r5 N1): the
+              wrapper matches the term actually passed to the store —
+              [bData] only for a native bytestring term ([ReprBytes]),
+              [iData] only for a native integer ([ReprInt]), raw only
+              for a Data term ([ReprData], via [raw_store] below: an
+              array Data read is raw Data). [ReprUnknown] keeps the
+              historical selection byte-for-byte (the literal,
+              FUNCTION and proven-bytes PIC arms, else BASE's
+              [PIData]): the [PUnBData]-keyed array arm is REMOVED —
+              the stored term is the raw array Data read, never a
+              proven-bytestring term. *)
+           let raw_store = dest_is_data_table && src_is_data_value in
            let data_table_wrap =
              match src.node with
              | OpLiteral _ -> PBData
                | OpInteger _ | OpBool _ -> PIData
-               | OpArrayAccess _ | OpQualifiedArray _ as arr_op -> (
-                   match
-                     Transform_expr.array_elem_unwrap_primop ctx arr_op
-                   with
-                   | Some PUnBData -> PBData
-                   | _ -> PIData)
                | OpFunctionCall (fname, _) -> (
                    match
                      Cabol_validation.Type_checker.function_result_kind
@@ -2722,33 +2648,18 @@ and transform_stmt_body ctx stmt =
                    with
                    | Cabol_validation.Type_checker.RBytes -> PBData
                    | _ -> PIData)
-               (* Lane 76 r5 (controller ruling, review r4 B1): the
-                  ITEM B bytes wrapper (bData/[PBData]) is used ONLY
-                  when the source's runtime representation is PROVEN
-                  bytestring at the MOVE. A bare/qualified PIC name
-                  qualifies only through
-                  [Transform_expr.lane76_ws_picx_holds_bytes]: a
-                  declared PIC X/A item whose active binding is its
-                  declaration and whose storage the write fixpoint
-                  proves holds bytes (see that helper for which
-                  writes keep bytes: a [CALL ... RETURNING] or a MOVE
-                  of a number anywhere in the program voids the
-                  proof). A PIC X name holding a native integer (a
-                  CALL-written result, an INTEGER MAP binder of the
-                  same spelling) therefore takes BASE's wrapper
-                  selection byte-for-byte ([PIData] here). The
-                  literal, element and FUNCTION arms above are
-                  already proof-shaped (an alphanumeric literal; a
-                  PUnBData element; a result the lowering types as
-                  bytestring) and stay. *)
                | _ ->
                    if Transform_expr.lane76_ws_picx_holds_bytes ctx src.node
                    then PBData
                    else PIData
            in
-           let raw_store = dest_is_data_table && src_is_data_value in
            let wrap_data =
-             if dest_is_data_table && not raw_store then data_table_wrap
+             if dest_is_data_table && not raw_store then
+               (match src_repr with
+               | Transform_expr.ReprBytes -> PBData
+               | Transform_expr.ReprInt -> PIData
+               | Transform_expr.ReprData -> data_table_wrap
+               | Transform_expr.ReprUnknown -> data_table_wrap)
              else
                (* Multiply-bound arrays keep the base [iData] default via
                   the shared helper's single-binding rule. *)

@@ -8075,14 +8075,152 @@ let lane34_binder_kind ~site ctx op decl =
     the program-global [Utils.is_data_bound] table, no
     [lane34_plain_written_spellings], no [W_call] distinction, and no
     CALL-name proof ([lane76_data_call_names_of_stmts] and its write
-    walk are deleted). The CBL-85 / DATA-table decision proves a
-    Data source only by (§: the [src_is_data_value] comment in
-    [Transform]): declaration (USAGE DATA, SCRIPT-PARAMETERS),
-    the active lane-34 binder fact, the Utxo kind, or a direct
-    Data-typed expression (a Data FUNCTION result,
-    CURRENT-SPENDING-UTXO). Everything else keeps BASE's behaviour
-    byte-for-byte, including any name written by CALL RETURNING
-    (recorded leniency, DEBT-CBL85-MARK-FLOW-LENIENCY). *)
+    walk are deleted). See [lane76_source_repr] below for the r6
+    decision, which subsumes the r4/r5 rule-(a)/(b)/(c) disjunction. *)
+
+(** Lane 76 r6 (controller ruling, review r5 B1/B2/B3/N1): the
+    REPRESENTATION of the value the lowering actually produces for a
+    MOVE source operand at that MOVE. One arm per resolution outcome,
+    each stating what term the read produces:
+
+    - a live VARYING counter ([B_counter]) or SEARCH index
+      ([B_search]) innermost on the binder stack is the loop's native
+      integer, shadowing any outer MAP binder of the same spelling
+      (the counter binds as the fix-combinator parameter);
+    - a MAP key/value binder ([R_override] + iteration binder) holds
+      the map's declared value kind, through the same live-binder
+      fact [lane34_binder_kind] proves (a voided or re-bound binder
+      reads a different binding: [ReprUnknown]);
+    - an accumulator override holding a WS item's storage
+      ([H_ws_item]) is that storage: a USAGE DATA leaf is raw Data
+      (B1: the loop accumulator holding the declared DATA item's
+      storage keeps the BASE CBL-85 refusal); any other storage is
+      unproven ([ReprUnknown]);
+    - a REDEFINES alias is its base (whole window) or the numeric
+      extraction (partial window: a native integer);
+    - a linkage leaf (direct or carried by an override) is raw Data
+      iff the linkage declaration it binds is a USAGE DATA leaf;
+    - a WS declaration is raw Data iff it declares a USAGE DATA
+      leaf — the declaration's static storage, exactly what BASE's
+      own rule consults (an unwritten VALUE-0 item, a written item,
+      a table: all decided by the declaration, as on BASE);
+    - a bare/qualified PIC name that is not DATA is [ReprUnknown]:
+      the ITEM B bytes wrapper keeps its own proven-bytes helper
+      ([lane76_ws_picx_holds_bytes]), never a static picture;
+    - a qualified fallback ([D_bare]) takes what the fallback reads:
+      the bare name's representation (B3: a qualifier-dropping read
+      of an INTEGER MAP binder is a native integer);
+    - an array element read is raw Data (N1: the lowering's array
+      read is a Data term, whatever the element declares);
+    - literals, integers and FUNCTION results classify directly;
+      anything else (bools, unknown calls/names, faults) is
+      [ReprUnknown], which is BASE behaviour byte-for-byte. *)
+type lane76_source_repr = ReprData | ReprInt | ReprBytes | ReprUnknown
+
+let lane76_source_repr ctx op =
+  let is_data_leaf (d : data_description) =
+    d.usage = Some Data && not (has_data_children d)
+  in
+  let of_ws_chain chain =
+    match ws_chain_last chain with
+    | Some d when is_data_leaf d -> ReprData
+    | _ -> ReprUnknown
+  in
+  let of_linkage_leaf = function
+    | Some d when is_data_leaf d -> ReprData
+    | _ -> ReprUnknown
+  in
+  let of_binder_fact id decl =
+    match lane34_binder_kind ~site:`Compare ctx (OpIdentifier id) decl with
+    | Some `Data -> ReprData
+    | Some `Utxo -> ReprData
+    | Some `Int -> ReprInt
+    | Some `Bytes -> ReprBytes
+    | None -> ReprUnknown
+  in
+  let rec bare_repr id =
+    (* The counter/index binding shadows every declaration and every
+       outer binder of the same spelling: the read observes the
+       loop's native integer. *)
+    (match List.assoc_opt id ctx.lane34_binder_stack with
+    | Some (B_counter | B_search) -> ReprInt
+    | _ -> (
+        match resolve_bare_decl ctx id with
+        | (R_override _ as rd) when is_iteration_binder ctx id ->
+            (* A MAP key/value binder holds the map's declared value
+               kind (the lowering unwraps INTEGER with [PUnIData],
+               BYTESTRING with [PUnBData], DATA binds raw). *)
+            of_binder_fact id (D_bare rd)
+        | (R_override _ as rd) -> (
+            match override_holding_of ctx id with
+            | H_ws_item chain -> of_ws_chain chain
+            | H_alias { base_name; whole; _ } ->
+                if whole then bare_repr base_name else ReprInt
+            | H_linkage_item _ ->
+                of_linkage_leaf
+                  (lane37_linkage_leaf_of_decl ctx (OpIdentifier id)
+                     (D_bare rd))
+            | H_other -> ReprUnknown)
+        | (R_select _ as rd) -> of_binder_fact id (D_bare rd)
+        | R_script_param _ -> ReprData
+        | R_redefines info ->
+            if redefines_window_is_whole info then
+              bare_repr info.Redefines_types.base_field
+            else ReprInt
+        | (R_linkage _ as rd) ->
+            of_linkage_leaf
+              (lane37_linkage_leaf_of_decl ctx (OpIdentifier id)
+                 (D_bare rd))
+        | R_ws chain -> of_ws_chain chain
+        | R_unknown -> (
+            (* CURRENT-SPENDING-UTXO answers Data exactly where the
+               lowering reads that built-in binding: a bare name the
+               shared resolution leaves unbound, under the Spending
+               purpose (any homonym resolves a different declaration
+               above and takes that binding's answer). *)
+            match ctx.script_purpose with
+            | Named Spending when id = "CURRENT-SPENDING-UTXO" ->
+                let dropped =
+                  List.exists
+                    (fun d ->
+                      String.uppercase_ascii d = String.uppercase_ascii id)
+                    ctx.lane38_builtin_dropped
+                in
+                if dropped then ReprUnknown else ReprData
+            | _ -> ReprUnknown)))
+  in
+  match op with
+  | Cabol_common.Ast.OpIdentifier id -> bare_repr id
+  | Cabol_common.Ast.OpQualified (field, _)
+  | Cabol_common.Ast.OpQualifiedMulti (field, _) -> (
+      match resolve_operand_decl ctx op with
+      | D_linkage_qual result ->
+          of_linkage_leaf (lane37_linkage_leaf_of_decl ctx op
+                             (D_linkage_qual result))
+      | D_ws_qual chain -> of_ws_chain chain
+      | D_bare _ ->
+          (* The qualifier-dropping fallback binds the bare
+             declaration: the fallback takes what the bare read
+             takes. *)
+          bare_repr field
+      | D_fault_field_not_found _ | D_fault_unresolved _ -> ReprUnknown)
+  | Cabol_common.Ast.OpArrayAccess _
+  | Cabol_common.Ast.OpQualifiedArray _ ->
+      (* The lowering's array read is a Data term (headList of the
+         Data list), whatever the element declares. *)
+      ReprData
+  | Cabol_common.Ast.OpLiteral _ -> ReprBytes
+  | Cabol_common.Ast.OpInteger _ -> ReprInt
+  | Cabol_common.Ast.OpBool _ -> ReprUnknown
+  | Cabol_common.Ast.OpFunctionCall (fname, _) -> (
+      match
+        Cabol_validation.Type_checker.function_result_kind
+          (Cabol_validation.Type_checker.normalise_function_name fname)
+      with
+      | Cabol_validation.Type_checker.RData -> ReprData
+      | Cabol_validation.Type_checker.RBytes -> ReprBytes
+      | Cabol_validation.Type_checker.RInt -> ReprInt
+      | _ -> ReprUnknown)
 
 (** Lane 45 R1/R2/R4: true iff [d] declares a scalar WS USAGE
     BINARY/DATA numeric item — the shape a CBL-79 character-role
