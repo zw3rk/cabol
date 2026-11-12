@@ -2147,11 +2147,13 @@ let row_t_varying_from_ssrc =
     head = Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 (* base: BaseFault Type mismatch: Expected list constant *)
 let row_w_it_bare_len =
+  (* Lane 69 r9 FIX-5: the ambiguous identifier (not the LENGTH
+     keyword) carries the span. *)
   { name = "w-it-bare-len";
     ws = "       01 GRP1.\n          05 N PIC 9(3) VALUE 42.\n       01 GRP2.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = Cbl ("CBL-77", 17, 23, "N is ambiguous (N OF GRP1, N OF GRP2); qualify it")}
+    head = Cbl ("CBL-77", 17, 33, "N is ambiguous (N OF GRP1, N OF GRP2); qualify it")}
 (* base: BaseValue bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d *)
 let row_w_it_bare_sdel =
   { name = "w-it-bare-sdel";
@@ -2210,11 +2212,13 @@ let row_w_it_q2_usrc =
     head = Value "(con bytestring #41)" }
 (* base: BaseFault Type mismatch: Expected list constant *)
 let row_w_ti_bare_len =
+  (* Lane 69 r9 FIX-5: the ambiguous identifier (not the LENGTH
+     keyword) carries the span. *)
   { name = "w-ti-bare-len";
     ws = "       01 GRP1.\n          05 N PIC X(3) VALUE \"A,B\".\n       01 GRP2.\n          05 N PIC 9(3) VALUE 42.\n       01 OUT PIC X(24) VALUE \"------------------------\".\n       01 L PIC 9(3) VALUE 0.\n";
     stmts = "           COMPUTE L = LENGTH OF N.\n           GOBACK RETURNING L.";
     base = BaseFault "Type mismatch: Expected list constant";
-    head = Cbl ("CBL-77", 17, 23, "N is ambiguous (N OF GRP1, N OF GRP2); qualify it")}
+    head = Cbl ("CBL-77", 17, 33, "N is ambiguous (N OF GRP1, N OF GRP2); qualify it")}
 (* base: BaseFault Type mismatch: Expected bytestring constant *)
 let row_w_ti_bare_sdel =
   { name = "w-ti-bare-sdel";
@@ -2768,15 +2772,11 @@ let row_r8_search_case =
     stmts =
       "           SEARCH T VARYING k\n               AT END CONTINUE\n               WHEN 1 = 1 MOVE K TO N\n           END-SEARCH.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    (* Lane 69 r3 (user decision 2026-11-11): `VARYING k` matches
-       `01 K` only by letter case, so HEAD refuses a located CBL-84
-       at the VARYING operand while the base compiles. Requested
-       behaviour change, not a weakened assertion. *)
+    (* Lane 69 r9 FIX-3: the `VARYING k` introduction shadows the
+       `01 K` alias with a flow-local; HEAD compiles and evaluates
+       exactly like the base. *)
     head =
-      Cbl
-        ("CBL-84", 16, 28,
-         "k is not declared; did you mean K (declared at 11:11)? \
-          Names are case-sensitive.") }
+      Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 
 (* Round-8 D5 r5 reviewer input search-case-delimiter.cabol.
    base: BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d". *)
@@ -2787,14 +2787,11 @@ let row_r8_search_case_delimiter =
     stmts =
       "           SEARCH T VARYING k\n               AT END CONTINUE\n               WHEN 1 = 1 MOVE K TO N\n           END-SEARCH.\n           STRING \"XA,BY\" DELIMITED BY N INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseValue "bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    (* Lane 69 r3 (user decision 2026-11-11): case-only VARYING k
-       over the 01 K alias — HEAD CBL-84 at the VARYING operand,
-       base compiles. Requested behaviour change. *)
+    (* Lane 69 r9 FIX-3: the `VARYING k` introduction shadows the
+       `01 K` alias with a flow-local; HEAD compiles and evaluates
+       exactly like the base. *)
     head =
-      Cbl
-        ("CBL-84", 16, 28,
-         "k is not declared; did you mean K (declared at 11:11)? \
-          Names are case-sensitive.") }
+      Value "(con bytestring #582d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 
 (* Round-8 D5 r5 reviewer input search-case-return.cabol.
    base: BaseValue "bytestring #412c42". *)
@@ -2805,14 +2802,10 @@ let row_r8_search_case_return =
     stmts =
       "           SEARCH T VARYING k\n               AT END CONTINUE\n               WHEN 1 = 1 MOVE K TO N\n           END-SEARCH.\n           GOBACK RETURNING N.\n";
     base = BaseValue "bytestring #412c42";
-    (* Lane 69 r3 (user decision 2026-11-11): case-only VARYING k
-       over the 01 K alias — HEAD CBL-84 at the VARYING operand,
-       base compiles. Requested behaviour change. *)
-    head =
-      Cbl
-        ("CBL-84", 16, 28,
-         "k is not declared; did you mean K (declared at 10:11)? \
-          Names are case-sensitive.") }
+    (* Lane 69 r9 FIX-3: the `VARYING k` introduction shadows the
+       `01 K` alias with a flow-local; HEAD compiles and evaluates
+       exactly like the base. *)
+    head = Value "(con bytestring #412c42)" }
 
 (* Round-8 D5 r5 reviewer input search-case-unstring.cabol.
    base: BaseValue "bytestring #41". *)
@@ -2823,14 +2816,10 @@ let row_r8_search_case_unstring =
     stmts =
       "           SEARCH T VARYING k\n               AT END CONTINUE\n               WHEN 1 = 1 MOVE K TO N\n           END-SEARCH.\n           UNSTRING N DELIMITED BY \",\" INTO OUT END-UNSTRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseValue "bytestring #41";
-    (* Lane 69 r3 (user decision 2026-11-11): case-only VARYING k
-       over the 01 K alias — HEAD CBL-84 at the VARYING operand,
-       base compiles. Requested behaviour change. *)
-    head =
-      Cbl
-        ("CBL-84", 16, 28,
-         "k is not declared; did you mean K (declared at 11:11)? \
-          Names are case-sensitive.") }
+    (* Lane 69 r9 FIX-3: the `VARYING k` introduction shadows the
+       `01 K` alias with a flow-local; HEAD compiles and evaluates
+       exactly like the base. *)
+    head = Value "(con bytestring #41)" }
 
 (* Round-8 D5 r5 reviewer input search-corresponding.cabol.
    base: BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d". *)
@@ -2965,15 +2954,11 @@ let row_r8_varying_case =
     stmts =
       "           PERFORM VARYING k FROM 1 BY 1 UNTIL k > 1\n               MOVE K TO N\n           END-PERFORM.\n           STRING N DELIMITED BY SIZE INTO OUT END-STRING.\n           GOBACK RETURNING OUT.\n";
     base = BaseValue "bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d";
-    (* Lane 69 r3 (user decision 2026-11-11): case-only VARYING
-       counter k beside the WS 01 K — HEAD CBL-84 at the VARYING
-       operand, base compiles. Requested behaviour change.
-       Column is the in-process locator (CLI shows 16:28). *)
+    (* Lane 69 r9 FIX-3: the `VARYING k` introduction shadows the
+       `01 K` alias with a flow-local the loop steps; HEAD compiles
+       and evaluates exactly like the base. *)
     head =
-      Cbl
-        ("CBL-84", 16, 27,
-         "k is not declared; did you mean K (declared at 10:11)? \
-          Names are case-sensitive.") }
+      Value "(con bytestring #412c422d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d)" }
 
 (* Round-8 D5 r5 reviewer input varying-from.cabol.
    base: BaseFault "Type mismatch: Expected integer constant". *)

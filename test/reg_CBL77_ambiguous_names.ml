@@ -347,11 +347,14 @@ let test_r_goback _ =
     ~body:[ "GOBACK RETURNING N." ]
     ~bi:0 ~occ:2 ~refname:"N"
 
+(* Lane 69 r9 FIX-5: the ambiguous identifier (not the LENGTH
+   keyword) carries the span, so the CBL-77 refusal points at the
+   operand N (second N occurrence: the first sits inside LENGTH). *)
 let test_r_length _ =
   check_cbl77 ~label:"c77-r-length" ~message:msg_dup_n ~ws:ws_dup
     ~linkage:lku
     ~body:[ "COMPUTE M = LENGTH OF N."; "ACCEPT." ]
-    ~bi:0 ~occ:0 ~refname:"LENGTH"
+    ~bi:0 ~occ:1 ~refname:"N"
 
 let ws_sub =
   [ "01 G OCCURS 3 TIMES.";

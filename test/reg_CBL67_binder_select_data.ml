@@ -1632,9 +1632,14 @@ let assert_cli_c84_refused_every_level ~label ~needle
    — the old case-insensitive re-bind rule is replaced by the
    user-requested refusal. This is a requested behaviour change, not
    a weakened assertion. *)
+(* Lane 69 r9 FIX-3: the `VARYING slx` introduction shadows the
+   SELECT name with a flow-local, so the VARYING position itself is
+   no longer refused; the trailing `IF slx` reads past the stepped
+   scope and still denotes the SELECT declaration, which refuses at
+   the genuine reference (same message, new pin). *)
 let t_r11_case_sel_search_lower_refuses _ =
   assert_cli_c84_refused_every_level ~label:"c67-r11-case-sel"
-    ~needle:"VARYING slx" ~needle_offset:8
+    ~needle:"IF slx" ~needle_offset:3
     ~message:
       ("slx is not declared; did you mean SLX (declared at 4:8)? Names \
         are case-sensitive.")
