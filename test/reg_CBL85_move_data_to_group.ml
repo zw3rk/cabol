@@ -1308,9 +1308,13 @@ let test_match_rewritten_to_group_shared_b0 _ =
   check_accept_value ~label:"d76-matrbs-b0" ~uplc ~arg:(spending_arg d_mm)
     ~want:one
 
-(* A rewritten CALL ... RETURNING name moved into a DATA table
-   element stores the rewrite's kind (bytes): the element reads
-   back "xyz" (review r1 q1-call-rewrite-elem, nonblocking). *)
+(* Lane 76 r5 (controller ruling, review r4 B1): a rewritten CALL ...
+   RETURNING name moved into a DATA table element keeps BASE's
+   wrapper: MV is CALL-written anywhere in the program, so its bytes
+   are unproven and the store wraps with iData, faulting
+   Expected integer constant on both sides (value-only cell; byte
+   identity per matrix_r5). Was the ITEM B rewrite accept; withdrawn
+   with r2/q1-call-rewrite-elem (DEBT-CBL85-ITEMB-UNPROVEN-BYTES). *)
 let test_call_rewritten_to_data_elem_ok _ =
   require_pluc ();
   let src =
@@ -1328,8 +1332,8 @@ let test_call_rewritten_to_data_elem_ok _ =
       ^ ret1)
   in
   let uplc = compile_source ~label:"d76-callrwe" ~source:src Opt.default in
-  check_accept_value ~label:"d76-callrwe" ~uplc ~arg:(spending_arg d_mapd)
-    ~want:one
+  check_fault ~label:"d76-callrwe" ~uplc ~arg:(spending_arg d_mapd)
+    ~head:"Expected integer constant"
 
 (* ---------- Lane 76 ITEM B: DATA table element write kind ---------- *)
 
@@ -3194,7 +3198,12 @@ let test_r2_q1_call_rewrite _ =
   check_accept_value ~label:"r2-q1-call-rewrite" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r3 probe r2/q1-call-rewrite-elem: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
+(* Lane 76 r5 probe r2/q1-call-rewrite-elem: BASE and HEAD compile, pluc
+   faults Type mismatch: Expected integer constant on both (value-only
+   cell; byte identity per matrix_r5). The r3 ITEM B bytes repair is
+   withdrawn by the review-r4 B1 ruling: MV is CALL-written, so its
+   bytes are unproven and the store keeps BASE's wrapper
+   (DEBT-CBL85-ITEMB-UNPROVEN-BYTES). *)
 let test_r2_q1_call_rewrite_elem _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -3237,8 +3246,8 @@ let test_r2_q1_call_rewrite_elem _ =
     | `Child_failed msg ->
         assert_failure ("r2-q1-call-rewrite-elem: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r2-q1-call-rewrite-elem" ~uplc ~arg:(spending_arg d_mapd_elem)
-    ~want:"(program 1.1.0 (con integer 1))"
+  check_fault ~label:"r2-q1-call-rewrite-elem" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~head:"Expected integer constant"
 
 (* Lane 76 r3 probe r2/q1-call-rewrite-holds: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); BASE=(program 1.1.0 (con integer 1)) (value-only cell; byte identity per matrix_r4). *)
 let test_r2_q1_call_rewrite_holds _ =
@@ -8159,6 +8168,470 @@ let test_r4_new_subscript_write _ =
   check_exact_refusal ~label:"r4-new-subscript-write" ~source:src ~budget:None
     ~expected:"r4-new-subscript-write.cabol:27:60: error: [CBL-62] MV is a table field (HOLDER OCCURS 2); use MV(n)"
 
+(* ---------- Lane 76 r5: review-r4 extra probes (B1/B2 + pic9 controls) ---------- *)
+
+(* Lane 76 r5 probe minimal-call-int-picx: review r4 B1: CALL data-equals RETURNING a PIC X name holds a native integer at the DATA-table MOVE. BASE returns
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 be52f44c68fa2a41064854c1bc654cc1, asserted below). *)
+let test_r5_minimal_call_int_picx _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XCIC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 MV PIC X(3).
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "data-equals" USING MD2 MD2 RETURNING MV.
+           MOVE MV TO WT(2).
+           IF WT(2) = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XCIC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r5-minimal-call-int-picx" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r5-minimal-call-int-picx: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r5-minimal-call-int-picx: child failed: " ^ msg)
+  in
+  check_accept_hash ~label:"r5-minimal-call-int-picx" ~uplc ~md5:"be52f44c68fa2a41064854c1bc654cc1";
+  check_accept_value ~label:"r5-minimal-call-int-picx" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r5 probe minimal-call-int-picx-shared: review r4 B1: as above, through a twice-performed paragraph. BASE returns
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 1b2b0a98f8f20826555d3fe355ccb3d8, asserted below). *)
+let test_r5_minimal_call_int_picx_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XCIC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 MV PIC X(3).
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           CALL "data-equals" USING MD2 MD2 RETURNING MV.
+           MOVE MV TO WT(2).
+           IF WT(2) = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+       END CONTRACT XCIC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r5-minimal-call-int-picx-shared" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r5-minimal-call-int-picx-shared: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r5-minimal-call-int-picx-shared: child failed: " ^ msg)
+  in
+  check_accept_hash ~label:"r5-minimal-call-int-picx-shared" ~uplc ~md5:"1b2b0a98f8f20826555d3fe355ccb3d8";
+  check_accept_value ~label:"r5-minimal-call-int-picx-shared" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r5 probe minimal-call-int-picx-pic9: review r4 B1 control: PIC 9 spelling of the CALL-written name. BASE returns
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 be52f44c68fa2a41064854c1bc654cc1, asserted below). *)
+let test_r5_minimal_call_int_picx_pic9 _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XCIC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 MV PIC 9(3).
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "data-equals" USING MD2 MD2 RETURNING MV.
+           MOVE MV TO WT(2).
+           IF WT(2) = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XCIC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r5-minimal-call-int-picx-pic9" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r5-minimal-call-int-picx-pic9: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r5-minimal-call-int-picx-pic9: child failed: " ^ msg)
+  in
+  check_accept_hash ~label:"r5-minimal-call-int-picx-pic9" ~uplc ~md5:"be52f44c68fa2a41064854c1bc654cc1";
+  check_accept_value ~label:"r5-minimal-call-int-picx-pic9" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r5 probe picx-int-call-element: review r4 B1: CALL-written PIC X name (map-value-of-key then data-equals) at the DATA-table MOVE. BASE returns
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 2e18d2706195ee91aae8d567bb02f6b3, asserted below). *)
+let test_r5_picx_int_call_element _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XCIC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3).
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+           CALL "data-equals" USING MD2 MD2 RETURNING MV.
+           MOVE MV TO WT(2).
+           IF WT(2) = 1 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XCIC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r5-picx-int-call-element" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r5-picx-int-call-element: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r5-picx-int-call-element: child failed: " ^ msg)
+  in
+  check_accept_hash ~label:"r5-picx-int-call-element" ~uplc ~md5:"2e18d2706195ee91aae8d567bb02f6b3";
+  check_accept_value ~label:"r5-picx-int-call-element" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r5 probe picx-int-call-only-element: review r4 B1: CALL-written PIC X name at the DATA-table MOVE. BASE returns
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 355307d737e5ab8d6db5e2b8062e2d13, asserted below). *)
+let test_r5_picx_int_call_only_element _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XCIC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3).
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "data-equals" USING MD2 MD2 RETURNING MV.
+           MOVE MV TO WT(2).
+           IF WT(2) = 1 MOVE 1 TO K ELSE MOVE 0 TO K END-IF.
+           IF K = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XCIC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r5-picx-int-call-only-element" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r5-picx-int-call-only-element: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r5-picx-int-call-only-element: child failed: " ^ msg)
+  in
+  check_accept_hash ~label:"r5-picx-int-call-only-element" ~uplc ~md5:"355307d737e5ab8d6db5e2b8062e2d13";
+  check_accept_value ~label:"r5-picx-int-call-only-element" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r5 probe picx-int-map-element: review r4 B1: INTEGER MAP binder shadowing a PIC X name at the DATA-table MOVE. BASE returns
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 28b9697cdddd5c97cd23fb06edfe71f9, asserted below). *)
+let test_r5_picx_int_map_element _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2CALL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV PIC X(3).
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+             15 MI MAP-OF BYTESTRING TO INTEGER.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           CALL "map-value-of-key" USING MD2 "k" RETURNING MV.
+           PERFORM VARYING KI, MV IN MI
+               MOVE MV TO WT(2)
+               IF WT(2) = 42 MOVE 1 TO L ELSE MOVE 9 TO L END-IF
+           END-PERFORM.
+           GOBACK RETURNING L.
+       END CONTRACT Q2CALL.
+|} in
+  let uplc =
+    match fork_compile ~label:"r5-picx-int-map-element" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r5-picx-int-map-element: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r5-picx-int-map-element: child failed: " ^ msg)
+  in
+  check_accept_hash ~label:"r5-picx-int-map-element" ~uplc ~md5:"28b9697cdddd5c97cd23fb06edfe71f9";
+  check_accept_value ~label:"r5-picx-int-map-element" ~uplc ~arg:(spending_arg d_rebind_int)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r5 probe wsdata-int-map-element: review r4 B2: INTEGER MAP binder shadowing a WS USAGE DATA declaration at the DATA-table MOVE. BASE returns
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 15849e4f548a8cd7ecccb60a1cddf8d7, asserted below). *)
+let test_r5_wsdata_int_map_element _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2CALL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 K PIC 9(3) VALUE 0.
+       01 MV USAGE DATA VALUE 0.
+       01 GD.
+          05 GA PIC 9(5) VALUE 0.
+          05 GB PIC X(3) VALUE "abc".
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+             15 MI MAP-OF BYTESTRING TO INTEGER.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KI, MV IN MI
+               MOVE MV TO WT(2)
+               IF WT(2) = 42 MOVE 1 TO L ELSE MOVE 9 TO L END-IF
+           END-PERFORM.
+           GOBACK RETURNING L.
+       END CONTRACT Q2CALL.
+|} in
+  let uplc =
+    match fork_compile ~label:"r5-wsdata-int-map-element" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r5-wsdata-int-map-element: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r5-wsdata-int-map-element: child failed: " ^ msg)
+  in
+  check_accept_hash ~label:"r5-wsdata-int-map-element" ~uplc ~md5:"15849e4f548a8cd7ecccb60a1cddf8d7";
+  check_accept_value ~label:"r5-wsdata-int-map-element" ~uplc ~arg:(spending_arg d_rebind_int)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r5 probe minimal-map-int-data: review r4 B2: INTEGER MAP binder shadowing a WS USAGE DATA declaration at the DATA-table MOVE. BASE returns
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 5236f98d7f73c0d2bb48e075d20bae6d, asserted below). *)
+let test_r5_minimal_map_int_data _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2CALL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 MV USAGE DATA VALUE 0.
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MI MAP-OF BYTESTRING TO INTEGER.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KI, MV IN MI
+               MOVE MV TO WT(2)
+               IF WT(2) = 42 MOVE 1 TO L ELSE MOVE 9 TO L END-IF
+           END-PERFORM.
+           GOBACK RETURNING L.
+       END CONTRACT Q2CALL.
+|} in
+  let uplc =
+    match fork_compile ~label:"r5-minimal-map-int-data" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r5-minimal-map-int-data: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r5-minimal-map-int-data: child failed: " ^ msg)
+  in
+  check_accept_hash ~label:"r5-minimal-map-int-data" ~uplc ~md5:"5236f98d7f73c0d2bb48e075d20bae6d";
+  check_accept_value ~label:"r5-minimal-map-int-data" ~uplc ~arg:(spending_arg d_map_int)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r5 probe minimal-map-int-data-shared: review r4 B2: as above, through a twice-performed paragraph. BASE returns
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 7ddc595d34fff7e6f23e128fd06f3d63, asserted below). *)
+let test_r5_minimal_map_int_data_shared _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2CALL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 MV USAGE DATA VALUE 0.
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MI MAP-OF BYTESTRING TO INTEGER.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM M.
+           PERFORM M.
+           GOBACK RETURNING L.
+       M.
+           PERFORM VARYING KI, MV IN MI
+               MOVE MV TO WT(2)
+               IF WT(2) = 42 MOVE 1 TO L ELSE MOVE 9 TO L END-IF
+           END-PERFORM.
+       END CONTRACT Q2CALL.
+|} in
+  let uplc =
+    match fork_compile ~label:"r5-minimal-map-int-data-shared" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r5-minimal-map-int-data-shared: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r5-minimal-map-int-data-shared: child failed: " ^ msg)
+  in
+  check_accept_hash ~label:"r5-minimal-map-int-data-shared" ~uplc ~md5:"7ddc595d34fff7e6f23e128fd06f3d63";
+  check_accept_value ~label:"r5-minimal-map-int-data-shared" ~uplc ~arg:(spending_arg d_map_int)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r5 probe minimal-map-int-data-pic9: review r4 B2 control: PIC 9 spelling of the shadowed declaration. BASE returns
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 5236f98d7f73c0d2bb48e075d20bae6d, asserted below). *)
+let test_r5_minimal_map_int_data_pic9 _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2CALL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 MV PIC 9(3) VALUE 0.
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MI MAP-OF BYTESTRING TO INTEGER.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KI, MV IN MI
+               MOVE MV TO WT(2)
+               IF WT(2) = 42 MOVE 1 TO L ELSE MOVE 9 TO L END-IF
+           END-PERFORM.
+           GOBACK RETURNING L.
+       END CONTRACT Q2CALL.
+|} in
+  let uplc =
+    match fork_compile ~label:"r5-minimal-map-int-data-pic9" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r5-minimal-map-int-data-pic9: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r5-minimal-map-int-data-pic9: child failed: " ^ msg)
+  in
+  check_accept_hash ~label:"r5-minimal-map-int-data-pic9" ~uplc ~md5:"5236f98d7f73c0d2bb48e075d20bae6d";
+  check_accept_value ~label:"r5-minimal-map-int-data-pic9" ~uplc ~arg:(spending_arg d_map_int)
+    ~want:"(program 1.1.0 (con integer 1))"
 let suite =
   "reg_CBL85_move_data_to_group"
   >::: [
@@ -8427,6 +8900,16 @@ let suite =
          "r4-new-initialize" >:: test_r4_new_initialize;
          "r4-new-qualified-write" >:: test_r4_new_qualified_write;
          "r4-new-subscript-write" >:: test_r4_new_subscript_write;
+         "r5-minimal-call-int-picx" >:: test_r5_minimal_call_int_picx;
+         "r5-minimal-call-int-picx-shared" >:: test_r5_minimal_call_int_picx_shared;
+         "r5-minimal-call-int-picx-pic9" >:: test_r5_minimal_call_int_picx_pic9;
+         "r5-picx-int-call-element" >:: test_r5_picx_int_call_element;
+         "r5-picx-int-call-only-element" >:: test_r5_picx_int_call_only_element;
+         "r5-picx-int-map-element" >:: test_r5_picx_int_map_element;
+         "r5-wsdata-int-map-element" >:: test_r5_wsdata_int_map_element;
+         "r5-minimal-map-int-data" >:: test_r5_minimal_map_int_data;
+         "r5-minimal-map-int-data-shared" >:: test_r5_minimal_map_int_data_shared;
+         "r5-minimal-map-int-data-pic9" >:: test_r5_minimal_map_int_data_pic9;
        ]
 
 let () = run_test_tt_main suite
