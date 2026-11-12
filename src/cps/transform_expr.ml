@@ -2040,6 +2040,41 @@ let check_cbl84_flow_scope ctx body =
           (fun (n, _, _, _) -> n = name)
           installs
       in
+      (* Span containment shared by the scope walk: the use's
+         innermost location wrapper can be operand-granular
+         (arithmetic and condition lowering wraps subexpressions)
+         while emission statements are statement-granular. *)
+      let within_stmt inner outer =
+        inner.filename = outer.filename
+        && (outer.line_start, outer.col_start)
+           <= (inner.line_start, inner.col_start)
+        && (inner.line_end, inner.col_end)
+           <= (outer.line_end, outer.col_end)
+      in
+      (* Lane 69 r7: installation fallback for shared-function
+         bodies. On the budgeted (shared) route the lowering can
+         abstract a loop/arm body away from its source binder names
+         (call arguments), so the spliced CPS scope shows no
+         case-differing binder for a genuinely nested free use. The
+         earliest installation in lowering order that differs only
+         by case and whose statement contains the use's statement
+         then stands in for the scope binder. Uses outside every
+         such statement (past a loop exit, past a match join, a
+         THRU write landing outside its counter's scope) keep the
+         legacy path, exactly like the base compiler. *)
+      let fallback_install name use_stmt =
+        match
+          List.sort
+            (fun (_, _, _, s1) (_, _, _, s2) -> compare s1 s2)
+            (List.filter
+               (fun (n, _, s, _) ->
+                 same_ident n name && n <> name
+                 && within_stmt use_stmt s)
+               installs)
+        with
+        | (b, _, _, q) :: _ -> Some (b, q)
+        | [] -> None
+      in
       let use_emissions name =
         List.filter (fun (n, _, _, _) -> n = name) uses
       in
@@ -2062,12 +2097,19 @@ let check_cbl84_flow_scope ctx body =
             match List.exists (fun (n, _) -> n = x) scope with
             | true -> ()
             | false -> (
+                (* Record the use with its scope binder when one
+                   differs only by case; otherwise record it
+                   binder-less — the grouping step resolves those
+                   against the lowering's installation table
+                   ([fallback_install]). *)
                 match
                   List.find_opt (fun (n, _) -> same_ident n x) scope
                 with
-                | None -> ()
                 | Some (b, bloc) ->
-                    free_uses := (x, b, bloc, cur) :: !free_uses))
+                    free_uses := (x, Some b, bloc, cur) :: !free_uses
+                | None ->
+                    free_uses :=
+                      (x, None, dummy_loc, cur) :: !free_uses))
         | TLet (x, e, rest) ->
             walk scope cur e;
             (match List.find_opt (fun (n, _) -> same_ident n x) scope with
@@ -2091,13 +2133,35 @@ let check_cbl84_flow_scope ctx body =
             in
             walk scope' cur b;
             walk scope cur rest
-        | TApp (TValue (VBuiltin "lambda"), [ TVar param; b ]) ->
-            let bloc =
-              match cur with
-              | Some l -> l
-              | None -> dummy_loc
-            in
-            walk ((param, bloc) :: scope) cur b
+        | TApp (TValue (VBuiltin "lambda"), args) -> (
+            (* A shared-function abstraction binds every parameter
+               (last argument is the body); the single-parameter
+               shape is the common case, but budgeted sharing passes
+               several same-name binders. Without them in scope the
+               body reads look free and the installation fallback
+               can misfire on exact references. *)
+            match List.rev args with
+            | b :: rev_params ->
+                let bloc =
+                  match cur with
+                  | Some l -> l
+                  | None -> dummy_loc
+                in
+                let scope' =
+                  List.fold_left
+                    (fun sc arg ->
+                      match arg with
+                      | TVar p -> (p, bloc) :: sc
+                      | _ -> sc)
+                    scope rev_params
+                in
+                walk scope' cur b;
+                List.iter
+                  (function
+                    | TVar _ -> ()
+                    | a -> walk scope cur a)
+                  rev_params
+            | [] -> ())
         | TApp (f, args) ->
             walk scope cur f;
             List.iter (walk scope cur) args
@@ -2126,18 +2190,7 @@ let check_cbl84_flow_scope ctx body =
             in
             Hashtbl.replace by_name x ((b, bloc, cur) :: prev))
           !free_uses;
-        (* Lane 69 r7: the use's innermost location wrapper can be
-           operand-granular (arithmetic and condition lowering wraps
-           subexpressions) while emission statements are
-           statement-granular, so match by span containment, not
-           equality. *)
-        let within inner outer =
-          inner.filename = outer.filename
-          && (outer.line_start, outer.col_start)
-             <= (inner.line_start, inner.col_start)
-          && (inner.line_end, inner.col_end)
-             <= (outer.line_end, outer.col_end)
-        in
+        (* Match by span containment ([within_stmt]), not equality. *)
         let min_by_seq = function
           | [] -> None
           | _ :: _ as l -> (
@@ -2158,10 +2211,52 @@ let check_cbl84_flow_scope ctx body =
           (fun acc (x, occs) ->
             match occs with
             | [] -> acc
-            | (b0, _, _) :: rest
-              when List.for_all
-                     (fun (b, _, _) -> b = b0)
-                     rest -> (
+            | _ -> (
+                (* Resolve every occurrence to one binder: the scope
+                   binder when the spliced scope shows one, else the
+                   installation fallback. Unanimity is still
+                   required — a use the lowering cannot bind the same
+                   way at every copy keeps its legacy failure. *)
+                (* Emission-anchored installation: the first
+                   unbound-name emission in lowering order whose
+                   statement an installation contains. Shared bodies
+                   can carry call-site-tagged occurrence spans, which
+                   cannot see into the shared body; the
+                   definition-span emission can. The occurrence span
+                   is replaced by the emission operand so the
+                   diagnostic points at the use. *)
+                let emission_anchored () =
+                  match
+                    List.filter_map
+                      (fun (_, o, s, _) ->
+                        match fallback_install x s with
+                        | Some (b, _) -> Some (b, o)
+                        | None -> None)
+                      (use_emissions x)
+                  with
+                  | (b, o) :: _ -> Some (b, dummy_loc, Some o)
+                  | [] -> None
+                in
+                let resolved =
+                  List.filter_map
+                    (fun (b_opt, bloc, cur) ->
+                      match b_opt with
+                      | Some b -> Some (b, bloc, cur)
+                      | None -> (
+                          let use_stmt =
+                            match cur with
+                            | Some l -> l
+                            | None -> dummy_loc
+                          in
+                          (match fallback_install x use_stmt with
+                          | Some (b, _) -> Some (b, dummy_loc, cur)
+                          | None -> emission_anchored ())))
+                    occs
+                in
+                (match resolved with
+                | (b0, _, _) :: rest
+                  when List.for_all (fun (b, _, _) -> b = b0) rest -> (
+                    let occs = resolved in
                 let ems = use_emissions x in
                 let cems = callarg_emissions x in
                 (* Lane 69 r7: the use span comes from the lowering
@@ -2188,7 +2283,7 @@ let check_cbl84_flow_scope ctx body =
                       match
                         min_by_seq
                           (List.filter
-                             (fun (_, _, s, _) -> within use_stmt s)
+                             (fun (_, _, s, _) -> within_stmt use_stmt s)
                              (ems @ cems))
                       with
                       | Some ((_, _, _, s) as e) ->
@@ -2258,7 +2353,7 @@ let check_cbl84_flow_scope ctx body =
                   | None -> max_int
                 in
                 (aseq, bseq, x, at, b0, def_at) :: acc)
-            | _ -> acc)
+                | _ -> acc)))
           [] by_name_list
       in
       let write_hits =
@@ -2292,29 +2387,45 @@ let check_cbl84_flow_scope ctx body =
                  only undeclared names are flow-scope candidates. *)
               match resolve_bare_decl ctx x with
               | R_unknown -> (
+                  (* The scope binder when the spliced CPS shows one
+                     differing only by case, else the installation
+                     fallback: first anchored on the use statement,
+                     then on the definition-span unbound-write
+                     emissions (shared bodies can carry
+                     call-site-tagged use spans). *)
                   match
-                    List.find_opt
-                      (fun (n, _) -> same_ident n x)
-                      scope
+                    (match
+                       List.find_opt
+                         (fun (n, _) -> same_ident n x)
+                         scope
+                     with
+                    | Some (b, bloc) when b <> x -> Some (b, bloc, t)
+                    | _ -> (
+                        match fallback_install x t with
+                        | Some (b, _) -> Some (b, dummy_loc, t)
+                        | None -> (
+                            match
+                              List.filter_map
+                                (fun (_, o, s, _) ->
+                                  match fallback_install x s with
+                                  | Some (b, _) -> Some (b, o)
+                                  | None -> None)
+                                (write_emissions x)
+                            with
+                            | (b, o) :: _ -> Some (b, dummy_loc, o)
+                            | [] -> None)))
                   with
-                  | Some (b, bloc) when b <> x ->
+                  | Some (b, bloc, t) ->
                       let ems = write_emissions x in
                       (* Lane 69 r7: as for reads — the earliest
                          lowering in lowering order whose statement
                          contains the use, else the use statement
                          itself (ruling 5: the first error in
                          lowering order wins). *)
-                      let within inner outer =
-                        inner.filename = outer.filename
-                        && (outer.line_start, outer.col_start)
-                           <= (inner.line_start, inner.col_start)
-                        && (inner.line_end, inner.col_end)
-                           <= (outer.line_end, outer.col_end)
-                      in
                       let at =
                         match
                           List.filter
-                            (fun (_, _, s, _) -> within t s)
+                            (fun (_, _, s, _) -> within_stmt t s)
                             ems
                         with
                         | (_, o, _, _) :: _ -> o
