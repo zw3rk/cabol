@@ -12,16 +12,19 @@ module CP = Cabol_common.Check_policy
    dispatch). The typed purpose-gated path honours [ledger-context]
    and [fault-guards]; [purpose] off stays refused (see
    [try_compile_checked]). Library and public callers leave it unset,
-   which means "everything on" — the historical strict behaviour. *)
-let offered_policy : CP.t option ref = ref None
-
+   which means "everything on" — the historical strict behaviour.
+   Lane 78r4: the cell lives in the private [Cardalog_public_private]
+   so the FC05/FC06 dispatch entry points (whose public signatures
+   predate policy threading) can read the same offered policy without
+   a module cycle or a public-interface change; installed-API pins
+   ([Family_ports] inferred digest, dispatch [.mli] digests, the
+   Pascard CMI digest via [Check_policy]) stay at their approved
+   values. *)
 let with_policy policy f =
-  let previous = !offered_policy in
-  offered_policy := Some policy;
-  Fun.protect ~finally:(fun () -> offered_policy := previous) f
+  Cardalog_public_private.with_offered_check_policy policy f
 
 let active_policy () =
-  match !offered_policy with Some policy -> policy | None -> CP.all_on
+  Cardalog_public_private.offered_check_policy_or_all_on ()
 
 module BA = Bounded_auth_plan
 module BAC = Bounded_auth_cps
@@ -3964,10 +3967,14 @@ let try_compile_checked ?requested_optimization ?output_file ?optimization ~file
            sha256_eq / claim_preimage. The FC06 port fail-closes (it returns
            None when its marker heads are absent), so every other program
            still reaches the FC05 generic discovery unchanged. *)
+        (* Lane 78r4: the dispatch entries read the same offered policy
+           ([policy] above) from the private ambient cell, so no
+           [~check_policy] argument crosses the (pinned) public
+           signature. *)
         Fc06_dispatch_family.try_compile_with ?requested_optimization
-          ~check_policy:policy ~filename ~source checked;
+          ~filename ~source checked;
         Fc05_dispatch_family.try_compile_with ?requested_optimization
-          ~check_policy:policy ~filename ~source checked;
+          ~filename ~source checked;
         or_refuse_fixed ~filename ~source
           (try_fc05_claim_exact ?requested_optimization ?output_file ?optimization ~filename ~source checked);
         or_refuse_fixed ~filename ~source
@@ -4153,7 +4160,7 @@ let try_typed_residual_with ?requested_optimization ~filename src =
               match source_directives with
               | [] -> run ()
               | _ :: _ -> (
-                  match !offered_policy with
+                  match Cardalog_public_private.offered_check_policy () with
                   | Some _ -> run ()
                   | None ->
                       let policy = CP.merge ~cli:CP.empty_cli ~source:source_directives in

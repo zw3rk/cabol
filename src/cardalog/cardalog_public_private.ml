@@ -21,6 +21,32 @@ let with_compile ~checked ~output_file ~optimization f =
   Domain.DLS.set key (Some { checked; output_file; optimization });
   Fun.protect ~finally:(fun () -> Domain.DLS.set key previous) f
 
+(** Lane 78r4: the effective check policy the product compile resolved
+    (CLI merged with in-source directives), offered to dispatch entry
+    points whose public signatures predate policy threading (FC05/FC06
+    dispatch [try_compile_with] and the bounded-auth refusal sites).
+    [Family_ports.with_policy] sets it before dispatch; unset means
+    everything on (the historical strict behaviour). A plain save/restore
+    cell like the lane-48 [Family_ports] one it replaces: the product
+    route is single-shot, and the value is read synchronously within
+    the dynamic scope. This module is private to the library (never
+    installed), so the installed public interfaces keep their approved
+    digests. *)
+let offered_check_policy_cell : Cabol_common.Check_policy.t option ref =
+  ref None
+
+let with_offered_check_policy policy f =
+  let previous = !offered_check_policy_cell in
+  offered_check_policy_cell := Some policy;
+  Fun.protect ~finally:(fun () -> offered_check_policy_cell := previous) f
+
+let offered_check_policy () = !offered_check_policy_cell
+
+let offered_check_policy_or_all_on () =
+  match !offered_check_policy_cell with
+  | Some policy -> policy
+  | None -> Cabol_common.Check_policy.all_on
+
 (** Keep the actual parsed argument at each narrowing root. The validated
     narrowing grammar permits one of each role; no variable-name lookup or
     source-line reconstruction is involved. These locations are consumed at

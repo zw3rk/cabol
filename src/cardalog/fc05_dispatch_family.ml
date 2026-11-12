@@ -1495,13 +1495,21 @@ let compile ?requested_optimization ?output_file
   | Ok (dispatch, dispatch_span) -> outcome_of ~span:dispatch_span dispatch
   | Error e -> program_error e
 
-let try_compile_with ?requested_optimization
-    ?(check_policy = Cabol_common.Check_policy.all_on) ~filename ~source
+let try_compile_with ?requested_optimization ~filename ~source
     (program : Checked.program) =
-  (* Lane 78: honor check classes from the effective policy, but stay
-     D2-off: the checked baseline predates the D2 reject-kind rule and
-     stays byte-identical. *)
-  let check_policy = Cabol_common.Check_policy.without_d2 check_policy in
+  (* Lane 78 (channel corrected lane 78r4): honor check classes from the
+     effective policy, but stay D2-off: the checked baseline predates
+     the D2 reject-kind rule and stays byte-identical. The policy
+     arrives through the private ambient cell ([Cardalog_public_private],
+     set by [Family_ports.with_policy] on the product route) instead of
+     a [~check_policy] argument, so this pinned public signature is
+     unchanged; library callers leave the cell unset and get all-on.
+     The D2 bit is cleared locally: [Check_policy.t] is transparent,
+     so no [Check_policy] interface addition is needed. *)
+  let check_policy =
+    let offered = Cardalog_public_private.offered_check_policy_or_all_on () in
+    { offered with Cabol_common.Check_policy.d2 = false }
+  in
   if not (is_dispatch_port program) then None
   else
     match Cardalog_public_private.current () with

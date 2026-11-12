@@ -20,10 +20,6 @@ val try_bounded_with :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
   filename:string -> string -> Cabol_backend.Compile.compile_outcome option
 
-(** Lane 78: the effective policy when it suppresses a check class the
-    bounded-auth port cannot drop; [None] when the port may compile. *)
-val bounded_refusal_policy : unit -> Cabol_common.Check_policy.t option
-
 val refused :
   code:string ->
   span:Syntax.span -> string -> Cabol_backend.Compile.compile_outcome
