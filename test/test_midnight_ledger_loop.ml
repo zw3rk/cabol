@@ -35,12 +35,22 @@ let parse_source ~filename source =
 
 let load_program () = parse_source ~filename:contract_path (read_file contract_path)
 
-let lower_program () =
+let lower_program_uncached () =
   let program = load_program () in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal ~msg:"ledger loop lowers without diagnostics" []
     ir.Cabol_midnight.Midnight_ir.diagnostics;
   ir
+
+(* Full-contract compiles are memoized: the candidate files/text pair is
+   otherwise recomputed ~15 times across the IrSource and serialization
+   tests, which pushed the suite past the timeout. *)
+let cached_ir = lazy (lower_program_uncached ())
+
+let lower_program () = Lazy.force cached_ir
+
+let cached_exec_text =
+  lazy (Cabol_midnight.Exec_ir_emit.render (Lazy.force cached_ir))
 
 let find_circuit_by_name circuits name =
   match
@@ -137,11 +147,37 @@ let test_front_end_clean _ =
 (* 2. IrSource candidates: each entry point is Ready with zero blockers and
    ships loop-guard asserts plus the ledger transcript writes on every
    route. One official-text render per version covers both circuits. *)
+(* Each (major, minor) candidate set is computed once: the IrSource tests
+   cover two circuits per version and the serialization test re-reads every
+   version, so without this cache the full compile runs ~15 times. *)
+let candidate_cache : ((int * int), ((string * string * string) list * string)) Hashtbl.t =
+  Hashtbl.create 4
+
+let candidate_files_of_official_text text =
+  circuits_of_text text
+  |> List.filter_map (fun row ->
+         match
+           ( json_field "compactName" row,
+             json_field "officialIrSourceJsonCandidatePath" row,
+             json_field "officialIrSourceJsonCandidate" row )
+         with
+         | `String name, `String path, `String content ->
+             Some (name, path, content)
+         | _ -> None)
+
+let cached_candidates ~ir_major ~ir_minor ir =
+  match Hashtbl.find_opt candidate_cache (ir_major, ir_minor) with
+  | Some cached -> cached
+  | None ->
+      let module E = Cabol_midnight.Direct_zkir_emit in
+      let text = E.render_official_text ~ir_major ~ir_minor ir in
+      let files = candidate_files_of_official_text text in
+      let cached = (files, text) in
+      Hashtbl.replace candidate_cache (ir_major, ir_minor) cached;
+      cached
+
 let check_candidate ~label ~circuit ~ir_major ~ir_minor ~transcript_ops ir =
-  let module E = Cabol_midnight.Direct_zkir_emit in
-  let files =
-    E.official_ir_source_candidate_files ~ir_major ~ir_minor ir
-  in
+  let files, text = cached_candidates ~ir_major ~ir_minor ir in
   assert_bool (label ^ " emits candidate files") (files <> []);
   let (_circuit, _path, content) =
     match
@@ -165,7 +201,6 @@ let check_candidate ~label ~circuit ~ir_major ~ir_minor ~transcript_ops ir =
         (op_count op content > 0))
     transcript_ops;
   (* The official-text row for this route agrees: Ready, zero blockers. *)
-  let text = E.render_official_text ~ir_major ~ir_minor ir in
   let row = find_circuit circuit (circuits_of_text text) in
   assert_bool (label ^ " circuit is IrSource-ready")
     (json_bool (json_field "officialIrSourceJsonCandidateReady" row));
@@ -216,13 +251,10 @@ let test_irsource_v3 _ =
    every candidate the readiness checks above approve. *)
 let test_binary_serialization _ =
   let ir = lower_program () in
-  let module E = Cabol_midnight.Direct_zkir_emit in
   let module B = Cabol_midnight.Zkir_binary_emit in
   List.iter
     (fun (ir_major, ir_minor) ->
-      let files =
-        E.official_ir_source_candidate_files ~ir_major ~ir_minor ir
-      in
+      let files, _text = cached_candidates ~ir_major ~ir_minor ir in
       List.iter
         (fun circuit ->
           let (_circuit, _path, content) =
@@ -249,8 +281,8 @@ let test_binary_serialization _ =
 
 (* 4. Execution IR: both circuits are available with the unrolled loop guard
    branches and the ledger write steps. *)
-let exec_circuits ir =
-  let rendered = Cabol_midnight.Exec_ir_emit.render ir in
+let exec_circuits () =
+  let rendered = Lazy.force cached_exec_text in
   assert_contains "exec IR is the midnight-exec format"
     {|"format": "cabol-midnight-exec-ir"|} rendered;
   let json = Yojson.Safe.from_string rendered in
@@ -264,8 +296,7 @@ let exec_circuits ir =
   (rendered, json)
 
 let test_exec_render _ =
-  let ir = lower_program () in
-  let rendered, json = exec_circuits ir in
+  let rendered, json = exec_circuits () in
   let row name =
     find_circuit name (json_list (json_field "circuits" json))
   in
@@ -328,25 +359,50 @@ let test_exec_render _ =
 
 (* 4b. The same exec content is what Backend writes to
    contract.midnight-exec.json. *)
+let make_temp_dir prefix =
+  let base = Filename.get_temp_dir_name () in
+  let rec loop attempts =
+    let path =
+      Filename.concat base
+        (Printf.sprintf "%s_%d_%d" prefix (Unix.getpid ()) attempts)
+    in
+    try
+      Unix.mkdir path 0o755;
+      path
+    with Unix.Unix_error (Unix.EEXIST, _, _) -> loop (attempts + 1)
+  in
+  loop 0
+
+(* One backend compile of the main contract shared by the artifact-shape
+   test below and the batch proof-output test: a full compile costs ~70s
+   even with memoized stage renders, so compiling twice would blow the
+   suite budget. The lazy keeps each test independently runnable in
+   isolation. *)
+let shared_main_backend_compile =
+  lazy
+    (let program = load_program () in
+     let dir = make_temp_dir "cabol_ledger_loop_main" in
+     let result =
+       Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+         (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
+            pinned — the default official-direct gate chain needs a live
+            toolchain and reports the same availability diagnostics even for
+            the proven bulletin-board reference. *)
+         ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
+         ~output_dir:dir program
+     in
+     assert_bool "shared main backend result should not have errors"
+       (not (Cabol_midnight.Backend.has_errors result));
+     let contract =
+       Yojson.Safe.from_file
+         (Filename.concat dir "contract.proof-artifacts.json")
+       |> json_field "officialDirectProofRunner"
+       |> (fun runner -> json_field "proofRunnerOutputContract" runner)
+     in
+     (dir, contract))
+
 let test_backend_writes_exec_artifact _ =
-  let program = load_program () in
-  let dir =
-    Filename.concat (Filename.get_temp_dir_name ())
-      (Printf.sprintf "cabol_ledger_loop_%d" (Unix.getpid ()))
-  in
-  (try Unix.mkdir dir 0o755
-   with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
-  let result =
-    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
-      (* FLIP 2026-10-02 (midnight-flip-default-direct): managed route
-         pinned — the default official-direct gate chain needs a live
-         toolchain and reports the same availability diagnostics even for
-         the proven bulletin-board reference. *)
-      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir
-      ~output_dir:dir program
-  in
-  assert_bool "backend result should not have errors"
-    (not (Cabol_midnight.Backend.has_errors result));
+  let dir, _contract = Lazy.force shared_main_backend_compile in
   let exec_path = Filename.concat dir "contract.midnight-exec.json" in
   assert_bool "backend writes contract.midnight-exec.json"
     (Sys.file_exists exec_path);
@@ -398,7 +454,7 @@ let test_map_inserts _ =
         (Printf.sprintf "draft carries generation wire %s" want)
         (List.mem want value_names))
     [ "balances"; "balances@v1"; "balances@v2" ];
-  let rendered = Cabol_midnight.Exec_ir_emit.render ir in
+  let rendered = Lazy.force cached_exec_text in
   let json = Yojson.Safe.from_string rendered in
   let batch =
     find_circuit "batch_accumulate" (json_list (json_field "circuits" json))
@@ -422,13 +478,10 @@ let test_map_inserts _ =
     cells;
   assert_contains "exec cells name the balances map cell" "balances" cells
 
-(* 6. Value-level execution through the production lowered IR.
+(* 6. Value-level execution through the lowered IR and the production executor.
 
-   There is no runnable on-chain VM or Lane E JS executor in this
-   repository: the Lane E harness needs node_modules that are not installed
-   here, and the managed toolchain path under test uses fake serializer /
-   proof tools. The strongest available execution seam is the production
-   lowered IR itself: [Midnight_ir.lower_program] produces the straight-line
+   Seam A (reference walker): the strongest inspectable seam is the
+   production lowered IR itself: [Midnight_ir.lower_program] produces the straight-line
    guarded statement list (512 unrolled iterations with runtime
    __perform_active_N guards plus the PERFORM-ZERO-STEP and
    PERFORM-UNROLL-LIMIT rejects) that Compact_gen, Exec_ir_emit, and
@@ -439,11 +492,22 @@ let test_map_inserts _ =
    Sensitivity: the walker reads the actual Assign targets and guard
    expressions, so a wrong accumulator generation, a wrong ledger cell, or
    an ineffective termination guard changes the computed values or the
-   rejection and fails the test. Every outcome below is additionally
-   cross-checked against an independent COBOL-semantics reference
-   (test-before PERFORM VARYING ... UNTIL idx > stop, capped at the same
-   512 unroll limit), and the guard shapes are asserted present in the
-   compact, exec-IR, and ZKIR emissions by the tests above. *)
+   rejection and fails the test.
+
+   Seam B (production executor): the emitted exec-IR is bundled by the
+   production packager ([Midnight_js_package.assemble_index_js], the same
+   entry point [Backend.compile_to_directory] uses for contract/index.js)
+   together with the full cabol-compact-executor (descriptors, runner, and
+   Contract with ledger scalar getters and map accessors) and executed
+   under the installed @midnight-ntwrk/compact-runtime. The bundle is
+   piped to `node --input-type=module -` (no temporary files, so this also
+   runs in read-only sandboxes) and a JS driver reports scalar/map state
+   as JSON. Every scenario below asserts seam A and seam B agree with each
+   other and with the independent COBOL-semantics reference; the guard
+   shapes are asserted present in the compact, exec-IR, and ZKIR emissions
+   by the tests above. Emission errors that leave the lowered IR intact but
+   break the emitted guards, wire generations, or ledger operations fail
+   the production leg. *)
 type exec_value = VInt of int | VBool of bool | VBytes of string
 
 exception Executed_reject of string
@@ -922,6 +986,283 @@ let assert_guards_present label ir circuit =
   assert_bool (label ^ " lowering carries the unroll-limit guard")
     (has_reject "PERFORM-UNROLL-LIMIT")
 
+let key_a_hex =
+  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+
+let key_b_hex =
+  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e20"
+
+(* Seam B driver: execute the EMITTED exec-IR through the production
+   bundler ([Midnight_js_package.assemble_index_js]) and the installed
+   @midnight-ntwrk/compact-runtime. The assembled ES module is piped to
+   `node --input-type=module -` with CABOL_NODE_MODULES pointing at the
+   located node_modules: no temporary files are written, so this runs even
+   in read-only reviewer sandboxes. *)
+let node_available () =
+  Sys.command "command -v node >/dev/null 2>&1" = 0
+
+let node_modules_dir () =
+  let cwd = Sys.getcwd () in
+  let candidates =
+    [
+      Filename.concat cwd "build/midnight-direct/executor/node_modules";
+      Filename.concat cwd "../../../build/midnight-direct/executor/node_modules";
+      "/Users/angerman/Projects/zw3rk/cabol/build/midnight-devnet-spike/dapp/node_modules";
+    ]
+  in
+  match
+    List.find_opt
+      (fun dir ->
+        Sys.file_exists (Filename.concat dir "@midnight-ntwrk/compact-runtime"))
+      candidates
+  with
+  | Some dir -> dir
+  | None ->
+      skip_if true
+        "compact-runtime node_modules are not available (checked \
+         build/midnight-direct/executor/node_modules, the _build alias, \
+         and the devnet-spike dapp)";
+      assert_failure "unreachable: skip_if always raises"
+
+let string_replace_all ~needle ~replacement haystack =
+  let needle_length = String.length needle in
+  let haystack_length = String.length haystack in
+  if needle_length = 0 then haystack
+  else
+    let buffer = Buffer.create haystack_length in
+    let rec loop index =
+      if index > haystack_length - needle_length then (
+        Buffer.add_substring buffer haystack index (haystack_length - index);
+        Buffer.contents buffer)
+      else if String.sub haystack index needle_length = needle then (
+        Buffer.add_string buffer replacement;
+        loop (index + needle_length))
+      else (
+        Buffer.add_char buffer haystack.[index];
+        loop (index + 1))
+    in
+    loop 0
+
+(* The production bundler output with its bare-package import rebound to
+   the located node_modules and its footer re-exports flattened to consts
+   so the appended driver can use Contract/ledger/EXEC_IR directly. *)
+let patched_production_bundle ~contract_name ~exec_ir_text =
+  let bundle =
+    Cabol_midnight.Midnight_js_package.assemble_index_js ~contract_name
+      ~exec_ir_json:exec_ir_text
+      ~exec_ir_digest:(Cabol_common.Sha256.hex_string exec_ir_text)
+      ~pure_circuits:[] ~provable_circuits:[]
+  in
+  assert_contains "assembled bundle imports the compact runtime"
+    "@midnight-ntwrk/compact-runtime" bundle;
+  assert_contains "assembled bundle exports the Contract surface"
+    "export const Contract" bundle;
+  bundle
+  |> string_replace_all
+       ~needle:"import * as RT from '@midnight-ntwrk/compact-runtime';"
+       ~replacement:
+         "import { createRequire } from 'node:module';\n\
+          const RT = \
+          createRequire(process.env.CABOL_NODE_MODULES + \
+          '/noop.js')('@midnight-ntwrk/compact-runtime');"
+  |> string_replace_all ~needle:"export const " ~replacement:"const "
+
+let read_all_channels ic =
+  let buffer = Buffer.create 1024 in
+  (try
+     while true do
+       Buffer.add_channel buffer ic 4096
+     done
+   with End_of_file -> ());
+  Buffer.contents buffer
+
+let run_production_bundle ~node_modules source =
+  skip_if (not (node_available ())) "node is not available";
+  let prefix = "CABOL_NODE_MODULES=" in
+  let without_override entry =
+    String.length entry < String.length prefix
+    || not
+         (String.equal
+            (String.sub entry 0 (String.length prefix))
+            prefix)
+  in
+  let env =
+    Array.append
+      (Array.of_list
+         (List.filter without_override
+            (Array.to_list (Unix.environment ()))))
+      [| prefix ^ node_modules |]
+  in
+  let stdout_c, stdin_c, stderr_c =
+    Unix.open_process_full "node --input-type=module -" env
+  in
+  output_string stdin_c source;
+  flush stdin_c;
+  close_out stdin_c;
+  let output = read_all_channels stdout_c in
+  let errors = read_all_channels stderr_c in
+  let status = Unix.close_process_full (stdout_c, stdin_c, stderr_c) in
+  (match status with
+  | Unix.WEXITED 0 -> ()
+  | _ ->
+      assert_failure
+        (Printf.sprintf "production node executor failed (%s): %s"
+           (match status with
+           | Unix.WEXITED n -> Printf.sprintf "exit %d" n
+           | Unix.WSIGNALED n -> Printf.sprintf "signal %d" n
+           | Unix.WSTOPPED n -> Printf.sprintf "stopped %d" n)
+           (String.sub errors 0 (min 2000 (String.length errors)))));
+  (try Yojson.Safe.from_string output
+   with Yojson.Json_error message ->
+     assert_failure
+       (Printf.sprintf "production executor returned non-JSON (%s): %s" message
+          (String.sub output 0 (min 500 (String.length output)))))
+
+(* Shared JS prelude: per-call Contract instantiation over a fresh ledger,
+   descriptor-directed argument coercion (bytes hex vs uint decimal), and
+   scalar/map readers over the production ledger() surface. Scenario
+   triples below are in USING order (start, step, limit). *)
+let production_driver_prelude =
+  Printf.sprintf
+    {|
+const COIN = new Uint8Array(32).fill(7);
+const HEX_A = '%s';
+const HEX_B = '%s';
+const hexToBytes = (hex) => new Uint8Array(Buffer.from(hex, 'hex'));
+const str = (v) => typeof v === 'bigint' ? v.toString() : v;
+const descById = new Map(EXEC_IR.descriptors.map((d) => [d.id, d]));
+function coerce(pi, spec) {
+  const def = descById.get(pi.descriptor);
+  if (def && def.kind === 'bytes') return hexToBytes(spec);
+  return BigInt(spec);
+}
+function freshCall(circuitName, specs) {
+  const inst = new Contract({});
+  const initOut = inst.initialState({
+    initialPrivateState: { secretKey: 'cabol-ledger-loop' },
+    initialZswapLocalState: { coinPublicKey: COIN },
+  });
+  const ctx = RT.createCircuitContext(
+    RT.dummyContractAddress(), COIN, initOut.currentContractState.data,
+    { secretKey: 'cabol-ledger-loop' });
+  const circuit = EXEC_IR.circuits.find((c) => c.compactName === circuitName);
+  const pis = [...(circuit.publicInputs ?? [])].sort((a, b) => a.order - b.order);
+  if (pis.length !== specs.length) throw new Error('arity: ' + circuitName);
+  const args = pis.map((pi, i) => coerce(pi, specs[i]));
+  return inst.circuits[circuitName](ctx, ...args);
+}
+function scalarsOf(out) {
+  const L = ledger(out.context.currentQueryContext.state);
+  return { total: str(L.accumulated_total), count: str(L.iteration_count) };
+}
+function balancesOf(out) {
+  const L = ledger(out.context.currentQueryContext.state);
+  const b = L.balances;
+  const entries = [...b].map(([k, v]) => [Buffer.from(k).toString('hex'), str(v)]).sort();
+  return { size: str(b.size()), memberA: b.member(hexToBytes(HEX_A)), memberB: b.member(hexToBytes(HEX_B)), entries };
+}
+const payload = {};
+function record(name, fn) {
+  try { payload[name] = Object.assign({ ok: true }, fn()); }
+  catch (e) { payload[name] = { ok: false, error: '' + (e && e.name) + ': ' + (e && e.message) }; }
+}
+|}
+    key_a_hex key_b_hex
+
+let production_main_driver =
+  production_driver_prelude
+  ^ {|
+record('s1', () => scalarsOf(freshCall('accumulate_range', ['1', '1', '3'])));
+record('s2', () => scalarsOf(freshCall('accumulate_range', ['5', '1', '4'])));
+record('s3', () => scalarsOf(freshCall('accumulate_range', ['1', '0', '4'])));
+record('s4', () => scalarsOf(freshCall('accumulate_range', ['0', '1', '600'])));
+record('s5', () => { const out = freshCall('batch_accumulate', ['1', '1', '3', HEX_A, HEX_B]); return Object.assign(scalarsOf(out), balancesOf(out)); });
+process.stdout.write(JSON.stringify(payload) + '\n');
+|}
+
+let production_static_driver =
+  production_driver_prelude
+  ^ {|
+record('s6', () => { const out = freshCall('run', [HEX_A]); return balancesOf(out); });
+process.stdout.write(JSON.stringify(payload) + '\n');
+|}
+
+(* One node invocation per contract: every scenario for that exec-IR runs
+   in a single process and the parsed payload is shared by the tests. *)
+let production_main_payload : Yojson.Safe.t Lazy.t =
+  lazy
+    (let exec_text = Lazy.force cached_exec_text in
+     let ir = Lazy.force cached_ir in
+     let source =
+       patched_production_bundle
+         ~contract_name:ir.Cabol_midnight.Midnight_ir.contract_name
+         ~exec_ir_text:exec_text
+       ^ "\n" ^ production_main_driver
+     in
+     run_production_bundle ~node_modules:(node_modules_dir ()) source)
+
+let production_static_payload ~ir ~contract_name ~driver =
+  let source =
+    patched_production_bundle ~contract_name
+      ~exec_ir_text:(Cabol_midnight.Exec_ir_emit.render ir)
+    ^ "\n" ^ driver
+  in
+  run_production_bundle ~node_modules:(node_modules_dir ()) source
+
+let cached_static_production : (string, Yojson.Safe.t) Hashtbl.t =
+  Hashtbl.create 2
+
+let production_static_result ~ir ~contract_name =
+  match Hashtbl.find_opt cached_static_production contract_name with
+  | Some payload -> payload
+  | None ->
+      let payload =
+        production_static_payload ~ir ~contract_name
+          ~driver:production_static_driver
+      in
+      Hashtbl.replace cached_static_production contract_name payload;
+      payload
+
+let production_scenario payload name =
+  match payload with
+  | `Assoc fields -> (
+      match List.assoc_opt name fields with
+      | Some scenario -> scenario
+      | None -> assert_failure ("production executor has no scenario " ^ name))
+  | _ -> assert_failure "production executor payload is not an object"
+
+let assert_production_scalars ~label scenario ~total ~count =
+  assert_equal ~msg:(label ^ " production executor reports ok") (`Bool true)
+    (json_field "ok" scenario);
+  assert_equal ~msg:(label ^ " production total is " ^ total) (`String total)
+    (json_field "total" scenario);
+  assert_equal ~msg:(label ^ " production count is " ^ count) (`String count)
+    (json_field "count" scenario)
+
+let assert_production_rejected ~label scenario ~code =
+  assert_equal ~msg:(label ^ " production executor reports failure")
+    (`Bool false) (json_field "ok" scenario);
+  assert_contains (label ^ " production executor rejects") code
+    (json_string (json_field "error" scenario))
+
+let assert_production_balances ~label scenario ~size ~member_a ~entries =
+  assert_equal ~msg:(label ^ " production balances size is " ^ size)
+    (`String size) (json_field "size" scenario);
+  assert_equal ~msg:(label ^ " production member(keyA)") (`Bool member_a)
+    (json_field "memberA" scenario);
+  let got =
+    json_list (json_field "entries" scenario)
+    |> List.map (function
+           | `List [ `String key; `String value ] -> (key, value)
+           | _ ->
+               assert_failure
+                 (label ^ " production entries must be [keyHex, value] pairs"))
+    |> List.sort compare
+  in
+  assert_equal ~msg:(label ^ " production balances entries match")
+    (List.sort compare entries)
+    got
+
 (* 6a. Normal accumulation: START=1, STEP=1, STOP=3 runs IDX=1,2,3 for
    total_sum = 6 and iteration_count = 3. (The UNTIL is test-before
    `IDX > LIMIT-VALUE`, so a stop of 3 is the inclusive bound yielding
@@ -946,7 +1287,11 @@ let test_value_normal_accumulation _ =
   assert_equal ~msg:"iteration_count = 3" 3
     (scalar_int "normal accumulation" result.scalars "iteration_count");
   assert_equal ~msg:"both scalar ledger cells are disclosed exactly once" 2
-    result.ledger_writes
+    result.ledger_writes;
+  (* Seam B: the emitted exec-IR through the production executor agrees. *)
+  assert_production_scalars ~label:"normal accumulation"
+    (production_scenario (Lazy.force production_main_payload) "s1")
+    ~total:"6" ~count:"3"
 
 (* 6b. Initially satisfied UNTIL: START=5 > STOP=4, so the test-before
    `IDX > LIMIT-VALUE` holds on entry and the body never executes:
@@ -972,7 +1317,11 @@ let test_value_initially_satisfied _ =
   assert_equal ~msg:"iteration_count = 0" 0
     (scalar_int "initially satisfied" result.scalars "iteration_count");
   assert_equal ~msg:"both scalar ledger cells are still disclosed" 2
-    result.ledger_writes
+    result.ledger_writes;
+  (* Seam B: the emitted exec-IR through the production executor agrees. *)
+  assert_production_scalars ~label:"initially satisfied"
+    (production_scenario (Lazy.force production_main_payload) "s2")
+    ~total:"0" ~count:"0"
 
 (* 6c. Zero-step rejection: STEP=0 with START < STOP would never advance
    the index, so the production lowering rejects up front with
@@ -990,7 +1339,11 @@ let test_value_zero_step_rejection _ =
   in
   assert_equal ~msg:"zero step is rejected" (Rejected "PERFORM-ZERO-STEP")
     result.outcome;
-  assert_equal ~msg:"rejection leaves no ledger writes" 0 result.ledger_writes
+  assert_equal ~msg:"rejection leaves no ledger writes" 0 result.ledger_writes;
+  (* Seam B: the emitted exec-IR through the production executor agrees. *)
+  assert_production_rejected ~label:"zero step"
+    (production_scenario (Lazy.force production_main_payload) "s3")
+    ~code:"PERFORM-ZERO-STEP"
 
 (* 6d. Unroll boundary: START=0, STEP=1, STOP=600 needs 601 iterations,
    more than the 512 unroll limit, so the trailing guard rejects with
@@ -1007,13 +1360,11 @@ let test_value_unroll_limit_rejection _ =
   in
   assert_equal ~msg:"unroll overflow is rejected"
     (Rejected "PERFORM-UNROLL-LIMIT") result.outcome;
-  assert_equal ~msg:"rejection leaves no ledger writes" 0 result.ledger_writes
-
-let key_a_hex =
-  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
-
-let key_b_hex =
-  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e20"
+  assert_equal ~msg:"rejection leaves no ledger writes" 0 result.ledger_writes;
+  (* Seam B: the emitted exec-IR through the production executor agrees. *)
+  assert_production_rejected ~label:"unroll overflow"
+    (production_scenario (Lazy.force production_main_payload) "s4")
+    ~code:"PERFORM-UNROLL-LIMIT"
 
 (* 6e. BATCH-ACCUMULATE at value level: the same accumulation publishes
    both scalar ledger values and one map entry per disclosed key. *)
@@ -1044,7 +1395,16 @@ let test_value_batch_accumulate _ =
   in
   assert_equal ~msg:"balances carries one entry per disclosed key"
     [ (key_a_hex, VInt 6); (key_b_hex, VInt 6) ]
-    balances
+    balances;
+  (* Seam B: the emitted exec-IR through the production executor agrees. *)
+  let batch_production =
+    production_scenario (Lazy.force production_main_payload) "s5"
+  in
+  assert_production_scalars ~label:"batch accumulation" batch_production
+    ~total:"6" ~count:"3";
+  assert_production_balances ~label:"batch accumulation" batch_production
+    ~size:"2" ~member_a:true
+    ~entries:[ (key_a_hex, "6"); (key_b_hex, "6") ]
 
 (* 7. Unrolled map generation inside a PERFORM loop (dedicated inline
    contract with static bounds, which the direct ZKIR path unrolls into
@@ -1234,6 +1594,160 @@ let test_unrolled_map_generations _ =
       assert_equal ~msg:"second generation binds value 2" "2"
         (resolve second_value)
   | _ -> assert_failure "expected exactly two unrolled value wires");
+  (* Equal key wires alone do not establish correct bindings: both inserts
+     could reference the same wrong wire. Trace each insert's key wire to
+     the ACCOUNT-KEY public input in the exec public-input table. *)
+  let account_key_wire =
+    let run_exec =
+      find_circuit "run" (json_list (json_field "circuits" exec))
+    in
+    let inputs = json_list (json_field "publicInputs" run_exec) in
+    let entry =
+      match
+        List.find_opt
+          (fun pi ->
+            String.equal
+              (json_string (json_field "compactName" pi))
+              "account_key")
+          inputs
+      with
+      | Some entry -> entry
+      | None -> assert_failure "exec run circuit has no account_key public input"
+    in
+    assert_equal ~msg:"account_key public input is named ACCOUNT-KEY"
+      (`String "ACCOUNT-KEY") (json_field "name" entry);
+    json_string (json_field "wire" entry)
+  in
+  (match key_wires with
+  | [ first_key; second_key ] ->
+      assert_equal
+        ~msg:"first insert key resolves to the ACCOUNT-KEY input wire"
+        account_key_wire (resolve first_key);
+      assert_equal
+        ~msg:"second insert key resolves to the ACCOUNT-KEY input wire"
+        account_key_wire (resolve second_key)
+  | _ -> assert_failure "expected exactly two unrolled inserts");
+  (* The Direct ZKIR official text carries the same binding: its wire table
+     names an account_key public-input wire, each map-insert instruction
+     references the key wire produced by a direct reference of that input
+     wire, and the generation output wires resolve to balances@v1 /
+     balances@v2 with literal values 1 and 2. *)
+  let ast =
+    json_field "officialTextAst"
+      (find_circuit "run" (circuits_of_text official))
+  in
+  let ast_wires = json_list (json_field "wires" ast) in
+  let ast_wire_field id field =
+    match
+      List.find_opt
+        (fun wire -> String.equal (json_string (json_field "wireId" wire)) id)
+        ast_wires
+    with
+    | Some wire -> json_string (json_field field wire)
+    | None -> assert_failure ("official text has no wire " ^ id)
+  in
+  let ast_account_key_wire =
+    match
+      List.find_opt
+        (fun wire ->
+          String.equal (json_string (json_field "role" wire)) "public-input"
+          && String.equal
+               (json_string (json_field "source" wire))
+               "account_key")
+        ast_wires
+    with
+    | Some wire -> json_string (json_field "wireId" wire)
+    | None ->
+        assert_failure "official text has no account_key public-input wire"
+  in
+  let ast_instructions = json_list (json_field "instructions" ast) in
+  let ast_inputs instruction =
+    json_list (json_field "inputWireIds" instruction) |> List.map json_string
+  in
+  let ast_outputs instruction =
+    json_list (json_field "outputWireIds" instruction) |> List.map json_string
+  in
+  let ast_opcode instruction = json_string (json_field "wireOpcode" instruction) in
+  let ast_producer = Hashtbl.create 32 in
+  List.iter
+    (fun instruction ->
+      List.iter
+        (fun wire -> Hashtbl.replace ast_producer wire instruction)
+        (ast_outputs instruction))
+    ast_instructions;
+  let ast_literal instruction =
+    match json_field "officialEmitterPayload" instruction with
+    | `Assoc payload_fields -> (
+        match List.assoc_opt "encoderPayload" payload_fields with
+        | Some (`Assoc encoder_fields) -> (
+            match List.assoc_opt "literalValue" encoder_fields with
+            | Some (`Int n) -> Some n
+            | _ -> None)
+        | _ -> None)
+    | _ -> None
+  in
+  let rec ast_resolve wire =
+    match Hashtbl.find_opt ast_producer wire with
+    | None -> `Wire wire
+    | Some instruction -> (
+        match ast_opcode instruction with
+        | "wire.expr.reference" | "wire.assign" -> (
+            match ast_inputs instruction with
+            | [ single ] -> ast_resolve single
+            | _ -> `Wire wire)
+        | "wire.expr.uint-literal" -> (
+            match ast_literal instruction with
+            | Some n -> `Lit n
+            | None -> `Wire wire)
+        | _ -> `Wire wire)
+  in
+  let ast_inserts =
+    List.filter
+      (fun instruction -> String.equal (ast_opcode instruction) "wire.map-insert")
+      ast_instructions
+  in
+  assert_equal ~msg:"official text carries two map-insert instructions" 2
+    (List.length ast_inserts);
+  (match ast_inserts with
+  | [ first_insert; second_insert ] -> (
+      let first_inputs = ast_inputs first_insert in
+      let second_inputs = ast_inputs second_insert in
+      match (first_inputs, second_inputs) with
+      | first_key :: first_value :: _, second_key :: second_value :: _ ->
+          assert_equal
+            ~msg:"both official-text inserts bind the invariant key wire"
+            first_key second_key;
+          (* The shared key wire is a direct reference of the account_key
+             input wire. *)
+          (match Hashtbl.find_opt ast_producer first_key with
+          | Some key_instruction ->
+              assert_equal ~msg:"key wire is produced by a reference"
+                "wire.expr.reference" (ast_opcode key_instruction);
+              assert_equal
+                ~msg:"key reference reads the account_key input wire"
+                [ ast_account_key_wire ] (ast_inputs key_instruction)
+          | None -> assert_failure "key wire has no producing instruction");
+          (match ast_resolve first_value with
+          | `Lit 1 -> ()
+          | _ ->
+              assert_failure
+                "first official-text insert value must resolve to literal 1");
+          (match ast_resolve second_value with
+          | `Lit 2 -> ()
+          | _ ->
+              assert_failure
+                "second official-text insert value must resolve to literal 2");
+          (match (ast_outputs first_insert, ast_outputs second_insert) with
+          | [ first_cell ], [ second_cell ] ->
+              assert_equal ~msg:"first insert targets balances@v1"
+                "balances@v1" (ast_wire_field first_cell "source");
+              assert_equal ~msg:"second insert targets balances@v2"
+                "balances@v2" (ast_wire_field second_cell "source")
+          | _ ->
+              assert_failure "each insert must produce one generation wire")
+      | _ ->
+          assert_failure "inserts must carry key and value inputs")
+  | _ -> assert_failure "expected exactly two map-insert instructions");
   (* Value level: executing the unrolled list writes the index twice under
      the same key, so the last write wins. *)
   let account_key = key_a_hex in
@@ -1245,7 +1759,20 @@ let test_unrolled_map_generations _ =
   | Rejected code ->
       assert_failure ("unrolled inserts unexpectedly rejected: " ^ code));
   assert_equal ~msg:"last unrolled write wins" [ ("balances", [ (account_key, VInt 2) ]) ]
-    result.maps
+    result.maps;
+  (* Seam B: the emitted exec-IR through the production executor agrees:
+     one balances cell holding the last generation write. *)
+  let static_production =
+    production_scenario
+      (production_static_result ~ir
+         ~contract_name:ir.Cabol_midnight.Midnight_ir.contract_name)
+      "s6"
+  in
+  assert_equal ~msg:"unrolled production executor reports ok" (`Bool true)
+    (json_field "ok" static_production);
+  assert_production_balances ~label:"unrolled inserts" static_production
+    ~size:"1" ~member_a:true
+    ~entries:[ (account_key, "2") ]
 
 (* 7b. Boundary pin: the same insert inside a dynamically bounded loop
    does NOT mint per-generation wires. The direct ZKIR path fails closed
@@ -1303,20 +1830,6 @@ END CONTRACT LOOP-INSERT-DYNAMIC.
    distinct-keys proof validates (status proof-output-valid, no failures)
    while the duplicate-keys proof is rejected with the duplicate-map-key
    failure code (status proof-output-schema-invalid). *)
-let make_temp_dir prefix =
-  let base = Filename.get_temp_dir_name () in
-  let rec loop attempts =
-    let path =
-      Filename.concat base
-        (Printf.sprintf "%s_%d_%d" prefix (Unix.getpid ()) attempts)
-    in
-    try
-      Unix.mkdir path 0o755;
-      path
-    with Unix.Unix_error (Unix.EEXIST, _, _) -> loop (attempts + 1)
-  in
-  loop 0
-
 let compile_output_contract ~label program =
   let dir = make_temp_dir ("cabol_ledger_loop_proof_" ^ label) in
   let result =
@@ -1421,8 +1934,9 @@ let assert_duplicate_map_key_rejected label (json, failures) =
     (`String "proof-output-schema-invalid") (json_field "status" json)
 
 let test_proof_output_batch_keys _ =
-  let program = load_program () in
-  let _dir, contract = compile_output_contract ~label:"batch" program in
+  (* Shares the single main-contract backend compile with the artifact-shape
+     test: same output contract, no second ~70s compile. *)
+  let _dir, contract = Lazy.force shared_main_backend_compile in
   let batch = output_circuit "batch_accumulate" contract in
   assert_equal ~msg:"batch records two map writes" 2
     (json_int (json_field "mapLedgerWriteOutputCount" batch));
