@@ -5026,7 +5026,9 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
      name is refused, unless it is a genuine iteration binder
      shadowing consistently within the body. *)
   (match offset_varying with
-  | Some v -> Transform_expr.check_write_target ctx ~target:0 v
+  | Some v ->
+      Transform_expr.check_write_target ctx ~introduction:true ~target:0
+        v
   | None -> ());
   (* Base offset [voff_var = VARYING_entry - INDEX_entry], bound once
      at SEARCH entry whenever the offset rule applies. Minted lazily:
@@ -7744,9 +7746,9 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
        (* CBL-77 (lane 39, A2): an arm bind introduces a pattern
           shadow — scoping, not ambiguity. Check the bind site with
           the arm's binds installed as pattern binders (exactly where
-          the lowering binds them below), so [check_cbl77_bare]'s
-          pattern-shadow branch exempts the site; every other check
-          (CBL-57 included) sees the unchanged context. *)
+          the lowering binds them below); a bind introduces (lane 69
+          r9, rule FIX-3), so only ambiguity and CBL-57 still check.
+          Every other check sees the unchanged context. *)
        let binds = List.filter (fun b -> b <> "_") arm.arm_binds in
        let bind_ctx =
          { ctx with pattern_binders = binds @ ctx.pattern_binders }
@@ -7763,8 +7765,8 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
                (Transform_expr.write_operand_loc bind_ctx
                   ~target:!bind_index)
              b;
-           Transform_expr.check_plain_write_target bind_ctx
-             ~target:!bind_index b;
+           Transform_expr.check_plain_write_target ~introduction:true
+             bind_ctx ~target:!bind_index b;
            incr bind_index)
          binds)
      arms);

@@ -3467,9 +3467,11 @@ arithmetic_expression:
   | op = operand
     { mk_node (AEOperand op) $startpos $endpos }
   | LENGTH OF id = IDENTIFIER
-    { mk_node (AELengthOf id) $startpos $endpos }
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      mk_node (AELengthOf id) $startpos $endpos }
   | LENGTH_OF id = IDENTIFIER
-    { mk_node (AELengthOf id) $startpos $endpos }
+    { cbl62_note_id_span id $startpos(id) $endpos(id);
+      mk_node (AELengthOf id) $startpos $endpos }
   | left = arithmetic_expression PLUS right = arithmetic_expression
     { mk_node (AEBinary (left, Add, right)) $startpos $endpos }
   | left = arithmetic_expression MINUS right = arithmetic_expression

@@ -88,7 +88,11 @@ val classify_write_target :
     accumulator, the read cache) is refused too. No-op when CBL-57 is
     inactive (non-Cardano target). *)
 val check_write_target :
-  Transform_context.context -> target:int -> string -> unit
+  Transform_context.context ->
+  ?introduction:bool ->
+  target:int ->
+  string ->
+  unit
 
 (** For every other value-write position: refuse when the
     REDEFINES-followed name denotes a LINKAGE item, unless it is a
@@ -97,7 +101,11 @@ val check_write_target :
     WS/LINKAGE collision LINKAGE-first). No-op when CBL-57 is
     inactive. *)
 val check_plain_write_target :
-  Transform_context.context -> target:int -> string -> unit
+  Transform_context.context ->
+  ?introduction:bool ->
+  target:int ->
+  string ->
+  unit
 
 (** Lane 69 r8, rule 1: record an unbound write emission for a
     WS-first counter/target position (INSPECT TALLYING and REPLACING
@@ -244,12 +252,14 @@ val check_cbl80_numeric_value_fits :
     DIVISION declaration it could denote, or a qualified reference
     still matching more than one declaration, located at the
     reference. No-op when CBL-57 is inactive (non-Cardano target).
-    Lane 69 r7: binder introductions are decided by the lowering's
-    post-splice check (recorded installs are never references), so no
-    introduction flag remains. *)
+    Lane 69 r9, rule FIX-3: [~introduction:true] marks a binding
+    site (pattern/MATCHING binder, VARYING introduction), which is
+    exempt from the reference checks against every declaration
+    kind — only multi-declaration ambiguity still refuses. *)
 val check_cbl77_bare :
   Transform_context.context ->
   ?loc:Cabol_common.Ast.loc ->
+  ?introduction:bool ->
   string ->
   unit
 

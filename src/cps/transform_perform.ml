@@ -3374,7 +3374,8 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      MAP key/value accumulators — which always install flow-local
      bindings and are never refused — the counter binds the resolved
      variable, so the check calls the same resolution. *)
-  Transform_expr.check_write_target ctx ~target:0 varying;
+  Transform_expr.check_write_target ctx ~introduction:true ~target:0
+    varying;
   (* Lane 69 r7: record the counter installation for the post-splice
      scope check (no CPS effect). The definition site is the counter
      operand span, exactly as the reference checks render it. Lane
@@ -6314,11 +6315,10 @@ let build_call ~ctx ?site spec rest =
                 arg_seqs := (r, aq) :: !arg_seqs)
               (body_spans !Utils.cbl84_unbound_writes r))
           spec.results;
-        List.iter
-          (fun (v, op, anchor, _) ->
-            if in_body anchor then
-              ignore (Utils.cbl84_record_searchref v op call_site))
-          !Utils.cbl84_search_refs;
+        (* Lane 69 r9, rule FIX-4: no SEARCH reference is
+           copied to the call site anymore — the post-splice walk
+           evaluates every SEARCH reference in the callee's own
+           scope. *)
         !arg_seqs
   in
   let callarg_seqs = record_cbl84_call_site () in
