@@ -9098,6 +9098,45 @@ let transform_procedure ctx proc_div =
          lowering. *)
       unmark_native_ws_leaves ctx
         (List.map (fun (_, stmts) -> stmts) ctx.paragraph_stmts);
+      (* Lane 76 r7: paragraphs lower once each, in source order,
+         but execute in PERFORM order from any site — a paragraph
+         body must not observe another paragraph's writes (that
+         would claim a value no execution at that site sees). Drop
+         every program-wide write — including internal _q_ leaf
+         bindings (the CORRESPONDING, group-byte and SET-parent
+         paths record them under the same keys the qualified reads
+         consult) — every loop/binder spelling and every REDEFINES
+         base before lowering each paragraph or the entry;
+         straight-line writes inside re-record. The cross-site join
+         is Unknown (main's behaviour); the snapshot returns
+         afterwards so paragraphs never leak into each other. Inert
+         until the r7 consumers read the cell. *)
+      let lane76_para_drop =
+        let all_stmts =
+          List.concat_map (fun (_, stmts) -> stmts) ctx.paragraph_stmts
+        in
+        let writes =
+          Transform_perform.collect_body_mutations
+            ~condition_values:ctx.Transform_context.condition_values
+            ~set_parent:(Transform_expr.set_condition_write_name ctx)
+            ~ctx ~include_map_binders:true ~include_handler_bodies:true
+            ~include_arm_binders:true ~include_search_indices:true
+            all_stmts
+        in
+        let binders = List.map fst ctx.lane34_rebind_counts in
+        let bases =
+          List.map (fun (_, (base, _)) -> base) ctx.redefines
+        in
+        List.sort_uniq String.compare (writes @ binders @ bases)
+      in
+      let lane76_guard_para lower =
+        let saved = Transform_context.lane76_snapshot_repr ctx in
+        List.iter (Transform_context.lane76_remove_repr ctx)
+          lane76_para_drop;
+        let result = lower () in
+        Transform_context.lane76_restore_repr ctx saved;
+        result
+      in
       (* Stage 1: transform every non-entry paragraph body in
          source order. Each body may contain unresolved
          [perform_marker name] sentinels. *)
@@ -9105,7 +9144,8 @@ let transform_procedure ctx proc_div =
         List.map (fun (para : paragraph node) ->
           let stmts = List.concat para.node.sentences in
           (* Z2: a paragraph body is a top-level statement list. *)
-          (para.node.name, transform_stmts ctx stmts)
+          (para.node.name,
+           lane76_guard_para (fun () -> transform_stmts ctx stmts))
         ) rest
       in
       (* DEBT-D9 step 1: default-off per-paragraph size diagnostic.
@@ -9234,7 +9274,9 @@ let transform_procedure ctx proc_div =
           (* Stage 3: transform the entry paragraph and substitute its
              markers using the fully-resolved body map. *)
           (* Z2: the entry paragraph is a top-level statement list. *)
-          let entry_body = transform_stmts ctx entry_stmts in
+          let entry_body =
+            lane76_guard_para (fun () -> transform_stmts ctx entry_stmts)
+          in
           let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
           (* Lane 41 r10, K4: always-on H1 guard on the final body. *)
           Transform_perform.assert_no_halt_erase final_body;
@@ -9285,7 +9327,9 @@ let transform_procedure ctx proc_div =
                   if Transform_perform.paragraph_needs_retransform
                        ~paragraph_names:ctx.paragraph_names
                        ~func_names ~para_callees stmts
-                  then Some (name, transform_stmts ctx_ext stmts)
+                  then Some (name,
+                    lane76_guard_para
+                      (fun () -> transform_stmts ctx_ext stmts))
                   else Some (name, List.assoc name raw_bodies))
               rest
           in
@@ -9328,6 +9372,13 @@ let transform_procedure ctx proc_div =
                 in
                 (* One resolved chunk body ending in [kapp]. *)
                 let build_chunk chunk_stmts =
+                  lane76_guard_para (fun () ->
+                  (* Lane 76 r7: function parameters hold their
+                     argument values, which vary by call site — a
+                     shared chunk binds no site's representation. *)
+                  List.iter
+                    (Transform_context.lane76_remove_repr ctx)
+                    spec.overrides;
                   let body =
                     transform_stmts_with_tail ~cps_tail:kapp
                       fn_ctx chunk_stmts
@@ -9340,7 +9391,7 @@ let transform_procedure ctx proc_div =
                     Utils.replace_terminal_unit body kapp
                   in
                   Transform_perform.resolve_function_markers ~ctx:ctx_ext
-                    ~funcs:(entry :: tab) ~top_hole:(Some kapp) body
+                    ~funcs:(entry :: tab) ~top_hole:(Some kapp) body)
                 in
                 (* Split a statement list into chunk bodies of at most
                    [function_body_chunk_nodes] CPS nodes each. Every
@@ -9428,7 +9479,10 @@ let transform_procedure ctx proc_div =
              with the pasted map, Phase B to calls, then one TLet
              per function (callees outermost). *)
           (* Z2: the entry paragraph is a top-level statement list. *)
-          let entry_body = transform_stmts ctx_ext entry_stmts in
+          let entry_body =
+            lane76_guard_para
+              (fun () -> transform_stmts ctx_ext entry_stmts)
+          in
           let entry_resolved, _ =
             Transform_perform.substitute_paragraph_markers
               resolved_pasted entry_body
