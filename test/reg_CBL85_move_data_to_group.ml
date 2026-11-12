@@ -10513,7 +10513,7 @@ let test_r9_aux_unstal_para_group_fault _ =
     ~arg:(spending_arg d_mm) ~head:"Expected integer constant"
 
 
-(* Lane 76 r9 probe r9-handler-loop-group-refusal: the NOT ON SIZE ERROR write is not threaded as a loop accumulator (historical threading), so the post-loop value genuinely stays the Data entry on both sides and the group consumer refusal is authorized; BASE reaches 7 through its silent no-op. *)
+(* Lane 76 r11 probe r9-handler-loop-group-refusal: review r10 B1 revert (r11 full-descent union exit, TIMES handler): refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r9_handler_loop_group_refusal _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -10538,10 +10538,19 @@ let test_r9_handler_loop_group_refusal _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r9-handler-loop-group-refusal" ~source:src ~needle:"MOVE MV TO GD" ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r9-handler-loop-group-refusal-b0" ~source:src ~needle:"MOVE MV TO GD" ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r9-handler-loop-group-refusal" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-handler-loop-group-refusal: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-handler-loop-group-refusal: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-handler-loop-group-refusal" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r9-handler-loop-group-refusal-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
 (* ==== Lane 76 r10 cells: review-r9 minimal/ and new/ probes ====
    Every cell pins HEAD == BASE (recheck.jsonl, 459 rows: 393 unchanged,
    66 repaired to BASE, 0 other diffs). Direct twins assert their native
@@ -10976,7 +10985,7 @@ let test_r10_map_after_direct _ =
   check_accept_value ~label:"r10-map-after-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-map-after-group: authorized refusal: reaching value is Data (twin map-after-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-map-after-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_map_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11009,12 +11018,20 @@ let test_r10_map_after_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-map-after-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-map-after-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-map-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-map-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-map-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-map-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-map-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-map-after-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-map-after-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_map_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11055,10 +11072,10 @@ let test_r10_map_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-map-after-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-map-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-map-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-map-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_map_i42) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-map-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_map_i42) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-map-times-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_map_times_direct _ =
@@ -11105,7 +11122,7 @@ let test_r10_map_times_direct _ =
   check_accept_value ~label:"r10-map-times-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-map-times-group: authorized refusal: reaching value is Data (twin map-times-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-map-times-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_map_times_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11138,12 +11155,20 @@ let test_r10_map_times_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-map-times-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-map-times-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-map-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-map-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-map-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-map-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-map-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-map-times-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-map-times-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_map_times_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11184,10 +11209,10 @@ let test_r10_map_times_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-map-times-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-map-times-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-map-times-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-map-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_map_i42) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-map-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_map_i42) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-map-vary-after-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_map_vary_after_direct _ =
@@ -11234,7 +11259,7 @@ let test_r10_map_vary_after_direct _ =
   check_accept_value ~label:"r10-map-vary-after-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-map-vary-after-group: authorized refusal: reaching value is Data (twin map-vary-after-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-map-vary-after-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_map_vary_after_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11267,12 +11292,20 @@ let test_r10_map_vary_after_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-map-vary-after-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-map-vary-after-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-map-vary-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-map-vary-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-map-vary-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-map-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-map-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-map-vary-after-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-map-vary-after-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_map_vary_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11313,10 +11346,10 @@ let test_r10_map_vary_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-map-vary-after-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-map-vary-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-map-vary-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-map-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_map_i42) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-map-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_map_i42) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-minimal-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r10_minimal_direct _ =
@@ -11584,7 +11617,7 @@ let test_r10_comphandler_before_direct _ =
   check_accept_value ~label:"r10-comphandler-before-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-comphandler-before-group: authorized refusal: reaching value is Data (twin comphandler-before-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-comphandler-before-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_comphandler_before_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11609,12 +11642,20 @@ let test_r10_comphandler_before_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-comphandler-before-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-comphandler-before-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-comphandler-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-comphandler-before-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-comphandler-before-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_comphandler_before_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11647,10 +11688,10 @@ let test_r10_comphandler_before_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-comphandler-before-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-comphandler-before-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-comphandler-before-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-comphandler-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-comphandler-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-comphandler-exit-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_comphandler_exit_direct _ =
@@ -11689,7 +11730,7 @@ let test_r10_comphandler_exit_direct _ =
   check_accept_value ~label:"r10-comphandler-exit-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-comphandler-exit-group: authorized refusal: reaching value is Data (twin comphandler-exit-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-comphandler-exit-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_comphandler_exit_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11714,12 +11755,20 @@ let test_r10_comphandler_exit_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-comphandler-exit-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-comphandler-exit-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-exit-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-exit-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-exit-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-exit-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-comphandler-exit-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-comphandler-exit-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-comphandler-exit-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_comphandler_exit_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11752,10 +11801,10 @@ let test_r10_comphandler_exit_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-comphandler-exit-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-comphandler-exit-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-comphandler-exit-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-comphandler-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-comphandler-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-comphandler-times-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_comphandler_times_direct _ =
@@ -11794,7 +11843,7 @@ let test_r10_comphandler_times_direct _ =
   check_accept_value ~label:"r10-comphandler-times-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-comphandler-times-group: authorized refusal: reaching value is Data (twin comphandler-times-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-comphandler-times-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_comphandler_times_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11819,12 +11868,20 @@ let test_r10_comphandler_times_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-comphandler-times-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-comphandler-times-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-comphandler-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-comphandler-times-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-comphandler-times-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_comphandler_times_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -11857,10 +11914,10 @@ let test_r10_comphandler_times_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-comphandler-times-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-comphandler-times-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-comphandler-times-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-comphandler-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-comphandler-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-comphandler-vary-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r10_comphandler_vary_after_direct _ =
@@ -12125,7 +12182,7 @@ let test_r10_handler_before_direct _ =
   check_accept_value ~label:"r10-handler-before-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-handler-before-group: authorized refusal: reaching value is Data (twin handler-before-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-handler-before-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_handler_before_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12150,12 +12207,20 @@ let test_r10_handler_before_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-handler-before-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-handler-before-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-handler-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-handler-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-handler-before-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-handler-before-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_handler_before_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12188,10 +12253,10 @@ let test_r10_handler_before_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-handler-before-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-handler-before-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-handler-before-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-handler-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-handler-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-handler-exit-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_handler_exit_direct _ =
@@ -12230,7 +12295,7 @@ let test_r10_handler_exit_direct _ =
   check_accept_value ~label:"r10-handler-exit-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-handler-exit-group: authorized refusal: reaching value is Data (twin handler-exit-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-handler-exit-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_handler_exit_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12255,12 +12320,20 @@ let test_r10_handler_exit_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-handler-exit-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-handler-exit-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-handler-exit-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-exit-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-exit-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-exit-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-handler-exit-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-handler-exit-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-handler-exit-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_handler_exit_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12293,10 +12366,10 @@ let test_r10_handler_exit_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-handler-exit-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-handler-exit-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-handler-exit-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-handler-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-handler-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-handler-times-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_handler_times_direct _ =
@@ -12335,7 +12408,7 @@ let test_r10_handler_times_direct _ =
   check_accept_value ~label:"r10-handler-times-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-handler-times-group: authorized refusal: reaching value is Data (twin handler-times-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-handler-times-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_handler_times_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12360,12 +12433,20 @@ let test_r10_handler_times_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-handler-times-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-handler-times-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-handler-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-handler-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-handler-times-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-handler-times-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_handler_times_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12398,10 +12479,10 @@ let test_r10_handler_times_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-handler-times-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-handler-times-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-handler-times-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-handler-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-handler-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-handler-vary-after-direct: shared fault on both sides: Memory limit exceeded *)
 let test_r10_handler_vary_after_direct _ =
@@ -12702,7 +12783,7 @@ let test_r10_matching_before_direct _ =
   check_accept_value ~label:"r10-matching-before-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-matching-before-group: authorized refusal: reaching value is Data (twin matching-before-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-matching-before-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_matching_before_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12736,12 +12817,20 @@ let test_r10_matching_before_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-matching-before-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-matching-before-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-matching-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-matching-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-matching-before-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-matching-before-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_matching_before_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12783,10 +12872,10 @@ let test_r10_matching_before_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-matching-before-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-matching-before-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-matching-before-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-matching-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-matching-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-matching-exit-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_matching_exit_direct _ =
@@ -12834,7 +12923,7 @@ let test_r10_matching_exit_direct _ =
   check_accept_value ~label:"r10-matching-exit-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-matching-exit-group: authorized refusal: reaching value is Data (twin matching-exit-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-matching-exit-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_matching_exit_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12868,12 +12957,20 @@ let test_r10_matching_exit_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-matching-exit-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-matching-exit-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-matching-exit-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-exit-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-exit-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-exit-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-matching-exit-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-matching-exit-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-matching-exit-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_matching_exit_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -12915,10 +13012,10 @@ let test_r10_matching_exit_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-matching-exit-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-matching-exit-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-matching-exit-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-matching-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-matching-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-matching-times-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_matching_times_direct _ =
@@ -12966,7 +13063,7 @@ let test_r10_matching_times_direct _ =
   check_accept_value ~label:"r10-matching-times-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-matching-times-group: authorized refusal: reaching value is Data (twin matching-times-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-matching-times-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_matching_times_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -13000,12 +13097,20 @@ let test_r10_matching_times_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-matching-times-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-matching-times-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-matching-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-matching-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-matching-times-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-matching-times-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_matching_times_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -13047,10 +13152,10 @@ let test_r10_matching_times_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-matching-times-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-matching-times-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-matching-times-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-matching-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-matching-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-matching-vary-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r10_matching_vary_after_direct _ =
@@ -15005,7 +15110,7 @@ let test_r10_subhandler_before_direct _ =
   check_accept_value ~label:"r10-subhandler-before-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-subhandler-before-group: authorized refusal: reaching value is Data (twin subhandler-before-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-subhandler-before-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_subhandler_before_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15030,12 +15135,20 @@ let test_r10_subhandler_before_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-subhandler-before-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-subhandler-before-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-subhandler-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-subhandler-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-subhandler-before-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-subhandler-before-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_subhandler_before_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15068,10 +15181,10 @@ let test_r10_subhandler_before_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-subhandler-before-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-subhandler-before-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-subhandler-before-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-subhandler-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-subhandler-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-subhandler-exit-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_subhandler_exit_direct _ =
@@ -15110,7 +15223,7 @@ let test_r10_subhandler_exit_direct _ =
   check_accept_value ~label:"r10-subhandler-exit-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-subhandler-exit-group: authorized refusal: reaching value is Data (twin subhandler-exit-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-subhandler-exit-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_subhandler_exit_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15135,12 +15248,20 @@ let test_r10_subhandler_exit_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-subhandler-exit-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-subhandler-exit-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-exit-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-exit-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-exit-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-subhandler-exit-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-subhandler-exit-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-subhandler-exit-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-subhandler-exit-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_subhandler_exit_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15173,10 +15294,10 @@ let test_r10_subhandler_exit_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-subhandler-exit-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-subhandler-exit-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-subhandler-exit-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-subhandler-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-subhandler-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-subhandler-times-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_subhandler_times_direct _ =
@@ -15215,7 +15336,7 @@ let test_r10_subhandler_times_direct _ =
   check_accept_value ~label:"r10-subhandler-times-direct-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
-(* Lane 76 r10 probe r10-subhandler-times-group: authorized refusal: reaching value is Data (twin subhandler-times-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+(* Lane 76 r11 probe r10-subhandler-times-group: review r10 B1 revert (r11 full-descent union exit): authorized refusal withdrawn, HEAD accepts BASE value 7; see lane76_loop_exit_writes *)
 let test_r10_subhandler_times_group _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15240,12 +15361,20 @@ let test_r10_subhandler_times_group _ =
            GOBACK RETURNING GA.
        END CONTRACT PROBE.
 |} in
-  check_refusal ~label:"r10-subhandler-times-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:None;
-  check_refusal ~label:"r10-subhandler-times-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
-    ~budget:(Some 0)
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-subhandler-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-subhandler-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r10 probe r10-subhandler-times-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+(* Lane 76 r11 probe r10-subhandler-times-table: review r10 B1 revert (r11 full-descent union exit): repair withdrawn, HEAD faults exactly like BASE; see lane76_loop_exit_writes *)
 let test_r10_subhandler_times_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15278,10 +15407,10 @@ let test_r10_subhandler_times_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-subhandler-times-table: child failed: " ^ msg)
   in
-  check_accept_value ~label:"r10-subhandler-times-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
-  check_accept_value ~label:"r10-subhandler-times-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+  check_fault ~label:"r10-subhandler-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r10-subhandler-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
 
 (* Lane 76 r10 probe r10-subhandler-vary-after-direct: shared fault on both sides: Memory limit exceeded *)
 let test_r10_subhandler_vary_after_direct _ =
@@ -16527,6 +16656,4560 @@ let test_r10_unstal_vary_after_table _ =
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))"
 
 
+(* Lane 76 r11 probe r11-blocker-direct: review r10 blocker/direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_blocker_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               PERFORM 1 TIMES MOVE 42 TO MV END-PERFORM
+           END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-blocker-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-blocker-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-blocker-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-blocker-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-blocker-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-blocker-group: review r10 blocker/group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_blocker_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               PERFORM 1 TIMES MOVE 42 TO MV END-PERFORM
+           END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-blocker-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-blocker-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-blocker-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-blocker-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-blocker-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-blocker-table: review r10 blocker/table witness: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+let test_r11_blocker_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               PERFORM 1 TIMES MOVE 42 TO MV END-PERFORM
+           END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-blocker-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-blocker-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-blocker-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-blocker-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-blocker-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r11 probe r11-extra-map-cycle-direct: review r10 extra/map-cycle-direct witness: MAP CYCLE loudly refused identically on both sides *)
+let test_r11_extra_map_cycle_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING MK, VD IN MD ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD EXIT PERFORM CYCLE END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  check_refuses_with ~label:"r11-extra-map-cycle-direct" ~source:src ~substr:":26:12: EXIT PERFORM CYCLE is not supported in PERFORM VARYING ... IN ... (MAP) loops: restructure with IF or an UNTIL/VARYING loop"
+    ~budget:None;
+  check_refuses_with ~label:"r11-extra-map-cycle-direct-b0" ~source:src ~substr:":26:12: EXIT PERFORM CYCLE is not supported in PERFORM VARYING ... IN ... (MAP) loops: restructure with IF or an UNTIL/VARYING loop"
+    ~budget:(Some 0)
+
+(* Lane 76 r11 probe r11-extra-map-cycle-group: review r10 extra/map-cycle-group witness: MAP CYCLE loudly refused identically on both sides *)
+let test_r11_extra_map_cycle_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING MK, VD IN MD ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD EXIT PERFORM CYCLE END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refuses_with ~label:"r11-extra-map-cycle-group" ~source:src ~substr:":26:12: EXIT PERFORM CYCLE is not supported in PERFORM VARYING ... IN ... (MAP) loops: restructure with IF or an UNTIL/VARYING loop"
+    ~budget:None;
+  check_refuses_with ~label:"r11-extra-map-cycle-group-b0" ~source:src ~substr:":26:12: EXIT PERFORM CYCLE is not supported in PERFORM VARYING ... IN ... (MAP) loops: restructure with IF or an UNTIL/VARYING loop"
+    ~budget:(Some 0)
+
+(* Lane 76 r11 probe r11-extra-map-cycle-table: review r10 extra/map-cycle-table witness: MAP CYCLE loudly refused identically on both sides *)
+let test_r11_extra_map_cycle_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING MK, VD IN MD ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD EXIT PERFORM CYCLE END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  check_refuses_with ~label:"r11-extra-map-cycle-table" ~source:src ~substr:":26:12: EXIT PERFORM CYCLE is not supported in PERFORM VARYING ... IN ... (MAP) loops: restructure with IF or an UNTIL/VARYING loop"
+    ~budget:None;
+  check_refuses_with ~label:"r11-extra-map-cycle-table-b0" ~source:src ~substr:":26:12: EXIT PERFORM CYCLE is not supported in PERFORM VARYING ... IN ... (MAP) loops: restructure with IF or an UNTIL/VARYING loop"
+    ~budget:(Some 0)
+
+(* Lane 76 r11 probe r11-extra-map-exit-direct: review r10 extra/map-exit-direct witness: shared fault on both sides: Type mismatch: unMapData((Constr 0 [I 42])) failed: expected Map (major type 5), got major type 6 (tagged - possibly Constr). Hex: d8 79 9f 18 2a ff *)
+let test_r11_extra_map_exit_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING MK, VD IN MD ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD EXIT PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-extra-map-exit-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-extra-map-exit-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-extra-map-exit-direct: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-extra-map-exit-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: unMapData((Constr 0 [I 42])) failed: expected Map (major type 5), got major type 6 (tagged - possibly Constr). Hex: d8 79 9f 18 2a ff";
+  check_fault ~label:"r11-extra-map-exit-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: unMapData((Constr 0 [I 42])) failed: expected Map (major type 5), got major type 6 (tagged - possibly Constr). Hex: d8 79 9f 18 2a ff"
+
+(* Lane 76 r11 probe r11-extra-map-exit-group: review r10 extra/map-exit-group witness: shared fault on both sides: Type mismatch: unMapData((Constr 0 [I 42])) failed: expected Map (major type 5), got major type 6 (tagged - possibly Constr). Hex: d8 79 9f 18 2a ff *)
+let test_r11_extra_map_exit_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING MK, VD IN MD ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD EXIT PERFORM END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-extra-map-exit-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-extra-map-exit-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-extra-map-exit-group: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-extra-map-exit-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: unMapData((Constr 0 [I 42])) failed: expected Map (major type 5), got major type 6 (tagged - possibly Constr). Hex: d8 79 9f 18 2a ff";
+  check_fault ~label:"r11-extra-map-exit-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: unMapData((Constr 0 [I 42])) failed: expected Map (major type 5), got major type 6 (tagged - possibly Constr). Hex: d8 79 9f 18 2a ff"
+
+(* Lane 76 r11 probe r11-extra-map-exit-table: review r10 extra/map-exit-table witness: shared fault on both sides: Type mismatch: unMapData((Constr 0 [I 42])) failed: expected Map (major type 5), got major type 6 (tagged - possibly Constr). Hex: d8 79 9f 18 2a ff *)
+let test_r11_extra_map_exit_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING MK, VD IN MD ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD EXIT PERFORM END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-extra-map-exit-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-extra-map-exit-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-extra-map-exit-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-extra-map-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: unMapData((Constr 0 [I 42])) failed: expected Map (major type 5), got major type 6 (tagged - possibly Constr). Hex: d8 79 9f 18 2a ff";
+  check_fault ~label:"r11-extra-map-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: unMapData((Constr 0 [I 42])) failed: expected Map (major type 5), got major type 6 (tagged - possibly Constr). Hex: d8 79 9f 18 2a ff"
+
+(* Lane 76 r11 probe r11-extra-para1-after-direct: review r10 extra/para1-after-direct witness: HEAD == BASE (program 1.1.0 (con bytestring #)) *)
+let test_r11_extra_para1_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 RES USAGE DATA.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM P. GOBACK RETURNING RES.
+       P.
+           MOVE 0 TO J. MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO RES.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-extra-para1-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-extra-para1-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-extra-para1-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-extra-para1-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))";
+  check_accept_value ~label:"r11-extra-para1-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))"
+
+(* Lane 76 r11 probe r11-extra-para1-after-group: review r10 extra/para1-after-group witness: HEAD == BASE (program 1.1.0 (con bytestring #)) *)
+let test_r11_extra_para1_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 RES USAGE DATA.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM P. GOBACK RETURNING RES.
+       P.
+           MOVE 0 TO J. MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO GD. MOVE GA TO RES.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-extra-para1-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-extra-para1-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-extra-para1-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-extra-para1-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))";
+  check_accept_value ~label:"r11-extra-para1-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))"
+
+(* Lane 76 r11 probe r11-extra-para1-after-table: review r10 extra/para1-after-table witness: HEAD == BASE (program 1.1.0 (con bytestring #)) *)
+let test_r11_extra_para1_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 RES USAGE DATA.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM P. GOBACK RETURNING RES.
+       P.
+           MOVE 0 TO J. MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). MOVE WT(1) TO RES.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-extra-para1-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-extra-para1-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-extra-para1-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-extra-para1-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))";
+  check_accept_value ~label:"r11-extra-para1-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))"
+
+(* Lane 76 r11 probe r11-extra-para1-before-direct: review r10 extra/para1-before-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_extra_para1_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 RES USAGE DATA.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM P. GOBACK RETURNING RES.
+       P.
+           MOVE 0 TO J. MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM MOVE 1 TO J END-PERFORM.
+           MOVE MV TO RES.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-extra-para1-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-extra-para1-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-extra-para1-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-extra-para1-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-extra-para1-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-extra-para1-before-group: review r10 extra/para1-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_extra_para1_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 RES USAGE DATA.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM P. GOBACK RETURNING RES.
+       P.
+           MOVE 0 TO J. MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM MOVE 1 TO J END-PERFORM.
+           MOVE MV TO GD. MOVE GA TO RES.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-extra-para1-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-extra-para1-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-extra-para1-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-extra-para1-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-extra-para1-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-extra-para1-before-table: review r10 extra/para1-before-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_extra_para1_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 RES USAGE DATA.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM P. GOBACK RETURNING RES.
+       P.
+           MOVE 0 TO J. MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM MOVE 1 TO J END-PERFORM.
+           MOVE MV TO WT(1). MOVE WT(1) TO RES.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-extra-para1-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-extra-para1-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-extra-para1-before-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-extra-para1-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-extra-para1-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-after-cycle-direct: review r10 loop-agent/after-cycle-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_after_cycle_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-after-cycle-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-after-cycle-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-after-cycle-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-after-cycle-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-after-cycle-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-after-cycle-group: review r10 loop-agent/after-cycle-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_after_cycle_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-after-cycle-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-after-cycle-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-after-cycle-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-after-cycle-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-after-cycle-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-after-cycle-table: review r10 loop-agent/after-cycle-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_after_cycle_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-after-cycle-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-after-cycle-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-after-cycle-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-after-cycle-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-after-cycle-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-after-exit-direct: review r10 loop-agent/after-exit-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_after_exit_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-after-exit-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-after-exit-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-after-exit-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-after-exit-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-after-exit-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-after-exit-group: review r10 loop-agent/after-exit-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_after_exit_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-after-exit-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-after-exit-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-after-exit-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-after-exit-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-after-exit-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-after-exit-table: review r10 loop-agent/after-exit-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_after_exit_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-after-exit-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-after-exit-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-after-exit-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-after-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-after-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-after-goback-direct: review r10 loop-agent/after-goback-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_after_goback_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-after-goback-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-after-goback-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-after-goback-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-after-goback-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-after-goback-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-after-goback-group: review r10 loop-agent/after-goback-group witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_after_goback_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-after-goback-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-after-goback-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-after-goback-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-after-goback-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-after-goback-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-after-goback-table: review r10 loop-agent/after-goback-table witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_after_goback_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-after-goback-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-after-goback-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-after-goback-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-after-goback-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-after-goback-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-before-cycle-direct: review r10 loop-agent/before-cycle-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_before_cycle_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE MOVE 1 TO J END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-before-cycle-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-before-cycle-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-before-cycle-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-before-cycle-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-before-cycle-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-before-cycle-group: review r10 loop-agent/before-cycle-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_before_cycle_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE MOVE 1 TO J END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-before-cycle-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-before-cycle-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-before-cycle-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-before-cycle-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-before-cycle-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-before-cycle-table: review r10 loop-agent/before-cycle-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_before_cycle_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE MOVE 1 TO J END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-before-cycle-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-before-cycle-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-before-cycle-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-before-cycle-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-before-cycle-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-before-exit-direct: review r10 loop-agent/before-exit-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_before_exit_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM MOVE 1 TO J END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-before-exit-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-before-exit-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-before-exit-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-before-exit-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-before-exit-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-before-exit-group: review r10 loop-agent/before-exit-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_before_exit_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM MOVE 1 TO J END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-before-exit-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-before-exit-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-before-exit-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-before-exit-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-before-exit-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-before-exit-table: review r10 loop-agent/before-exit-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_before_exit_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM MOVE 1 TO J END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-before-exit-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-before-exit-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-before-exit-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-before-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-before-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-before-goback-direct: review r10 loop-agent/before-goback-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_before_goback_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV MOVE 1 TO J END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-before-goback-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-before-goback-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-before-goback-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-before-goback-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-before-goback-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-before-goback-group: review r10 loop-agent/before-goback-group witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_before_goback_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV MOVE 1 TO J END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-before-goback-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-before-goback-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-before-goback-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-before-goback-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-before-goback-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-before-goback-table: review r10 loop-agent/before-goback-table witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_before_goback_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV MOVE 1 TO J END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-before-goback-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-before-goback-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-before-goback-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-before-goback-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-before-goback-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-after-after-direct: review r10 loop-agent/nested-after-after-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_nested_after_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-after-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-after-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-after-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-after-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-nested-after-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-after-after-group: review r10 loop-agent/nested-after-after-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_after_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-after-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-after-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-after-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-after-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-after-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-after-after-table: review r10 loop-agent/nested-after-after-table witness: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+let test_r11_loop_agent_nested_after_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-after-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-after-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-after-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-after-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-after-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-after-before-direct: review r10 loop-agent/nested-after-before-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_nested_after_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-after-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-after-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-after-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-after-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-nested-after-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-after-before-group: review r10 loop-agent/nested-after-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_after_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-after-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-after-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-after-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-after-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-after-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-after-before-table: review r10 loop-agent/nested-after-before-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_nested_after_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-after-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-after-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-after-before-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-nested-after-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-nested-after-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-after-times-direct: review r10 loop-agent/nested-after-times-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_nested_after_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-after-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-after-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-after-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-after-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-nested-after-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-after-times-group: review r10 loop-agent/nested-after-times-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_after_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-after-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-after-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-after-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-after-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-after-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-after-times-table: review r10 loop-agent/nested-after-times-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_nested_after_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-after-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-after-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-after-times-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-nested-after-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-nested-after-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-before-after-direct: review r10 loop-agent/nested-before-after-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_nested_before_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM MOVE 1 TO J END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-before-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-before-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-before-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-before-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-nested-before-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-before-after-group: review r10 loop-agent/nested-before-after-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_before_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM MOVE 1 TO J END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-before-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-before-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-before-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-before-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-before-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-before-after-table: review r10 loop-agent/nested-before-after-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_nested_before_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM MOVE 1 TO J END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-before-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-before-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-before-after-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-nested-before-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-nested-before-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-before-before-direct: review r10 loop-agent/nested-before-before-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_nested_before_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM MOVE 1 TO J END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-before-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-before-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-before-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-before-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-nested-before-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-before-before-group: review r10 loop-agent/nested-before-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_before_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM MOVE 1 TO J END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-before-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-before-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-before-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-before-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-before-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-before-before-table: review r10 loop-agent/nested-before-before-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_nested_before_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM MOVE 1 TO J END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-before-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-before-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-before-before-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-nested-before-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-nested-before-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-before-times-direct: review r10 loop-agent/nested-before-times-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_nested_before_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM MOVE 1 TO J END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-before-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-before-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-before-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-before-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-nested-before-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-before-times-group: review r10 loop-agent/nested-before-times-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_before_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM MOVE 1 TO J END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-before-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-before-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-before-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-before-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-before-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-before-times-table: review r10 loop-agent/nested-before-times-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_nested_before_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM MOVE 1 TO J END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-before-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-before-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-before-times-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-nested-before-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-nested-before-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-table: review r10 loop-agent/nested-table witness: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+let test_r11_loop_agent_nested_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD
+           END-PERFORM
+           END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-times-after-direct: review r10 loop-agent/nested-times-after-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_nested_times_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-times-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-times-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-times-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-times-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-nested-times-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-times-after-group: review r10 loop-agent/nested-times-after-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_times_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-times-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-times-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-times-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-times-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-times-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-times-after-table: review r10 loop-agent/nested-times-after-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_nested_times_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-times-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-times-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-times-after-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-nested-times-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-nested-times-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-times-before-direct: review r10 loop-agent/nested-times-before-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_nested_times_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-times-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-times-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-times-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-times-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-nested-times-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-times-before-group: review r10 loop-agent/nested-times-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_times_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-times-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-times-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-times-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-times-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-times-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-times-before-table: review r10 loop-agent/nested-times-before-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_nested_times_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-times-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-times-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-times-before-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-nested-times-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-nested-times-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-times-times-direct: review r10 loop-agent/nested-times-times-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_nested_times_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-times-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-times-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-times-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-times-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-nested-times-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-times-times-group: review r10 loop-agent/nested-times-times-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_times_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-times-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-times-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-times-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-times-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-times-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-times-times-table: review r10 loop-agent/nested-times-times-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_nested_times_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-times-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-times-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-times-times-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-nested-times-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-nested-times-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-after-direct: review r10 loop-agent/nested-vary-after-after-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_nested_vary_after_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-after-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-after-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-after-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-after-group: review r10 loop-agent/nested-vary-after-after-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_vary_after_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-after-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-after-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-after-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-after-table: review r10 loop-agent/nested-vary-after-after-table witness: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+let test_r11_loop_agent_nested_vary_after_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-after-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-after-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-after-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-before-direct: review r10 loop-agent/nested-vary-after-before-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_nested_vary_after_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-after-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-after-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-after-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-before-group: review r10 loop-agent/nested-vary-after-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_vary_after_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-after-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-after-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-after-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-before-table: review r10 loop-agent/nested-vary-after-before-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_nested_vary_after_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-after-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-after-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-after-before-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-nested-vary-after-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-nested-vary-after-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-times-direct: review r10 loop-agent/nested-vary-after-times-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_nested_vary_after_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-after-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-after-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-after-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-times-group: review r10 loop-agent/nested-vary-after-times-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_vary_after_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-after-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-after-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-after-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-after-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-after-times-table: review r10 loop-agent/nested-vary-after-times-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_nested_vary_after_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-after-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-after-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-after-times-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-nested-vary-after-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-nested-vary-after-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-after-direct: review r10 loop-agent/nested-vary-before-after-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_nested_vary_before_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-before-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-before-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-before-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-after-group: review r10 loop-agent/nested-vary-before-after-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_vary_before_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-before-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-before-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-before-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-after-table: review r10 loop-agent/nested-vary-before-after-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_nested_vary_before_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-before-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-before-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-before-after-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-nested-vary-before-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-nested-vary-before-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-before-direct: review r10 loop-agent/nested-vary-before-before-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_nested_vary_before_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-before-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-before-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-before-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-before-group: review r10 loop-agent/nested-vary-before-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_vary_before_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-before-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-before-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-before-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-before-table: review r10 loop-agent/nested-vary-before-before-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_nested_vary_before_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 PERFORM UNTIL K = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO K END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-before-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-before-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-before-before-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-nested-vary-before-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-nested-vary-before-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-times-direct: review r10 loop-agent/nested-vary-before-times-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_nested_vary_before_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-before-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-before-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-before-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-times-group: review r10 loop-agent/nested-vary-before-times-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_nested_vary_before_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-before-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-before-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-before-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-nested-vary-before-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-nested-vary-before-times-table: review r10 loop-agent/nested-vary-before-times-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_nested_vary_before_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-nested-vary-before-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-nested-vary-before-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-nested-vary-before-times-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-nested-vary-before-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-nested-vary-before-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-ordinary-after-after-direct: review r10 loop-agent/ordinary-after-after-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_ordinary_after_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 MOVE 42 TO MV END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-ordinary-after-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-ordinary-after-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-ordinary-after-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-ordinary-after-after-group: review r10 loop-agent/ordinary-after-after-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_ordinary_after_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 MOVE 42 TO MV END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-ordinary-after-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-ordinary-after-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-ordinary-after-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-ordinary-after-after-table: review r10 loop-agent/ordinary-after-after-table witness: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+let test_r11_loop_agent_ordinary_after_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 MOVE 42 TO MV END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-ordinary-after-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-ordinary-after-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-ordinary-after-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r11 probe r11-loop-agent-ordinary-after-before-direct: review r10 loop-agent/ordinary-after-before-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_ordinary_after_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM UNTIL J = 1 MOVE 42 TO MV MOVE 1 TO J END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-ordinary-after-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-ordinary-after-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-ordinary-after-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-ordinary-after-before-group: review r10 loop-agent/ordinary-after-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_ordinary_after_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM UNTIL J = 1 MOVE 42 TO MV MOVE 1 TO J END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-ordinary-after-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-ordinary-after-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-ordinary-after-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-ordinary-after-before-table: review r10 loop-agent/ordinary-after-before-table witness: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+let test_r11_loop_agent_ordinary_after_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM UNTIL J = 1 MOVE 42 TO MV MOVE 1 TO J END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-ordinary-after-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-ordinary-after-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-ordinary-after-before-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r11 probe r11-loop-agent-ordinary-after-times-direct: review r10 loop-agent/ordinary-after-times-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_ordinary_after_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM 1 TIMES MOVE 42 TO MV END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-ordinary-after-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-ordinary-after-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-ordinary-after-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-ordinary-after-times-group: review r10 loop-agent/ordinary-after-times-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_ordinary_after_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM 1 TIMES MOVE 42 TO MV END-PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-ordinary-after-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-ordinary-after-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-ordinary-after-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-ordinary-after-times-table: review r10 loop-agent/ordinary-after-times-table witness: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+let test_r11_loop_agent_ordinary_after_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM 1 TIMES MOVE 42 TO MV END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-ordinary-after-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-ordinary-after-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-ordinary-after-times-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r11-loop-agent-ordinary-after-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r11 probe r11-loop-agent-para-after-direct: review r10 loop-agent/para-after-direct witness.
+   def/O0 paste P: existing result-binding quirk, HEAD == BASE empty bytes. b0 shares the 2-site P:
+   the nested handler write reaches, HEAD == BASE native 42. *)
+let test_r11_loop_agent_para_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 RES USAGE DATA.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM P. PERFORM P. GOBACK RETURNING RES.
+       P.
+           MOVE 0 TO J. MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO RES.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-para-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-para-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-para-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-para-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))";
+  check_accept_value ~label:"r11-loop-agent-para-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-para-after-group: review r10 loop-agent/para-after-group witness.
+   def/O0 paste P: existing result-binding quirk, HEAD == BASE empty bytes. b0 shares the 2-site P:
+   HEAD == BASE silent no-op 7. *)
+let test_r11_loop_agent_para_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 RES USAGE DATA.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM P. PERFORM P. GOBACK RETURNING RES.
+       P.
+           MOVE 0 TO J. MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO GD. MOVE GA TO RES.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-para-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-para-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-para-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-para-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))";
+  check_accept_value ~label:"r11-loop-agent-para-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-para-after-table: review r10 loop-agent/para-after-table witness.
+   def/O0 paste P: existing result-binding quirk, HEAD == BASE empty bytes. b0 shares the 2-site P:
+   the nested handler write reaches, HEAD == BASE Data I42. *)
+let test_r11_loop_agent_para_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 RES USAGE DATA.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM P. PERFORM P. GOBACK RETURNING RES.
+       P.
+           MOVE 0 TO J. MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1). MOVE WT(1) TO RES.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-para-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-para-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-para-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-para-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con bytestring #))";
+  check_accept_value ~label:"r11-loop-agent-para-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r11 probe r11-loop-agent-para-before-direct: review r10 loop-agent/para-before-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_para_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 RES USAGE DATA.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM P. PERFORM P. GOBACK RETURNING RES.
+       P.
+           MOVE 0 TO J. MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM MOVE 1 TO J END-PERFORM.
+           MOVE MV TO RES.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-para-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-para-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-para-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-para-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-para-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-para-before-group: review r10 loop-agent/para-before-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_para_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 RES USAGE DATA.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM P. PERFORM P. GOBACK RETURNING RES.
+       P.
+           MOVE 0 TO J. MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM MOVE 1 TO J END-PERFORM.
+           MOVE MV TO GD. MOVE GA TO RES.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-para-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-para-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-para-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-para-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-para-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-para-before-table: review r10 loop-agent/para-before-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_para_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 RES USAGE DATA.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM P. PERFORM P. GOBACK RETURNING RES.
+       P.
+           MOVE 0 TO J. MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 1 PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM MOVE 1 TO J END-PERFORM.
+           MOVE MV TO WT(1). MOVE WT(1) TO RES.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-para-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-para-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-para-before-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-para-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-para-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-times-cycle-direct: review r10 loop-agent/times-cycle-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_times_cycle_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-times-cycle-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-times-cycle-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-times-cycle-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-times-cycle-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-times-cycle-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-times-cycle-group: review r10 loop-agent/times-cycle-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_times_cycle_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-times-cycle-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-times-cycle-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-times-cycle-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-times-cycle-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-times-cycle-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-times-cycle-table: review r10 loop-agent/times-cycle-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_times_cycle_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-times-cycle-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-times-cycle-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-times-cycle-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-times-cycle-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-times-cycle-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-times-exit-direct: review r10 loop-agent/times-exit-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_times_exit_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-times-exit-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-times-exit-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-times-exit-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-times-exit-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-times-exit-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-times-exit-group: review r10 loop-agent/times-exit-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_times_exit_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-times-exit-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-times-exit-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-times-exit-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-times-exit-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-times-exit-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-times-exit-table: review r10 loop-agent/times-exit-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_times_exit_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-times-exit-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-times-exit-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-times-exit-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-times-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-times-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-times-goback-direct: review r10 loop-agent/times-goback-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_times_goback_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-times-goback-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-times-goback-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-times-goback-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-times-goback-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-times-goback-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-times-goback-group: review r10 loop-agent/times-goback-group witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_times_goback_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-times-goback-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-times-goback-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-times-goback-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-times-goback-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-times-goback-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-times-goback-table: review r10 loop-agent/times-goback-table witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_times_goback_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-times-goback-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-times-goback-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-times-goback-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-times-goback-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-times-goback-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-after-cycle-direct: review r10 loop-agent/vary-after-cycle-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_vary_after_cycle_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-after-cycle-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-after-cycle-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-after-cycle-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-vary-after-cycle-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-vary-after-cycle-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-after-cycle-group: review r10 loop-agent/vary-after-cycle-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_vary_after_cycle_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-after-cycle-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-after-cycle-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-after-cycle-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-vary-after-cycle-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-vary-after-cycle-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-after-cycle-table: review r10 loop-agent/vary-after-cycle-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_vary_after_cycle_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-after-cycle-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-after-cycle-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-after-cycle-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-vary-after-cycle-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-vary-after-cycle-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-after-exit-direct: review r10 loop-agent/vary-after-exit-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_vary_after_exit_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-after-exit-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-after-exit-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-after-exit-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-vary-after-exit-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-vary-after-exit-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-after-exit-group: review r10 loop-agent/vary-after-exit-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_vary_after_exit_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-after-exit-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-after-exit-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-after-exit-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-vary-after-exit-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-vary-after-exit-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-after-exit-table: review r10 loop-agent/vary-after-exit-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_vary_after_exit_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-after-exit-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-after-exit-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-after-exit-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-vary-after-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-vary-after-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-after-goback-direct: review r10 loop-agent/vary-after-goback-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_vary_after_goback_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-after-goback-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-after-goback-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-after-goback-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-vary-after-goback-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-vary-after-goback-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-after-goback-group: review r10 loop-agent/vary-after-goback-group witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_vary_after_goback_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-after-goback-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-after-goback-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-after-goback-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-vary-after-goback-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-vary-after-goback-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-after-goback-table: review r10 loop-agent/vary-after-goback-table witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_vary_after_goback_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-after-goback-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-after-goback-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-after-goback-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-vary-after-goback-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-vary-after-goback-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-before-cycle-direct: review r10 loop-agent/vary-before-cycle-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_vary_before_cycle_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-before-cycle-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-before-cycle-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-before-cycle-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-vary-before-cycle-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-vary-before-cycle-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-before-cycle-group: review r10 loop-agent/vary-before-cycle-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_vary_before_cycle_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-before-cycle-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-before-cycle-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-before-cycle-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-vary-before-cycle-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-vary-before-cycle-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-before-cycle-table: review r10 loop-agent/vary-before-cycle-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_vary_before_cycle_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM CYCLE END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-before-cycle-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-before-cycle-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-before-cycle-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-vary-before-cycle-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-vary-before-cycle-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-before-exit-direct: review r10 loop-agent/vary-before-exit-direct witness: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r11_loop_agent_vary_before_exit_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-before-exit-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-before-exit-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-before-exit-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-vary-before-exit-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r11-loop-agent-vary-before-exit-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-before-exit-group: review r10 loop-agent/vary-before-exit-group witness: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r11_loop_agent_vary_before_exit_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-before-exit-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-before-exit-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-before-exit-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-vary-before-exit-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r11-loop-agent-vary-before-exit-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-before-exit-table: review r10 loop-agent/vary-before-exit-table witness: shared fault on both sides: Type mismatch: Expected integer constant *)
+let test_r11_loop_agent_vary_before_exit_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J EXIT PERFORM END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-before-exit-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-before-exit-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-before-exit-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r11-loop-agent-vary-before-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
+  check_fault ~label:"r11-loop-agent-vary-before-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-before-goback-direct: review r10 loop-agent/vary-before-goback-direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_vary_before_goback_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-before-goback-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-before-goback-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-before-goback-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-vary-before-goback-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-vary-before-goback-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-before-goback-group: review r10 loop-agent/vary-before-goback-group witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_vary_before_goback_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV END-PERFORM.
+           MOVE MV TO GD. GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-before-goback-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-before-goback-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-before-goback-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-vary-before-goback-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-vary-before-goback-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r11 probe r11-loop-agent-vary-before-goback-table: review r10 loop-agent/vary-before-goback-table witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r11_loop_agent_vary_before_goback_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 K PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM VARYING J FROM 1 BY 1 UNTIL J > 1 ADD 1 TO K NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 1 TO J GOBACK RETURNING MV END-PERFORM.
+           MOVE MV TO WT(1). GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r11-loop-agent-vary-before-goback-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r11-loop-agent-vary-before-goback-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r11-loop-agent-vary-before-goback-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r11-loop-agent-vary-before-goback-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r11-loop-agent-vary-before-goback-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+
 let suite =
   "reg_CBL85_move_data_to_group"
   >::: [
@@ -17004,6 +21687,127 @@ let suite =
          "r10-unstal-vary-after-direct" >:: test_r10_unstal_vary_after_direct;
          "r10-unstal-vary-after-group" >:: test_r10_unstal_vary_after_group;
          "r10-unstal-vary-after-table" >:: test_r10_unstal_vary_after_table;
+         "r11-blocker-direct" >:: test_r11_blocker_direct;
+         "r11-blocker-group" >:: test_r11_blocker_group;
+         "r11-blocker-table" >:: test_r11_blocker_table;
+         "r11-extra-map-cycle-direct" >:: test_r11_extra_map_cycle_direct;
+         "r11-extra-map-cycle-group" >:: test_r11_extra_map_cycle_group;
+         "r11-extra-map-cycle-table" >:: test_r11_extra_map_cycle_table;
+         "r11-extra-map-exit-direct" >:: test_r11_extra_map_exit_direct;
+         "r11-extra-map-exit-group" >:: test_r11_extra_map_exit_group;
+         "r11-extra-map-exit-table" >:: test_r11_extra_map_exit_table;
+         "r11-extra-para1-after-direct" >:: test_r11_extra_para1_after_direct;
+         "r11-extra-para1-after-group" >:: test_r11_extra_para1_after_group;
+         "r11-extra-para1-after-table" >:: test_r11_extra_para1_after_table;
+         "r11-extra-para1-before-direct" >:: test_r11_extra_para1_before_direct;
+         "r11-extra-para1-before-group" >:: test_r11_extra_para1_before_group;
+         "r11-extra-para1-before-table" >:: test_r11_extra_para1_before_table;
+         "r11-loop-agent-after-cycle-direct" >:: test_r11_loop_agent_after_cycle_direct;
+         "r11-loop-agent-after-cycle-group" >:: test_r11_loop_agent_after_cycle_group;
+         "r11-loop-agent-after-cycle-table" >:: test_r11_loop_agent_after_cycle_table;
+         "r11-loop-agent-after-exit-direct" >:: test_r11_loop_agent_after_exit_direct;
+         "r11-loop-agent-after-exit-group" >:: test_r11_loop_agent_after_exit_group;
+         "r11-loop-agent-after-exit-table" >:: test_r11_loop_agent_after_exit_table;
+         "r11-loop-agent-after-goback-direct" >:: test_r11_loop_agent_after_goback_direct;
+         "r11-loop-agent-after-goback-group" >:: test_r11_loop_agent_after_goback_group;
+         "r11-loop-agent-after-goback-table" >:: test_r11_loop_agent_after_goback_table;
+         "r11-loop-agent-before-cycle-direct" >:: test_r11_loop_agent_before_cycle_direct;
+         "r11-loop-agent-before-cycle-group" >:: test_r11_loop_agent_before_cycle_group;
+         "r11-loop-agent-before-cycle-table" >:: test_r11_loop_agent_before_cycle_table;
+         "r11-loop-agent-before-exit-direct" >:: test_r11_loop_agent_before_exit_direct;
+         "r11-loop-agent-before-exit-group" >:: test_r11_loop_agent_before_exit_group;
+         "r11-loop-agent-before-exit-table" >:: test_r11_loop_agent_before_exit_table;
+         "r11-loop-agent-before-goback-direct" >:: test_r11_loop_agent_before_goback_direct;
+         "r11-loop-agent-before-goback-group" >:: test_r11_loop_agent_before_goback_group;
+         "r11-loop-agent-before-goback-table" >:: test_r11_loop_agent_before_goback_table;
+         "r11-loop-agent-nested-after-after-direct" >:: test_r11_loop_agent_nested_after_after_direct;
+         "r11-loop-agent-nested-after-after-group" >:: test_r11_loop_agent_nested_after_after_group;
+         "r11-loop-agent-nested-after-after-table" >:: test_r11_loop_agent_nested_after_after_table;
+         "r11-loop-agent-nested-after-before-direct" >:: test_r11_loop_agent_nested_after_before_direct;
+         "r11-loop-agent-nested-after-before-group" >:: test_r11_loop_agent_nested_after_before_group;
+         "r11-loop-agent-nested-after-before-table" >:: test_r11_loop_agent_nested_after_before_table;
+         "r11-loop-agent-nested-after-times-direct" >:: test_r11_loop_agent_nested_after_times_direct;
+         "r11-loop-agent-nested-after-times-group" >:: test_r11_loop_agent_nested_after_times_group;
+         "r11-loop-agent-nested-after-times-table" >:: test_r11_loop_agent_nested_after_times_table;
+         "r11-loop-agent-nested-before-after-direct" >:: test_r11_loop_agent_nested_before_after_direct;
+         "r11-loop-agent-nested-before-after-group" >:: test_r11_loop_agent_nested_before_after_group;
+         "r11-loop-agent-nested-before-after-table" >:: test_r11_loop_agent_nested_before_after_table;
+         "r11-loop-agent-nested-before-before-direct" >:: test_r11_loop_agent_nested_before_before_direct;
+         "r11-loop-agent-nested-before-before-group" >:: test_r11_loop_agent_nested_before_before_group;
+         "r11-loop-agent-nested-before-before-table" >:: test_r11_loop_agent_nested_before_before_table;
+         "r11-loop-agent-nested-before-times-direct" >:: test_r11_loop_agent_nested_before_times_direct;
+         "r11-loop-agent-nested-before-times-group" >:: test_r11_loop_agent_nested_before_times_group;
+         "r11-loop-agent-nested-before-times-table" >:: test_r11_loop_agent_nested_before_times_table;
+         "r11-loop-agent-nested-table" >:: test_r11_loop_agent_nested_table;
+         "r11-loop-agent-nested-times-after-direct" >:: test_r11_loop_agent_nested_times_after_direct;
+         "r11-loop-agent-nested-times-after-group" >:: test_r11_loop_agent_nested_times_after_group;
+         "r11-loop-agent-nested-times-after-table" >:: test_r11_loop_agent_nested_times_after_table;
+         "r11-loop-agent-nested-times-before-direct" >:: test_r11_loop_agent_nested_times_before_direct;
+         "r11-loop-agent-nested-times-before-group" >:: test_r11_loop_agent_nested_times_before_group;
+         "r11-loop-agent-nested-times-before-table" >:: test_r11_loop_agent_nested_times_before_table;
+         "r11-loop-agent-nested-times-times-direct" >:: test_r11_loop_agent_nested_times_times_direct;
+         "r11-loop-agent-nested-times-times-group" >:: test_r11_loop_agent_nested_times_times_group;
+         "r11-loop-agent-nested-times-times-table" >:: test_r11_loop_agent_nested_times_times_table;
+         "r11-loop-agent-nested-vary-after-after-direct" >:: test_r11_loop_agent_nested_vary_after_after_direct;
+         "r11-loop-agent-nested-vary-after-after-group" >:: test_r11_loop_agent_nested_vary_after_after_group;
+         "r11-loop-agent-nested-vary-after-after-table" >:: test_r11_loop_agent_nested_vary_after_after_table;
+         "r11-loop-agent-nested-vary-after-before-direct" >:: test_r11_loop_agent_nested_vary_after_before_direct;
+         "r11-loop-agent-nested-vary-after-before-group" >:: test_r11_loop_agent_nested_vary_after_before_group;
+         "r11-loop-agent-nested-vary-after-before-table" >:: test_r11_loop_agent_nested_vary_after_before_table;
+         "r11-loop-agent-nested-vary-after-times-direct" >:: test_r11_loop_agent_nested_vary_after_times_direct;
+         "r11-loop-agent-nested-vary-after-times-group" >:: test_r11_loop_agent_nested_vary_after_times_group;
+         "r11-loop-agent-nested-vary-after-times-table" >:: test_r11_loop_agent_nested_vary_after_times_table;
+         "r11-loop-agent-nested-vary-before-after-direct" >:: test_r11_loop_agent_nested_vary_before_after_direct;
+         "r11-loop-agent-nested-vary-before-after-group" >:: test_r11_loop_agent_nested_vary_before_after_group;
+         "r11-loop-agent-nested-vary-before-after-table" >:: test_r11_loop_agent_nested_vary_before_after_table;
+         "r11-loop-agent-nested-vary-before-before-direct" >:: test_r11_loop_agent_nested_vary_before_before_direct;
+         "r11-loop-agent-nested-vary-before-before-group" >:: test_r11_loop_agent_nested_vary_before_before_group;
+         "r11-loop-agent-nested-vary-before-before-table" >:: test_r11_loop_agent_nested_vary_before_before_table;
+         "r11-loop-agent-nested-vary-before-times-direct" >:: test_r11_loop_agent_nested_vary_before_times_direct;
+         "r11-loop-agent-nested-vary-before-times-group" >:: test_r11_loop_agent_nested_vary_before_times_group;
+         "r11-loop-agent-nested-vary-before-times-table" >:: test_r11_loop_agent_nested_vary_before_times_table;
+         "r11-loop-agent-ordinary-after-after-direct" >:: test_r11_loop_agent_ordinary_after_after_direct;
+         "r11-loop-agent-ordinary-after-after-group" >:: test_r11_loop_agent_ordinary_after_after_group;
+         "r11-loop-agent-ordinary-after-after-table" >:: test_r11_loop_agent_ordinary_after_after_table;
+         "r11-loop-agent-ordinary-after-before-direct" >:: test_r11_loop_agent_ordinary_after_before_direct;
+         "r11-loop-agent-ordinary-after-before-group" >:: test_r11_loop_agent_ordinary_after_before_group;
+         "r11-loop-agent-ordinary-after-before-table" >:: test_r11_loop_agent_ordinary_after_before_table;
+         "r11-loop-agent-ordinary-after-times-direct" >:: test_r11_loop_agent_ordinary_after_times_direct;
+         "r11-loop-agent-ordinary-after-times-group" >:: test_r11_loop_agent_ordinary_after_times_group;
+         "r11-loop-agent-ordinary-after-times-table" >:: test_r11_loop_agent_ordinary_after_times_table;
+         "r11-loop-agent-para-after-direct" >:: test_r11_loop_agent_para_after_direct;
+         "r11-loop-agent-para-after-group" >:: test_r11_loop_agent_para_after_group;
+         "r11-loop-agent-para-after-table" >:: test_r11_loop_agent_para_after_table;
+         "r11-loop-agent-para-before-direct" >:: test_r11_loop_agent_para_before_direct;
+         "r11-loop-agent-para-before-group" >:: test_r11_loop_agent_para_before_group;
+         "r11-loop-agent-para-before-table" >:: test_r11_loop_agent_para_before_table;
+         "r11-loop-agent-times-cycle-direct" >:: test_r11_loop_agent_times_cycle_direct;
+         "r11-loop-agent-times-cycle-group" >:: test_r11_loop_agent_times_cycle_group;
+         "r11-loop-agent-times-cycle-table" >:: test_r11_loop_agent_times_cycle_table;
+         "r11-loop-agent-times-exit-direct" >:: test_r11_loop_agent_times_exit_direct;
+         "r11-loop-agent-times-exit-group" >:: test_r11_loop_agent_times_exit_group;
+         "r11-loop-agent-times-exit-table" >:: test_r11_loop_agent_times_exit_table;
+         "r11-loop-agent-times-goback-direct" >:: test_r11_loop_agent_times_goback_direct;
+         "r11-loop-agent-times-goback-group" >:: test_r11_loop_agent_times_goback_group;
+         "r11-loop-agent-times-goback-table" >:: test_r11_loop_agent_times_goback_table;
+         "r11-loop-agent-vary-after-cycle-direct" >:: test_r11_loop_agent_vary_after_cycle_direct;
+         "r11-loop-agent-vary-after-cycle-group" >:: test_r11_loop_agent_vary_after_cycle_group;
+         "r11-loop-agent-vary-after-cycle-table" >:: test_r11_loop_agent_vary_after_cycle_table;
+         "r11-loop-agent-vary-after-exit-direct" >:: test_r11_loop_agent_vary_after_exit_direct;
+         "r11-loop-agent-vary-after-exit-group" >:: test_r11_loop_agent_vary_after_exit_group;
+         "r11-loop-agent-vary-after-exit-table" >:: test_r11_loop_agent_vary_after_exit_table;
+         "r11-loop-agent-vary-after-goback-direct" >:: test_r11_loop_agent_vary_after_goback_direct;
+         "r11-loop-agent-vary-after-goback-group" >:: test_r11_loop_agent_vary_after_goback_group;
+         "r11-loop-agent-vary-after-goback-table" >:: test_r11_loop_agent_vary_after_goback_table;
+         "r11-loop-agent-vary-before-cycle-direct" >:: test_r11_loop_agent_vary_before_cycle_direct;
+         "r11-loop-agent-vary-before-cycle-group" >:: test_r11_loop_agent_vary_before_cycle_group;
+         "r11-loop-agent-vary-before-cycle-table" >:: test_r11_loop_agent_vary_before_cycle_table;
+         "r11-loop-agent-vary-before-exit-direct" >:: test_r11_loop_agent_vary_before_exit_direct;
+         "r11-loop-agent-vary-before-exit-group" >:: test_r11_loop_agent_vary_before_exit_group;
+         "r11-loop-agent-vary-before-exit-table" >:: test_r11_loop_agent_vary_before_exit_table;
+         "r11-loop-agent-vary-before-goback-direct" >:: test_r11_loop_agent_vary_before_goback_direct;
+         "r11-loop-agent-vary-before-goback-group" >:: test_r11_loop_agent_vary_before_goback_group;
+         "r11-loop-agent-vary-before-goback-table" >:: test_r11_loop_agent_vary_before_goback_table;
          "r6-qualified-fallback" >:: test_r6_qualified_fallback;
          "r6-occurs-element-bytes" >:: test_r6_occurs_element_bytes;
          "r6-occurs-picx-numeric-init" >:: test_r6_occurs_picx_numeric_init;
