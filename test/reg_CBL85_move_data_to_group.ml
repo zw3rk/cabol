@@ -8632,6 +8632,311 @@ let test_r5_minimal_map_int_data_pic9 _ =
   check_accept_hash ~label:"r5-minimal-map-int-data-pic9" ~uplc ~md5:"5236f98d7f73c0d2bb48e075d20bae6d";
   check_accept_value ~label:"r5-minimal-map-int-data-pic9" ~uplc ~arg:(spending_arg d_map_int)
     ~want:"(program 1.1.0 (con integer 1))"
+
+(* ---------- Lane 76 r6: review-r5 B1/B2/B3/N1 as cells ---------- *)
+
+(* Datum with an empty DATUM scalar (minimal binding probes). *)
+let d_empty = "Constr 0 []"
+
+(* Datum whose DATUM is an integer map plus a DATA scalar (qualified
+   fallback probe: MI MAP-OF BYTESTRING TO INTEGER, MV USAGE DATA). *)
+let d_map_int_i0 = "Constr 0 [Map [(B #6b, I 42)], I 0]"
+
+(* Lane 76 r6 probe minimal-accumulator-data-after: review r5 B1: a loop
+   accumulator override holding the declared DATA item's storage is Data,
+   so the group MOVE keeps the BASE CBL-85 refusal at 18:12. *)
+let test_r6_accumulator_data_after _ =
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MINIMAL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV USAGE DATA VALUE 0.
+       01 I PIC 9 VALUE 0.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING I FROM 1 BY 1 UNTIL I > 1
+               MOVE FUNCTION I-DATA(42) TO MV
+           END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT MINIMAL.
+|} in
+  check_refusal ~label:"r6-accumulator-data-after" ~source:src
+    ~needle:"MOVE MV TO GD" ~group:"GD" ~budget:None
+
+(* Lane 76 r6 probe minimal-counter-data: review r5 B2: a VARYING counter
+   shadowing a DATA declaration is a native integer, so the DATA-table
+   store takes BASE's wrapper. BASE returns
+   (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5
+   a831cadc870112bfaa6da42b5a4cd53d, BASE-provenanced pin asserted below). *)
+let test_r6_counter_data _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MINIMAL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV USAGE DATA VALUE 0.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING MV FROM 1 BY 1 UNTIL MV > 1
+               MOVE MV TO WT(1)
+               IF WT(1) = 1 MOVE 1 TO L ELSE MOVE 9 TO L END-IF
+           END-PERFORM.
+           GOBACK RETURNING L.
+       END CONTRACT MINIMAL.
+|} in
+  let uplc =
+    match fork_compile ~label:"r6-counter-data" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r6-counter-data: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r6-counter-data: child failed: " ^ msg)
+  in
+  check_accept_hash ~label:"r6-counter-data" ~uplc ~md5:"a831cadc870112bfaa6da42b5a4cd53d";
+  check_accept_value ~label:"r6-counter-data" ~uplc ~arg:(spending_arg d_empty)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r6 probe qualified-fallback: review r5 B3: a qualified source
+   whose resolution drops the qualifier reads the INTEGER MAP binder, a
+   native integer, so the DATA-table store takes BASE's wrapper. BASE
+   returns (program 1.1.0 (con integer 1)); HEAD same, byte-identical
+   UPLC (md5 5236f98d7f73c0d2bb48e075d20bae6d, BASE-provenanced pin
+   asserted below). *)
+let test_r6_qualified_fallback _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2CALL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MI MAP-OF BYTESTRING TO INTEGER.
+             15 MV USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KI, MV IN MI
+               MOVE MV OF BOGUS TO WT(2)
+               IF WT(2) = 42 MOVE 1 TO L ELSE MOVE 9 TO L END-IF
+           END-PERFORM.
+           GOBACK RETURNING L.
+       END CONTRACT Q2CALL.
+|} in
+  let uplc =
+    match fork_compile ~label:"r6-qualified-fallback" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r6-qualified-fallback: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r6-qualified-fallback: child failed: " ^ msg)
+  in
+  check_accept_hash ~label:"r6-qualified-fallback" ~uplc ~md5:"5236f98d7f73c0d2bb48e075d20bae6d";
+  check_accept_value ~label:"r6-qualified-fallback" ~uplc ~arg:(spending_arg d_map_int_i0)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r6 probe occurs-element-bytes: review r5 N1: the stored term
+   is the raw array Data read, so HEAD stores it raw. BASE faults
+   (Expected integer constant); HEAD returns
+   (program 1.1.0 (con integer 1)): an ITEM B repair, HEAD-only pin. *)
+let test_r6_occurs_element_bytes _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XCIC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 MV PIC X(3) VALUE "aaa".
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       01 XT PIC X(3) OCCURS 2 TIMES.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE "aaa" TO XT(1).
+           MOVE XT(1) TO WT(2).
+           IF WT(2) = "aaa" MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XCIC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r6-occurs-element-bytes" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r6-occurs-element-bytes: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r6-occurs-element-bytes: child failed: " ^ msg)
+  in
+  check_accept_hash ~label:"r6-occurs-element-bytes" ~uplc ~md5:"013ded90ba265229322eb82d5f4f4463";
+  check_accept_value ~label:"r6-occurs-element-bytes" ~uplc ~arg:(spending_arg d_mapd)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r6 probe occurs-picx-numeric-init: review r5 N1: as above, the
+   raw array Data read stores raw. BASE faults (Expected integer
+   constant); HEAD returns (program 1.1.0 (con integer 1)): an ITEM B
+   repair, HEAD-only pin. *)
+let test_r6_occurs_picx_numeric_init _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XCIC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 MV PIC X(3) VALUE "aaa".
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       01 XT PIC X(3) OCCURS 2 TIMES VALUE 123.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE XT(1) TO WT(2).
+           IF WT(2) = 123 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XCIC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r6-occurs-picx-numeric-init" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r6-occurs-picx-numeric-init: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r6-occurs-picx-numeric-init: child failed: " ^ msg)
+  in
+  check_accept_hash ~label:"r6-occurs-picx-numeric-init" ~uplc ~md5:"25e824d6b78b03b15dccb3c27503178f";
+  check_accept_value ~label:"r6-occurs-picx-numeric-init" ~uplc ~arg:(spending_arg d_mapd)
+    ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r6 probe occurs-picx-fn-numeric: review r5 N1: the LENGTH
+   write into the PIC X element already faults on both sides; the later
+   raw array read into the DATA table keeps the identical fault. Both
+   sides fault with Type mismatch: Expected bytestring constant. *)
+let test_r6_occurs_picx_fn_numeric _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. XCIC.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 MV PIC X(3) VALUE "aaa".
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       01 XT PIC X(3) OCCURS 2 TIMES.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MD2 MAP-OF BYTESTRING TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION LENGTH-BYTESTRING("aaa") TO XT(1).
+           MOVE XT(1) TO WT(2).
+           IF WT(2) = 3 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT XCIC.
+|} in
+  let uplc =
+    match fork_compile ~label:"r6-occurs-picx-fn-numeric" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r6-occurs-picx-fn-numeric: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r6-occurs-picx-fn-numeric: child failed: " ^ msg)
+  in
+  check_fault ~label:"r6-occurs-picx-fn-numeric" ~uplc ~arg:(spending_arg d_mapd)
+    ~head:"Type mismatch: Expected bytestring constant"
+
+(* Lane 76 r6 probe subscript-map-shadow: the subscripted read through a
+   MAP binder shadowing a DATA table faults identically on both sides;
+   HEAD stores the faulting array Data read raw, so UPLC bytes differ by
+   the unreachable store wrap only. Both sides fault with Type mismatch:
+   Expected list constant. *)
+let test_r6_subscript_map_shadow _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. Q2CALL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9(5) VALUE 0.
+       01 WT USAGE DATA OCCURS 3 TIMES.
+       01 MV USAGE DATA OCCURS 1 TIMES.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 TX.
+          10 FILLER PIC X.
+       05 RDM.
+          10 FILLER PIC X.
+       05 SCRIPT-INFO.
+          10 DATUM.
+             15 MI MAP-OF BYTESTRING TO INTEGER.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING KI, MV IN MI
+               MOVE MV(1) TO WT(2)
+               IF WT(2) = 42 MOVE 1 TO L ELSE MOVE 9 TO L END-IF
+           END-PERFORM.
+           GOBACK RETURNING L.
+       END CONTRACT Q2CALL.
+|} in
+  let uplc =
+    match fork_compile ~label:"r6-subscript-map-shadow" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text -> assert_failure ("r6-subscript-map-shadow: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r6-subscript-map-shadow: child failed: " ^ msg)
+  in
+  check_fault ~label:"r6-subscript-map-shadow" ~uplc ~arg:(spending_arg d_map_int)
+    ~head:"Type mismatch: Expected list constant"
 let suite =
   "reg_CBL85_move_data_to_group"
   >::: [
@@ -8910,6 +9215,13 @@ let suite =
          "r5-minimal-map-int-data" >:: test_r5_minimal_map_int_data;
          "r5-minimal-map-int-data-shared" >:: test_r5_minimal_map_int_data_shared;
          "r5-minimal-map-int-data-pic9" >:: test_r5_minimal_map_int_data_pic9;
+         "r6-accumulator-data-after" >:: test_r6_accumulator_data_after;
+         "r6-counter-data" >:: test_r6_counter_data;
+         "r6-qualified-fallback" >:: test_r6_qualified_fallback;
+         "r6-occurs-element-bytes" >:: test_r6_occurs_element_bytes;
+         "r6-occurs-picx-numeric-init" >:: test_r6_occurs_picx_numeric_init;
+         "r6-occurs-picx-fn-numeric" >:: test_r6_occurs_picx_fn_numeric;
+         "r6-subscript-map-shadow" >:: test_r6_subscript_map_shadow;
        ]
 
 let () = run_test_tt_main suite
