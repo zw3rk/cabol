@@ -8,6 +8,7 @@ open OUnit2
 module U = Cabol_uplc.Uplc_ast
 module Eval = Cabol_backend.Eval_reference
 module LL = Cabol_cardalog.Locked_lower
+module OL = Cabol_common.Optimization_level
 
 let i n = U.I (Z.of_int n)
 let b s = U.B (Bytes.of_string s)
@@ -53,6 +54,8 @@ let programs =
     ("any purpose: variable script info",
      skeleton "main/1"
        ":- traversal_bound(tx_signer/2, signatories_of(1)).\nmain(script_context(Tx, _R, _Info)) :- tx_signer(Tx, pkh('61616161616161616161616161616161616161616161616161616161')).");
+    ("any purpose, unread transaction: variable script info",
+     skeleton "main/1" "main(script_context(_Tx, _R, _Info)).");
     ("spending head", skeleton "main/1" "main(script_context(_Tx, _R, spending_script(_Ref, _D))).");
     ("minting head", skeleton "main/1" "main(script_context(_Tx, _R, minting_script(_P))).");
     ("rewarding head", skeleton "main/1" "main(script_context(_Tx, _R, rewarding_script(_C))).");
@@ -100,10 +103,50 @@ let test_no_purpose _ =
   List.iter (fun (n, info) -> check ("no purpose / " ^ n) arts (ctx info) true) shapes;
   List.iter (fun (n, c) -> check ("no purpose / " ^ n) arts c true) (bad_contexts @ tx_contexts)
 
+(* Scope (user decision 2026-11-12): an R2 script (variable script info)
+   keeps ruling 18's envelope checks and additionally requires the
+   ScriptInfo to be a constructor; tag, arity and payload stay raw. The
+   "not-constr" cell pins the Constr-kind reject; every other shape cell
+   still accepts. *)
 let test_variable_info _ =
   let arts = arts_of "variable" (find "any purpose: variable script info") in
-  List.iter (fun (n, info) -> check ("variable / " ^ n) arts (ctx info) true) shapes;
-  List.iter (fun (n, c) -> check ("variable / " ^ n) arts c false) (bad_contexts @ tx_contexts)
+  List.iter
+    (fun (n, info) ->
+      check ("variable / " ^ n) arts (ctx info) (not (String.equal n "not-constr")))
+    shapes;
+  List.iter (fun (n, c) -> check ("variable / " ^ n) arts c false) (bad_contexts @ tx_contexts);
+  (* B1 follow-up (user decision 2026-11-12; ruling 18; lane 77r3): a
+     variable head that never reads the transaction proves the TxInfo
+     envelope (Constr 0, exactly 16 fields) in the head itself, as the
+     named heads do through the gate. The tx-reading program above keeps
+     the lane-71 skip (its own walk proves the envelope through the named
+     readers, so head and body never double-walk); this unread-transaction
+     program pins the head check: shapes behave as above, and every
+     malformed TxInfo — short or long, wrong tag, or wrong kind —
+     rejects. *)
+  let txinfo_fields_16 =
+    match txinfo () with
+    | U.Constr (_, fields) -> fields
+    | _ -> assert_failure "txinfo () is not a Constr"
+  in
+  let txinfo_shape_contexts =
+    [ ("txinfo-not-constr", constr 0 [ i 0; i 0; spending_info ]);
+      ("txinfo-tag1", constr 0 [ constr 1 txinfo_fields_16; i 0; spending_info ]) ]
+  in
+  let unread =
+    arts_of "variable, unread transaction"
+      (find "any purpose, unread transaction: variable script info")
+  in
+  List.iter
+    (fun (n, info) ->
+      check
+        ("variable, unread / " ^ n)
+        unread (ctx info)
+        (not (String.equal n "not-constr")))
+    shapes;
+  List.iter
+    (fun (n, c) -> check ("variable, unread / " ^ n) unread c false)
+    (bad_contexts @ tx_contexts @ txinfo_shape_contexts)
 
 (* Each named head accepts only its own script info. *)
 let heads =
@@ -123,10 +166,168 @@ let test_head (label, own) _ =
      TxInfo here), so malformed TxInfo rejects on every named head. *)
   List.iter (fun (n, c) -> check (label ^ " / " ^ n) arts c false) tx_contexts
 
+(* Lane 77r5 (review r4 B1): a whole-context variable is the only
+   ScriptInfo kind check on routes whose helper (or layered library call)
+   is the first site to destructure the context: the entry head is a raw
+   P_var with Purpose_none, so no purpose gate wraps the program. The
+   first inlined match of that value must still reject a non-Constr
+   ScriptInfo; a later re-match on the same path may skip. Both programs
+   below carry real Data contexts through the reference evaluator at
+   default and -O1: the valid spending context and Constr-99 accept,
+   all four non-Constr ScriptInfo shapes reject. *)
+let helper_sig name =
+  Printf.sprintf
+    ":- predicate(%s/1).\n:- argument(%s/1, 1, script_context, in).\n:- determinism(%s/1, semidet).\n"
+    name name name
+
+let src_whole_helper =
+  skeleton "main/1"
+    (helper_sig "helper"
+     ^ "helper(script_context(_Tx, _R, _Info)).\nmain(Ctx) :- helper(Ctx).\n")
+
+let src_whole_library_redeemer_layers =
+  skeleton "main/1"
+    (helper_sig "layer1" ^ helper_sig "layer2"
+     ^ "main(Ctx) :- layer1(Ctx).\nlayer1(Ctx) :- layer2(Ctx).\nlayer2(Ctx) :- context_redeemer(Ctx, R), redeemer_constr_tag(R, 0).\n")
+
+let helper_programs =
+  [ ("whole-helper", src_whole_helper);
+    ("whole-library-redeemer-layers", src_whole_library_redeemer_layers) ]
+
+let helper_levels = [ ("default", None); ("-O1", Some OL.O1) ]
+
+let ctx_redeemer redeemer info = constr 0 [ txinfo (); redeemer; info ]
+
+let helper_si_inputs =
+  [ ("si-int", i 0); ("si-bytes", b ""); ("si-list", list []); ("si-map", U.Map []) ]
+
+let helper_si_constr99 = constr 99 [ i 7; b "x"; list [] ]
+
+let arts_of_opt label level source =
+  let compiled =
+    match level with
+    | None -> LL.compile ~filename:"purpose-helper.clog" source
+    | Some opt ->
+        LL.compile_with ~requested_optimization:opt
+          ~filename:"purpose-helper.clog" source
+  in
+  match compiled with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "%s refused: %s: %s" label e.LL.code e.LL.message)
+  | Ok compiled -> (
+      match compiled.LL.outcome.Cabol_backend.Compile.artifacts with
+      | Some arts -> arts
+      | None -> assert_failure (label ^ ": no artifacts"))
+
+let test_helper_si _ =
+  List.iter
+    (fun (lname, level) ->
+      List.iter
+        (fun (pname, src) ->
+          let tag = pname ^ " " ^ lname in
+          let arts = arts_of_opt tag level src in
+          let valid = ctx_redeemer (constr 0 []) spending_info in
+          check (tag ^ " / valid") arts valid true;
+          check
+            (tag ^ " / si-constr99")
+            arts
+            (ctx_redeemer (constr 0 []) helper_si_constr99)
+            true;
+          List.iter
+            (fun (n, si) ->
+              check (tag ^ " / " ^ n) arts (ctx_redeemer (constr 0 []) si)
+                false)
+            helper_si_inputs)
+        helper_programs)
+    helper_levels
+
+(* Lane 77r6 (review r5 B1): a named-purpose entry whose datum carries
+   a second context. The purpose gate kind-proves only the ENTRY
+   parameter's ScriptInfo; the datum-derived inner context is a
+   different value, so the helper's first match of it must still reject
+   a non-Constr ScriptInfo. The cells below carry real Data contexts
+   through the reference evaluator at default and -O1: the valid
+   spending inner info and Constr-99 accept, all four non-Constr inner
+   ScriptInfo shapes reject. *)
+let src_gate_datum =
+  ":- module(review_probe, [main/1]).\n"
+  ^ ":- use_module(cardano_plutus_v3).\n"
+  ^ ":- use_module(nested_schema).\n"
+  ^ ":- plutus(v3).\n"
+  ^ ":- export_validator(main/1).\n"
+  ^ helper_sig "helper"
+  ^ "helper(script_context(_Tx, _R, _Info)).\n"
+  ^ "main(script_context(_T,_R,spending_script(_F,just(payload(C))))) :- helper(C).\n"
+
+let src_nested_schema = ":- constructor(datum, 0, payload(script_context)).\n"
+
+let gate_datum_ctx inner_si =
+  let inner = constr 0 [ txinfo (); i 0; inner_si ] in
+  constr 0 [ txinfo (); i 0; constr 1 [ outref; constr 0 [ constr 0 [ inner ] ] ] ]
+
+let arts_of_gate_datum label level =
+  let directory = Filename.temp_file "purpose-gate-datum-" "" in
+  Sys.remove directory;
+  Unix.mkdir directory 0o700;
+  let finally () =
+    (try Sys.remove (Filename.concat directory "nested_schema.clog")
+     with Sys_error _ -> ());
+    (try Sys.remove (Filename.concat directory "probe.clog")
+     with Sys_error _ -> ());
+    (try Unix.rmdir directory with Unix.Unix_error _ -> ())
+  in
+  Fun.protect ~finally (fun () ->
+      let write name contents =
+        let path = Filename.concat directory name in
+        let channel = open_out_bin path in
+        Fun.protect
+          ~finally:(fun () -> close_out_noerr channel)
+          (fun () -> output_string channel contents)
+      in
+      write "nested_schema.clog" src_nested_schema |> ignore;
+      let probe = Filename.concat directory "probe.clog" in
+      write "probe.clog" src_gate_datum |> ignore;
+      let compiled =
+        match level with
+        | None -> LL.compile ~filename:probe src_gate_datum
+        | Some opt ->
+            LL.compile_with ~requested_optimization:opt ~filename:probe
+              src_gate_datum
+      in
+      match compiled with
+      | Error e ->
+          assert_failure
+            (Printf.sprintf "%s refused: %s: %s" label e.LL.code e.LL.message)
+      | Ok compiled -> (
+          match compiled.LL.outcome.Cabol_backend.Compile.artifacts with
+          | Some arts -> arts
+          | None -> assert_failure (label ^ ": no artifacts")))
+
+let test_gate_datum _ =
+  List.iter
+    (fun (lname, level) ->
+      let tag = "gate-datum " ^ lname in
+      let arts = arts_of_gate_datum tag level in
+      check (tag ^ " / valid-inner") arts (gate_datum_ctx spending_info) true;
+      check
+        (tag ^ " / inner-constr99")
+        arts
+        (gate_datum_ctx helper_si_constr99)
+        true;
+      List.iter
+        (fun (n, si) ->
+          check (tag ^ " / " ^ n) arts (gate_datum_ctx si) false)
+        helper_si_inputs)
+    helper_levels
+
 let suite =
   "epf1-purpose" >::: (
     [ "no purpose accepts everything" >:: test_no_purpose;
-      "variable script info reads only the context shape" >:: test_variable_info ]
+      "variable script info reads only the context shape" >:: test_variable_info;
+      "helper-only routes still reject non-Constr script info" >:: test_helper_si;
+      "datum-carried second context still rejects non-Constr script info"
+      >:: test_gate_datum ]
     @ List.map (fun ((l, _) as h) -> l >:: test_head h) heads)
 
 let () = run_test_tt_main suite

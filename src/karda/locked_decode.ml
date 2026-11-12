@@ -40,8 +40,9 @@ let build_policy_with ?requested_optimization ~(path : string) ~(source : string
     Cps_builder.program ~name:program_name ~params:[ "ctx" ]
       ~body:
         (emit_stmts ~path ~env:[ (rawctx_name, "ctx", RData) ]
-           ~txinfo:unused ~own_policy:None checked.cp_stmts
-           checked.cp_final
+           ~txinfo:unused ~own_policy:None
+           ~is_r2:(checked.cp_kind = KAnyPurpose)
+           checked.cp_stmts checked.cp_final
            ~k_result:(fun result ->
              C.TIf (C.TVar result,
                C.THalt (C.TValue C.VUnit),

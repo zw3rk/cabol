@@ -470,7 +470,19 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
         (fun txinfo_d scriptinfo_d ->
           match (c.purpose_gate, c.datum) with
           | None, None ->
-              with_txinfo_stage txinfo_d (fun () -> policy_term)
+              (* R2 (user decision 2026-11-12): the ScriptInfo must be a
+                 constructor; its tag, arity and payload stay raw. D2 is
+                 the helper's own: a named check at -O0/-O1, the guarded
+                 unwrap's fault at default/O3. Ledger-context off keeps
+                 the MAIN raw bind. *)
+              if D.class_on b Cabol_common.Check_policy.Ledger_context
+              then
+                D.expect_data_tag ~unwraps:true b ~d:scriptinfo_d ~want:0
+                  ~reject:
+                    (rej c.ctx_at
+                       "pascard locked: malformed ScriptInfo (want Constr)")
+                  (fun _ -> with_txinfo_stage txinfo_d (fun () -> policy_term))
+              else with_txinfo_stage txinfo_d (fun () -> policy_term)
           | Some (purpose, pspan, gate), Some datum ->
               with_datum_stage ~gate
                 ~cast_name:(U.purpose_type_name purpose)

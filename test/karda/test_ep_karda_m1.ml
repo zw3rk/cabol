@@ -18,6 +18,7 @@ open Cabol_karda
 module Eval = Eval_reference
 module U = Cabol_uplc.Uplc_ast
 module P = Cabol_common.Plutus_v3
+module Opt = Cabol_common.Optimization_level
 module M = Ep_karda_purpose
 
 let cli =
@@ -217,6 +218,31 @@ let test_r2_accept_when_unlocked _ =
   assert_accept_matrix ~label arts
     (six ~label (fun p ->
          M.context_of_purpose ~lower:(M.Finite 1790000000) p))
+
+(* R2 SI kind (user decision 2026-11-12; ruling 18): a non-Constr
+   ScriptInfo rejects on the accept-only R2 route, at default and -O1.
+   The lower bound passes here, so only the Constr-kind check can
+   reject. *)
+let test_r2_rejects_nonconstr_script_info _ =
+  let compile_o1 ~path src =
+    try Ok (Surface.compile_auto_with ~requested_optimization:Opt.O1 ~path src) with
+    | Invalid_argument message -> Error message
+  in
+  let contexts =
+    six ~label:"r2-si" (fun p ->
+        M.context_of_purpose ~lower:(M.Finite 1790000000) p
+        |> M.with_script_info (U.I Z.zero))
+  in
+  let arts =
+    artifacts_of ~label:"r2-si"
+      (compile_auto ~path:"r2-si.karda" r2_timelock_source)
+  in
+  assert_reject_matrix ~label:"r2-si" arts contexts;
+  let arts_o1 =
+    artifacts_of ~label:"r2-si-o1"
+      (compile_o1 ~path:"r2-si-o1.karda" r2_timelock_source)
+  in
+  assert_reject_matrix ~label:"r2-si-o1" arts_o1 contexts
 
 let test_r2_reject_when_locked _ =
   let label = "r2-reject" in
@@ -558,6 +584,7 @@ let suite =
          "r1-takes-no-datum-type" >:: test_r1_validator_takes_no_datum_type;
          "r1-body-sees-no-context" >:: test_r1_body_sees_no_context;
          "r2-accept-when-unlocked" >:: test_r2_accept_when_unlocked;
+         "r2-rejects-nonconstr-script-info" >:: test_r2_rejects_nonconstr_script_info;
          "r2-reject-when-locked" >:: test_r2_reject_when_locked;
          "r2-open-bound-adjusts" >:: test_r2_open_bound_adjusts;
          "r2-reject-infinite-lower" >:: test_r2_reject_infinite_lower;

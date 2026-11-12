@@ -97,6 +97,24 @@ type scope = {
      while that success continuation is generated, so a later match of
      the same value reuses the fields and a sibling alternative does not. *)
   decoded : (string * int * int, C.term list) Hashtbl.t;
+  (* Lane 77r5, narrowed lane 77r6 (review r5 B1): context variables
+     whose ScriptInfo field is Constr-kind proven on this success path,
+     keyed by CPS variable name. An entry is added when Bool-mode
+     lowering emits the ScriptInfo Constr check for that value, or
+     matches its ScriptInfo with a purpose constructor (whose own decode
+     proves the kind); it is removed when that continuation is
+     generated, exactly like [decoded], so a later re-match of the same
+     value on the path skips its check and a sibling alternative keeps
+     its own. Marks from Fold/Count mode are never added: a filter
+     there does not reject, so it proves nothing for a later Bool
+     match. Lane 77r6: when the backend purpose gate wraps the program,
+     [Locked_lower.compile_program] pre-marks the entry parameter
+     ([context_var]) itself, since the gate unwraps field 2 (the
+     ScriptInfo) on every path before dispatch runs. Only that value
+     and the aliases the lowering establishes for it (see [unify_var])
+     are marked: any other context value keeps its own check at its
+     first match. *)
+  si_proven : (string, unit) Hashtbl.t;
   (* Run-time check classes. [true] means the check is emitted. The
      default policy is every class on, and that path builds the same
      terms as before this field existed. *)
@@ -219,12 +237,64 @@ let with_fail mode fail =
 
 (* Bind-or-test a pattern variable against a decoded value: a first
    occurrence binds, a repeated one tests equality. *)
+(* CPS variable behind [scrutinee], if it is one. Defined early so
+   [unify_var]'s alias propagation can use it. *)
+let rec term_var = function
+  | C.TVar name -> Some name
+  | C.TLocated (_, term) -> term_var term
+  | _ -> None
+
+(* Lane 77r5, narrowed lane 77r6 (review r5 B1): the ScriptInfo kind
+   of [scrutinee]'s value is already established on this lowering path
+   when a Bool-mode check (or purpose-constructor match) of that same
+   value was generated above, or when the value is the gate-proven entry
+   parameter or an alias the lowering established for it (pre-marked in
+   [si_proven] by [Locked_lower.compile_program] and propagated by
+   [unify_var]). A non-variable scrutinee never counts as dominated:
+   the check is kept. *)
+let si_dominated scope scrutinee =
+  match term_var scrutinee with
+  | Some name -> Hashtbl.mem scope.si_proven name
+  | None -> false
+
+(* Lane 77r5: run [f] (the generation of the checked continuation) with
+   [scrutinee]'s value recorded as ScriptInfo-kind-proven, removing the
+   entry afterwards so sibling alternatives keep their own checks. A
+   non-variable scrutinee records nothing. *)
+let with_si_proven scope scrutinee f =
+  match term_var scrutinee with
+  | None -> f ()
+  | Some name ->
+      if Hashtbl.mem scope.si_proven name then f ()
+      else (
+        Hashtbl.add scope.si_proven name ();
+        Fun.protect
+          ~finally:(fun () -> Hashtbl.remove scope.si_proven name)
+          f)
+
 let unify_var scope ?(mode = Bool) ?(user_data = false) (span : Builder.span)
     (loc : Syntax.span) bound name rep value k =
   match resolve_binding bound name with
   | None ->
       let x = fresh scope ("v_" ^ name) in
-      let* body = k (bind_name ~user_data bound name (Builder.var span x) rep) in
+      let bound' = bind_name ~user_data bound name (Builder.var span x) rep in
+      (* Lane 77r6 (review r5 B1): [let x = value] aliases the same
+         value, so a ScriptInfo-kind proof for [value] carries over to
+         [x] for the rest of this path. This covers the entry context
+         flowing into a whole-value entry variable ([main(Ctx)]) and
+         into [context/1] results ([lower_current_context] binds its
+         output here from [context_var]), including the library
+         re-matches of the entry value (e.g. [context_redeemer]'s
+         [script_context] head). A datum-derived or otherwise distinct
+         value is never [term_var]-equal to a proven variable, so it
+         starts unmarked and keeps its own check. The alias mark is
+         scoped to this continuation exactly like a check mark. *)
+      let* body =
+        match term_var value with
+        | Some v when Hashtbl.mem scope.si_proven v ->
+            with_si_proven scope (Builder.var span x) (fun () -> k bound')
+        | _ -> k bound'
+      in
       Ok (Builder.let_ span x value body)
   | Some (previous_rep, previous_term) ->
       if previous_rep <> rep then
@@ -707,16 +777,6 @@ let decode_to scope ?(mode = Bool) ?(user_data = false) ?width (span : Builder.s
           expect_data_tag scope ~fault:true span mode scrutinee data_tag_bytes (fun bytes ->
               with_width bytes f)
 
-(* [Constr index] with exactly [arity] fields. On a boolean goal, and
-   on user datum or redeemer Data in a fold, the kind is tested before
-   [unConstrData], and the field list is tested for its end before
-   every head or tail. A mismatch is the mode's failure. Ledger-built
-   Data in a fold keeps the historic unwrap. *)
-let rec term_var = function
-  | C.TVar name -> Some name
-  | C.TLocated (_, term) -> term_var term
-  | _ -> None
-
 (* Which constructor tests a class may drop. [closure] stays a tag test:
    the two endpoint clauses select on it, and dropping the tag would
    read an open bound as closed. [extended] keeps its arity so a finite
@@ -759,6 +819,11 @@ let constr_skips scope mode type_head =
   in
   (skip_kind, skip_tag, skip_arity)
 
+(* [Constr index] with exactly [arity] fields. On a boolean goal, and
+   on user datum or redeemer Data in a fold, the kind is tested before
+   [unConstrData], and the field list is tested for its end before
+   every head or tail. A mismatch is the mode's failure. Ledger-built
+   Data in a fold keeps the historic unwrap. *)
 let decode_constr scope ?(mode = Bool) ?(user_data = false) ?type_head
     (span : Builder.span) ~scrutinee ~index ~arity k =
   let fail = fail_term mode span in
@@ -963,7 +1028,9 @@ let pattern_marks_user (pattern : T.pattern) =
       false
 
 let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
-    ?(user_data = false) ?resolution (pattern : T.pattern) ~scrutinee bound k =
+    ?(user_data = false) ?resolution ?(head_tx_check = false)
+    ?(head_si_check = false)
+    (pattern : T.pattern) ~scrutinee bound k =
   match pattern with
   | T.P_ignore -> k bound
   | T.P_var { name = "_"; _ } -> k bound
@@ -1040,7 +1107,99 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
                 let lower () =
                   lower_pattern scope ~mode ~owned_reader
                     ~user_data:(user_data || pattern_marks_user field)
-                    ?resolution field ~scrutinee:field_term bound continue
+                    ~head_tx_check ~head_si_check ?resolution field
+                    ~scrutinee:field_term bound continue
+                in
+                (* R2 (user decision 2026-11-12): the ScriptInfo position
+                   of a script_context head binds Constr-kind-checked
+                   when the pattern itself does not check it (a variable or
+                   ignored field; never a purpose constructor, whose own walk
+                   proves the kind). Tag, arity and payload stay raw. D2
+                   is the check's own: at a terminal point the named
+                   check drops to the guarded unwrap's fault at
+                   default/O3 and stays at -O0/-O1; elsewhere the named
+                   check stays. Ledger-context off keeps the MAIN raw
+                   bind.
+                   Dominance (lane 77r5, review r4 B1; narrowed lane
+                   77r6, review r5 B1): the check is skipped on a match
+                   whose value is already proven on every path to it —
+                   Bool-mode lowering above checked this same value or
+                   matched its ScriptInfo with a purpose constructor
+                   ([si_proven]), or the value is the gate-proven entry
+                   parameter or an alias the lowering established for
+                   it (pre-marked by [Locked_lower.compile_program],
+                   propagated by [unify_var]). The entry head
+                   ([head_si_check], true only in [lower_entry_clause])
+                   always checks: it is the outermost site. An inlined
+                   library or helper re-match of a proven value skips:
+                   a check there can never reject what the outer check
+                   accepts (CU-125 lost headroom from exactly this
+                   redundancy). The first check of a value on a path is
+                   kept and marks the value, so later re-matches on that
+                   path skip; sibling alternatives keep their own checks.
+                   A Fold/Count check filters rows instead of rejecting,
+                   so it never marks: only Bool mode establishes the
+                   fact. *)
+                let is_si_slot =
+                  match field_ty with
+                  | Some (Locked_schema.SNamed "script_info") ->
+                      String.equal type_head "script_context"
+                      && checks_ledger scope
+                  | _ -> false
+                in
+                let lower_si () =
+                  match field with
+                  | T.P_constr _ -> (
+                      match mode with
+                      | Bool when is_si_slot ->
+                          with_si_proven scope scrutinee (fun () -> lower ())
+                      | _ -> lower ())
+                  | _ when is_si_slot
+                           && (head_si_check
+                              || not (si_dominated scope scrutinee)) -> (
+                      match mode with
+                      | Bool ->
+                          expect_data_tag scope ~fault:true loc mode
+                            field_term data_tag_constr (fun _ ->
+                              with_si_proven scope scrutinee (fun () ->
+                                  lower ()))
+                      | Fold _ | Count _ ->
+                          expect_data_tag scope ~fault:true loc mode
+                            field_term data_tag_constr (fun _ -> lower ()))
+                  | _ -> lower ()
+                in
+                (* R2 TxInfo envelope (user decision 2026-11-12; ruling 18):
+                   when the entry head leaves the transaction to a variable
+                   (or ignores it) and no body read decodes it, the head
+                   itself proves the TxInfo envelope (Constr tag 0 with
+                   exactly 16 fields), as the named heads do through the
+                   gate. A pattern that matches the envelope inline already
+                   proves it, so it lowers untouched. The reader is the
+                   same envelope decode a body read would use
+                   (tag/arity from the family envelope law,
+                   [Cabol_common.Purpose_payload]); a later body decode of
+                   the same value reuses its fields through the decoded
+                   cache. [head_tx_check] is false exactly when the lane-71
+                   skip analysis proves a body read decodes the transaction
+                   (then the body's own walk proves it and the two never
+                   double-walk), and on every non-R2 head. D2 is the
+                   reader's own: at a terminal point the named kind check
+                   drops to the guarded unwrap's fault at default/O3 and
+                   stays at -O0/-O1; elsewhere the named check stays.
+                   Ledger-context off keeps the MAIN raw bind, so
+                   --unchecked=ledger-context stays byte-identical. *)
+                let lower_tx () =
+                  match field, field_ty with
+                  | T.P_constr _, _ -> lower ()
+                  | _, Some (Locked_schema.SNamed "tx_info")
+                    when String.equal type_head "script_context"
+                         && checks_ledger scope && head_tx_check ->
+                      decode_constr scope ~mode ~type_head:"tx_info" loc
+                        ~scrutinee:field_term
+                        ~index:Cabol_common.Purpose_payload.txinfo_tag
+                        ~arity:Cabol_common.Purpose_payload.txinfo_arity
+                        (fun _ -> lower ())
+                  | _ -> lower_si ()
                 in
                 match
                   match (field_ty, boundary) with
@@ -1048,7 +1207,10 @@ let rec lower_pattern scope ?(mode = Bool) ?(owned_reader = false)
                       script_info_scalar_record scope.env ~boundary:file ~type_head ty
                   | _ -> Skip_record
                 with
-                | Skip_record -> lower ()
+                | Skip_record -> (
+                    match field_ty with
+                    | Some (Locked_schema.SNamed "tx_info") -> lower_tx ()
+                    | _ -> lower_si ())
                 | Refuse_record message -> lower_error span message
                 | Check_record { tag = record_tag; kinds = record_kinds } ->
                     (* The spending reference is checked from its declared

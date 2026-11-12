@@ -604,7 +604,20 @@ let with_context ?(policy = Policy.all_on) supply span ~purpose ~ctx_var
                                            si_maybe_tail = "" }
                                        in
                                        match purpose with
-                                       | None | Some Core.Any -> body decoded
+                                       | None -> body decoded
+                                       | Some Core.Any ->
+                                           (* R2 (user decision 2026-11-12):
+                                              the ScriptInfo must be a
+                                              constructor; tag, arity and
+                                              payload stay raw. [~ledger:true]
+                                              keeps the MAIN raw bind with
+                                              ledger-context off; D2 is the
+                                              helper's own (named check at
+                                              -O0/-O1, the unwrap's fault at
+                                              default/O3). *)
+                                           with_unconstr ~policy ~ledger:true
+                                             supply span scriptinfo
+                                             (fun _ -> body decoded)
                                        | Some named ->
                                            let tag, arity =
                                              purpose_tag_arity named

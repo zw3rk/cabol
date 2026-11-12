@@ -698,7 +698,7 @@
 (test
  (name test_locked_purpose)
  (modules test_locked_purpose)
- (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 zarith)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 
 ; -O LEVEL / --no-optimize on `cardalog compile` (CLI option test).

@@ -1765,7 +1765,7 @@ let check_txinfo_cell ~(txinfo : C.var) ~(tag : int) ~(arity : int)
     the context-derived own policy id when (and only when) the policy body
     reads a mint view — programs without one lower exactly as before. *)
 let rec emit_stmts ~(path : string) ~(env : lenv)
-    ~(txinfo : C.var) ~(own_policy : C.var option)
+    ~(txinfo : C.var) ~(own_policy : C.var option) ~(is_r2 : bool)
     (stmts : checked_stmt list) (final : lexpr option)
     ~(k_result : C.var -> C.term) : C.term =
   match stmts with
@@ -1783,24 +1783,30 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
         && origin = Adapter_require
         && purpose_require message
       then
-        emit_stmts ~path ~env ~txinfo ~own_policy rest final ~k_result
+        emit_stmts ~path ~env ~txinfo ~own_policy ~is_r2 rest final ~k_result
       else
         emit_expr ~path ~env ~txinfo ~own_policy cond ~k:(fun b ->
             located ~path span
               (C.TIf (C.TVar b,
-                 emit_stmts ~path ~env ~txinfo ~own_policy rest
+                 emit_stmts ~path ~env ~txinfo ~own_policy ~is_r2 rest
                    final ~k_result,
                  C.TError message)))
   | CExpr (value, _) :: rest ->
       (* M2: a bare statement evaluates for effects; its value is dropped. *)
       emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun _ ->
-          emit_stmts ~path ~env ~txinfo ~own_policy rest final
+          emit_stmts ~path ~env ~txinfo ~own_policy ~is_r2 rest final
             ~k_result)
   | CBind (name, (LCast { cctx = Some cx; _ } as value), _) :: rest ->
       (* A cast whose target carries the checked TxInfo (the
          ScriptContext): after the cell check, that field is checked and
          becomes the ambient transaction; the own policy id derives from
-         the script-info field when the rest reads a mint view. *)
+         the script-info field when the rest reads a mint view. R2
+         (user decision 2026-11-12): the ScriptInfo must be a
+         constructor; tag, arity and payload stay raw. D2 is the
+         helper's own: a named check at -O0/-O1, the guarded unwrap's
+         fault at default/O3. Ledger-context off keeps the MAIN raw
+         bind. Named walks already prove this through their purpose
+         gate, so only the R2 walk adds it here. *)
       emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun d ->
           let env = (name, d, RData) :: env in
           let needed = tx_fields_needed rest final in
@@ -1809,22 +1815,36 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
           project_field ~cell:d ~idx:cx.tx_idx (fun tx ->
               check_txinfo_cell ~txinfo:tx ~tag:cx.tx_tag ~arity:cx.tx_arity
                 ~needed (fun () ->
+                  let continue si_opt =
+                    match si_opt with
+                    | Some si when body_mentions_mint rest final ->
+                        derive_own_policy ~txinfo:tx ~scriptinfo:si
+                          ~found:(fun own ->
+                            emit_stmts ~path ~env ~txinfo:tx ~is_r2
+                              ~own_policy:(Some own) rest final ~k_result)
+                    | _ ->
+                        emit_stmts ~path ~env ~txinfo:tx ~is_r2
+                          ~own_policy:None rest final ~k_result
+                  in
                   match cx.si_idx with
+                  | Some idx when is_r2 && ledger_on () ->
+                      project_field ~cell:d ~idx (fun si ->
+                          let unwrapped = H.fresh_var "lk_si_constr" in
+                          expect_data_kind ~cell:si ~want:0
+                            ~reject:
+                              "karda locked surface: the ScriptInfo is not \
+                               a constructor"
+                            ~unwrapped (continue (Some si)))
                   | Some idx when body_mentions_mint rest final ->
                       project_field ~cell:d ~idx (fun si ->
-                          derive_own_policy ~txinfo:tx ~scriptinfo:si
-                            ~found:(fun own ->
-                              emit_stmts ~path ~env ~txinfo:tx
-                                ~own_policy:(Some own) rest final ~k_result))
-                  | _ ->
-                      emit_stmts ~path ~env ~txinfo:tx ~own_policy:None rest
-                        final ~k_result)))
+                          continue (Some si))
+                  | _ -> continue None)))
   | CBind (name, value, vty) :: rest ->
       if vty = TBoolVec || vty = TStatic then
         (* A vector binding materializes nothing: its only consumers are
            reductions, which fused through the checker to the underlying
            LInVec (KRD-08). A static binding (M2) likewise never lowers. *)
-        emit_stmts ~path ~env ~txinfo ~own_policy rest final
+        emit_stmts ~path ~env ~txinfo ~own_policy ~is_r2 rest final
           ~k_result
       else begin
         let repr =
@@ -1834,5 +1854,5 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
         in
         emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun v ->
             emit_stmts ~path ~env:((name, v, repr) :: env)
-              ~txinfo ~own_policy rest final ~k_result)
+              ~txinfo ~own_policy ~is_r2 rest final ~k_result)
       end
