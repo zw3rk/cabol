@@ -242,11 +242,92 @@ let test_helper_si _ =
         helper_programs)
     helper_levels
 
+(* Lane 77r6 (review r5 B1): a named-purpose entry whose datum carries
+   a second context. The purpose gate kind-proves only the ENTRY
+   parameter's ScriptInfo; the datum-derived inner context is a
+   different value, so the helper's first match of it must still reject
+   a non-Constr ScriptInfo. The cells below carry real Data contexts
+   through the reference evaluator at default and -O1: the valid
+   spending inner info and Constr-99 accept, all four non-Constr inner
+   ScriptInfo shapes reject. *)
+let src_gate_datum =
+  ":- module(review_probe, [main/1]).\n"
+  ^ ":- use_module(cardano_plutus_v3).\n"
+  ^ ":- use_module(nested_schema).\n"
+  ^ ":- plutus(v3).\n"
+  ^ ":- export_validator(main/1).\n"
+  ^ helper_sig "helper"
+  ^ "helper(script_context(_Tx, _R, _Info)).\n"
+  ^ "main(script_context(_T,_R,spending_script(_F,just(payload(C))))) :- helper(C).\n"
+
+let src_nested_schema = ":- constructor(datum, 0, payload(script_context)).\n"
+
+let gate_datum_ctx inner_si =
+  let inner = constr 0 [ txinfo (); i 0; inner_si ] in
+  constr 0 [ txinfo (); i 0; constr 1 [ outref; constr 0 [ constr 0 [ inner ] ] ] ]
+
+let arts_of_gate_datum label level =
+  let directory = Filename.temp_file "purpose-gate-datum-" "" in
+  Sys.remove directory;
+  Unix.mkdir directory 0o700;
+  let finally () =
+    (try Sys.remove (Filename.concat directory "nested_schema.clog")
+     with Sys_error _ -> ());
+    (try Sys.remove (Filename.concat directory "probe.clog")
+     with Sys_error _ -> ());
+    (try Unix.rmdir directory with Unix.Unix_error _ -> ())
+  in
+  Fun.protect ~finally (fun () ->
+      let write name contents =
+        let path = Filename.concat directory name in
+        let channel = open_out_bin path in
+        Fun.protect
+          ~finally:(fun () -> close_out_noerr channel)
+          (fun () -> output_string channel contents)
+      in
+      write "nested_schema.clog" src_nested_schema |> ignore;
+      let probe = Filename.concat directory "probe.clog" in
+      write "probe.clog" src_gate_datum |> ignore;
+      let compiled =
+        match level with
+        | None -> LL.compile ~filename:probe src_gate_datum
+        | Some opt ->
+            LL.compile_with ~requested_optimization:opt ~filename:probe
+              src_gate_datum
+      in
+      match compiled with
+      | Error e ->
+          assert_failure
+            (Printf.sprintf "%s refused: %s: %s" label e.LL.code e.LL.message)
+      | Ok compiled -> (
+          match compiled.LL.outcome.Cabol_backend.Compile.artifacts with
+          | Some arts -> arts
+          | None -> assert_failure (label ^ ": no artifacts")))
+
+let test_gate_datum _ =
+  List.iter
+    (fun (lname, level) ->
+      let tag = "gate-datum " ^ lname in
+      let arts = arts_of_gate_datum tag level in
+      check (tag ^ " / valid-inner") arts (gate_datum_ctx spending_info) true;
+      check
+        (tag ^ " / inner-constr99")
+        arts
+        (gate_datum_ctx helper_si_constr99)
+        true;
+      List.iter
+        (fun (n, si) ->
+          check (tag ^ " / " ^ n) arts (gate_datum_ctx si) false)
+        helper_si_inputs)
+    helper_levels
+
 let suite =
   "epf1-purpose" >::: (
     [ "no purpose accepts everything" >:: test_no_purpose;
       "variable script info reads only the context shape" >:: test_variable_info;
-      "helper-only routes still reject non-Constr script info" >:: test_helper_si ]
+      "helper-only routes still reject non-Constr script info" >:: test_helper_si;
+      "datum-carried second context still rejects non-Constr script info"
+      >:: test_gate_datum ]
     @ List.map (fun ((l, _) as h) -> l >:: test_head h) heads)
 
 let () = run_test_tt_main suite
