@@ -8,6 +8,7 @@ open OUnit2
 module U = Cabol_uplc.Uplc_ast
 module Eval = Cabol_backend.Eval_reference
 module LL = Cabol_cardalog.Locked_lower
+module OL = Cabol_common.Optimization_level
 
 let i n = U.I (Z.of_int n)
 let b s = U.B (Bytes.of_string s)
@@ -165,10 +166,87 @@ let test_head (label, own) _ =
      TxInfo here), so malformed TxInfo rejects on every named head. *)
   List.iter (fun (n, c) -> check (label ^ " / " ^ n) arts c false) tx_contexts
 
+(* Lane 77r5 (review r4 B1): a whole-context variable is the only
+   ScriptInfo kind check on routes whose helper (or layered library call)
+   is the first site to destructure the context: the entry head is a raw
+   P_var with Purpose_none, so no purpose gate wraps the program. The
+   first inlined match of that value must still reject a non-Constr
+   ScriptInfo; a later re-match on the same path may skip. Both programs
+   below carry real Data contexts through the reference evaluator at
+   default and -O1: the valid spending context and Constr-99 accept,
+   all four non-Constr ScriptInfo shapes reject. *)
+let helper_sig name =
+  Printf.sprintf
+    ":- predicate(%s/1).\n:- argument(%s/1, 1, script_context, in).\n:- determinism(%s/1, semidet).\n"
+    name name name
+
+let src_whole_helper =
+  skeleton "main/1"
+    (helper_sig "helper"
+     ^ "helper(script_context(_Tx, _R, _Info)).\nmain(Ctx) :- helper(Ctx).\n")
+
+let src_whole_library_redeemer_layers =
+  skeleton "main/1"
+    (helper_sig "layer1" ^ helper_sig "layer2"
+     ^ "main(Ctx) :- layer1(Ctx).\nlayer1(Ctx) :- layer2(Ctx).\nlayer2(Ctx) :- context_redeemer(Ctx, R), redeemer_constr_tag(R, 0).\n")
+
+let helper_programs =
+  [ ("whole-helper", src_whole_helper);
+    ("whole-library-redeemer-layers", src_whole_library_redeemer_layers) ]
+
+let helper_levels = [ ("default", None); ("-O1", Some OL.O1) ]
+
+let ctx_redeemer redeemer info = constr 0 [ txinfo (); redeemer; info ]
+
+let helper_si_inputs =
+  [ ("si-int", i 0); ("si-bytes", b ""); ("si-list", list []); ("si-map", U.Map []) ]
+
+let helper_si_constr99 = constr 99 [ i 7; b "x"; list [] ]
+
+let arts_of_opt label level source =
+  let compiled =
+    match level with
+    | None -> LL.compile ~filename:"purpose-helper.clog" source
+    | Some opt ->
+        LL.compile_with ~requested_optimization:opt
+          ~filename:"purpose-helper.clog" source
+  in
+  match compiled with
+  | Error e ->
+      assert_failure
+        (Printf.sprintf "%s refused: %s: %s" label e.LL.code e.LL.message)
+  | Ok compiled -> (
+      match compiled.LL.outcome.Cabol_backend.Compile.artifacts with
+      | Some arts -> arts
+      | None -> assert_failure (label ^ ": no artifacts"))
+
+let test_helper_si _ =
+  List.iter
+    (fun (lname, level) ->
+      List.iter
+        (fun (pname, src) ->
+          let tag = pname ^ " " ^ lname in
+          let arts = arts_of_opt tag level src in
+          let valid = ctx_redeemer (constr 0 []) spending_info in
+          check (tag ^ " / valid") arts valid true;
+          check
+            (tag ^ " / si-constr99")
+            arts
+            (ctx_redeemer (constr 0 []) helper_si_constr99)
+            true;
+          List.iter
+            (fun (n, si) ->
+              check (tag ^ " / " ^ n) arts (ctx_redeemer (constr 0 []) si)
+                false)
+            helper_si_inputs)
+        helper_programs)
+    helper_levels
+
 let suite =
   "epf1-purpose" >::: (
     [ "no purpose accepts everything" >:: test_no_purpose;
-      "variable script info reads only the context shape" >:: test_variable_info ]
+      "variable script info reads only the context shape" >:: test_variable_info;
+      "helper-only routes still reject non-Constr script info" >:: test_helper_si ]
     @ List.map (fun ((l, _) as h) -> l >:: test_head h) heads)
 
 let () = run_test_tt_main suite
