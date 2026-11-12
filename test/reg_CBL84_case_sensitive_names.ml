@@ -2094,6 +2094,631 @@ let r6_new_exact_cells =
         [ ("", None); ("-b0", Some 0) ])
     r6_new_exact_specs
 
+(** Lane 69 r8 (review r7 blockers): the review's minimal
+    programs, pinned with exact positions. Each bad program
+    refuses identically at the default and b0 budgets (the
+    diagnostic is budget-independent); exact twins compile, with
+    pluc values where the review measured them. *)
+let r7_review_bad_specs =
+  [
+    ( "R7-TWO-SPELLINGS",
+      "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           COMPUTE L = L + qQ\n"
+^ "           END-PERFORM.\n"
+^ "           PERFORM VARYING qq FROM 1 BY 1 UNTIL qq > 3\n"
+^ "           COMPUTE L = L + qQ\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "",
+      "16:28", "qQ", "qq", "15:28" );
+    ( "R7-SEARCH-INLINE",
+      "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. AFTER-PARA.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           SEARCH T VARYING qq\n"
+^ "               AT END CONTINUE\n"
+^ "               WHEN T(qq) = 7 CONTINUE\n"
+^ "           END-SEARCH\n"
+^ "           END-PERFORM\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       END CONTRACT AFTER-PARA.\n"
+^ "",
+      "13:29", "qq", "QQ", "12:28" );
+    ( "R7-SEARCH-PASTED",
+      "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           PERFORM P\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       P.\n"
+^ "           SEARCH T VARYING qq\n"
+^ "               AT END CONTINUE\n"
+^ "               WHEN T(qq) = 7 CONTINUE\n"
+^ "           END-SEARCH.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "",
+      "17:29", "qq", "QQ", "12:28" );
+    ( "R7-SEARCH-SHARED",
+      "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. AFTER-PARA.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           PERFORM P\n"
+^ "           PERFORM P\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       P.\n"
+^ "           SEARCH T VARYING qq\n"
+^ "               AT END CONTINUE\n"
+^ "               WHEN T(qq) = 7 CONTINUE\n"
+^ "           END-SEARCH.\n"
+^ "       END CONTRACT AFTER-PARA.\n"
+^ "",
+      "18:29", "qq", "QQ", "12:28" );
+    ( "R7-SEARCH-EXIT",
+      "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. AFTER-PARA.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM P.\n"
+^ "           SEARCH T VARYING qq\n"
+^ "               AT END CONTINUE\n"
+^ "               WHEN T(qq) = 7 CONTINUE\n"
+^ "           END-SEARCH.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       P.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           ADD 1 TO L\n"
+^ "           END-PERFORM.\n"
+^ "       END CONTRACT AFTER-PARA.\n"
+^ "",
+      "13:29", "qq", "QQ", "19:28" );
+    ( "R7-PARAGRAPH-BINDING-SITE",
+      "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM R.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       P.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           ADD 1 TO L\n"
+^ "           END-PERFORM.\n"
+^ "       R.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           COMPUTE L = L + qq\n"
+^ "           END-PERFORM.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "",
+      "20:28", "qq", "QQ", "19:28" );
+    ( "R7-BINDING-SITE",
+      "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           IF L = 0\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           ADD 1 TO L\n"
+^ "           END-PERFORM\n"
+^ "           ELSE\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           COMPUTE L = L + qq\n"
+^ "           END-PERFORM\n"
+^ "           END-IF.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "",
+      "18:28", "qq", "QQ", "17:28" );
+    ( "R7-REPEAT-SITE",
+      "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 OUT PIC X(20) VALUE \"\".\n"
+^ "       01 ARR PIC 9 OCCURS 5 TIMES.\n"
+^ "       01 GRP.\n"
+^ "          05 FIELD PIC 9 VALUE 2.\n"
+^ "       01 FLAG PIC 9 VALUE 1.\n"
+^ "          88 YES-FLAG VALUE 1.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           ADD 1 TO L\n"
+^ "           END-PERFORM.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           COMPUTE L = L + qq\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "",
+      "21:28", "qq", "QQ", "20:28" );
+    ( "R7-SHARED-READ",
+      "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           PERFORM P\n"
+^ "           PERFORM P\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       P.\n"
+^ "           COMPUTE L = L + qq.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "",
+      "18:28", "qq", "QQ", "12:28" );
+    ( "R7-INSPECT-REPLACE-INLINE",
+      "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 OUT PIC X(20) VALUE \"\".\n"
+^ "       01 ARR PIC 9 OCCURS 5 TIMES.\n"
+^ "       01 GRP.\n"
+^ "          05 FIELD PIC 9 VALUE 2.\n"
+^ "       01 FLAG PIC 9 VALUE 1.\n"
+^ "          88 YES-FLAG VALUE 1.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           INSPECT qq REPLACING ALL \"a\" BY \"b\"\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "",
+      "18:20", "qq", "QQ", "17:28" );
+    ( "R7-INSPECT-TALLY-GOOD",
+      "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 OUT PIC X(20) VALUE \"\".\n"
+^ "       01 ARR PIC 9 OCCURS 5 TIMES.\n"
+^ "       01 GRP.\n"
+^ "          05 FIELD PIC 9 VALUE 2.\n"
+^ "       01 FLAG PIC 9 VALUE 1.\n"
+^ "          88 YES-FLAG VALUE 1.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           INSPECT OUT TALLYING qq FOR ALL FLAG\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "",
+      "18:33", "qq", "QQ", "17:28" );
+    ( "R7-ORDER-EXACT-USE",
+      "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           COMPUTE L = L + qQ\n"
+^ "           END-PERFORM.\n"
+^ "           PERFORM VARYING RR FROM 1 BY 1 UNTIL RR > 3\n"
+^ "           COMPUTE L = L + rR\n"
+^ "           END-PERFORM.\n"
+^ "           PERFORM VARYING qQ FROM 1 BY 1 UNTIL qQ > 3\n"
+^ "           COMPUTE L = L + qQ\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "",
+      "16:28", "rR", "RR", "15:28" );
+  ]
+
+let r7_review_bad_cells =
+  List.concat_map
+    (fun (tag, source, ref_pos, ref_name, decl_name, decl_pos) ->
+      List.map
+        (fun (suffix, budget) ->
+          let id = "REG-C84-" ^ tag ^ suffix in
+          let expected =
+            Printf.sprintf "%s.cabol:%s: error: [CBL-84] %s is not declared; did you mean %s (declared at %s)? Names are case-sensitive."
+              id ref_pos ref_name decl_name decl_pos
+          in
+          (tag ^ suffix)
+          >:: (fun _ ->
+                assert_equal expected
+                  (refusal_text_isolated ~label:id ~source ~budget)
+                  ~msg:(id ^ ": review r7 refusal")))
+        [ ("", None); ("-b0", Some 0) ])
+    r7_review_bad_specs
+
+let r7_review_exact_value_specs =
+  [
+    ( "R7-TWO-SPELLINGS-EXACT", "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           COMPUTE L = L + QQ\n"
+^ "           END-PERFORM.\n"
+^ "           PERFORM VARYING qq FROM 1 BY 1 UNTIL qq > 3\n"
+^ "           COMPUTE L = L + qq\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "", "12" );
+    ( "R7-BINDING-SITE-EXACT", "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           IF L = 0\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           ADD 1 TO L\n"
+^ "           END-PERFORM\n"
+^ "           ELSE\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           COMPUTE L = L + QQ\n"
+^ "           END-PERFORM\n"
+^ "           END-IF.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "", "3" );
+    ( "R7-SHARED-READ-EXACT", "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           PERFORM P\n"
+^ "           PERFORM P\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       P.\n"
+^ "           COMPUTE L = L + QQ.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "", "12" );
+  ]
+
+let r7_review_exact_value_cells =
+  List.concat_map
+    (fun (tag, source, value) ->
+      List.map
+        (fun (suffix, budget) ->
+          let id = "REG-C84-" ^ tag ^ suffix in
+          (tag ^ suffix)
+          >:: (fun _ ->
+                require_pluc ();
+                let uplc = compile_isolated ~label:id ~source ~budget in
+                let status, out = eval_uplc uplc "(con unit ())" in
+                assert_bool
+                  (Printf.sprintf "%s: expected ACCEPT, got %d" id
+                     status)
+                  (status = 0);
+                assert_equal ("(program 1.1.0 (con integer " ^ value ^ "))")
+                  (first_line out) ~msg:(id ^ ": value")))
+        [ ("", None); ("-b0", Some 0) ])
+    r7_review_exact_value_specs
+
+let r7_review_exact_compile_specs =
+  [
+    ( "R7-SEARCH-INLINE-EXACT", "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. AFTER-PARA.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           SEARCH T VARYING QQ\n"
+^ "               AT END CONTINUE\n"
+^ "               WHEN T(QQ) = 7 CONTINUE\n"
+^ "           END-SEARCH\n"
+^ "           END-PERFORM\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       END CONTRACT AFTER-PARA.\n"
+^ "" );
+    ( "R7-SEARCH-PASTED-EXACT", "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           PERFORM P\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       P.\n"
+^ "           SEARCH T VARYING QQ\n"
+^ "               AT END CONTINUE\n"
+^ "               WHEN T(QQ) = 7 CONTINUE\n"
+^ "           END-SEARCH.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "" );
+    ( "R7-SEARCH-SHARED-EXACT", "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. AFTER-PARA.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           PERFORM P\n"
+^ "           PERFORM P\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       P.\n"
+^ "           SEARCH T VARYING QQ\n"
+^ "               AT END CONTINUE\n"
+^ "               WHEN T(QQ) = 7 CONTINUE\n"
+^ "           END-SEARCH.\n"
+^ "       END CONTRACT AFTER-PARA.\n"
+^ "" );
+    ( "R7-SEARCH-EXIT-EXACT", "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. AFTER-PARA.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM P.\n"
+^ "           SEARCH T VARYING QQ\n"
+^ "               AT END CONTINUE\n"
+^ "               WHEN T(QQ) = 7 CONTINUE\n"
+^ "           END-SEARCH.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       P.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           ADD 1 TO L\n"
+^ "           END-PERFORM.\n"
+^ "       END CONTRACT AFTER-PARA.\n"
+^ "" );
+    ( "R7-PARAGRAPH-BINDING-SITE-EXACT", "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM R.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       P.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           ADD 1 TO L\n"
+^ "           END-PERFORM.\n"
+^ "       R.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           COMPUTE L = L + QQ\n"
+^ "           END-PERFORM.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "" );
+    ( "R7-REPEAT-SITE-EXACT", "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 OUT PIC X(20) VALUE \"\".\n"
+^ "       01 ARR PIC 9 OCCURS 5 TIMES.\n"
+^ "       01 GRP.\n"
+^ "          05 FIELD PIC 9 VALUE 2.\n"
+^ "       01 FLAG PIC 9 VALUE 1.\n"
+^ "          88 YES-FLAG VALUE 1.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           ADD 1 TO L\n"
+^ "           END-PERFORM.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           COMPUTE L = L + QQ\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "" );
+    ( "R7-INSPECT-REPLACE-INLINE-EXACT", "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 OUT PIC X(20) VALUE \"\".\n"
+^ "       01 ARR PIC 9 OCCURS 5 TIMES.\n"
+^ "       01 GRP.\n"
+^ "          05 FIELD PIC 9 VALUE 2.\n"
+^ "       01 FLAG PIC 9 VALUE 1.\n"
+^ "          88 YES-FLAG VALUE 1.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           INSPECT QQ REPLACING ALL \"a\" BY \"b\"\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "" );
+    ( "R7-INSPECT-TALLY-GOOD-EXACT", "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 OUT PIC X(20) VALUE \"\".\n"
+^ "       01 ARR PIC 9 OCCURS 5 TIMES.\n"
+^ "       01 GRP.\n"
+^ "          05 FIELD PIC 9 VALUE 2.\n"
+^ "       01 FLAG PIC 9 VALUE 1.\n"
+^ "          88 YES-FLAG VALUE 1.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           INSPECT OUT TALLYING QQ FOR ALL FLAG\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "" );
+    ( "R7-ORDER-EXACT-USE-EXACT", "       IDENTIFICATION DIVISION.\n"
+^ "       CONTRACT-ID. PROBE.\n"
+^ "       ENVIRONMENT DIVISION.\n"
+^ "       CONFIGURATION SECTION.\n"
+^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+^ "       DATA DIVISION.\n"
+^ "       WORKING-STORAGE SECTION.\n"
+^ "       01 L PIC 9(3) VALUE 0.\n"
+^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+^ "       PROCEDURE DIVISION.\n"
+^ "       MAIN-LOGIC.\n"
+^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+^ "           COMPUTE L = L + QQ\n"
+^ "           END-PERFORM.\n"
+^ "           PERFORM VARYING RR FROM 1 BY 1 UNTIL RR > 3\n"
+^ "           COMPUTE L = L + RR\n"
+^ "           END-PERFORM.\n"
+^ "           PERFORM VARYING qQ FROM 1 BY 1 UNTIL qQ > 3\n"
+^ "           COMPUTE L = L + qQ\n"
+^ "           END-PERFORM.\n"
+^ "           GOBACK RETURNING L.\n"
+^ "       END CONTRACT PROBE.\n"
+^ "" );
+  ]
+
+let r7_review_exact_compile_cells =
+  List.concat_map
+    (fun (tag, source) ->
+      List.map
+        (fun (suffix, budget) ->
+          let id = "REG-C84-" ^ tag ^ suffix in
+          (tag ^ suffix)
+          >:: (fun _ ->
+                assert_equal "COMPILED"
+                  (refusal_text_isolated ~label:id ~source ~budget)
+                  ~msg:(id ^ ": exact twin compiles")))
+        [ ("", None); ("-b0", Some 0) ])
+    r7_review_exact_compile_specs
+
 let suite =
   "reg_CBL84_case_sensitive_names"
   >::: List.concat
@@ -2110,6 +2735,9 @@ let suite =
            r6_refusal_cells;
            r6_exact_cells;
            r6_new_exact_cells;
+           r7_review_bad_cells;
+           r7_review_exact_value_cells;
+           r7_review_exact_compile_cells;
            List.concat using_clause_suite;
            [ "using-clause-exact" >:: test_using_clause_exact ];
            r2_exact_cells;
