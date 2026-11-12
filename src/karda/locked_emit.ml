@@ -1587,19 +1587,25 @@ let rec derive_own_policy ~(txinfo : C.var) ~(scriptinfo : C.var)
   let k_found = H.fresh_cont "lk_op_k_found" in
   (* Minting: the currency symbol at field 0 IS the script's own policy id. *)
   let own_policy = H.fresh_var "lk_op_own" in
-  let minting_branch =
-    H.access_field_at si_fields Schema.ScriptInfo.Minting.currency_symbol_idx
-      own_policy (C.TContApp (k_found, [ C.TVar own_policy ]))
-  in
-  let spending_branch =
-    let own_ref = H.fresh_var "lk_op_own_ref" in
-    H.access_field_at si_fields Schema.ScriptInfo.Spending.tx_out_ref_idx own_ref
-      (find_own_input ~txinfo ~own_ref
-         ~with_payload:(fun payload ->
-            C.TContApp (k_found, [ C.TVar payload ])))
-  in
-  (* k_found scopes the WHOLE dispatch: both branches converge on it. *)
-  let dispatch =
+  (* Lane 79 (DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA): the tag and field variables
+     are parameters. A recorded opening reuses its own variables directly, so
+     the reuse adds no alias lets (at -O0 an alias would stay live across
+     the dispatch and raise the fee); otherwise the fresh ones below are
+     bound by the unwrap. *)
+  let dispatch_on ~si_tag ~si_fields =
+    let minting_branch =
+      H.access_field_at si_fields Schema.ScriptInfo.Minting.currency_symbol_idx
+        own_policy (C.TContApp (k_found, [ C.TVar own_policy ]))
+    in
+    let spending_branch =
+      let own_ref = H.fresh_var "lk_op_own_ref" in
+      H.access_field_at si_fields Schema.ScriptInfo.Spending.tx_out_ref_idx
+        own_ref
+        (find_own_input ~txinfo ~own_ref
+           ~with_payload:(fun payload ->
+              C.TContApp (k_found, [ C.TVar payload ])))
+    in
+    (* k_found scopes the WHOLE dispatch: both branches converge on it. *)
     H.bind_primop
       C.PEq
       [ C.TVar si_tag; C.TValue (C.VInt Schema.ScriptInfo.spending_tag) ]
@@ -1615,13 +1621,12 @@ let rec derive_own_policy ~(txinfo : C.var) ~(scriptinfo : C.var)
                  a derivable own policy id (minting does; this purpose does \
                  not)"))))
   in
-  let converge () =
-    C.TLetCont (k_found, [ own_policy ], found own_policy, dispatch)
+  let converge ~si_tag ~si_fields () =
+    C.TLetCont
+      (k_found, [ own_policy ], found own_policy, dispatch_on ~si_tag ~si_fields)
   in
   match lookup_opening scriptinfo with
-  | Some o ->
-      C.TLet (si_tag, C.TVar o.o_tag,
-        C.TLet (si_fields, C.TVar o.o_fields, converge ()))
+  | Some o -> converge ~si_tag:o.o_tag ~si_fields:o.o_fields ()
   | None ->
       (* Record the tag and the fields before [found] emits the rest, so a
          later constrTag or cast of this ScriptInfo reuses them. No kind
@@ -1635,7 +1640,8 @@ let rec derive_own_policy ~(txinfo : C.var) ~(scriptinfo : C.var)
           o_shaped = false };
       H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair
         (H.bind_primop C.PFstPair [ C.TVar si_pair ] si_tag
-           (H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields (converge ())))
+           (H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields
+              (converge ~si_tag ~si_fields ())))
 
 (** The spending branch's own-reference resolution: walk TxInfo.inputs
     (complete, no cap — KRD-10's law) for the TxInInfo whose TxOutRef is
@@ -1829,12 +1835,31 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
                   match cx.si_idx with
                   | Some idx when is_r2 && ledger_on () ->
                       project_field ~cell:d ~idx (fun si ->
-                          let unwrapped = H.fresh_var "lk_si_constr" in
-                          expect_data_kind ~cell:si ~want:0
-                            ~reject:
-                              "karda locked surface: the ScriptInfo is not \
-                               a constructor"
-                            ~unwrapped (continue (Some si)))
+                          (* Lane 79 (DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA):
+                             only bodies that read an own-policy mint view
+                             need the opening: register this unwrap as the
+                             cell's opening so [derive_own_policy] reuses
+                             its tag and fields instead of unwrapping the
+                             same cell again. Bodies without a mint view
+                             keep the BASE expect_data_kind term, so their
+                             output is byte-identical to MAIN at every
+                             level. The fault set is unchanged on both
+                             arms: one checked unwrap with the same reject,
+                             named at -O0/-O1 and a guarded builtin fault
+                             at default/O3. *)
+                          if body_mentions_mint rest final then
+                            open_cell ~cell:si ~guard:true
+                              ~reject:
+                                "karda locked surface: the ScriptInfo is not \
+                                 a constructor"
+                              (fun _ -> continue (Some si))
+                          else
+                            let unwrapped = H.fresh_var "lk_si_constr" in
+                            expect_data_kind ~cell:si ~want:0
+                              ~reject:
+                                "karda locked surface: the ScriptInfo is not \
+                                 a constructor"
+                              ~unwrapped (continue (Some si)))
                   | Some idx when body_mentions_mint rest final ->
                       project_field ~cell:d ~idx (fun si ->
                           continue (Some si))

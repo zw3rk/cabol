@@ -3165,26 +3165,72 @@ program) plus one non-Constr-SI cell each at default and -O1 in
 
 ### DEBT-R2-CARDALOG-REDUNDANT-SI-HEAD-CHECK: the R2 head kind check stays when the body later narrows the ScriptInfo (open, cost-only)
 
-**OPEN (recorded 2026-11-12, lane 77r3; review r1 N2).** `lower_si`
-fires for every variable/ignored ScriptInfo field of a `script_context`
-head, before the body runs. When the body later narrows the ScriptInfo
-itself (e.g. `main(script_context(_Tx,_R,Info)) :-
+**OPEN (recorded 2026-11-12, lane 77r3; review r1 N2; narrowed 2026-11-12,
+lane 79r1).** `lower_si` fires for every variable/ignored ScriptInfo field
+of a `script_context` head, before the body runs. When the body later
+narrows the ScriptInfo itself (e.g. `main(script_context(_Tx,_R,Info)) :-
 spending_outref(Info,_Ref).`), both walks run: the head check rejects
 every non-Spending and non-Constr SI identically on MAIN and HEAD, so
 verdicts never change, but HEAD pays the redundant walk (review-measured
 +5 flat bytes at default, 157 -> 162, about +220 lovelace, and +44 at
--O1, 500 -> 544). The lane-77 exemption ("never a purpose constructor,
-whose own walk proves the kind") covers head patterns only, not body
-narrowing. A body-narrowing exemption would need the same
-every-path-decodes proof the lane-71 skip analysis runs for TxInfo.
+-O1, 500 -> 544; lane-79 narrow probe at 327 default / 984 -O1, unchanged).
+The lane-77 exemption ("never a purpose constructor, whose own walk proves
+the kind") covers head patterns only, not body narrowing. Lane 79 assessed
+the body-narrowing exemption and left the code unchanged: per-site D2
+equivalence holds (both the head check and a body purpose-constructor narrow
+go through `expect_data_tag ~fault:true`, `src/cardalog/locked_lower_common.ml:502`,
+dropping to the bare unwrap under the identical `skip_kind` conditions), but
+verdict identity additionally needs the narrow to dominate every path that
+could otherwise fail or accept (a pre-narrow failing goal, or a later clause
+accepting without narrowing, diverges from the head-first fault, including
+reject_kind). So the sound rule is first-goal dominance plus a recursive
+every-path narrow proof through inlined helpers/libraries with memo and
+cycle guard, mirroring the lane-71 `txinfo_skip_*` analysis
+(`src/cardalog/locked_lower.ml:928-1077`, `T.goal` has only
+`G_call`/`G_compare`/`G_aggregate`/`G_not` so the shape is bounded, and only
+`P_constr` callee heads count since literals/records have different fault
+behavior): roughly 100 lines in the verdict-critical path plus its own
+verdict-matrix proof, for a cost-only +5B/+44B. A later session can implement
+that rule; until then the head check stays.
 
-### DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA: R2 mint-view bodies unwrap the ScriptInfo twice (open, cost-only)
+### DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA: R2 mint-view bodies unwrap the ScriptInfo twice (closed, cost-only)
 
-**OPEN (recorded 2026-11-12, lane 77r3; review r1 N3).**
-`expect_data_kind` (`src/karda/locked_emit.ml`) does not register the
-unwrap as an opening, so in an R2 body that reads a mint view
-`derive_own_policy` (the `lookup_opening scriptinfo = None` branch)
-unwraps the same cell again: double `unConstrData`. Cost only; the D2
-fault set stays exactly the non-Constr Data. The `~is_r2` threading
-through the six `emit_stmts` sites is mechanical and readable; a field
-in `lenv` or a `cp_kind` ref would save the churn but is not required.
+**CLOSED (recorded 2026-11-12, lane 77r3; review r1 N3; fixed 2026-11-12,
+lane 79r1, commit 17c9056ae).** The R2 ScriptInfo kind check now opens the
+cell (`open_cell ~guard:true` in `emit_stmts`, `src/karda/locked_emit.ml`),
+so `derive_own_policy` reuses its tag and fields instead of unwrapping the
+same cell again: one `unConstrData` with the same reject, named at -O0/-O1
+and a guarded builtin fault at default/O3. Measured on an R2 mint-view body
+(`ctx[`mint;`asset(`script;"6e6674")]>=1` under `anyValidator`): flat bytes
+350 -> 346 at default and 1157 -> 1153 at -O1, cpu -104588 and mem -532 on
+the accepting minting context at both levels (exclusive rerun), fee
+17502.06 -> 17287.82 at default (-214.24) and 57998.07 -> 57783.84 at -O1
+(-214.23). Verdicts: 0 differences over 60 envelope/payload/purpose cells at
+default and -O1 before vs after; all other R2 survey programs byte-identical;
+the 478-file tracked Karda+CardaLog sweep shows no other change. Follow-up
+the same session: the reuse first bound the opening's variables through
+alias lets, which stay live at -O0 (+1 flat byte, +68 mem, fee +47.30 there);
+`derive_own_policy` now takes the tag/fields variables as parameters and a
+recorded opening is reused directly with no alias lets (the unrecorded path
+emits the identical term). Final at that commit (48c2388ee): -4 flat bytes on the mint-view body at
+default, -O1 and -O0 (350 -> 346, 1157 -> 1153, 1181 -> 1177), fee -214.24 /
+-214.23 / -214.24 there. CORRECTION (review r1 BLOCKER B1, fixed lane 79r2,
+commit 7958b23d0): the "no rise on any program or config" claim was false.
+The unconditional `open_cell` also bound `fstPair`/`sndPair` on bodies that
+never consume the opening, and those projections survive at -O0: the minimal
+`anyValidator` grew 556 -> 566 flat bytes (+507,887 CPU, +1,464 mem,
++561.09 lovelace), with 574 accepting comparisons fee-rised across the
+review matrix. The fix opens the cell only when `body_mentions_mint` holds;
+other bodies keep the BASE `expect_data_kind` term. Measured after the fix
+(exclusive rerun): non-mint `anyValidator` byte-identical base-vs-head at
+all three levels (default 124 flat, -O0 556, -O1 551; -O0 costs equal at
+17,159,940 CPU / 67,329 mem, fee 29586.1150 both); signers/time/count_all/
+redeemer probes identical too (-O0 flats 752/1098/726/632). Mint-view saving
+kept at every level (accepting minting context): default 350 -> 346,
+7,909,823 -> 7,805,235 CPU, 26,547 -> 26,015 mem, fee -214.24; -O1
+1157 -> 1153, 25,257,747 -> 25,153,159 CPU, 91,317 -> 90,785 mem, fee
+-214.24; -O0 1181 -> 1177, 25,497,747 -> 25,393,159 CPU, 92,817 -> 92,285
+mem, fee -214.24. Verdicts: 0 differences on the review matrix rerun
+(13 programs x 3 levels x 223 contexts = 8,697 comparisons), the author
+5-level matrix (300 cells) and the 478-source sweep at default/-O0/-O1
+(0 diffs; only probe mint-view programs change).
