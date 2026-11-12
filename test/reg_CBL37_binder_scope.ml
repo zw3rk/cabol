@@ -211,47 +211,6 @@ let check_agree name ~ws ~linkage ~body ~datum _ =
       | _ -> ())
     [ `O1; `Default ]
 
-(** Lane 69 r3 (user decision 2026-11-11): HEAD refuses the
-    case-only VARYING name with the exact CLI [CBL-84] line (matched
-    past the temporary path as [:line:col: error: [CBL-84] message]),
-    while the pinned base compiles as before. Requested behaviour
-    change, not a weakened assertion: the VARYING name is a
-    reference to the WS alias under the case-sensitive rule. *)
-let check_head_cbl84 name ~ws ~linkage ~body ~line ~col ~msg _ =
-  require_base ();
-  let source = prog ~id:"SCOPE" ~ws ~linkage body in
-  let contains needle hay =
-    let n = String.length needle in
-    let h = String.length hay in
-    let rec go i =
-      if i + n > h then false
-      else if String.sub hay i n = needle then true
-      else go (i + 1)
-    in
-    go 0
-  in
-  let needle =
-    Printf.sprintf ":%d:%d: error: [CBL-84] %s" line col msg
-  in
-  List.iter
-    (fun level ->
-      let label =
-        Printf.sprintf "%s-%s" name
-          (match level with `O1 -> "o1" | `Default -> "o3")
-      in
-      let brc, _, _ = compile_with base_exe ~label ~source level in
-      let hrc, hout, _ = compile_with head_exe ~label ~source level in
-      assert_equal ~msg:(label ^ ": base compile rc") ~printer:string_of_int
-        0 brc;
-      assert_bool
-        (Printf.sprintf "%s: HEAD compiles, want CBL-84" label)
-        (hrc <> 0);
-      assert_bool
-        (Printf.sprintf "%s: HEAD output lacks %S, got:\n%s" label needle
-           hout)
-        (contains needle hout))
-    [ `O1; `Default ]
-
 (** Lane 39 (CBL-77, user decision 2026-10-30): HEAD refuses the
     bare duplicate reference with the exact [msg] line (matched past
     the temporary path), while the pre-39 base compiles as before. *)
@@ -416,22 +375,18 @@ let ss op =
 
 let search_cases =
   [
-    (* Lowercase VARYING, uppercase WS alias (lane 69 r3, user
-       decision 2026-11-11): `VARYING k` matches `01 K` only by
-       letter case, so HEAD refuses a located CBL-84 at the VARYING
-       operand while the pinned base compiles. Requested behaviour
-       change, not a weakened assertion. `search-upper` below stays
+    (* Lowercase VARYING, uppercase WS alias (lane 69 r9 FIX-3,
+       user decision 2026-11-12, overturning the r3 refusal): the
+       `VARYING k` introduction shadows `01 K` with a flow-local, so
+       HEAD compiles exactly like the pinned base (the WHEN body
+       reads the untouched K in both). `search-upper` below stays
        the exact-spelling control. *)
     "search-lower"
-    >:: check_head_cbl84 "search-lower" ~ws:(ws_alias_kt ^ ws_out)
-         ~linkage:""
+    >:: check_agree "search-lower" ~ws:(ws_alias_kt ^ ws_out) ~linkage:""
          ~body:
            ("           SEARCH T VARYING k\n               AT END CONTINUE\n               WHEN 1 = 1 MOVE K TO N\n           END-SEARCH.\n"
           ^ ss "N")
-         ~line:16 ~col:29
-         ~msg:
-           "k is not declared; did you mean K (declared at 10:11)? Names \
-            are case-sensitive.";
+         ~datum:unused_datum_arg;
     (* Uppercase binder and read: the override hits, the WHEN body
        observes the position VInt — HEAD decides the digit. *)
     "search-upper"
@@ -479,21 +434,17 @@ let search_cases =
 
 let varying_cases =
   [
-    (* Lowercase counter over an uppercase WS alias (lane 69 r3,
-       user decision 2026-11-11): `VARYING k` matches `01 K` only by
-       letter case, so HEAD refuses a located CBL-84 at the VARYING
-       operand while the pinned base compiles. Requested behaviour
-       change, not a weakened assertion. *)
+    (* Lowercase counter over an uppercase WS alias (lane 69 r9
+       FIX-3, user decision 2026-11-12, overturning the r3 refusal):
+       the `VARYING k` introduction shadows `01 K` with a flow-local
+       the loop steps, so HEAD compiles exactly like the pinned base
+       (the body reads the untouched K in both). *)
     "varying-lower"
-    >:: check_head_cbl84 "varying-lower" ~ws:(ws_alias_kt ^ ws_out)
-         ~linkage:""
+    >:: check_agree "varying-lower" ~ws:(ws_alias_kt ^ ws_out) ~linkage:""
          ~body:
            ("           PERFORM VARYING k FROM 1 BY 1 UNTIL k > 1\n               MOVE K TO N\n           END-PERFORM.\n"
           ^ ss "N")
-         ~line:16 ~col:28
-         ~msg:
-           "k is not declared; did you mean K (declared at 10:11)? Names \
-            are case-sensitive.";
+         ~datum:unused_datum_arg;
     (* Uppercase counter over an alias: the alias read still goes
        to its base (aliases never observe the counter) — bytes at
        both sides. *)
