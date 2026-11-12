@@ -1609,6 +1609,146 @@ let r6_sequential_prog ~id ~qtail =
   ^ "       Q.\n" ^ qtail
   ^ Printf.sprintf "       END CONTRACT %s.\n" id
 
+(** Lane 69 r7: the IF / EVALUATE / MATCHING completing-branch
+    shapes (R6-B1). The binder lives on a branch of an IF /
+    EVALUATE / EVALUATE MATCHING inside the performed paragraph P
+    whose other branch GOBACKs; the completing branch exposes it
+    at P's exit, so a case-variant use in the caller is a located
+    CBL-84 naming the introduction. Read twins evaluate to 7,
+    write twins to 3 (P adds 3 to L). *)
+
+let r6_if_prog ~id ~tail =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           PERFORM P.\n" ^ tail
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           IF L = 0\n"
+  ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "           ADD 1 TO L\n"
+  ^ "           END-PERFORM\n"
+  ^ "           ELSE GOBACK RETURNING L END-IF.\n"
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r6_evaluate_prog ~id ~tail =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           PERFORM P.\n" ^ tail
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           EVALUATE L\n"
+  ^ "           WHEN 0\n"
+  ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "           ADD 1 TO L\n"
+  ^ "           END-PERFORM\n"
+  ^ "           WHEN OTHER GOBACK RETURNING L\n"
+  ^ "           END-EVALUATE.\n"
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r6_match_prog ~id ~tail =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       SCRIPT-PURPOSE. SPENDING.\n"
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       LINKAGE SECTION.\n"
+  ^ "       01 SCRIPT-CONTEXT.\n"
+  ^ "       05 TX.\n"
+  ^ "          10 FILLER PIC X.\n"
+  ^ "       05 RDM.\n"
+  ^ "          10 FILLER PIC X.\n"
+  ^ "       05 SCRIPT-INFO.\n"
+  ^ "          10 DATUM.\n"
+  ^ "             15 M MAP-OF INTEGER TO INTEGER.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           PERFORM P.\n" ^ tail
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           EVALUATE MATCHING RDM\n"
+  ^ "           WHEN CONSTR 0 (QQ)\n"
+  ^ "           ADD 1 TO L\n"
+  ^ "           WHEN OTHER GOBACK RETURNING L\n"
+  ^ "           END-EVALUATE.\n"
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+(** Lane 69 r7: the post-test wrapper shapes (R6-B2). The caller
+    performs P (which exposes its VARYING counter) through a
+    post-test UNTIL wrapper; a case-variant use after the wrapper
+    is a located CBL-84 naming the counter. The shadow twin
+    performs a second paragraph R with its own qq counter after P
+    and reads the exact qq: it compiles on every revision and
+    evaluates to 10 (P adds 3, the wrapper runs R once for 3
+    more, the exposed R counter exits at 4). *)
+
+let r6_wrapper_prog ~id ~tail =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           PERFORM WITH TEST AFTER UNTIL L > 0\n"
+  ^ "           PERFORM P\n"
+  ^ "           END-PERFORM.\n" ^ tail
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "           ADD 1 TO L\n"
+  ^ "           END-PERFORM.\n"
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
+let r6_shadow_prog ~id =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ Printf.sprintf "       CONTRACT-ID. %s.\n" id
+  ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n"
+  ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n"
+  ^ "           PERFORM P.\n"
+  ^ "           PERFORM WITH TEST AFTER UNTIL L > 3\n"
+  ^ "           PERFORM R\n"
+  ^ "           END-PERFORM.\n"
+  ^ "           COMPUTE L = L + qq.\n"
+  ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n"
+  ^ "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "           ADD 1 TO L\n"
+  ^ "           END-PERFORM.\n"
+  ^ "       R.\n"
+  ^ "           PERFORM VARYING qq FROM 1 BY 1 UNTIL qq > 3\n"
+  ^ "           ADD 1 TO L\n"
+  ^ "           END-PERFORM.\n"
+  ^ Printf.sprintf "       END CONTRACT %s.\n" id
+
 let r6_read_tail = "           COMPUTE L = L + qq.\n"
 let r6_write_tail = "           MOVE 1 TO qq.\n"
 let r6_read_exact_tail = "           COMPUTE L = L + QQ.\n"
@@ -1665,6 +1805,62 @@ let r6_refusal_specs =
       r6_write_tail,
       "TO qq",
       3,
+      "qq",
+      "VARYING QQ",
+      8 );
+    ( "IF-EXIT-READ",
+      (fun ~id tail -> r6_if_prog ~id ~tail),
+      r6_read_tail,
+      "L + qq",
+      4,
+      "qq",
+      "VARYING QQ",
+      8 );
+    ( "IF-EXIT-WRITE",
+      (fun ~id tail -> r6_if_prog ~id ~tail),
+      r6_write_tail,
+      "TO qq",
+      3,
+      "qq",
+      "VARYING QQ",
+      8 );
+    ( "EVALUATE-EXIT-READ",
+      (fun ~id tail -> r6_evaluate_prog ~id ~tail),
+      r6_read_tail,
+      "L + qq",
+      4,
+      "qq",
+      "VARYING QQ",
+      8 );
+    ( "EVALUATE-EXIT-WRITE",
+      (fun ~id tail -> r6_evaluate_prog ~id ~tail),
+      r6_write_tail,
+      "TO qq",
+      3,
+      "qq",
+      "VARYING QQ",
+      8 );
+    ( "MATCH-HALT-READ",
+      (fun ~id tail -> r6_match_prog ~id ~tail),
+      r6_read_tail,
+      "L + qq",
+      4,
+      "qq",
+      "CONSTR 0 (QQ)",
+      10 );
+    ( "MATCH-HALT-WRITE",
+      (fun ~id tail -> r6_match_prog ~id ~tail),
+      r6_write_tail,
+      "TO qq",
+      3,
+      "qq",
+      "CONSTR 0 (QQ)",
+      10 );
+    ( "WRAPPER-EXIT-READ",
+      (fun ~id tail -> r6_wrapper_prog ~id ~tail),
+      r6_read_tail,
+      "L + qq",
+      4,
       "qq",
       "VARYING QQ",
       8 );
@@ -1759,6 +1955,62 @@ let r6_exact_cells =
         [ ("", None); ("-b0", Some 0) ])
     r6_exact_specs
 
+(** Lane 69 r7 exact twins for the new refusal shapes: IF /
+    EVALUATE / wrapper reads evaluate to 7 and writes to 3 (P adds
+    3 to L); the MATCHING twins pin compilation (their datum comes
+    from the script context, covered with the real V3 context by
+    the r7 probe driver); the wrapper-shadow twin pins 10. Each
+    at default and budget-0. *)
+
+let r6_new_exact_specs =
+  [
+    ("IF-EXIT-READ-EXACT", (fun ~id tail -> r6_if_prog ~id ~tail),
+     r6_read_exact_tail, Some "(program 1.1.0 (con integer 7))");
+    ("IF-EXIT-WRITE-EXACT", (fun ~id tail -> r6_if_prog ~id ~tail),
+     r6_write_exact_tail, Some "(program 1.1.0 (con integer 3))");
+    ("EVALUATE-EXIT-READ-EXACT",
+     (fun ~id tail -> r6_evaluate_prog ~id ~tail),
+     r6_read_exact_tail, Some "(program 1.1.0 (con integer 7))");
+    ("EVALUATE-EXIT-WRITE-EXACT",
+     (fun ~id tail -> r6_evaluate_prog ~id ~tail),
+     r6_write_exact_tail, Some "(program 1.1.0 (con integer 3))");
+    ("MATCH-HALT-READ-EXACT", (fun ~id tail -> r6_match_prog ~id ~tail),
+     r6_read_exact_tail, None);
+    ("MATCH-HALT-WRITE-EXACT", (fun ~id tail -> r6_match_prog ~id ~tail),
+     r6_write_exact_tail, None);
+    ("WRAPPER-EXIT-READ-EXACT",
+     (fun ~id tail -> r6_wrapper_prog ~id ~tail),
+     r6_read_exact_tail, Some "(program 1.1.0 (con integer 7))");
+    ("WRAPPER-SHADOW-EXACT", (fun ~id _tail -> r6_shadow_prog ~id),
+     "", Some "(program 1.1.0 (con integer 10))");
+  ]
+
+let test_r6_new_exact ~tag ~build ~tail ~value ~suffix ~budget _ =
+  require_pluc ();
+  let id = "REG-C84-" ^ tag ^ suffix in
+  let source = build ~id tail in
+  let uplc = compile_isolated ~label:id ~source ~budget in
+  let status, out = eval_uplc uplc "(con unit ())" in
+  assert_bool
+    (Printf.sprintf "%s: expected ACCEPT, got %d out %s" id status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status = 0);
+  match value with
+  | None -> ()
+  | Some v ->
+      assert_equal v (first_line out) ~msg:(id ^ ": value")
+
+let r6_new_exact_cells =
+  List.concat_map
+    (fun (tag, build, tail, value) ->
+      List.map
+        (fun (suffix, budget) ->
+          tag ^ suffix
+          >:: test_r6_new_exact ~tag ~build ~tail ~value ~suffix
+               ~budget)
+        [ ("", None); ("-b0", Some 0) ])
+    r6_new_exact_specs
+
 let suite =
   "reg_CBL84_case_sensitive_names"
   >::: List.concat
@@ -1774,6 +2026,7 @@ let suite =
            r5_shadow_value_cells;
            r6_refusal_cells;
            r6_exact_cells;
+           r6_new_exact_cells;
            List.concat using_clause_suite;
            [ "using-clause-exact" >:: test_using_clause_exact ];
            r2_exact_cells;
