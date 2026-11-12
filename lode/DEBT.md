@@ -3212,6 +3212,25 @@ the same session: the reuse first bound the opening's variables through
 alias lets, which stay live at -O0 (+1 flat byte, +68 mem, fee +47.30 there);
 `derive_own_policy` now takes the tag/fields variables as parameters and a
 recorded opening is reused directly with no alias lets (the unrecorded path
-emits the identical term). Final: -4 flat bytes at default, -O1 and -O0
-(350 -> 346, 1157 -> 1153, 1181 -> 1177), fee -214.24 / -214.23 / -214.24,
-no rise on any program or config.
+emits the identical term). Final at that commit (48c2388ee): -4 flat bytes on the mint-view body at
+default, -O1 and -O0 (350 -> 346, 1157 -> 1153, 1181 -> 1177), fee -214.24 /
+-214.23 / -214.24 there. CORRECTION (review r1 BLOCKER B1, fixed lane 79r2,
+commit 7958b23d0): the "no rise on any program or config" claim was false.
+The unconditional `open_cell` also bound `fstPair`/`sndPair` on bodies that
+never consume the opening, and those projections survive at -O0: the minimal
+`anyValidator` grew 556 -> 566 flat bytes (+507,887 CPU, +1,464 mem,
++561.09 lovelace), with 574 accepting comparisons fee-rised across the
+review matrix. The fix opens the cell only when `body_mentions_mint` holds;
+other bodies keep the BASE `expect_data_kind` term. Measured after the fix
+(exclusive rerun): non-mint `anyValidator` byte-identical base-vs-head at
+all three levels (default 124 flat, -O0 556, -O1 551; -O0 costs equal at
+17,159,940 CPU / 67,329 mem, fee 29586.1150 both); signers/time/count_all/
+redeemer probes identical too (-O0 flats 752/1098/726/632). Mint-view saving
+kept at every level (accepting minting context): default 350 -> 346,
+7,909,823 -> 7,805,235 CPU, 26,547 -> 26,015 mem, fee -214.24; -O1
+1157 -> 1153, 25,257,747 -> 25,153,159 CPU, 91,317 -> 90,785 mem, fee
+-214.24; -O0 1181 -> 1177, 25,497,747 -> 25,393,159 CPU, 92,817 -> 92,285
+mem, fee -214.24. Verdicts: 0 differences on the review matrix rerun
+(13 programs x 3 levels x 223 contexts = 8,697 comparisons), the author
+5-level matrix (300 cells) and the 478-source sweep at default/-O0/-O1
+(0 diffs; only probe mint-view programs change).
