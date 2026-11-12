@@ -438,7 +438,9 @@ let v3_string_write buf s =
 
 let v3_identifier_write buf where json =
   let s = as_string where json in
-  if String.length s < 2 || s.[0] <> '%' then
+  (* Upstream Identifier accepts any string; on the operand path only the
+     '%' prefix is required (zkir-v3/src/ir.rs), so a bare "%" is valid. *)
+  if String.length s < 1 || s.[0] <> '%' then
     fail "operand-invalid" (where ^ ":expected-variable-identifier");
   v3_string_write buf s
 
@@ -470,8 +472,6 @@ let v3_canon_imm_string fr_z =
 let v3_operand_write buf where json =
   let s = as_string where json in
   if String.length s > 0 && s.[0] = '%' then (
-    if String.length s < 2 then
-      fail "operand-invalid" (where ^ ":empty-variable-identifier");
     Buffer.add_uint8 buf 0;
     v3_string_write buf s)
   else if starts_with_0x s || starts_with_neg_0x s then (
@@ -480,6 +480,11 @@ let v3_operand_write buf where json =
     in
     let hex_str = String.sub rest 2 (String.length rest - 2) in
     if String.length hex_str = 0 then fail "imm-invalid" (where ^ ":empty-hex");
+    (* The sign is carried separately in [negate]; a '-' inside the hex
+       payload (e.g. "0x-01") is malformed upstream (const_hex::decode
+       rejects it) and must not reach imm_to_scale_bytes, which would
+       otherwise read it as a second sign. *)
+    if hex_str.[0] = '-' then fail "imm-invalid" (where ^ ":unexpected-sign");
     let bytes, length =
       imm_to_scale_bytes where (if negate then "-" ^ hex_str else hex_str)
     in

@@ -219,18 +219,16 @@ let compile_midnight_legacy_command (opts : Cli_args.compile_options) program =
         | Some value when String.trim value <> "" -> (
             match String.trim value with
             | "0" -> Some 0
-            | "1" -> Some 1
+            | "1" when sel.sel_ir_major <> 3 -> Some 1
             | _ ->
                 Printf.eprintf
                   "error: [MIDNIGHT-VERSION-001] ZKIR IR minor is not \
-                   supported: %s (want 0 or 1)\n"
-                  value;
+                   supported: %s (want %s)\n"
+                  value
+                  (if sel.sel_ir_major = 3 then "0" else "0 or 1");
                 exit 1)
         | _ ->
-            Some
-              (if sel.sel_ir_major = 3 then
-                 if sel.sel_zkir_version = "3.1.0" then 1 else 0
-               else 1)
+            Some (if sel.sel_ir_major = 3 then 0 else 1)
       in
       let official_serializer_pin =
         match

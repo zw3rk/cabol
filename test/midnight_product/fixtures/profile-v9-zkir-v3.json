@@ -3,7 +3,7 @@
   "version": 1,
   "name": "preprod-v9-zkir-v3",
   "networkId": "preprod",
-  "irMinor": 1,
+  "irMinor": 0,
   "zkir": {
     "path": null,
     "version": "3.1.0",
@@ -13,7 +13,7 @@
     "kind": "cabol-ocaml",
     "format": "ir-source-v3",
     "major": 3,
-    "minor": 1
+    "minor": 0
   },
   "runtime": {
     "nodeMajor": 24,

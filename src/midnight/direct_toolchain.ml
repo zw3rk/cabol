@@ -73,7 +73,7 @@ let profile_of_json json = guard (fun () ->
     if expect_major = 2 then begin
       if ser_format <> "ir-source-v2" || ser_major <> 2 || ser_minor <> ir_minor || ir_minor <> 0 then fail "profile-incompatible" "Serializer and tool IR versions are incompatible"
     end else begin
-      if ser_format <> "ir-source-v3" || ser_major <> 3 || ser_minor <> ir_minor || not (List.mem ir_minor [0;1]) then fail "profile-incompatible" "Serializer and tool IR versions are incompatible"
+      if ser_format <> "ir-source-v3" || ser_major <> 3 || ser_minor <> ir_minor || ir_minor <> 0 then fail "profile-incompatible" "Serializer and tool IR versions are incompatible"
     end;
     (match List.assoc_opt "revision" (object_ serializer) with
      | None -> ()

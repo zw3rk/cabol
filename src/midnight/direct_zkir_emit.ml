@@ -514,22 +514,13 @@ let ir_major_version_from_env () =
 
 (* Lane K (G0): IR minor flip for the deployed proof-server line (8.0.3
    accepts IR 2.0 only). Default 1 preserves audit-line behavior until
-   the comparison story exists. On the v3 line the minor tracks the
-   resolved ZKIR 3.x release (3.0.0 -> 0, 3.1.0 -> 1, matching
-   zkir-v3/src/ir.rs which only accepts minor 0..=0 for the 3.0 envelope
-   and the 3.1 line for 3.1.0); ir_major = 2 keeps the historical
-   default 1. An explicitly set CABOL_MIDNIGHT_IR_MINOR honours "0"/"1"
-   and fails closed on anything else. *)
-let ir_minor_default ~ir_major () =
-  if ir_major <> 3 then 1
-  else
-    let selection =
-      Official_external_contract.version_selection_of_env_exn ()
-    in
-    if
-      selection.Official_external_contract.sel_zkir_version = "3.1.0"
-    then 1
-    else 0
+   the comparison story exists. On the v3 line upstream only defines
+   IrMinorVersion::V0 = 0 (zkir-v3/src/ir.rs accepts minor 0..=0), so
+   ir_major = 3 always defaults to 0 regardless of the resolved ZKIR 3.x
+   release; ir_major = 2 keeps the historical default 1. An explicitly
+   set CABOL_MIDNIGHT_IR_MINOR honours "0" (and "1" on the v2 line) and
+   fails closed on anything else. *)
+let ir_minor_default ~ir_major () = if ir_major = 3 then 0 else 1
 
 let ir_minor_version_from_env ?ir_major () =
   let ir_major =
@@ -541,6 +532,8 @@ let ir_minor_version_from_env ?ir_major () =
   | Some value when String.trim value = "" -> ir_minor_default ~ir_major ()
   | None -> ir_minor_default ~ir_major ()
   | Some value when String.trim value = "0" -> 0
+  | Some value when ir_major = 3 ->
+      invalid_arg ("ZKIR v3 IR minor is not supported: " ^ value ^ " (want 0)")
   | Some value when String.trim value = "1" -> 1
   | Some value ->
       invalid_arg
