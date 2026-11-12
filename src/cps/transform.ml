@@ -9307,9 +9307,16 @@ let transform_procedure ctx proc_div =
           (* Stage 3: transform the entry paragraph and substitute its
              markers using the fully-resolved body map. *)
           (* Z2: the entry paragraph is a top-level statement list. *)
-          let entry_body =
-            lane76_guard_para (fun () -> transform_stmts ctx entry_stmts)
-          in
+          (* Lane 76 r8 (rule 2): the entry lowers under the preamble
+             state, NOT the paragraph guard. The program starts here,
+             so the preamble facts are exact (nothing ran before
+             them); the invalidate-all guard would shadow them with
+             Unknown for the whole entry and kill one-armed joins
+             (a name kept on the untaken path would lose its proven
+             preamble fact). Paragraph bodies keep the guard: they
+             are callable from anywhere, so Unknown stays their
+             join-safe entry fallback. *)
+          let entry_body = transform_stmts ctx entry_stmts in
           let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
           (* Lane 41 r10, K4: always-on H1 guard on the final body. *)
           Transform_perform.assert_no_halt_erase final_body;
@@ -9512,10 +9519,10 @@ let transform_procedure ctx proc_div =
              with the pasted map, Phase B to calls, then one TLet
              per function (callees outermost). *)
           (* Z2: the entry paragraph is a top-level statement list. *)
-          let entry_body =
-            lane76_guard_para
-              (fun () -> transform_stmts ctx_ext entry_stmts)
-          in
+          (* Lane 76 r8 (rule 2): as in the pasted path, the entry
+             lowers under the exact preamble state, not the
+             paragraph guard (which stays for bodies and chunks). *)
+          let entry_body = transform_stmts ctx_ext entry_stmts in
           let entry_resolved, _ =
             Transform_perform.substitute_paragraph_markers
               resolved_pasted entry_body
