@@ -810,12 +810,7 @@ let d_map_int =
   "Constr 0 [Map [(B #6b, I 42)]]"
 let d_map_bytes =
   "Constr 0 [Map [(B #6b, B #616263)]]"
-let d_nested_mm =
-  "Constr 0 [Constr 0 [Constr 0 [I 42]]]"
-
 let seven = "(program 1.1.0 (con integer 7))"
-
-let zero = "(program 1.1.0 (con integer 0))"
 
 (* Lane 76 r2 (N1): a SELECT ... TO UTXO-REFERENCE binder holds a
    TxOutRef Data term, so MOVE of it into a group is CBL-85, inside
@@ -909,11 +904,11 @@ let test_map_int_to_group_ok _ =
   check_accept_value ~label:"d76-mapi" ~uplc
     ~arg:(spending_arg d_mapi) ~want:seven
 
-(* Lane 76 r3: a raw EVALUATE MATCHING arm bind (no-PIC) into a
-   group stays lenient — [lane34_binder_kind] proves nothing for a
-   pure arm bind, so this compiles on HEAD and BASE with the same
-   silent no-op behaviour (L keeps 0). Dropped refusal, review r2
-   q2-match shape. *)
+(* Lane 76 r7: HEAD refuses CBL-85 — a raw EVALUATE MATCHING arm
+   bind (no-PIC) holds a Data field, so the reaching value is Data
+   (ITEM A). Supersedes the r3/r4 leniency for the q2-match shape
+   (DEBT-CBL85-MARK-FLOW-LENIENCY). Controller ratification
+   pending. *)
 let test_match_data_to_group_ok _ =
   require_pluc ();
   let src =
@@ -926,11 +921,12 @@ let test_match_data_to_group_ok _ =
        \           END-EVALUATE.\n"
       ^ goback)
   in
-  let uplc = compile_source ~label:"d76-matp" ~source:src Opt.default in
-  check_accept_value ~label:"d76-matp" ~uplc ~arg:(spending_arg d_mm)
-    ~want:zero
+  check_refusal ~label:"d76-matp" ~source:src ~needle:"MOVE MBIND TO GD"
+    ~group:"GD" ~budget:None
 
-(* Shared twin at budget 0. *)
+(* Lane 76 r7: shared twin at budget 0, refused like the pasted
+   shape (reaching Data). See d76-matp. Controller ratification
+   pending. *)
 let test_match_data_to_group_shared_b0 _ =
   require_pluc ();
   let src =
@@ -943,15 +939,8 @@ let test_match_data_to_group_shared_b0 _ =
        \           END-EVALUATE.\n")
       goback
   in
-  let uplc =
-    match fork_compile ~label:"d76-mats-b0" ~source:src ~budget:(Some 0) with
-    | `Ok uplc -> uplc
-    | `Refused text -> assert_failure ("d76-mats-b0: refused: " ^ text)
-    | `Child_failed msg ->
-        assert_failure ("d76-mats-b0: child failed: " ^ msg)
-  in
-  check_accept_value ~label:"d76-mats-b0" ~uplc ~arg:(spending_arg d_mm)
-    ~want:zero
+  check_refusal ~label:"d76-mats-b0" ~source:src ~needle:"MOVE MBIND2 TO GD"
+    ~group:"GD" ~budget:(Some 0)
 
 (* CALL ... RETURNING a Data-marked name (declared PIC X) into a group. *)
 (* Lane 76 r4 (controller ruling, review r3 B3): a PIC-declared name
@@ -1308,13 +1297,13 @@ let test_match_rewritten_to_group_shared_b0 _ =
   check_accept_value ~label:"d76-matrbs-b0" ~uplc ~arg:(spending_arg d_mm)
     ~want:one
 
-(* Lane 76 r5 (controller ruling, review r4 B1): a rewritten CALL ...
-   RETURNING name moved into a DATA table element keeps BASE's
-   wrapper: MV is CALL-written anywhere in the program, so its bytes
-   are unproven and the store wraps with iData, faulting
-   Expected integer constant on both sides (value-only cell; byte
-   identity per matrix_r5). Was the ITEM B rewrite accept; withdrawn
-   with r2/q1-call-rewrite-elem (DEBT-CBL85-ITEMB-UNPROVEN-BYTES). *)
+(* Lane 76 r7: HEAD wraps bData and succeeds — the literal rewrite
+   after the CALL RETURNING is the reaching write, so MV provably
+   holds bytes (authorized ITEM B repair). This supersedes the r4
+   flow-insensitive leniency for the rewrite case
+   (DEBT-CBL85-ITEMB-UNPROVEN-BYTES): a CALL-written name with NO
+   later rewrite keeps BASE behaviour (Unknown). Controller
+   ratification pending. *)
 let test_call_rewritten_to_data_elem_ok _ =
   require_pluc ();
   let src =
@@ -1332,8 +1321,8 @@ let test_call_rewritten_to_data_elem_ok _ =
       ^ ret1)
   in
   let uplc = compile_source ~label:"d76-callrwe" ~source:src Opt.default in
-  check_fault ~label:"d76-callrwe" ~uplc ~arg:(spending_arg d_mapd)
-    ~head:"Expected integer constant"
+  check_accept_value ~label:"d76-callrwe" ~uplc ~arg:(spending_arg d_mapd)
+    ~want:one
 
 (* ---------- Lane 76 ITEM B: DATA table element write kind ---------- *)
 
@@ -2248,7 +2237,11 @@ let test_r1_map_shared _ =
   check_refusal ~label:"r1-map-shared" ~source:src ~needle:"MOVE VD2 TO GD"
     ~group:"GD" ~budget:(Some 0)
 
-(* Lane 76 r3 probe r1/match-pasted: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)); BASE=(program 1.1.0 (con integer 7)) (value-only cell; byte identity per matrix_r4_r1). *)
+(* Lane 76 r7: HEAD refuses CBL-85 — the MATCHING arm binds a raw
+   Data field (undeclared binder, no unwrap), so the reaching value
+   is Data (ITEM A). Supersedes the r4 flow-insensitive leniency for
+   pure MATCHING arm binds (DEBT-CBL85-MARK-FLOW-LENIENCY).
+   Controller ratification pending. *)
 let test_r1_match_pasted _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -2285,17 +2278,14 @@ let test_r1_match_pasted _ =
            GOBACK RETURNING L.
        END CONTRACT M-MAT-P.
 |} in
-  let uplc =
-    match fork_compile ~label:"r1-match-pasted" ~source:src ~budget:None with
-    | `Ok uplc -> uplc
-    | `Refused text -> assert_failure ("r1-match-pasted: refused: " ^ text)
-    | `Child_failed msg ->
-        assert_failure ("r1-match-pasted: child failed: " ^ msg)
-  in
-  check_accept_value ~label:"r1-match-pasted" ~uplc ~arg:(spending_arg d_mm)
-    ~want:"(program 1.1.0 (con integer 7))"
+  check_refusal ~label:"r1-match-pasted" ~source:src
+    ~needle:"MOVE MBIND TO GD" ~group:"GD" ~budget:None
 
-(* Lane 76 r3 probe r1/match-shared: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)); BASE=(program 1.1.0 (con integer 7)) (value-only cell; byte identity per matrix_r4_r1). *)
+(* Lane 76 r7: HEAD refuses CBL-85 (shared path, budget 0) — the
+   MATCHING arm binds a raw Data field, so the reaching value is
+   Data (ITEM A). Supersedes the r4 flow-insensitive leniency for
+   pure MATCHING arm binds (DEBT-CBL85-MARK-FLOW-LENIENCY).
+   Controller ratification pending. *)
 let test_r1_match_shared _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -2335,15 +2325,8 @@ let test_r1_match_shared _ =
            END-EVALUATE.
        END CONTRACT M-MAT-S.
 |} in
-  let uplc =
-    match fork_compile ~label:"r1-match-shared" ~source:src ~budget:(Some 0) with
-    | `Ok uplc -> uplc
-    | `Refused text -> assert_failure ("r1-match-shared: refused: " ^ text)
-    | `Child_failed msg ->
-        assert_failure ("r1-match-shared: child failed: " ^ msg)
-  in
-  check_accept_value ~label:"r1-match-shared" ~uplc ~arg:(spending_arg d_mm)
-    ~want:"(program 1.1.0 (con integer 7))"
+  check_refusal ~label:"r1-match-shared" ~source:src
+    ~needle:"MOVE MBIND2 TO GD" ~group:"GD" ~budget:(Some 0)
 
 (* Lane 76 r3 probe r1/ng-fn-to-data: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); BASE=(program 1.1.0 (con integer 1)) (value-only cell; byte identity per matrix_r4_r1). *)
 let test_r1_ng_fn_to_data _ =
@@ -3198,12 +3181,13 @@ let test_r2_q1_call_rewrite _ =
   check_accept_value ~label:"r2-q1-call-rewrite" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r5 probe r2/q1-call-rewrite-elem: BASE and HEAD compile, pluc
-   faults Type mismatch: Expected integer constant on both (value-only
-   cell; byte identity per matrix_r5). The r3 ITEM B bytes repair is
-   withdrawn by the review-r4 B1 ruling: MV is CALL-written, so its
-   bytes are unproven and the store keeps BASE's wrapper
-   (DEBT-CBL85-ITEMB-UNPROVEN-BYTES). *)
+(* Lane 76 r7 probe r2/q1-call-rewrite-elem: HEAD wraps bData and
+   returns 1; BASE faults Expected integer constant (authorized
+   ITEM B repair — the literal rewrite is the reaching write, so
+   MV provably holds bytes). Supersedes the r4 flow-insensitive
+   leniency for the rewrite case
+   (DEBT-CBL85-ITEMB-UNPROVEN-BYTES). Controller ratification
+   pending. *)
 let test_r2_q1_call_rewrite_elem _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -3246,8 +3230,8 @@ let test_r2_q1_call_rewrite_elem _ =
     | `Child_failed msg ->
         assert_failure ("r2-q1-call-rewrite-elem: child failed: " ^ msg)
   in
-  check_fault ~label:"r2-q1-call-rewrite-elem" ~uplc ~arg:(spending_arg d_mapd_elem)
-    ~head:"Expected integer constant"
+  check_accept_value ~label:"r2-q1-call-rewrite-elem" ~uplc ~arg:(spending_arg d_mapd_elem)
+    ~want:one
 
 (* Lane 76 r3 probe r2/q1-call-rewrite-holds: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); BASE=(program 1.1.0 (con integer 1)) (value-only cell; byte identity per matrix_r4). *)
 let test_r2_q1_call_rewrite_holds _ =
@@ -4217,7 +4201,11 @@ let test_r2_q2_map_shared_r2 _ =
   check_refusal ~label:"r2-q2-map-shared-r2" ~source:src ~needle:"MOVE VD TO GD"
     ~group:"GD" ~budget:(Some 0)
 
-(* Lane 76 r3 probe r2/q2-match: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)); BASE=(program 1.1.0 (con integer 7)) (value-only cell; byte identity per matrix_r4). *)
+(* Lane 76 r7: HEAD refuses CBL-85 — the MATCHING arm binds a raw
+   Data field (undeclared binder, no unwrap), so the reaching value
+   is Data (ITEM A). Supersedes the r4 flow-insensitive leniency
+   (DEBT-CBL85-MARK-FLOW-LENIENCY). Controller ratification
+   pending. *)
 let test_r2_q2_match _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -4254,15 +4242,8 @@ let test_r2_q2_match _ =
            GOBACK RETURNING L.
        END CONTRACT Q2MAT.
 |} in
-  let uplc =
-    match fork_compile ~label:"r2-q2-match" ~source:src ~budget:None with
-    | `Ok uplc -> uplc
-    | `Refused text -> assert_failure ("r2-q2-match: refused: " ^ text)
-    | `Child_failed msg ->
-        assert_failure ("r2-q2-match: child failed: " ^ msg)
-  in
-  check_accept_value ~label:"r2-q2-match" ~uplc ~arg:(spending_arg d_mm)
-    ~want:"(program 1.1.0 (con integer 7))"
+  check_refusal ~label:"r2-q2-match" ~source:src
+    ~needle:"MOVE MBIND TO GD" ~group:"GD" ~budget:None
 
 (* Lane 76 r3 probe r2/q2-match-picx: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)); BASE=(program 1.1.0 (con integer 7)) (value-only cell; byte identity per matrix_r4). *)
 let test_r2_q2_match_picx _ =
@@ -4312,7 +4293,11 @@ let test_r2_q2_match_picx _ =
   check_accept_value ~label:"r2-q2-match-picx" ~uplc ~arg:(spending_arg d_bytes_abc)
     ~want:"(program 1.1.0 (con integer 7))"
 
-(* Lane 76 r3 probe r2/q2-match-shared-r2: HEAD compiles, pluc gives (program 1.1.0 (con integer 7)); BASE=(program 1.1.0 (con integer 7)) (value-only cell; byte identity per matrix_r4). *)
+(* Lane 76 r7: HEAD refuses CBL-85 (shared path, budget 0) — the
+   MATCHING arm binds a raw Data field, so the reaching value is
+   Data (ITEM A). Supersedes the r4 flow-insensitive leniency
+   (DEBT-CBL85-MARK-FLOW-LENIENCY). Controller ratification
+   pending. *)
 let test_r2_q2_match_shared_r2 _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -4352,15 +4337,8 @@ let test_r2_q2_match_shared_r2 _ =
            MOVE 7 TO L.
        END CONTRACT Q2MAT.
 |} in
-  let uplc =
-    match fork_compile ~label:"r2-q2-match-shared-r2" ~source:src ~budget:(Some 0) with
-    | `Ok uplc -> uplc
-    | `Refused text -> assert_failure ("r2-q2-match-shared-r2: refused: " ^ text)
-    | `Child_failed msg ->
-        assert_failure ("r2-q2-match-shared-r2: child failed: " ^ msg)
-  in
-  check_accept_value ~label:"r2-q2-match-shared-r2" ~uplc ~arg:(spending_arg d_mm)
-    ~want:"(program 1.1.0 (con integer 7))"
+  check_refusal ~label:"r2-q2-match-shared-r2" ~source:src
+    ~needle:"MOVE MBIND TO GD" ~group:"GD" ~budget:(Some 0)
 
 (* Lane 76 r3 probe r2/q2-sel: HEAD refuses CBL-85 at 30:12; BASE returns (program 1.1.0 (con integer 7)).) *)
 let test_r2_q2_sel _ =
@@ -6003,7 +5981,12 @@ let test_r2_x_leniency_call _ =
   check_accept_value ~label:"r2-x-leniency-call" ~uplc ~arg:(spending_arg d_mapd_elem)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r3 probe r2/x-leniency-match: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); BASE=(program 1.1.0 (con integer 1)) (value-only cell; byte identity per matrix_r4). *)
+(* Lane 76 r7: HEAD refuses CBL-85 — the MATCHING arm binds its
+   field raw (BINARY-declared binder, no PIC unwrap applies), so
+   the reaching value is Data (ITEM A). Supersedes the r4
+   flow-insensitive leniency for pure MATCHING arm binds
+   (DEBT-CBL85-MARK-FLOW-LENIENCY). Controller ratification
+   pending. *)
 let test_r2_x_leniency_match _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6044,15 +6027,8 @@ let test_r2_x_leniency_match _ =
            MOVE 6 TO MB.
        END CONTRACT XLM.
 |} in
-  let uplc =
-    match fork_compile ~label:"r2-x-leniency-match" ~source:src ~budget:None with
-    | `Ok uplc -> uplc
-    | `Refused text -> assert_failure ("r2-x-leniency-match: refused: " ^ text)
-    | `Child_failed msg ->
-        assert_failure ("r2-x-leniency-match: child failed: " ^ msg)
-  in
-  check_accept_value ~label:"r2-x-leniency-match" ~uplc ~arg:(spending_arg d_mm)
-    ~want:"(program 1.1.0 (con integer 1))"
+  check_refusal ~label:"r2-x-leniency-match" ~source:src
+    ~needle:"MOVE MB TO GD" ~group:"GD" ~budget:None
 
 (* Lane 76 r3 probe r2/x-match-ws-elsewhere: both compilers fault (Expected integer constant); BASE faults the same.) *)
 let test_r2_x_match_ws_elsewhere _ =
@@ -6555,7 +6531,11 @@ let test_r2_z_match_ws_after_paragraph _ =
     ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r4: every review-r3 probe as a BASE-value cell (chunk A). *)
-(* Lane 76 r4 probe extra-nested-match: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 628f783681628359d956bc94a2ede505, asserted below). *)
+(* Lane 76 r7: HEAD refuses CBL-85 — the nested MATCHING arm binds
+   a raw Data field, so the reaching value is Data (ITEM A).
+   Supersedes the r4 flow-insensitive leniency
+   (DEBT-CBL85-MARK-FLOW-LENIENCY). Controller ratification
+   pending. *)
 let test_r4_extra_nested_match _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -6596,16 +6576,8 @@ let test_r4_extra_nested_match _ =
            GOBACK RETURNING L.
        END CONTRACT Q2MAT.
 |} in
-  let uplc =
-    match fork_compile ~label:"r4-extra-nested-match" ~source:src ~budget:None with
-    | `Ok uplc -> uplc
-    | `Refused text -> assert_failure ("r4-extra-nested-match: refused: " ^ text)
-    | `Child_failed msg ->
-        assert_failure ("r4-extra-nested-match: child failed: " ^ msg)
-  in
-  check_accept_hash ~label:"r4-extra-nested-match" ~uplc ~md5:"628f783681628359d956bc94a2ede505";
-  check_accept_value ~label:"r4-extra-nested-match" ~uplc ~arg:(spending_arg d_nested_mm)
-    ~want:"(program 1.1.0 (con integer 1))"
+  check_refusal ~label:"r4-extra-nested-match" ~source:src
+    ~needle:"MOVE MBIND TO GD" ~group:"GD" ~budget:None
 
 (* Lane 76 r4 probe extra-q2-sel-rewrite: BASE (program 1.1.0 (con integer 1)); HEAD same, byte-identical UPLC (md5 2362b0169c8977cbbf456117f1fcb164, asserted below). *)
 let test_r4_extra_q2_sel_rewrite _ =
