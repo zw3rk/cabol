@@ -2431,7 +2431,24 @@ let check_cbl84_flow_scope ctx body =
                         match callarg_for x cur with
                         | Some (_, o, _, site, _, q) ->
                             Some (o, q, Some site)
-                        | None -> None)
+                        | None -> (
+                          (* No emission anchored at this occurrence:
+                             a spliced copy carries the shared body
+                             span while the lowering recorded the
+                             reference once. The reference's own
+                             earliest recorded emission still
+                             identifies its operand span and lowering
+                             order (rules 1, 4). *)
+                          match
+                            List.sort
+                              (fun (_, _, _, q1) (_, _, _, q2) ->
+                                compare q1 q2)
+                              (List.filter
+                                 (fun (n, _, _, _) -> n = x)
+                                 uses)
+                          with
+                          | (_, o, _, q) :: _ -> Some (o, q, cur)
+                          | [] -> None))
                     in
                     (match span_anchor with
                     | None -> None
@@ -2510,7 +2527,19 @@ let check_cbl84_flow_scope ctx body =
                       match callarg_for x cur with
                       | Some (_, o, _, site, _, q) ->
                           Some (o, q, Some site)
-                      | None -> None)
+                      | None -> (
+                        (* As for reads: a spliced copy shares its
+                           reference's recorded write emission. *)
+                        match
+                          List.sort
+                            (fun (_, _, _, q1) (_, _, _, q2) ->
+                              compare q1 q2)
+                            (List.filter
+                               (fun (n, _, _, _) -> n = x)
+                               writes)
+                        with
+                        | (_, o, _, q) :: _ -> Some (o, q, cur)
+                        | [] -> None))
                   in
                   match span_anchor with
                   | None -> None
@@ -10730,12 +10759,34 @@ let lower_length_of ctx expr kind ws_desc read_scalar list_name =
          TLetCont (k, [len_result], TVar len_result,
            TLet (v, read_scalar (),
              TPrimApp (PLengthOfByteString, [TVar v], k)))
-       else
+       else begin
+         (* Lane 69 r8 (review r7 gap probes length-of-inline-bad,
+            length-of-para-bad): the list-count lowering references
+            the list by name without resolving it, so a case-only
+            operand died as an unlocated BE-CPS-WF while r7-head
+            refused it located at the operand. An undeclared LENGTH
+            OF operand is an unresolved read: record its own
+            operand span (rule 1) so the post-splice walk sees it.
+            Declared operands resolve exactly or through the kept
+            checks and never become candidates. *)
+         (match
+            resolve_operand_decl ctx (OpIdentifier list_name)
+          with
+         | D_bare R_unknown ->
+             let op_loc = length_operand_loc expr () in
+             let stmt_loc =
+               match !Utils.current_stmt_loc with
+               | Some l -> l
+               | None -> dummy_loc
+             in
+             Utils.cbl84_record_use list_name op_loc stmt_loc
+         | _ -> ());
          let k = fresh_cont "len" in
          let len_result = fresh_var "len_result" in
          TLetCont (k, [len_result], TVar len_result,
            Transform_v3_helpers.with_iter_list ctx list_name (fun list_var ->
-             TPrimApp (PListLength, [TVar list_var], k))))
+             TPrimApp (PListLength, [TVar list_var], k)))
+       end)
 
 (** Transform an identifier to its CPS term AND the kind of the
     binding the read uses — ONE DERIVATION (R5 round-5, round 9: the
