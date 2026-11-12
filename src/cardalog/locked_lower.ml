@@ -1151,12 +1151,6 @@ let compile_program ~policy ~filename (program : T.program) =
                 message = error.Locked_schema.message;
               }
       in
-      (* Lane 77r5: the purpose gate (emitted below when every entry
-         clause agrees on a named purpose) unwraps the ScriptInfo on
-         every path before dispatch, rejecting a non-Constr there under
-         every policy, so inlined re-matches of the context are
-         dominated from the start. *)
-      let si_gate_proven = Option.is_some (backend_purpose program) in
       let scope =
         { counter = ref 0;
           env = schema_env;
@@ -1165,11 +1159,23 @@ let compile_program ~policy ~filename (program : T.program) =
           filename;
           decoded = Hashtbl.create 16;
           si_proven = Hashtbl.create 8;
-          si_gate_proven;
           policy;
           terminal = ref false;
         }
       in
+      (* Lane 77r6 (review r5 B1): the purpose gate (emitted below when
+         every entry clause agrees on a named purpose) unwraps the
+         entry parameter's ScriptInfo on every path before dispatch,
+         rejecting a non-Constr there under every policy. Mark only
+         that value — the entry parameter [context_var] — as proven;
+         [unify_var] propagates the mark to the aliases the lowering
+         establishes for that same value (whole-value entry variables,
+         [context/1] results). Any other context value (datum-derived,
+         or a [context/1] result that is not such an alias) starts
+         unmarked and keeps its own check at its first match. *)
+      (match backend_purpose program with
+      | Some _ -> Hashtbl.add scope.si_proven context_var ()
+      | None -> ());
       (* The assembly below tries the entries in source order: the fold
          above conses, so [clauses] is reverse source order, and folding
          that list nests the source-first clause outermost. The last entry
