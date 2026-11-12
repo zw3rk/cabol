@@ -639,24 +639,21 @@ let suite =
          "move-policy-miss" >:: check_cell "move-policy-miss"
            ~source:src_move_policy ~datum:datum_miss_name ~head:EvalReject
            ~main:data_fault;
-         (* RECORDED GAP (lane 59 r6, controller ruling G3; backlog
-            lode/DEBT.md): chained MOVE of a VALUE-initialised leaf
-            into a valueless leaf. Source-correct behaviour would be
-            hit-accepts (the moved MYIELD name matches) and
-            miss-cleanly-rejects (ZERO error term), as the round-2
-            cells pinned. But the destination has a statement-target
-            occurrence (a MOVE target is a write anywhere), so the
-            fail-safe rule (controller ruling F1) keeps MAIN's
-            blanket mark and HEAD reproduces MAIN exactly — both
-            fault with the Data-type mismatch on both rows
-            (byte-identical UPLC; verified by direct execution
-            against main-859baa83d). These cells pin MAIN behaviour,
-            not the source requirement; the source-correct fix needs
-            per-binding representation. *)
+         (* Lane 80: chained MOVE of a VALUE-initialised leaf into
+            a valueless leaf. The reaching representation at the CALL
+            USING read is proven (`MOVE WS-TMP TO WS-NAME` stores
+            bytes), so the lift wraps with `bData` instead of passing
+            the native value raw: hit accepts (the moved MYIELD name
+            matches) and miss rejects cleanly by the ZERO error term,
+            as the round-2 cells pinned. MAIN (859baa83d) still
+            faults with the Data-type mismatch on both rows. Was a
+            RECORDED GAP (lane 59 r6, ruling G3); fixed by the
+            flow-sensitive record (lane 76) read at operand lifts
+            (lane 80). *)
          "move-chain-hit" >:: check_cell "move-chain-hit" ~source:src_move_chain
-           ~datum:datum_hit ~head:data_fault ~main:data_fault;
+           ~datum:datum_hit ~head:accept_unit ~main:data_fault;
          "move-chain-miss" >:: check_cell "move-chain-miss"
-           ~source:src_move_chain ~datum:datum_miss_name ~head:data_fault
+           ~source:src_move_chain ~datum:datum_miss_name ~head:EvalReject
            ~main:data_fault;
          (* MOVE CURRENT-POLICY-ID into the POLICY position: hit accepts
             on HEAD (the moved Data passes through); MAIN faults on the
