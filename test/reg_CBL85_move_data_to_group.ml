@@ -8680,6 +8680,73 @@ let test_r6_counter_data _ =
   check_accept_value ~label:"r6-counter-data" ~uplc ~arg:(spending_arg d_empty)
     ~want:"(program 1.1.0 (con integer 1))"
 
+(* Lane 76 r7 probe b1-ws-data-init: review r6 B1: a WS USAGE DATA
+   item holding a native integer (VALUE 42) stores with the integer
+   wrapper — the reaching write is the VALUE initialisation, Int —
+   so this compiles and returns (program 1.1.0 (con integer 1)).
+   BASE faults here (mkCons of a raw Data int); this is the B1
+   repair. *)
+let test_r7_b1_ws_data_init _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV USAGE DATA VALUE 42.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE MV TO WT(1).
+           IF WT(1) = 42 MOVE 1 TO L ELSE MOVE 9 TO L END-IF.
+           GOBACK RETURNING L.
+       END CONTRACT PROBE.
+|} in
+  let uplc =
+    match fork_compile ~label:"r7-b1-ws-data-init" ~source:src ~budget:None with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r7-b1-ws-data-init: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r7-b1-ws-data-init: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r7-b1-ws-data-init" ~uplc ~arg:(spending_arg d_empty)
+    ~want:one
+
+(* Lane 76 r7 probe b2-counter-written-data-group: review r6 B2: a
+   VARYING counter rebound to raw Data inside the body (MOVE
+   FUNCTION I-DATA(42) TO MV) is Data at the reaching write, so the
+   group MOVE keeps the BASE CBL-85 refusal at 16:16. r6 HEAD lost
+   this refusal (counter install Int won); r7 restores it. *)
+let test_r7_b2_counter_written_data_group _ =
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. MINIMAL.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV USAGE DATA VALUE 0.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           PERFORM VARYING MV FROM 1 BY 1 UNTIL MV > 1
+               MOVE FUNCTION I-DATA(42) TO MV
+               MOVE MV TO GD
+               GOBACK RETURNING GA
+           END-PERFORM.
+           GOBACK RETURNING GA.
+       END CONTRACT MINIMAL.
+|} in
+  check_refusal ~label:"r7-b2-counter-written-data-group" ~source:src
+    ~needle:"MOVE MV TO GD" ~group:"GD" ~budget:None
+
 (* Lane 76 r6 probe qualified-fallback: review r5 B3: a qualified source
    whose resolution drops the qualifier reads the INTEGER MAP binder, a
    native integer, so the DATA-table store takes BASE's wrapper. BASE
@@ -9189,6 +9256,9 @@ let suite =
          "r5-minimal-map-int-data-pic9" >:: test_r5_minimal_map_int_data_pic9;
          "r6-accumulator-data-after" >:: test_r6_accumulator_data_after;
          "r6-counter-data" >:: test_r6_counter_data;
+         "r7-b1-ws-data-init" >:: test_r7_b1_ws_data_init;
+         "r7-b2-counter-written-data-group"
+         >:: test_r7_b2_counter_written_data_group;
          "r6-qualified-fallback" >:: test_r6_qualified_fallback;
          "r6-occurs-element-bytes" >:: test_r6_occurs_element_bytes;
          "r6-occurs-picx-numeric-init" >:: test_r6_occurs_picx_numeric_init;
