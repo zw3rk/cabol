@@ -2114,11 +2114,16 @@ let check_cbl84_flow_scope ctx body =
          their operand span below. *)
       (* Lane 69 r9, rule 3: the innermost scope binding denoting
          this use case-insensitively (exact or case-differing).
-         Scope entries are (name, installation-identity option):
-         the walk pushes every binder and resolves only through
-         the identities the lowering stamped. *)
+         Scope entries are (name, installation-identity option,
+         real-binder flag): the walk pushes every binder and
+         resolves only through the identities the lowering
+         stamped. The flag is true for binders the body really
+         binds (plain TLet writes, continuation parameters) and
+         false for sharing conduits (the budgeted-sharing
+         lambda's parameters, which smuggle the caller's value);
+         only the deferred call-site check reads it. *)
       let innermost_case scope x =
-        List.find_opt (fun (n, _) -> same_ident n x) scope
+        List.find_opt (fun (n, _, _) -> same_ident n x) scope
       in
       (* Lane 69 r9, rules 1-4: one candidate per free occurrence —
          no grouping by spelling. The occurrence links to its record
@@ -2145,13 +2150,13 @@ let check_cbl84_flow_scope ctx body =
           free_cands := cand :: !free_cands
       in
       let consider occ_seq name op scope =
-        if List.exists (fun (n, _) -> n = name) scope then true
+        if List.exists (fun (n, _, _) -> n = name) scope then true
         else
           match resolve_bare_decl ctx name with
           | R_unknown -> (
               match innermost_case scope name with
               | None -> false
-              | Some (b, inst_opt) -> (
+              | Some (b, inst_opt, _) -> (
                   match inst_opt with
                   | None ->
                       gap "binder" op
@@ -2173,7 +2178,7 @@ let check_cbl84_flow_scope ctx body =
          in its body occurrence's own scope (found here by the body
          sequence the copy site carried) when the call-site scope
          settles nothing. *)
-      let occ_scopes : (int, (string * int option) list) Hashtbl.t =
+      let occ_scopes : (int, (string * int option * bool) list) Hashtbl.t =
         Hashtbl.create 64
       in
       let deferred = ref [] in
@@ -2186,7 +2191,7 @@ let check_cbl84_flow_scope ctx body =
          conduits never denote the occurrence; the nearest
          case-differing binder does. *)
       let innermost_case_diff scope x =
-        List.find_opt (fun (n, _) -> same_ident n x && n <> x) scope
+        List.find_opt (fun (n, _, _) -> same_ident n x && n <> x) scope
       in
       let rec walk scope cur = function
         | TLocated (loc, t) ->
@@ -2196,7 +2201,7 @@ let check_cbl84_flow_scope ctx body =
         | (TVar x as node) -> (
             match Utils.cbl84_occ_tagged node with
             | [] ->
-                if List.exists (fun (n, _) -> n = x) scope then ()
+                if List.exists (fun (n, _, _) -> n = x) scope then ()
                 else
                   (* An untagged free reference the lowering never
                      recorded is a coverage gap (rule 2), never a
@@ -2277,16 +2282,22 @@ let check_cbl84_flow_scope ctx body =
                       | None -> dummy_loc)
                       (Printf.sprintf "%s seq %d" x wq))
               (Utils.cbl84_occ_tagged node);
-            walk ((x, inst) :: scope) cur rest
+            (* A plain TLet binds the body for real (real-binder
+               flag true), tagged or not — an untagged SET index
+               destination still denotes the body's own binding. *)
+            walk ((x, inst, true) :: scope) cur rest
         | (TLetCont (_, params, b, rest) as node) ->
             let tags = Utils.cbl84_binder_tagged node in
             let scope' =
               List.map
                 (fun p ->
                   ( p,
-                    match List.assoc_opt p tags with
+                    (match List.assoc_opt p tags with
                     | Some q -> Some q
-                    | None -> None ))
+                    | None -> None),
+                    (* Continuation parameters are body-internal
+                       binders, not caller-smuggled conduits. *)
+                    true ))
                 params
               @ scope
             in
@@ -2315,7 +2326,12 @@ let check_cbl84_flow_scope ctx body =
                             | Some (_, q) -> Some q
                             | None -> None
                           in
-                          (p, inst) :: sc
+                          (* Sharing-lambda parameters are conduits for
+                             the caller's values, never the body's
+                             own bindings (real-binder flag false) —
+                             the deferred call-site check looks past
+                             them to the body's own binders. *)
+                          (p, inst, false) :: sc
                       | _ -> sc)
                     scope rev_params
                 in
@@ -2346,13 +2362,13 @@ let check_cbl84_flow_scope ctx body =
         List.iter
           (fun (v, op, anchor, seq, _) ->
             if not (loc_equal anchor loc) then ()
-            else if List.exists (fun (n, _) -> n = v) scope then ()
+            else if List.exists (fun (n, _, _) -> n = v) scope then ()
             else
               match resolve_bare_decl ctx v with
               | R_unknown -> (
                 match innermost_case scope v with
                 | None -> ()
-                | Some (b, inst_opt) -> (
+                | Some (b, inst_opt, _) -> (
                   match inst_opt with
                   | None ->
                       gap "search-binder" op
@@ -2386,25 +2402,27 @@ let check_cbl84_flow_scope ctx body =
       List.iter
         (fun (name, body_seq, body_op, caller_scope) ->
           let bscope_opt = Hashtbl.find_opt occ_scopes body_seq in
-          (* Lane 69 r10 FIX-C (idx_search_varying.shared b0): an
-             exact binder in the body scope settles the occurrence —
-             tagged or not — exactly like the direct walk
-             ([consider] settles on any exact scope entry before
-             consulting declarations). The tagged-only gate above
+          (* Lane 69 r10 FIX-C (idx_search_varying.shared b0,
+             CALLED-* refusal pins): an exact REAL binder in the
+             body scope settles the occurrence — tagged or not —
+             matching the direct walk ([consider] settles on any
+             exact scope entry). The tagged-only gate it replaces
              looked past a real untagged exact binder (a SET index
              destination, untagged since FIX-B because index updates
              are never value installations) to a case-differing
-             SEARCH VARYING stepper and manufactured a refusal for a
+             SEARCH VARYING stepper, manufacturing a refusal for a
              program the base compiler accepts. Sharing conduits
-             stay transparent: an occurrence with no body binder at
-             all still falls through to the caller scope below;
-             R9-B2's plant refusal is unaffected (it carries no
-             deferred entry). *)
+             (real-binder flag false) stay transparent: the look-past
+             to the body's own case-differing binder — the CALLED-*
+             refusal pins — is preserved, and an occurrence with no
+             body binder at all still falls through to the caller
+             scope below; R9-B2's plant refusal is unaffected (it
+             carries no deferred entry). *)
           let body_real_exact =
             match bscope_opt with
             | None -> false
             | Some bscope ->
-                List.exists (fun (n, _) -> n = name) bscope
+                List.exists (fun (n, _, real) -> n = name && real) bscope
           in
           if body_real_exact then ()
           else
@@ -2420,7 +2438,7 @@ let check_cbl84_flow_scope ctx body =
                       | R_unknown -> (
                           match innermost_case_diff bscope name with
                           | None -> ()
-                          | Some (b, inst_opt) -> (
+                          | Some (b, inst_opt, _) -> (
                               match inst_opt with
                               | None ->
                                   gap "binder" body_op
