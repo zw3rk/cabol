@@ -9570,6 +9570,978 @@ let test_r6_subscript_map_shadow _ =
   in
   check_fault ~label:"r6-subscript-map-shadow" ~uplc ~arg:(spending_arg d_map_int)
     ~head:"Type mismatch: Expected list constant"
+(* Lane 76 r9 probe r9-b1-search-performed-table: review r8 B1 minimal, single performed SEARCH ALL over INDEXED BY IX: the performed paragraph binds the declared index to native 1, so the caller fact is Unknown and the consumer takes main behaviour, exactly as BASE. *)
+let test_r9_b1_search_performed_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY IX.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO IX.
+           PERFORM P.
+           MOVE IX TO WT(1).
+           GOBACK RETURNING WT(1).
+       P.
+           SEARCH ALL TAB WHEN IX = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-performed-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-performed-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-performed-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-performed-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r9-b1-search-performed-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+
+(* Lane 76 r9 probe r9-b1-search-performed-group: review r8 B1 minimal, single performed SEARCH ALL over INDEXED BY IX: the performed paragraph binds the declared index to native 1, so the caller fact is Unknown and the consumer takes main behaviour, exactly as BASE. *)
+let test_r9_b1_search_performed_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY IX.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO IX.
+           PERFORM P.
+           MOVE IX TO GD.
+           GOBACK RETURNING GA.
+       P.
+           SEARCH ALL TAB WHEN IX = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-performed-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-performed-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-performed-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-performed-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r9-b1-search-performed-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+
+(* Lane 76 r9 probe r9-b1-search-performed-direct: review r8 B1 minimal, single performed SEARCH ALL over INDEXED BY IX: the performed paragraph binds the declared index to native 1, so the caller fact is Unknown and the consumer takes main behaviour, exactly as BASE. *)
+let test_r9_b1_search_performed_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY IX.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO IX.
+           PERFORM P.
+           GOBACK RETURNING IX.
+       P.
+           SEARCH ALL TAB WHEN IX = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-performed-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-performed-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-performed-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-performed-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r9-b1-search-performed-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+
+(* Lane 76 r9 probe r9-b1-search-twice-table: review r8 B1 minimal, two performed SEARCH ALL calls: same native-1 index reaches the consumer on both sides. *)
+let test_r9_b1_search_twice_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY IX.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO IX.
+           PERFORM P.
+           PERFORM P.
+           MOVE IX TO WT(1).
+           GOBACK RETURNING WT(1).
+       P.
+           SEARCH ALL TAB WHEN IX = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-twice-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-twice-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-twice-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-twice-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+
+(* Lane 76 r9 probe r9-b1-search-twice-group: review r8 B1 minimal, two performed SEARCH ALL calls: same native-1 index reaches the consumer on both sides. *)
+let test_r9_b1_search_twice_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY IX.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO IX.
+           PERFORM P.
+           PERFORM P.
+           MOVE IX TO GD.
+           GOBACK RETURNING GA.
+       P.
+           SEARCH ALL TAB WHEN IX = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-twice-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-twice-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-twice-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-twice-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+
+(* Lane 76 r9 probe r9-b1-search-twice-direct: review r8 B1 minimal, two performed SEARCH ALL calls: same native-1 index reaches the consumer on both sides. *)
+let test_r9_b1_search_twice_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY IX.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO IX.
+           PERFORM P.
+           PERFORM P.
+           GOBACK RETURNING IX.
+       P.
+           SEARCH ALL TAB WHEN IX = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-twice-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-twice-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-twice-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-twice-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+
+(* Lane 76 r9 probe r9-b1-search-ix-para-table: review r8 more para/IX SEARCH ALL (declared INDEXED BY index): performed binds native 1; consumer equals BASE. *)
+let test_r9_b1_search_ix_para_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 NEEDLE PIC X VALUE "a".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY IX.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO IX.
+           PERFORM P.
+           MOVE IX TO MV.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       P.
+           SEARCH ALL TAB AT END CONTINUE WHEN IX = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-ix-para-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-ix-para-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-ix-para-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-ix-para-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r9-b1-search-ix-para-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+
+(* Lane 76 r9 probe r9-b1-search-ix-para-group: review r8 more para/IX SEARCH ALL (declared INDEXED BY index): performed binds native 1; consumer equals BASE. *)
+let test_r9_b1_search_ix_para_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 NEEDLE PIC X VALUE "a".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY IX.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO IX.
+           PERFORM P.
+           MOVE IX TO MV.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       P.
+           SEARCH ALL TAB AT END CONTINUE WHEN IX = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-ix-para-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-ix-para-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-ix-para-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-ix-para-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r9-b1-search-ix-para-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+
+(* Lane 76 r9 probe r9-b1-search-ix-para-direct: review r8 more para/IX SEARCH ALL (declared INDEXED BY index): performed binds native 1; consumer equals BASE. *)
+let test_r9_b1_search_ix_para_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 NEEDLE PIC X VALUE "a".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY IX.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO IX.
+           PERFORM P.
+           MOVE IX TO MV.
+           GOBACK RETURNING MV.
+       P.
+           SEARCH ALL TAB AT END CONTINUE WHEN IX = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-ix-para-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-ix-para-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-ix-para-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-ix-para-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r9-b1-search-ix-para-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+
+(* Lane 76 r9 probe r9-b1-search-ix-thru-table: review r8 more thru/IX SEARCH ALL (declared INDEXED BY index): performed or THRU-middle binds native 1; consumer equals BASE. *)
+let test_r9_b1_search_ix_thru_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 NEEDLE PIC X VALUE "a".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY IX.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO IX.
+           PERFORM P THRU Q.
+           MOVE IX TO MV.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       P.
+           CONTINUE.
+       MID.
+           SEARCH ALL TAB AT END CONTINUE WHEN IX = 1 CONTINUE END-SEARCH.
+       Q.
+           CONTINUE.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-ix-thru-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-ix-thru-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-ix-thru-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-ix-thru-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r9-b1-search-ix-thru-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+
+(* Lane 76 r9 probe r9-b1-search-ix-thru-group: review r8 more thru/IX SEARCH ALL (declared INDEXED BY index): performed or THRU-middle binds native 1; consumer equals BASE. *)
+let test_r9_b1_search_ix_thru_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 NEEDLE PIC X VALUE "a".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY IX.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO IX.
+           PERFORM P THRU Q.
+           MOVE IX TO MV.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       P.
+           CONTINUE.
+       MID.
+           SEARCH ALL TAB AT END CONTINUE WHEN IX = 1 CONTINUE END-SEARCH.
+       Q.
+           CONTINUE.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-ix-thru-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-ix-thru-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-ix-thru-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-ix-thru-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r9-b1-search-ix-thru-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+
+(* Lane 76 r9 probe r9-b1-search-ix-thru-direct: review r8 more thru/IX SEARCH ALL (declared INDEXED BY index): performed or THRU-middle binds native 1; consumer equals BASE. *)
+let test_r9_b1_search_ix_thru_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 NEEDLE PIC X VALUE "a".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY IX.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO IX.
+           PERFORM P THRU Q.
+           MOVE IX TO MV.
+           GOBACK RETURNING MV.
+       P.
+           CONTINUE.
+       MID.
+           SEARCH ALL TAB AT END CONTINUE WHEN IX = 1 CONTINUE END-SEARCH.
+       Q.
+           CONTINUE.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-ix-thru-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-ix-thru-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-ix-thru-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-ix-thru-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r9-b1-search-ix-thru-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+
+(* Lane 76 r9 probe r9-b1-search-mv-para-table: review r8 more para/MV SEARCH ALL (PIC-declared index): performed binds native 1; consumer equals BASE. *)
+let test_r9_b1_search_mv_para_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 NEEDLE PIC X VALUE "a".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM P.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       P.
+           SEARCH ALL TAB AT END CONTINUE WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-mv-para-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-mv-para-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-mv-para-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-mv-para-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r9-b1-search-mv-para-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+
+(* Lane 76 r9 probe r9-b1-search-mv-para-group: review r8 more para/MV SEARCH ALL (PIC-declared index): performed binds native 1; consumer equals BASE. *)
+let test_r9_b1_search_mv_para_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 NEEDLE PIC X VALUE "a".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM P.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       P.
+           SEARCH ALL TAB AT END CONTINUE WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-mv-para-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-mv-para-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-mv-para-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-mv-para-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r9-b1-search-mv-para-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+
+(* Lane 76 r9 probe r9-b1-search-mv-para-direct: review r8 more para/MV SEARCH ALL (PIC-declared index): performed binds native 1; consumer equals BASE. *)
+let test_r9_b1_search_mv_para_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 NEEDLE PIC X VALUE "a".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM P.
+           GOBACK RETURNING MV.
+       P.
+           SEARCH ALL TAB AT END CONTINUE WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-mv-para-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-mv-para-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-mv-para-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-mv-para-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r9-b1-search-mv-para-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+
+(* Lane 76 r9 probe r9-b1-search-mv-thru-table: review r8 more thru/MV SEARCH ALL (PIC-declared index): performed or THRU-middle binds native 1; consumer equals BASE. *)
+let test_r9_b1_search_mv_thru_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 NEEDLE PIC X VALUE "a".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM P THRU Q.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       P.
+           CONTINUE.
+       MID.
+           SEARCH ALL TAB AT END CONTINUE WHEN MV = 1 CONTINUE END-SEARCH.
+       Q.
+           CONTINUE.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-mv-thru-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-mv-thru-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-mv-thru-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-mv-thru-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r9-b1-search-mv-thru-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+
+(* Lane 76 r9 probe r9-b1-search-mv-thru-group: review r8 more thru/MV SEARCH ALL (PIC-declared index): performed or THRU-middle binds native 1; consumer equals BASE. *)
+let test_r9_b1_search_mv_thru_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 NEEDLE PIC X VALUE "a".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM P THRU Q.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       P.
+           CONTINUE.
+       MID.
+           SEARCH ALL TAB AT END CONTINUE WHEN MV = 1 CONTINUE END-SEARCH.
+       Q.
+           CONTINUE.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-mv-thru-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-mv-thru-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-mv-thru-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-mv-thru-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r9-b1-search-mv-thru-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+
+(* Lane 76 r9 probe r9-b1-search-mv-thru-direct: review r8 more thru/MV SEARCH ALL (PIC-declared index): performed or THRU-middle binds native 1; consumer equals BASE. *)
+let test_r9_b1_search_mv_thru_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 NEEDLE PIC X VALUE "a".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM P THRU Q.
+           GOBACK RETURNING MV.
+       P.
+           CONTINUE.
+       MID.
+           SEARCH ALL TAB AT END CONTINUE WHEN MV = 1 CONTINUE END-SEARCH.
+       Q.
+           CONTINUE.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-mv-thru-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-mv-thru-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-mv-thru-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r9-b1-search-mv-thru-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r9-b1-search-mv-thru-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+
+(* Lane 76 r9 probe r9-b1-search-basic-para-group-fault: review r8 more BASIC SEARCH with a Data entry index: the entry-index read faults identically on both sides (no stale-fact refusal). *)
+let test_r9_b1_search_basic_para_group_fault _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 L PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 NEEDLE PIC X VALUE "a".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY IX.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO IX.
+           PERFORM P.
+           MOVE IX TO MV.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       P.
+           SEARCH  TAB AT END CONTINUE WHEN IX = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-b1-search-basic-para-group-fault" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-b1-search-basic-para-group-fault: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-b1-search-basic-para-group-fault: child failed: " ^ msg)
+  in
+  check_fault ~label:"r9-b1-search-basic-para-group-fault" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Expected integer constant";
+  check_fault ~label:"r9-b1-search-basic-para-group-fault-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Expected integer constant"
+
+
+(* Lane 76 r9 probe r9-aux-strptr-para-group-fault: r9 STRING/UNSTRING auxiliary write through a performed paragraph: the aux name is invalidated at the call, so HEAD compiles and faults exactly as BASE (the aux read of the Data entry faults) instead of refusing CBL-85. *)
+let test_r9_aux_strptr_para_group_fault _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM P.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       P.
+           STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-aux-strptr-para-group-fault" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-aux-strptr-para-group-fault: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-aux-strptr-para-group-fault: child failed: " ^ msg)
+  in
+  check_fault ~label:"r9-aux-strptr-para-group-fault" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Expected integer constant";
+  check_fault ~label:"r9-aux-strptr-para-group-fault-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Expected integer constant"
+
+
+(* Lane 76 r9 probe r9-aux-unsptr-para-group-fault: r9 STRING/UNSTRING auxiliary write through a performed paragraph: the aux name is invalidated at the call, so HEAD compiles and faults exactly as BASE (the aux read of the Data entry faults) instead of refusing CBL-85. *)
+let test_r9_aux_unsptr_para_group_fault _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM P.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       P.
+           UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-aux-unsptr-para-group-fault" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-aux-unsptr-para-group-fault: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-aux-unsptr-para-group-fault: child failed: " ^ msg)
+  in
+  check_fault ~label:"r9-aux-unsptr-para-group-fault" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Expected integer constant";
+  check_fault ~label:"r9-aux-unsptr-para-group-fault-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Expected integer constant"
+
+
+(* Lane 76 r9 probe r9-aux-unstal-para-group-fault: r9 STRING/UNSTRING auxiliary write through a performed paragraph: the aux name is invalidated at the call, so HEAD compiles and faults exactly as BASE (the aux read of the Data entry faults) instead of refusing CBL-85. *)
+let test_r9_aux_unstal_para_group_fault _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM P.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       P.
+           UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r9-aux-unstal-para-group-fault" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r9-aux-unstal-para-group-fault: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r9-aux-unstal-para-group-fault: child failed: " ^ msg)
+  in
+  check_fault ~label:"r9-aux-unstal-para-group-fault" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Expected integer constant";
+  check_fault ~label:"r9-aux-unstal-para-group-fault-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Expected integer constant"
+
+
+(* Lane 76 r9 probe r9-handler-loop-group-refusal: the NOT ON SIZE ERROR write is not threaded as a loop accumulator (historical threading), so the post-loop value genuinely stays the Data entry on both sides and the group consumer refusal is authorized; BASE reaches 7 through its silent no-op. *)
+let test_r9_handler_loop_group_refusal _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 2 TIMES ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r9-handler-loop-group-refusal" ~source:src ~needle:"MOVE MV TO GD" ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r9-handler-loop-group-refusal-b0" ~source:src ~needle:"MOVE MV TO GD" ~group:"GD"
+    ~budget:(Some 0)
 let suite =
   "reg_CBL85_move_data_to_group"
   >::: [
@@ -9869,6 +10841,30 @@ let suite =
          "r8-b5-alias-whole" >:: test_r8_b5_alias_whole;
          "r8-b5-alias-partial" >:: test_r8_b5_alias_partial;
          "r8-b6-process-isolation" >:: test_r8_b6_process_isolation;
+         (* Lane 76 r9: review r8 B1 SEARCH/aux probes. *)
+         "r9-b1-search-performed-table" >:: test_r9_b1_search_performed_table;
+         "r9-b1-search-performed-group" >:: test_r9_b1_search_performed_group;
+         "r9-b1-search-performed-direct" >:: test_r9_b1_search_performed_direct;
+         "r9-b1-search-twice-table" >:: test_r9_b1_search_twice_table;
+         "r9-b1-search-twice-group" >:: test_r9_b1_search_twice_group;
+         "r9-b1-search-twice-direct" >:: test_r9_b1_search_twice_direct;
+         "r9-b1-search-ix-para-table" >:: test_r9_b1_search_ix_para_table;
+         "r9-b1-search-ix-para-group" >:: test_r9_b1_search_ix_para_group;
+         "r9-b1-search-ix-para-direct" >:: test_r9_b1_search_ix_para_direct;
+         "r9-b1-search-ix-thru-table" >:: test_r9_b1_search_ix_thru_table;
+         "r9-b1-search-ix-thru-group" >:: test_r9_b1_search_ix_thru_group;
+         "r9-b1-search-ix-thru-direct" >:: test_r9_b1_search_ix_thru_direct;
+         "r9-b1-search-mv-para-table" >:: test_r9_b1_search_mv_para_table;
+         "r9-b1-search-mv-para-group" >:: test_r9_b1_search_mv_para_group;
+         "r9-b1-search-mv-para-direct" >:: test_r9_b1_search_mv_para_direct;
+         "r9-b1-search-mv-thru-table" >:: test_r9_b1_search_mv_thru_table;
+         "r9-b1-search-mv-thru-group" >:: test_r9_b1_search_mv_thru_group;
+         "r9-b1-search-mv-thru-direct" >:: test_r9_b1_search_mv_thru_direct;
+         "r9-b1-search-basic-para-group-fault" >:: test_r9_b1_search_basic_para_group_fault;
+         "r9-aux-strptr-para-group-fault" >:: test_r9_aux_strptr_para_group_fault;
+         "r9-aux-unsptr-para-group-fault" >:: test_r9_aux_unsptr_para_group_fault;
+         "r9-aux-unstal-para-group-fault" >:: test_r9_aux_unstal_para_group_fault;
+         "r9-handler-loop-group-refusal" >:: test_r9_handler_loop_group_refusal;
          "r6-qualified-fallback" >:: test_r6_qualified_fallback;
          "r6-occurs-element-bytes" >:: test_r6_occurs_element_bytes;
          "r6-occurs-picx-numeric-init" >:: test_r6_occurs_picx_numeric_init;
