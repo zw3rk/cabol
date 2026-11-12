@@ -2138,19 +2138,24 @@ let check_cbl84_flow_scope ctx body =
           && (inner.line_end, inner.col_end)
              <= (outer.line_end, outer.col_end)
         in
-        let max_by_seq = function
+        let min_by_seq = function
           | [] -> None
           | _ :: _ as l -> (
               match
                 List.sort
-                  (fun (_, _, _, s1) (_, _, _, s2) -> compare s2 s1)
+                  (fun (_, _, _, s1) (_, _, _, s2) -> compare s1 s2)
                   l
               with
               | best :: _ -> Some best
               | [] -> None)
         in
-        Hashtbl.fold
-          (fun x occs acc ->
+        let by_name_list =
+          List.sort
+            (fun (x1, _) (x2, _) -> compare x1 x2)
+            (Hashtbl.fold (fun x occs acc -> (x, occs) :: acc) by_name [])
+        in
+        List.fold_left
+          (fun acc (x, occs) ->
             match occs with
             | [] -> acc
             | (b0, _, _) :: rest
@@ -2167,7 +2172,7 @@ let check_cbl84_flow_scope ctx body =
                    paragraphs and repeated call sites); a
                    constructed shared-call argument counts when it
                    sits at the use. With no witness at any use, the
-                   latest direct lowering anywhere (the splicer
+                   earliest direct lowering anywhere (the splicer
                    rewraps threaded code under completion points, so
                    the operand span stays the source-true position);
                    else the representative use's statement itself.
@@ -2181,7 +2186,7 @@ let check_cbl84_flow_scope ctx body =
                         | None -> dummy_loc
                       in
                       match
-                        max_by_seq
+                        min_by_seq
                           (List.filter
                              (fun (_, _, s, _) -> within use_stmt s)
                              (ems @ cems))
@@ -2209,7 +2214,7 @@ let check_cbl84_flow_scope ctx body =
                       in
                       (o, def_at)
                   | [] -> (
-                      match max_by_seq ems with
+                      match min_by_seq ems with
                       | Some (_, o, _, _) ->
                           let def_at =
                             match install_of b0 with
@@ -2241,9 +2246,20 @@ let check_cbl84_flow_scope ctx body =
                   | (_, _, _, s) :: _ -> s
                   | [] -> max_int
                 in
-                (aseq, x, at, b0, def_at) :: acc)
+                (* Ruling 5: the first error in lowering order wins.
+                   The candidate's lowering is identified by the
+                   installation sequence of the binder it resolves
+                   against — duplicate spliced copies share every
+                   source span, so only the install order tells the
+                   lowerings apart. *)
+                let bseq =
+                  match install_of b0 with
+                  | Some (_, _, _, s) -> s
+                  | None -> max_int
+                in
+                (aseq, bseq, x, at, b0, def_at) :: acc)
             | _ -> acc)
-          by_name []
+          [] by_name_list
       in
       let write_hits =
         List.filter_map
@@ -2283,10 +2299,11 @@ let check_cbl84_flow_scope ctx body =
                   with
                   | Some (b, bloc) when b <> x ->
                       let ems = write_emissions x in
-                      (* Lane 69 r7: as for reads — the latest
-                         lowering whose statement contains the
-                         binder's location, else the binder's location
-                         itself. *)
+                      (* Lane 69 r7: as for reads — the earliest
+                         lowering in lowering order whose statement
+                         contains the use, else the use statement
+                         itself (ruling 5: the first error in
+                         lowering order wins). *)
                       let within inner outer =
                         inner.filename = outer.filename
                         && (outer.line_start, outer.col_start)
@@ -2296,10 +2313,9 @@ let check_cbl84_flow_scope ctx body =
                       in
                       let at =
                         match
-                          List.rev
-                            (List.filter
-                               (fun (_, _, s, _) -> within t s)
-                               ems)
+                          List.filter
+                            (fun (_, _, s, _) -> within t s)
+                            ems
                         with
                         | (_, o, _, _) :: _ -> o
                         | [] -> t
@@ -2309,27 +2325,35 @@ let check_cbl84_flow_scope ctx body =
                         | (_, _, _, s) :: _ -> s
                         | [] -> max_int
                       in
-                      let def_at =
+                      let bseq, def_at =
                         match install_of b with
-                        | Some (_, d, _, _) -> d
-                        | None -> bloc
+                        | Some (_, d, _, s) -> (s, d)
+                        | None -> (max_int, bloc)
                       in
-                      Some (aseq, x, at, b, def_at)
+                      Some (aseq, bseq, x, at, b, def_at)
                   | _ -> None)
               | _ -> None)
-          !write_cands
+          (List.rev !write_cands)
       in
+      (* Ruling 5: the first error in lowering order wins. Ties on
+         the first-lowering key fall back to the binder's
+         installation sequence (duplicate spliced copies share every
+         source span), then the spelling — a total order, so no two
+         runs can disagree. *)
       let all = read_cands @ write_hits in
       match
-        List.sort
-          (fun (s1, x1, _, _, _) (s2, x2, _, _, _) ->
+        List.stable_sort
+          (fun (s1, q1, x1, _, _, _) (s2, q2, x2, _, _, _) ->
             match compare s1 s2 with
-            | 0 -> compare x1 x2
+            | 0 -> (
+                match compare q1 q2 with
+                | 0 -> compare x1 x2
+                | c -> c)
             | c -> c)
           all
       with
       | [] -> ()
-      | (_, x, at, b, def_at) :: _ ->
+      | (_, _, x, at, b, def_at) :: _ ->
           refuse_case_mismatch at x b (cbl84_decl_at at.filename def_at)
     end
 
