@@ -2207,6 +2207,21 @@ let check_cbl84_flow_scope ctx body =
             (fun (x1, _) (x2, _) -> compare x1 x2)
             (Hashtbl.fold (fun x occs acc -> (x, occs) :: acc) by_name [])
         in
+        (* Lane 69 r7: mirror the write path — declared names belong
+           to the static checks (kept); only undeclared names are
+           flow-scope candidates. An exact binding or declaration in
+           the lowering's environment means the lowering binds the
+           reference exactly (a WS homonym under a case-differing
+           flow binder reads the homonym), never a case-only
+           reference. *)
+        let by_name_list =
+          List.filter
+            (fun (x, _) ->
+              match resolve_bare_decl ctx x with
+              | R_unknown -> true
+              | _ -> false)
+            by_name_list
+        in
         List.fold_left
           (fun acc (x, occs) ->
             match occs with
