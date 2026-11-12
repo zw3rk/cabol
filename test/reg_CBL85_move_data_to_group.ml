@@ -10557,7 +10557,12 @@ let test_r9_handler_loop_group_refusal _ =
    values; table and group consumers assert BASE's value; the authorized
    TEST BEFORE / TIMES / explicit-EXIT handler and nested-MAP group
    refusals assert CBL-85 with the reaching Data value proven by their
-   direct twin (comment cites it). *)
+   direct twin (comment cites it).
+   Lane 76 r11 amends 31 of these cells: the full-descent union-exit
+   fix (review r10 B1) withdraws those repairs, so the cells now pin
+   HEAD == BASE directly (table faults, group accepts 7, TIMES group
+   accepts 7). The r11 witness cells below do the same for the
+   review-r10 blocker/loop-agent/extra probes. *)
 
 let d_map_i42 = "Constr 0 [Map [(I 1, I 42)]]"
 
@@ -16655,6 +16660,15 @@ let test_r10_unstal_vary_after_table _ =
   check_accept_value ~label:"r10-unstal-vary-after-table-b0" ~uplc:(compile (Some 0))
     ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))"
 
+
+(* ==== Lane 76 r11 cells: review-r10 blocker/loop-agent/extra witnesses ====
+   121 cells (witness/results.jsonl, 274 probes x def/O0/b0: every
+   BASE/HEAD pair equal). Direct cells assert the native values;
+   table/group cells assert BASE's value; shared faults, MAP CYCLE
+   refusals and b0 may-halt paragraphs are pinned identically on
+   both sides. para-after-{direct,group,table} pin per-mode values:
+   def/O0 paste P (result-binding quirk, empty bytes), b0 shares the
+   2-site P (native 42 / 7 / Data I42). *)
 
 (* Lane 76 r11 probe r11-blocker-direct: review r10 blocker/direct witness: HEAD == BASE (program 1.1.0 (con integer 42)) *)
 let test_r11_blocker_direct _ =
