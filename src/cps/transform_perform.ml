@@ -2644,9 +2644,21 @@ let parent_of_condition condition_values id =
       ERROR handler is dropped at lowering and never binds);
     - [include_arm_binders]: EVALUATE MATCHING arm binds (the arm
       [TLet] binds the raw name);
-    - [include_search_indices]: SEARCH/SEARCH ALL explicit VARYING
-      and generated TABLE_IDX indices (the unrolled [TLet] binds the
-      index per position, with no prior read of the name).
+    - [include_search_indices]: every name the SEARCH lowering steps
+      ([Transform_expr.search_stepped_indices], the same function the
+      lowering uses: explicit VARYING, first INDEXED BY index and the
+      implicit TABLE_IDX alias), wherever [ctx] is present so the
+      table's entries are known; without [ctx] the historical
+      spelling (VARYING or TABLE_IDX / TABLE_IDX) is kept, which is
+      what the non-representation feeds (threading, refusal
+      exemption) already consume;
+    - [include_string_aux]: STRING WITH POINTER and UNSTRING
+      WITH POINTER / TALLYING IN auxiliaries (the lowering rebinds
+      them alongside the target, lane 76 records their native
+      representations, so a performed paragraph observably writes
+      them). Exemption-only like the three above: loop accumulators
+      keep the defaults, so a name written solely by an auxiliary
+      stays a free variable on MAIN too (BE-CPS-WF).
     STRING/UNSTRING auxiliaries (WITH POINTER, TALLYING IN) are
     deliberately NOT collected: the lowering reads the current
     pointer/tally BEFORE rebinding it (transform_string_stmt's
@@ -2669,6 +2681,7 @@ let parent_of_condition condition_values id =
 let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
     ?(include_map_binders = false) ?(include_handler_bodies = false)
     ?(include_arm_binders = false) ?(include_search_indices = false)
+    ?(include_string_aux = false)
     stmts =
   (* G3.3: loop accumulators thread the SET write's storage binding
      (via [Transform_expr.set_condition_write_name]), not the bare
@@ -2907,22 +2920,55 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
          | None -> acc)
     | SetStmt (SetIndex (id, _)) -> id :: acc
     | SetStmt (SetCondition (id, _)) -> set_parent id :: acc
-    | StringStmt { target; _ } -> target :: acc
-    | UnstringStmt { targets; _ } -> targets @ acc
+    | StringStmt { target; string_pointer; _ } ->
+        (* Lane 76 r9 (review r8 B1): the lowering rebinds the target
+           and the pointer ([TLet] per position-chain;
+           transform.ml records Bytes/Int). Exemption-only, as
+           above: loop accumulators keep the historical target-only
+           threading. *)
+        let acc = target :: acc in
+        if include_string_aux then
+          (match string_pointer with Some p -> p :: acc | None -> acc)
+        else acc
+    | UnstringStmt { targets; unstring_pointer; tallying; _ } ->
+        (* Lane 76 r9 (review r8 B1): the lowering rebinds every
+           target and, when present, the pointer and the tallying
+           counter (transform.ml records Unknown/Int/Int).
+           Exemption-only, as above. *)
+        let acc = targets @ acc in
+        let acc =
+          if include_string_aux then
+            (match unstring_pointer with
+            | Some p -> p :: acc
+            | None -> acc)
+          else acc
+        in
+        if include_string_aux then
+          (match tallying with Some t -> t :: acc | None -> acc)
+        else acc
     | InspectStmt { tallying; _ } -> tallying :: acc
     | InspectReplacingStmt { target; _ } -> target :: acc
     | SearchStmt
         (SearchBasic { table_name; varying; at_end; when_clauses; _ }) ->
-        (* Lane 44 r6 (B3): the unrolled [TLet] binds the index per
-           position — the explicit VARYING binder or the generated
-           TABLE_IDX (transform_search_unrolled). Exemption-only:
-           indices are iteration rebinds, never accumulators. *)
+        (* Lane 76 r9 (review r8 B1): the write set is whatever the
+           lowering steps — [Transform_expr.search_stepped_indices],
+           the same function [transform_search_unrolled] uses — not a
+           parallel spelling. Without [ctx] the table's entries are
+           unknown, so the historical spelling stands (threading and
+           the refusal exemption consume it unchanged).
+           Exemption-only: indices are iteration rebinds, never
+           accumulators. *)
         let acc =
           if include_search_indices then
-            (match varying with
-            | Some v -> v
-            | None -> table_name ^ "_IDX")
-            :: acc
+            (match ctx with
+            | Some c ->
+                Transform_expr.search_stepped_indices c table_name
+                  varying
+            | None -> (
+                match varying with
+                | Some v -> [ v ]
+                | None -> [ table_name ^ "_IDX" ]))
+            @ acc
           else acc
         in
         let acc = List.fold_left collect acc at_end in
@@ -2930,10 +2976,15 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
           (fun acc (_, stmts) -> List.fold_left collect acc stmts)
           acc when_clauses
     | SearchStmt (SearchAll { table_name; at_end; when_clause = (_, stmts); _ }) ->
-        (* Lane 44 r6 (B3): SEARCH ALL always uses the generated
-           index. Exemption-only, as above. *)
+        (* Lane 76 r9 (review r8 B1): as above for SEARCH ALL (the
+           lowering calls [search_stepped_indices] with no VARYING). *)
         let acc =
-          if include_search_indices then (table_name ^ "_IDX") :: acc
+          if include_search_indices then
+            (match ctx with
+            | Some c ->
+                Transform_expr.search_stepped_indices c table_name None
+            | None -> [ table_name ^ "_IDX" ])
+            @ acc
           else acc
         in
         let acc = List.fold_left collect acc at_end in
@@ -4511,6 +4562,7 @@ let lane76_invalidate_perform_writes ctx ?site perform =
       ~set_parent:(Transform_expr.set_condition_write_name ctx)
       ~ctx ~include_map_binders:true ~include_handler_bodies:true
       ~include_arm_binders:true ~include_search_indices:true
+      ~include_string_aux:true
       [ { node = PerformStmt perform; loc } ]
   in
   List.iter (Transform_context.lane76_invalidate_repr ctx) writes

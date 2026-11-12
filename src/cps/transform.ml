@@ -9154,7 +9154,7 @@ let transform_procedure ctx proc_div =
             ~set_parent:(Transform_expr.set_condition_write_name ctx)
             ~ctx ~include_map_binders:true ~include_handler_bodies:true
             ~include_arm_binders:true ~include_search_indices:true
-            all_stmts
+            ~include_string_aux:true all_stmts
         in
         let binders = List.map fst ctx.lane34_rebind_counts in
         let bases =
