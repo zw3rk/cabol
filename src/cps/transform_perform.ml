@@ -5495,6 +5495,104 @@ let transitive_array_positions paragraph_names para_stmts =
   done;
   positions
 
+(** Direct VARYING-counter introductions of a statement list (lane 69
+    r10): the [varying] spelling of every PERFORM VARYING, including
+    under a TEST AFTER wrapper. The traversal mirrors
+    [direct_sites_in_stmts] so nesting coverage matches by
+    construction; ordinary writes, SEARCH indices, MAP binders and
+    size-error handlers introduce no counter and are not collected. *)
+let direct_counters_in_stmts stmts =
+  let rec stmts_walk acc ss = List.fold_left stmt_walk acc ss
+  and opt_walk acc = function Some ss -> stmts_walk acc ss | None -> acc
+  and stmt_walk acc (s : statement node) =
+    match s.node with
+    | PerformStmt (PerformVarying { varying; body; _ }) ->
+        stmts_walk (varying :: acc) body
+    | PerformStmt
+        (PerformUntil { body; _ } | PerformVaryingMap { body; _ }
+        | PerformTimes { body; _ }) ->
+        stmts_walk acc body
+    | PerformStmt (PerformTestAfter inner) -> (
+        match inner with
+        | PerformVarying { varying; body; _ } ->
+            stmts_walk (varying :: acc) body
+        | PerformUntil { body; _ } | PerformVaryingMap { body; _ }
+        | PerformTimes { body; _ } ->
+            stmts_walk acc body
+        | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> acc)
+    | PerformStmt (PerformParagraph _ | PerformThru _) -> acc
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        opt_walk (stmts_walk acc then_stmts) else_stmts
+    | EvaluateStmt { when_clauses; when_other; _ } ->
+        opt_walk
+          (List.fold_left (fun a (_, ss) -> stmts_walk a ss) acc when_clauses)
+          when_other
+    | EvaluateMatchingStmt { arms; when_other; _ } ->
+        opt_walk
+          (List.fold_left
+             (fun a arm -> stmts_walk a arm.arm_stmts)
+             acc arms)
+          when_other
+    | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+        List.fold_left
+          (fun a (_, ss) -> stmts_walk a ss)
+          (stmts_walk acc at_end) when_clauses
+    | SearchStmt (SearchAll { at_end; when_clause = (_, ss); _ }) ->
+        stmts_walk (stmts_walk acc at_end) ss
+    | AddStmt { on_size_error; not_on_size_error; _ }
+    | SubtractStmt { on_size_error; not_on_size_error; _ }
+    | ComputeStmt { on_size_error; not_on_size_error; _ } ->
+        opt_walk (opt_walk acc on_size_error) not_on_size_error
+    | _ -> acc
+  in
+  stmts_walk [] stmts
+
+(** Transitive VARYING-counter introductions per paragraph: its own
+    direct counters plus everything its callees introduce, through
+    pasted and selected callees alike. A pasted callee's loop splices
+    into the shared body and binds its counter there, so the counter
+    is body-local either way. Iterated to a fixpoint exactly like
+    [transitive_mentions]. *)
+let transitive_counters paragraph_names para_stmts =
+  let direct name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> direct_counters_in_stmts stmts
+    | None -> []
+  in
+  let names = List.map fst para_stmts in
+  let callees name =
+    match List.assoc_opt name para_stmts with
+    | Some stmts -> direct_callees paragraph_names stmts
+    | None -> []
+  in
+  let counters = Hashtbl.create (max 16 (List.length names)) in
+  List.iter (fun n -> Hashtbl.replace counters n (direct n)) names;
+  let max_iters = max 4 (4 * List.length names) in
+  let iter = ref 0 in
+  let changed = ref true in
+  while !changed && !iter < max_iters do
+    changed := false;
+    incr iter;
+    List.iter
+      (fun name ->
+        let cur = Hashtbl.find counters name in
+        let add =
+          List.concat_map
+            (fun c ->
+              match Hashtbl.find_opt counters c with
+              | Some r -> r
+              | None -> [])
+            (callees name)
+        in
+        let merged = List.sort_uniq String.compare (cur @ add) in
+        if merged <> cur then begin
+          Hashtbl.replace counters name merged;
+          changed := true
+        end)
+      names
+  done;
+  counters
+
 (** Parameters of a function paragraph: every name its raw body reads
     free (these resolve to definition-site or outer bindings, so they
     must be shadowed by parameters bound to call-site values), every
@@ -5513,7 +5611,7 @@ let transitive_array_positions paragraph_names para_stmts =
     paragraph — are not free in the raw body, so they never enter;
     names bound at a call site but outside the paragraph (a caller's
     SEARCH index) are free and correctly become parameters. *)
-let function_params ~ctx ~trans_writes ~trans_reads ~raw_body =
+let function_params ~ctx ~trans_writes ~trans_reads ~body_counters ~raw_body =
   let module S = Set.Make (String) in
   let free = body_free_vars raw_body in
   let free =
@@ -5541,12 +5639,29 @@ let function_params ~ctx ~trans_writes ~trans_reads ~raw_body =
      (FROM-initialized, never the declared item), so its threaded
      "write" is not caller state — passing it as a parameter would
      hand the call a free variable for a name nothing binds at the
-     call site. Reads (transitive callee needs) still flow. *)
+     call site. Reads (transitive callee needs) still flow.
+     Lane 69 r10: the same holds for an UNDECLARED counter
+     introduced in the transitive body — the shared body's loop
+     kernel FROM-initializes it, so the parameter value is never
+     read, while the call-site argument is free whenever the caller
+     binds nothing of that spelling ([BE-CPS-WF] on the shared
+     route). A counter that exactly denotes a declaration keeps
+     today's parameter (its threaded write is caller-visible
+     state); pre-loop reads still flow through [from_free], and the
+     post-loop value still returns through [results]. *)
+  let undeclared_body_counter v =
+    List.mem v body_counters
+    &&
+    (match Transform_expr.resolve_bare_decl ctx v with
+    | Transform_expr.R_unknown -> true
+    | _ -> false)
+  in
   let from_writes =
     List.filter
       (fun v ->
         not (excluded v)
-        && not (Transform_expr.introduction_shadows_decl ctx v))
+        && not (Transform_expr.introduction_shadows_decl ctx v)
+        && not (undeclared_body_counter v))
       trans_writes
   in
   List.sort_uniq String.compare
@@ -5651,6 +5766,12 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
   let trans_a = transitive_array_positions paragraph_names para_stmts in
   let trans_array_pos_of name =
     match Hashtbl.find_opt trans_a name with Some m -> m | None -> []
+  in
+  (* Lane 69 r10: transitive VARYING-counter introductions, for the
+     shared-function parameter filter in [try_candidate]. *)
+  let trans_c = transitive_counters paragraph_names para_stmts in
+  let trans_counters_of name =
+    match Hashtbl.find_opt trans_c name with Some r -> r | None -> []
   in
   (* Lane 65 (ITEM A): transitive SEARCH stepped-index updates, for
      the [results] threading below. *)
@@ -5862,7 +5983,8 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
               in
               let ws_params =
                 function_params ~ctx ~trans_writes:writes
-                  ~trans_reads:(trans_reads_of name) ~raw_body
+                  ~trans_reads:(trans_reads_of name)
+                  ~body_counters:(trans_counters_of name) ~raw_body
               in
               let params =
                 List.sort_uniq String.compare
@@ -6206,7 +6328,7 @@ let build_call ~ctx ?site spec rest =
      the result-rebinder identities below. *)
   let callee_in_body () =
     match site with
-    | None -> (fun _ -> false)
+    | None -> ((fun _ -> false), (fun _ -> false))
     | Some _ ->
         let para_stmts = ctx.paragraph_stmts in
         let rec closure seen name =
@@ -6240,11 +6362,16 @@ let build_call ~ctx ?site spec rest =
              <= (outer.Cabol_common.Ast.line_end,
                  outer.Cabol_common.Ast.col_end)
         in
-        (fun s ->
-          List.exists
-            (fun (st : Cabol_common.Ast.statement Cabol_common.Ast.node) ->
-              within_stmt s st.Cabol_common.Ast.loc)
-            body_stmts)
+        ( (fun s ->
+            List.exists
+              (fun (st : Cabol_common.Ast.statement Cabol_common.Ast.node) ->
+                within_stmt s st.Cabol_common.Ast.loc)
+              body_stmts),
+          fun (l : Cabol_common.Ast.loc) ->
+            List.exists
+              (fun (st : Cabol_common.Ast.statement Cabol_common.Ast.node) ->
+                within_stmt l st.Cabol_common.Ast.loc)
+              body_stmts)
   in
   (* Lane 69 r9 FIX-1 (after-paragraph-twice-lower b0): a call-site
      result rebinder denotes the callee body's own installation
@@ -6255,7 +6382,7 @@ let build_call ~ctx ?site spec rest =
      the rebinder untagged (a coverage gap downstream, never a
      refusal). *)
   let result_installs =
-    let in_body = callee_in_body () in
+    let in_body, _ = callee_in_body () in
     List.filter_map
       (fun r ->
         match
@@ -6351,7 +6478,7 @@ let build_call ~ctx ?site spec rest =
     match site with
     | None -> []
     | Some call_site ->
-        let in_body = callee_in_body () in
+        let in_body, in_body_loc = callee_in_body () in
         (* The body's own operand spans and statements for this
            parameter or result (empty when the body has no
            unbound-name emission for it — an exact or bound name,
@@ -6390,10 +6517,37 @@ let build_call ~ctx ?site spec rest =
                 arg_seqs := (r, aq) :: !arg_seqs)
               (body_spans !Utils.cbl84_unbound_writes r))
           spec.results;
-        (* Lane 69 r9, rule FIX-4: no SEARCH reference is
-           copied to the call site anymore — the post-splice walk
-           evaluates every SEARCH reference in the callee's own
-           scope. *)
+        (* Lane 69 r10 (R9-B1): a SEARCH reference free in the
+           callee is planted at the call site as well (r8 rule,
+           restoring the retained r4/r8 refusal on the shared b0
+           route that FIX-4 dropped). Each body SEARCH emission
+           whose anchor lies in the called paragraph's transitive
+           body plants one call-site searchref anchored at the call
+           site; the post-splice walk evaluates it in the caller
+           scope there, while the callee's own anchor keeps its
+           check (skipped under the sharing conduit) for the inline
+           and pasted routes. The call-site copy reuses the body's
+           operand span (its occurrence identity) under a fresh
+           sequence — keyed by (spelling, call-site anchor), never
+           merged with the body emission. *)
+        List.iter
+          (fun (v, op, anchor, sq) ->
+            if in_body_loc anchor then (
+              (* No copy when the body really binds the name before
+                 the SEARCH (an exact-spelling installation in the
+                 transitive body recorded before the emission, e.g.
+                 an inner VARYING counter stepping its own SEARCH):
+                 the callee's own check then settles it exactly and
+                 no caller verdict is due. *)
+              let bound_before =
+                List.exists
+                  (fun (n, def, _, q) ->
+                    n = v && q < sq && in_body_loc def)
+                  !Utils.cbl84_flow_installs
+              in
+              if not bound_before then
+                ignore (Utils.cbl84_record_searchref v op call_site)))
+          !Utils.cbl84_search_refs;
         !arg_seqs
   in
   let callarg_seqs = record_cbl84_call_site () in

@@ -187,7 +187,8 @@ val uses_var : Cps_ast.var -> Cps_ast.term -> bool
 val function_params :
   ctx:Transform_context.context ->
   trans_writes:string list ->
-  trans_reads:string list -> raw_body:Cps_ast.term -> string list
+  trans_reads:string list ->
+  body_counters:string list -> raw_body:Cps_ast.term -> string list
 type func_spec = {
   pname : string;
   fname : string;

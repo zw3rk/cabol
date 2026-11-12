@@ -2098,6 +2098,9 @@ let check_cbl84_flow_scope ctx body =
       let find_callarg q =
         List.find_opt (fun (_, _, _, _, _, _, qq) -> qq = q) callargs
       in
+      let find_write q =
+        List.find_opt (fun (_, _, _, qq) -> qq = q) writes
+      in
       (* Lane 69 r9, rule 2: a missing identity never refuses — it
          is counted here for the report. *)
       let gap kind at detail = Utils.cbl84_record_gap kind at detail in
@@ -2225,9 +2228,16 @@ let check_cbl84_flow_scope ctx body =
                     | None -> (
                         match find_callarg q with
                         | Some (name, body_op, _, _, _, body_seq, _) ->
-                            if not (consider q name body_op scope) then
-                              deferred :=
-                                (name, body_seq, body_op) :: !deferred
+                            (* Lane 69 r10 (R9-B2): a call-site
+                               argument copy carries the body
+                               occurrence's identity and is never
+                               settled against the caller scope —
+                               always deferred to the body's own
+                               scope plus the caller scope captured
+                               here. *)
+                            deferred :=
+                              (name, body_seq, body_op, scope)
+                              :: !deferred
                         | None ->
                             gap "occurrence"
                               (match cur with
@@ -2359,51 +2369,79 @@ let check_cbl84_flow_scope ctx body =
           searchrefs
       in
       walk [] None body;
-      (* Lane 69 r9 FIX-1/FIX-4: shared call-site arguments the
-         call-site scope could not settle are evaluated in their
-         body occurrence's own scope — the scope indexed at the body
-         sequence the copy site carried, never a spelling lookup.
-         The occurrence is reported at its own body operand span
-         (rule 1) and named against the binder dominating the body
-         (rule 3); a missing body identity is a coverage gap (rule
-         2), never a refusal. *)
+      (* Lane 69 r10 (R9-B2): shared call-site argument copies are
+         never settled against the caller scope — every copy defers
+         here carrying the caller scope it was planted in. Each copy
+         is checked as its body occurrence: a real exact binder (a
+         tagged installation) in the body's own scope means bound —
+         never a candidate, even under a case-differing caller
+         (sharing conduits — untagged exact entries — stay
+         transparent). Otherwise the body's own case-differing
+         binder (body USE occurrences only; SEARCH references are
+         covered in the callee scope by the anchor check) and then
+         the captured caller scope decide. The occurrence is
+         reported at its own body operand span carrying its own
+         identity; a missing body identity is a coverage gap, never
+         a refusal. *)
       List.iter
-        (fun (name, body_seq, body_op) ->
-          match find_use body_seq with
-          | None ->
-              gap "callarg-use" body_op
-                (Printf.sprintf "%s seq %d" name body_seq)
-          | Some _ -> (
-              match Hashtbl.find_opt occ_scopes body_seq with
-              | None ->
-                  gap "callarg-body" body_op
-                    (Printf.sprintf "%s seq %d" name body_seq)
-              | Some bscope -> (
-                  match resolve_bare_decl ctx name with
-                  | R_unknown -> (
-                      match innermost_case_diff bscope name with
-                      | None -> ()
-                      | Some (b, inst_opt) -> (
-                          match inst_opt with
-                          | None ->
-                              gap "binder" body_op
-                                (Printf.sprintf "%s under untagged %s"
-                                   name b)
-                          | Some iseq -> (
-                              match find_install iseq with
+        (fun (name, body_seq, body_op, caller_scope) ->
+          let bscope_opt = Hashtbl.find_opt occ_scopes body_seq in
+          let body_real_exact =
+            match bscope_opt with
+            | None -> false
+            | Some bscope ->
+                List.exists (fun (n, i) -> n = name && i <> None) bscope
+          in
+          if body_real_exact then ()
+          else
+            match find_use body_seq with
+            | Some _ ->
+                let () =
+                  match bscope_opt with
+                  | None ->
+                      gap "callarg-body" body_op
+                        (Printf.sprintf "%s seq %d" name body_seq)
+                  | Some bscope -> (
+                      match resolve_bare_decl ctx name with
+                      | R_unknown -> (
+                          match innermost_case_diff bscope name with
+                          | None -> ()
+                          | Some (b, inst_opt) -> (
+                              match inst_opt with
                               | None ->
-                                  gap "install" body_op
-                                    (Printf.sprintf "%s install %d" name
-                                       iseq)
-                              | Some (_, def, _, _) ->
-                                  add_cand
-                                    ( body_seq,
-                                      iseq,
-                                      name,
-                                      body_op,
-                                      b,
-                                      def ))))
-                  | _ -> ())))
+                                  gap "binder" body_op
+                                    (Printf.sprintf "%s under untagged %s"
+                                       name b)
+                              | Some iseq -> (
+                                  match find_install iseq with
+                                  | None ->
+                                      gap "install" body_op
+                                        (Printf.sprintf "%s install %d" name
+                                           iseq)
+                                  | Some (_, def, _, _) ->
+                                      add_cand
+                                        ( body_seq,
+                                          iseq,
+                                          name,
+                                          body_op,
+                                          b,
+                                          def ))))
+                      | _ -> ())
+                in
+                (* The captured caller scope: a body-free occurrence
+                   reads the caller's value at the call. *)
+                ignore (consider body_seq name body_op caller_scope)
+            | None -> (
+                match find_write body_seq with
+                | Some _ ->
+                    (* A body write emission has no body-scope use to
+                       check; only the captured caller scope below
+                       decides. *)
+                    ignore
+                      (consider body_seq name body_op caller_scope)
+                | None ->
+                    gap "callarg-use" body_op
+                      (Printf.sprintf "%s seq %d" name body_seq)))
         !deferred;
       (* Lane 69 r9, rules 1-4: every candidate above carries its
          own occurrence identity and its scope binder's own

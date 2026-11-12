@@ -715,6 +715,14 @@ val binding_kind_of :
 val introduction_shadows_decl :
   Transform_context.context -> string -> bool
 
+(** Resolve a bare name to the declaration the read binds, following
+    [transform_identifier] branch for branch (lane 69 r10: exported
+    for the shared-function parameter filter, so a body-local
+    VARYING counter that denotes no declaration takes no value
+    parameter). *)
+val resolve_bare_decl :
+  Transform_context.context -> string -> resolved_decl
+
 (** H3: the CBL-62 kind of the 88's OWN WS parent chain (by identity)
     — the twin of [binding_kind_of]'s [R_ws] arm for an explicitly
     supplied chain. *)

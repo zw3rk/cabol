@@ -2407,12 +2407,12 @@ let r7_review_bad_cells =
         [ ("", None); ("-b0", Some 0) ])
     r7_review_bad_specs
 
-(** Lane 69 r9 FIX-4: the shared SEARCH reference resolves in the
-    callee's own scope. P's SEARCH steps its own qq; the caller's
-    loop counter QQ is not captured, so the shared route compiles
-    while the inline route still refuses under the live binder
-    (rule 5, at the executed reference's operand and the binder's
-    own site). *)
+(** Lane 69 r10 (R9-B1): the shared SEARCH reference is planted at
+    the call site and evaluated in the caller scope there, so the
+    shared route refuses exactly like the inline route: the
+    reference's own operand (18:29) against the caller's live binder
+    QQ (12:28). The callee's own check is skipped under the sharing
+    conduit. *)
 let r7_search_shared_source =
   "       IDENTIFICATION DIVISION.\n"
   ^ "       CONTRACT-ID. AFTER-PARA.\n"
@@ -2448,10 +2448,13 @@ let r7_search_shared_split =
            ~source:r7_search_shared_source ~budget:None)
         ~msg:"REG-C84-R7-SEARCH-SHARED: review r7 refusal (inline)");
     ("R7-SEARCH-SHARED-b0" >:: fun _ ->
-      assert_equal "COMPILED"
+      assert_equal
+        "REG-C84-R7-SEARCH-SHARED-b0.cabol:18:29: error: [CBL-84] qq is \
+         not declared; did you mean QQ (declared at 12:28)? Names are \
+         case-sensitive."
         (refusal_text_isolated ~label:"REG-C84-R7-SEARCH-SHARED-b0"
            ~source:r7_search_shared_source ~budget:(Some 0))
-        ~msg:"REG-C84-R7-SEARCH-SHARED-b0: shared route compiles (FIX-4)");
+        ~msg:"REG-C84-R7-SEARCH-SHARED-b0: shared route refuses (R9-B1)");
   ]
 
 let r7_review_exact_value_specs =
