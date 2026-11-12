@@ -488,6 +488,12 @@ val lane76_repr_of_term :
   Transform_context.context ->
   Cps_ast.term -> Transform_context.lane76_value_repr
 
+(** Lane 76 r7: the representation a MAP loop binder holds. See
+    the implementation comment. *)
+val lane76_map_binder_repr :
+  Transform_context.context ->
+  Cabol_common.Ast.identifier -> Transform_context.lane76_value_repr
+
 (** Lane 76 r7: the representation of a WORKING-STORAGE preamble
     initial-value term — the exact mirror of
     [Transform_perf.scalar_default]: an integer VALUE (even under

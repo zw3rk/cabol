@@ -8222,6 +8222,26 @@ let lane76_source_repr ctx op =
       | Cabol_validation.Type_checker.RInt -> ReprInt
       | _ -> ReprUnknown)
 
+(** Lane 76 r7: the representation a MAP loop binder holds. The
+    per-iteration TLets unwrap by the map's declared value kind
+    (BYTESTRING with [PUnBData], INTEGER with [PUnIData], DATA
+    binds raw) — the same live-binder fact the old classifier
+    answered, so a voided or re-bound name stays unproven. The
+    caller installs this at the loop's binder scope. *)
+let lane76_map_binder_repr ctx id =
+  match resolve_bare_decl ctx id with
+  | (R_override _ as rd) when is_iteration_binder ctx id -> (
+      match
+        lane34_binder_kind ~site:`Compare ctx (OpIdentifier id)
+          (D_bare rd)
+      with
+      | Some `Data -> Transform_context.Lane76_data
+      | Some `Utxo -> Transform_context.Lane76_data
+      | Some `Int -> Transform_context.Lane76_int
+      | Some `Bytes -> Transform_context.Lane76_bytes
+      | None -> Transform_context.Lane76_unknown)
+  | _ -> Transform_context.Lane76_unknown
+
 (** Lane 76 r7: the representation of an already-built stored
     term — what a [TLet] binds: a value literal classifies
     directly; a variable answers the program-order record (a fresh
