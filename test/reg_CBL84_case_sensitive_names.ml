@@ -442,7 +442,7 @@ let classes =
       ~decl_name:"INPUT-N" ~decl_at:"29:17" ();
     refusal_cells ~tag:"QUAL"
       ~mk:(fun _ -> "           COMPUTE L = N OF g + 1.\n")
-      ~ref_needle:"N OF g" ~ref_offset:0 ~ref_name:"g" ~decl_name:"G"
+      ~ref_needle:"OF g" ~ref_offset:3 ~ref_name:"g" ~decl_name:"G"
       ~decl_at:"11:11" ();
     (* Lane 69 r2: "declared at" points at the INDEXED BY index NAME
        (19:41, the TI of the INDEXED BY clause), not the table entry
@@ -462,7 +462,7 @@ let classes =
     refusal_cells ~tag:"REDEF-TARGET"
       ~redefines_alias:"A-ALIAS REDEFINES a-base"
       ~mk:(fun _ -> "           MOVE 5 TO WS-X.\n")
-      ~ref_needle:"A-ALIAS REDEFINES" ~ref_offset:0 ~ref_name:"a-base"
+      ~ref_needle:"REDEFINES a-base" ~ref_offset:10 ~ref_name:"a-base"
       ~decl_name:"A-BASE" ~decl_at:"15:11" ();
   ]
 

@@ -1426,7 +1426,11 @@ level_number:
   | n = INTEGER_LITERAL { qr_int_level_non_01 n $startpos $endpos }
 
 redefines_clause:
-  | REDEFINES id = IDENTIFIER { id }
+  | REDEFINES id = IDENTIFIER
+    (* Lane 69 r10 (R9-B4): the REDEFINES target token carries
+       occurrence identity, so the case-mismatch refusal locates at
+       the target token, not the alias entry. *)
+    { ignore (cbl84_note_occ id $startpos(id) $endpos(id)); id }
 
 pic_clause:
   | PICTURE pic = picture_string { pic }
@@ -2805,6 +2809,10 @@ perform_statement:
          case-variant use can name the binding itself. *)
       cbl62_note_id_span key_var $startpos(key_var) $endpos(key_var);
       cbl62_note_id_span val_var $startpos(val_var) $endpos(val_var);
+      (* Lane 69 r10 (R9-B4): the MAP container token carries
+         occurrence identity, so the case-mismatch refusal locates
+         at the container token, not the statement start. *)
+      ignore (cbl84_note_occ map_name $startpos(map_name) $endpos(map_name));
       let inner = PerformVaryingMap {
         key_var; value_var = val_var; map_name; body
       } in
@@ -2835,6 +2843,9 @@ for_each_statement:
     { (* CBL-84 (lane 69 r3): record the binder token spans, as above. *)
       cbl62_note_id_span key_var $startpos(key_var) $endpos(key_var);
       cbl62_note_id_span val_var $startpos(val_var) $endpos(val_var);
+      (* Lane 69 r10 (R9-B4): the MAP container token carries
+         occurrence identity, as above. *)
+      ignore (cbl84_note_occ map_name $startpos(map_name) $endpos(map_name));
       mk_node (PerformStmt (PerformVaryingMap {
         key_var; value_var = val_var; map_name; body
       })) $startpos $endpos }
@@ -3379,7 +3390,11 @@ search_statement:
     at_end = search_at_end
     when_clauses = nonempty_list(search_when)
     END_SEARCH
-    { let stmt = mk_node (SearchStmt (SearchBasic {
+    { (* Lane 69 r10 (R9-B4): the SEARCH table token carries
+         occurrence identity, so the case-mismatch refusal locates
+         at the table token, not the statement start. *)
+      ignore (cbl84_note_occ table $startpos(table) $endpos(table));
+      let stmt = mk_node (SearchStmt (SearchBasic {
         table_name = table;
         varying = Option.map fst varying;
         at_end = at_end;
@@ -3394,7 +3409,10 @@ search_statement:
     at_end = search_at_end
     when_clause = search_when
     END_SEARCH
-    { mk_node (SearchStmt (SearchAll {
+    { (* Lane 69 r10 (R9-B4): the SEARCH ALL table token carries
+         occurrence identity, as above. *)
+      ignore (cbl84_note_occ table $startpos(table) $endpos(table));
+      mk_node (SearchStmt (SearchAll {
         table_name = table;
         at_end = at_end;
         when_clause = when_clause

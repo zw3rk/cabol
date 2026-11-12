@@ -252,6 +252,17 @@ let occ_id_of names name =
   | Some (_, q, _) -> Some q
   | None -> None
 
+(** Lane 69 r10: source span of a token string object. [occ_loc_of
+    names name] is the span the parser recorded for this exact
+    occurrence ([==]), or [None] for a desugared or synthesized
+    identifier with no source occurrence. Refusals locate the
+    specific mismatching token through this (R9-B4), falling back
+    to the enclosing span when the token was never noted. *)
+let occ_loc_of names name =
+  match List.find_opt (fun (s, _, _) -> s == name) names with
+  | Some (_, _, l) -> Some l
+  | None -> None
+
 (** Lane 69 r10: occurrence-keyed record allocation. Each table maps a
     parser occurrence id to the lowering sequence allocated for it, so
     one source occurrence re-recorded (re-lowered shared bodies,

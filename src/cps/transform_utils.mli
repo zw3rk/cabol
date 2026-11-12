@@ -52,6 +52,13 @@ val cbl84_unbound_writes :
 val occ_id_of :
   (string * int * Cabol_common.Ast.loc) list -> string -> int option
 
+(** Lane 69 r10: source span of a token occurrence (see the .ml
+    comment). *)
+val occ_loc_of :
+  (string * int * Cabol_common.Ast.loc) list ->
+  string ->
+  Cabol_common.Ast.loc option
+
 val cbl84_record_install :
   ?occ:int option ->
   string ->

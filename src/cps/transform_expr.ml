@@ -2815,6 +2815,66 @@ let check_cbl77_match_bind ctx ~loc name =
             refuse_ambiguous_at loc name decls
       | _ -> ())
 
+(** Lane 69 r10 (R9-B4): mirror [Field_resolver.qualifiers_match]'s
+    greedy walk over an outermost-first ancestor path, returning the
+    consumed path index per qualifier in [records] (nearest-first)
+    order. [None] when the walk fails (defensive: a declaration that
+    passed the filter matched, so this holds). *)
+let cbl84_consumed_indices ancestors records =
+  let n = List.length ancestors in
+  let rec scan i qs acc =
+    match qs with
+    | [] -> Some (List.rev acc)
+    | q :: rest ->
+        let rec find j =
+          if j >= n then None
+          else if same_ident (List.nth ancestors j) q then
+            scan (j + 1) rest (j :: acc)
+          else find (j + 1)
+        in
+        find i
+  in
+  match scan 0 (List.rev records) [] with
+  | None -> None
+  | Some rev_aligned -> Some (List.rev rev_aligned)
+
+(** Lane 69 r10 (R9-B4): the ancestor of the resolved leaf [d] at
+    path index [idx] — the declaration the qualified resolution
+    actually reaches. The ancestor's full chain (its path plus its
+    own spelling) is the consumed prefix of the leaf's path, which
+    disambiguates same-named ancestors in different records (B's GRP
+    vs A's GRP) as a declaration-tree fact. Falls back to the first
+    same-spelled declaration (today's behavior) when no chain
+    matches, and to a spelling-rewritten leaf copy after that, so a
+    refusal never breaks. *)
+let cbl84_ancestor_decl decls d idx =
+  let rec take n xs =
+    if n <= 0 then []
+    else
+      match xs with
+      | [] -> []
+      | x :: rest -> x :: take (n - 1) rest
+  in
+  let want = take (idx + 1) d.c77_path in
+  match
+    List.find_opt
+      (fun (dd : cbl77_decl) -> dd.c77_path @ [ dd.c77_spelling ] = want)
+      decls
+  with
+  | Some g -> g
+  | None -> (
+      let a =
+        match List.nth_opt d.c77_path idx with
+        | Some a -> a
+        | None -> ""
+      in
+      match
+        List.find_opt (fun (dd : cbl77_decl) -> dd.c77_spelling = a)
+          decls
+      with
+      | Some g -> g
+      | None -> { d with c77_spelling = a })
+
 (** Refuse a qualified VALUE reference still matching more than one
     declaration under the COBOL qualification rule (C1): [field OF Q1
     OF Q2 ...] (nearest-first [records]) denotes every declaration
@@ -2836,30 +2896,43 @@ let check_cbl77_qualified ctx ?loc op field records ref_spelling =
     else if List.length qualified = 1 then
       (* CBL-84: one declaration matches case-insensitively — the field
          and every qualifier must be spelled exactly, else the lowering
-         would bind a different (or no) spelling downstream. *)
+         would bind a different (or no) spelling downstream.
+         Lane 69 r10 (R9-B4): the reported token is the specific
+         qualifier or name that mismatches (its own span, through
+         the occurrence table, falling back to the operand span),
+         and the named declaration is the ancestor of the resolved
+         leaf the resolution actually reaches — never the first
+         declaration with that spelling. *)
       let d = List.hd qualified in
-      if field <> d.c77_spelling then refuse_case_mismatch_at at field d
+      let tok_span tok =
+        match Utils.occ_loc_of ctx.occ_identities tok with
+        | Some l -> l
+        | None -> at
+      in
+      if field <> d.c77_spelling then
+        refuse_case_mismatch_at (tok_span field) field d
       else
-        let rec first_inexact = function
+        let rec first_inexact k = function
           | [] -> None
           | r :: rest ->
               if List.exists (fun a -> a = r) d.c77_path then
-                first_inexact rest
-              else Some r
+                first_inexact (k + 1) rest
+              else Some k
         in
-        (match first_inexact records with
+        (match first_inexact 0 records with
         | None -> ()
-        | Some r -> (
-            match List.find_opt (fun a -> same_ident a r) d.c77_path with
+        | Some k -> (
+            match cbl84_consumed_indices d.c77_path records with
             | None -> ()
-            | Some a -> (
+            | Some consumed -> (
                 match
-                  List.find_opt
-                    (fun (dd : cbl77_decl) -> dd.c77_spelling = a)
-                    decls
+                  ( List.nth_opt records k,
+                    List.nth_opt consumed k )
                 with
-                | Some g -> refuse_case_mismatch_at at r g
-                | None -> refuse_case_mismatch_at at r { d with c77_spelling = a })))
+                | Some r, Some idx ->
+                    refuse_case_mismatch_at (tok_span r) r
+                      (cbl84_ancestor_decl decls d idx)
+                | _ -> ())))
     else
       (* No declaration matches the qualifiers: the lowering falls back
          (LINKAGE fault keeps its own diagnostic; otherwise the bare
@@ -4609,6 +4682,14 @@ let check_cbl84_redefines_targets ctx =
       match desc.redefines with
       | None -> ()
       | Some target -> (
+          (* Lane 69 r10 (R9-B4): the refusal sits at the target
+             token, not the alias entry — the target carries
+             occurrence identity from the parser. *)
+          let at =
+            match Utils.occ_loc_of ctx.occ_identities target with
+            | Some l -> l
+            | None -> loc
+          in
           match find_exact_decl decls target with
           | Some _ -> ()
           | None -> (
@@ -4619,8 +4700,8 @@ let check_cbl84_redefines_targets ctx =
               with
               | None -> ()
               | Some d ->
-                  refuse_case_mismatch loc target d.c77_spelling
-                    (cbl84_decl_at loc.filename d.c77_loc)))
+                  refuse_case_mismatch at target d.c77_spelling
+                    (cbl84_decl_at at.filename d.c77_loc)))
     in
     let rec walk entries =
       List.iter
@@ -4696,7 +4777,14 @@ let check_cbl77_program ctx prog =
     let id_loc stmt_loc name =
       match resolve_id_loc ctx name with
       | Some l -> l
-      | None -> stmt_loc
+      | None -> (
+          (* Lane 69 r10 (R9-B4): identifier positions the
+             [read_operand_spans] table never records (SEARCH table
+             names, MAP containers) still carry occurrence identity —
+             locate at the token's own span before the statement. *)
+          match Utils.occ_loc_of ctx.occ_identities name with
+          | Some l -> l
+          | None -> stmt_loc)
     in
     (* Lane 69 r7 (controller ruling 2026-11-12, shrink the seam):
        flow-local binder scope is decided by the lowering's own
