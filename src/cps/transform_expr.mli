@@ -51,11 +51,6 @@ val redefines_splice_write :
   Transform_context.context ->
   string -> Cps_ast.term -> Cps_ast.term option
 
-(** True iff a REDEFINES window covers its whole base field (the
-    splice stores the value verbatim); a partial window stores
-    digit arithmetic, a native integer. *)
-val redefines_window_is_whole : Redefines_types.redefines_info -> bool
-
 (** Lane 76 r7: record a write through a REDEFINES alias into its
     base field (whole window: the value's representation; partial
     window: native integer). *)
@@ -451,28 +446,6 @@ val lane37_storage_holds_int :
   Cabol_common.Ast.operand ->
   operand_decl ->
   bool
-
-(** Lane 76 r5 (controller ruling, review r4 B1): true iff [op] reads
-    a declared alphanumeric (PIC X/A) WORKING-STORAGE scalar whose
-    active binding is its declaration and whose storage the
-    write-path fixpoint proves holds bytes. See the implementation
-    comment for the lowering provenance. *)
-val lane76_ws_picx_holds_bytes :
-  Transform_context.context -> Cabol_common.Ast.operand -> bool
-
-(** Lane 76 r6 (controller ruling, review r5 B1/B2/B3/N1): the
-    representation of the value the lowering actually produces for a
-    MOVE source operand at that MOVE — [ReprData] for a raw Data
-    term, [ReprInt] for a native integer, [ReprBytes] for a native
-    bytestring, [ReprUnknown] when the path is unproven (BASE
-    behaviour byte-for-byte). One arm per resolution outcome; see the
-    implementation comment for what each term the read produces is. *)
-type lane76_source_repr = ReprData | ReprInt | ReprBytes | ReprUnknown
-
-val lane76_source_repr :
-  Transform_context.context ->
-  Cabol_common.Ast.operand ->
-  lane76_source_repr
 
 (** Lane 76 r7: the REACHING representation of a MOVE source
     operand — the representation of the value that actually reaches

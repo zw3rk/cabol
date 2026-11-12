@@ -2456,9 +2456,9 @@ and transform_stmt_body ctx stmt =
          (controller ruling, review r5 B1/B2/B3) this is the
          representation of the value the lowering actually produces
          for the source operand
-         ([Transform_expr.lane76_source_repr], next to the operand
-         read path — one arm per resolution outcome, each stating
-         what term the read produces). Everything else keeps BASE's
+         ([Transform_expr.lane76_reaching_repr], the lowering's own
+         program-order record — one entry per binding the lowering
+         itself made). Everything else keeps BASE's
          behaviour byte-for-byte — including any name written by a
          CALL RETURNING (declared PIC or undeclared: a CALL is a
          statement, not a MOVE source; recorded leniency,
@@ -2475,26 +2475,32 @@ and transform_stmt_body ctx stmt =
          [bind_src] and [raw_store] below) is the representation of
          the value the lowering actually produces for the source
          operand at this MOVE
-         ([Transform_expr.lane76_source_repr], next to the operand
-         read path: one arm per resolution outcome, each stating what
-         term the read produces). An accumulator override holding a
+         ([Transform_expr.lane76_reaching_repr], the lowering's own
+         program-order record of what each binding holds).
+         An accumulator override holding a
          DATA item's storage is Data (B1 keeps the BASE refusal); a
          VARYING counter is a native integer (B2 stores BASE's
          wrapper); a MAP binder has its map's value kind and a
          qualified fallback takes what the fallback reads (B3 stores
          BASE's wrapper); an array Data read is raw Data (N1 stores
          raw). [ReprUnknown] is BASE behaviour byte-for-byte. *)
-      let src_repr = Transform_expr.lane76_source_repr ctx src.node in
+      (* Lane 76 r7: the reaching representation of the value that
+         actually reaches this MOVE — the lowering's own
+         program-order record, not the declaration's or binder's
+         initial role (reviews r6 B1/B2). *)
+      let src_reaching = Transform_expr.lane76_reaching_repr ctx src.node in
       (* Lane 76 r7: the stored-term record classifies the source
          operand's reaching representation (B1/B2 sources record
-         correctly here). Inert until the r7 consumers read the
-         cell. *)
-      let stored_of_src_repr =
-        Transform_expr.lane76_reaching_repr ctx src.node
-      in
-      let src_is_data_value =
-        src_repr = Transform_expr.ReprData
-      in
+         correctly here). *)
+      let stored_of_src_repr = src_reaching in
+      (* Lane 76 r7: raw Data reaching this MOVE (ITEM A). Every
+         BASE refusal stays: the CBL-85 check in [bind_src] below
+         additionally keeps main's declaration rule for group
+         destinations, even when the reaching value is provably
+         native (conservative; any such case is a controller
+         decision). *)
+      let src_is_data = src_reaching = Transform_context.Lane76_data in
+      let src_is_data_value = src_is_data in
       let bind_src id =
         let dest_desc = Transform_expr.find_data_desc ctx id in
         let dest_is_group =
@@ -2505,8 +2511,12 @@ and transform_stmt_body ctx stmt =
         (* CBL-85 (user decision 2026-11-11, lane 76 ITEM A): a Data
            value into a group is a located compile error — before,
            the members kept their VALUE defaults (scalar silent
-           no-op) or the transaction faulted (element). *)
-        if src_is_data_value && dest_is_group then
+           no-op) or the transaction faulted (element). Lane 76 r7:
+           the refusal fires for a reaching Data value, or when
+           main's declaration rule fires (a DATA-declared source
+           into a group) — every BASE refusal stays byte-for-byte. *)
+        if (src_is_data_value || src_raw_data_desc <> None)
+           && dest_is_group then
           Error.raise_located !Utils.current_stmt_loc
             (Printf.sprintf
                "error: [CBL-85] cannot MOVE a USAGE DATA value into \
@@ -2683,17 +2693,23 @@ and transform_stmt_body ctx stmt =
                    | Cabol_validation.Type_checker.RBytes -> PBData
                    | _ -> PIData)
                | _ ->
-                   if Transform_expr.lane76_ws_picx_holds_bytes ctx src.node
-                   then PBData
-                   else PIData
+                   (* Lane 76 r7: an unproven name keeps main's
+                      destination-driven wrap (a DATA table with no
+                      proven element type wraps integers). The old
+                      bytes-proof helper is subsumed: a proven
+                      bytestring reaching value answers Bytes above. *)
+                   PIData
            in
            let wrap_data =
              if dest_is_data_table && not raw_store then
-               (match src_repr with
-               | Transform_expr.ReprBytes -> PBData
-               | Transform_expr.ReprInt -> PIData
-               | Transform_expr.ReprData -> data_table_wrap
-               | Transform_expr.ReprUnknown -> data_table_wrap)
+               (* Lane 76 r7: a proven native reaching value wraps as
+                  itself (ITEM B); anything unproven keeps main's
+                  destination-driven wrap byte-for-byte. *)
+               (match src_reaching with
+               | Transform_context.Lane76_bytes -> PBData
+               | Transform_context.Lane76_int -> PIData
+               | Transform_context.Lane76_data
+               | Transform_context.Lane76_unknown -> data_table_wrap)
              else
                (* Multiply-bound arrays keep the base [iData] default via
                   the shared helper's single-binding rule. *)
