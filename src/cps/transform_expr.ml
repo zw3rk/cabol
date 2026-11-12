@@ -4434,7 +4434,7 @@ let check_plain_write_target ctx ~target name =
         | Some l -> l
         | None -> dummy_loc
       in
-      Utils.cbl84_record_write name at stmt_loc
+      ignore (Utils.cbl84_record_write name at stmt_loc)
   | _ -> ());
   if ctx.cbl57_active then
     match linkage_base_of ctx name with
@@ -4458,7 +4458,7 @@ let record_cbl84_unbound_write ctx ~target name =
         | Some l -> l
         | None -> dummy_loc
       in
-      Utils.cbl84_record_write name at stmt_loc
+      ignore (Utils.cbl84_record_write name at stmt_loc)
   | _ -> ()
 
 (** [check_qualified_write_target ctx ~target field records]: for a
@@ -10779,7 +10779,8 @@ let lower_length_of ctx expr kind ws_desc read_scalar list_name =
                | Some l -> l
                | None -> dummy_loc
              in
-             Utils.cbl84_record_use list_name op_loc stmt_loc
+             ignore
+               (Utils.cbl84_record_use list_name op_loc stmt_loc)
          | _ -> ());
          let k = fresh_cont "len" in
          let len_result = fresh_var "len_result" in
@@ -10889,11 +10890,16 @@ let rec transform_identifier ?(skip_cbl77 = false) ?loc ctx id =
               (mk_var (lookup_var ctx id), kind_of_ws_chain ctx id chain)
           | R_unknown ->
               reject_r1_ledger_fallback ctx id;
-              (* Lane 69 r7: record the unbound-name emission for the
-                 post-splice scope check (no CPS effect). *)
+              (* Lane 69 r9, rule 1: record the unbound-name emission
+                 for the post-splice scope check and tag the emitted
+                 leaf with its occurrence identity (the record
+                 sequence). Pasted bodies share this leaf, so every
+                 paste carries the identity with no copy step. *)
               let op_loc, stmt_loc = cbl84_unbound_spans ctx ?loc id in
-              Utils.cbl84_record_use id op_loc stmt_loc;
-              (mk_var (lookup_var ctx id), K_unknown)
+              let q = Utils.cbl84_record_use id op_loc stmt_loc in
+              let v = mk_var (lookup_var ctx id) in
+              Utils.cbl84_tag_occ v q;
+              (v, K_unknown)
       )
     | D_linkage_qual _ | D_ws_qual _ | D_fault_field_not_found _
     | D_fault_unresolved _ ->
@@ -13653,9 +13659,10 @@ let refuse_undeclared_search_varying ctx table_name v =
      | R_unknown -> (
        match !Utils.current_stmt_loc with
        | Some stmt_loc ->
-           Utils.cbl84_record_searchref v
-             (write_operand_loc ctx ~target:0)
-             stmt_loc
+           ignore
+             (Utils.cbl84_record_searchref v
+                (write_operand_loc ctx ~target:0)
+                stmt_loc)
        | None -> ())
      | _ -> ());
   if search_varying_is_undeclared ctx table_name v then

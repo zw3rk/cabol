@@ -4975,7 +4975,7 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
                 Transform_expr.write_operand_loc ctx ~target:0
             | _ -> stmt_loc
           in
-          Utils.cbl84_record_install v def_loc stmt_loc)
+          ignore (Utils.cbl84_record_install v def_loc stmt_loc))
         stepped
   | None -> ());
   let occurs_count = find_occurs_count ctx table_name in
@@ -7763,7 +7763,7 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
           List.iter
             (fun b ->
               if b <> "_" then
-                Utils.cbl84_record_install b stmt_loc stmt_loc)
+                ignore (Utils.cbl84_record_install b stmt_loc stmt_loc))
             arm.arm_binds)
         arms
   | None -> ());

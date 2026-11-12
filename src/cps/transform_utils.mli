@@ -48,13 +48,13 @@ val cbl84_unbound_writes :
   (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref
 
 val cbl84_record_install :
-  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> unit
+  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> int
 
 val cbl84_record_use :
-  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> unit
+  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> int
 
 val cbl84_record_write :
-  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> unit
+  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> int
 
 val cbl84_callarg_uses :
   (string
@@ -71,13 +71,38 @@ val cbl84_record_callarg :
   Cabol_common.Ast.loc ->
   Cabol_common.Ast.loc ->
   string ->
-  unit
+  int
 
 val cbl84_search_refs :
   (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref
 
 val cbl84_record_searchref :
-  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> unit
+  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> int
+
+(** Lane 69 r9, rule 1: exact occurrence identity (see the .ml
+    comment). Binder nodes carry [(name, install-sequence)] pairs;
+    read/argument leaves carry [sequence] lists. Physical identity;
+    rebuilt spine nodes carry their source's identity through the
+    [cbl84_carry_*] functions, set where the copy is made. *)
+val cbl84_tag_binder : Cps_ast.term -> (string * int) list -> unit
+
+val cbl84_tag_occ : Cps_ast.term -> int -> unit
+
+val cbl84_binder_tagged : Cps_ast.term -> (string * int) list
+
+val cbl84_occ_tagged : Cps_ast.term -> int list
+
+val cbl84_carry_binder : from:Cps_ast.term -> to_:Cps_ast.term -> unit
+
+val cbl84_carry_occ : from:Cps_ast.term -> to_:Cps_ast.term -> unit
+
+(** Lane 69 r9, rule 2: coverage gaps (kind, occurrence span,
+    detail). Missing identity never refuses; it is counted here
+    for the report. *)
+val cbl84_coverage_gaps :
+  (string * Cabol_common.Ast.loc * string) list ref
+
+val cbl84_record_gap : string -> Cabol_common.Ast.loc -> string -> unit
 
 val cbl84_tables_clear : unit -> unit
 

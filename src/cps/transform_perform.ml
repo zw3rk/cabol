@@ -3333,9 +3333,10 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      operand span, exactly as the reference checks render it. *)
   (match !Utils.current_stmt_loc with
   | Some stmt_loc ->
-      Utils.cbl84_record_install varying
-        (Transform_expr.write_operand_loc ctx ~target:0)
-        stmt_loc
+      ignore
+        (Utils.cbl84_record_install varying
+           (Transform_expr.write_operand_loc ctx ~target:0)
+           stmt_loc)
   | None -> ());
   (* CBL-62 second: the VARYING counter is an unsubscripted table-element
      write when it names a table field (CBL-57 first if LINKAGE), at the
@@ -3872,12 +3873,14 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
      post-splice scope check (no CPS effect). *)
   (match !Utils.current_stmt_loc with
   | Some stmt_loc ->
-      Utils.cbl84_record_install key_var
-        (Transform_expr.cbl84_map_binder_span ctx stmt_loc key_var)
-        stmt_loc;
-      Utils.cbl84_record_install value_var
-        (Transform_expr.cbl84_map_binder_span ctx stmt_loc value_var)
-        stmt_loc
+      ignore
+        (Utils.cbl84_record_install key_var
+           (Transform_expr.cbl84_map_binder_span ctx stmt_loc key_var)
+           stmt_loc);
+      ignore
+        (Utils.cbl84_record_install value_var
+           (Transform_expr.cbl84_map_binder_span ctx stmt_loc value_var)
+           stmt_loc)
   | None -> ());
   (* Mark key_var / value_var as Data-bound when the declaration
      types them as DATA, so a downstream CALL "data-constr-tag"
@@ -6193,20 +6196,23 @@ let build_call ~ctx ?site spec rest =
             if not (is_linkage_param p) then
               match body_span !Utils.cbl84_unbound_uses p with
               | Some (o, st) ->
-                  Utils.cbl84_record_callarg p o st call_site spec.pname
+                  ignore
+                    (Utils.cbl84_record_callarg p o st call_site
+                       spec.pname)
               | None -> ())
           spec.params;
         List.iter
           (fun r ->
             match body_span !Utils.cbl84_unbound_writes r with
             | Some (o, st) ->
-                Utils.cbl84_record_callarg r o st call_site spec.pname
+                ignore
+                  (Utils.cbl84_record_callarg r o st call_site spec.pname)
             | None -> ())
           spec.results;
         List.iter
           (fun (v, op, anchor, _) ->
             if in_body anchor then
-              Utils.cbl84_record_searchref v op call_site)
+              ignore (Utils.cbl84_record_searchref v op call_site))
           !Utils.cbl84_search_refs
   in
   let () = record_cbl84_call_site () in

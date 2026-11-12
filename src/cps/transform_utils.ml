@@ -214,16 +214,19 @@ let cbl84_callarg_uses : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc *
   ref []
 
 let cbl84_record_callarg name body_op_loc body_stmt_loc site_loc pname =
-  if not
-       (List.exists
-          (fun (n, o, _, c, _, _) ->
-            n = name && o = body_op_loc && c = site_loc)
-          !cbl84_callarg_uses)
-  then
-    cbl84_callarg_uses :=
+  match
+    List.find_opt
+      (fun (n, o, _, c, _, _) ->
+        n = name && o = body_op_loc && c = site_loc)
       !cbl84_callarg_uses
-      @ [ (name, body_op_loc, body_stmt_loc, site_loc, pname,
-            next_cbl84_seq ()) ]
+  with
+  | Some (_, _, _, _, _, q) -> q
+  | None ->
+      let q = next_cbl84_seq () in
+      cbl84_callarg_uses :=
+        !cbl84_callarg_uses
+        @ [ (name, body_op_loc, body_stmt_loc, site_loc, pname, q) ];
+      q
 
 (** Lane 69 r8 (review r7 B2): SEARCH VARYING references. The unrolled
     SEARCH compiles the VARYING operand away (it binds the stepped
@@ -241,40 +244,110 @@ let cbl84_search_refs : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * 
   ref []
 
 let cbl84_record_searchref name vary_op_loc anchor_loc =
-  if not
-       (List.exists
-          (fun (n, _, a, _) -> n = name && a = anchor_loc)
-          !cbl84_search_refs)
-  then
-    cbl84_search_refs :=
-      !cbl84_search_refs @ [ (name, vary_op_loc, anchor_loc, next_cbl84_seq ()) ]
+  match
+    List.find_opt
+      (fun (n, _, a, _) -> n = name && a = anchor_loc)
+      !cbl84_search_refs
+  with
+  | Some (_, _, _, q) -> q
+  | None ->
+      let q = next_cbl84_seq () in
+      cbl84_search_refs :=
+        !cbl84_search_refs @ [ (name, vary_op_loc, anchor_loc, q) ];
+      q
 
 let cbl84_record_install name def_loc stmt_loc =
-  if not
-       (List.exists
-          (fun (n, d, _, _) -> n = name && d = def_loc)
-          !cbl84_flow_installs)
-  then
-    cbl84_flow_installs :=
-      !cbl84_flow_installs @ [ (name, def_loc, stmt_loc, next_cbl84_seq ()) ]
+  match
+    List.find_opt
+      (fun (n, d, _, _) -> n = name && d = def_loc)
+      !cbl84_flow_installs
+  with
+  | Some (_, _, _, q) -> q
+  | None ->
+      let q = next_cbl84_seq () in
+      cbl84_flow_installs :=
+        !cbl84_flow_installs @ [ (name, def_loc, stmt_loc, q) ];
+      q
 
 let cbl84_record_use name op_loc stmt_loc =
-  if not
-       (List.exists
-          (fun (n, o, _, _) -> n = name && o = op_loc)
-          !cbl84_unbound_uses)
-  then
-    cbl84_unbound_uses :=
-      !cbl84_unbound_uses @ [ (name, op_loc, stmt_loc, next_cbl84_seq ()) ]
+  match
+    List.find_opt
+      (fun (n, o, _, _) -> n = name && o = op_loc)
+      !cbl84_unbound_uses
+  with
+  | Some (_, _, _, q) -> q
+  | None ->
+      let q = next_cbl84_seq () in
+      cbl84_unbound_uses :=
+        !cbl84_unbound_uses @ [ (name, op_loc, stmt_loc, q) ];
+      q
 
 let cbl84_record_write name op_loc stmt_loc =
-  if not
-       (List.exists
-          (fun (n, o, _, _) -> n = name && o = op_loc)
-          !cbl84_unbound_writes)
-  then
-    cbl84_unbound_writes :=
-      !cbl84_unbound_writes @ [ (name, op_loc, stmt_loc, next_cbl84_seq ()) ]
+  match
+    List.find_opt
+      (fun (n, o, _, _) -> n = name && o = op_loc)
+      !cbl84_unbound_writes
+  with
+  | Some (_, _, _, q) -> q
+  | None ->
+      let q = next_cbl84_seq () in
+      cbl84_unbound_writes :=
+        !cbl84_unbound_writes @ [ (name, op_loc, stmt_loc, q) ];
+      q
+
+(** Lane 69 r9, rule 1: exact occurrence identity. Every CBL-84
+    record above already carries a globally unique lowering sequence
+    number ([cbl84_seq], one counter for all five tables); the
+    post-splice walk links final-term nodes to records through these
+    registries, never by spelling. Physical node identity ([==]):
+    pasted bodies share stage-1 nodes, so every paste of one
+    occurrence carries its identity with no copy step; rebuilt spine
+    nodes carry their source's identity through [cbl84_carry_*], set
+    where the copy is made. *)
+let cbl84_binder_tags : (Cps_ast.term * (string * int) list) list ref =
+  ref []
+
+let cbl84_occ_tags : (Cps_ast.term * int list) list ref = ref []
+
+let cbl84_tag_binder node pairs =
+  cbl84_binder_tags := (node, pairs) :: !cbl84_binder_tags
+
+let cbl84_tag_occ node seq =
+  cbl84_occ_tags := (node, [ seq ]) :: !cbl84_occ_tags
+
+let cbl84_binder_tagged node =
+  List.concat_map
+    (fun (n, ps) -> if n == node then ps else [])
+    !cbl84_binder_tags
+
+let cbl84_occ_tagged node =
+  List.concat_map
+    (fun (n, qs) -> if n == node then qs else [])
+    !cbl84_occ_tags
+
+let cbl84_carry_binder ~from ~to_ =
+  match cbl84_binder_tagged from with
+  | [] -> ()
+  | ps -> cbl84_binder_tags := (to_, ps) :: !cbl84_binder_tags
+
+let cbl84_carry_occ ~from ~to_ =
+  match cbl84_occ_tagged from with
+  | [] -> ()
+  | qs -> cbl84_occ_tags := (to_, qs) :: !cbl84_occ_tags
+
+(** Lane 69 r9, rule 2: coverage gaps. An occurrence whose identity
+    is missing (an untagged binder dominating a case-only use, an
+    occurrence with no record, a rebuilt node no carry reached) never
+    refuses; the walk records it here — (kind, occurrence span,
+    detail) — for the report. Cleared per compilation with the other
+    tables. *)
+let cbl84_coverage_gaps : (string * Cabol_common.Ast.loc * string) list ref =
+  ref []
+
+let cbl84_record_gap kind at detail =
+  if not (List.exists (fun (k, l, d) -> k = kind && l = at && d = detail)
+            !cbl84_coverage_gaps)
+  then cbl84_coverage_gaps := !cbl84_coverage_gaps @ [ (kind, at, detail) ]
 
 let cbl84_tables_clear () =
   cbl84_seq := 0;
@@ -282,7 +355,10 @@ let cbl84_tables_clear () =
   cbl84_unbound_uses := [];
   cbl84_unbound_writes := [];
   cbl84_callarg_uses := [];
-  cbl84_search_refs := []
+  cbl84_search_refs := [];
+  cbl84_binder_tags := [];
+  cbl84_occ_tags := [];
+  cbl84_coverage_gaps := []
 
 let reset_var_counter () =
   var_counter := 0;
