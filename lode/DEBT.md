@@ -2981,9 +2981,12 @@ conservatism, no regression). Bounded to the recorded cases only
 (lane-80 r2 matrix `r1-movechain` rows at def/O0/b0):
 `move-chain-miss`, `move-chain-branch-agree-miss`,
 `move-chain-loop-varying-miss`, `move-chain-loop-untouched-miss`
-and `move-chain-performed-miss` (both sides fault; the miss texts
-differ), plus the `g2-ba` fault-site row. No wider shared/loop
-fallback is claimed.
+and `move-chain-performed-miss` (both sides fault; each miss row
+changes a base type fault into the intended explicit rejection,
+except `move-chain-performed-miss` at b0, which keeps the identical
+`Expected data constant` on both sides — value evidence in the
+lane-80 r3 scratch cells), plus the `g2-ba` fault-site row. No wider
+shared/loop fallback is claimed.
 
 ## TxInfo-envelope lane 67 (2026-11-11, branch family/txinfo-envelope-20261110)
 
