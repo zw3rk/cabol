@@ -51,6 +51,11 @@ val redefines_splice_write :
   Transform_context.context ->
   string -> Cps_ast.term -> Cps_ast.term option
 
+(** True iff a REDEFINES window covers its whole base field (the
+    splice stores the value verbatim); a partial window stores
+    digit arithmetic, a native integer. *)
+val redefines_window_is_whole : Redefines_types.redefines_info -> bool
+
 (** G3.3: the TLet name a [SetCondition id] write targets (bare
     merge-key binding for singly-declared parents, qualified top
     binding otherwise) — the loop accumulator threads this. *)

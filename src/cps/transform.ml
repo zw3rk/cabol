@@ -2242,19 +2242,46 @@ and transform_stmt_body ctx stmt =
               | None -> PUnIData)
         | _ -> PUnIData
       in
-      let bind_scalar id value =
+      let bind_scalar stored_repr id value =
         (* DEF-B-03: a REDEFINES destination must splice into its base
            field's digits — rebinding the shadow name is invisible to
            the extraction reads. *)
         match Transform_expr.redefines_splice_write ctx id value with
-        | Some splice -> splice
-        | None -> TLet (id, value, mk_value VUnit)
+        | Some splice ->
+            (* Lane 76 r7: the splice writes the REDEFINES base, not
+               [id]. A whole window stores the value verbatim; a
+               partial window stores digit arithmetic (a native
+               integer). *)
+            (match List.assoc_opt id ctx.redefines with
+             | Some (base_field, info) ->
+                 if Transform_expr.redefines_window_is_whole info then
+                   Transform_context.lane76_record_repr ctx base_field
+                     stored_repr
+                 else
+                   Transform_context.lane76_record_repr ctx base_field
+                     Transform_context.Lane76_int
+             | None -> ());
+            splice
+        | None ->
+            (* Lane 76 r7: record the representation this write
+               stores, so later reads observe the reaching write
+               (inert until the r7 consumers read the cell). *)
+            Transform_context.lane76_record_repr ctx id stored_repr;
+            TLet (id, value, mk_value VUnit)
       in
       let unwrap_with primop id =
         let unwrapped = Utils.fresh_var (id ^ "_uw") in
         let k = Utils.fresh_cont (id ^ "_unwrap") in
+        (* Lane 76 r7: the unwrap binds a native of the primop's
+           kind (PUnIData an integer, PUnBData a bytestring). *)
+        let stored_repr =
+          match primop with
+          | PUnBData -> Transform_context.Lane76_bytes
+          | PUnIData -> Transform_context.Lane76_int
+          | _ -> Transform_context.Lane76_unknown
+        in
         TLetCont (k, [unwrapped],
-          bind_scalar id (TVar unwrapped),
+          bind_scalar stored_repr id (TVar unwrapped),
           TPrimApp (primop, [src_term], k))
       in
       (* M2: a linkage group (a Constr) or a USAGE DATA leaf holds raw
@@ -2458,6 +2485,17 @@ and transform_stmt_body ctx stmt =
          BASE's wrapper); an array Data read is raw Data (N1 stores
          raw). [ReprUnknown] is BASE behaviour byte-for-byte. *)
       let src_repr = Transform_expr.lane76_source_repr ctx src.node in
+      (* Lane 76 r7 scaffolding: the stored-term record converts the
+         old classifier until the consumer flip replaces it with the
+         reaching representation (then B1/B2 sources record
+         correctly here too). *)
+      let stored_of_src_repr =
+        match src_repr with
+        | Transform_expr.ReprData -> Transform_context.Lane76_data
+        | Transform_expr.ReprInt -> Transform_context.Lane76_int
+        | Transform_expr.ReprBytes -> Transform_context.Lane76_bytes
+        | Transform_expr.ReprUnknown -> Transform_context.Lane76_unknown
+      in
       let src_is_data_value =
         src_repr = Transform_expr.ReprData
       in
@@ -2483,14 +2521,14 @@ and transform_stmt_body ctx stmt =
           match src_raw_data_desc with
           | None ->
               if src_needs_unwrap then unwrap_with src_unwrap_primop id
-              else bind_scalar id src_term
+              else bind_scalar stored_of_src_repr id src_term
           | Some src_desc -> (
               let dest_keeps_data =
                 match dest_desc with
                 | Some d -> d.usage = Some Data || has_data_children d
                 | None -> false
               in
-              if dest_keeps_data then bind_scalar id src_term
+              if dest_keeps_data then bind_scalar stored_of_src_repr id src_term
               else if has_data_children src_desc then
               Error.raise_located !Utils.current_stmt_loc
                 (Printf.sprintf
@@ -2516,7 +2554,7 @@ and transform_stmt_body ctx stmt =
                  qualified WS scalar keeps its own unwrap below. *)
               (match src.node with
               | OpIdentifier _ when not src_needs_unwrap ->
-                  bind_scalar id src_term
+                  bind_scalar stored_of_src_repr id src_term
               | _ ->
                   unwrap_with
                     (if dest_pic_is_alphanumeric then PUnBData else PUnIData)
@@ -3044,7 +3082,18 @@ and transform_stmt_body ctx stmt =
   | SearchStmt s ->
       transform_search_stmt ctx s
   | CallStmt c ->
-      transform_call_stmt ctx c
+      (* Lane 76 r7: a CALL RETURNING write is unproven (the
+         CALL-name proof stays deleted, controller ruling) — a
+         name it writes no longer proves its old representation
+         for later reads. Invalidated after lowering so the
+         USING reads (lowered inside) still see the pre-call
+         state. Inert until the r7 consumers read the cell. *)
+      let t = transform_call_stmt ctx c in
+      (match c with
+       | { Cabol_common.Ast.returning = Some result; _ } ->
+           Transform_context.lane76_remove_repr ctx result
+       | _ -> ());
+      t
   | ExitPerformStmt ->
       (* Lane 44: transfer to the enclosing loop's exit join
          continuation at once (installed by
@@ -8209,6 +8258,13 @@ and transform_move_corresponding ctx src_record dest_record =
       let qdst =
         Transform_expr.corr_storage_binding dst_top dest_record dest_name
       in
+      (* Lane 76 r7: a corresponding leaf copies its source leaf's
+         value, so the destination binding keeps the source
+         binding's reaching representation (Unknown when the source
+         binding proves nothing, e.g. LINKAGE). Inert until the r7
+         consumers read the cell. *)
+      Transform_context.lane76_record_repr ctx qdst
+        (Transform_context.lane76_lookup_repr ctx qsrc);
       TLet (qdst, mk_var qsrc, mk_value VUnit)
     ) matching_fields in
     Utils.CpsPatterns.sequence moves)
