@@ -96,6 +96,19 @@ val cbl77_collect_decls :
   (string * Cabol_common.Ast.loc * Cabol_common.Ast.data_entry Cabol_common.Ast.node list) list ->
   cbl77_decl list
 
+(** Lane 76 r7: the representation of the value the lowering binds
+    for a user name: raw Plutus Data, a native integer, a native
+    bytestring, or unknown (fall back to main's decision
+    byte-for-byte). *)
+type lane76_value_repr =
+  | Lane76_data
+  | Lane76_int
+  | Lane76_bytes
+  | Lane76_unknown
+
+(** Uppercase user-name spelling used as a [lane76_value_repr] key. *)
+type lane76_repr_key = string
+
 type context = {
   vars : (Cabol_common.Ast.identifier * Cps_ast.var) list;
   linkage_fields : (string * (Cabol_common.Ast.identifier * int) list) list;
@@ -251,7 +264,54 @@ type context = {
       (** Lane 44 r8 (G2): the whole-program binder pre-pass ran, so
           the undeclared-comparison refusal may fire. See the [.ml]
           comment. *)
+  lane76_value_repr : (lane76_repr_key * lane76_value_repr) list ref;
+      (** Lane 76 r7: user-name spelling (uppercase) to the
+          representation of the value a read of that name observes
+          at the current lowering point. See the [.ml] comment. *)
 }
+
+(** Record the representation a lowering bind establishes for [id],
+    shadowing any older entry (straight-line program order: the
+    newest install is the reaching write). *)
+val lane76_record_repr :
+  context -> Cabol_common.Ast.identifier -> lane76_value_repr -> unit
+
+(** Invalidate [id] (lane 76 r8 rule 1): record an explicit
+    [Lane76_unknown] entry, never a removal. *)
+val lane76_invalidate_repr :
+  context -> Cabol_common.Ast.identifier -> unit
+
+(** The reaching representation of [id]: the newest install, or
+    [Lane76_unknown] when nothing proves it. *)
+val lane76_lookup_repr :
+  context -> Cabol_common.Ast.identifier -> lane76_value_repr
+
+(** Join two reaching representations: agreement keeps it, any
+    disagreement is [Lane76_unknown] (main's behaviour
+    byte-for-byte). *)
+val lane76_join_repr :
+  lane76_value_repr -> lane76_value_repr -> lane76_value_repr
+
+(** Snapshot the current record (branch/loop/paragraph merge
+    handling): later [lane76_restore_repr] brings it back,
+    discarding installs made inside the merged region. *)
+val lane76_snapshot_repr : context -> (lane76_repr_key * lane76_value_repr) list
+
+(** Restore a snapshot, discarding the region's installs. *)
+val lane76_restore_repr :
+  context -> (lane76_repr_key * lane76_value_repr) list -> unit
+
+(** Install the join of two branch-end states forked from
+    [entry] (lane 76 r8 rule 1): a key missing from any incoming
+    state counts as that state's value (entry value or
+    [Lane76_unknown]). *)
+val lane76_join_branches :
+  context ->
+  (lane76_repr_key * lane76_value_repr) list ->
+  (lane76_repr_key * lane76_value_repr) list ->
+  (lane76_repr_key * lane76_value_repr) list ->
+  unit
+
 val empty_context : context
 val lookup_var :
   context -> Cabol_common.Ast.identifier -> Cps_ast.var

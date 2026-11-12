@@ -701,10 +701,21 @@ in `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 On the Cardano target, a `MOVE` of a `USAGE DATA` value — a scalar or
 table-element source, `LINKAGE` or `WORKING-STORAGE`, qualified or
 not — into a group item is a located compile error (user decision
-2026-11-11). A group holds one value per member, so a raw Data value
-has no defined landing: before, the scalar form compiled as a silent
-no-op (the members kept their `VALUE` defaults) and the element form
-faulted at run time:
+2026-11-11). The same refusal covers every other source that denotes
+a Data value: a live `SELECT`-bound name (including `UTXO-REFERENCE`
+binds, which hold a `TxOutRef` Data term), a `MAP-OF ... TO DATA`
+iteration binder, an
+`EVALUATE MATCHING` arm bind holding raw Data (a `PIC`-converted bind
+unwraps and is not a Data value), a `CALL ... RETURNING` name
+registered Data-bound, a `SCRIPT-PARAMETERS` name, a `FUNCTION`
+result of Data type (`I-DATA`, `B-DATA`, `LIST-DATA`, `CONSTR-DATA`,
+`HEAD-LIST`, `TAIL-LIST`), and the preamble-bound
+`CURRENT-SPENDING-UTXO` under Spending (a `TxOutRef` Data term).
+`CURRENT-POLICY-ID` is a bytestring, not Data, so it keeps the
+alphanumeric-to-group behaviour. A group holds one value per member, so a
+raw Data value has no defined landing: before, the scalar form
+compiled as a silent no-op (the members kept their `VALUE` defaults)
+and the element form faulted at run time:
 
 ```cobol
        01 GD.
@@ -728,7 +739,11 @@ For `USAGE DATA` sources, `MOVE` is defined as follows: into a
 by the destination `PIC` (the transaction faults when the Data is of
 another kind); into a group it is the refusal above. A `USAGE DATA`
 leaf under a static `OCCURS` group reads raw Data like an own-`OCCURS`
-table leaf.
+table leaf. Writing into a `USAGE DATA` table element takes the
+write's kind: a bytes write (`"abc"`, a `PIC X` scalar) is stored as
+bytes Data (`bData`), an integer write as integer Data (`iData`), and
+a value that is already Data is stored raw — a bytes write no longer
+faults `Expected integer`.
 
 Still legal: a `MOVE` of a group into a `USAGE DATA` item, a
 group-to-group `MOVE`, and every `MOVE` whose destination is a

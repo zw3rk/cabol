@@ -203,6 +203,20 @@ let cbl77_record_display d =
   | top :: _ -> top
 
 (** Transformation context passed through all CPS transforms *)
+
+(** Lane 76 r7: the representation of the value the lowering binds
+    for a user name: raw Plutus Data, a native integer, a native
+    bytestring, or unknown (fall back to main's decision
+    byte-for-byte). *)
+type lane76_value_repr =
+  | Lane76_data
+  | Lane76_int
+  | Lane76_bytes
+  | Lane76_unknown
+
+(** Uppercase user-name spelling used as a [lane76_value_repr] key. *)
+type lane76_repr_key = string
+
 type context = {
   vars : (identifier * var) list;
   (** Variable name mappings *)
@@ -555,7 +569,95 @@ type context = {
       binder lists may set this to [true] to opt into the refusal.
       Set once per program in [Transform.transform_program_
       unlocked]; default [false]. *)
+  lane76_value_repr : (lane76_repr_key * lane76_value_repr) list ref;
+  (** Lane 76 r7: user-name spelling (uppercase) to the
+      representation of the value a read of that name observes at
+      the current lowering point: the representation of the term
+      the lowering itself bound (VALUE initialisation, MOVE/
+      COMPUTE/STRING/SET writes, CALL RETURNING invalidation, loop
+      counter/accumulator installs, MAP/SELECT/MATCHING binder
+      installs, paragraph and branch joins), or [Lane76_unknown]
+      (fall back to main's decision byte-for-byte). A reference
+      cell so every [{ ctx with ... }] copy shares one
+      program-order record, like [string_digits_use]: straight-line
+      lowering order is program order, so a write site's install is
+      visible to every later read; every merge point (IF/EVALUATE
+      arms, loop back-edges and exits, paragraph PERFORM
+      boundaries, scoped binder installs) snapshots, restores and
+      joins explicitly — never leaks across scopes. *)
 }
+
+(** Normalise a user-name spelling to its map key (COBOL names are
+    case-insensitive; the lexer preserves authored case). *)
+let lane76_key id = String.uppercase_ascii id
+
+(** Record the representation a lowering bind establishes for [id],
+    shadowing any older entry (straight-line program order: the
+    newest install is the reaching write). *)
+let lane76_record_repr ctx id repr =
+  ctx.lane76_value_repr :=
+    (lane76_key id, repr) :: !(ctx.lane76_value_repr)
+
+(** Invalidate [id]: the reaching representation is no longer
+    proven (CALL RETURNING, alias writes, merge joins, PERFORM
+    callee effects, loop-carried writes). Lane 76 r8 (rule 1):
+    invalidation records an explicit [Lane76_unknown] entry, never
+    a removal — joins treat a key missing from any incoming state
+    as that state's value (entry value or [Lane76_unknown]), so a
+    name invalidated in all arms is [Lane76_unknown] after the join
+    instead of resurrecting its stale entry fact (review r7 B1). *)
+let lane76_invalidate_repr ctx id =
+  lane76_record_repr ctx id Lane76_unknown
+
+(** The reaching representation of [id]: the newest install, or
+    [Lane76_unknown] when nothing proves it. *)
+let lane76_lookup_repr ctx id =
+  let key = lane76_key id in
+  match List.assoc_opt key !(ctx.lane76_value_repr) with
+  | Some r -> r
+  | None -> Lane76_unknown
+
+(** Join two reaching representations: agreement keeps it, any
+    disagreement is [Lane76_unknown] (main's behaviour
+    byte-for-byte). *)
+let lane76_join_repr a b = if a = b then a else Lane76_unknown
+
+(** Snapshot the current record (branch/loop/paragraph merge
+    handling): later [lane76_restore_repr] brings it back,
+    discarding installs made inside the merged region. *)
+let lane76_snapshot_repr ctx = !(ctx.lane76_value_repr)
+
+(** Restore a snapshot, discarding the region's installs. *)
+let lane76_restore_repr ctx saved = ctx.lane76_value_repr := saved
+
+(** Install the join of two branch-end states. Lane 76 r8
+    (rule 1): [entry] is the state the branches forked from. A key
+    missing from any incoming state counts as that state's value
+    (its entry value, or [Lane76_unknown] when the entry has none)
+    — a name invalidated in all arms is [Lane76_unknown] after the
+    join (review r7 B1). Names untouched on both paths keep their
+    entry state. *)
+let lane76_join_branches ctx entry s_then s_else =
+  let lookup_in s k =
+    match List.assoc_opt k s with
+    | Some r -> r
+    | None -> (
+        match List.assoc_opt k entry with
+        | Some r -> r
+        | None -> Lane76_unknown)
+  in
+  let keys =
+    List.sort_uniq String.compare
+      (List.map fst entry @ List.map fst s_then @ List.map fst s_else)
+  in
+  List.iter
+    (fun k ->
+      match lane76_join_repr (lookup_in s_then k) (lookup_in s_else k) with
+      | Lane76_unknown -> lane76_invalidate_repr ctx k
+      | r ->
+          if lane76_lookup_repr ctx k = r then ()
+          else lane76_record_repr ctx k r)
+    keys
 
 (** Empty context for initialization *)
 let empty_context =
@@ -616,6 +718,7 @@ let empty_context =
     program_bound_names = [];
     data_index_names = [];
     program_binders_available = false;
+    lane76_value_repr = ref [];
   }
 
 (** {2 LINKAGE ScriptContext pieces}

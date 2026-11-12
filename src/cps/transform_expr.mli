@@ -51,6 +51,13 @@ val redefines_splice_write :
   Transform_context.context ->
   string -> Cps_ast.term -> Cps_ast.term option
 
+(** Lane 76 r7: record a write through a REDEFINES alias into its
+    base field (whole window: the value's representation; partial
+    window: native integer). *)
+val lane76_record_splice_write :
+  Transform_context.context ->
+  string -> Transform_context.lane76_value_repr -> unit
+
 (** G3.3: the TLet name a [SetCondition id] write targets (bare
     merge-key binding for singly-declared parents, qualified top
     binding otherwise) — the loop accumulator threads this. *)
@@ -440,6 +447,37 @@ val lane37_storage_holds_int :
   operand_decl ->
   bool
 
+(** Lane 76 r7: the REACHING representation of a MOVE source
+    operand — the representation of the value that actually reaches
+    the MOVE. See the implementation comment for the arms. *)
+val lane76_reaching_repr :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  Transform_context.lane76_value_repr
+
+(** Lane 76 r7: the representation of an already-built stored term.
+    See the implementation comment. *)
+val lane76_repr_of_term :
+  Transform_context.context ->
+  Cps_ast.term -> Transform_context.lane76_value_repr
+
+(** Lane 76 r7: the representation a MAP loop binder holds. See
+    the implementation comment. *)
+val lane76_map_binder_repr :
+  Transform_context.context ->
+  Cabol_common.Ast.identifier -> Transform_context.lane76_value_repr
+
+(** Lane 76 r7: the representation of a WORKING-STORAGE preamble
+    initial-value term — the exact mirror of
+    [Transform_perf.scalar_default]: an integer VALUE (even under
+    USAGE DATA) or a value-less numeric picture binds a native
+    integer; a literal, LOW-VALUE or empty VALUE binds a native
+    bytestring. Anything else (OCCURS list builds and other
+    non-scalar shapes) answers [Lane76_unknown]: bare table names
+    never reach the scalar consumers (CBL-62 refuses them first). *)
+val lane76_repr_of_init_term :
+  Cps_ast.term -> Transform_context.lane76_value_repr
+
 (** Lane 37 round 7 (controller decision 5): the digit width of a
     LINKAGE scalar leaf read ([Some w] iff [name] denotes LINKAGE,
     is not an iteration binder, and its LINKAGE description proves
@@ -615,6 +653,22 @@ val operand_runtime_kind :
   Transform_context.context ->
   Cabol_common.Ast.operand ->
   [ `Int | `Bytes | `Bool | `List | `Data | `Utxo | `Unknown ]
+
+(** Lane 34 round 6/8, round-11 Z1 liveness (lane 76 exposes the
+    existing decision for the CBL-85 MOVE-site test): the proven kind
+    of a MAP iteration binder (from the map's declared MAP-OF
+    key/value types) or a SELECT-bound name (non-UTXO-REFERENCE
+    forms prove Data, UTXO-REFERENCE proves Utxo), or [None] when no
+    live binder/SELECT fact covers the operand. Site-gated like
+    [operand_runtime_kind]: the facts answer at [`Compare]. Fires
+    only for live bindings (not voided by a procedure write,
+    rebind-count checked); term-free. *)
+val lane34_binder_kind :
+  site:operand_read_site ->
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  operand_decl ->
+  [ `Bytes | `Data | `Int | `Utxo ] option
 
 (** Lane 37 round 4: true iff the description's bound value is a
     UPLC integer (mirror of [Transform_perf.scalar_default]). *)

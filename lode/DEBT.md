@@ -3234,3 +3234,94 @@ mem, fee -214.24. Verdicts: 0 differences on the review matrix rerun
 (13 programs x 3 levels x 223 contexts = 8,697 comparisons), the author
 5-level matrix (300 cells) and the 478-source sweep at default/-O0/-O1
 (0 diffs; only probe mint-view programs change).
+
+## Data-group lane 76 (2026-11-11, branch family/data-group-20261111)
+
+### DEBT-CBL85-DATA-ELEM-FUNCTION-ARG: a DATA table element at a typed FUNCTION position always unwraps with unIData (open)
+
+**OPEN (recorded 2026-11-12, lane 76 r2; review r1 N3, pre-existing).**
+Lane 76 ITEM B stores a `USAGE DATA` table element in its writes'
+kind (bytes writes as `bData`), but the FUNCTION-argument read path
+(`prepare_native_args` in `src/cps/transform_expr.ml`) unwraps every
+OCCURS element with `unIData` (the integer fallback: a PIC-less DATA
+element has no PIC X/A to select `unBData`), so a bytes-holding
+element faults at run time:
+
+```cobol
+       01 WS-T USAGE DATA OCCURS 3 TIMES.
+           MOVE "abc" TO WS-T(2).
+           MOVE FUNCTION LENGTH-BYTESTRING(WS-T(2)) TO K.
+```
+
+pluc: `Type mismatch: unIData((B #616263)) failed: expected I
+(integer), got major type 2 (bytestring)`. Probe:
+`T/datagroup/r2/n3-bytes-fn-arg-ws-elem.cabol` (from review r1
+`q3-bytes-fn-arg.cabol`). Pre-existing and independent of lane 76: a
+LINKAGE DATA element holding bytes faults the same way on BASE and
+HEAD (review r1 `q3-fn-arg-linkage`, byte-identical), while a WS DATA
+scalar works (`q3-fn-arg-wsdata`: 1 on both). The element-read path
+for FUNCTION arguments must follow the ITEM B write kind instead of
+the integer fallback.
+
+### DEBT-CBL85-ITEMB-UNPROVEN-BYTES: a CALL-written PIC X name into a DATA table keeps BASE's wrapper (open)
+
+**OPEN (recorded 2026-11-12, lane 76 r5; controller ruling, review r4 B1).**
+The ITEM B bytes wrapper (`bData`) is used only when the source's
+runtime representation is PROVEN bytestring at the `MOVE` (an
+alphanumeric literal, a `FUNCTION`/builtin result the lowering types
+as bytestring, or a declared `PIC X/A` item whose active binding is
+its declaration and whose storage the write fixpoint proves holds
+bytes: `lane76_ws_picx_holds_bytes` in
+`src/cps/transform_expr.ml`). A `CALL ... RETURNING` write records
+`W_never`, killing every proof, and a `MOVE` of a number is a `W_copy`
+of an integer source, so a `PIC X` item written that way anywhere in
+the program is NOT proven and takes BASE's wrapper selection
+byte-for-byte. The one casualty is the round-3 repair
+`r2/q1-call-rewrite-elem`: `MV` (`PIC X(3)`) is written by
+`CALL "map-value-of-key" ... RETURNING MV` and only afterwards
+rewritten with `MOVE "xyz" TO MV`, so `MOVE MV TO WS-T(2)` wraps
+with `iData` and faults `Type mismatch: Expected integer constant`
+on both BASE and HEAD (byte-identical; suite cells
+`test_r2_q1_call_rewrite_elem` and the older duplicate
+`test_call_rewritten_to_data_elem_ok` are fault cells, byte identity
+per `matrix_r5`). Conservative exclusion toward BASE is deliberate: a
+flow-sensitive last-write proof could re-admit the rewrite, but
+shared-paragraph and loop re-entry paths make the program-wide
+exclusion the sound one. Every other round-3/round-4 ITEM B bytes
+repair stays proven under the ruling (direct literals, `PUnBData`
+elements, bytestring `FUNCTION` results, and the unwritten
+`VALUE "zzz"` `PIC X` of `r2/q3-picx-compare`).
+
+### DEBT-CBL85-MARK-FLOW-LENIENCY: the CBL-85 proof stays lenient for CALL-written names (open, accepted)
+
+**OPEN (rewritten 2026-11-12, lane 76 r4; controller ruling, review r3 B1/B2/B3).**
+The CALL-name proof (`lane76_call_returns_data`, the write walk,
+`lane76_data_call_names_of_stmts`, the `ctx.lane76_data_call_names`
+set and both consumers) is deleted: a `CALL` is a statement, never
+a `MOVE` source, so rule (c) never fires through a name. A `MOVE`
+source counts as Data only when proven at the `MOVE`: declared
+`USAGE DATA` (incl. `SCRIPT-PARAMETERS`), the active lane-34
+binder fact (`Data`/`Utxo`), or a direct Data-typed expression (a
+Data `FUNCTION` result, `CURRENT-SPENDING-UTXO`). Exactly these
+forms stay lenient (accepted gap, by controller ruling):
+- every name written by `CALL RETURNING`, declared `PIC` or
+  undeclared: `new-call-no-competing` (a `CALL` into `PIC X(3)`
+  with the group `MOVE` observed as a silent no-op — `GA = 0 AND
+  GB = "abc"` gives 1 on BASE, byte-identical UPLC) and
+  `new-callee-map-undeclared` (BASE 7, byte-identical);
+- pure `EVALUATE MATCHING` arm binds moved into a group
+  (`extra-nested-match`: nested binds with the group `MOVE`
+  observed as a silent no-op — BASE 1, byte-identical; the
+  `q2-match` shape and `x-leniency-match` likewise stay lenient
+  since `lane34_binder_kind` proves nothing for a pure arm bind);
+- `PIC` names with other writes: a plain rewrite
+  (`q1-call-rewrite`, BASE 7, byte-identical) or a competing write
+  in a never-performed paragraph (`x-leniency-call`, silent no-op
+  observed on BASE — `GA = 0 AND GB = "abc"` gives 1,
+  byte-identical).
+Every lenient form above is a silent no-op on BASE too (BASE never
+refuses; the lowering path is untouched when no proof fires), so
+none is a regression. Close by re-proving one of these forms Data
+only under a new controller ruling; the current rules ((a)
+declaration, (b) active binder, (c) direct Data expression) are
+complete.
