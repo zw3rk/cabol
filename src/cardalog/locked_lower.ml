@@ -1151,6 +1151,12 @@ let compile_program ~policy ~filename (program : T.program) =
                 message = error.Locked_schema.message;
               }
       in
+      (* Lane 77r5: the purpose gate (emitted below when every entry
+         clause agrees on a named purpose) unwraps the ScriptInfo on
+         every path before dispatch, rejecting a non-Constr there under
+         every policy, so inlined re-matches of the context are
+         dominated from the start. *)
+      let si_gate_proven = Option.is_some (backend_purpose program) in
       let scope =
         { counter = ref 0;
           env = schema_env;
@@ -1158,6 +1164,8 @@ let compile_program ~policy ~filename (program : T.program) =
           libraries = program.T.libraries;
           filename;
           decoded = Hashtbl.create 16;
+          si_proven = Hashtbl.create 8;
+          si_gate_proven;
           policy;
           terminal = ref false;
         }
