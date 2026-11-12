@@ -10542,6 +10542,5991 @@ let test_r9_handler_loop_group_refusal _ =
     ~budget:None;
   check_refusal ~label:"r9-handler-loop-group-refusal-b0" ~source:src ~needle:"MOVE MV TO GD" ~group:"GD"
     ~budget:(Some 0)
+(* ==== Lane 76 r10 cells: review-r9 minimal/ and new/ probes ====
+   Every cell pins HEAD == BASE (recheck.jsonl, 459 rows: 393 unchanged,
+   66 repaired to BASE, 0 other diffs). Direct twins assert their native
+   values; table and group consumers assert BASE's value; the authorized
+   TEST BEFORE / TIMES / explicit-EXIT handler and nested-MAP group
+   refusals assert CBL-85 with the reaching Data value proven by their
+   direct twin (comment cites it). *)
+
+let d_map_i42 = "Constr 0 [Map [(I 1, I 42)]]"
+
+(* b0-only may-halt paragraph refusal: assert a refusal containing the
+   halting diagnostic (exact text differs from BASE's debug lines). *)
+let check_refuses_with ~label ~source ~substr ~budget =
+  match fork_compile ~label ~source ~budget with
+  | `Ok _ ->
+      assert_failure (label ^ ": expected refusal, but compiled clean")
+  | `Refused text ->
+      assert_bool
+        (label ^ ": expected refusal containing " ^ substr ^ ", got: " ^ text)
+        (count_sub substr text > 0)
+  | `Child_failed msg ->
+      assert_failure (label ^ ": child failed: " ^ msg)
+
+(* Lane 76 r10 probe r10-handler-strptr-direct: HEAD == BASE (program 1.1.0 (con integer 2)) *)
+let test_r10_handler_strptr_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 X PIC X(4) VALUE "aaaa".
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               ADD 1 TO J NOT ON SIZE ERROR MOVE 1 TO MV END-ADD
+               STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING
+           END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-strptr-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-strptr-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-strptr-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-strptr-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))";
+  check_accept_value ~label:"r10-handler-strptr-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))"
+
+(* Lane 76 r10 probe r10-handler-strptr-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_handler_strptr_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 X PIC X(4) VALUE "aaaa".
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               ADD 1 TO J NOT ON SIZE ERROR MOVE 1 TO MV END-ADD
+               STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING
+           END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-strptr-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-strptr-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-strptr-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-strptr-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-handler-strptr-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-handler-strptr-table: HEAD == BASE (program 1.1.0 (con data (I 2))) *)
+let test_r10_handler_strptr_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 X PIC X(4) VALUE "aaaa".
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               ADD 1 TO J NOT ON SIZE ERROR MOVE 1 TO MV END-ADD
+               STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING
+           END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-strptr-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-strptr-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-strptr-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-strptr-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))";
+  check_accept_value ~label:"r10-handler-strptr-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))"
+
+(* Lane 76 r10 probe r10-handler-unsptr-direct: HEAD == BASE (program 1.1.0 (con integer 3)) *)
+let test_r10_handler_unsptr_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 X PIC X(4) VALUE "aaaa".
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               ADD 1 TO J NOT ON SIZE ERROR MOVE 1 TO MV END-ADD
+               UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING
+           END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-unsptr-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-unsptr-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-unsptr-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-unsptr-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 3))";
+  check_accept_value ~label:"r10-handler-unsptr-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 3))"
+
+(* Lane 76 r10 probe r10-handler-unsptr-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_handler_unsptr_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 X PIC X(4) VALUE "aaaa".
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               ADD 1 TO J NOT ON SIZE ERROR MOVE 1 TO MV END-ADD
+               UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING
+           END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-unsptr-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-unsptr-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-unsptr-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-unsptr-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-handler-unsptr-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-handler-unsptr-table: HEAD == BASE (program 1.1.0 (con data (I 3))) *)
+let test_r10_handler_unsptr_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 X PIC X(4) VALUE "aaaa".
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               ADD 1 TO J NOT ON SIZE ERROR MOVE 1 TO MV END-ADD
+               UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING
+           END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-unsptr-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-unsptr-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-unsptr-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-unsptr-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 3)))";
+  check_accept_value ~label:"r10-handler-unsptr-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 3)))"
+
+(* Lane 76 r10 probe r10-handler-unstal-direct: HEAD == BASE (program 1.1.0 (con integer 2)) *)
+let test_r10_handler_unstal_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 X PIC X(4) VALUE "aaaa".
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               ADD 1 TO J NOT ON SIZE ERROR MOVE 1 TO MV END-ADD
+               UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING
+           END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-unstal-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-unstal-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-unstal-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-unstal-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))";
+  check_accept_value ~label:"r10-handler-unstal-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))"
+
+(* Lane 76 r10 probe r10-handler-unstal-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_handler_unstal_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 X PIC X(4) VALUE "aaaa".
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               ADD 1 TO J NOT ON SIZE ERROR MOVE 1 TO MV END-ADD
+               UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING
+           END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-unstal-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-unstal-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-unstal-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-unstal-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-handler-unstal-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-handler-unstal-table: HEAD == BASE (program 1.1.0 (con data (I 2))) *)
+let test_r10_handler_unstal_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 X PIC X(4) VALUE "aaaa".
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               ADD 1 TO J NOT ON SIZE ERROR MOVE 1 TO MV END-ADD
+               UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING
+           END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-unstal-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-unstal-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-unstal-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-unstal-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))";
+  check_accept_value ~label:"r10-handler-unstal-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))"
+
+(* Lane 76 r10 probe r10-map-after-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_map_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM VARYING MV, VD IN MD CONTINUE END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-map-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-map-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-map-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-map-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-map-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-map-after-group: authorized refusal: reaching value is Data (twin map-after-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_map_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM VARYING MV, VD IN MD CONTINUE END-PERFORM END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-map-after-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-map-after-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-map-after-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_map_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM VARYING MV, VD IN MD CONTINUE END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-map-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-map-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-map-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-map-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-map-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-map-times-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_map_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM VARYING MV, VD IN MD CONTINUE END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-map-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-map-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-map-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-map-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-map-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-map-times-group: authorized refusal: reaching value is Data (twin map-times-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_map_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM VARYING MV, VD IN MD CONTINUE END-PERFORM END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-map-times-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-map-times-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-map-times-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_map_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM VARYING MV, VD IN MD CONTINUE END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-map-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-map-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-map-times-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-map-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-map-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-map-vary-after-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_map_vary_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 PERFORM VARYING MV, VD IN MD CONTINUE END-PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-map-vary-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-map-vary-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-map-vary-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-map-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-map-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-map-vary-after-group: authorized refusal: reaching value is Data (twin map-vary-after-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_map_vary_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 PERFORM VARYING MV, VD IN MD CONTINUE END-PERFORM END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-map-vary-after-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-map-vary-after-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-map-vary-after-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_map_vary_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MD MAP-OF INTEGER TO DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL 1 = 1 PERFORM VARYING MV, VD IN MD CONTINUE END-PERFORM END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-map-vary-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-map-vary-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-map-vary-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-map-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-map-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_map_i42) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-minimal-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r10_minimal_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD
+           END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-minimal-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-minimal-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-minimal-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-minimal-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r10-minimal-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r10 probe r10-minimal-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_minimal_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD
+           END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-minimal-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-minimal-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-minimal-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-minimal-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-minimal-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-minimal-table: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+let test_r10_minimal_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 MV PIC 9 VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1
+               ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD
+           END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-minimal-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-minimal-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-minimal-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-minimal-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-minimal-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r10 probe r10-comphandler-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r10_comphandler_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r10-comphandler-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r10 probe r10-comphandler-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_comphandler_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-comphandler-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-comphandler-after-table: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+let test_r10_comphandler_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-comphandler-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r10 probe r10-comphandler-before-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_comphandler_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE MOVE 2 TO J END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-comphandler-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-comphandler-before-group: authorized refusal: reaching value is Data (twin comphandler-before-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_comphandler_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE MOVE 2 TO J END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-comphandler-before-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-comphandler-before-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-comphandler-before-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_comphandler_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE MOVE 2 TO J END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-before-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-comphandler-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-comphandler-exit-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_comphandler_exit_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE EXIT PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-exit-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-exit-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-exit-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-exit-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-comphandler-exit-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-comphandler-exit-group: authorized refusal: reaching value is Data (twin comphandler-exit-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_comphandler_exit_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE EXIT PERFORM END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-comphandler-exit-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-comphandler-exit-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-comphandler-exit-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_comphandler_exit_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE EXIT PERFORM END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-exit-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-exit-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-exit-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-comphandler-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-comphandler-times-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_comphandler_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-comphandler-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-comphandler-times-group: authorized refusal: reaching value is Data (twin comphandler-times-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_comphandler_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-comphandler-times-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-comphandler-times-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-comphandler-times-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_comphandler_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-times-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-comphandler-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-comphandler-vary-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r10_comphandler_vary_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-vary-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-vary-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-vary-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r10-comphandler-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r10 probe r10-comphandler-vary-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_comphandler_vary_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-vary-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-vary-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-vary-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-comphandler-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-comphandler-vary-after-table: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+let test_r10_comphandler_vary_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 COMPUTE J = 1 NOT ON SIZE ERROR MOVE 42 TO MV END-COMPUTE END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-comphandler-vary-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-comphandler-vary-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-comphandler-vary-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-comphandler-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-comphandler-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r10 probe r10-handler-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r10_handler_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r10-handler-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r10 probe r10-handler-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_handler_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-handler-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-handler-after-table: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+let test_r10_handler_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-handler-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r10 probe r10-handler-before-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_handler_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 2 TO J END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-handler-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-handler-before-group: authorized refusal: reaching value is Data (twin handler-before-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_handler_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 2 TO J END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-handler-before-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-handler-before-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-handler-before-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_handler_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD MOVE 2 TO J END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-before-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-handler-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-handler-exit-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_handler_exit_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD EXIT PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-exit-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-exit-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-exit-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-exit-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-handler-exit-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-handler-exit-group: authorized refusal: reaching value is Data (twin handler-exit-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_handler_exit_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD EXIT PERFORM END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-handler-exit-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-handler-exit-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-handler-exit-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_handler_exit_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD EXIT PERFORM END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-exit-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-exit-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-exit-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-handler-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-handler-times-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_handler_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-handler-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-handler-times-group: authorized refusal: reaching value is Data (twin handler-times-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_handler_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-handler-times-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-handler-times-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-handler-times-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_handler_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-times-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-handler-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-handler-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-handler-vary-after-direct: shared fault on both sides: Memory limit exceeded *)
+let test_r10_handler_vary_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-vary-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-vary-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-vary-after-direct: child failed: " ^ msg)
+  in
+  check_fault ~label:"r10-handler-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-handler-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+
+(* Lane 76 r10 probe r10-handler-vary-after-group: shared fault on both sides: Memory limit exceeded *)
+let test_r10_handler_vary_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-vary-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-vary-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-vary-after-group: child failed: " ^ msg)
+  in
+  check_fault ~label:"r10-handler-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-handler-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+
+(* Lane 76 r10 probe r10-handler-vary-after-table: shared fault on both sides: Memory limit exceeded *)
+let test_r10_handler_vary_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 ADD 1 TO J NOT ON SIZE ERROR MOVE 42 TO MV END-ADD END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-handler-vary-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-handler-vary-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-handler-vary-after-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r10-handler-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-handler-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+
+(* Lane 76 r10 probe r10-matching-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r10_matching_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-matching-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r10-matching-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r10 probe r10-matching-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_matching_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-matching-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-matching-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-matching-after-table: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+let test_r10_matching_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-matching-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-matching-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r10 probe r10-matching-before-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_matching_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE MOVE 2 TO J END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-matching-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-matching-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-matching-before-group: authorized refusal: reaching value is Data (twin matching-before-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_matching_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE MOVE 2 TO J END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-matching-before-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-matching-before-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-matching-before-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_matching_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE MOVE 2 TO J END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-matching-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-before-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-matching-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-matching-exit-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_matching_exit_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE EXIT PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-matching-exit-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-exit-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-exit-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-exit-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-matching-exit-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-matching-exit-group: authorized refusal: reaching value is Data (twin matching-exit-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_matching_exit_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE EXIT PERFORM END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-matching-exit-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-matching-exit-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-matching-exit-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_matching_exit_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE EXIT PERFORM END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-matching-exit-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-exit-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-exit-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-matching-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-matching-times-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_matching_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-matching-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-matching-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-matching-times-group: authorized refusal: reaching value is Data (twin matching-times-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_matching_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-matching-times-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-matching-times-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-matching-times-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_matching_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-matching-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-times-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-matching-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-matching-vary-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r10_matching_vary_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-matching-vary-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-vary-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-vary-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r10-matching-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r10 probe r10-matching-vary-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_matching_vary_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-matching-vary-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-vary-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-vary-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-matching-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-matching-vary-after-table: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+let test_r10_matching_vary_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+          05 TX.
+             10 FILLER PIC X.
+          05 RDM.
+             10 FILLER PIC X.
+          05 SCRIPT-INFO.
+             10 DATUM.
+                15 MM USAGE DATA.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 EVALUATE MATCHING MM WHEN CONSTR 0 (MV) CONTINUE WHEN OTHER CONTINUE END-EVALUATE END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-matching-vary-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-matching-vary-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-matching-vary-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-matching-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-matching-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r10 probe r10-nested-search-after-1-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_nested_search_after_1_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM P END-PERFORM.
+           GOBACK RETURNING MV.
+       P.
+           PERFORM Q.
+       Q.
+           SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-nested-search-after-1-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-nested-search-after-1-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-nested-search-after-1-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-nested-search-after-1-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-nested-search-after-1-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-nested-search-after-1-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_nested_search_after_1_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM P END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       P.
+           PERFORM Q.
+       Q.
+           SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-nested-search-after-1-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-nested-search-after-1-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-nested-search-after-1-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-nested-search-after-1-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-nested-search-after-1-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-nested-search-after-1-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_nested_search_after_1_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM P END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       P.
+           PERFORM Q.
+       Q.
+           SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-nested-search-after-1-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-nested-search-after-1-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-nested-search-after-1-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-nested-search-after-1-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-nested-search-after-1-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-nested-search-after-2-direct: def/O0 accept like BASE (program 1.1.0 (con integer 1)); b0 refuses on both sides (budget-forced may-halt paragraph) *)
+let test_r10_nested_search_after_2_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM P END-PERFORM.
+           GOBACK RETURNING MV.
+       P.
+           PERFORM Q.
+           PERFORM Q.
+       Q.
+           SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-nested-search-after-2-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-nested-search-after-2-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-nested-search-after-2-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-nested-search-after-2-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_refuses_with ~label:"r10-nested-search-after-2-direct-b0" ~source:src ~substr:"may halt"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-nested-search-after-2-group: def/O0 accept like BASE (program 1.1.0 (con integer 7)); b0 refuses on both sides (budget-forced may-halt paragraph) *)
+let test_r10_nested_search_after_2_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM P END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       P.
+           PERFORM Q.
+           PERFORM Q.
+       Q.
+           SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-nested-search-after-2-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-nested-search-after-2-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-nested-search-after-2-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-nested-search-after-2-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_refuses_with ~label:"r10-nested-search-after-2-group-b0" ~source:src ~substr:"may halt"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-nested-search-after-2-table: def/O0 accept like BASE (program 1.1.0 (con data (I 1))); b0 refuses on both sides (budget-forced may-halt paragraph) *)
+let test_r10_nested_search_after_2_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 PERFORM P END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       P.
+           PERFORM Q.
+           PERFORM Q.
+       Q.
+           SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-nested-search-after-2-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-nested-search-after-2-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-nested-search-after-2-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-nested-search-after-2-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_refuses_with ~label:"r10-nested-search-after-2-table-b0" ~source:src ~substr:"may halt"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-nested-search-times-1-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_nested_search_times_1_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM P END-PERFORM.
+           GOBACK RETURNING MV.
+       P.
+           PERFORM Q.
+       Q.
+           SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-nested-search-times-1-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-nested-search-times-1-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-nested-search-times-1-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-nested-search-times-1-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-nested-search-times-1-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-nested-search-times-1-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_nested_search_times_1_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM P END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       P.
+           PERFORM Q.
+       Q.
+           SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-nested-search-times-1-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-nested-search-times-1-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-nested-search-times-1-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-nested-search-times-1-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-nested-search-times-1-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-nested-search-times-1-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_nested_search_times_1_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM P END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       P.
+           PERFORM Q.
+       Q.
+           SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-nested-search-times-1-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-nested-search-times-1-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-nested-search-times-1-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-nested-search-times-1-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-nested-search-times-1-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-nested-search-times-2-direct: def/O0 accept like BASE (program 1.1.0 (con integer 1)); b0 refuses on both sides (budget-forced may-halt paragraph) *)
+let test_r10_nested_search_times_2_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM P END-PERFORM.
+           GOBACK RETURNING MV.
+       P.
+           PERFORM Q.
+           PERFORM Q.
+       Q.
+           SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-nested-search-times-2-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-nested-search-times-2-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-nested-search-times-2-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-nested-search-times-2-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_refuses_with ~label:"r10-nested-search-times-2-direct-b0" ~source:src ~substr:"may halt"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-nested-search-times-2-group: def/O0 accept like BASE (program 1.1.0 (con integer 7)); b0 refuses on both sides (budget-forced may-halt paragraph) *)
+let test_r10_nested_search_times_2_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM P END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       P.
+           PERFORM Q.
+           PERFORM Q.
+       Q.
+           SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-nested-search-times-2-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-nested-search-times-2-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-nested-search-times-2-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-nested-search-times-2-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_refuses_with ~label:"r10-nested-search-times-2-group-b0" ~source:src ~substr:"may halt"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-nested-search-times-2-table: def/O0 accept like BASE (program 1.1.0 (con data (I 1))); b0 refuses on both sides (budget-forced may-halt paragraph) *)
+let test_r10_nested_search_times_2_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES PERFORM P END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       P.
+           PERFORM Q.
+           PERFORM Q.
+       Q.
+           SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-nested-search-times-2-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-nested-search-times-2-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-nested-search-times-2-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-nested-search-times-2-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_refuses_with ~label:"r10-nested-search-times-2-table-b0" ~source:src ~substr:"may halt"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-search-after-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_search_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-search-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-search-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_search_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-search-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-search-after-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_search_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-search-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-search-before-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_search_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH MOVE 2 TO J END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-search-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-search-before-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_search_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH MOVE 2 TO J END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-search-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-search-before-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_search_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH MOVE 2 TO J END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-before-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-search-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-search-exit-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_search_exit_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH EXIT PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-exit-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-exit-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-exit-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-exit-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-search-exit-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-search-exit-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_search_exit_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH EXIT PERFORM END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-exit-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-exit-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-exit-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-exit-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-search-exit-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-search-exit-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_search_exit_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH EXIT PERFORM END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-exit-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-exit-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-exit-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-search-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-search-times-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_search_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-search-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-search-times-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_search_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-search-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-search-times-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_search_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-times-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-search-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-search-vary-after-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_search_vary_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-vary-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-vary-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-vary-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-search-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-search-vary-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_search_vary_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-vary-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-vary-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-vary-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-search-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-search-vary-after-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_search_vary_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       01 TAB PIC 9 OCCURS 2 TIMES INDEXED BY MV.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 SEARCH ALL TAB WHEN MV = 1 CONTINUE END-SEARCH END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-search-vary-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-search-vary-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-search-vary-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-search-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-search-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-strptr-after-direct: HEAD == BASE (program 1.1.0 (con integer 2)) *)
+let test_r10_strptr_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))";
+  check_accept_value ~label:"r10-strptr-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))"
+
+(* Lane 76 r10 probe r10-strptr-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_strptr_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-strptr-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-strptr-after-table: HEAD == BASE (program 1.1.0 (con data (I 2))) *)
+let test_r10_strptr_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))";
+  check_accept_value ~label:"r10-strptr-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))"
+
+(* Lane 76 r10 probe r10-strptr-before-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_strptr_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM UNTIL J = 2 STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING MOVE 2 TO J END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-strptr-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-strptr-before-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_strptr_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM UNTIL J = 2 STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING MOVE 2 TO J END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-strptr-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-strptr-before-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_strptr_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM UNTIL J = 2 STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING MOVE 2 TO J END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-before-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-strptr-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-strptr-exit-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_strptr_exit_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING EXIT PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-exit-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-exit-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-exit-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-exit-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-strptr-exit-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-strptr-exit-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_strptr_exit_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING EXIT PERFORM END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-exit-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-exit-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-exit-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-exit-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-strptr-exit-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-strptr-exit-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_strptr_exit_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING EXIT PERFORM END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-exit-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-exit-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-exit-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-strptr-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-strptr-times-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_strptr_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-strptr-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-strptr-times-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_strptr_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-strptr-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-strptr-times-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_strptr_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-times-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-strptr-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-strptr-vary-after-direct: HEAD == BASE (program 1.1.0 (con integer 2)) *)
+let test_r10_strptr_vary_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-vary-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-vary-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-vary-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))";
+  check_accept_value ~label:"r10-strptr-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))"
+
+(* Lane 76 r10 probe r10-strptr-vary-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_strptr_vary_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-vary-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-vary-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-vary-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-strptr-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-strptr-vary-after-table: HEAD == BASE (program 1.1.0 (con data (I 2))) *)
+let test_r10_strptr_vary_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 STRING "b" DELIMITED BY SIZE INTO X WITH POINTER MV END-STRING END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-strptr-vary-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-strptr-vary-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-strptr-vary-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-strptr-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))";
+  check_accept_value ~label:"r10-strptr-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))"
+
+(* Lane 76 r10 probe r10-subhandler-after-direct: HEAD == BASE (program 1.1.0 (con integer 42)) *)
+let test_r10_subhandler_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-subhandler-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))";
+  check_accept_value ~label:"r10-subhandler-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 42))"
+
+(* Lane 76 r10 probe r10-subhandler-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_subhandler_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-subhandler-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-subhandler-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-subhandler-after-table: HEAD == BASE (program 1.1.0 (con data (I 42))) *)
+let test_r10_subhandler_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-subhandler-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))";
+  check_accept_value ~label:"r10-subhandler-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 42)))"
+
+(* Lane 76 r10 probe r10-subhandler-before-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_subhandler_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT MOVE 2 TO J END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-subhandler-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-subhandler-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-subhandler-before-group: authorized refusal: reaching value is Data (twin subhandler-before-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_subhandler_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT MOVE 2 TO J END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-subhandler-before-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-subhandler-before-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-subhandler-before-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_subhandler_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM UNTIL J = 2 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT MOVE 2 TO J END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-before-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-subhandler-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-subhandler-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-subhandler-exit-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_subhandler_exit_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT EXIT PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-exit-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-exit-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-exit-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-subhandler-exit-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-subhandler-exit-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-subhandler-exit-group: authorized refusal: reaching value is Data (twin subhandler-exit-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_subhandler_exit_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT EXIT PERFORM END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-subhandler-exit-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-subhandler-exit-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-subhandler-exit-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_subhandler_exit_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT EXIT PERFORM END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-exit-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-exit-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-exit-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-subhandler-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-subhandler-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-subhandler-times-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_subhandler_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-subhandler-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-subhandler-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-subhandler-times-group: authorized refusal: reaching value is Data (twin subhandler-times-direct BASE (program 1.1.0 (con data (I 7)))); BASE silent no-op 7 *)
+let test_r10_subhandler_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  check_refusal ~label:"r10-subhandler-times-group" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:None;
+  check_refusal ~label:"r10-subhandler-times-group-b0" ~source:src ~needle:"MOVE MV TO GD." ~group:"GD"
+    ~budget:(Some 0)
+
+(* Lane 76 r10 probe r10-subhandler-times-table: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
+let test_r10_subhandler_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM 1 TIMES SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-times-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-subhandler-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-subhandler-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
+
+(* Lane 76 r10 probe r10-subhandler-vary-after-direct: shared fault on both sides: Memory limit exceeded *)
+let test_r10_subhandler_vary_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-vary-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-vary-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-vary-after-direct: child failed: " ^ msg)
+  in
+  check_fault ~label:"r10-subhandler-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-subhandler-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+
+(* Lane 76 r10 probe r10-subhandler-vary-after-group: shared fault on both sides: Memory limit exceeded *)
+let test_r10_subhandler_vary_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-vary-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-vary-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-vary-after-group: child failed: " ^ msg)
+  in
+  check_fault ~label:"r10-subhandler-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-subhandler-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+
+(* Lane 76 r10 probe r10-subhandler-vary-after-table: shared fault on both sides: Memory limit exceeded *)
+let test_r10_subhandler_vary_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE FUNCTION I-DATA(7) TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 SUBTRACT 1 FROM J NOT ON SIZE ERROR MOVE 42 TO MV END-SUBTRACT END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-subhandler-vary-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-subhandler-vary-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-subhandler-vary-after-table: child failed: " ^ msg)
+  in
+  check_fault ~label:"r10-subhandler-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded";
+  check_fault ~label:"r10-subhandler-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~head:"Memory limit exceeded"
+
+(* Lane 76 r10 probe r10-unsptr-after-direct: HEAD == BASE (program 1.1.0 (con integer 3)) *)
+let test_r10_unsptr_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 3))";
+  check_accept_value ~label:"r10-unsptr-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 3))"
+
+(* Lane 76 r10 probe r10-unsptr-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_unsptr_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-unsptr-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-unsptr-after-table: HEAD == BASE (program 1.1.0 (con data (I 3))) *)
+let test_r10_unsptr_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 3)))";
+  check_accept_value ~label:"r10-unsptr-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 3)))"
+
+(* Lane 76 r10 probe r10-unsptr-before-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_unsptr_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM UNTIL J = 2 UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING MOVE 2 TO J END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-unsptr-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-unsptr-before-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_unsptr_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM UNTIL J = 2 UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING MOVE 2 TO J END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-unsptr-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-unsptr-before-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_unsptr_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM UNTIL J = 2 UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING MOVE 2 TO J END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-before-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-unsptr-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-unsptr-exit-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_unsptr_exit_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING EXIT PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-exit-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-exit-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-exit-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-exit-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-unsptr-exit-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-unsptr-exit-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_unsptr_exit_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING EXIT PERFORM END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-exit-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-exit-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-exit-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-exit-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-unsptr-exit-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-unsptr-exit-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_unsptr_exit_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING EXIT PERFORM END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-exit-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-exit-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-exit-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-unsptr-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-unsptr-times-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_unsptr_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-unsptr-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-unsptr-times-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_unsptr_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-unsptr-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-unsptr-times-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_unsptr_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-times-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-unsptr-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-unsptr-vary-after-direct: HEAD == BASE (program 1.1.0 (con integer 3)) *)
+let test_r10_unsptr_vary_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-vary-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-vary-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-vary-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 3))";
+  check_accept_value ~label:"r10-unsptr-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 3))"
+
+(* Lane 76 r10 probe r10-unsptr-vary-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_unsptr_vary_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-vary-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-vary-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-vary-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-unsptr-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-unsptr-vary-after-table: HEAD == BASE (program 1.1.0 (con data (I 3))) *)
+let test_r10_unsptr_vary_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 UNSTRING "a,b" DELIMITED BY "," INTO X WITH POINTER MV END-UNSTRING END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unsptr-vary-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unsptr-vary-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unsptr-vary-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unsptr-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 3)))";
+  check_accept_value ~label:"r10-unsptr-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 3)))"
+
+(* Lane 76 r10 probe r10-unstal-after-direct: HEAD == BASE (program 1.1.0 (con integer 2)) *)
+let test_r10_unstal_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))";
+  check_accept_value ~label:"r10-unstal-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))"
+
+(* Lane 76 r10 probe r10-unstal-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_unstal_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-unstal-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-unstal-after-table: HEAD == BASE (program 1.1.0 (con data (I 2))) *)
+let test_r10_unstal_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER UNTIL 1 = 1 UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))";
+  check_accept_value ~label:"r10-unstal-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))"
+
+(* Lane 76 r10 probe r10-unstal-before-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_unstal_before_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM UNTIL J = 2 UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING MOVE 2 TO J END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-before-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-before-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-before-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-before-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-unstal-before-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-unstal-before-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_unstal_before_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM UNTIL J = 2 UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING MOVE 2 TO J END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-before-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-before-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-before-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-before-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-unstal-before-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-unstal-before-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_unstal_before_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM UNTIL J = 2 UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING MOVE 2 TO J END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-before-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-before-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-before-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-before-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-unstal-before-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-unstal-exit-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_unstal_exit_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING EXIT PERFORM END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-exit-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-exit-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-exit-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-exit-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-unstal-exit-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-unstal-exit-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_unstal_exit_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING EXIT PERFORM END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-exit-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-exit-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-exit-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-exit-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-unstal-exit-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-unstal-exit-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_unstal_exit_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING EXIT PERFORM END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-exit-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-exit-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-exit-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-exit-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-unstal-exit-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-unstal-times-direct: HEAD == BASE (program 1.1.0 (con integer 1)) *)
+let test_r10_unstal_times_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-times-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-times-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-times-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-times-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))";
+  check_accept_value ~label:"r10-unstal-times-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 1))"
+
+(* Lane 76 r10 probe r10-unstal-times-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_unstal_times_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-times-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-times-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-times-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-times-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-unstal-times-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-unstal-times-table: HEAD == BASE (program 1.1.0 (con data (I 1))) *)
+let test_r10_unstal_times_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM 1 TIMES UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-times-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-times-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-times-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-times-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))";
+  check_accept_value ~label:"r10-unstal-times-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 1)))"
+
+(* Lane 76 r10 probe r10-unstal-vary-after-direct: HEAD == BASE (program 1.1.0 (con integer 2)) *)
+let test_r10_unstal_vary_after_direct _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING END-PERFORM.
+           GOBACK RETURNING MV.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-vary-after-direct" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-vary-after-direct: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-vary-after-direct: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-vary-after-direct" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))";
+  check_accept_value ~label:"r10-unstal-vary-after-direct-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 2))"
+
+(* Lane 76 r10 probe r10-unstal-vary-after-group: HEAD == BASE (program 1.1.0 (con integer 7)) *)
+let test_r10_unstal_vary_after_group _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING END-PERFORM.
+           MOVE MV TO GD.
+           GOBACK RETURNING GA.
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-vary-after-group" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-vary-after-group: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-vary-after-group: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-vary-after-group" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))";
+  check_accept_value ~label:"r10-unstal-vary-after-group-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con integer 7))"
+
+(* Lane 76 r10 probe r10-unstal-vary-after-table: HEAD == BASE (program 1.1.0 (con data (I 2))) *)
+let test_r10_unstal_vary_after_table _ =
+  require_pluc ();
+  let src = {|       IDENTIFICATION DIVISION.
+       CONTRACT-ID. PROBE.
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WT USAGE DATA OCCURS 1 TIMES.
+       01 MV PIC 9(4) VALUE 0.
+       01 J PIC 9 VALUE 0.
+       01 X PIC X(4) VALUE "aaaa".
+       01 GD.
+          05 GA PIC 9 VALUE 7.
+       PROCEDURE DIVISION.
+       MAIN-LOGIC.
+           MOVE 1 TO MV.
+           PERFORM WITH TEST AFTER VARYING J FROM 1 BY 1 UNTIL J = 1 UNSTRING "a,b" DELIMITED BY "," INTO X TALLYING IN MV END-UNSTRING END-PERFORM.
+           MOVE MV TO WT(1).
+           GOBACK RETURNING WT(1).
+       END CONTRACT PROBE.
+|} in
+  let compile budget =
+    match fork_compile ~label:"r10-unstal-vary-after-table" ~source:src ~budget with
+    | `Ok uplc -> uplc
+    | `Refused text ->
+        assert_failure ("r10-unstal-vary-after-table: refused: " ^ text)
+    | `Child_failed msg ->
+        assert_failure ("r10-unstal-vary-after-table: child failed: " ^ msg)
+  in
+  check_accept_value ~label:"r10-unstal-vary-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))";
+  check_accept_value ~label:"r10-unstal-vary-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 2)))"
+
+
 let suite =
   "reg_CBL85_move_data_to_group"
   >::: [
@@ -10865,6 +16850,160 @@ let suite =
          "r9-aux-unsptr-para-group-fault" >:: test_r9_aux_unsptr_para_group_fault;
          "r9-aux-unstal-para-group-fault" >:: test_r9_aux_unstal_para_group_fault;
          "r9-handler-loop-group-refusal" >:: test_r9_handler_loop_group_refusal;
+         (* Lane 76 r10 review-r9 probes. *)
+         "r10-handler-strptr-direct" >:: test_r10_handler_strptr_direct;
+         "r10-handler-strptr-group" >:: test_r10_handler_strptr_group;
+         "r10-handler-strptr-table" >:: test_r10_handler_strptr_table;
+         "r10-handler-unsptr-direct" >:: test_r10_handler_unsptr_direct;
+         "r10-handler-unsptr-group" >:: test_r10_handler_unsptr_group;
+         "r10-handler-unsptr-table" >:: test_r10_handler_unsptr_table;
+         "r10-handler-unstal-direct" >:: test_r10_handler_unstal_direct;
+         "r10-handler-unstal-group" >:: test_r10_handler_unstal_group;
+         "r10-handler-unstal-table" >:: test_r10_handler_unstal_table;
+         "r10-map-after-direct" >:: test_r10_map_after_direct;
+         "r10-map-after-group" >:: test_r10_map_after_group;
+         "r10-map-after-table" >:: test_r10_map_after_table;
+         "r10-map-times-direct" >:: test_r10_map_times_direct;
+         "r10-map-times-group" >:: test_r10_map_times_group;
+         "r10-map-times-table" >:: test_r10_map_times_table;
+         "r10-map-vary-after-direct" >:: test_r10_map_vary_after_direct;
+         "r10-map-vary-after-group" >:: test_r10_map_vary_after_group;
+         "r10-map-vary-after-table" >:: test_r10_map_vary_after_table;
+         "r10-minimal-direct" >:: test_r10_minimal_direct;
+         "r10-minimal-group" >:: test_r10_minimal_group;
+         "r10-minimal-table" >:: test_r10_minimal_table;
+         "r10-comphandler-after-direct" >:: test_r10_comphandler_after_direct;
+         "r10-comphandler-after-group" >:: test_r10_comphandler_after_group;
+         "r10-comphandler-after-table" >:: test_r10_comphandler_after_table;
+         "r10-comphandler-before-direct" >:: test_r10_comphandler_before_direct;
+         "r10-comphandler-before-group" >:: test_r10_comphandler_before_group;
+         "r10-comphandler-before-table" >:: test_r10_comphandler_before_table;
+         "r10-comphandler-exit-direct" >:: test_r10_comphandler_exit_direct;
+         "r10-comphandler-exit-group" >:: test_r10_comphandler_exit_group;
+         "r10-comphandler-exit-table" >:: test_r10_comphandler_exit_table;
+         "r10-comphandler-times-direct" >:: test_r10_comphandler_times_direct;
+         "r10-comphandler-times-group" >:: test_r10_comphandler_times_group;
+         "r10-comphandler-times-table" >:: test_r10_comphandler_times_table;
+         "r10-comphandler-vary-after-direct" >:: test_r10_comphandler_vary_after_direct;
+         "r10-comphandler-vary-after-group" >:: test_r10_comphandler_vary_after_group;
+         "r10-comphandler-vary-after-table" >:: test_r10_comphandler_vary_after_table;
+         "r10-handler-after-direct" >:: test_r10_handler_after_direct;
+         "r10-handler-after-group" >:: test_r10_handler_after_group;
+         "r10-handler-after-table" >:: test_r10_handler_after_table;
+         "r10-handler-before-direct" >:: test_r10_handler_before_direct;
+         "r10-handler-before-group" >:: test_r10_handler_before_group;
+         "r10-handler-before-table" >:: test_r10_handler_before_table;
+         "r10-handler-exit-direct" >:: test_r10_handler_exit_direct;
+         "r10-handler-exit-group" >:: test_r10_handler_exit_group;
+         "r10-handler-exit-table" >:: test_r10_handler_exit_table;
+         "r10-handler-times-direct" >:: test_r10_handler_times_direct;
+         "r10-handler-times-group" >:: test_r10_handler_times_group;
+         "r10-handler-times-table" >:: test_r10_handler_times_table;
+         "r10-handler-vary-after-direct" >:: test_r10_handler_vary_after_direct;
+         "r10-handler-vary-after-group" >:: test_r10_handler_vary_after_group;
+         "r10-handler-vary-after-table" >:: test_r10_handler_vary_after_table;
+         "r10-matching-after-direct" >:: test_r10_matching_after_direct;
+         "r10-matching-after-group" >:: test_r10_matching_after_group;
+         "r10-matching-after-table" >:: test_r10_matching_after_table;
+         "r10-matching-before-direct" >:: test_r10_matching_before_direct;
+         "r10-matching-before-group" >:: test_r10_matching_before_group;
+         "r10-matching-before-table" >:: test_r10_matching_before_table;
+         "r10-matching-exit-direct" >:: test_r10_matching_exit_direct;
+         "r10-matching-exit-group" >:: test_r10_matching_exit_group;
+         "r10-matching-exit-table" >:: test_r10_matching_exit_table;
+         "r10-matching-times-direct" >:: test_r10_matching_times_direct;
+         "r10-matching-times-group" >:: test_r10_matching_times_group;
+         "r10-matching-times-table" >:: test_r10_matching_times_table;
+         "r10-matching-vary-after-direct" >:: test_r10_matching_vary_after_direct;
+         "r10-matching-vary-after-group" >:: test_r10_matching_vary_after_group;
+         "r10-matching-vary-after-table" >:: test_r10_matching_vary_after_table;
+         "r10-nested-search-after-1-direct" >:: test_r10_nested_search_after_1_direct;
+         "r10-nested-search-after-1-group" >:: test_r10_nested_search_after_1_group;
+         "r10-nested-search-after-1-table" >:: test_r10_nested_search_after_1_table;
+         "r10-nested-search-after-2-direct" >:: test_r10_nested_search_after_2_direct;
+         "r10-nested-search-after-2-group" >:: test_r10_nested_search_after_2_group;
+         "r10-nested-search-after-2-table" >:: test_r10_nested_search_after_2_table;
+         "r10-nested-search-times-1-direct" >:: test_r10_nested_search_times_1_direct;
+         "r10-nested-search-times-1-group" >:: test_r10_nested_search_times_1_group;
+         "r10-nested-search-times-1-table" >:: test_r10_nested_search_times_1_table;
+         "r10-nested-search-times-2-direct" >:: test_r10_nested_search_times_2_direct;
+         "r10-nested-search-times-2-group" >:: test_r10_nested_search_times_2_group;
+         "r10-nested-search-times-2-table" >:: test_r10_nested_search_times_2_table;
+         "r10-search-after-direct" >:: test_r10_search_after_direct;
+         "r10-search-after-group" >:: test_r10_search_after_group;
+         "r10-search-after-table" >:: test_r10_search_after_table;
+         "r10-search-before-direct" >:: test_r10_search_before_direct;
+         "r10-search-before-group" >:: test_r10_search_before_group;
+         "r10-search-before-table" >:: test_r10_search_before_table;
+         "r10-search-exit-direct" >:: test_r10_search_exit_direct;
+         "r10-search-exit-group" >:: test_r10_search_exit_group;
+         "r10-search-exit-table" >:: test_r10_search_exit_table;
+         "r10-search-times-direct" >:: test_r10_search_times_direct;
+         "r10-search-times-group" >:: test_r10_search_times_group;
+         "r10-search-times-table" >:: test_r10_search_times_table;
+         "r10-search-vary-after-direct" >:: test_r10_search_vary_after_direct;
+         "r10-search-vary-after-group" >:: test_r10_search_vary_after_group;
+         "r10-search-vary-after-table" >:: test_r10_search_vary_after_table;
+         "r10-strptr-after-direct" >:: test_r10_strptr_after_direct;
+         "r10-strptr-after-group" >:: test_r10_strptr_after_group;
+         "r10-strptr-after-table" >:: test_r10_strptr_after_table;
+         "r10-strptr-before-direct" >:: test_r10_strptr_before_direct;
+         "r10-strptr-before-group" >:: test_r10_strptr_before_group;
+         "r10-strptr-before-table" >:: test_r10_strptr_before_table;
+         "r10-strptr-exit-direct" >:: test_r10_strptr_exit_direct;
+         "r10-strptr-exit-group" >:: test_r10_strptr_exit_group;
+         "r10-strptr-exit-table" >:: test_r10_strptr_exit_table;
+         "r10-strptr-times-direct" >:: test_r10_strptr_times_direct;
+         "r10-strptr-times-group" >:: test_r10_strptr_times_group;
+         "r10-strptr-times-table" >:: test_r10_strptr_times_table;
+         "r10-strptr-vary-after-direct" >:: test_r10_strptr_vary_after_direct;
+         "r10-strptr-vary-after-group" >:: test_r10_strptr_vary_after_group;
+         "r10-strptr-vary-after-table" >:: test_r10_strptr_vary_after_table;
+         "r10-subhandler-after-direct" >:: test_r10_subhandler_after_direct;
+         "r10-subhandler-after-group" >:: test_r10_subhandler_after_group;
+         "r10-subhandler-after-table" >:: test_r10_subhandler_after_table;
+         "r10-subhandler-before-direct" >:: test_r10_subhandler_before_direct;
+         "r10-subhandler-before-group" >:: test_r10_subhandler_before_group;
+         "r10-subhandler-before-table" >:: test_r10_subhandler_before_table;
+         "r10-subhandler-exit-direct" >:: test_r10_subhandler_exit_direct;
+         "r10-subhandler-exit-group" >:: test_r10_subhandler_exit_group;
+         "r10-subhandler-exit-table" >:: test_r10_subhandler_exit_table;
+         "r10-subhandler-times-direct" >:: test_r10_subhandler_times_direct;
+         "r10-subhandler-times-group" >:: test_r10_subhandler_times_group;
+         "r10-subhandler-times-table" >:: test_r10_subhandler_times_table;
+         "r10-subhandler-vary-after-direct" >:: test_r10_subhandler_vary_after_direct;
+         "r10-subhandler-vary-after-group" >:: test_r10_subhandler_vary_after_group;
+         "r10-subhandler-vary-after-table" >:: test_r10_subhandler_vary_after_table;
+         "r10-unsptr-after-direct" >:: test_r10_unsptr_after_direct;
+         "r10-unsptr-after-group" >:: test_r10_unsptr_after_group;
+         "r10-unsptr-after-table" >:: test_r10_unsptr_after_table;
+         "r10-unsptr-before-direct" >:: test_r10_unsptr_before_direct;
+         "r10-unsptr-before-group" >:: test_r10_unsptr_before_group;
+         "r10-unsptr-before-table" >:: test_r10_unsptr_before_table;
+         "r10-unsptr-exit-direct" >:: test_r10_unsptr_exit_direct;
+         "r10-unsptr-exit-group" >:: test_r10_unsptr_exit_group;
+         "r10-unsptr-exit-table" >:: test_r10_unsptr_exit_table;
+         "r10-unsptr-times-direct" >:: test_r10_unsptr_times_direct;
+         "r10-unsptr-times-group" >:: test_r10_unsptr_times_group;
+         "r10-unsptr-times-table" >:: test_r10_unsptr_times_table;
+         "r10-unsptr-vary-after-direct" >:: test_r10_unsptr_vary_after_direct;
+         "r10-unsptr-vary-after-group" >:: test_r10_unsptr_vary_after_group;
+         "r10-unsptr-vary-after-table" >:: test_r10_unsptr_vary_after_table;
+         "r10-unstal-after-direct" >:: test_r10_unstal_after_direct;
+         "r10-unstal-after-group" >:: test_r10_unstal_after_group;
+         "r10-unstal-after-table" >:: test_r10_unstal_after_table;
+         "r10-unstal-before-direct" >:: test_r10_unstal_before_direct;
+         "r10-unstal-before-group" >:: test_r10_unstal_before_group;
+         "r10-unstal-before-table" >:: test_r10_unstal_before_table;
+         "r10-unstal-exit-direct" >:: test_r10_unstal_exit_direct;
+         "r10-unstal-exit-group" >:: test_r10_unstal_exit_group;
+         "r10-unstal-exit-table" >:: test_r10_unstal_exit_table;
+         "r10-unstal-times-direct" >:: test_r10_unstal_times_direct;
+         "r10-unstal-times-group" >:: test_r10_unstal_times_group;
+         "r10-unstal-times-table" >:: test_r10_unstal_times_table;
+         "r10-unstal-vary-after-direct" >:: test_r10_unstal_vary_after_direct;
+         "r10-unstal-vary-after-group" >:: test_r10_unstal_vary_after_group;
+         "r10-unstal-vary-after-table" >:: test_r10_unstal_vary_after_table;
          "r6-qualified-fallback" >:: test_r6_qualified_fallback;
          "r6-occurs-element-bytes" >:: test_r6_occurs_element_bytes;
          "r6-occurs-picx-numeric-init" >:: test_r6_occurs_picx_numeric_init;
