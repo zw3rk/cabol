@@ -243,72 +243,143 @@ let cbl84_record_callarg name body_op_loc body_stmt_loc site_loc pname body_seq 
 let cbl84_search_refs : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref =
   ref []
 
-let cbl84_record_searchref name vary_op_loc anchor_loc =
-  match
-    List.find_opt
-      (fun (n, _, a, _) -> n = name && a = anchor_loc)
-      !cbl84_search_refs
-  with
-  | Some (_, _, _, q) -> q
-  | None ->
-      let q = next_cbl84_seq () in
-      cbl84_search_refs :=
-        !cbl84_search_refs @ [ (name, vary_op_loc, anchor_loc, q) ];
-      q
-
-let cbl84_record_install name def_loc stmt_loc =
-  match
-    List.find_opt
-      (fun (n, d, _, _) -> n = name && d = def_loc)
-      !cbl84_flow_installs
-  with
-  | Some (_, _, _, q) -> q
-  | None ->
-      let q = next_cbl84_seq () in
-      cbl84_flow_installs :=
-        !cbl84_flow_installs @ [ (name, def_loc, stmt_loc, q) ];
-      q
-
-let cbl84_record_use name op_loc stmt_loc =
-  match
-    List.find_opt
-      (fun (n, o, _, _) -> n = name && o = op_loc)
-      !cbl84_unbound_uses
-  with
-  | Some (_, _, _, q) -> q
-  | None ->
-      let q = next_cbl84_seq () in
-      cbl84_unbound_uses :=
-        !cbl84_unbound_uses @ [ (name, op_loc, stmt_loc, q) ];
-      q
-
-let cbl84_record_write name op_loc stmt_loc =
-  match
-    List.find_opt
-      (fun (n, o, _, _) -> n = name && o = op_loc)
-      !cbl84_unbound_writes
-  with
-  | Some (_, _, _, q) -> q
-  | None ->
-      let q = next_cbl84_seq () in
-      cbl84_unbound_writes :=
-        !cbl84_unbound_writes @ [ (name, op_loc, stmt_loc, q) ];
-      q
-
-(** Lane 69 r9 FIX-1: exact occurrence lookup. A re-lowered shared
-    body (parameter shadowing binds what stage 1 saw unbound)
-    rebuilds its leaves; the rebuilt leaf of the same source
-    occurrence carries the same identity. Both key fields are
-    compared exactly — the source spelling and the operand span the
-    record was made with — never case-folded, never contained. *)
-let cbl84_find_use_exact name op_loc =
-  match
-    List.find_opt
-      (fun (n, o, _, _) -> n = name && o = op_loc)
-      !cbl84_unbound_uses
-  with
-  | Some (_, _, _, q) -> Some q
+(** Lane 69 r10: parser-assigned occurrence identity for a token
+    string object. [occ_id_of names name] is the per-parse id the
+    parser assigned to this exact occurrence ([==]), or [None] for a
+    desugared or synthesized identifier with no source occurrence. *)
+let occ_id_of names name =
+  match List.find_opt (fun (s, _, _) -> s == name) names with
+  | Some (_, q, _) -> Some q
   | None -> None
+
+(** Lane 69 r10: occurrence-keyed record allocation. Each table maps a
+    parser occurrence id to the lowering sequence allocated for it, so
+    one source occurrence re-recorded (re-lowered shared bodies,
+    repeated lowering passes) reuses its sequence, while separate
+    occurrences — including two COPY expansions of one copybook line
+    (same spelling, same span, distinct ids) — always allocate fresh
+    sequences. A request with no occurrence id (generated plumbing:
+    desugared or synthesized identifiers) keeps the legacy
+    spelling-and-span dedup; plumbing has no source occurrence to
+    share. *)
+let cbl84_install_by_occ : (int, int) Hashtbl.t = Hashtbl.create 64
+let cbl84_use_by_occ : (int, int) Hashtbl.t = Hashtbl.create 64
+let cbl84_write_by_occ : (int, int) Hashtbl.t = Hashtbl.create 64
+let cbl84_search_by_occ : (int, int) Hashtbl.t = Hashtbl.create 64
+
+let cbl84_record_searchref ?(occ = None) name vary_op_loc anchor_loc =
+  match occ with
+  | Some q0 -> (
+      match Hashtbl.find_opt cbl84_search_by_occ q0 with
+      | Some q -> q
+      | None ->
+          let q = next_cbl84_seq () in
+          Hashtbl.replace cbl84_search_by_occ q0 q;
+          cbl84_search_refs :=
+            !cbl84_search_refs @ [ (name, vary_op_loc, anchor_loc, q) ];
+          q)
+  | None -> (
+      match
+        List.find_opt
+          (fun (n, _, a, _) -> n = name && a = anchor_loc)
+          !cbl84_search_refs
+      with
+      | Some (_, _, _, q) -> q
+      | None ->
+          let q = next_cbl84_seq () in
+          cbl84_search_refs :=
+            !cbl84_search_refs @ [ (name, vary_op_loc, anchor_loc, q) ];
+          q)
+
+let cbl84_record_install ?(occ = None) name def_loc stmt_loc =
+  match occ with
+  | Some q0 -> (
+      match Hashtbl.find_opt cbl84_install_by_occ q0 with
+      | Some q -> q
+      | None ->
+          let q = next_cbl84_seq () in
+          Hashtbl.replace cbl84_install_by_occ q0 q;
+          cbl84_flow_installs :=
+            !cbl84_flow_installs @ [ (name, def_loc, stmt_loc, q) ];
+          q)
+  | None -> (
+      match
+        List.find_opt
+          (fun (n, d, _, _) -> n = name && d = def_loc)
+          !cbl84_flow_installs
+      with
+      | Some (_, _, _, q) -> q
+      | None ->
+          let q = next_cbl84_seq () in
+          cbl84_flow_installs :=
+            !cbl84_flow_installs @ [ (name, def_loc, stmt_loc, q) ];
+          q)
+
+let cbl84_record_use ?(occ = None) name op_loc stmt_loc =
+  match occ with
+  | Some q0 -> (
+      match Hashtbl.find_opt cbl84_use_by_occ q0 with
+      | Some q -> q
+      | None ->
+          let q = next_cbl84_seq () in
+          Hashtbl.replace cbl84_use_by_occ q0 q;
+          cbl84_unbound_uses :=
+            !cbl84_unbound_uses @ [ (name, op_loc, stmt_loc, q) ];
+          q)
+  | None -> (
+      match
+        List.find_opt
+          (fun (n, o, _, _) -> n = name && o = op_loc)
+          !cbl84_unbound_uses
+      with
+      | Some (_, _, _, q) -> q
+      | None ->
+          let q = next_cbl84_seq () in
+          cbl84_unbound_uses :=
+            !cbl84_unbound_uses @ [ (name, op_loc, stmt_loc, q) ];
+          q)
+
+let cbl84_record_write ?(occ = None) name op_loc stmt_loc =
+  match occ with
+  | Some q0 -> (
+      match Hashtbl.find_opt cbl84_write_by_occ q0 with
+      | Some q -> q
+      | None ->
+          let q = next_cbl84_seq () in
+          Hashtbl.replace cbl84_write_by_occ q0 q;
+          cbl84_unbound_writes :=
+            !cbl84_unbound_writes @ [ (name, op_loc, stmt_loc, q) ];
+          q)
+  | None -> (
+      match
+        List.find_opt
+          (fun (n, o, _, _) -> n = name && o = op_loc)
+          !cbl84_unbound_writes
+      with
+      | Some (_, _, _, q) -> q
+      | None ->
+          let q = next_cbl84_seq () in
+          cbl84_unbound_writes :=
+            !cbl84_unbound_writes @ [ (name, op_loc, stmt_loc, q) ];
+          q)
+
+(** Lane 69 r9 FIX-1 (lane 69 r10: occurrence-keyed): exact
+    occurrence lookup. A re-lowered shared body (parameter shadowing
+    binds what stage 1 saw unbound) rebuilds its leaves; the rebuilt
+    leaf of the same source occurrence carries the same identity —
+    now the parser-assigned occurrence id, never a spelling or span
+    comparison. [None] when the occurrence has no record. *)
+let cbl84_find_use_exact ?(occ = None) name op_loc =
+  match occ with
+  | Some q0 -> Hashtbl.find_opt cbl84_use_by_occ q0
+  | None -> (
+      match
+        List.find_opt
+          (fun (n, o, _, _) -> n = name && o = op_loc)
+          !cbl84_unbound_uses
+      with
+      | Some (_, _, _, q) -> Some q
+      | None -> None)
 
 (** Lane 69 r9, rule 1: exact occurrence identity. Every CBL-84
     record above already carries a globally unique lowering sequence
@@ -369,6 +440,10 @@ let cbl84_record_gap kind at detail =
   then cbl84_coverage_gaps := !cbl84_coverage_gaps @ [ (kind, at, detail) ]
 
 let cbl84_tables_clear () =
+  Hashtbl.reset cbl84_install_by_occ;
+  Hashtbl.reset cbl84_use_by_occ;
+  Hashtbl.reset cbl84_write_by_occ;
+  Hashtbl.reset cbl84_search_by_occ;
   cbl84_seq := 0;
   cbl84_flow_installs := [];
   cbl84_unbound_uses := [];

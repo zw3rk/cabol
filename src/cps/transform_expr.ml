@@ -4316,7 +4316,7 @@ let check_plain_write_target ctx ?(introduction = false) ~target name =
         | Some l -> l
         | None -> dummy_loc
       in
-      ignore (Utils.cbl84_record_write name at stmt_loc)
+      ignore (Utils.cbl84_record_write ~occ:(Utils.occ_id_of ctx.occ_identities name) name at stmt_loc)
   | _ -> ());
   if ctx.cbl57_active then
     match linkage_base_of ctx name with
@@ -4340,7 +4340,7 @@ let record_cbl84_unbound_write ctx ~target name =
         | Some l -> l
         | None -> dummy_loc
       in
-      ignore (Utils.cbl84_record_write name at stmt_loc)
+      ignore (Utils.cbl84_record_write ~occ:(Utils.occ_id_of ctx.occ_identities name) name at stmt_loc)
   | _ -> ()
 
 (** [check_qualified_write_target ctx ~target field records]: for a
@@ -10704,7 +10704,7 @@ let lower_length_of ctx expr kind ws_desc read_scalar list_name =
                 | Some l -> l
                 | None -> dummy_loc
               in
-              Some (Utils.cbl84_record_use list_name op_loc stmt_loc)
+              Some (Utils.cbl84_record_use ~occ:(Utils.occ_id_of ctx.occ_identities list_name) list_name op_loc stmt_loc)
           | _ -> None
          in
          let k = fresh_cont "len" in
@@ -10797,7 +10797,7 @@ let rec transform_identifier ?(skip_cbl77 = false) ?loc ctx id =
                  it exactly. *)
               let v = mk_var local in
               let op_loc, _ = cbl84_unbound_spans ctx ?loc id in
-              (match Utils.cbl84_find_use_exact id op_loc with
+              (match Utils.cbl84_find_use_exact ~occ:(Utils.occ_id_of ctx.occ_identities id) id op_loc with
               | Some q -> Utils.cbl84_tag_occ v q
               | None -> ());
               (v, kind)
@@ -10843,7 +10843,7 @@ let rec transform_identifier ?(skip_cbl77 = false) ?loc ctx id =
                  sequence). Pasted bodies share this leaf, so every
                  paste carries the identity with no copy step. *)
               let op_loc, stmt_loc = cbl84_unbound_spans ctx ?loc id in
-              let q = Utils.cbl84_record_use id op_loc stmt_loc in
+              let q = Utils.cbl84_record_use ~occ:(Utils.occ_id_of ctx.occ_identities id) id op_loc stmt_loc in
               let v = mk_var (lookup_var ctx id) in
               Utils.cbl84_tag_occ v q;
               (v, K_unknown)
@@ -13607,7 +13607,9 @@ let refuse_undeclared_search_varying ctx table_name v =
        match !Utils.current_stmt_loc with
        | Some stmt_loc ->
            ignore
-             (Utils.cbl84_record_searchref v
+             (Utils.cbl84_record_searchref
+                ~occ:(Utils.occ_id_of ctx.occ_identities v)
+                v
                 (write_operand_loc ctx ~target:0)
                 stmt_loc)
        | None -> ())

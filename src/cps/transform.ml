@@ -4977,7 +4977,11 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
                   Transform_expr.write_operand_loc ctx ~target:0
               | _ -> stmt_loc
             in
-            Some (v, Utils.cbl84_record_install v def_loc stmt_loc))
+            Some
+              ( v,
+                Utils.cbl84_record_install
+                  ~occ:(Utils.occ_id_of ctx.occ_identities v)
+                  v def_loc stmt_loc ))
           stepped
     | None -> []
   in
@@ -7795,7 +7799,10 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
                 if b = "_" then None
                 else
                   Some
-                    (b, Utils.cbl84_record_install b stmt_loc stmt_loc))
+                    ( b,
+                      Utils.cbl84_record_install
+                        ~occ:(Utils.occ_id_of ctx.occ_identities b)
+                        b stmt_loc stmt_loc ))
               arm.arm_binds)
           arms
     | None -> []

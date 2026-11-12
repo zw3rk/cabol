@@ -3388,7 +3388,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     match !Utils.current_stmt_loc with
     | Some stmt_loc ->
         Some
-          (Utils.cbl84_record_install varying
+          (Utils.cbl84_record_install ~occ:(Utils.occ_id_of ctx.occ_identities varying) varying
              (Transform_expr.write_operand_loc ctx ~target:0)
              stmt_loc)
     | None -> None
@@ -3976,12 +3976,12 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     match !Utils.current_stmt_loc with
     | Some stmt_loc ->
         ( Some
-            (Utils.cbl84_record_install key_var
+            (Utils.cbl84_record_install ~occ:(Utils.occ_id_of ctx.occ_identities key_var) key_var
                (Transform_expr.cbl84_map_binder_span ctx stmt_loc
                   key_var)
                stmt_loc),
           Some
-            (Utils.cbl84_record_install value_var
+            (Utils.cbl84_record_install ~occ:(Utils.occ_id_of ctx.occ_identities value_var) value_var
                (Transform_expr.cbl84_map_binder_span ctx stmt_loc
                   value_var)
                stmt_loc) )

@@ -47,17 +47,34 @@ val cbl84_unbound_uses :
 val cbl84_unbound_writes :
   (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref
 
+(** Lane 69 r10: parser-assigned occurrence identity (see the .ml
+    comment). *)
+val occ_id_of :
+  (string * int * Cabol_common.Ast.loc) list -> string -> int option
+
 val cbl84_record_install :
-  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> int
+  ?occ:int option ->
+  string ->
+  Cabol_common.Ast.loc ->
+  Cabol_common.Ast.loc ->
+  int
 
 val cbl84_record_use :
-  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> int
+  ?occ:int option ->
+  string ->
+  Cabol_common.Ast.loc ->
+  Cabol_common.Ast.loc ->
+  int
 
 val cbl84_record_write :
-  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> int
+  ?occ:int option ->
+  string ->
+  Cabol_common.Ast.loc ->
+  Cabol_common.Ast.loc ->
+  int
 
 val cbl84_find_use_exact :
-  string -> Cabol_common.Ast.loc -> int option
+  ?occ:int option -> string -> Cabol_common.Ast.loc -> int option
 
 (** Lane 69 r9 FIX-1: a shared call-site argument copies its body
     occurrence, so the record carries that occurrence's own sequence
@@ -87,7 +104,11 @@ val cbl84_search_refs :
   (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref
 
 val cbl84_record_searchref :
-  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> int
+  ?occ:int option ->
+  string ->
+  Cabol_common.Ast.loc ->
+  Cabol_common.Ast.loc ->
+  int
 
 (** Lane 69 r9, rule 1: exact occurrence identity (see the .ml
     comment). Binder nodes carry [(name, install-sequence)] pairs;

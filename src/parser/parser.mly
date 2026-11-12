@@ -2948,7 +2948,10 @@ subtract_statement:
    write targets (COMPUTE extra_dests, UNSTRING targets) keep their
    operand locations for write_spans. *)
 located_identifier:
-  | id = IDENTIFIER { (id, mk_loc $startpos(id) $endpos(id)) }
+  | id = IDENTIFIER
+    { (* Lane 69 r10: the write-destination occurrence carries identity. *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
+      (id, mk_loc $startpos(id) $endpos(id)) }
 
 compute_statement:
   (* #152 — multi-target COMPUTE: `COMPUTE A B C = expr` binds
@@ -2964,6 +2967,8 @@ compute_statement:
                               not_on_size_error = None }) $startpos $endpos in
       cbl57_record_write_span stmt
         (mk_loc $startpos(dest) $endpos(dest) :: List.map snd extra_dests);
+      (* Lane 69 r10: the COMPUTE destination occurrence carries identity. *)
+      ignore (cbl84_note_occ dest $startpos(dest) $endpos(dest));
       stmt }
   | COMPUTE dest = IDENTIFIER extra_dests = list(located_identifier)
     EQUAL expr = arithmetic_expression
@@ -2975,6 +2980,8 @@ compute_statement:
                               not_on_size_error = nose }) $startpos $endpos in
       cbl57_record_write_span stmt
         (mk_loc $startpos(dest) $endpos(dest) :: List.map snd extra_dests);
+      (* Lane 69 r10: the COMPUTE destination occurrence carries identity. *)
+      ignore (cbl84_note_occ dest $startpos(dest) $endpos(dest));
       stmt }
 
 (* Size error handlers: at least one of ON SIZE ERROR or NOT ON SIZE ERROR
@@ -3004,6 +3011,9 @@ inspect_statement:
       cbl57_record_write_span stmt
         [mk_loc $startpos(target) $endpos(target);
          mk_loc $startpos(counter) $endpos(counter)];
+      (* Lane 69 r10: the INSPECT write occurrences carry identity. *)
+      ignore (cbl84_note_occ target $startpos(target) $endpos(target));
+      ignore (cbl84_note_occ counter $startpos(counter) $endpos(counter));
       stmt }
   | INSPECT target = IDENTIFIER
     REPLACING mode = inspect_replacing_mode
@@ -3013,6 +3023,8 @@ inspect_statement:
                                        search; replacement })
               $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(target) $endpos(target)];
+      (* Lane 69 r10: the INSPECT write occurrence carries identity. *)
+      ignore (cbl84_note_occ target $startpos(target) $endpos(target));
       stmt }
 
 inspect_for:
@@ -3153,7 +3165,10 @@ signature_qualifier:
   | OF qual = IDENTIFIER { qual }
 
 of_identifier:
-  | OF qual = IDENTIFIER { qual }
+  | OF qual = IDENTIFIER
+    { (* Lane 69 r10: the qualifier read occurrence carries identity. *)
+      ignore (cbl84_note_occ qual $startpos(qual) $endpos(qual));
+      qual }
 
 time_range_subject_clause:
   | OF t = IDENTIFIER OF c = IDENTIFIER
@@ -3275,13 +3290,19 @@ string_statement:
       cbl57_record_write_span stmt
         (mk_loc $startpos(target) $endpos(target)
          :: (match pointer with None -> [] | Some (_, ploc) -> [ploc]));
+      (* Lane 69 r10: the STRING destination occurrence carries identity. *)
+      ignore (cbl84_note_occ target $startpos(target) $endpos(target));
       stmt }
 
 string_pointer_clause:
   | WITH_KW POINTER pointer = IDENTIFIER
-    { (pointer, mk_loc $startpos(pointer) $endpos(pointer)) }
+    { (* Lane 69 r10: the pointer write occurrence carries identity. *)
+      ignore (cbl84_note_occ pointer $startpos(pointer) $endpos(pointer));
+      (pointer, mk_loc $startpos(pointer) $endpos(pointer)) }
   | POINTER pointer = IDENTIFIER
-    { (pointer, mk_loc $startpos(pointer) $endpos(pointer)) }
+    { (* Lane 69 r10: the pointer write occurrence carries identity. *)
+      ignore (cbl84_note_occ pointer $startpos(pointer) $endpos(pointer));
+      (pointer, mk_loc $startpos(pointer) $endpos(pointer)) }
 
 string_source:
   | op = operand DELIMITED BY delimiter = operand
@@ -3321,25 +3342,35 @@ unstring_options:
 unstring_option:
   | pointer = string_pointer_clause { `Pointer pointer }
   | TALLYING counter = IDENTIFIER
-    { `Tallying (counter, mk_loc $startpos(counter) $endpos(counter)) }
+    { (* Lane 69 r10: the tallying write occurrence carries identity. *)
+      ignore (cbl84_note_occ counter $startpos(counter) $endpos(counter));
+      `Tallying (counter, mk_loc $startpos(counter) $endpos(counter)) }
   | TALLYING IN counter = IDENTIFIER
-    { `Tallying (counter, mk_loc $startpos(counter) $endpos(counter)) }
+    { (* Lane 69 r10: the tallying write occurrence carries identity. *)
+      ignore (cbl84_note_occ counter $startpos(counter) $endpos(counter));
+      `Tallying (counter, mk_loc $startpos(counter) $endpos(counter)) }
 
 set_statement:
   | SET id = IDENTIFIER TO value = operand
     (* CBL-57 write_spans order: [id]. *)
     { let stmt = mk_node (SetStmt (SetIndex (id, value))) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(id) $endpos(id)];
+      (* Lane 69 r10: the SET write occurrence carries identity. *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
       stmt }
   | SET id = IDENTIFIER TO TRUE
     (* CBL-57 write_spans order: [id]. *)
     { let stmt = mk_node (SetStmt (SetCondition (id, true))) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(id) $endpos(id)];
+      (* Lane 69 r10: the SET write occurrence carries identity. *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
       stmt }
   | SET id = IDENTIFIER TO FALSE
     (* CBL-57 write_spans order: [id]. *)
     { let stmt = mk_node (SetStmt (SetCondition (id, false))) $startpos $endpos in
       cbl57_record_write_span stmt [mk_loc $startpos(id) $endpos(id)];
+      (* Lane 69 r10: the SET write occurrence carries identity. *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
       stmt }
 
 search_statement:
@@ -3407,7 +3438,10 @@ call_using_clause:
   | USING params = nonempty_list(operand) { params }
 
 call_returning_clause:
-  | RETURNING id = IDENTIFIER { (id, mk_loc $startpos(id) $endpos(id)) }
+  | RETURNING id = IDENTIFIER
+    { (* Lane 69 r10: the RETURNING write occurrence carries identity. *)
+      ignore (cbl84_note_occ id $startpos(id) $endpos(id));
+      (id, mk_loc $startpos(id) $endpos(id)) }
 
 because_clause:
   | BECAUSE lit = STRING_LITERAL { lit }
