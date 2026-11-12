@@ -10769,24 +10769,33 @@ let lower_length_of ctx expr kind ws_desc read_scalar list_name =
             operand span (rule 1) so the post-splice walk sees it.
             Declared operands resolve exactly or through the kept
             checks and never become candidates. *)
-         (match
-            resolve_operand_decl ctx (OpIdentifier list_name)
-          with
-         | D_bare R_unknown ->
-             let op_loc = length_operand_loc expr () in
-             let stmt_loc =
-               match !Utils.current_stmt_loc with
-               | Some l -> l
-               | None -> dummy_loc
-             in
-             ignore
-               (Utils.cbl84_record_use list_name op_loc stmt_loc)
-         | _ -> ());
+         let length_use_seq =
+           match
+             resolve_operand_decl ctx (OpIdentifier list_name)
+           with
+          | D_bare R_unknown ->
+              let op_loc = length_operand_loc expr () in
+              let stmt_loc =
+                match !Utils.current_stmt_loc with
+                | Some l -> l
+                | None -> dummy_loc
+              in
+              Some (Utils.cbl84_record_use list_name op_loc stmt_loc)
+          | _ -> None
+         in
          let k = fresh_cont "len" in
          let len_result = fresh_var "len_result" in
          TLetCont (k, [len_result], TVar len_result,
            Transform_v3_helpers.with_iter_list ctx list_name (fun list_var ->
-             TPrimApp (PListLength, [TVar list_var], k)))
+             let reader = TVar list_var in
+             (* Lane 69 r9, rule 1: the list-count lowering reads
+                through a generated alias, so the post-splice walk
+                cannot see the source reference — tag the reader
+                leaf with the use's identity. *)
+             (match length_use_seq with
+             | Some q -> Utils.cbl84_tag_occ reader q
+             | None -> ());
+             TPrimApp (PListLength, [reader], k)))
        end)
 
 (** Transform an identifier to its CPS term AND the kind of the

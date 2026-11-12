@@ -326,14 +326,18 @@ let cbl84_occ_tagged node =
     !cbl84_occ_tags
 
 let cbl84_carry_binder ~from ~to_ =
-  match cbl84_binder_tagged from with
-  | [] -> ()
-  | ps -> cbl84_binder_tags := (to_, ps) :: !cbl84_binder_tags
+  if from == to_ then ()
+  else
+    match cbl84_binder_tagged from with
+    | [] -> ()
+    | ps -> cbl84_binder_tags := (to_, ps) :: !cbl84_binder_tags
 
 let cbl84_carry_occ ~from ~to_ =
-  match cbl84_occ_tagged from with
-  | [] -> ()
-  | qs -> cbl84_occ_tags := (to_, qs) :: !cbl84_occ_tags
+  if from == to_ then ()
+  else
+    match cbl84_occ_tagged from with
+    | [] -> ()
+    | qs -> cbl84_occ_tags := (to_, qs) :: !cbl84_occ_tags
 
 (** Lane 69 r9, rule 2: coverage gaps. An occurrence whose identity
     is missing (an untagged binder dominating a case-only use, an
@@ -464,9 +468,16 @@ let rec replace_terminal_unit term replacement =
       TLocated (loc, replace_terminal_unit term replacement)
   | TValue VUnit -> replacement
   | TLet (x, e, body) ->
-      TLet (x, e, replace_terminal_unit body replacement)
+      let t = TLet (x, e, replace_terminal_unit body replacement) in
+      cbl84_carry_binder ~from:term ~to_:t;
+      t
   | TLetCont (k, params, cont_body, arg) ->
-      TLetCont (k, params, replace_terminal_unit cont_body replacement, arg)
+      let t =
+        TLetCont
+          (k, params, replace_terminal_unit cont_body replacement, arg)
+      in
+      cbl84_carry_binder ~from:term ~to_:t;
+      t
   | TIf (cond, then_br, else_br) ->
       TIf (cond,
         replace_terminal_unit then_br replacement,

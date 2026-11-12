@@ -105,6 +105,7 @@ val make_accumulator_init :
    [TLetCont] running [on_exit]; EXIT PERFORM lowers to an
    application of that continuation. *)
 val prepare_exit_join :
+  ?cbl84_binder_seqs:(string * int) list ->
   exit_params:Cps_ast.var list ->
   on_exit:Cps_ast.term ->
   Cabol_common.Ast.statement Cabol_common.Ast.node list ->

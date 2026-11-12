@@ -4964,20 +4964,28 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
      post-splice scope check (no CPS effect). The definition site is
      the VARYING operand for the VARYING name and the SEARCH
      statement otherwise — exactly the rendering the reference
-     checks use. *)
-  (match !Utils.current_stmt_loc with
-  | Some stmt_loc ->
-      List.iter
-        (fun v ->
-          let def_loc =
-            match varying with
-            | Some w when w = v ->
-                Transform_expr.write_operand_loc ctx ~target:0
-            | _ -> stmt_loc
-          in
-          ignore (Utils.cbl84_record_install v def_loc stmt_loc))
-        stepped
-  | None -> ());
+     checks use. Lane 69 r9, rule 1: keep each stepped name's
+     installation identity to tag the unrolled binder nodes below. *)
+  let stepped_seqs =
+    match !Utils.current_stmt_loc with
+    | Some stmt_loc ->
+        List.filter_map
+          (fun v ->
+            let def_loc =
+              match varying with
+              | Some w when w = v ->
+                  Transform_expr.write_operand_loc ctx ~target:0
+              | _ -> stmt_loc
+            in
+            Some (v, Utils.cbl84_record_install v def_loc stmt_loc))
+          stepped
+    | None -> []
+  in
+  let tag_stepped t v =
+    match List.assoc_opt v stepped_seqs with
+    | Some q -> Utils.cbl84_tag_binder t [ (v, q) ]
+    | None -> ()
+  in
   let occurs_count = find_occurs_count ctx table_name in
   (* Lane 65 (ITEM A): [Some] exactly when the table declares
      INDEXED BY — the only path that captures the entry index and
@@ -5066,10 +5074,14 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
      With no offset rule this is exactly the historical fold, so
      those paths are byte-identical. *)
   let bind_at value body =
+    let tag_let v t =
+      tag_stepped t v;
+      t
+    in
     match offset_varying with
     | None ->
         List.fold_right
-          (fun v acc -> TLet (v, value, acc))
+          (fun v acc -> tag_let v (TLet (v, value, acc)))
           stepped body
     | Some vv ->
         let k = fresh_cont "search_voff" in
@@ -5077,11 +5089,15 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
           List.fold_right
             (fun v acc ->
               if Transform_expr.same_ident v vv then acc
-              else TLet (v, value, acc))
+              else tag_let v (TLet (v, value, acc)))
             stepped body
         in
-        TLetCont
-          (k, [ vv ], others, TPrimApp (PAdd, [ value; mk_var voff_var ], k))
+        let t =
+          TLetCont
+            (k, [ vv ], others, TPrimApp (PAdd, [ value; mk_var voff_var ], k))
+        in
+        tag_stepped t vv;
+        t
   in
   (* [start_opt] carries the entry-index binder on the INDEXED BY
      path ([None] keeps the legacy path minting nothing new, so its
@@ -7755,18 +7771,28 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
   (* Lane 69 r7: record the arm-bind installations for the
      post-splice scope check (no CPS effect). The definition site is
      the EVALUATE statement span — exactly the rendering the
-     reference checks use. *)
-  (match !Utils.current_stmt_loc with
-  | Some stmt_loc ->
-      List.iter
-        (fun arm ->
-          List.iter
-            (fun b ->
-              if b <> "_" then
-                ignore (Utils.cbl84_record_install b stmt_loc stmt_loc))
-            arm.arm_binds)
-        arms
-  | None -> ());
+     reference checks use. Lane 69 r9, rule 1: keep each bind's
+     installation identity to tag the arm-body binder nodes below. *)
+  let match_bind_seqs =
+    match !Utils.current_stmt_loc with
+    | Some stmt_loc ->
+        List.concat_map
+          (fun arm ->
+            List.filter_map
+              (fun b ->
+                if b = "_" then None
+                else
+                  Some
+                    (b, Utils.cbl84_record_install b stmt_loc stmt_loc))
+              arm.arm_binds)
+          arms
+    | None -> []
+  in
+  let tag_match_bind t name =
+    match List.assoc_opt name match_bind_seqs with
+    | Some q -> Utils.cbl84_tag_binder t [ (name, q) ]
+    | None -> ()
+  in
   (* CBL-62: the scrutinee is UnConstrData'd — one Data value. A bare
      table field there faults at runtime today; refuse it located at
      the scrutinee reference. The production flattens `scrutinee OF
@@ -7846,17 +7872,25 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
         bind_primop PHeadList [TVar current_var] head_var (
           (match unwrap_for_bind name with
            | None ->
-               TLet (name, TVar head_var,
-                 (if rest = [] then transform_stmts body_ctx stmts
-                  else
-                    bind_primop PTailList [TVar current_var] tail_var
-                      (walk tail_var rest)))
+               let t =
+                 TLet (name, TVar head_var,
+                   (if rest = [] then transform_stmts body_ctx stmts
+                    else
+                      bind_primop PTailList [TVar current_var] tail_var
+                        (walk tail_var rest)))
+               in
+               tag_match_bind t name;
+               t
            | Some op ->
-               bind_primop op [TVar head_var] name
-                 (if rest = [] then transform_stmts body_ctx stmts
-                  else
-                    bind_primop PTailList [TVar current_var] tail_var
-                      (walk tail_var rest))))
+               let t =
+                 bind_primop op [TVar head_var] name
+                   (if rest = [] then transform_stmts body_ctx stmts
+                    else
+                      bind_primop PTailList [TVar current_var] tail_var
+                        (walk tail_var rest))
+               in
+               tag_match_bind t name;
+               t))
     in
     walk fields_var binds
   in
