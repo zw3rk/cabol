@@ -6528,10 +6528,10 @@ let build_call ~ctx ?site spec rest =
            check (skipped under the sharing conduit) for the inline
            and pasted routes. The call-site copy reuses the body's
            operand span (its occurrence identity) under a fresh
-           sequence — keyed by (spelling, call-site anchor), never
-           merged with the body emission. *)
+           sequence — keyed by (body occurrence, call site), never
+           merged with the body emission or a same-spelled copy. *)
         List.iter
-          (fun (v, op, anchor, sq) ->
+          (fun (v, op, anchor, sq, bocc) ->
             if in_body_loc anchor then (
               (* No copy when the body really binds the name before
                  the SEARCH (an exact-spelling installation in the
@@ -6546,7 +6546,20 @@ let build_call ~ctx ?site spec rest =
                   !Utils.cbl84_flow_installs
               in
               if not bound_before then
-                ignore (Utils.cbl84_record_searchref v op call_site)))
+                match bocc with
+                (* Lane 69 r10 (R9-B1): the copy carries the body
+                   occurrence's identity under a fresh sequence —
+                   keyed by (body occurrence, call site), never
+                   merged with the body emission or a
+                   same-spelled copy. Generated plumbing (no
+                   occurrence) keeps the legacy anchor-keyed
+                   record. *)
+                | Some occ ->
+                    ignore
+                      (Utils.cbl84_record_searchref_copy occ v op
+                         call_site)
+                | None ->
+                    ignore (Utils.cbl84_record_searchref v op call_site)))
           !Utils.cbl84_search_refs;
         !arg_seqs
   in

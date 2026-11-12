@@ -213,11 +213,17 @@ let cbl84_unbound_writes : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc
 let cbl84_callarg_uses : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * Cabol_common.Ast.loc * string * int * int) list ref =
   ref []
 
+(** Lane 69 r10 (R9-B2): the dedup key carries the body's emission
+    sequence — one argument per body occurrence, so two COPY
+    expansions of one copybook line (same spelling, same span) plant
+    distinct copies. A re-recorded occurrence reuses its sequence
+    (identity-keyed allocation), so repeated lowering passes still
+    share one copy per (occurrence, site). *)
 let cbl84_record_callarg name body_op_loc body_stmt_loc site_loc pname body_seq =
   match
     List.find_opt
-      (fun (n, o, _, c, _, _, _) ->
-        n = name && o = body_op_loc && c = site_loc)
+      (fun (n, o, _, c, _, b, _) ->
+        n = name && o = body_op_loc && c = site_loc && b = body_seq)
       !cbl84_callarg_uses
   with
   | Some (_, _, _, _, _, _, q) -> q
@@ -240,7 +246,9 @@ let cbl84_record_callarg name body_op_loc body_stmt_loc site_loc pname body_seq 
     does. The declaration-side checks (CBL-84 for UNIQUE denotations,
     CBL-83 on INDEXED BY tables) run first at lowering and keep
     precedence. *)
-let cbl84_search_refs : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref =
+let cbl84_search_refs :
+    (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int * int option)
+    list ref =
   ref []
 
 (** Lane 69 r10: parser-assigned occurrence identity for a token
@@ -287,20 +295,43 @@ let cbl84_record_searchref ?(occ = None) name vary_op_loc anchor_loc =
           let q = next_cbl84_seq () in
           Hashtbl.replace cbl84_search_by_occ q0 q;
           cbl84_search_refs :=
-            !cbl84_search_refs @ [ (name, vary_op_loc, anchor_loc, q) ];
+            !cbl84_search_refs
+            @ [ (name, vary_op_loc, anchor_loc, q, occ) ];
           q)
   | None -> (
       match
         List.find_opt
-          (fun (n, _, a, _) -> n = name && a = anchor_loc)
+          (fun (n, _, a, _, _) -> n = name && a = anchor_loc)
           !cbl84_search_refs
       with
-      | Some (_, _, _, q) -> q
+      | Some (_, _, _, q, _) -> q
       | None ->
           let q = next_cbl84_seq () in
           cbl84_search_refs :=
-            !cbl84_search_refs @ [ (name, vary_op_loc, anchor_loc, q) ];
+            !cbl84_search_refs
+            @ [ (name, vary_op_loc, anchor_loc, q, occ) ];
           q)
+
+(** Lane 69 r10 (R9-B1): a call-site copy of a body SEARCH emission.
+    Copies are keyed by (body occurrence, call site): each body
+    occurrence — including two COPY expansions of one copybook line
+    with the same span — plants its own copy per call site under a
+    fresh sequence, carrying the body's occurrence identity, never
+    merged with the body emission or with a same-spelled copy.
+    Re-recorded copies (repeated lowering passes) reuse their
+    sequence. *)
+let cbl84_record_searchref_copy occ name vary_op_loc site_loc =
+  match
+    List.find_opt
+      (fun (_, _, c, _, o) -> o = Some occ && c = site_loc)
+      !cbl84_search_refs
+  with
+  | Some (_, _, _, q, _) -> q
+  | None ->
+      let q = next_cbl84_seq () in
+      cbl84_search_refs :=
+        !cbl84_search_refs @ [ (name, vary_op_loc, site_loc, q, Some occ) ];
+      q
 
 let cbl84_record_install ?(occ = None) name def_loc stmt_loc =
   match occ with

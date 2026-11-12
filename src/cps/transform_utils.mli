@@ -110,10 +110,24 @@ val cbl84_record_callarg :
   int
 
 val cbl84_search_refs :
-  (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref
+  (string
+  * Cabol_common.Ast.loc
+  * Cabol_common.Ast.loc
+  * int
+  * int option)
+  list ref
 
 val cbl84_record_searchref :
   ?occ:int option ->
+  string ->
+  Cabol_common.Ast.loc ->
+  Cabol_common.Ast.loc ->
+  int
+
+(** Lane 69 r10 (R9-B1): a call-site copy of a body SEARCH emission
+    (see the .ml comment). *)
+val cbl84_record_searchref_copy :
+  int ->
   string ->
   Cabol_common.Ast.loc ->
   Cabol_common.Ast.loc ->
