@@ -2489,6 +2489,22 @@ let check_cbl84_flow_scope ctx body =
          the use position, then the spelling — a total order, so no
          two runs can disagree. *)
       let all = !free_cands in
+    (* Lane 69 r10: gap census reader (rule 2 "count them"). The
+       coverage gaps recorded above never refuse; with
+       CABOL_DEBUG_CBL84_GAPS=1 each is reported once per
+       compilation as CBL84-GAP <kind> <file:line:col> <detail>,
+       so the lane census counts the allowed remainder
+       (generated plumbing only) instead of asserting it.
+       Reported before the refusal below (which raises), so a
+       refusing program still reports its gaps. *)
+    (match Sys.getenv_opt "CABOL_DEBUG_CBL84_GAPS" with
+    | None | Some "" -> ()
+    | Some _ ->
+        List.iter
+          (fun (kind, (at : Cabol_common.Ast.loc), detail) ->
+            Printf.eprintf "CBL84-GAP %s %s:%d:%d %s\n%!" kind
+              at.filename at.line_start (at.col_start + 1) detail)
+          !Utils.cbl84_coverage_gaps);
       match
         List.stable_sort
           (fun (s1, q1, x1, at1, _, _) (s2, q2, x2, at2, _, _) ->
