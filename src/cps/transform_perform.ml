@@ -6201,6 +6201,74 @@ let build_call ~ctx ?site spec rest =
         (String.concat ";" spec.params)
   | _ -> ());
   let kc = fresh_var "__cabol_perf_ret" in
+  (* Lane 69 r9 FIX-1: membership of a span in the callee's
+     transitive body — shared by the call-site argument records and
+     the result-rebinder identities below. *)
+  let callee_in_body () =
+    match site with
+    | None -> (fun _ -> false)
+    | Some _ ->
+        let para_stmts = ctx.paragraph_stmts in
+        let rec closure seen name =
+          if List.mem name seen then seen
+          else
+            let seen = name :: seen in
+            match List.assoc_opt name para_stmts with
+            | None -> seen
+            | Some stmts ->
+                List.fold_left closure seen
+                  (direct_callees ctx.paragraph_names stmts)
+        in
+        let body_names = closure [] spec.pname in
+        let body_stmts =
+          List.concat_map
+            (fun n ->
+              match List.assoc_opt n para_stmts with
+              | Some ss -> ss
+              | None -> [])
+            body_names
+        in
+        let within_stmt inner outer =
+          inner.Cabol_common.Ast.filename
+          = outer.Cabol_common.Ast.filename
+          && (outer.Cabol_common.Ast.line_start,
+              outer.Cabol_common.Ast.col_start)
+             <= (inner.Cabol_common.Ast.line_start,
+                 inner.Cabol_common.Ast.col_start)
+          && (inner.Cabol_common.Ast.line_end,
+              inner.Cabol_common.Ast.col_end)
+             <= (outer.Cabol_common.Ast.line_end,
+                 outer.Cabol_common.Ast.col_end)
+        in
+        (fun s ->
+          List.exists
+            (fun (st : Cabol_common.Ast.statement Cabol_common.Ast.node) ->
+              within_stmt s st.Cabol_common.Ast.loc)
+            body_stmts)
+  in
+  (* Lane 69 r9 FIX-1 (after-paragraph-twice-lower b0): a call-site
+     result rebinder denotes the callee body's own installation
+     (e.g. a VARYING counter's post-loop value), so it carries that
+     installation's identity when the body holds exactly one
+     exact-spelling installation — set where the rebinder is made,
+     never looked up by spelling. Zero or several installs leave
+     the rebinder untagged (a coverage gap downstream, never a
+     refusal). *)
+  let result_installs =
+    let in_body = callee_in_body () in
+    List.filter_map
+      (fun r ->
+        match
+          List.sort_uniq compare
+            (List.filter_map
+               (fun (n, _o, st, q) ->
+                 if n = r && in_body st then Some q else None)
+               !Utils.cbl84_flow_installs)
+        with
+        | [ q ] -> Some (r, q)
+        | _ -> None)
+      spec.results
+  in
   let rhs =
     match spec.results with
     | [] ->
@@ -6209,7 +6277,19 @@ let build_call ~ctx ?site spec rest =
         | Some loc -> Hashtbl.replace Utils.fresh_var_locs unit loc
         | None -> ());
         TApp (mk_value (VBuiltin "lambda"), [ mk_var unit; rest ])
-    | _ -> nest_lambdas spec.results rest
+    | _ ->
+        (* Lane 69 r9 FIX-1: result rebinders carry their
+           installation identity (see record_cbl84_call_site
+           above), so the post-splice walk resolves references
+           through them exactly. *)
+        List.fold_right
+          (fun v inner ->
+            let leaf = mk_var v in
+            (match List.assoc_opt v result_installs with
+            | Some q -> Utils.cbl84_tag_binder leaf [ (v, q) ]
+            | None -> ());
+            TApp (mk_value (VBuiltin "lambda"), [ leaf; inner ]))
+          spec.results rest
   in
   (* The call continuation belongs to the PERFORM site (not to
      wherever the resolver happens to run): tag it so source maps
@@ -6271,44 +6351,7 @@ let build_call ~ctx ?site spec rest =
     match site with
     | None -> []
     | Some call_site ->
-        let para_stmts = ctx.paragraph_stmts in
-        let rec closure seen name =
-          if List.mem name seen then seen
-          else
-            let seen = name :: seen in
-            match List.assoc_opt name para_stmts with
-            | None -> seen
-            | Some stmts ->
-                List.fold_left closure seen
-                  (direct_callees ctx.paragraph_names stmts)
-        in
-        let body_names = closure [] spec.pname in
-        let body_stmts =
-          List.concat_map
-            (fun n ->
-              match List.assoc_opt n para_stmts with
-              | Some ss -> ss
-              | None -> [])
-            body_names
-        in
-        let within_stmt inner outer =
-          inner.Cabol_common.Ast.filename
-          = outer.Cabol_common.Ast.filename
-          && (outer.Cabol_common.Ast.line_start,
-              outer.Cabol_common.Ast.col_start)
-             <= (inner.Cabol_common.Ast.line_start,
-                 inner.Cabol_common.Ast.col_start)
-          && (inner.Cabol_common.Ast.line_end,
-              inner.Cabol_common.Ast.col_end)
-             <= (outer.Cabol_common.Ast.line_end,
-                 outer.Cabol_common.Ast.col_end)
-        in
-        let in_body s =
-          List.exists
-            (fun (st : Cabol_common.Ast.statement Cabol_common.Ast.node) ->
-              within_stmt s st.Cabol_common.Ast.loc)
-            body_stmts
-        in
+        let in_body = callee_in_body () in
         (* The body's own operand spans and statements for this
            parameter or result (empty when the body has no
            unbound-name emission for it — an exact or bound name,
