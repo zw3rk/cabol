@@ -3605,7 +3605,7 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      Threading ([mutated]/[accumulators]) is unchanged. *)
   Transform_context.lane76_restore_repr ctx lane76_entry;
   List.iter
-    (Transform_context.lane76_invalidate_repr ctx)
+    (Transform_context.lane76_invalidate_name_for_writes ctx)
     (lane76_exit_writes @ accumulators);
   Transform_context.lane76_record_repr ctx counter_var
     (lane76_counter_exit_repr ctx ~counter_var ~from_op:from.node
@@ -3636,7 +3636,9 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      R), not just T — a nested write spliced into the exits reaches
      the next iteration. *)
   Transform_context.lane76_restore_repr ctx lane76_body;
-  List.iter (Transform_context.lane76_invalidate_repr ctx) lane76_exit_writes;
+  List.iter
+    (Transform_context.lane76_invalidate_name_for_writes ctx)
+    lane76_exit_writes;
   (* Lane 68: a non-final loop of a shared-function body runs the
      chunk's tail continuation after its rest (see
      [thread_tail_kapp]). Pasted and entry lowerings pass
@@ -3879,7 +3881,7 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   let lane76_exit_writes = lane76_loop_exit_writes ctx body mutated in
   Transform_context.lane76_restore_repr ctx lane76_entry;
   List.iter
-    (Transform_context.lane76_invalidate_repr ctx)
+    (Transform_context.lane76_invalidate_name_for_writes ctx)
     (lane76_exit_writes @ mutated);
   (* DEBT-D9 hybrid: function-body tail loop exits (see above). *)
   let rest_term =
@@ -3903,7 +3905,9 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      so this entry invalidates the exit union (T union full-descent
      R), not just T. *)
   Transform_context.lane76_restore_repr ctx lane76_body;
-  List.iter (Transform_context.lane76_invalidate_repr ctx) lane76_exit_writes;
+  List.iter
+    (Transform_context.lane76_invalidate_name_for_writes ctx)
+    lane76_exit_writes;
   (* Lane 68: a non-final loop of a shared-function body runs the
      chunk's tail continuation after its rest (see
      [thread_tail_kapp]). Pasted and entry lowerings pass
@@ -4208,7 +4212,7 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
      unchanged. *)
   Transform_context.lane76_restore_repr ctx lane76_entry;
   List.iter
-    (Transform_context.lane76_invalidate_repr ctx)
+    (Transform_context.lane76_invalidate_name_for_writes ctx)
     (key_var :: value_var :: lane76_loop_exit_writes ctx body mutated
      @ accumulators);
   let rest_term =
@@ -4250,7 +4254,7 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     (fun v ->
       if Transform_expr.same_ident v key_var
          || Transform_expr.same_ident v value_var then ()
-      else Transform_context.lane76_invalidate_repr ctx v)
+      else Transform_context.lane76_invalidate_name_for_writes ctx v)
     (lane76_loop_exit_writes ctx body mutated);
   (* Lane 68: a non-final loop of a shared-function body runs the
      chunk's tail continuation after its rest (see
@@ -4536,7 +4540,7 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
      the spliced exits. Threading is unchanged. *)
   Transform_context.lane76_restore_repr ctx lane76_entry;
   List.iter
-    (Transform_context.lane76_invalidate_repr ctx)
+    (Transform_context.lane76_invalidate_name_for_writes ctx)
     (lane76_loop_exit_writes ctx body mutated @ accumulators);
   let rest_term =
     if rest_stmts = [] then
@@ -4557,7 +4561,7 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
      R), not just T. *)
   Transform_context.lane76_restore_repr ctx lane76_body;
   List.iter
-    (Transform_context.lane76_invalidate_repr ctx)
+    (Transform_context.lane76_invalidate_name_for_writes ctx)
     (lane76_loop_exit_writes ctx body mutated);
   (* Lane 68: a non-final loop of a shared-function body runs the
      chunk's tail continuation after its rest (see
@@ -4707,7 +4711,7 @@ let lane76_invalidate_perform_writes ctx ?site perform =
       ~include_string_aux:true ~include_redefines_bases:true
       [ { node = PerformStmt perform; loc } ]
   in
-  List.iter (Transform_context.lane76_invalidate_repr ctx) writes
+  List.iter (Transform_context.lane76_invalidate_name_for_writes ctx) writes
 
 (** Top-level PERFORM dispatcher (no rest threading — used when the
     PERFORM is the only / final statement of its enclosing list). *)

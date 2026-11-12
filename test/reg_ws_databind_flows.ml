@@ -424,6 +424,152 @@ let src_r6_ref_shadow =
       "           IF FUNCTION EQUALS-DATA(FEED, 7)\n               ACCEPT\n           \
        ELSE\n              REJECT BECAUSE \"WRONG-VALUE\"\n           END-IF.\n"
 
+(* Lane 80 r2 (review r1 B1): a write through one spelling and a
+   read through another bind distinct emitted variables, so the
+   write's reaching fact must not answer the read. Each source
+   below writes through [n]/[N] and reads through the other
+   spelling; both exes must take MAIN's declaration decision. *)
+let src_case_fn_mixed =
+  prog ~id:"WSF-CASE-FN-MIXED"
+    ~ws:"       01 N PIC 9 VALUE 7.\n"
+    ~stmts:
+      "           MOVE FUNCTION I-DATA(42) TO n.\n           GOBACK RETURNING FUNCTION LIST-DATA(N).\n"
+
+let src_case_fn_rev =
+  prog ~id:"WSF-CASE-FN-REV"
+    ~ws:"       01 n PIC 9 VALUE 7.\n"
+    ~stmts:
+      "           MOVE FUNCTION I-DATA(42) TO N.\n           GOBACK RETURNING FUNCTION LIST-DATA(n).\n"
+
+let src_case_call_mixed =
+  prog ~id:"WSF-CASE-CALL-MIXED"
+    ~ws:"       01 N PIC 9 VALUE 7.\n       01 K PIC 9 VALUE 0.\n"
+    ~stmts:
+      "           MOVE FUNCTION I-DATA(42) TO n.\n           CALL \"data-equals\" USING N N RETURNING K.\n           GOBACK RETURNING K.\n"
+
+let src_case_group_mixed =
+  prog ~id:"WSF-CASE-GROUP-MIXED"
+    ~ws:"       01 N PIC 9 VALUE 7.\n       01 GRP.\n          05 A PIC 9 VALUE 1.\n"
+    ~stmts:
+      "           MOVE FUNCTION I-DATA(42) TO n.\n           MOVE N TO GRP.\n           GOBACK RETURNING A.\n"
+
+let src_case_dtbl_mixed =
+  prog ~id:"WSF-CASE-DTBL-MIXED"
+    ~ws:"       01 N PIC 9 VALUE 7.\n       01 ARR USAGE DATA OCCURS 3 TIMES.\n"
+    ~stmts:
+      "           MOVE FUNCTION I-DATA(42) TO n.\n           MOVE N TO ARR(1).\n           GOBACK RETURNING ARR(1).\n"
+
+let src_case_direct_mixed =
+  prog ~id:"WSF-CASE-DIRECT-MIXED"
+    ~ws:"       01 N PIC 9 VALUE 7.\n"
+    ~stmts:
+      "           MOVE FUNCTION I-DATA(42) TO n.\n           GOBACK RETURNING N.\n"
+
+(* Lane 80 r3 (review r2 B1): a differently cased SELECT must not
+   steal the representation of a native WORKING-STORAGE read. SELECT
+   [n] installs the [n] TLet (raw Data); a read of [N] emits a
+   reference to the distinct WS [N] TLet holding the VALUE
+   initializer, so the reaching fact is the cell's Int — never the
+   SELECT binder's Data. Each pair below reads through one spelling
+   while the SELECT binds the other; both exes must take the native
+   decision (the same values the two baselines produce). The
+   same-spelling row keeps the SELECT binder fact (the read binds
+   the SELECT TLet holding the script hash as Data). Mirrors the
+   reviewer's select-mixed/select-reverse/select-same and the four
+   select-consumer routes verbatim. *)
+let sel_hash = "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"
+
+let prog_select ~id ~select_name ~ws ~stmts =
+  Printf.sprintf
+    "       IDENTIFICATION DIVISION.\n       CONTRACT-ID. %s.\n       \
+     SCRIPT-PURPOSE. SPENDING.\n       ENVIRONMENT DIVISION.\n       \
+     CONFIGURATION SECTION.\n       COMPILER-TARGET. CARDANO-UPLC-V3.\n       \
+     ON-CHAIN-IO SECTION.\n       REFERENCE-SCRIPT-CONTROL.\n           \
+     SELECT %s ASSIGN TO SCRIPT-HASH \"%s\".\n       \
+     DATA DIVISION.\n       WORKING-STORAGE SECTION.\n%s       PROCEDURE \
+     DIVISION.\n       MAIN-LOGIC.\n%s       END CONTRACT \
+     %s.\n"
+    id select_name sel_hash ws stmts id
+
+let spend_txinfo =
+  "Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], \
+   Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 \
+   [], Constr 1 []]], List [], Map [], Map [], Constr 0 [B #00], Map \
+   [], List [], Constr 1 [], I 0]"
+
+(* Spending context for programs that never read LINKAGE: the
+   INPUT-DATA shape the preamble walk expects, value unused. *)
+let spend_datum =
+  Printf.sprintf
+    "(con data (Constr 0 [%s, Constr 0 [], Constr 1 [Constr 0 [B #00, I \
+     0], Constr 0 [Constr 0 [Constr 0 [I 0]]]]]))"
+    spend_txinfo
+
+let sel_ws_n = "       01 N PIC 9 VALUE 7.\n"
+let sel_ws_lower_n = "       01 n PIC 9 VALUE 7.\n"
+
+(* The reverse direction flips only the SELECT/read pair (N/n), exactly
+   like the review probes; the auxiliaries keep their spelling. *)
+let sel_ws_consumer_fwd =
+  "       01 N PIC 9 VALUE 7.\n       01 K PIC 9 VALUE 0.\n       \
+   01 ARR USAGE DATA OCCURS 2 TIMES.\n       01 GRP.\n          05 A PIC 9 VALUE 1.\n"
+
+let sel_ws_consumer_rev =
+  "       01 n PIC 9 VALUE 7.\n       01 K PIC 9 VALUE 0.\n       \
+   01 ARR USAGE DATA OCCURS 2 TIMES.\n       01 GRP.\n          05 A PIC 9 VALUE 1.\n"
+
+let src_sel_fn_mixed =
+  prog_select ~id:"WSF-SEL-FN-MIXED" ~select_name:"n" ~ws:sel_ws_n
+    ~stmts:"           GOBACK RETURNING FUNCTION LIST-DATA(N).\n"
+
+let src_sel_fn_rev =
+  prog_select ~id:"WSF-SEL-FN-REV" ~select_name:"N" ~ws:sel_ws_lower_n
+    ~stmts:"           GOBACK RETURNING FUNCTION LIST-DATA(n).\n"
+
+let src_sel_fn_same =
+  prog_select ~id:"WSF-SEL-FN-SAME" ~select_name:"N" ~ws:sel_ws_n
+    ~stmts:"           GOBACK RETURNING FUNCTION LIST-DATA(N).\n"
+
+let src_sel_call_fwd =
+  prog_select ~id:"WSF-SEL-CALL-FWD" ~select_name:"n"
+    ~ws:sel_ws_consumer_fwd
+    ~stmts:
+      "           CALL \"data-equals\" USING N N RETURNING K.\n           GOBACK RETURNING K.\n"
+
+let src_sel_call_rev =
+  prog_select ~id:"WSF-SEL-CALL-REV" ~select_name:"N"
+    ~ws:sel_ws_consumer_rev
+    ~stmts:
+      "           CALL \"data-equals\" USING n n RETURNING K.\n           GOBACK RETURNING K.\n"
+
+let src_sel_store_fwd =
+  prog_select ~id:"WSF-SEL-STORE-FWD" ~select_name:"n"
+    ~ws:sel_ws_consumer_fwd
+    ~stmts:"           MOVE N TO ARR(1).\n           GOBACK RETURNING ARR(1).\n"
+
+let src_sel_store_rev =
+  prog_select ~id:"WSF-SEL-STORE-REV" ~select_name:"N"
+    ~ws:sel_ws_consumer_rev
+    ~stmts:"           MOVE n TO ARR(1).\n           GOBACK RETURNING ARR(1).\n"
+
+let src_sel_group_fwd =
+  prog_select ~id:"WSF-SEL-GROUP-FWD" ~select_name:"n"
+    ~ws:sel_ws_consumer_fwd
+    ~stmts:"           MOVE N TO GRP.\n           GOBACK RETURNING A.\n"
+
+let src_sel_group_rev =
+  prog_select ~id:"WSF-SEL-GROUP-REV" ~select_name:"N"
+    ~ws:sel_ws_consumer_rev
+    ~stmts:"           MOVE n TO GRP.\n           GOBACK RETURNING A.\n"
+
+let src_sel_direct_fwd =
+  prog_select ~id:"WSF-SEL-DIRECT-FWD" ~select_name:"n" ~ws:sel_ws_n
+    ~stmts:"           GOBACK RETURNING N.\n"
+
+let src_sel_direct_rev =
+  prog_select ~id:"WSF-SEL-DIRECT-REV" ~select_name:"N" ~ws:sel_ws_lower_n
+    ~stmts:"           GOBACK RETURNING n.\n"
+
 let ref_txin =
   "Constr 0 [Constr 0 [B \
    #0000000000000000000000000000000000000000000000000000000000000000, I 0], \
@@ -639,24 +785,21 @@ let suite =
          "move-policy-miss" >:: check_cell "move-policy-miss"
            ~source:src_move_policy ~datum:datum_miss_name ~head:EvalReject
            ~main:data_fault;
-         (* RECORDED GAP (lane 59 r6, controller ruling G3; backlog
-            lode/DEBT.md): chained MOVE of a VALUE-initialised leaf
-            into a valueless leaf. Source-correct behaviour would be
-            hit-accepts (the moved MYIELD name matches) and
-            miss-cleanly-rejects (ZERO error term), as the round-2
-            cells pinned. But the destination has a statement-target
-            occurrence (a MOVE target is a write anywhere), so the
-            fail-safe rule (controller ruling F1) keeps MAIN's
-            blanket mark and HEAD reproduces MAIN exactly — both
-            fault with the Data-type mismatch on both rows
-            (byte-identical UPLC; verified by direct execution
-            against main-859baa83d). These cells pin MAIN behaviour,
-            not the source requirement; the source-correct fix needs
-            per-binding representation. *)
+         (* Lane 80: chained MOVE of a VALUE-initialised leaf into
+            a valueless leaf. The reaching representation at the CALL
+            USING read is proven (`MOVE WS-TMP TO WS-NAME` stores
+            bytes), so the lift wraps with `bData` instead of passing
+            the native value raw: hit accepts (the moved MYIELD name
+            matches) and miss rejects cleanly by the ZERO error term,
+            as the round-2 cells pinned. MAIN (859baa83d) still
+            faults with the Data-type mismatch on both rows. Was a
+            RECORDED GAP (lane 59 r6, ruling G3); fixed by the
+            flow-sensitive record (lane 76) read at operand lifts
+            (lane 80). *)
          "move-chain-hit" >:: check_cell "move-chain-hit" ~source:src_move_chain
-           ~datum:datum_hit ~head:data_fault ~main:data_fault;
+           ~datum:datum_hit ~head:accept_unit ~main:data_fault;
          "move-chain-miss" >:: check_cell "move-chain-miss"
-           ~source:src_move_chain ~datum:datum_miss_name ~head:data_fault
+           ~source:src_move_chain ~datum:datum_miss_name ~head:EvalReject
            ~main:data_fault;
          (* MOVE CURRENT-POLICY-ID into the POLICY position: hit accepts
             on HEAD (the moved Data passes through); MAIN faults on the
@@ -746,6 +889,99 @@ let suite =
          "r5-chain-implicit" >:: check_cell "r5-chain-implicit"
            ~source:src_r5_chain_implicit ~datum:datum_hit ~head:data_7
            ~main:data_7;
+         (* Lane 80 r2 (review r1 B1): a write through one spelling
+            and a read through another bind distinct emitted
+            variables, so the write's reaching fact must not answer
+            the read. Each mixed-case pair below falls back to MAIN's
+            decision on both exes: the FUNCTION-argument and
+            CALL-argument lifts wrap the native PIC 9 initializer,
+            the group MOVE is no CBL-85 refusal (the read observes no
+            Data value), and the DATA-table store wraps the native
+            value with the destination-driven constructor. *)
+         "case-fn-mixed" >:: check_cell "case-fn-mixed"
+           ~source:src_case_fn_mixed ~datum:datum_hit
+           ~head:(Value "(program 1.1.0 (con data (List [I 7]")
+           ~main:(Value "(program 1.1.0 (con data (List [I 7]");
+         "case-fn-rev" >:: check_cell "case-fn-rev" ~source:src_case_fn_rev
+           ~datum:datum_hit
+           ~head:(Value "(program 1.1.0 (con data (List [I 7]")
+           ~main:(Value "(program 1.1.0 (con data (List [I 7]");
+         "case-call-mixed" >:: check_cell "case-call-mixed"
+           ~source:src_case_call_mixed ~datum:datum_hit
+           ~head:(Value "(program 1.1.0 (con integer 1)")
+           ~main:(Value "(program 1.1.0 (con integer 1)");
+         "case-group-mixed" >:: check_cell "case-group-mixed"
+           ~source:src_case_group_mixed ~datum:datum_hit
+           ~head:(Value "(program 1.1.0 (con integer 1)")
+           ~main:(Value "(program 1.1.0 (con integer 1)");
+         "case-dtbl-mixed" >:: check_cell "case-dtbl-mixed"
+           ~source:src_case_dtbl_mixed ~datum:datum_hit
+           ~head:(Value "(program 1.1.0 (con data (I 7)")
+           ~main:(Value "(program 1.1.0 (con data (I 7)");
+         "case-direct-mixed" >:: check_cell "case-direct-mixed"
+           ~source:src_case_direct_mixed ~datum:datum_hit
+           ~head:(Value "(program 1.1.0 (con integer 7)")
+           ~main:(Value "(program 1.1.0 (con integer 7)");
+         (* Lane 80 r3 (review r2 B1): a differently cased SELECT
+            must not steal the representation of a native WS read.
+            Mixed/reverse rows return the native VALUE on both exes
+            (FUNCTION lift wraps with iData, the CALL/data-equals
+            operands lift the same way, the DATA-table store wraps
+            the native value, the group MOVE is no CBL-85 refusal);
+            the same-spelling row returns the SELECT hash as Data.
+            Pre-fix HEAD faulted the lifts at runtime (mkCons
+            element mismatch / Expected data constant) and refused
+            the group MOVE with a false CBL-85. *)
+         "sel-fn-mixed" >:: check_cell "sel-fn-mixed"
+           ~source:src_sel_fn_mixed ~datum:spend_datum
+           ~head:(Value "(program 1.1.0 (con data (List [I 7]")
+           ~main:(Value "(program 1.1.0 (con data (List [I 7]");
+         "sel-fn-rev" >:: check_cell "sel-fn-rev" ~source:src_sel_fn_rev
+           ~datum:spend_datum
+           ~head:(Value "(program 1.1.0 (con data (List [I 7]")
+           ~main:(Value "(program 1.1.0 (con data (List [I 7]");
+         "sel-fn-same" >:: check_cell "sel-fn-same"
+           ~source:src_sel_fn_same ~datum:spend_datum
+           ~head:
+             (Value
+                "(program 1.1.0 (con data (List [B \
+                 #abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12]")
+           ~main:
+             (Value
+                "(program 1.1.0 (con data (List [B \
+                 #abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12]");
+         "sel-call-fwd" >:: check_cell "sel-call-fwd"
+           ~source:src_sel_call_fwd ~datum:spend_datum
+           ~head:(Value "(program 1.1.0 (con integer 1)")
+           ~main:(Value "(program 1.1.0 (con integer 1)");
+         "sel-call-rev" >:: check_cell "sel-call-rev"
+           ~source:src_sel_call_rev ~datum:spend_datum
+           ~head:(Value "(program 1.1.0 (con integer 1)")
+           ~main:(Value "(program 1.1.0 (con integer 1)");
+         "sel-store-fwd" >:: check_cell "sel-store-fwd"
+           ~source:src_sel_store_fwd ~datum:spend_datum
+           ~head:(Value "(program 1.1.0 (con data (I 7)")
+           ~main:(Value "(program 1.1.0 (con data (I 7)");
+         "sel-store-rev" >:: check_cell "sel-store-rev"
+           ~source:src_sel_store_rev ~datum:spend_datum
+           ~head:(Value "(program 1.1.0 (con data (I 7)")
+           ~main:(Value "(program 1.1.0 (con data (I 7)");
+         "sel-group-fwd" >:: check_cell "sel-group-fwd"
+           ~source:src_sel_group_fwd ~datum:spend_datum
+           ~head:(Value "(program 1.1.0 (con integer 1)")
+           ~main:(Value "(program 1.1.0 (con integer 1)");
+         "sel-group-rev" >:: check_cell "sel-group-rev"
+           ~source:src_sel_group_rev ~datum:spend_datum
+           ~head:(Value "(program 1.1.0 (con integer 1)")
+           ~main:(Value "(program 1.1.0 (con integer 1)");
+         "sel-direct-fwd" >:: check_cell "sel-direct-fwd"
+           ~source:src_sel_direct_fwd ~datum:spend_datum
+           ~head:(Value "(program 1.1.0 (con integer 7)")
+           ~main:(Value "(program 1.1.0 (con integer 7)");
+         "sel-direct-rev" >:: check_cell "sel-direct-rev"
+           ~source:src_sel_direct_rev ~datum:spend_datum
+           ~head:(Value "(program 1.1.0 (con integer 7)")
+           ~main:(Value "(program 1.1.0 (con integer 7)");
          (* Lane 59 r6 (controller ruling G1): the SELECT
             REFERENCE-INPUT shadow. FEED is environment-installed, so
             it keeps MAIN's mark and both exes accept on both

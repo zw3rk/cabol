@@ -4772,7 +4772,11 @@ let test_r2_q3_bytes_dataequals_direct _ =
   check_accept_value ~label:"r2-q3-bytes-dataequals-direct" ~uplc ~arg:(spending_arg d_babc)
     ~want:"(program 1.1.0 (con integer 1))"
 
-(* Lane 76 r3 probe r2/q3-bytes-fn-arg: both compilers fault (unIData); BASE faults the same.) *)
+(* Lane 80: r2/q3-bytes-fn-arg. The WS-T(2) element's reaching
+   representation is proven Bytes (MOVE "abc" TO WS-T(2)), so the
+   typed-FUNCTION unwrap uses unBData instead of unIData: HEAD
+   accepts with (con integer 1). MAIN still faults with unIData, as
+   pinned by the narrowed DEBT-CBL85-DATA-ELEM-FUNCTION-ARG. *)
 let test_r2_q3_bytes_fn_arg _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -4813,7 +4817,8 @@ let test_r2_q3_bytes_fn_arg _ =
     | `Child_failed msg ->
         assert_failure ("r2-q3-bytes-fn-arg: child failed: " ^ msg)
   in
-  check_fault ~label:"r2-q3-bytes-fn-arg" ~uplc ~arg:(spending_arg d_babc) ~head:"unIData"
+  check_accept_value ~label:"r2-q3-bytes-fn-arg" ~uplc ~arg:(spending_arg d_babc)
+    ~want:"(program 1.1.0 (con integer 1))"
 
 (* Lane 76 r3 probe r2/q3-bytes-shared: HEAD compiles, pluc gives (program 1.1.0 (con integer 1)); faults Type mismatch: Expected integer constant.) *)
 let test_r2_q3_bytes_shared _ =

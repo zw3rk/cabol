@@ -2960,23 +2960,33 @@ succeed at O3; all other classes were already level-consistent.
 
 ## Corpus-backlog lane 59 (2026-11-04, branch family/cabol-corpus-backlog-20261104)
 
-### DEBT-CORPBACK-VALUELESS-MOVE-DEST: valueless MOVE-written WS leaf in Data position faults on MAIN and HEAD (recorded gap)
+### DEBT-CORPBACK-VALUELESS-MOVE-DEST: valueless MOVE-written WS leaf in Data position (closed)
 
-A valueless WORKING-STORAGE leaf that is MOVE-written and then read
-in a Data position faults with `Type mismatch: Expected data
-constant` on both MAIN (`main-859baa83d`) and HEAD (byte-identical
-UPLC): the fail-safe rule (controller ruling F1) keeps MAIN's
-blanket Data mark for any name with a statement-target occurrence,
-so the later operand lift double-wraps the moved Data. The
-source-correct behaviour is hit-accepts (the moved value matches)
-and miss-cleanly-rejects (the ZERO error term), as the round-2
-cells pinned before the rule was found unsound (review r3 finding
-3). A source-correct fix needs per-binding representation (one
-name holding native at one use and Data at another must lower
-each use to its own representation) instead of the single
-per-name mark. Pinned by `test/reg_ws_databind_flows.ml`
-(`move-chain-hit` / `move-chain-miss`, marked RECORDED GAP in the
-test per controller ruling G3).
+**CLOSED 2026-11-12, lane 80 (commits 238785453, d427ced22).** Was
+a RECORDED GAP (lane 59 r6, ruling G3): a valueless
+WORKING-STORAGE leaf MOVE-written and read in a Data position
+faulted with `Type mismatch: Expected data constant` on both MAIN
+and HEAD, because the fail-safe rule (ruling F1) kept MAIN's
+blanket Data mark and the operand lift passed the native value
+raw. Lane 76's flow-sensitive record proves the reaching
+representation at the read, and lane 80's operand lift uses it
+(`Bytes` wraps with `bData`). `move-chain-hit` accepts and
+`move-chain-miss` rejects by the ZERO error term on HEAD
+(`test/reg_ws_databind_flows.ml`, re-pinned; value evidence in the
+lane-80 matrix); MAIN (`main-859baa83d`) still faults on both, as
+pinned. Shared-FUNCTION boundaries and loop exits invalidate the
+record, so the same shape through a shared paragraph or a
+loop-carried write keeps the fault on HEAD too (sound
+conservatism, no regression). Bounded to the recorded cases only
+(lane-80 r2 matrix `r1-movechain` rows at def/O0/b0):
+`move-chain-miss`, `move-chain-branch-agree-miss`,
+`move-chain-loop-varying-miss`, `move-chain-loop-untouched-miss`
+and `move-chain-performed-miss` (both sides fault; each miss row
+changes a base type fault into the intended explicit rejection,
+except `move-chain-performed-miss` at b0, which keeps the identical
+`Expected data constant` on both sides — value evidence in the
+lane-80 r3 scratch cells), plus the `g2-ba` fault-site row. No wider
+shared/loop fallback is claimed.
 
 ## TxInfo-envelope lane 67 (2026-11-11, branch family/txinfo-envelope-20261110)
 
@@ -3237,91 +3247,123 @@ mem, fee -214.24. Verdicts: 0 differences on the review matrix rerun
 
 ## Data-group lane 76 (2026-11-11, branch family/data-group-20261111)
 
-### DEBT-CBL85-DATA-ELEM-FUNCTION-ARG: a DATA table element at a typed FUNCTION position always unwraps with unIData (open)
+### DEBT-CBL85-DATA-ELEM-FUNCTION-ARG: a DATA table element at a typed FUNCTION position unwraps with unIData unless its kind is proven (open)
 
-**OPEN (recorded 2026-11-12, lane 76 r2; review r1 N3, pre-existing).**
-Lane 76 ITEM B stores a `USAGE DATA` table element in its writes'
-kind (bytes writes as `bData`), but the FUNCTION-argument read path
-(`prepare_native_args` in `src/cps/transform_expr.ml`) unwraps every
-OCCURS element with `unIData` (the integer fallback: a PIC-less DATA
-element has no PIC X/A to select `unBData`), so a bytes-holding
-element faults at run time:
+**OPEN (recorded 2026-11-12, lane 76 r2; review r1 N3, pre-existing;
+narrowed 2026-11-12, lane 80 r2: the proven literal-index case is
+fixed, review r1 documentation point 1).** Lane 76 ITEM B stores a
+`USAGE DATA` table element in its writes' kind, and lane 80's
+FUNCTION-argument read path unwraps a proven element by its own
+recorded representation (`lane76_lookup_elem_repr` at the literal
+index in `prepare_native_args`): a literal-index bytes write read
+back at a literal index uses `unBData`, so `MOVE "abc" TO WS-T(2)`
+followed by `MOVE FUNCTION LENGTH-BYTESTRING(WS-T(2)) TO K` computes
+3 and the program accepts (`test_r2_q3_bytes_fn_arg`, `(con integer
+1)`; BASE still faults `unIData`, as pinned).
 
-```cobol
-       01 WS-T USAGE DATA OCCURS 3 TIMES.
-           MOVE "abc" TO WS-T(2).
-           MOVE FUNCTION LENGTH-BYTESTRING(WS-T(2)) TO K.
-```
+What remains: an element read whose reaching representation is
+`Unknown` keeps the integer fallback (`unIData`), identically on
+BASE and HEAD (byte-identical UPLC, lane-80 r2 docprobes):
+- a dynamic-index write invalidates every recorded element of the
+  array, so a later literal read is unproven (`elem-dynamic`,
+  both sides fault with the same error term);
+- disagreeing literal writes joined across branches prove no
+  common kind (`elem-disagree`, both sides fault identically);
+- a LINKAGE DATA element holding bytes faults the same way on
+  BASE and HEAD (`test_r2_q3_fn_arg_linkage`, byte-identical
+  `unIData` fault), while a WS DATA scalar works
+  (`q3-fn-arg-wsdata`: 1 on both).
+Close by proving one of the remaining `Unknown` shapes (dynamic
+index, linkage element, disagreeing join) under a new controller
+ruling; the proven literal-index rule is complete.
 
-pluc: `Type mismatch: unIData((B #616263)) failed: expected I
-(integer), got major type 2 (bytestring)`. Probe:
-`T/datagroup/r2/n3-bytes-fn-arg-ws-elem.cabol` (from review r1
-`q3-bytes-fn-arg.cabol`). Pre-existing and independent of lane 76: a
-LINKAGE DATA element holding bytes faults the same way on BASE and
-HEAD (review r1 `q3-fn-arg-linkage`, byte-identical), while a WS DATA
-scalar works (`q3-fn-arg-wsdata`: 1 on both). The element-read path
-for FUNCTION arguments must follow the ITEM B write kind instead of
-the integer fallback.
+### DEBT-CBL85-ITEMB-UNPROVEN-BYTES: a DATA-table store of an unproven name keeps BASE's wrapper (open)
 
-### DEBT-CBL85-ITEMB-UNPROVEN-BYTES: a CALL-written PIC X name into a DATA table keeps BASE's wrapper (open)
+**OPEN (recorded 2026-11-12, lane 76 r5; rewritten 2026-11-12, lane
+80 r1: the r5 program-wide exclusion is superseded by the r7
+flow-sensitive record).** The r5 rule is gone: a `CALL ...
+RETURNING` write no longer kills every proof program-wide — it
+invalidates just that name at that point, and a later rewrite
+re-proves it. So the r5 casualty is fixed on main:
+`r2/q1-call-rewrite-elem` (`MV` written by `CALL
+"map-value-of-key" ... RETURNING MV`, then rewritten with `MOVE
+"xyz" TO MV`) stores `bData` at `MOVE MV TO WS-T(2)` and accepts
+`(con integer 1)` on BASE (main 4768927c5) and HEAD identically
+(lane-80 matrix `review-r2,q3-bytes-fn-arg` rows are the analogous
+typed-FUNCTION-argument fix; the store-level proof is the same
+record). The suite cells `test_r2_q1_call_rewrite_elem` and the older
+duplicate `test_call_rewritten_to_data_elem_ok` are accept cells on
+main now, not fault cells.
 
-**OPEN (recorded 2026-11-12, lane 76 r5; controller ruling, review r4 B1).**
-The ITEM B bytes wrapper (`bData`) is used only when the source's
-runtime representation is PROVEN bytestring at the `MOVE` (an
-alphanumeric literal, a `FUNCTION`/builtin result the lowering types
-as bytestring, or a declared `PIC X/A` item whose active binding is
-its declaration and whose storage the write fixpoint proves holds
-bytes: `lane76_ws_picx_holds_bytes` in
-`src/cps/transform_expr.ml`). A `CALL ... RETURNING` write records
-`W_never`, killing every proof, and a `MOVE` of a number is a `W_copy`
-of an integer source, so a `PIC X` item written that way anywhere in
-the program is NOT proven and takes BASE's wrapper selection
-byte-for-byte. The one casualty is the round-3 repair
-`r2/q1-call-rewrite-elem`: `MV` (`PIC X(3)`) is written by
-`CALL "map-value-of-key" ... RETURNING MV` and only afterwards
-rewritten with `MOVE "xyz" TO MV`, so `MOVE MV TO WS-T(2)` wraps
-with `iData` and faults `Type mismatch: Expected integer constant`
-on both BASE and HEAD (byte-identical; suite cells
-`test_r2_q1_call_rewrite_elem` and the older duplicate
-`test_call_rewritten_to_data_elem_ok` are fault cells, byte identity
-per `matrix_r5`). Conservative exclusion toward BASE is deliberate: a
-flow-sensitive last-write proof could re-admit the rewrite, but
-shared-paragraph and loop re-entry paths make the program-wide
-exclusion the sound one. Every other round-3/round-4 ITEM B bytes
-repair stays proven under the ruling (direct literals, `PUnBData`
-elements, bytestring `FUNCTION` results, and the unwritten
-`VALUE "zzz"` `PIC X` of `r2/q3-picx-compare`).
+What remains: a `MOVE` into a `DATA` table whose source has no
+common reaching proof at the `MOVE` keeps BASE's wrapper selection
+— the integer fallback (`iData`) for an unmarked name —
+byte-for-byte. No common reaching proof means no single
+representation is proven on all reaching paths: a `CALL`-written
+name with no later rewrite on some path, disagreeing proven writes
+joined across branches (each arm proves its own kind, so the join
+is `Unknown`), or loop-carried/loop-exit writes. A dynamic
+destination index does not itself make the source's representation
+`Unknown` — it invalidates the recorded elements of the target
+array, so a later element read is unproven while the source
+operand keeps its own fact. A bytes-holding value stored that way
+faults at the store (`Type mismatch: Expected integer constant`),
+identically on BASE and HEAD. Probe: lane-80 `g2-item-b-remainder`
+(`CALL ... RETURNING MV`, then a one-branch `MOVE "xyz" TO MV`, so
+the one-arm join of proven `Bytes` against the entry's `Unknown` is
+`Unknown`; `MOVE MV TO WS-T(2)` wraps `iData` and faults identically
+on both).
+The r6 `unmark_data_bound` whole-program whitelist is unchanged, and
+every round-3/round-4 ITEM B bytes repair stays proven (direct
+literals, `PUnBData` elements, bytestring `FUNCTION` results, and the
+unwritten `VALUE "zzz"` `PIC X` of `r2/q3-picx-compare`). Close by
+proving one of the remaining `Unknown` shapes (branch-join,
+loop-carried, dynamic-index) under a new controller ruling; the
+current last-write rule is complete.
 
-### DEBT-CBL85-MARK-FLOW-LENIENCY: the CBL-85 proof stays lenient for CALL-written names (open, accepted)
+### DEBT-CBL85-MARK-FLOW-LENIENCY: the CBL-85 proof stays lenient for Unknown-reaching group MOVEs (open, accepted)
 
-**OPEN (rewritten 2026-11-12, lane 76 r4; controller ruling, review r3 B1/B2/B3).**
-The CALL-name proof (`lane76_call_returns_data`, the write walk,
-`lane76_data_call_names_of_stmts`, the `ctx.lane76_data_call_names`
-set and both consumers) is deleted: a `CALL` is a statement, never
-a `MOVE` source, so rule (c) never fires through a name. A `MOVE`
-source counts as Data only when proven at the `MOVE`: declared
-`USAGE DATA` (incl. `SCRIPT-PARAMETERS`), the active lane-34
-binder fact (`Data`/`Utxo`), or a direct Data-typed expression (a
-Data `FUNCTION` result, `CURRENT-SPENDING-UTXO`). Exactly these
-forms stay lenient (accepted gap, by controller ruling):
-- every name written by `CALL RETURNING`, declared `PIC` or
-  undeclared: `new-call-no-competing` (a `CALL` into `PIC X(3)`
-  with the group `MOVE` observed as a silent no-op — `GA = 0 AND
-  GB = "abc"` gives 1 on BASE, byte-identical UPLC) and
-  `new-callee-map-undeclared` (BASE 7, byte-identical);
-- pure `EVALUATE MATCHING` arm binds moved into a group
-  (`extra-nested-match`: nested binds with the group `MOVE`
-  observed as a silent no-op — BASE 1, byte-identical; the
-  `q2-match` shape and `x-leniency-match` likewise stay lenient
-  since `lane34_binder_kind` proves nothing for a pure arm bind);
-- `PIC` names with other writes: a plain rewrite
-  (`q1-call-rewrite`, BASE 7, byte-identical) or a competing write
-  in a never-performed paragraph (`x-leniency-call`, silent no-op
-  observed on BASE — `GA = 0 AND GB = "abc"` gives 1,
-  byte-identical).
-Every lenient form above is a silent no-op on BASE too (BASE never
-refuses; the lowering path is untouched when no proof fires), so
-none is a regression. Close by re-proving one of these forms Data
-only under a new controller ruling; the current rules ((a)
-declaration, (b) active binder, (c) direct Data expression) are
-complete.
+**OPEN (rewritten 2026-11-12, lane 76 r4; rewritten 2026-11-12,
+lane 80 r1: rules (a)/(b)/(c) are superseded by the r7
+program-order record and the ITEM-A reaching-`Data` refusal).** A
+`CALL ... RETURNING` write invalidates just that name (no
+program-wide proof survives a `CALL`, and none is needed: the cell
+holds the reaching write, not a name property). A group `MOVE`
+refuses with a located CBL-85 when the moved value's reaching
+representation at the `MOVE` is `Data` — declared `USAGE
+DATA`, an active lane-34 binder fact, a direct Data-typed
+expression, or any last write the record proves (a `CALL`-written
+name rewritten afterwards counts: the rewrite re-proves it) — or
+(as retained below) when main's declaration rule fires for a
+`USAGE DATA`-denoting source even when its reaching value is
+native or unproven.
+The refusal also fires when main's declaration rule fires even
+though the reaching value is native: the source operand denotes a
+`USAGE DATA` leaf or group (lane-80 r2 docprobe `decl-except`, a
+native-valued `01 D USAGE DATA VALUE 7` moved into a group, refuses
+with the identical located CBL-85 on BASE and HEAD). The
+declaration-based refusal exception is preserved byte-for-byte;
+reaching-`Data` is not the only trigger.
+The r4 arm-bind leniency is gone on main: pure `EVALUATE MATCHING` arm
+binds install `Data` in the record, so the group `MOVE` refuses at
+compile time — `extra-nested-match`, `q2-match`,
+`x-leniency-match` are `BOTH-REFUSE` with identical located CBL-85
+diagnostics on BASE (main 4768927c5) and HEAD (lane-80 matrix,
+def mode). Exactly these forms stay lenient (accepted gap, by
+controller ruling) — each has no reaching-`Data` proof at the group
+`MOVE`, so no refusal fires and the lowering path is untouched:
+- reaching-`Unknown` with no proof: `new-call-no-competing` (a
+  `CALL` into `PIC X(3)` with the group `MOVE` a silent no-op —
+  `(con integer 1)`, byte-identical UPLC on both) and
+  `new-callee-map-undeclared` (`(con integer 7)`, byte-identical),
+  or a competing write in a never-performed paragraph
+  (`x-leniency-call`, `(con integer 1)`, byte-identical);
+- a proven non-`Data` reaching value: `q1-call-rewrite` (the
+  literal `MOVE "xyz" TO MV` before the group `MOVE` records
+  `Bytes`, `(con integer 7)`, byte-identical) — lenient because
+  only reaching `Data` refuses, not an `Unknown` example.
+Every lenient form above is a silent no-op on BASE too, so none is
+a regression. Close by re-proving one of the remaining
+`Unknown`-reaching forms `Data` only under a new controller
+ruling; the current rule (proven `Data` at the `MOVE` refuses,
+anything unproven stays silent) is complete.
