@@ -237,13 +237,12 @@ val check_cbl80_numeric_value_fits :
     DIVISION declaration it could denote, or a qualified reference
     still matching more than one declaration, located at the
     reference. No-op when CBL-57 is inactive (non-Cardano target).
-    [is_introduction] marks a binder introduction (lane 69 r5, user
-    decision 2026-11-12): an undeclared name there introduces a NEW
-    binder and is not checked against live flow-local binders. *)
+    Lane 69 r7: binder introductions are decided by the lowering's
+    post-splice check (recorded installs are never references), so no
+    introduction flag remains. *)
 val check_cbl77_bare :
   Transform_context.context ->
   ?loc:Cabol_common.Ast.loc ->
-  ?is_introduction:bool ->
   string ->
   unit
 
@@ -272,6 +271,21 @@ val check_cbl77_cond :
     never CBL-61. No-op when CBL-57 is inactive. *)
 val check_cbl77_program :
   Transform_context.context -> Cabol_common.Ast.program -> unit
+
+(** Lane 69 r7 (controller ruling 2026-11-12, shrink the seam): the
+    MAP-OF key/value definition-site span for the post-splice scope
+    check — the binder's own token span when recorded, else the
+    installing statement's span. *)
+val cbl84_map_binder_span :
+  Transform_context.context -> Cabol_common.Ast.loc -> string -> Cabol_common.Ast.loc
+
+(** Lane 69 r7: post-splice flow-scope CBL-84 check. Walks the final
+    spliced CPS against the lowering's recorded binder installs and
+    unbound-name emissions, refusing the first case-only mismatch in
+    lowering order. No-op off the Cardano target and when the
+    lowering installed no flow-local binder. *)
+val check_cbl84_flow_scope :
+  Transform_context.context -> Cps_ast.term -> unit
 
 (** Lane 37 round 7 (controller decision 1): the write-path
     greatest fixpoint over [paragraphs] and [entry_sentences]
@@ -776,6 +790,7 @@ val find_datum_description :
   string -> Cabol_common.Ast.data_description option
 val transform_identifier :
   ?skip_cbl77:bool ->
+  ?loc:Cabol_common.Ast.loc ->
   Transform_context.context ->
   Cabol_common.Ast.identifier ->
   Cps_ast.term * Transform_context.binding_kind

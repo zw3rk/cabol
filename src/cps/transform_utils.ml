@@ -163,6 +163,92 @@ let lane38_raise_recorded () =
       raise
         (Transform_error.Error (Transform_error.StringRule (loc, code, msg)))
 
+(** Lane 69 r7 (controller ruling 2026-11-12, shrink the seam): the
+    lowering's own record of flow-local binder scope. [cbl84_flow_installs]
+    holds every flow-local binder installation the lowering performs —
+    PERFORM VARYING counters (declared or not), MAP-OF key/value,
+    EVALUATE MATCHING arm binds, SEARCH stepped names — as
+    (spelling, definition-site span, installing-statement span) in
+    lowering order. [cbl84_unbound_uses] holds every read of a name
+    nothing binds exactly (the [R_unknown] arm of identifier
+    resolution, which emits the unbound reference that dies as
+    [BE-CPS-WF] when nothing captures it) as (spelling, operand span,
+    enclosing-statement span) in lowering order. Both are populated
+    during lowering only (never by the reference pre-pass) and carry
+    no CPS effect: entries are appended, never read, until the
+    post-splice scope check ([Transform_expr.check_cbl84_flow_scope])
+    consumes them after paragraph splicing. Cleared per compilation
+    with the other transform-time state below. *)
+let cbl84_seq = ref 0
+
+let next_cbl84_seq () =
+  let s = !cbl84_seq in
+  incr cbl84_seq;
+  s
+
+let cbl84_flow_installs : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref =
+  ref []
+
+let cbl84_unbound_uses : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref =
+  ref []
+
+let cbl84_unbound_writes : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref =
+  ref []
+
+(** Lane 69 r7: shared-PERFORM call arguments. On the budgeted
+    (shared-function) route a call passes its parameters by name
+    ([build_call]); an argument naming a value no binder dominates
+    is a free variable in the final term, exactly like an unbound
+    source read. These emissions carry the call-site span for both
+    positions (a constructed argument has no operand of its own).
+    Only consumed for free spellings, like the other tables. *)
+let cbl84_callarg_uses : (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref =
+  ref []
+
+let cbl84_record_callarg name site_loc =
+  if not
+       (List.exists
+          (fun (n, o, _, _) -> n = name && o = site_loc)
+          !cbl84_callarg_uses)
+  then
+    cbl84_callarg_uses :=
+      !cbl84_callarg_uses
+      @ [ (name, site_loc, site_loc, next_cbl84_seq ()) ]
+
+let cbl84_record_install name def_loc stmt_loc =
+  if not
+       (List.exists
+          (fun (n, d, _, _) -> n = name && d = def_loc)
+          !cbl84_flow_installs)
+  then
+    cbl84_flow_installs :=
+      !cbl84_flow_installs @ [ (name, def_loc, stmt_loc, next_cbl84_seq ()) ]
+
+let cbl84_record_use name op_loc stmt_loc =
+  if not
+       (List.exists
+          (fun (n, o, _, _) -> n = name && o = op_loc)
+          !cbl84_unbound_uses)
+  then
+    cbl84_unbound_uses :=
+      !cbl84_unbound_uses @ [ (name, op_loc, stmt_loc, next_cbl84_seq ()) ]
+
+let cbl84_record_write name op_loc stmt_loc =
+  if not
+       (List.exists
+          (fun (n, o, _, _) -> n = name && o = op_loc)
+          !cbl84_unbound_writes)
+  then
+    cbl84_unbound_writes :=
+      !cbl84_unbound_writes @ [ (name, op_loc, stmt_loc, next_cbl84_seq ()) ]
+
+let cbl84_tables_clear () =
+  cbl84_seq := 0;
+  cbl84_flow_installs := [];
+  cbl84_unbound_uses := [];
+  cbl84_unbound_writes := [];
+  cbl84_callarg_uses := []
+
 let reset_var_counter () =
   var_counter := 0;
   Hashtbl.clear fresh_var_locs;
@@ -170,7 +256,8 @@ let reset_var_counter () =
   Hashtbl.clear loop_machinery_names;
   current_stmt_loc := None;
   current_stmt_node := None;
-  lane38_pending := []
+  lane38_pending := [];
+  cbl84_tables_clear ()
 
 (** Lane-42 R9 G2: snapshot/restore the CPS fresh-name counter only
     (not the side tables). The direct CLI routes ([run], [blueprint])

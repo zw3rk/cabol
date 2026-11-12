@@ -4960,6 +4960,24 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
   let stepped =
     Transform_expr.search_stepped_indices ctx table_name varying
   in
+  (* Lane 69 r7: record the stepped-name installations for the
+     post-splice scope check (no CPS effect). The definition site is
+     the VARYING operand for the VARYING name and the SEARCH
+     statement otherwise — exactly the rendering the reference
+     checks use. *)
+  (match !Utils.current_stmt_loc with
+  | Some stmt_loc ->
+      List.iter
+        (fun v ->
+          let def_loc =
+            match varying with
+            | Some w when w = v ->
+                Transform_expr.write_operand_loc ctx ~target:0
+            | _ -> stmt_loc
+          in
+          Utils.cbl84_record_install v def_loc stmt_loc)
+        stepped
+  | None -> ());
   let occurs_count = find_occurs_count ctx table_name in
   (* Lane 65 (ITEM A): [Some] exactly when the table declares
      INDEXED BY — the only path that captures the entry index and
@@ -7734,6 +7752,21 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
            incr bind_index)
          binds)
      arms);
+  (* Lane 69 r7: record the arm-bind installations for the
+     post-splice scope check (no CPS effect). The definition site is
+     the EVALUATE statement span — exactly the rendering the
+     reference checks use. *)
+  (match !Utils.current_stmt_loc with
+  | Some stmt_loc ->
+      List.iter
+        (fun arm ->
+          List.iter
+            (fun b ->
+              if b <> "_" then
+                Utils.cbl84_record_install b stmt_loc stmt_loc)
+            arm.arm_binds)
+        arms
+  | None -> ());
   (* CBL-62: the scrutinee is UnConstrData'd — one Data value. A bare
      table field there faults at runtime today; refuse it located at
      the scrutinee reference. The production flattens `scrutinee OF
@@ -8778,6 +8811,11 @@ let unmark_native_ws_leaves ctx paragraph_bodies =
    the fail-safe whitelist rule above replaces them. *)
 
 let transform_procedure ctx proc_div =
+  (* Lane 69 r7: the flow-scope records below belong to this lowering
+     only (the pre-pass never records; lowering order gives the
+     diagnostic order even when a paragraph is lowered more than
+     once). *)
+  Utils.cbl84_tables_clear ();
   let paragraphs = proc_div.node.paragraphs in
   match paragraphs with
   | [] -> Utils.mk_value VUnit
@@ -8943,6 +8981,10 @@ let transform_procedure ctx proc_div =
           let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
           (* Lane 41 r10, K4: always-on H1 guard on the final body. *)
           Transform_perform.assert_no_halt_erase final_body;
+          (* Lane 69 r7: post-splice flow-scope CBL-84 (controller
+             ruling 2026-11-12) — records only during this lowering
+             (cleared below), so the diagnostic is in lowering order. *)
+          Transform_expr.check_cbl84_flow_scope ctx final_body;
           final_body
       | funcs ->
           (* Hybrid path: Phase A splices pasted paragraphs only
@@ -9154,6 +9196,9 @@ let transform_procedure ctx proc_div =
             (fun (n, b) -> Transform_perform.assert_no_halt_erase ~para:n b)
             resolved_pasted;
           Transform_perform.assert_no_halt_erase program_body;
+          (* Lane 69 r7: post-splice flow-scope CBL-84 (controller
+             ruling 2026-11-12), hybrid path. *)
+          Transform_expr.check_cbl84_flow_scope ctx program_body;
           program_body)
 
 (** {2 Plutus V3 ScriptContext destructuring}

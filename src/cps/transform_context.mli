@@ -132,11 +132,6 @@ type context = {
       (** ENVIRONMENT DIVISION span for the CBL-84 "declared at" of a
           case-variant SELECT binder use (the clauses carry no
           per-clause span). *)
-  cbl84_binder_locs :
-    (Cabol_common.Ast.identifier * Cabol_common.Ast.loc) list;
-      (** Flow-local binder spelling to binding-site span for CBL-84
-          (lane 69 r2): installed by the reference pre-pass alongside
-          each binder scope it walks. *)
   local_overrides :
     (Cabol_common.Ast.identifier * (Cps_ast.var * binding_kind)) list;
   paragraph_bodies :

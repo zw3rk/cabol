@@ -35,6 +35,34 @@ val decode_temporaries_legacy_names : bool ref
     [fresh_var_locs] for every synthetic name it mints. *)
 val current_stmt_loc : Cabol_common.Ast.loc option ref
 
+(** Lane 69 r7: the lowering's own record of flow-local binder scope
+    (see the [.ml] comment). Populated during lowering only; consumed
+    by the post-splice scope check after paragraph splicing. *)
+val cbl84_flow_installs :
+  (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref
+
+val cbl84_unbound_uses :
+  (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref
+
+val cbl84_unbound_writes :
+  (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref
+
+val cbl84_record_install :
+  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> unit
+
+val cbl84_record_use :
+  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> unit
+
+val cbl84_record_write :
+  string -> Cabol_common.Ast.loc -> Cabol_common.Ast.loc -> unit
+
+val cbl84_callarg_uses :
+  (string * Cabol_common.Ast.loc * Cabol_common.Ast.loc * int) list ref
+
+val cbl84_record_callarg : string -> Cabol_common.Ast.loc -> unit
+
+val cbl84_tables_clear : unit -> unit
+
 (** Legacy mutable side-table retained for installed client compatibility.
     The compiler derives binding snapshots from located CPS nodes. New
     source-map callers must use {!Transform.transform_program_with_locations}

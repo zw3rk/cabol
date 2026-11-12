@@ -3328,6 +3328,15 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
      bindings and are never refused — the counter binds the resolved
      variable, so the check calls the same resolution. *)
   Transform_expr.check_write_target ctx ~target:0 varying;
+  (* Lane 69 r7: record the counter installation for the post-splice
+     scope check (no CPS effect). The definition site is the counter
+     operand span, exactly as the reference checks render it. *)
+  (match !Utils.current_stmt_loc with
+  | Some stmt_loc ->
+      Utils.cbl84_record_install varying
+        (Transform_expr.write_operand_loc ctx ~target:0)
+        stmt_loc
+  | None -> ());
   (* CBL-62 second: the VARYING counter is an unsubscripted table-element
      write when it names a table field (CBL-57 first if LINKAGE), at the
      counter operand. FROM/BY carry their own operand spans, so an
@@ -3859,6 +3868,17 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     :: accumulator_entries
     @ ctx.local_overrides
   in
+  (* Lane 69 r7: record the key/value installations for the
+     post-splice scope check (no CPS effect). *)
+  (match !Utils.current_stmt_loc with
+  | Some stmt_loc ->
+      Utils.cbl84_record_install key_var
+        (Transform_expr.cbl84_map_binder_span ctx stmt_loc key_var)
+        stmt_loc;
+      Utils.cbl84_record_install value_var
+        (Transform_expr.cbl84_map_binder_span ctx stmt_loc value_var)
+        stmt_loc
+  | None -> ());
   (* Mark key_var / value_var as Data-bound when the declaration
      types them as DATA, so a downstream CALL "data-constr-tag"
      etc. on them skips the PIData re-lift. *)
@@ -6106,8 +6126,17 @@ let build_call ~ctx ?site spec rest =
     match params with
     | [] -> k []
     | p :: ps ->
-        if not (is_linkage_param p) then
+        if not (is_linkage_param p) then begin
+          (* Lane 69 r7: a shared-call argument naming a value no
+             binder dominates is a free variable in the final term.
+             Record the construction at the call-site span (no CPS
+             effect); the post-splice check consumes it only for free
+             spellings. *)
+          (match site with
+          | Some l -> Utils.cbl84_record_callarg p l
+          | None -> ());
           build_args ps (fun args -> k (mk_var p :: args))
+        end
         else
           let chain = linkage_chain p in
           if needs_unwrap p then

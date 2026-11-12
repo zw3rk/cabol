@@ -267,20 +267,6 @@ type context = {
       [prog.environment.loc] in [Transform.transform_program_unlocked];
       dummy on hand-built lowering-API contexts (whose checks are off
       the Cardano target anyway). *)
-  cbl84_binder_locs : (identifier * loc) list;
-  (** Flow-local binder spelling to binding-site span, for CBL-84
-      (lane 69 r2, user decision 2026-11-11): SEARCH stepped names
-      (VARYING at its operand span, the table index and implicit
-      [<table>_IDX] at the SEARCH statement), PERFORM VARYING MAP
-      key/value (at the PERFORM statement), EVALUATE MATCHING arm
-      binds (at the EVALUATE statement), and PERFORM VARYING counters
-      including undeclared ones (at the counter operand span).
-      Installed by the CBL-77 reference pre-pass alongside each
-      binder scope it walks; innermost first. The lowering never
-      populates it (its own binder installs carry no spans), so a
-      lowering-backstop hit falls back to the reference span — in
-      practice unreachable, since the pre-pass refuses first on the
-      same program. *)
   local_overrides : (identifier * (var * binding_kind)) list;
   (** Highest-priority name bindings, checked BEFORE LINKAGE field
       resolution. Used by PERFORM VARYING / UNTIL to shadow a
@@ -599,7 +585,6 @@ let empty_context =
     select_utxo_names = [];
     select_script_names = [];
     select_env_loc = dummy_loc;
-    cbl84_binder_locs = [];
     local_overrides = [];
     paragraph_bodies = [];
     paragraph_function_writes = [];
