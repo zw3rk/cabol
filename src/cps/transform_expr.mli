@@ -56,6 +56,13 @@ val redefines_splice_write :
     digit arithmetic, a native integer. *)
 val redefines_window_is_whole : Redefines_types.redefines_info -> bool
 
+(** Lane 76 r7: record a write through a REDEFINES alias into its
+    base field (whole window: the value's representation; partial
+    window: native integer). *)
+val lane76_record_splice_write :
+  Transform_context.context ->
+  string -> Transform_context.lane76_value_repr -> unit
+
 (** G3.3: the TLet name a [SetCondition id] write targets (bare
     merge-key binding for singly-declared parents, qualified top
     binding otherwise) — the loop accumulator threads this. *)
@@ -466,6 +473,20 @@ val lane76_source_repr :
   Transform_context.context ->
   Cabol_common.Ast.operand ->
   lane76_source_repr
+
+(** Lane 76 r7: the REACHING representation of a MOVE source
+    operand — the representation of the value that actually reaches
+    the MOVE. See the implementation comment for the arms. *)
+val lane76_reaching_repr :
+  Transform_context.context ->
+  Cabol_common.Ast.operand ->
+  Transform_context.lane76_value_repr
+
+(** Lane 76 r7: the representation of an already-built stored term.
+    See the implementation comment. *)
+val lane76_repr_of_term :
+  Transform_context.context ->
+  Cps_ast.term -> Transform_context.lane76_value_repr
 
 (** Lane 76 r7: the representation of a WORKING-STORAGE preamble
     initial-value term — the exact mirror of

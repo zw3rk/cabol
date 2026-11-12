@@ -2248,19 +2248,9 @@ and transform_stmt_body ctx stmt =
            the extraction reads. *)
         match Transform_expr.redefines_splice_write ctx id value with
         | Some splice ->
-            (* Lane 76 r7: the splice writes the REDEFINES base, not
-               [id]. A whole window stores the value verbatim; a
-               partial window stores digit arithmetic (a native
-               integer). *)
-            (match List.assoc_opt id ctx.redefines with
-             | Some (base_field, info) ->
-                 if Transform_expr.redefines_window_is_whole info then
-                   Transform_context.lane76_record_repr ctx base_field
-                     stored_repr
-                 else
-                   Transform_context.lane76_record_repr ctx base_field
-                     Transform_context.Lane76_int
-             | None -> ());
+            (* Lane 76 r7: the splice writes the REDEFINES base. *)
+            Transform_expr.lane76_record_splice_write ctx id
+              stored_repr;
             splice
         | None ->
             (* Lane 76 r7: record the representation this write
@@ -2485,16 +2475,12 @@ and transform_stmt_body ctx stmt =
          BASE's wrapper); an array Data read is raw Data (N1 stores
          raw). [ReprUnknown] is BASE behaviour byte-for-byte. *)
       let src_repr = Transform_expr.lane76_source_repr ctx src.node in
-      (* Lane 76 r7 scaffolding: the stored-term record converts the
-         old classifier until the consumer flip replaces it with the
-         reaching representation (then B1/B2 sources record
-         correctly here too). *)
+      (* Lane 76 r7: the stored-term record classifies the source
+         operand's reaching representation (B1/B2 sources record
+         correctly here). Inert until the r7 consumers read the
+         cell. *)
       let stored_of_src_repr =
-        match src_repr with
-        | Transform_expr.ReprData -> Transform_context.Lane76_data
-        | Transform_expr.ReprInt -> Transform_context.Lane76_int
-        | Transform_expr.ReprBytes -> Transform_context.Lane76_bytes
-        | Transform_expr.ReprUnknown -> Transform_context.Lane76_unknown
+        Transform_expr.lane76_reaching_repr ctx src.node
       in
       let src_is_data_value =
         src_repr = Transform_expr.ReprData
@@ -2796,8 +2782,14 @@ and transform_stmt_body ctx stmt =
               (fun src_val ->
                 (match Transform_expr.redefines_splice_write ctx id (TVar sum) with
                  | Some splice ->
+                     (* Lane 76 r7: the splice stores a native sum
+                        into the base. *)
+                     Transform_expr.lane76_record_splice_write ctx id
+                       Transform_context.Lane76_int;
                      TLetCont (k, [sum], splice, TPrimApp (PAdd, [current; src_val], k))
                  | None ->
+                     Transform_context.lane76_record_repr ctx id
+                       Transform_context.Lane76_int;
                      Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add"))
         | OpIdentifier id ->
             let current =
@@ -2806,6 +2798,9 @@ and transform_stmt_body ctx stmt =
             let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             with_unwrapped_element_operand ctx src.node src_raw
               (fun src_val ->
+                (* Lane 76 r7: arithmetic stores a native integer. *)
+                Transform_context.lane76_record_repr ctx id
+                  Transform_context.Lane76_int;
                 Utils.CpsPatterns.binary_op_assign PAdd current src_val
                   id "add")
         | OpArrayAccess (arr, indices) ->
@@ -2894,8 +2889,14 @@ and transform_stmt_body ctx stmt =
               (fun src_val ->
                 (match Transform_expr.redefines_splice_write ctx id (TVar diff) with
                  | Some splice ->
+                     (* Lane 76 r7: the splice stores a native
+                        difference into the base. *)
+                     Transform_expr.lane76_record_splice_write ctx id
+                       Transform_context.Lane76_int;
                      TLetCont (k, [diff], splice, TPrimApp (PSub, [current; src_val], k))
                  | None ->
+                     Transform_context.lane76_record_repr ctx id
+                       Transform_context.Lane76_int;
                      Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub"))
         | OpIdentifier id ->
             let current =
@@ -2904,6 +2905,9 @@ and transform_stmt_body ctx stmt =
             let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             with_unwrapped_element_operand ctx src.node src_raw
               (fun src_val ->
+                (* Lane 76 r7: arithmetic stores a native integer. *)
+                Transform_context.lane76_record_repr ctx id
+                  Transform_context.Lane76_int;
                 Utils.CpsPatterns.binary_op_assign PSub current src_val
                   id "sub")
         | OpArrayAccess (arr, indices) ->
@@ -2988,20 +2992,31 @@ and transform_stmt_body ctx stmt =
          the `COMPUTE WS = 0 + LINKAGE-INT` workaround that
          surfaced in QW3 (crowdsale_pool) and QW4
          (multisig_rotation). *)
-      let expr_term =
+      let expr_is_bytes = Transform_expr.is_bytestring_expr ctx expr in
+      let expr_term, expr_is_unwrapped_linkage =
         match expr.node with
         | AEOperand _
           when Transform_expr.is_linkage_field_expr ctx expr ->
             let bound = fresh_var "compute_raw" in
             let unwrap_op =
-              if Transform_expr.is_bytestring_expr ctx expr
-              then PUnBData else PUnIData
+              if expr_is_bytes then PUnBData else PUnIData
             in
             let unwrapped = fresh_var "compute_unwrap" in
-            TLet (bound, raw_term,
-              bind_primop unwrap_op [TVar bound] unwrapped
-                (TVar unwrapped))
-        | _ -> raw_term
+            (TLet (bound, raw_term,
+               bind_primop unwrap_op [TVar bound] unwrapped
+                 (TVar unwrapped)),
+             true)
+        | _ -> (raw_term, false)
+      in
+      (* Lane 76 r7: the destination stores the expression's value —
+         the linkage-operand case stores the unwrap's native kind,
+         anything else stores the built term's representation.
+         Inert until the r7 consumers read the cell. *)
+      let stored =
+        if expr_is_unwrapped_linkage then
+          if expr_is_bytes then Transform_context.Lane76_bytes
+          else Transform_context.Lane76_int
+        else Transform_expr.lane76_repr_of_term ctx expr_term
       in
       (* U1 (lane 38, R8, review R5 blocker): no bare-COMPUTE
          refusal. A program-wide "written somewhere" flag cannot
@@ -3023,8 +3038,16 @@ and transform_stmt_body ctx stmt =
            shadow chain — the extras read [dest] directly, which the
            splice path does not bind. *)
         match extra_dests, Transform_expr.redefines_splice_write ctx dest expr_term with
-        | [], Some splice -> splice
-        | _ -> TLet (dest, expr_term, chain)
+        | [], Some splice ->
+            Transform_expr.lane76_record_splice_write ctx dest stored;
+            splice
+        | _ ->
+            Transform_context.lane76_record_repr ctx dest stored;
+            List.iter
+              (fun extra ->
+                Transform_context.lane76_record_repr ctx extra stored)
+              extra_dests;
+            TLet (dest, expr_term, chain)
       in
       wrap_size_error_handlers ctx compute_body not_on_size_error on_size_error
   | ValidateStmt vtype -> Transform_validate.transform_validate ctx vtype

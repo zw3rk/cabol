@@ -8222,6 +8222,26 @@ let lane76_source_repr ctx op =
       | Cabol_validation.Type_checker.RInt -> ReprInt
       | _ -> ReprUnknown)
 
+(** Lane 76 r7: the representation of an already-built stored
+    term — what a [TLet] binds: a value literal classifies
+    directly; a variable answers the program-order record (a fresh
+    compiler temporary proves nothing); anything else (primop
+    chains, applications, conditionals) is unproven. Callers that
+    build a wrapping primop around the term record the wrap's kind
+    themselves. *)
+let lane76_repr_of_term ctx term =
+  let rec strip = function
+    | Cps_ast.TLocated (_, t) -> strip t
+    | t -> t
+  in
+  match strip term with
+  | Cps_ast.TValue (Cps_ast.VInt _) -> Transform_context.Lane76_int
+  | Cps_ast.TValue (Cps_ast.VInteger _) -> Transform_context.Lane76_int
+  | Cps_ast.TValue (Cps_ast.VByteString _) ->
+      Transform_context.Lane76_bytes
+  | Cps_ast.TVar v -> Transform_context.lane76_lookup_repr ctx v
+  | _ -> Transform_context.Lane76_unknown
+
 (** Lane 76 r7: the representation of a WORKING-STORAGE preamble
     initial-value term — the exact mirror of
     [Transform_perf.scalar_default], taken from the term it built
@@ -8239,6 +8259,123 @@ let lane76_repr_of_init_term term =
   | Cps_ast.TValue (Cps_ast.VByteString _) ->
       Transform_context.Lane76_bytes
   | _ -> Transform_context.Lane76_unknown
+
+(** Lane 76 r7: the REACHING representation of a MOVE source
+    operand — the representation of the value that actually reaches
+    the MOVE. A bare/qualified name answers the lowering's own
+    program-order record ([Transform_context.lane76_lookup_repr]):
+    VALUE initialisation, MOVE/COMPUTE/STRING/SET writes, CALL
+    RETURNING invalidation, loop counter/accumulator installs,
+    MAP/SELECT/MATCHING binder installs and the branch/loop/
+    paragraph joins maintain it next to the binding, so a
+    declaration's or binder's initial role never answers for a
+    rebound name (reviews r6 B1/B2). Anything the record does not
+    prove answers [Lane76_unknown] (main's decision byte-for-byte),
+    except read-only bindings no write can change: LINKAGE DATA
+    leaves, SCRIPT-PARAMETERS binders and un-dropped
+    CURRENT-SPENDING-UTXO are raw Data; REDEFINES recurses to its
+    base (whole window) or is a native integer (partial window:
+    the numeric extraction builds it). Group, table ([occurs]),
+    MAP-OF and OPTIONAL declarations answer [Lane76_unknown]:
+    they never reach the scalar consumers (CBL-62 refuses bare
+    table sources first; group paths decide elsewhere). Operand
+    shapes classify directly: literals are native bytestrings,
+    integers native integers, array reads raw Data (the lowering's
+    array read is a Data term, review r6 N1), FUNCTION results
+    through the result-kind table. *)
+let lane76_reaching_repr ctx op =
+  let scalar_data_leaf (d : data_description) =
+    d.usage = Some Data && not (has_data_children d)
+    && d.occurs = None && (not d.occurs_dynamic)
+    && d.map_of = None && (not d.optional_item)
+  in
+  let of_linkage_leaf = function
+    | Some d when scalar_data_leaf d -> Transform_context.Lane76_data
+    | _ -> Transform_context.Lane76_unknown
+  in
+  let of_binder_fact id decl =
+    match lane34_binder_kind ~site:`Compare ctx (OpIdentifier id) decl with
+    | Some `Data -> Transform_context.Lane76_data
+    | Some `Utxo -> Transform_context.Lane76_data
+    | Some `Int -> Transform_context.Lane76_int
+    | Some `Bytes -> Transform_context.Lane76_bytes
+    | None -> Transform_context.Lane76_unknown
+  in
+  let rec bare_repr id =
+    match Transform_context.lane76_lookup_repr ctx id with
+    | Transform_context.Lane76_unknown -> (
+        (* Nothing proves the reaching write: only read-only
+           bindings answer. A SELECT name keeps its live binder
+           fact (program-wide scope). *)
+        match resolve_bare_decl ctx id with
+        | R_select _ as rd -> of_binder_fact id (D_bare rd)
+        | R_script_param _ -> Transform_context.Lane76_data
+        | R_redefines info ->
+            if redefines_window_is_whole info then
+              bare_repr info.Redefines_types.base_field
+            else Transform_context.Lane76_int
+        | R_linkage _ as rd ->
+            of_linkage_leaf
+              (lane37_linkage_leaf_of_decl ctx (OpIdentifier id)
+                 (D_bare rd))
+        | R_unknown -> (
+            match ctx.script_purpose with
+            | Named Spending when id = "CURRENT-SPENDING-UTXO" ->
+                let dropped =
+                  List.exists
+                    (fun d ->
+                      String.uppercase_ascii d = String.uppercase_ascii id)
+                    ctx.lane38_builtin_dropped
+                in
+                if dropped then Transform_context.Lane76_unknown
+                else Transform_context.Lane76_data
+            | _ -> Transform_context.Lane76_unknown)
+        | _ -> Transform_context.Lane76_unknown)
+    | r -> r
+  in
+  match op with
+  | Cabol_common.Ast.OpIdentifier id -> bare_repr id
+  | Cabol_common.Ast.OpQualified (field, _)
+  | Cabol_common.Ast.OpQualifiedMulti (field, _) -> (
+      match resolve_operand_decl ctx op with
+      | D_linkage_qual result ->
+          of_linkage_leaf
+            (lane37_linkage_leaf_of_decl ctx op
+               (D_linkage_qual result))
+      | D_ws_qual chain -> (
+          (* The read binds the top's qualified binding (see the
+             D_ws_qual arm of the qualified read): the preamble
+             installed its init representation under that internal
+             name, and qualified destinations are unimplemented so
+             no write can change it. *)
+          match chain with
+          | top :: _ -> (
+              match List.rev chain with
+              | last :: _ ->
+                  Transform_context.lane76_lookup_repr ctx
+                    (Transform_perf.qualified_field_name top.name
+                       last.name)
+              | [] -> Transform_context.Lane76_unknown)
+          | [] -> Transform_context.Lane76_unknown)
+      | D_bare _ -> bare_repr field
+      | D_fault_field_not_found _ | D_fault_unresolved _ ->
+          Transform_context.Lane76_unknown)
+  | Cabol_common.Ast.OpArrayAccess _
+  | Cabol_common.Ast.OpQualifiedArray _ ->
+      Transform_context.Lane76_data
+  | Cabol_common.Ast.OpLiteral _ -> Transform_context.Lane76_bytes
+  | Cabol_common.Ast.OpInteger _ -> Transform_context.Lane76_int
+  | Cabol_common.Ast.OpBool _ -> Transform_context.Lane76_unknown
+  | Cabol_common.Ast.OpFunctionCall (fname, _) -> (
+      match
+        Cabol_validation.Type_checker.function_result_kind
+          (Cabol_validation.Type_checker.normalise_function_name fname)
+      with
+      | Cabol_validation.Type_checker.RData -> Transform_context.Lane76_data
+      | Cabol_validation.Type_checker.RBytes ->
+          Transform_context.Lane76_bytes
+      | Cabol_validation.Type_checker.RInt -> Transform_context.Lane76_int
+      | _ -> Transform_context.Lane76_unknown)
 
 (** Lane 45 R1/R2/R4: true iff [d] declares a scalar WS USAGE
     BINARY/DATA numeric item — the shape a CBL-79 character-role
@@ -12300,6 +12437,21 @@ let redefines_splice_write ctx id value_term =
                        bind PAdd [TVar s1; TVar low] sum
                          (TLet (base_field, TVar sum, mk_value VUnit)))))))))
       end
+
+(** Lane 76 r7: record a write through a REDEFINES alias. The
+    splice stores into the base field, not the alias: a whole
+    window stores the value verbatim (the caller's representation
+    of it), a partial window stores digit arithmetic (a native
+    integer). Inert until the r7 consumers read the cell. *)
+let lane76_record_splice_write ctx id stored_repr =
+  match List.assoc_opt id ctx.Transform_context.redefines with
+  | Some (base_field, info) ->
+      if redefines_window_is_whole info then
+        Transform_context.lane76_record_repr ctx base_field stored_repr
+      else
+        Transform_context.lane76_record_repr ctx base_field
+          Transform_context.Lane76_int
+  | None -> ()
 
 (** Lift a CABOL operand into a Plutus [Data] value, deciding the
     correct wrapping based on what the operand is. Used by the
