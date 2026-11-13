@@ -351,6 +351,47 @@ and parse_atom p =
   | Some ({ tok = TStr v; line; col; end_col; _ } as t) ->
       ignore t;
       EStr (v, span_of ~line ~start_col:col ~end_col)
+  | Some ({ tok = THash hex; line; col; end_col; _ } as t) ->
+      ignore t;
+      (* FAM-2: the PubKeyHash literal is validated here — exactly 56 hex
+         characters (28 bytes). The lexer guarantees hex digits, so the
+         decode below cannot fail. *)
+      let span = span_of ~line ~start_col:col ~end_col in
+      if String.length hex <> 56 then
+        pfail span
+          (Printf.sprintf
+             "a PubKeyHash literal is 0x followed by exactly 56 hex \
+              characters (28 bytes), as in \
+              0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3; \
+              this literal has %d hex characters"
+             (String.length hex))
+      else
+        let byte i =
+          let v c =
+            match c with
+            | '0' .. '9' -> Char.code c - Char.code '0'
+            | 'a' .. 'f' -> Char.code c - Char.code 'a' + 10
+            | 'A' .. 'F' -> Char.code c - Char.code 'A' + 10
+            | _ -> assert false
+          in
+          Char.chr (v hex.[i] * 16 + v hex.[i + 1])
+        in
+        let bytes = Bytes.init 28 (fun i -> byte (2 * i)) in
+        EHash (bytes, span)
+  | Some ({ tok = TSym name; line; col; end_col; _ } as t) ->
+      ignore t;
+      (* FAM-2: a bare backtick symbol is not a value — and in particular
+         never a key. Symbols name record keys, check classes and validator
+         entries; a payment key hash in value position spells 0x followed
+         by 56 hex characters. *)
+      pfail (span_of ~line ~start_col:col ~end_col)
+        (Printf.sprintf
+           "a backtick symbol (`%s) is not a value on the locked surface: \
+            symbols name record keys, check classes and validator entries, \
+            never values. A payment key hash in value position spells 0x \
+            followed by 56 hex characters (28 bytes), as in 0x070a...; a \
+            datum key reads through its record, as in datum`%s (FAM-2)"
+           name name)
   | Some ({ tok = TIdent name; line; col; end_col; _ } as t) ->
       ignore t;
       EName (name, span_of ~line ~start_col:col ~end_col)
@@ -544,7 +585,7 @@ let parse_lambda_body (p : parser_state) :
           let value = parse_expr p in
           let span =
             match value with
-            | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
+            | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) | EHash (_, sp) -> sp
             | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
             | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
             | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
@@ -574,7 +615,7 @@ let parse_lambda_body (p : parser_state) :
         let value = parse_expr p in
         let span =
           match value with
-          | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
+          | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) | EHash (_, sp) -> sp
           | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
           | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
           | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)

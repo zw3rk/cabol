@@ -188,7 +188,8 @@ open Locked_ast
 
 let rec calls_of (e : expr) acc =
   match e with
-  | EBool _ | EInt _ | EStr _ | EName _ | EMintAsset _ | EMintCountAt _
+  | EBool _ | EInt _ | EStr _ | EHash _ | EName _ | EMintAsset _
+  | EMintCountAt _
   | EMintCount _ | ETypeRef _ ->
       acc
   | EKey (s, _, _) | EIndex (s, _, _) | EReduce (_, s, _) -> calls_of s acc

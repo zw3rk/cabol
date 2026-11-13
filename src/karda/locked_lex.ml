@@ -8,6 +8,8 @@ type token =
   | TIdent of string
   | TInt of Z.t
   | TStr of string
+  | THash of string (* 0x<hex> — a PubKeyHash literal; the parser validates
+                       the 28-byte length (FAM-2) *)
   | TSym of string  (* `name — a backtick symbol *)
   | TBool of bool   (* 1b / 0b *)
   | TLbrace | TRbrace | TLbrack | TRbrack | TLParen | TRParen
@@ -145,9 +147,30 @@ let lex (src : string) : (ltoken list, S.span * string) result =
               in
               let j = digits i in
               let text = String.sub src i (j - i) in
-              push (TInt (Z.of_string text)) ~l ~c:c0 ~e:(c0 + (j - i));
-              col := c0 + (j - i);
-              loop j
+              (* k-style PubKeyHash literal: an exact [0] followed by [x] and
+                 a hex digit lexes as one THash token. Anything else ([10xab],
+                 a bare [0x], [0xzz]) keeps the old tokens, so every program
+                 that lexed before lexes exactly as before unless it spells
+                 0x<hex> (which never lexed to a value). *)
+              let is_hex = function
+                | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+                | _ -> false
+              in
+              if
+                text = "0" && j + 1 < n && src.[j] = 'x' && is_hex src.[j + 1]
+              then (
+                let rec hexes k =
+                  if k < n && is_hex src.[k] then hexes (k + 1) else k
+                in
+                let k = hexes (j + 1) in
+                let hex = String.sub src (j + 1) (k - j - 1) in
+                push (THash hex) ~l ~c:c0 ~e:(c0 + (k - i));
+                col := c0 + (k - i);
+                loop k)
+              else (
+                push (TInt (Z.of_string text)) ~l ~c:c0 ~e:(c0 + (j - i));
+                col := c0 + (j - i);
+                loop j)
           | '"' ->
               let buffer = Buffer.create 16 in
               let rec string_loop j =

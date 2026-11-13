@@ -5,7 +5,13 @@
    Bytes, and a raw Data list, accept any byte width. A 27-byte or
    29-byte signatory is the script error, and so is a malformed element
    after a match. This evaluator is Eval_reference. These rows are bytes,
-   so the pinned and fixed pluc agree. *)
+   so the pinned and fixed pluc agree.
+
+   FAM-2: a key-slot needle is a 0x literal (0x + 56 hex characters, a
+   validated 28-byte PubKeyHash), a declared PubKeyHash field, or a name
+   bound to one. A quoted string is bytes, never a key: string needles
+   refuse at compile time (KARD-E2825), as do short 0x literals
+   (KARD-E2801) and key-with-bytes equality (KARD-E2823). *)
 
 open OUnit2
 open Cabol_backend
@@ -132,20 +138,28 @@ let raw_alias =
 
 let pkh_needle = bytes 28 'a'
 
+(* FAM-2: the source-level key literal spells the same bytes as hex. *)
+let hex_of s =
+  let buf = Buffer.create (2 * String.length s) in
+  String.iter
+    (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+    s;
+  Buffer.contents buf
+
 let pkh_list =
   lazy
     (compile ~label:"pkh-list"
        (export "MultisigDatumV1" "MultisigDatum"
-          (Printf.sprintf
-             "  require[\"member\";\"%s\" in datum`signers];\n  1b\n" pkh_needle)))
+          (Printf.sprintf "  require[\"member\";0x%s in datum`signers];\n  1b\n"
+             (hex_of pkh_needle))))
 
 let pkh_alias =
   lazy
     (compile ~label:"pkh-alias"
        (export "MultisigDatumV1" "MultisigDatum"
           (Printf.sprintf
-             "  keys:datum`signers;\n  require[\"member\";\"%s\" in keys];\n  1b\n"
-             pkh_needle)))
+             "  keys:datum`signers;\n  require[\"member\";0x%s in keys];\n  1b\n"
+             (hex_of pkh_needle))))
 
 let sig_needle = key28
 
@@ -153,16 +167,16 @@ let sig_direct =
   lazy
     (compile ~label:"sig-direct"
        (export "VestingDatumV1" "VestingDatum"
-          (Printf.sprintf
-             "  require[\"signed\";\"%s\" in tx`signatories];\n  1b\n" sig_needle)))
+          (Printf.sprintf "  require[\"signed\";0x%s in tx`signatories];\n  1b\n"
+             (hex_of sig_needle))))
 
 let sig_alias =
   lazy
     (compile ~label:"sig-alias"
        (export "VestingDatumV1" "VestingDatum"
           (Printf.sprintf
-             "  sigs:tx`signatories;\n  require[\"signed\";\"%s\" in sigs];\n  1b\n"
-             sig_needle)))
+             "  sigs:tx`signatories;\n  require[\"signed\";0x%s in sigs];\n  1b\n"
+             (hex_of sig_needle))))
 
 let ordinary_signatories = [ b key28 ]
 
@@ -207,10 +221,60 @@ let test_signatories _ =
   assert_kind ~label:"signatories-alias-later" alias
     (ctx [ b sig_needle; b (bytes 29 'c') ]) Explicit
 
+let contains_sub ~sub text =
+  let n = String.length sub in
+  if n = 0 then true
+  else
+    let rec find idx =
+      idx + n <= String.length text
+      && (String.sub text idx n = sub || find (idx + 1))
+    in
+    find 0
+
+let assert_refused ~label ~code src =
+  match
+    (try Ok (Cabol_karda.Surface.compile_auto ~path:(label ^ ".karda") src) with
+    | Invalid_argument message -> Error message)
+  with
+  | Ok _ -> assert_failure (label ^ ": expected refusal, compiled cleanly")
+  | Error message ->
+      assert_bool
+        (label ^ ": expected code " ^ code ^ " in: " ^ message)
+        (contains_sub ~sub:code message)
+
+(* FAM-2: a quoted string is bytes, never a key — string needles refuse
+   at compile time on both key lists. *)
+let test_string_needle_refused _ =
+  assert_refused ~label:"string-needle-signatories" ~code:"KARD-E2825"
+    (export "VestingDatumV1" "VestingDatum"
+       (Printf.sprintf
+          "  require[\"signed\";\"%s\" in tx`signatories];\n  1b\n" sig_needle));
+  assert_refused ~label:"string-needle-pkh-list" ~code:"KARD-E2825"
+    (export "MultisigDatumV1" "MultisigDatum"
+       (Printf.sprintf "  require[\"member\";\"%s\" in datum`signers];\n  1b\n"
+          pkh_needle))
+
+(* FAM-2: the 0x literal is validated to 28 bytes at the literal. *)
+let test_short_hash_refused _ =
+  assert_refused ~label:"short-hash" ~code:"KARD-E2801"
+    (export "VestingDatumV1" "VestingDatum"
+       "  require[\"signed\";0x0102 in tx`signatories];\n  1b\n")
+
+(* FAM-2: a declared PubKeyHash field never compares with plain bytes. *)
+let test_key_eq_string_refused _ =
+  assert_refused ~label:"key-eq-string" ~code:"KARD-E2823"
+    (export "VestingDatumV1" "VestingDatum"
+       (Printf.sprintf
+          "  require[\"owner?\";datum`beneficiary = \"%s\"];\n  1b\n"
+          (hex_of (bytes 28 'c'))))
+
 let suite =
   "karda-membership-elem"
   >::: [ "plain-one-byte" >:: test_plain_one_byte;
          "pub-key-hash-list" >:: test_pub_key_hash_list;
-         "signatories" >:: test_signatories ]
+         "signatories" >:: test_signatories;
+         "string-needle-refused" >:: test_string_needle_refused;
+         "short-hash-refused" >:: test_short_hash_refused;
+         "key-eq-string-refused" >:: test_key_eq_string_refused ]
 
 let () = run_test_tt_main suite

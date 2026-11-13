@@ -89,7 +89,13 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
   match e with
   | EBool (b, _) -> (LBool b, TBool)
   | EInt (v, _) -> (LInt v, TInt)
-  | EStr (s, _) -> (LBytes (Bytes.of_string s), TBytes)
+  (* FAM-2: a quoted string carries its own type so the key slots can
+     refuse it — even through a binding — while every other position
+     reads it as bytes. *)
+  | EStr (s, _) -> (LBytes (Bytes.of_string s), TString)
+  (* FAM-2: the validated 28-byte literal is the only key-hash literal.
+     It lowers as its bytes; only key slots accept its type. *)
+  | EHash (b, _) -> (LBytes b, TPubKeyHash)
   | EName (name, span) -> (
       match List.find_opt (fun (n, _, _) -> n = name) env with
       | Some (_, ty, _) -> (LName name, ty)
@@ -174,12 +180,16 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           | Some (index, meaning) -> (
               match meaning with
               | NFChecked ty -> (LNominalField (se, index), ty)
+              (* FAM-2: a declared PubKeyHash field projects its key type,
+                 so key slots accept it and plain-bytes positions refuse it
+                 with the key message. *)
+              | NFShape Shape_bytes28 ->
+                  (LNominalField (se, index), TPubKeyHash)
               | NFTx _ -> (LNominalField (se, index), TTx)
               | NFRaw -> (LNominalField (se, index), TUnknown)
               | NFNominal m -> (LNominalField (se, index), TNominal m)
               | NFOpaque -> (LNominalField (se, index), TScriptInfo)
-              | NFShape (Shape_bytes | Shape_bytes28) ->
-                  (LNominalField (se, index), TBytes)
+              | NFShape Shape_bytes -> (LNominalField (se, index), TBytes)
               | NFShape Shape_int -> (LNominalField (se, index), TInt)))
       | TScriptInfo ->
           refuse code_unnarrowed span
@@ -397,8 +407,30 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                KRD-10) or another byte list"
       in
       let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
+      (* FAM-2: a payment-key list (the signatories, or a declared PubKeyHash
+         list) never tests a quoted string — even when its characters are
+         hex, and even through a binding. Computed or declared plain bytes
+         still test bytewise, as before. *)
+      let key_slot_refusal () =
+        let needle =
+          match left with
+          | EStr _ -> "a quoted string"
+          | EName (n, _) -> Printf.sprintf "the value bound to `%s`" n
+          | _ -> "this value"
+        in
+        refuse code_membership span
+          (Printf.sprintf
+             "membership in a payment-key list tests a payment key hash \
+              (KRD-10): the needle here is %s, not a key. A key is a 0x \
+              literal (0x followed by 56 hex characters, 28 bytes), a \
+              declared PubKeyHash field (as in datum`beneficiary), or a \
+              name bound to one — a quoted string is bytes, never a key \
+              (FAM-2)" needle)
+      in
       (match lty with
-       | TBytes | TUnknown -> (LIn (le, re, elem), TBool)
+       | TPubKeyHash | TUnknown | TBytes -> (LIn (le, re, elem), TBool)
+       | TString when elem = BEPlain -> (LIn (le, re, elem), TBool)
+       | TString -> key_slot_refusal ()
        | TBytesList _ -> (LInVec (le, re, elem), TBoolVec)
        | _ ->
            refuse code_membership span
@@ -407,6 +439,19 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
   | ECmp (op, left, right, span) ->
       let (le, lty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl left in
       let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl right in
+      (* FAM-2: a quoted string never meets a payment key hash — even a
+         56-hex string, and even through a binding. A key meets a key,
+         unchecked bytes, or computed plain bytes bytewise. *)
+      (match op, lty, rty with
+       | (Eq | Ne), TPubKeyHash, TString
+       | (Eq | Ne), TString, TPubKeyHash ->
+           refuse code_cmp_types span
+             "this comparison joins a payment key hash with a quoted \
+              string; the locked surface compares like units only. A key \
+              is a 0x literal (0x followed by 56 hex characters, 28 \
+              bytes), a declared PubKeyHash field, or a name bound to \
+              one — a quoted string is bytes, never a key (FAM-2)"
+       | _ -> ());
       if known_mismatch lty rty then
         refuse code_cmp_types span
           (Printf.sprintf
@@ -470,7 +515,18 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
                    fields (T_bool/T_data/T_value), so the locked surface \
                    refuses the equality instead of guessing a shape at \
                    runtime (KRD-09: like units only)"
-            | (TBytes | TUnknown), (TBytes | TUnknown) ->
+            (* A quoted string reads as bytes outside the key slots. *)
+            | (TBytes | TString | TUnknown), (TBytes | TString | TUnknown) ->
+                ((if op = Eq then LEqBytes (le, re) else LNeBytes (le, re)),
+                 TBool)
+            (* FAM-2: key-to-key (or key-to-unchecked) equality stays
+               bytewise equality, and so does key-to-computed-bytes: only
+               a quoted string in a key slot refuses. *)
+            | (TPubKeyHash, TPubKeyHash)
+            | (TPubKeyHash, TUnknown)
+            | (TUnknown, TPubKeyHash)
+            | (TPubKeyHash, TBytes)
+            | (TBytes, TPubKeyHash) ->
                 ((if op = Eq then LEqBytes (le, re) else LNeBytes (le, re)),
                  TBool)
             | _ ->
@@ -640,7 +696,10 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         | other -> ty_name other in
       List.iteri
         (fun i (xe, aty) ->
-          if List.mem i byte_args && aty <> TBytes && aty <> TUnknown then
+          if
+            List.mem i byte_args && aty <> TBytes && aty <> TString
+            && aty <> TPubKeyHash && aty <> TUnknown
+          then
             refuse code_byte_view span
               (Printf.sprintf
                  "the byte views consume byte values — a declared \
@@ -877,7 +936,8 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
   (match name with
    | "constrTag" -> (
        match ty with
-       | TBytes | TUnknown | TScriptInfo -> (LConstrTag lx, TInt)
+       | TBytes | TString | TPubKeyHash | TUnknown | TScriptInfo ->
+           (LConstrTag lx, TInt)
        | other ->
            refuse code_call_misuse span
              (Printf.sprintf
@@ -885,7 +945,8 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 (ty_name other)))
    | "constrFields" -> (
        match ty with
-       | TBytes | TUnknown | TScriptInfo -> (LConstrFields lx, TDataList)
+       | TBytes | TString | TPubKeyHash | TUnknown | TScriptInfo ->
+           (LConstrFields lx, TDataList)
        | other ->
            refuse code_call_misuse span
              (Printf.sprintf
@@ -902,7 +963,9 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 (ty_name other)))
    | "first" -> (
        match ty with
-       | TBytesList _ -> (LFirst lx, TBytes)
+       (* FAM-2: the head of a payment-key list is itself a key. *)
+       | TBytesList BEHash28 -> (LFirst lx, TPubKeyHash)
+       | TBytesList BEPlain -> (LFirst lx, TBytes)
        | TDataList | TUnknown -> (LFirst lx, TUnknown)
        | other ->
            refuse code_call_misuse span
@@ -954,7 +1017,7 @@ and check_cast ~(ctor_name : string) ~(ctor_fields : FD.field list)
            types never flow into a primitive"
     | AVal (lx, ty) -> (
         match ty with
-        | TBytes | TUnknown | TScriptInfo -> lx
+        | TBytes | TString | TPubKeyHash | TUnknown | TScriptInfo -> lx
         | other ->
             refuse code_call_misuse span
               (Printf.sprintf

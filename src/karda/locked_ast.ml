@@ -110,6 +110,10 @@ type expr =
   | EBool of bool * S.span
   | EInt of Z.t * S.span
   | EStr of string * S.span
+  | EHash of bytes * S.span
+      (* 0x<56 hex> — a validated 28-byte PubKeyHash literal (FAM-2): the
+         only key-hash literal on the locked surface. A quoted string is
+         bytes, never a key. *)
   | EName of string * S.span
   | EKey of expr * string * S.span  (* x`key — symbol-key lookup *)
   | EIndex of expr * string list * S.span
@@ -270,6 +274,8 @@ and ty =
   | TInt
   | TPosix
   | TBytes
+  | TString                   (* a quoted-string byte operand (FAM-2) *)
+  | TPubKeyHash               (* a validated 28-byte payment key hash (FAM-2) *)
   | TBytesList of byte_elem   (* signatories, or a datum byte-list field *)
   | TDataList                 (* M4: a Constr field list (constrFields) *)
   | TUnknown                  (* helper parameters: opaque, cannot refuse *)
@@ -281,7 +287,13 @@ let ty_name = function
   | TTx -> "TxInfo" | TBool -> "Boolean"
   | TScriptInfo -> "the unnarrowed script info"
   | TBoolVec -> "a Boolean vector" | TInt -> "Integer" | TPosix -> "PosixTime"
-  | TBytes -> "bytes" | TBytesList _ -> "a byte list" | TDataList -> "a data list"
+  | TBytes -> "bytes"
+  (* FAM-2: a quoted string reads as bytes everywhere except the key
+     slots, so every existing diagnostic keeps its wording; the key-slot
+     refusals name the string explicitly. *)
+  | TString -> "bytes"
+  | TPubKeyHash -> "a payment key hash (PubKeyHash)"
+  | TBytesList _ -> "a byte list" | TDataList -> "a data list"
   | TUnknown -> "an unchecked value" | TStatic -> "a static value"
 
 (** Integer-width comparison operators (ordering on PosixTime/integer
@@ -369,7 +381,8 @@ type lexpr =
 let ty_of_ftype (ftype : FD.plutus_type) : ty =
   match ftype with
   | FD.T_int -> TInt
-  | FD.T_bytes | FD.T_string | FD.T_pub_key_hash | FD.T_script_hash -> TBytes
+  | FD.T_bytes | FD.T_string | FD.T_script_hash -> TBytes
+  | FD.T_pub_key_hash -> TPubKeyHash
   | FD.T_posix_time -> TPosix
   | FD.T_list FD.T_pub_key_hash -> TBytesList BEHash28
   | FD.T_list FD.T_bytes | FD.T_list FD.T_script_hash | FD.T_list FD.T_string ->
@@ -379,8 +392,8 @@ let ty_of_ftype (ftype : FD.plutus_type) : ty =
 
 (** Boundary field of a declared datum scalar.
 
-    [PubKeyHash] is checked as 28 bytes and still projects as bytes, so
-    membership keeps its type. [POSIXTime] still projects as PosixTime;
+    [PubKeyHash] is checked as 28 bytes and projects as a payment key
+    hash, so key slots keep its type. [POSIXTime] still projects as PosixTime;
     the cast's shape map checks it as an integer. Every other scalar
     keeps [ty_of_ftype] and is not given a new kind check: a plain byte
     string is not a payment key, and an integer's sign is not part of
@@ -450,15 +463,29 @@ let known_mismatch (l : ty) (r : ty) : bool =
     | TTx, _ | _, TTx -> true
     | TScriptInfo, _ | _, TScriptInfo -> true
     | TStatic, _ | _, TStatic -> true
-    | TBool, (TInt | TPosix | TBytes | TBytesList _ | TBoolVec)
-    | (TInt | TPosix | TBytes | TBytesList _ | TBoolVec), TBool -> true
-    | (TBytes | TBytesList _), (TInt | TPosix)
-    | (TInt | TPosix), (TBytes | TBytesList _) -> true
-    | TBytesList _, TBytes | TBytes, TBytesList _ -> true
-    | TBoolVec, (TInt | TPosix | TBytes | TBytesList _)
-    | (TInt | TPosix | TBytes | TBytesList _), TBoolVec -> true
-    | TDataList, (TBool | TBoolVec | TInt | TPosix | TBytes | TBytesList _)
-    | (TBool | TBoolVec | TInt | TPosix | TBytes | TBytesList _), TDataList ->
+    | ( TBool,
+        (TInt | TPosix | TBytes | TString | TPubKeyHash | TBytesList _
+        | TBoolVec) )
+    | (TInt | TPosix | TBytes | TString | TPubKeyHash | TBytesList _ | TBoolVec),
+      TBool ->
+        true
+    | (TBytes | TString | TPubKeyHash | TBytesList _), (TInt | TPosix)
+    | (TInt | TPosix), (TBytes | TString | TPubKeyHash | TBytesList _) -> true
+    | TBytesList _, (TBytes | TString | TPubKeyHash)
+    | (TBytes | TString | TPubKeyHash), TBytesList _ -> true
+    (* FAM-2: a key never meets a quoted string — the checker refuses
+       that pair located with the key message before this rule fires. A
+       key still meets computed or declared plain bytes bytewise. *)
+    | TString, TPubKeyHash | TPubKeyHash, TString -> true
+    | TBoolVec, (TInt | TPosix | TBytes | TString | TPubKeyHash | TBytesList _)
+    | (TInt | TPosix | TBytes | TString | TPubKeyHash | TBytesList _), TBoolVec ->
+        true
+    | ( TDataList,
+        ( TBool | TBoolVec | TInt | TPosix | TBytes | TString | TPubKeyHash
+        | TBytesList _ ) )
+    | ( TBool | TBoolVec | TInt | TPosix | TBytes | TString | TPubKeyHash
+      | TBytesList _ ),
+      TDataList ->
         true
     | TNominal _, TNominal _ -> false
     | TNominal _, _ | _, TNominal _ -> true
@@ -535,7 +562,7 @@ let resolve_static ~(lambdas : lambda list)
       | None -> SNone)
 
 let span_of_expr = function
-  | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) -> sp
+  | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) | EHash (_, sp) -> sp
   | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp) -> sp
   | EMintAsset (_, _, sp) -> sp
   | EMintCountAt (_, sp) | EMintCount sp -> sp
@@ -557,7 +584,7 @@ let check_names ~(params : string list) (lambda : lambda) : unit =
   let env = ref params in
   let rec names_of (e : expr) =
     match e with
-    | EBool _ | EInt _ | EStr _ -> ()
+    | EBool _ | EInt _ | EStr _ | EHash _ -> ()
     | EName (n, span) ->
         if not (List.mem n !env) then
           refuse code_name span

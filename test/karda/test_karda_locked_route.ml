@@ -14,13 +14,16 @@
        validity fences, strict and non-strict), backtick symbol lookups,
        1b/0b atoms, integer addition (the CU-039 fence), the +/ count
        reduction over a list-left membership vector (the CU-144
-       threshold idiom), and an uncalled helper-lambda record (CU-043's
+       threshold idiom), the 0x PubKeyHash literal (FAM-2), and an
+       uncalled helper-lambda record (CU-043's
        "contract records, not entries");
    (c) located diagnostics — the exact KARD-E28xx code AND source line for
        a malformed use of each form (percent "comments", unknown datum
        keys, unknown TxInfo views, unknown names, non-scalar require,
        non-Boolean policy results, cross-unit comparisons, unresolved
-       imports, user-lambda calls, missing/mismatched registrations);
+       imports, user-lambda calls, missing/mismatched registrations,
+       FAM-2 string keys / short 0x literals / key-with-bytes equality /
+       bare symbols);
    (d) value-level semantics — compiled residuals evaluated (BE-009 CEK)
 	       on concrete teaching ScriptContexts carrying a REAL spending
 	       ScriptInfo with a required-Just VestingDatum: the accept/reject
@@ -353,6 +356,16 @@ let test_form_imports_resolution _ =
 let test_form_membership_idiom _ =
   assert_check_positive_aux "form-membership" membership_source
 
+let test_form_pubkeyhash_literal _ =
+  (* FAM-2: the 0x literal is the locked surface's key-hash literal:
+     0x followed by 56 hex characters checks as a 28-byte PubKeyHash *)
+  assert_check_positive_aux "form-pubkeyhash-literal"
+    (locked_source
+       ~body:
+         (Printf.sprintf
+            "  require[\"member\";0x%s in tx`signatories];\n  1b\n" pkh_a)
+       ())
+
 let test_form_validity_inclusive_fence _ =
   assert_check_positive_aux "form-validity-inclusive" inclusive_fence_source
 
@@ -474,6 +487,38 @@ let test_diag_cross_unit_comparison _ =
   assert_refusal_at ~label:"diag-cross-unit" ~code:"KARD-E2823" ~line:4
     (locked_source
        ~body:"  require[\"x\";datum`deadline>=datum`beneficiary];\n  1b\n"
+       ())
+
+let test_diag_string_key_needle _ =
+  (* FAM-2: a quoted string is bytes, never a key — even a 56-hex string *)
+  assert_refusal_at ~label:"diag-string-key" ~code:"KARD-E2825" ~line:4
+    (locked_source
+       ~body:
+         "  require[\"unauthorized\";\"070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3\" in tx`signatories];\n  1b\n"
+       ())
+
+let test_diag_short_hash_literal _ =
+  (* FAM-2: the 0x literal is validated to 28 bytes at the literal *)
+  assert_refusal_at ~label:"diag-short-hash" ~code:"KARD-E2801" ~line:4
+    (locked_source
+       ~body:"  require[\"unauthorized\";0x070aab in tx`signatories];\n  1b\n"
+       ())
+
+let test_diag_key_eq_string _ =
+  (* FAM-2: a declared PubKeyHash field never compares with plain bytes *)
+  assert_refusal_at ~label:"diag-key-eq-string" ~code:"KARD-E2823" ~line:4
+    (locked_source
+       ~body:
+         (Printf.sprintf
+            "  require[\"owner?\";datum`beneficiary = \"%s\"];\n  1b\n"
+            pkh_a)
+       ())
+
+let test_diag_bare_symbol_value _ =
+  (* FAM-2: a backtick symbol is not a value — and never a key *)
+  assert_refusal_at ~label:"diag-bare-symbol" ~code:"KARD-E2801" ~line:4
+    (locked_source
+       ~body:"  require[\"unauthorized\";`ben in tx`signatories];\n  1b\n"
        ())
 
 let test_diag_bool_datum_field_equality _ =
@@ -612,18 +657,25 @@ let test_eval_isolation _ =
   assert_accept ~label:(label ^ "-mem") arts_mem
     (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
        ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ());
-  (* literal-string needle isolates the walk from the datum-field read.
-     The needle is 28 bytes: a signatory shorter than a key hash is
-     rejected by the boundary before membership. *)
+  (* 0x-literal needle isolates the walk from the datum-field read.
+     FAM-2: a quoted string is bytes, never a key, so the literal spells
+     0x followed by the 56 hex characters of the same 28 bytes. *)
   let needle = String.make 28 'a' in
+  let needle_hex =
+    let buf = Buffer.create 56 in
+    String.iter
+      (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+      needle;
+    Buffer.contents buf
+  in
   let arts_lit =
     artifacts_of ~label:(label ^ "-lit")
       (compile_auto ~path:(label ^ "-lit.karda")
          (locked_source
             ~body:
               (Printf.sprintf
-                 "  require[\"unauthorized\";\"%s\" in tx`signatories];\n  1b\n"
-                 needle)
+                 "  require[\"unauthorized\";0x%s in tx`signatories];\n  1b\n"
+                 needle_hex)
             ()))
   in
   assert_accept ~label:(label ^ "-lit") arts_lit
@@ -1273,6 +1325,7 @@ let () =
            [ "slash-comments" >:: test_form_slash_comments;
              "imports-resolution" >:: test_form_imports_resolution;
              "membership-idiom" >:: test_form_membership_idiom;
+             "pubkeyhash-literal" >:: test_form_pubkeyhash_literal;
              "validity-inclusive-fence" >:: test_form_validity_inclusive_fence;
              "validity-strict-fence" >:: test_form_validity_strict_fence;
              "boolean-atoms" >:: test_form_boolean_atoms;
@@ -1291,6 +1344,10 @@ let () =
              "require-non-boolean" >:: test_diag_require_non_boolean;
              "policy-non-boolean" >:: test_diag_policy_non_boolean;
              "cross-unit-comparison" >:: test_diag_cross_unit_comparison;
+             "string-key-needle" >:: test_diag_string_key_needle;
+             "short-hash-literal" >:: test_diag_short_hash_literal;
+             "key-eq-string" >:: test_diag_key_eq_string;
+             "bare-symbol-value" >:: test_diag_bare_symbol_value;
              "bool-datum-field-equality" >:: test_diag_bool_datum_field_equality;
              "unknown-module" >:: test_diag_unknown_module;
              "collision-sibling-type" >::

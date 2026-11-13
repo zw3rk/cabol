@@ -536,6 +536,37 @@ let test_view_arithmetic =
           ~outputs:[ (party_addr party_a, 1999) ] (),
         `Reject ) ]
 
+(** FAM-2: the locked 0x PubKeyHash literal denotes 28 key bytes (never
+    56 ASCII bytes). The literal key signs: accept. A different key
+    signs: reject on the require's value. *)
+let locked_key_src =
+  String.concat "\n"
+    [ "/ 0x key literal row (FAM-2).";
+      "imports:`PlutusV3`VestingDatumV1;";
+      "claimLogic:{[tx;datum]";
+      "  require[\"unauthorized\";(datum`beneficiary) in tx`signatories];";
+      "  require[\"literal key\";0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3 in tx`signatories];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.spendingValidator[";
+      "  VestingDatumV1.VestingDatum;";
+      "  claimLogic";
+      " ];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let locked_key_datum = data_constr 0 [ data_b signer_key; data_i 1000 ]
+
+let test_locked_pubkeyhash_literal =
+  check ~label:"locked 0x key" locked_key_src
+    [ ( "literal key signs accepts",
+        ctx ~datum:locked_key_datum ~signatories:[ signer_key ] ~lower:2000
+          ~outputs:[ other10 ] (),
+        `Accept );
+      ( "other key signs rejects",
+        ctx ~datum:locked_key_datum ~signatories:[ k2 ] ~lower:2000
+          ~outputs:[ other10 ] (),
+        `Reject ) ]
+
 let () =
   run_test_tt_main
     ( "pluc-value-battery"
@@ -552,4 +583,5 @@ let () =
            "FC05 port" >:: test_fc05_port;
            "FC06 port" >:: test_fc06;
            "view disjunction" >:: test_view_disjunction;
-           "view arithmetic" >:: test_view_arithmetic ] )
+           "view arithmetic" >:: test_view_arithmetic;
+           "locked 0x key" >:: test_locked_pubkeyhash_literal ] )

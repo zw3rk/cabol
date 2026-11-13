@@ -337,7 +337,7 @@ let check_lib_names ~(typenames : string list)
   in
   let rec names_of (e : expr) =
     match e with
-    | EBool _ | EInt _ | EStr _ -> ()
+    | EBool _ | EInt _ | EStr _ | EHash _ -> ()
     | EName (n, span) ->
         if Locked_prim.is_expression_prim n then
           fail span
