@@ -2717,19 +2717,27 @@ let lane86_loop_flag_exit ctx ~body ~lower_rest =
           ctx.lane86_pending_checked := Some p;
           None
       | Some p -> (
-          match p.pending_div0 with
+          match p.pending_ovf_tree with
           | Some _ ->
-              (* A boolean flag cannot select three rests; the
-                 standard single rest serves (as today). *)
+              (* Lane 86 r3 (review r2 F5): a per-receiver overflow
+                 tree needs one rest per pattern; the single boolean
+                 flag cannot select them: the standard single rest
+                 serves (as today). *)
               None
           | None -> (
-              match !(ctx.lane86_loop_flag) with
-              | None -> None
-              | Some flag ->
-                  let ro = lower_rest p.pending_ovf
-                  and rf = lower_rest p.pending_fit in
-                  if ro = rf then Some ro
-                  else Some (TIf (mk_var flag, ro, rf)))))
+              match p.pending_div0 with
+              | Some _ ->
+                  (* A boolean flag cannot select three rests; the
+                     standard single rest serves (as today). *)
+                  None
+              | None -> (
+                  match !(ctx.lane86_loop_flag) with
+                  | None -> None
+                  | Some flag ->
+                      let ro = lower_rest p.pending_ovf
+                      and rf = lower_rest p.pending_fit in
+                      if ro = rf then Some ro
+                      else Some (TIf (mk_var flag, ro, rf))))))
   | _ -> None
 
 (** Parent WS / LINKAGE name of an 88-level condition, same map as

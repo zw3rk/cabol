@@ -666,7 +666,37 @@ and lane86_pending_checked = {
       with its rest via [seq] (the sequencer's completion-point
       threading, already closed over the in-scope loop-exit
       stack). The divisor rest is ignored when [pending_div0] is
-      [None]. *)
+      [None]. Unused when [pending_ovf_tree] is [Some] (the tree
+      path assembles instead). *)
+  pending_ovf_tree : lane86_ovf_tree option;
+  (** Per-receiver overflow patterns (Lane 86 r3, review r2 F5):
+      [None] for a single overflow arm ([pending_ovf] serves every
+      overflow pattern). [Some] when two or more bounded receivers
+      disagree with their stored representations: the overflow arm
+      splits by which receivers preserved, and the take lowers the
+      rest once per pattern end state. *)
+}
+
+and lane86_ovf_tree = {
+  tree_leaf_ends :
+    (int * (lane76_repr_key * lane76_value_repr) list) list;
+  (** Handler-end reaching state per non-empty overflow pattern
+      ([mask] bit [i] = the [i]-th ambiguous bounded receiver
+      overflowed; mask 0 = the all-ambiguous-fit pattern, present
+      only when some unambiguous bounded receiver can overflow
+      alone). The take lowers the rest under each distinct end
+      state. *)
+  tree_combine :
+    (Cps_ast.term -> Cps_ast.term -> Cps_ast.term) ->
+    Cps_ast.term ->
+    (int -> Cps_ast.term) ->
+    Cps_ast.term ->
+    Cps_ast.term;
+  (** [tree_combine seq rest_div0 rest_of_leaf rest_fit] builds the
+      shared skeleton with full pattern selection:
+      [rest_of_leaf mask] is the rest lowered under that leaf's end
+      state (mask 0 included when present); the fit arm uses
+      [rest_fit]. *)
 }
 
 (** Lane 86 r2 (review r1 B2): normalise a representation snapshot

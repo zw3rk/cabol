@@ -2623,6 +2623,7 @@ let lane86_stash_addsub ctx stmt bound v on_body fit_prefix outer s_ovf
                 (size_branch ctx bound v ~ovf_store
                    (seq on_body rest_ovf)
                    (seq fit_prefix rest_fit)));
+          pending_ovf_tree = None;
         }
 
 (** Lane 86 r2 (review r1 B2): assemble a stashed checked statement
@@ -2637,11 +2638,70 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
     ~join_site exit_conts =
   let saved_repr = !(ctx.lane76_value_repr) in
   let saved_digits = !(ctx.string_digits_use) in
-  let arms =
-    match p.pending_div0 with
-    | None -> [ p.pending_ovf; p.pending_fit ]
-    | Some d -> [ d; p.pending_ovf; p.pending_fit ]
-  in
+  (* Lane 86 r3 (review r2 F5): a per-receiver overflow tree lowers
+     the rest once per distinct pattern end state and assembles with
+     the tree combiner (pattern selection over the overflow flags). *)
+  (match p.pending_ovf_tree with
+  | Some t ->
+      let leaf_states = List.map snd t.tree_leaf_ends in
+      let arms =
+        match p.pending_div0 with
+        | None -> leaf_states @ [ p.pending_fit ]
+        | Some d -> d :: leaf_states @ [ p.pending_fit ]
+      in
+      let distinct =
+        List.fold_left
+          (fun acc st ->
+            if
+              List.exists
+                (fun s -> lane86_norm_state s = lane86_norm_state st)
+                acc
+            then acc
+            else acc @ [ st ])
+          [] arms
+      in
+      let lowered =
+        List.map
+          (fun st ->
+            ctx.lane76_value_repr := st;
+            ctx.string_digits_use := saved_digits;
+            go_stmts ctx rest)
+          distinct
+      in
+      ctx.lane76_value_repr := saved_repr;
+      ctx.string_digits_use := saved_digits;
+      let rest_of state =
+        let rec find j = function
+          | [] -> List.hd lowered
+          | s :: _ when lane86_norm_state s = lane86_norm_state state ->
+              List.nth lowered j
+          | _ :: ss -> find (j + 1) ss
+        in
+        find 0 distinct
+      in
+      let rest_of_leaf mask =
+        if mask = 0 && not (List.mem_assoc mask t.tree_leaf_ends) then
+          rest_of p.pending_fit
+        else
+          rest_of (List.assoc mask t.tree_leaf_ends)
+      in
+      let rest_fit = rest_of p.pending_fit in
+      let rest_div0 =
+        match p.pending_div0 with
+        | None -> mk_value VUnit
+        | Some d -> rest_of d
+      in
+      let seq prefix tail =
+        Transform_perform.sequence_stmt_rest ~append_site ~exit_site
+          ~join_site exit_conts prefix tail
+      in
+      t.tree_combine seq rest_div0 rest_of_leaf rest_fit
+  | None -> (
+      let arms =
+        match p.pending_div0 with
+        | None -> [ p.pending_ovf; p.pending_fit ]
+        | Some d -> [ d; p.pending_ovf; p.pending_fit ]
+      in
   let distinct =
     List.fold_left
       (fun acc st ->
@@ -2692,7 +2752,7 @@ let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
     Transform_perform.sequence_stmt_rest ~append_site ~exit_site
       ~join_site exit_conts prefix tail
   in
-  p.pending_combine seq rest_div0 rest_ovf rest_fit
+  p.pending_combine seq rest_div0 rest_ovf rest_fit))
 
 (** Lane 86: divisor subexpressions of every [Divide] node in an
     arithmetic expression, innermost first: each divisor is only
@@ -4358,6 +4418,126 @@ and transform_stmt_body ctx stmt =
               let ck = fresh_var "lane86ck" in
               TLet (ck, or_chain, TIf (mk_var ck, on_arm, off_arm))
             in
+            (* Lane 86 r3 (review r2 F5): per-receiver overflow split.
+               On the overflow arm each bounded receiver either stored
+               (fits: its post-store representation) or preserved (its
+               entry representation). A single aggregate overflow state
+               cannot distinguish the two, so when two or more bounded
+               receivers exist and some disagrees with its stored
+               representation, lower the ON body once per non-empty
+               overflow pattern over the ambiguous receivers (plus the
+               all-fit pattern when an unambiguous bounded receiver can
+               overflow alone) and select at runtime over the overflow
+               flags. Unambiguous receivers and NOT-only statements
+               keep the single post-store path above (their states are
+               exact). *)
+            let snap_lookup st k =
+              match List.assoc_opt k st with
+              | Some r -> r
+              | None -> Transform_context.Lane76_unknown
+            in
+            let recv_keys =
+              List.map
+                (fun (d, ovf_opt) ->
+                  let key =
+                    match List.assoc_opt d ctx.redefines with
+                    | Some (base_field, _) -> base_field
+                    | None -> d
+                  in
+                  (d, key, ovf_opt))
+                per
+            in
+            let num_bounded =
+              List.length
+                (List.filter (fun (_, _, o) -> o <> None) recv_keys)
+            in
+            let ambiguous =
+              List.filter_map
+                (fun (d, key, ovf_opt) ->
+                  match ovf_opt with
+                  | None -> None
+                  | Some (_, ovf) ->
+                      if snap_lookup entry key <> snap_lookup post_store key
+                      then Some (d, key, ovf)
+                      else None)
+                recv_keys
+            in
+            let use_tree =
+              Option.is_some on_size_error && num_bounded >= 2
+              && ambiguous <> []
+            in
+            let amb_index =
+              List.mapi (fun i (d, _, _) -> (d, i)) ambiguous
+            in
+            let amb_ovf i =
+              let (_, _, ovf) = List.nth ambiguous i in
+              ovf
+            in
+            let rec all_masks i =
+              if i = List.length ambiguous then [ 0 ]
+              else
+                let rest = all_masks (i + 1) in
+                rest @ List.map (fun m -> m lor (1 lsl i)) rest
+            in
+            let tree_masks =
+              if not use_tree then []
+              else all_masks 0
+            in
+            (* Mask 0 (all ambiguous fit) reuses the post-store
+               lowering; it is dead when every bounded receiver is
+               ambiguous (overflow then implies some ambiguous flag),
+               but keeping it makes the selection total. *)
+            (* Lower the ON body under one pattern's start state:
+               ambiguous receivers in [mask] keep their entry
+               (preserved) representation, every other receiver takes
+               its post-store (stored) representation; unbounded
+               receivers always store. Mask 0 (all ambiguous fit)
+               reuses the post-store lowering above. *)
+            let lower_tree_leaf mask =
+              if mask = 0 then (mask, on_overflow, s_ovf_end)
+              else
+              let stored_keys =
+                List.filter_map
+                  (fun (d, key, ovf_opt) ->
+                    match ovf_opt with
+                    | None -> Some key
+                    | Some _ -> (
+                        match List.assoc_opt d amb_index with
+                        | None -> Some key
+                        | Some bit ->
+                            if mask land (1 lsl bit) = 0 then Some key
+                            else None))
+                  recv_keys
+              in
+              let start =
+                List.fold_left
+                  (fun st key ->
+                    match List.assoc_opt key post_store with
+                    | Some r -> (key, r) :: st
+                    | None -> st)
+                  entry stored_keys
+              in
+              let saved = Transform_context.lane76_snapshot_repr ctx in
+              Transform_context.lane76_restore_repr ctx start;
+              let on_S =
+                match on_size_error with
+                | Some stmts -> transform_stmts ctx stmts
+                | None -> mk_value VUnit
+              in
+              let on_S = lane86_flag_wrap ctx true on_S in
+              let end_S = Transform_context.lane76_snapshot_repr ctx in
+              Transform_context.lane76_restore_repr ctx saved;
+              (mask, on_S, end_S)
+            in
+            let tree_leaves =
+              List.map lower_tree_leaf tree_masks
+            in
+            let tree_leaf_on =
+              List.map (fun (m, on_S, _) -> (m, on_S)) tree_leaves
+            in
+            let tree_leaf_ends =
+              List.map (fun (m, _, e) -> (m, e)) tree_leaves
+            in
             let bind_checks body =
               List.fold_right
                 (fun (_, ovf_opt) acc ->
@@ -4415,7 +4595,70 @@ and transform_stmt_body ctx stmt =
               | None -> [ s_ovf_end; s_fit_end ]
               | Some d -> [ d; s_ovf_end; s_fit_end ]
             in
-            (if not (lane86_states_agree arm_states) then
+            (* Lane 86 r3 (review r2 F5): the tree combiner builds the
+               shared skeleton (stores, divisor guards) with full
+               pattern selection over the ambiguous overflow flags;
+               each leaf sequences its own handler prefix with its
+               pattern rest. *)
+            let tree_combine seq rest_div0 rest_of_leaf rest_fit =
+              let arm mask =
+                seq (List.assoc mask tree_leaf_on) (rest_of_leaf mask)
+              in
+              let rec subtree i mask =
+                if i = List.length ambiguous then arm mask
+                else
+                  TIf
+                    ( mk_var (amb_ovf i),
+                      subtree (i + 1) (mask lor (1 lsl i)),
+                      subtree (i + 1) mask )
+              in
+              let select = subtree 0 0 in
+              let arm_fit = seq not_body rest_fit in
+              let decide =
+                match ovf_vars with
+                | [] -> arm_fit
+                | _ -> mark_decide select arm_fit
+              in
+              let tail = Utils.CpsPatterns.sequence (stores @ [ decide ]) in
+              let core = TLet (tmp, expr_term, bind_checks tail) in
+              List.fold_right
+                (fun ztest rest -> TIf (ztest, seq on_zero rest_div0, rest))
+                ztests core
+            in
+            (if use_tree then
+               (* Lane 86 r3 (review r2 F5): the overflow arm splits
+                  by pattern; always stash (patterns disagree by
+                  construction). The inline [guarded] below is
+                  superseded by the take's tree assembly. *)
+               let pick =
+                 match
+                   List.find_opt (fun (m, _, _) -> m = 0) tree_leaves
+                 with
+                 | Some (_, on_S, end_S) -> (on_S, end_S)
+                 | None -> (
+                     match tree_leaves with
+                     | (_, on_S, end_S) :: _ -> (on_S, end_S)
+                     | [] -> (on_overflow, s_ovf_end))
+               in
+               let _, s_ovf_first = pick in
+               ctx.lane86_pending_checked :=
+                 Some
+                   {
+                     pending_stmt = stmt;
+                     pending_div0 = div0_state;
+                     pending_ovf = s_ovf_first;
+                     pending_fit = s_fit_end;
+                     pending_combine =
+                       (fun _ _ _ _ -> mk_value VUnit);
+                     pending_ovf_tree =
+                       Some
+                         {
+                           Transform_context.tree_leaf_ends =
+                             tree_leaf_ends;
+                           Transform_context.tree_combine = tree_combine;
+                         };
+                   }
+             else if not (lane86_states_agree arm_states) then
                (* The fitting stores stay before the handler
                   decision (flat multi-receiver values: every fitting
                   receiver stores even when another overflows), while
@@ -4446,6 +4689,7 @@ and transform_stmt_body ctx stmt =
                      pending_ovf = s_ovf_end;
                      pending_fit = s_fit_end;
                      pending_combine = combine;
+                     pending_ovf_tree = None;
                    });
             guarded
       in

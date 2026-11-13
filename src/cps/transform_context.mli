@@ -299,6 +299,18 @@ and lane86_pending_checked = {
     Cps_ast.term ->
     Cps_ast.term ->
     Cps_ast.term;
+  pending_ovf_tree : lane86_ovf_tree option;
+}
+
+and lane86_ovf_tree = {
+  tree_leaf_ends :
+    (int * (lane76_repr_key * lane76_value_repr) list) list;
+  tree_combine :
+    (Cps_ast.term -> Cps_ast.term -> Cps_ast.term) ->
+    Cps_ast.term ->
+    (int -> Cps_ast.term) ->
+    Cps_ast.term ->
+    Cps_ast.term;
 }
 
 val lane86_norm_state :
