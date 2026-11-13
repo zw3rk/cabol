@@ -172,6 +172,36 @@ let assert_arts ~label out =
 
 let eval_arts arts sc = Eval_reference.evaluate_validator_with_data arts sc
 
+(** FAM-1: retired Karda ports refuse with KARD-SURFACE-RETIRED instead of
+    compiling — the same located refusal the karda suites pin. Their locked
+    rewrites are STOPPED items tracked in the l90 lane report, so the cells
+    pin the decided refusal, never an artifact. *)
+let contains_sub ~sub text =
+  let n = String.length text and m = String.length sub in
+  let found = ref false in
+  for i = 0 to n - m do
+    if String.sub text i m = sub then found := true
+  done;
+  !found
+
+let assert_karda_retired ~label path =
+  let src = read_file (fam_path path) in
+  match
+    (try Ok (Cabol_karda.Surface.compile_auto src) with
+    | Invalid_argument message -> Error message)
+  with
+  | Ok _ -> assert_failure (label ^ ": retired route must not compile")
+  | Error message ->
+      assert_bool (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ message)
+        (contains_sub ~sub:"KARD-SURFACE-RETIRED" message)
+
+(** Karda cells whose port is retired (canonical array or constr-dispatch
+    sources). The locked surface owns FC01 claim/port/refund and the FC07
+    port; every other FC port ships its retired source. *)
+let retired_karda_ports =
+  [ "FC00-always-accept"; "FC02-hello-owner"; "FC03-multisig-threshold";
+    "FC04-nft-mint-one-shot"; "FC05-vault-claim-cancel"; "FC06-htlc-hashlock" ]
+
 let test_sc_helper_binds_enrolled_frozen_pkh _ =
   List.iter
     (fun (name, frozen) ->
@@ -266,62 +296,29 @@ let test_fc01_adabasic _ =
   assert_bool "FC01 ab +" (Eval_reference.is_unit_success (eval_arts a sc_ok));
   assert_bool "FC01 ab −sig" (Eval_reference.is_failure (eval_arts a sc_sig))
 
-(** FC00 karda: require_always_accept accepts under every Spending context. *)
+(** FC00 karda: the canonical port is retired (FAM-1) and its locked rewrite
+    is STOPPED (datumless contexts need a controller ruling). The cell pins
+    the decided KARD-SURFACE-RETIRED refusal. *)
 let test_fc00_karda _ =
-  let src =
-    read_file (fam_path [ "contracts"; "FC00-always-accept"; "karda"; "port.karda" ])
-  in
-  let out = Cabol_karda.Surface.compile_auto src in
-  let a = assert_arts ~label:"FC00 karda" out in
-  let sc_a =
-    sc ~signatories:[ frozen_ben ] ~validity_lower:2000 ~output_addrs:[ (frozen_ben, 50) ]
-  in
-  let sc_b =
-    sc ~signatories:[] ~validity_lower:0 ~output_addrs:[ (frozen_other, 0) ]
-  in
-  assert_bool "FC00 karda accepts a satisfying context"
-    (Eval_reference.is_unit_success (eval_arts a sc_a));
-  assert_bool "FC00 karda accepts an unrelated context"
-    (Eval_reference.is_unit_success (eval_arts a sc_b))
+  assert_karda_retired ~label:"FC00 karda"
+    [ "contracts"; "FC00-always-accept"; "karda"; "port.karda" ]
 
-(** FC04 karda: the one-shot minting policy. Minting-purpose, so it needs a
-    Minting ScriptContext with a real mint Value and chosen inputs; the
-    Spending [sc] helper cannot drive it. *)
+(** FC04 karda: the canonical one-shot minting port is retired (FAM-1) and
+    its locked rewrite is STOPPED (runtime mint traversal needs a
+    controller ruling). The cell pins the decided refusal. *)
 let test_fc04_karda _ =
-  let src =
-    read_file (fam_path [ "contracts"; "FC04-nft-mint-one-shot"; "karda"; "port.karda" ])
-  in
-  let out = Cabol_karda.Surface.compile_auto src in
-  let a = assert_arts ~label:"FC04 karda" out in
-  let mint_ctx ~entries ~input_refs =
-    Cabol_kernel.Sc_fixture.to_script_context_data
-      ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries) ~input_refs
-      (Cabol_kernel.Sc_fixture.Minting
-         { currency_symbol = fc04_current_policy; redeemer_int = 0;
-           lovelace_have = 0;
-           lovelace_need = 0 })
-  in
-  let good = [ (fc04_current_policy, [ ("nft", 1) ]) ] in
-  let authority = [ (fc04_other_txid, 0); (fc04_authority_txid, 0) ] in
-  assert_bool "FC04 k +"
-    (Eval_reference.is_unit_success
-       (eval_arts a (mint_ctx ~entries:good ~input_refs:authority)));
-  assert_bool "FC04 k −authority"
-    (Eval_reference.is_failure
-       (eval_arts a
-          (mint_ctx ~entries:good ~input_refs:[ (fc04_other_txid, 0) ])));
-  assert_bool "FC04 k −two tokens"
-    (Eval_reference.is_failure
-       (eval_arts a
-          (mint_ctx
-             ~entries:[ (fc04_current_policy, [ ("nft", 1); ("x", 1) ]) ]
-             ~input_refs:authority)))
+  assert_karda_retired ~label:"FC04 karda"
+    [ "contracts"; "FC04-nft-mint-one-shot"; "karda"; "port.karda" ]
 
 (** FC04 across all four frontends. Each shipped source is driven by evaluation
     against real Minting ScriptContexts, not merely compiled: the same accept
     and reject vectors are applied to every language, so a port that compiles
     but decides differently is caught. *)
 let test_fc04_all_fe _ =
+  (* FAM-1: the Karda cell is retired; the other three frontends still run
+     the accept/reject vectors. *)
+  assert_karda_retired ~label:"FC04 karda"
+    [ "contracts"; "FC04-nft-mint-one-shot"; "karda"; "port.karda" ];
   let mint_ctx ~entries ~input_refs =
     Cabol_kernel.Sc_fixture.to_script_context_data
       ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries) ~input_refs
@@ -363,9 +360,7 @@ let test_fc04_all_fe _ =
                    [ (fc04_other_policy, [ ("x", 9) ]);
                      (fc04_current_policy, [ ("nft", 1) ]) ]
                  ~input_refs:authority))))
-    [ ("FC04 karda", (fun s -> Cabol_karda.Surface.compile_auto s),
-       [ "contracts"; "FC04-nft-mint-one-shot"; "karda"; "port.karda" ]);
-      ("FC04 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
+    [ ("FC04 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
        [ "contracts"; "FC04-nft-mint-one-shot"; "adabasic"; "port.abas" ]);
       ("FC04 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
        [ "contracts"; "FC04-nft-mint-one-shot"; "cardalog"; "port.clog" ]);
@@ -408,10 +403,12 @@ let test_fc02_all_fe ports =
     ports
 
 let test_fc02_karda _ =
+  (* FAM-1: the Karda cell is retired; the other three frontends still run
+     the conjunct-isolation vectors. *)
+  assert_karda_retired ~label:"FC02 karda"
+    [ "contracts"; "FC02-hello-owner"; "karda"; "port.karda" ];
   test_fc02_all_fe
-    [ ("FC02 karda", (fun s -> Cabol_karda.Surface.compile_auto s),
-       [ "contracts"; "FC02-hello-owner"; "karda"; "port.karda" ]);
-      ("FC02 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
+    [ ("FC02 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
        [ "contracts"; "FC02-hello-owner"; "adabasic"; "port.abas" ]);
       ("FC02 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
        [ "contracts"; "FC02-hello-owner"; "cardalog"; "port.clog" ]);
@@ -514,6 +511,10 @@ let fc06_dispatch_ctx ~redeemer ~signatories ~lower ~datum =
     (datum Constr 0 [seller; buyer; hashlock; deadline] as Just datum;
      Claim Constr 0 [preimage]; Refund Constr 1 []). *)
 let test_fc06_all_fe _ =
+  (* FAM-1: the Karda cell is retired; the other three frontends still run
+     the Claim/Refund vectors against the canonical V3 HTLC ABI. *)
+  assert_karda_retired ~label:"FC06 karda"
+    [ "contracts"; "FC06-htlc-hashlock"; "karda"; "port.karda" ];
   let seller = frozen_seller and buyer = frozen_buyer in
   let preimage = Bytes.of_string "open-sesame" in
   let hashlock = Cabol_common.Sha256.sha256_bytes preimage in
@@ -591,9 +592,7 @@ let test_fc06_all_fe _ =
            (eval_arts a
               (ctx ~redeemer:refund ~signatories:[ seller ]
                  ~lower:(deadline + 1) ()))))
-    [ ("FC06 karda", (fun s -> Cabol_karda.Surface.compile_auto s),
-       [ "contracts"; "FC06-htlc-hashlock"; "karda"; "port.karda" ]);
-      ("FC06 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
+    [ ("FC06 adabasic", (fun s -> Cabol_adabasic.Surface.parse_and_compile s),
        [ "contracts"; "FC06-htlc-hashlock"; "adabasic"; "port.abas" ]);
       ("FC06 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
        [ "contracts"; "FC06-htlc-hashlock"; "cardalog"; "dispatch.clog" ]);
@@ -605,6 +604,10 @@ let test_fc06_all_fe _ =
     W10-D005 and W10-D007: cardalog reached accept by folding a zero payment
     against a zero threshold, and pascard never produced a residual at all. *)
 let test_fc00_residual_all_fe _ =
+  (* FAM-1: the Karda cell is retired; the other three frontends still run
+     the materially-different-contexts vectors. *)
+  assert_karda_retired ~label:"FC00 karda"
+    [ "contracts"; "FC00-always-accept"; "karda"; "port.karda" ];
   let contexts =
     [ ("satisfying", sc ~signatories:[ frozen_ben ] ~validity_lower:2000
                        ~output_addrs:[ (frozen_ben, 50) ]);
@@ -621,9 +624,7 @@ let test_fc00_residual_all_fe _ =
             (label ^ " accepts the " ^ case ^ " context")
             (Eval_reference.is_unit_success (eval_arts a ctx)))
         contexts)
-    [ ("FC00 karda", (fun s -> Cabol_karda.Surface.compile_auto s),
-       [ "contracts"; "FC00-always-accept"; "karda"; "port.karda" ]);
-      ("FC00 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
+    [ ("FC00 cardalog", (fun s -> Cabol_cardalog.Surface.compile s),
        [ "contracts"; "FC00-always-accept"; "cardalog"; "port.clog" ]);
       ("FC00 pascard", (fun s -> Cabol_pascard.Pascard.compile_source s),
        [ "contracts"; "FC00-always-accept"; "pascard"; "port.pascard" ]);
@@ -679,9 +680,27 @@ let test_fc01_datum_deadline_all_fe _ =
 let test_s02_every_family_source_is_purpose_gated _ =
   let root = fam_path [ "contracts" ] in
   skip_if (not (Sys.file_exists root)) "family contracts absent";
-  let compile_for ext src =
+  (* FAM-1: retired Karda sources refuse at the surface gate before any
+     purpose gate could run. That refusal is the decided behavior, so the
+     gate test counts them separately instead of erroring. *)
+  let retired = ref [] in
+  let compile_for ~contract ~file ext src =
     match ext with
-    | ".karda" -> Some (Cabol_karda.Surface.compile_auto src)
+    | ".karda" -> (
+        match
+          (try Ok (Cabol_karda.Surface.compile_auto src) with
+          | Invalid_argument message -> Error message)
+        with
+        | Ok out -> Some out
+        | Error message ->
+            if contains_sub ~sub:"KARD-SURFACE-RETIRED" message then begin
+              retired := (contract ^ "/" ^ file) :: !retired;
+              None
+            end
+            else
+              assert_failure
+                (Printf.sprintf "%s/%s: unexpected refusal: %s" contract file
+                   message))
     | ".abas" -> Some (Cabol_adabasic.Surface.parse_and_compile src)
     | ".clog" -> Some (Cabol_cardalog.Surface.compile src)
     | ".pascard" -> Some (Cabol_pascard.Pascard.compile_source src)
@@ -721,7 +740,10 @@ let test_s02_every_family_source_is_purpose_gated _ =
                     Sys.readdir ldir |> Array.to_list |> List.sort compare
                     |> List.iter (fun file ->
                            let ext = Filename.extension file in
-                           match compile_for ext (read_file (Filename.concat ldir file)) with
+                           match
+                             compile_for ~contract ~file ext
+                               (read_file (Filename.concat ldir file))
+                           with
                            | None -> ()
                            | Some out -> (
                                match out.Compile.artifacts with
@@ -739,6 +761,19 @@ let test_s02_every_family_source_is_purpose_gated _ =
                                            :: !ungated)
                                      contexts))));
   assert_bool "at least the known family sources were reachable" (!checked >= 40);
+  (* FAM-1: nine retired Karda sources refuse at the surface gate before the
+     purpose gate runs. They are pinned explicitly — a new retirement or a
+     newly compiling source both fail. *)
+  assert_equal ~printer:(String.concat ", ") ~msg:"retired Karda sources"
+    (List.sort compare
+       [ "FC00-always-accept/port.karda"; "FC02-hello-owner/port.karda";
+         "FC03-multisig-threshold/port.karda";
+         "FC04-nft-mint-one-shot/port.karda";
+         "FC05-vault-claim-cancel/cancel.karda";
+         "FC05-vault-claim-cancel/claim.karda";
+         "FC05-vault-claim-cancel/port.karda";
+         "FC06-htlc-hashlock/port.karda"; "FC06-htlc-hashlock/refund.karda" ])
+    (List.sort_uniq compare !retired);
   match List.sort_uniq compare !ungated with
   | [] -> ()
   | offenders ->
@@ -875,10 +910,12 @@ let test_fc03_cardalog _ =
    (fun s -> Cabol_cardalog.Surface.compile s)
    (fam_path [ "contracts"; "FC03-multisig-threshold"; "cardalog"; "port.clog" ])
 
+(** FC03 karda: the canonical multisig port is retired (FAM-1) and its locked
+    rewrite is STOPPED (no list literals on the locked surface). The cell
+    pins the decided refusal. *)
 let test_fc03_karda _ =
-  check_fc03 ~label:"FC03 karda"
-   (fun s -> Cabol_karda.Surface.compile_auto s)
-   (fam_path [ "contracts"; "FC03-multisig-threshold"; "karda"; "port.karda" ])
+  assert_karda_retired ~label:"FC03 karda"
+    [ "contracts"; "FC03-multisig-threshold"; "karda"; "port.karda" ]
 
 (** {1 FC07 gift residual SC} *)
 
@@ -1275,21 +1312,42 @@ let canonical_cells () =
 let test_every_cell_compiles_through_its_own_route _ =
   let cells = canonical_cells () in
   skip_if (cells = []) "family contracts absent";
+  (* FAM-1: six Karda cells ship retired sources and refuse with
+     KARD-SURFACE-RETIRED instead of compiling; the other 26 compile.
+     The retired set is pinned explicitly — a new retirement or an
+     unexpected compile both fail loudly. *)
+  let retired = ref [] in
   let checked = ref 0 in
   List.iter
     (fun (contract, ports) ->
       List.iter
         (fun (lang, path, compile) ->
           let label = contract ^ "/" ^ lang in
-          let arts = assert_arts ~label (compile (read_file path)) in
-          assert_bool (label ^ ": empty UPLC artifact")
-            (String.length arts.Backend_artifacts.uplc_text > 0);
-          incr checked)
+          if String.equal lang "karda" && List.mem contract retired_karda_ports
+          then begin
+            assert_karda_retired ~label
+              [ "contracts"; contract; lang;
+                canonical_source_filename contract lang ];
+            retired := label :: !retired
+          end
+          else begin
+            let arts = assert_arts ~label (compile (read_file path)) in
+            assert_bool (label ^ ": empty UPLC artifact")
+              (String.length arts.Backend_artifacts.uplc_text > 0);
+            incr checked
+          end)
         ports)
     cells;
   assert_bool
-    (Printf.sprintf "expected the full 32-cell matrix, compiled %d" !checked)
-    (!checked = 32)
+    (Printf.sprintf "expected the 26 compiling cells, compiled %d" !checked)
+    (!checked = 26);
+  assert_equal ~printer:(String.concat ", ")
+    ~msg:"retired Karda cells"
+    (List.sort compare
+       [ "FC00-always-accept/karda"; "FC02-hello-owner/karda";
+         "FC03-multisig-threshold/karda"; "FC04-nft-mint-one-shot/karda";
+         "FC05-vault-claim-cancel/karda"; "FC06-htlc-hashlock/karda" ])
+    (List.sort compare !retired)
 
 let test_every_cell_agrees_across_languages _ =
   let cells = canonical_cells () in
@@ -1367,6 +1425,17 @@ let test_every_cell_agrees_across_languages _ =
   let discriminating = ref [] in
   List.iter
     (fun (contract, ports) ->
+      (* FAM-1: retired Karda cells refuse instead of compiling, so the
+         agreement verdicts run over the compiling cells only. The retired
+         Karda refusal is pinned by the 32-cell test, not here. *)
+      let compiling =
+        List.filter
+          (fun (lang, _, _) ->
+            not
+              (String.equal lang "karda"
+              && List.mem contract retired_karda_ports))
+          ports
+      in
       let verdicts =
         List.map
           (fun (lang, path, compile) ->
@@ -1379,7 +1448,7 @@ let test_every_cell_agrees_across_languages _ =
                 (fun (name, ctx) ->
                   (name, Eval_reference.is_unit_success (eval_arts arts ctx)))
                 vectors ))
-          ports
+          compiling
       in
       (match verdicts with
       | (first_lang, _first_path, first) :: rest ->
@@ -1460,9 +1529,19 @@ let test_every_cell_agrees_across_languages _ =
 let test_family_cells_share_one_backend_artifact _ =
   let cells = canonical_cells () in
   skip_if (cells = []) "family contracts absent";
+  (* FAM-1: retired Karda cells have no artifact; the differing-artifact
+     census runs over the compiling cells only. *)
   let differing = ref [] in
   List.iter
     (fun (contract, ports) ->
+      let compiling =
+        List.filter
+          (fun (lang, _, _) ->
+            not
+              (String.equal lang "karda"
+              && List.mem contract retired_karda_ports))
+          ports
+      in
       let digests =
         List.map
           (fun (lang, path, compile) ->
@@ -1492,7 +1571,7 @@ let test_family_cells_share_one_backend_artifact _ =
               Buffer.contents b
             in
             (lang, Digest.to_hex (Digest.string (replace text))))
-          ports
+          compiling
       in
       match digests with
       | (_, first) :: rest ->
@@ -1559,7 +1638,10 @@ let test_cells_accepted_by_the_language_grammar _ =
     match lang with
     | "pascard" -> pascard_public_grammar path
     | "karda" ->
-        Result.is_ok (Cabol_karda.Syntax.parse src)
+        (* FAM-1: locked ports are owned by the locked surface; retired
+           ports still parse through the old canonical route. *)
+        Cabol_karda.Locked_surface.owns src
+        || Result.is_ok (Cabol_karda.Syntax.parse src)
         ||
           (match Cabol_karda.Narrowing.split src with
            | Ok (Some split) ->
@@ -1605,9 +1687,10 @@ let test_cells_accepted_by_the_language_grammar _ =
     (* Grammar census pin (32/32): CardaLog owns both FC01-vesting and
        FC07-gift-simple through Surface.parse or typed Syntax.parse, and
        the other three languages own their registered ports (PasCard
-       Menhir / Canonical_v2; AdaBasic route; Karda Syntax.parse OR
-       Narrowing.split with Constr_case or a declared-record datum
-       narrowing). Quoting this pin as evidence closure or L4 readiness is incorrect. *)
+       Menhir / Canonical_v2; AdaBasic route; Karda Locked_surface.owns OR
+       Syntax.parse OR Narrowing.split with Constr_case or a
+       declared-record datum narrowing). Quoting this pin as evidence
+       closure or L4 readiness is incorrect. *)
     [ "FC00-always-accept/adabasic"; "FC00-always-accept/cardalog";
       "FC00-always-accept/karda"; "FC00-always-accept/pascard";
       "FC01-vesting/adabasic"; "FC01-vesting/cardalog";
