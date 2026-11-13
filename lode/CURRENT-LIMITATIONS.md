@@ -152,12 +152,27 @@ soundness failure. See the [final determination](critical-review/midnight-member
 and [M2 evidence](critical-review/midnight-membership-reverse-eng-2026-10-04/EVIDENCE-M2.md).
 
 M1, M2a, M2b and the testable M3 scope have landed. Per-generation insert wires
-and DATA field widening are fixed. Remaining work is the Rust proof-adapter
-transcript extension, the actual cell-binding issue, asymmetric-key capture,
-a wide-value builder check, then M4 replay/goldens and M5 opt-in completion
-gates. DATA identity/transcript lowering remains open. Map support is not
-fully qualified; do not describe the removed phantom fields as an upstream
-blocker or infer M4/M5 completion. See
+and DATA field widening are fixed. Slice 3b (`2ee245ef2c`) landed the
+wide-value builder check (`assert_wide_map_value_transcript_encoding` for
+`Bytes<64>` 3-field `[2; 31; 31]` map read/insert), the M4 positive bundle
+(`test/golden/midnight/map_insert_abi/replay.valid.json` +
+`proof_output.valid.json` validated through `Backend.replay_artifact`),
+unrolled `PERFORM` map-insert key-policy coverage
+(`test_midnight_map_insert_unrolled_perform_key_policy`), and retired the 7
+phantom map-lookup witness-scaffolding helpers in
+`src/midnight/direct_zkir_emit.ml`.
+`map_data_insert` (`MAP-OF BYTESTRING TO DATA` disclosed map insert from a
+`USAGE DATA` public input) now lowers transcript-bound
+(`officialIrSourceJsonCandidateReady = true`, 32-byte `Field` value slot in
+the `0x11` push, locked in `test_midnight_exec_zkir_crosscheck`), while
+general `USAGE DATA` scalar return/identity/equality/constructor lowering
+outside disclosed map-value insert remains fail-closed
+(`official-irsource-data-boundary-semantics-not-lowered`).
+Still open in §1: the Rust `tools/midnight-proof-runner/src/proof_adapter.rs`
+map transcript extension (still rejects `mapLedgerReads`/`mapLedgerWrites`
+at proof-runner time) and asymmetric-key (`secret_key` -> `public_key`)
+capture. Map support is not fully qualified; do not describe the removed
+phantom fields as an upstream blocker or infer M4/M5 completion. See
 `lode/critical-review/midnight-membership-reverse-eng-2026-10-04/WO-MAP-EMISSION-E1-E6.md`.
 
 ## 2. Direct-backend IR 2.1 vs deployed proof-server line — RESOLVED (Lane K, flag `CABOL_MIDNIGHT_IR_MINOR=0`)
@@ -210,24 +225,29 @@ the serializer writes `<circuit>.bzkir` before tool invocation, `zkir
 compile` reads the binary and writes keys only (`requiredOutputs`
 `[prover-key, verifier-key]`, `serializerOwnedOutputs` `[binary-zkir]`).
 
-## 3. ledger-v9 / ZKIR 2.2 retarget — POLICY FROZEN
+## 3. ledger-v9 / ZKIR v3 — Opt-in Implemented (`ledger-v8` / `ZKIR v2` remains default)
 
-**Limitation:** CABOL pins the stable line only: ledger-v8 /
-`midnight-zkir` 2.1.0 / proof contract `ledger-v8-8.0.3-zkir-2.1.0`.
-The next line (ledger-v9, zkir 2.2.0, observed in `node-2.0.0-alpha.1`)
-is recorded as `observed-not-selected` pre-release evidence.
+**Status:** ZKIR v3 is implemented opt-in; the default compilation and
+proof-runner profile remains `ledger-v8` (`8.0.3`) + `zkir` `2.1.0`.
 
-**Exact blocker:** our own pin
-(`src/midnight/official_external_contract.ml:32-37`):
-`do-not-retarget-to-pre-release-without-explicit-slice`. A retarget
-re-pins every certified digest (serializer, proof tool, runner, SRS
-params, container) and re-runs the whole audit chain — only rational
-once v9 leaves pre-release.
+**What now works opt-in (`--zkir-v3` / `CABOL_MIDNIGHT_ZKIR_V3=1` /
+`?ir_major:3`):** `IrSource` v3 JSON envelope (`version: {major: 3,
+minor: 0}`, typed `inputs: [{name, type}]` over all 5 `IrType` variants,
+`do_communications_commitment`), `declare_pub_input` + `pi_skip` fused
+into `impact {guard, inputs}`, all 7 new v3 opcodes
+(`div_mod_power_of_two`, `reconstitute_field`, `ec_mul_generator`,
+`transient_hash`, `hash_to_curve`, `merkle_tree_check_root`,
+`schnorr_verify`), authentic `ir-source[v3-generic]` postcard binary
+`.bzkir` emission in `src/midnight/zkir_binary_emit.ml` (`serialize_v3` /
+`deserialize_v3`), 3.x proving/verifier key generation
+(`Key_material_v2.derive_v3`), and
+`profiles/midnight/ledger-v8/profile-v9-zkir-v3.json` (verified by
+`test/test_midnight_zkir_v3_ledger_v9.ml`, 45/45 tests).
 
-**Unblock condition:** an explicit controller slice decision, presumably
-when ledger-v9 stabilizes. The R12 recipe (nix build from pinned rev →
-audit → adapter rebuild → digest repin) is documented in
-`lode/SESSION-2026-09-30.md`, so the retarget is bounded mechanical work.
+**What remains gated:** `ledger-v8` (`8.0.3`) + `zkir` `2.1.0` remains the
+default compilation and proof-runner profile until upstream
+`midnight-ledger` releases stable `ledger-v9` / `zkir` 3.x crates
+(currently `3.0.0-pre.0`).
 
 ## 4. Compact/direct comparison gate — ADVISORY (controller decision)
 

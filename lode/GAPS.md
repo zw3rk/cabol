@@ -47,9 +47,11 @@ proof results separately.
   implemented and pinned. See the captured [M2b finisher report](critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2b/finisher/REPORT.md)
   and [review](critical-review/midnight-membership-reverse-eng-2026-10-04/captured/lanes/M2b/REVIEW.md)
   for exact scope and tests.
-- **OPEN:** DATA identity/transcript lowering remains unsupported. The
-  `map_data_insert` path still reports `data-boundary-semantics-not-lowered`
-  and related raw-data wire blockers. Keep this separate from the fixed
+- **UPDATE:** `map_data_insert` (`MAP-OF ... TO DATA` disclosed insert of a
+  `USAGE DATA` public input) is now transcript-bound and
+  `officialIrSourceJsonCandidateReady = true`, while general `USAGE DATA`
+  scalar identity/boundary/equality lowering outside disclosed map-value
+  insert remains open and fail-closed. Keep this separate from the fixed
   field-width encoding. No general DATA map support is claimed.
 - The original type-pincer and OCCURS findings below are historical context;
   their resolved dispositions remain as recorded.
