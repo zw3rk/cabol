@@ -101,6 +101,12 @@ let output_paid_any_asset_own_script_arity = "ABAS-E2275"
 let validity_end_fence_operator = "ABAS-E2276"
 let validity_end_bound_type = "ABAS-E2277"
 
+(* Lane l89 FAM-2: the key-hash literal discipline. ABAS-E2315.. are the
+   next free codes in the register (checked against src/adabasic before
+   assignment; E2313..E2314 are the M1 reservation). *)
+let payment_keyhash_constructor = "ABAS-E2315"
+let plain_string_key_slot = "ABAS-E2316"
+
 (* Gap-closure 2026-10-03 lane X-R: the rewarding boundary. ABAS-E2281.. are
    the next free codes in the register (checked against src/adabasic before
    assignment; ABAS-E2280 was then the purpose-line rejection — the R3-XA
@@ -511,18 +517,21 @@ let is_signer_list_type = function
   | Core.List (_, Core.PaymentKeyHash, _) -> true
   | _ -> false
 
-(* 2026-08-22 adversarial review item 4 (FC01 source values): decode a
-   56-hex string literal into its 28 PaymentKeyHash bytes, so a canonical
-   source can STATE the beneficiary instead of only naming a parameter.
+(* FAM-2 (lane 89): decode a 56-hex string literal into its 28
+   PaymentKeyHash bytes. Constructor-only: the PaymentKeyHash("...")
+   constructor is the one key-hash slot that takes a string, so only it
+   calls this decoder (with the constructor code). Every other key-hash
+   slot refuses a plain string first (see [refuse_plain_string_key]).
    Reuses the shared line-DSL decoder (same 56-hex rule as the CLI route). *)
-let keyhash_literal (source : Syntax_ast.expr) =
+let keyhash_literal ?(code = signer_present_signer_type)
+    (source : Syntax_ast.expr) =
   match source.node with
   | String hex when String.length hex <> 56 ->
       Some
-        (error_at source.span signer_present_signer_type
+        (error_at source.span code
            (Printf.sprintf
-              "a PaymentKeyHash literal is a quoted string of exactly 56 \
-               hexadecimal characters (28 bytes); %d characters given"
+              "PaymentKeyHash(\"...\") takes exactly 56 hexadecimal \
+               characters (28 bytes); %d characters given"
               (String.length hex)))
   | String hex -> (
       match Cabol_backend.Residual_line_dsl.decode_hex hex with
@@ -533,9 +542,28 @@ let keyhash_literal (source : Syntax_ast.expr) =
                  span = source.span })
       | _ ->
           Some
-            (error_at source.span signer_present_signer_type
-               "a PaymentKeyHash literal must contain only hexadecimal \
+            (error_at source.span code
+               "PaymentKeyHash(\"...\") must contain only hexadecimal \
                 characters"))
+  | _ -> None
+
+(* FAM-2 (lane 89): a plain string is not a key. Key-hash slots take
+   PaymentKeyHash("...") or a declared key of type PaymentKeyHash; a
+   quoted string in any other key-hash slot is a located refusal naming
+   both spellings. Any non-string falls through to the normal check path
+   (declared keys of type PaymentKeyHash still validate). *)
+let refuse_plain_string_key ~intrinsic (source : Syntax_ast.expr) =
+  match source.node with
+  | String _ ->
+      Some
+        { code = plain_string_key_slot;
+          message =
+            Printf.sprintf
+              "%s expects a key hash: write PaymentKeyHash(\"<56 hex>\") \
+               with 56 hexadecimal characters (28 bytes), or name a \
+               declared key of type PaymentKeyHash — a plain string is \
+               not a key" intrinsic;
+          span = source.span }
   | _ -> None
 
 (* Quoted ByteString payload: the characters themselves, not hex. Used for
@@ -602,11 +630,8 @@ let check_signer_present (check : check_expr) (source : Syntax_ast.expr)
            error_at signers_source.span signer_present_list_type
              "SIGNER_PRESENT first argument must be a declared LIST OF PaymentKeyHash"
        | Ok signers ->
-           (match keyhash_literal signer_source with
-            | Some (Ok keyhash) -> Ok
-                { Core.node = Core.Signer_present { signers; signer = keyhash };
-                  typ = Core.Boolean; span = source.span }
-            | Some (Error error) -> Error error
+           (match refuse_plain_string_key ~intrinsic:"SIGNER_PRESENT" signer_source with
+            | Some error -> Error error
             | None -> (
                 match check signer_source with
                 | Error error -> Error error
@@ -672,9 +697,8 @@ let check_validity_starts_at_or_after (check : check_expr)
 
 let check_beneficiary_operand check ~intrinsic ~(type_code : string)
     (source : Syntax_ast.expr) =
-  match keyhash_literal source with
-  | Some (Ok keyhash) -> Ok keyhash
-  | Some (Error error) -> Error error
+  match refuse_plain_string_key ~intrinsic source with
+  | Some error -> Error error
   | None -> (
       match check source with
       | Error error -> Error error
@@ -1470,12 +1494,8 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
        HAS_SIGNER name remains scanner sugar for the same walk. *)
     match arguments with
     | [ signer_source ] ->
-        (match keyhash_literal signer_source with
-         | Some (Ok keyhash) ->
-             Ok
-               ({ Core.node = Core.Transaction_signed_by { signer = keyhash };
-                  typ = Core.Boolean; span = source.span } : Core.expr)
-         | Some (Error error) -> Error error
+        (match refuse_plain_string_key ~intrinsic:"HAS_SIGNER" signer_source with
+         | Some error -> Error error
          | None -> (
              match check signer_source with
              | Error error -> Error error
@@ -1513,12 +1533,8 @@ let check_call (check : check_expr) (source : Syntax_ast.expr)
   else if is_transaction_signed_by callee then
     match arguments with
     | [ signer_source ] ->
-        (match keyhash_literal signer_source with
-         | Some (Ok keyhash) ->
-             Ok
-               ({ Core.node = Core.Transaction_signed_by { signer = keyhash };
-                  typ = Core.Boolean; span = source.span } : Core.expr)
-         | Some (Error error) -> Error error
+        (match refuse_plain_string_key ~intrinsic:"TRANSACTION_SIGNED_BY" signer_source with
+         | Some error -> Error error
          | None -> (
              match check signer_source with
              | Error error -> Error error

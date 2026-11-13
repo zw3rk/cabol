@@ -151,6 +151,44 @@ let constructor_expr resolver ?expected span
   | Error error -> Error error
   | Ok { Basic_type_check.constructor; typ } ->
       Ok (expr span typ (Basic_core.Enum_constructor constructor))
+
+(* FAM-2 (lane 89): the PaymentKeyHash("...") constructor — the one
+   key-hash slot that takes a quoted string. The argument must be exactly
+   56 hexadecimal characters (28 bytes); anything else (wrong arity, a
+   non-string, bad length, non-hex) is a located ABAS-E2315 refusal. A
+   declared FUNCTION of that name is already refused at declaration time
+   (E2224: it collides with the type name); the guard below keeps the
+   call site fail-closed if one ever reaches it. *)
+let check_payment_keyhash_constructor ~functions
+    (source : Syntax_ast.expr) (callee : Syntax_ast.identifier)
+    (arguments : Syntax_ast.expr list) =
+  let code = Basic_check_intrinsic.payment_keyhash_constructor in
+  match String_map.find_opt (key callee.spelling) functions with
+  | Some _ ->
+      error_at callee.span code
+        "PaymentKeyHash is reserved for the key-hash constructor"
+  | None -> (
+      match arguments with
+      | [ argument ] -> (
+          match argument.node with
+          | String _ -> (
+              match
+                Basic_check_intrinsic.keyhash_literal ~code argument with
+              | Some (Ok value) -> Ok value
+              | Some (Error error) -> Error error
+              | None ->
+                  error_at argument.span code
+                    "PaymentKeyHash(\"...\") takes a quoted 56-hex string \
+                     argument")
+          | _ ->
+              error_at argument.span code
+                "PaymentKeyHash(\"...\") takes exactly one quoted 56-hex \
+                 string argument")
+      | _ ->
+          error_at source.span code
+            (Printf.sprintf
+               "PaymentKeyHash(\"...\") takes exactly 1 argument, got %d"
+               (List.length arguments)))
 let literal_expr resolver ?expected span = function
   | Integer_literal value ->
       Ok (expr span Basic_core.Integer (Basic_core.Int value))
@@ -236,6 +274,9 @@ let rec check_expr resolver
                      (Basic_core.Name binding)))
        | None ->
            constructor_expr resolver ?expected source.span name)
+  | Call (callee, arguments)
+    when String.equal (key callee.spelling) "paymentkeyhash" ->
+      check_payment_keyhash_constructor ~functions source callee arguments
   | Call (callee, arguments) when Basic_check_intrinsic.is_intrinsic callee -> (
       (* EP-ADABASIC M1: the read table gates every intrinsic call. *)
       match Basic_purpose_read.of_intrinsic callee.spelling with
@@ -1022,13 +1063,20 @@ and check_const_initializer resolver
       Ok
         (expr source.span Basic_core.ByteString
            (Basic_core.Bytes_literal (Bytes.of_string value)))
-  | Some Basic_core.PaymentKeyHash, String _ -> (
-      match Basic_check_intrinsic.keyhash_literal source with
-      | Some (Ok value) -> Ok value
-      | Some (Error error) -> Error error
-      | None ->
+  | Some Basic_core.PaymentKeyHash, String _ ->
+      error_at source.span Basic_check_intrinsic.plain_string_key_slot
+        "CONST AS PaymentKeyHash requires PaymentKeyHash(\"...\") with 56 \
+         hexadecimal characters (28 bytes) — a plain string is not a key"
+  | Some Basic_core.PaymentKeyHash, Syntax_ast.Call _ -> (
+      match
+        check_expr resolver ~functions ~gate environment assigned source
+      with
+      | Error error -> Error error
+      | Ok value when value.Basic_core.typ = Basic_core.PaymentKeyHash ->
+          Ok value
+      | Ok _ ->
           mismatch Basic_core.PaymentKeyHash
-            "a quoted string of exactly 56 hexadecimal characters (28 bytes)")
+            "PaymentKeyHash(\"...\") with 56 hexadecimal characters (28 bytes)")
   | Some Basic_core.TxId, String hex when String.length hex <> 64 ->
       error_at source.span invalid_txid_literal
         (Printf.sprintf
