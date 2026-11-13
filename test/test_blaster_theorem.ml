@@ -14677,6 +14677,28 @@ let test_generated_true_theorem _ =
   assert_contains lean "True := by";
   assert_contains lean "  blaster (timeout: 10)"
 
+let test_generated_theorem_tail_tolerates_closed_and_simple_goals _ =
+  (* `dsimp` fails when it makes no progress and `blaster` fails with no goals
+     after `dsimp` closes one (true-theorem, cert/voter current-certificate
+     cases). The closer block must tolerate both while leaving `blaster`
+     itself unguarded so genuine failures still fail. *)
+  let true_lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program:(parse (base_contract true_theorem))
+      ~artifact_hex:"artifacts/blaster_true_theorem_test.single-cbor.hex"
+  in
+  assert_contains true_lean
+    "all_goals\n    unfold cabolBlasterDiagnostic_accept_success_is_true_goal\n    try dsimp\n  all_goals\n    blaster (timeout: 10)";
+  assert_not_contains true_lean "\n    dsimp\n";
+  let range_lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program:(parse range_accepts_contract)
+      ~artifact_hex:"artifacts/blaster_range_accepts_theorem_test.single-cbor.hex"
+  in
+  assert_contains range_lean
+    "all_goals\n    unfold cabolBlasterDiagnostic_start_after_zero_implies_accepts_goal\n    try dsimp\n  all_goals\n    blaster (timeout: 10)";
+  assert_not_contains range_lean "\n    dsimp\n"
+
 let test_generated_range_accepts_theorem_scopes_purpose _ =
   let program = parse range_accepts_contract in
   let lean =
@@ -16118,7 +16140,7 @@ let test_generated_ctf01_theorem_splits_source_datum _ =
   assert_contains lean
     "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hValidContext11 hValidContext12 hValidContext16 hValidContext3 hValidContext5 hValidContext6 hValidContext7 hValidContext8 ⊢\n    try contradiction";
   assert_contains lean
-    "all_goals\n    unfold cabolBlasterDiagnostic_one_payment_can_witness_sale_goal\n    dsimp\n    blaster (timeout: 10)"
+    "all_goals\n    unfold cabolBlasterDiagnostic_one_payment_can_witness_sale_goal\n    try dsimp\n  all_goals\n    blaster (timeout: 10)"
 
 let test_generated_ctf02_theorem_scopes_range_and_signatory_splits _ =
   let source_path = "contracts/ctf_02_vesting_defect.cabol" in
@@ -16215,7 +16237,7 @@ let test_generated_ctf06_theorem_has_singleton_context_splits _ =
     "try contradiction\n  -- Projection lemmas replace the older fully-expanded proof shape:";
   assert_not_contains lean "rename_i ownDatumValue";
   assert_contains lean
-    "all_goals\n    unfold cabolBlasterDiagnostic_token_bloat_can_continue_tipjar_goal\n    dsimp\n    blaster (timeout: 10)";
+    "all_goals\n    unfold cabolBlasterDiagnostic_token_bloat_can_continue_tipjar_goal\n    try dsimp\n  all_goals\n    blaster (timeout: 10)";
   assert_not_contains lean
     "cabolCurrentRedeemerDataFieldIntegerCompare 4 CabolIntegerComparison.greaterThan"
 
@@ -16405,12 +16427,12 @@ let test_generated_bank04_theorem_splits_typed_redeemer_helpers _ =
     "try rename_i redeemerField_4 redeemerFieldRest4";
   assert_contains lean "try cases redeemerField_4 <;>";
   assert_contains lean
-    "all_goals\n    unfold cabolBlasterDiagnostic_forged_account_can_drain_bank_goal\n    dsimp\n    blaster (timeout: 10)";
+    "all_goals\n    unfold cabolBlasterDiagnostic_forged_account_can_drain_bank_goal\n    try dsimp\n  all_goals\n    blaster (timeout: 10)";
   assert_occurs_before lean
     "cases redeemer\n  all_goals"
     "blaster (timeout: 10)";
   assert_occurs_before lean
-    "unfold cabolBlasterDiagnostic_forged_account_can_drain_bank_goal\n    dsimp"
+    "unfold cabolBlasterDiagnostic_forged_account_can_drain_bank_goal\n    try dsimp"
     "blaster (timeout: 10)"
 
 let test_generated_bank01_theorem_projects_indexed_input_slots _ =
@@ -23744,6 +23766,8 @@ let suite =
     "generated_spending_theorem_uses_v3_context" >::
       test_generated_spending_theorem_uses_v3_context;
     "generated_true_theorem" >:: test_generated_true_theorem;
+    "generated_theorem_tail_tolerates_closed_and_simple_goals" >::
+      test_generated_theorem_tail_tolerates_closed_and_simple_goals;
     "generated_range_accepts_theorem_scopes_purpose" >::
       test_generated_range_accepts_theorem_scopes_purpose;
     "generated_deadline_accepts_theorem_uses_high_prep_fuel" >::

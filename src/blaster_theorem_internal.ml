@@ -3134,9 +3134,13 @@ theorem %s :
   -- unfold %s
   -- unfold %s
   -- unfold %s
+  -- dsimp must tolerate already-simple goals and blaster must not run with no
+  -- goals after dsimp closes one: split the closers so a closed goal succeeds
+  -- vacuously while blaster failures still propagate.
   all_goals
     unfold %s
-    dsimp
+    try dsimp
+  all_goals
     blaster (timeout: %d)
 |}
     theorem.theorem_name
@@ -3177,9 +3181,13 @@ theorem %s :
   -- unfold %s
   -- unfold %s
   -- unfold %s
+  -- dsimp must tolerate already-simple goals and blaster must not run with no
+  -- goals after dsimp closes one: split the closers so a closed goal succeeds
+  -- vacuously while blaster failures still propagate.
   all_goals
     unfold %s
-    dsimp
+    try dsimp
+  all_goals
     blaster (timeout: %d)
 |}
         theorem.theorem_name
