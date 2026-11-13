@@ -1,23 +1,66 @@
 # Karda examples
 
 Array-language fixtures for the **Karda** frontend (`cabol.karda` /
-`src/karda/`). The **product surface is canonical array syntax** — immutable
-bindings, typed projections, `+/` / `&/` reductions, and `require` guards.
-Family FC ports and shared examples use this route (see
-`examples/family/contracts/*/karda/` and `examples/karda/shared_*.karda`).
+`src/karda/`). The **one forward surface is the locked module form**
+(FAM-1): an `imports:` header, a policy lambda over checked values, the
+purpose combinator, and a `PlutusV3.exportValidator` entry. Every other
+route — narrowing, constr-case, script-argument, vector, canonical —
+refuses with a located `KARD-SURFACE-RETIRED` diagnostic naming the
+retired shape and the locked rewrite direction; it never produces an
+artifact.
 
-## Active examples
+```karda
+/ FC01 vesting claim — locked Karda module form.
+/ Policy: the beneficiary signed AND the validity range starts at the deadline.
+imports:`PlutusV3`VestingDatumV1;
+claimLogic:{[tx;datum]
+  signed:(datum`beneficiary) in tx`signatories;
+  unlocked:tx[`validity;`from]>=datum`deadline;
+  require["vesting claim failed";signed & unlocked];
+  1b
+ };
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  claimLogic
+ ];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+```
 
-| File | Surface | Policy |
-|------|---------|--------|
-| `shared_signer.karda` | canonical | beneficiary signed |
-| `shared_signer_count.karda` | canonical | 2-of-3 authorized signers |
-| `shared_valid_from.karda` | canonical | validity lower bound |
-| `shared_paid_to.karda` | canonical | paid-to fold |
-| `vault_s3_cancel.karda` | canonical | custodian signed |
+## The supported q/K subset (LD-K1)
 
-Grammar-first dispatch: `Surface.compile_auto` tries m8 narrowing and the
-script-argument header before canonical `Syntax.parse` and vector legs.
+The policy lambda is an APL/K-inspired expression fragment, not full q/K.
+The locked grammar (`src/karda/locked_parse.ml`, `locked_lex.ml`) supports
+exactly:
+
+| Form | Spelling | Bounds / defaults |
+|------|----------|-------------------|
+| Booleans | `1b` (true), `0b` (false) | no other boolean literal |
+| Integers | decimal literals | Plutus `Integer` domain; no hex/octal/binary int literals |
+| Byte strings | `"..."` | bytes, never keys |
+| Key hashes | `0x` + exactly 56 hex chars | exactly 28 bytes; a short/long `0x` literal is `KARD-E2801` (FAM-2) |
+| Symbols | `` `name `` | record keys, check classes, validator entries only — never values (`KARD-E2801`, FAM-2) |
+| Disjunction / conjunction | `a \| b`, `a & b` | `\|` binds loosest; `&` above comparisons |
+| Comparison / membership | `=`, `<>`, `<`, `<=`, `>`, `>=`, `x in list` | `==` is refused (`unexpected '=='; use single '='`) |
+| Addition | `a + b` | Integer domain |
+| Reduction | `+/ xs`, `&/ xs` | over the comparison-level operand |
+| Application | `f x` (M2 prefix) | one argument |
+| Postfix | `r`key`, `r[k]`, `r[i;j]` | key lookup / index-at-depth |
+| Byte views | `bytes[`len(x)]`, `bytes[`int(x)]`, `bytes[`at(x;i)]`, `bytes[`concat(x;y)]`, `bytes[`slice(x;from;to)]` | fixed arities 1/1/2/2/3; byte operands in the byte domain, index/length in `Integer` (KRD-09); any other `` `key `` is a located refusal |
+| Mint views | ``tx[`mint;`asset(`script;"<token-name>")]`` | policy slot must be `` `script ``; token name is a string |
+| Datum | `Module.Type` references, arity-exact | the `Constr` tag list must match the declared module constructor exactly |
+| Purpose | `PlutusV3.spendingValidator` / `mintingValidator` / `certifyingValidator` / `rewardingValidator` / `votingValidator` / `proposingValidator`, or `validator` / `anyValidator` | purpose comes from the combinator (LD-K3); `purpose:` headers are refused (`KARD-E2801`) |
+| Guards | `require["message";cond]` | two arguments; the condition must be Boolean |
+
+There are no defaults to discover: the datum comes from the declared
+module, the purpose from the combinator, the keys from `0x` literals.
+Anything outside the table is unsupported. A prefix `|` is q/K reverse,
+which the locked grammar does not support (`|` is infix or), so it is a
+located `KARD-E2801` naming the operator instead of the generic
+"expected an expression":
+
+```text
+KARD-E2801 line 2, column 15-line 2, column 16: `|` (reverse) is not supported in Karda
+```
 
 ## Key hashes (FAM-2)
 
@@ -30,8 +73,22 @@ key slot (membership against the signatories or a declared `PubKeyHash`
 list, equality with a declared `PubKeyHash` field) is a located
 `KARD-E2825` / `KARD-E2823` refusal naming the `0x` spelling. A bare
 backtick symbol is not a value (`KARD-E2801`); a short `0x` literal is
-`KARD-E2801` at the literal. The same rule will cover the forward
-surface when the retired routes land on it (FAM-1).
+`KARD-E2801` at the literal.
+
+## Active examples
+
+| File | Surface | Policy |
+|------|---------|--------|
+| `shared_signer.karda` | locked | beneficiary signed |
+| `shared_valid_from.karda` | locked | validity lower bound |
+| `vault_s3_cancel.karda` | locked | custodian signed |
+| `shared_paid_to.karda` | canonical (retired; rewrite STOPPED — outputs view) | paid-to fold |
+| `shared_signer_count.karda` | canonical (retired; rewrite STOPPED — no list literals) | 2-of-3 authorized signers |
+
+Retired sources keep shipping so the refusal is pinned; their locked
+rewrites are tracked as STOPPED items awaiting a controller ruling (see
+the lane report). `karda compile` on them exits non-zero with
+`KARD-SURFACE-RETIRED` and writes no artifact.
 
 ## Legacy archive
 

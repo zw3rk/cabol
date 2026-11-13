@@ -329,8 +329,10 @@ except AdaBasic `contract compile`):
   minting, governance, context, structural, parameters, narrowing:
   refuse (`[ABAS-CHECK-ROUTE] route ...`, located). Legacy is retired
   and fails identically with and without the flag.
-- Karda locked route: honours (same D2 note). Canonical, constr,
-  narrowing, script-argument: refuse (`KARD-E2840 route ...`).
+- Karda locked route: honours (same D2 note). Narrowing, constr-case,
+  script-argument, vector, canonical: refuse (located
+  `KARD-SURFACE-RETIRED ...`, naming the retired shape and the locked
+  rewrite direction; no artifact is written).
 - CardaLog locked route: honours `ledger-context`, `fault-guards`
   (`-O1` only; default is a D2 no-op) and `purpose`. Since lane 78,
   `--unchecked=fault-guards` at `-O1` also drops the shared
@@ -1538,18 +1540,24 @@ parse the program or an argument.
 
 ### Evaluate Karda programs with the reference evaluator and with pluc
 `karda eval FILE.karda` compiles the program and runs the in-tree reference
-evaluator against a teaching fixture derived from the source itself: literal
-authorized keys become the signatories and a literal deadline bounds the
-validity range. Exit status 0 means the fixture accepts; 1 is a reject or
-compile error; 3 means there is no truthful fixture (a datum-bound program
-such as the FC01 claim/port, declared script parameters, an unsupported
-residual, or a residual that hits `error` under the fixture instead of
-deciding).
+evaluator against a teaching fixture. Retired vector sources use a fixture
+derived from the source itself: literal authorized keys become the
+signatories and a literal deadline bounds the validity range. Locked
+sources use the generic locked teaching fixture (fixed signatories and a
+fixed spending datum shape), which does not carry the source's own keys:
+a locked program that checks source-specific credentials hits `error`
+under that fixture instead of deciding. Exit status 0 means the fixture
+accepts; 1 is a reject or compile error; 3 means there is no truthful
+fixture (declared script parameters, an unsupported residual, or a
+residual that hits `error` under the fixture instead of deciding).
 ```bash
 karda eval examples/karda/shared_signer.karda
-# exit 0, Success(unit) under [FIXTURE-FROM-SOURCE]
+# exit 3: locked rewrites run under the generic locked teaching fixture,
+# which does not establish the source's own keys, so the residual hits
+# `error` instead of deciding (FAM-1 eval note below)
 karda eval examples/family/contracts/FC01-vesting/karda/claim.karda
-# exit 3: datum-bound programs have no teaching fixture
+# exit 0: the generic locked fixture carries the datum key as a signatory
+# with a satisfied validity bound, so the claim decides truthfully
 ```
 The fixture is friendly by design: it satisfies the source's own legs, so a
 rejecting vector (missing signer, early validity) needs an explicit hostile

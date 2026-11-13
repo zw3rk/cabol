@@ -21,12 +21,12 @@
 
 <main class="container">
   <section class="disclaimer-banner" role="note">
-    <strong>Library + array surface.</strong> Canonical Karda binds <code>tx.signatories</code>, <code>tx.validity</code>, and datum fields. The tabular dialect is retired. No FE LSP.
+    <strong>Locked module surface.</strong> The one forward surface is the locked module form: an <code>imports:</code> header, a policy lambda over checked values, the purpose combinator, and a <code>PlutusV3.exportValidator</code> entry. Narrowing, constr-case, script-argument, vector, and canonical routes are retired (<code>KARD-SURFACE-RETIRED</code>). No FE LSP.
   </section>
 
   <section class="page-hero">
     <h1>Karda <span class="badge lib">Library + surface</span></h1>
-    <p class="tagline">APL/K-inspired array language over ScriptContext: membership in <code>tx.signatories</code>, validity bounds, and paid-to folds. Each program is a composition of vector legs, not a row loop.</p>
+    <p class="tagline">APL/K-inspired policy language over ScriptContext: membership in <code>tx.signatories</code>, validity bounds, and datum checks inside a locked module. Pure business logic receives checked <code>TxInfo</code> and datum values; the combinator fixes the purpose.</p>
     <nav class="lang-subnav">
       <a href="pascard.html">PasCard</a>
       <a href="adabasic.html">AdaBasic</a>
@@ -51,12 +51,13 @@
   <section class="section">
     <h2>Surface + API highlights</h2>
     <ul class="fact-list">
-      <li>✅ <code>authorized in tx.signatories</code> membership + count</li>
-      <li>✅ <code>tx.validity.from</code> and datum-field projections</li>
-      <li>✅ paid-to fold over <code>tx.outputs</code></li>
+      <li>✅ locked module form: <code>imports:</code> header, <code>{[tx;datum] …}</code> policy lambda, purpose combinator, <code>exportValidator</code></li>
+      <li>✅ <code>(datum`beneficiary) in tx`signatories</code> membership + validity fences</li>
+      <li>✅ arity-exact datum modules (<code>VestingDatumV1.VestingDatum</code>), byte and mint views</li>
+      <li>✅ <code>0x</code> + 56 hex key literals (28 bytes); strings/symbols never keys</li>
+      <li>⬜ narrowing, constr-case, script-argument, vector, canonical routes — retired (<code>KARD-SURFACE-RETIRED</code>), do not teach them</li>
       <li>⬜ retired TABLE/ROW/THRESHOLD dialect — do not teach it</li>
-      <li>🟡 fusion source maps on residual paths; package docs lag</li>
-      <li>⬜ unbounded recursive multi-column commercial kernels not claimed</li>
+      <li>⬜ prefix <code>|</code> (reverse) is a named refusal; the supported q/K subset is published in <code>examples/karda/README.md</code></li>
       <li>⬜ FE LSP · thin examples/karda/</li>
     </ul>
   </section>
@@ -65,102 +66,54 @@
     <h2>Example contracts</h2>
     <div class="example-stack">
       <div>
-        <div class="example-caption">examples/family/contracts/FC03-multisig-threshold/karda/port.karda</div>
-        <pre><code class="language-karda">% FC03 multisig threshold — canonical Karda array syntax.
-%
-% Policy: at least 2 of the three authorized keys a1, a2, a3 must have signed.
-%
-% This port is written in canonical Karda rather than the vector-leg form
-% `SIGNER-COUNT 2 OF &quot;a1&quot; &quot;a2&quot; &quot;a3&quot;`, and the difference matters for
-% qualification, not for taste. The vector-leg form is recognised by a line
-% scanner; this one goes through the real route -- `Syntax.parse`, the typed
-% check, `Semantic_specialization.classify`, the FC03 typed plan, and the
-% shared backend. That is what L2 asks for (&quot;the exact source bytes pass
-% through the public located parser, checker, typed/domain IR, lowering, and
-% shared backend&quot;), and a line scanner is explicitly not allowed to stand in
-% for it.
-%
-% It also lowers INDEPENDENTLY: the artifact differs from the other three
-% languages, which all share the same residual builder. Cross-language
-% agreement on this contract is therefore a real result rather than one
-% program evaluated four times.
-%
-% The cost is honest and worth stating: 61,848 bytes against 5,722 for the
-% vector-leg form, about 10.8x. The canonical array route is not yet
-% optimised the way the residual leg builder is. The goal puts qualification
-% before optimisation, so the route is chosen first and the size recorded.
-
-authorized: [&quot;a1&quot;; &quot;a2&quot;; &quot;a3&quot;]
-signed: authorized in tx.signatories
-flags: int&#x27; signed
-count: +/ flags
-enough: count &gt;= 2
-require[&quot;at least two of the three authorized signers&quot;] enough</code></pre>
+        <div class="example-caption">examples/family/contracts/FC01-vesting/karda/claim.karda</div>
+        <pre><code class="language-karda">/ FC01 vesting claim — locked Karda module form.
+/ Policy: the spending datum&#x27;s beneficiary must have signed AND the validity
+/ range must start at or after the datum deadline. One artifact serves every
+/ agreement. Pure business logic receives checked TxInfo and VestingDatum
+/ values; the combinator fixes the purpose (spending) and the datum shape.
+imports:`PlutusV3`VestingDatumV1;
+claimLogic:{[tx;datum]
+  signed:(datum`beneficiary) in tx`signatories;
+  unlocked:tx[`validity;`from]&gt;=datum`deadline;
+  require[&quot;vesting claim failed&quot;;signed &amp; unlocked];
+  1b
+ };
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  claimLogic
+ ];
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];</code></pre>
       </div>
 
       <div>
-        <div class="example-caption">examples/karda/array_showcase.karda</div>
-        <pre><code class="language-karda">% Karda array showcase — multi-leg vector composition (R5).
+        <div class="example-caption">retired route refusal (FAM-1)</div>
+        <pre><code class="language-karda">% Any non-locked source — narrowing, constr-case, script-argument,
+% vector, or canonical — refuses located and writes no artifact:
 %
-% Karda is an APL/K/q-inspired on-chain array language. A program is a
-% composition of vector legs over the ScriptContext; each leg is a whole-array
-% question, not a row loop. The three legs below compose into ONE residual
-% UPLC program whose accept/reject outcome is decided on-chain:
-%
-%   ASSERT &lt;value&gt; IN SIGNERS   membership of a value in the signatories vector
-%   VALID-LOWER &gt;= &lt;n&gt;          the validity interval&#x27;s lower bound
-%   PAID-TO &lt;value&gt; &gt;= &lt;n&gt;      the address-filtered fold over output values
-%
-% The paid-to leg is the array-language heart of this example: it filters the
-% outputs vector by address and folds the surviving lovelace amounts with
-% addInteger, then compares once with lessThanEqualsInteger. The host never
-% decides the outcome — it only builds the residual.
-%
-% This is the whole program. There is no table, no row, and no column: the old
-% tabular dialect is retired (KARD-E1008) and a SQL-like CardaSQL is separate
-% future work in its own package.
-%
-%   karda compile examples/karda/array_showcase.karda -o /tmp/showcase.uplc
-%   karda eval    examples/karda/array_showcase.karda
-
-ASSERT &quot;ben&quot; IN SIGNERS
-VALID-LOWER &gt;= 1000
-PAID-TO &quot;ben&quot; &gt;= 40</code></pre>
+%   KARD-SURFACE-RETIRED line 1, column 1: this source uses the retired
+%   canonical array route (bindings, projections, reductions, require
+%   guards). Karda&#x27;s one forward surface is the locked module form:
+%   an imports: header, a policy lambda, the purpose combinator, and a
+%   PlutusV3.exportValidator entry. Rewrite the policy on the locked
+%   surface, keeping the accept/reject verdicts; a payment key hash
+%   spells 0x followed by 56 hex characters.</code></pre>
       </div>
 
       <div>
-        <div class="example-caption">examples/family/contracts/FC00-always-accept/karda/port.karda</div>
-        <pre><code class="language-karda">% FC00 always accept — canonical Karda array syntax.
-%
-% Policy: no condition of its own. The program still reads the ScriptContext
-% and still decides on-chain; it simply imposes nothing.
-%
-% Written as a 0-of-1 threshold, which is how this array language says &quot;no
-% condition&quot; while remaining a genuine residual: it projects tx.signatories,
-% tests membership, counts the hits and compares. `count &gt;= 0` is vacuously
-% true, but the comparison is performed on-chain over real context data.
-%
-% The obvious spellings are unavailable, and that is why this form was chosen:
-% `&amp;/ ()` is not canonical (a statement is `name: expr`, and `()` is not an
-% expression), and `&amp;/ []` is refused because array literals must be nonempty
-% -- a deliberate rule. `&amp;/ ()` survives only as a vector-leg form.
-%
-% It is not unconditional: the shared S-02 purpose gate still refuses any
-% ScriptContext that is not Spending.
-
-authorized: [&quot;ben&quot;]
-signed: authorized in tx.signatories
-flags: int&#x27; signed
-count: +/ flags
-ok: count &gt;= 0
-require[&quot;always accept&quot;] ok</code></pre>
+        <div class="example-caption">named refusal for unsupported q/K (LD-K1)</div>
+        <pre><code class="language-karda">/ A prefix | is q/K reverse, which the locked expression grammar does
+/ not support (| is infix or). The refusal names the operator:
+/ KARD-E2801 line 2, column 15: `|` (reverse) is not supported in Karda
+/ The supported q/K subset — operators, arities, key/datum bounds — is
+/ published in examples/karda/README.md.</code></pre>
       </div>
     </div>
   </section>
 
   <section class="section">
     <h2>Honesty</h2>
-    <p class="tagline">The public surface is the array syntax that parses through <code>Syntax.parse</code>. Line-scanner vector legs remain residual ports, not the grammar.</p>
+    <p class="tagline">The public surface is the locked module form, parsed and checked through <code>Locked_lex</code>, <code>Locked_parse</code>, and <code>Locked_check</code>. Retired routes refuse located before any lowering; nothing retired produces an artifact.</p>
     <p><a class="button" href="matrix.html">Feature matrix →</a></p>
   </section>
 </main>
