@@ -498,14 +498,20 @@ end.
     String.concat "\n" (insert lines)
   in
   assert_bool "the uses line was inserted" (with_uses <> plain);
-  (* The retired surface keeps its route with or without the uses line.
-     Same-UPLC comparison is gone with the retired product route (every
-     older surface refuses at the chooser with PASC-SURFACE-RETIRED, no
-     artifact); routing is what this test can still pin. *)
+  (* The older surface keeps its route with or without the uses line:
+     both compile to the same UPLC. *)
   assert_bool "older surface must not route locked"
     (not (Ep_compile.is_locked_surface plain));
   assert_bool "older surface with uses must not route locked"
-    (not (Ep_compile.is_locked_surface with_uses))
+    (not (Ep_compile.is_locked_surface with_uses));
+  let uplc src =
+    match (Cabol_pascard.Pascard.compile_source src)
+            .Cabol_backend.Compile.artifacts with
+    | Some a -> a.Cabol_backend.Backend_artifacts.uplc_text
+    | None -> assert_failure "older-surface source did not compile"
+  in
+  assert_equal ~msg:"same UPLC with and without the uses line"
+    (uplc plain) (uplc with_uses)
 
 (* P-4: one cast that names no purpose is still the locked surface; the
    datum read needs the purpose cast. *)
