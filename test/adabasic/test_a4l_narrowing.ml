@@ -1,21 +1,23 @@
 open OUnit2
 
-(* WO m8 2026-08-20: the narrowing route. One named argument, paths from it,
-   and narrowing as the single operation that proves a constructor:
+(* FAM-1 (lane 89): the narrowing route is retired. Every narrowing source
+   below is now refused with the located ABAS-SURFACE-RETIRED diagnostic
+   naming the forward CONTRACT surface and produces no artifact — on the
+   library route (Surface.parse_and_compile) and the CLI route
+   (Adabasic_canonical_cli.compile_source) alike.
 
-   - WITH CTX.SCRIPT AS <variant> states the purpose (exactly once) and is
-     the program's gate — no PURPOSE declaration, no datum declaration, no
-     ignore markers, all three of which are now located errors;
-   - WITH DATUM AS <Record> proves the Maybe's Just and the record's shape:
-     a context carrying Nothing rejects, and a program that does not narrow
-     the datum accepts one — both directions;
-   - legs spell the whole path: <name> IN CTX.TX.SIGNATORIES and
-     CTX.TX.VALIDITY.FROM >= <time>, never a keyword that hides one;
-   - scope rules: a bare name that resolves to nothing is an error (a
-     literal key is quoted), shadowing is reported, and names opened by a
-     WITH vanish at its END WITH;
-   - every path resolves against Cabol_common.Ledger_v3, never a local copy
-     of the ledger shape. *)
+   The vesting behaviour the narrowing work-order example proved moved to
+   the forward surface: test_forward_vesting_matrix runs the same
+   accept/reject matrix on the CONTRACT/SPENDING-CONTEXT/DIM/REQUIRE
+   translation (the locked FC01 shape). Purpose gating on the forward
+   surface is proved per purpose by the ledger-shape general suite; the
+   spent-reference boundary by the general second program of
+   test_eq_spent_ref; datum-Maybe honesty by the FC01 datum tests. The
+   narrowing-only mechanics (WITH nesting, S-02 exactly-once, scope and
+   shadowing rules, removed declarations, the version seam, redeemer-as-key
+   and REF.ID/POLICY path binds) have no forward spelling: their sources
+   are pinned as retired, and the orphaned reads are listed in the lane
+   report. *)
 
 module Backend = Cabol_backend
 module U = Cabol_uplc.Uplc_ast
@@ -40,13 +42,6 @@ let vesting_context ~beneficiary ~deadline ~signatories ~validity_lower =
          deadline_posix_ms = deadline; lovelace_have = 1; lovelace_need = 1;
          datum_beneficiary = beneficiary })
 
-let minting_context ~signatories =
-  Cabol_kernel.Sc_fixture.to_script_context_data
-    ~signatories ~validity_lower:2000
-    (Cabol_kernel.Sc_fixture.Minting
-       { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 1;
-         lovelace_need = 1 })
-
 let compile_of src =
   let out = Cabol_adabasic.Surface.parse_and_compile src in
   match out.Backend.Compile.artifacts with
@@ -56,7 +51,7 @@ let compile_of src =
         String.concat "; "
           (List.map Backend.Diagnostic.to_string out.Backend.Compile.diagnostics)
       in
-      assert_failure ("narrowing source failed to compile: " ^ rendered)
+      assert_failure ("source failed to compile: " ^ rendered)
 
 let accepted artifacts data =
   Backend.Eval_reference.is_unit_success
@@ -72,180 +67,151 @@ let contains haystack needle =
   in
   loop 0
 
-(* Substitute one field of the ScriptContext Constr so a single compiled
-   artifact can be driven by different ScriptInfos, redeemers, … *)
-let with_script_context_field ~index value = function
-  | U.Constr (tag, fields) ->
-      U.Constr
-        (tag, List.mapi (fun i field -> if i = index then value else field) fields)
-  | other -> other
-
-let with_redeemer data = with_script_context_field ~index:1 data
-let with_redeemer_bytes text = with_redeemer (U.B (Bytes.of_string text))
-let with_redeemer_int n = with_redeemer (U.I (Z.of_int n))
-
-(* A record redeemer shaped like the declared VestingDatum:
-   Constr 0 [B beneficiary; I deadline]. *)
-let with_redeemer_record who deadline =
-  with_redeemer
-    (U.Constr (Z.of_int 0, [ U.B (Bytes.of_string who); U.I (Z.of_int deadline) ]))
-
-(* A spending context whose ScriptInfo carries Nothing: the Maybe is honest
-   only if a program that narrows the datum rejects this, and a program that
-   does not narrow it accepts it. *)
-let with_no_datum = function
-  | U.Constr (tag, fields) ->
-      U.Constr
-        ( tag,
-          List.mapi
-            (fun i field ->
-              if i = 2 then
-                Cabol_kernel.Sc_fixture.data_script_info_spending_no_datum
-                  ~tx_id:"tx" ~index:0
-              else field)
-            fields )
-  | other -> other
-
-(* A Rewarding context: ScriptInfo = Constr 2 [Credential], with a
-   well-formed PubKey credential (the lane-61 payload gate walks past
-   the tag into the credential envelope). *)
-let rewarding_script_info =
-  U.Constr
-    ( Z.of_int Cabol_common.Plutus_v3.ScriptInfo.rewarding_tag,
-      [ U.Constr
-          (Z.of_int 0, [ U.B (Bytes.of_string (String.make 28 'c')) ]) ] )
-
-let as_rewarding = with_script_context_field ~index:2 rewarding_script_info
-
-let expect_error_line ?(code = "ABAS-SC-NARROW") expected src =
-  match
-    (Cabol_adabasic.Surface.parse_and_compile src).Backend.Compile.diagnostics
-  with
-  | { Backend.Diagnostic.code = c; primary = Some loc; _ } :: _ ->
-      assert_equal ~printer:(fun c -> c) code c;
-      assert_equal ~msg:"located diagnostic line" ~printer:string_of_int
-        expected loc.Backend.Diagnostic.line_start
-  | diagnostics ->
+let expect_retired src =
+  match Cabol_adabasic.Surface.parse_and_compile src with
+  | { Backend.Compile.artifacts = None; diagnostics = [ diagnostic ] } ->
+      assert_equal ~msg:"retirement code" "ABAS-SURFACE-RETIRED"
+        diagnostic.Backend.Diagnostic.code;
+      let text = Backend.Diagnostic.to_string diagnostic in
+      assert_bool ("retirement names the forward surface, got: " ^ text)
+        (contains text "forward surface CONTRACT");
+      (match diagnostic.Backend.Diagnostic.primary with
+      | Some loc ->
+          assert_equal ~msg:"retirement located at the PLUTUS line"
+            ~printer:string_of_int 1 loc.Backend.Diagnostic.line_start
+      | None -> assert_failure "retirement diagnostic has no location")
+  | outcome ->
       assert_failure
-        ("expected a located narrowing error, got: "
-         ^ String.concat "; "
-           (List.map Backend.Diagnostic.to_string diagnostics))
+        ("expected exactly one retirement diagnostic and no artifacts, got: "
+        ^ String.concat "; "
+            (List.map Backend.Diagnostic.to_string
+               outcome.Backend.Compile.diagnostics))
 
-(** The design's example: one artifact, the datum and the transaction vary.
-    A baked-in beneficiary could not reject cust-while-ben-signs, and a
-    baked-in deadline could not reject a too-early transaction. A PROGRAM
-    header is tolerated, the teaching shape of every other AdaBasic source. *)
+(* The CLI route retires narrowing identically: no artifacts, one located
+   ABAS-SURFACE-RETIRED diagnostic. *)
+let expect_cli_retired ~filename src =
+  match Cabol_adabasic.Adabasic_canonical_cli.compile_source ~filename src with
+  | { Backend.Compile.artifacts = None; diagnostics = [ diagnostic ] } ->
+      assert_equal ~msg:"CLI retirement code" "ABAS-SURFACE-RETIRED"
+        diagnostic.Backend.Diagnostic.code;
+      (match diagnostic.Backend.Diagnostic.primary with
+      | Some loc ->
+          assert_equal ~msg:"CLI retirement located at the PLUTUS line"
+            ~printer:string_of_int 1 loc.Backend.Diagnostic.line_start
+      | None -> assert_failure "CLI retirement diagnostic has no location")
+  | outcome ->
+      assert_failure
+        ("CLI: expected exactly one retirement diagnostic, got: "
+        ^ String.concat "; "
+            (List.map Backend.Diagnostic.to_string
+               outcome.Backend.Compile.diagnostics))
+
+(* The forward translation of the work-order example: the same vesting
+   policy on the CONTRACT surface (SPENDING CONTEXT, typed DIM datum
+   initialization, membership and validity projections). Requires the
+   VestingDatumV1 module from the shipped PlutusV3 library. *)
+let forward_source =
+  "CONTRACT FamilyVestingClaim\n\
+   TARGET PlutusV3\n\
+   USES VestingDatumV1\n\
+   VALIDATOR Claim\n\
+   \032 SPENDING CONTEXT Ctx\n\
+   \032 DIM ClaimDatum AS VestingDatum = Ctx.Datum\n\
+   \032 REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers\n\
+   \032 REQUIRE Ctx.ValidityStart >= ClaimDatum.Deadline\n\
+   \032 ACCEPT\n\
+   END VALIDATOR\n\
+   END CONTRACT\n"
+
+(** FAM-1 (lane 89): the narrowing work-order example is retired — both
+    routes refuse it with the located retirement diagnostic. A PROGRAM
+    header classifies as legacy PROGRAM and is retired as legacy. *)
 let test_design_example_one_artifact _ =
-  let artifacts = compile_of source in
-  let _header_artifacts = compile_of ("PROGRAM Vesting\n" ^ source) in
-  assert_equal ~printer:(fun stamp -> stamp) "[RESIDUAL-SC]"
-    (Backend.Backend_artifacts.cli_stamp_of_option
-       artifacts.Backend.Backend_artifacts.residual_mode);
+  expect_retired source;
+  expect_cli_retired ~filename:"vesting.abas" source
+
+(** The vesting behaviour moved to the forward surface: one artifact, the
+    datum and the transaction vary. A baked-in beneficiary could not reject
+    cust-while-ben-signs, and a baked-in deadline could not reject a
+    too-early transaction. Keys are 28-byte PaymentKeyHash values (FAM-2):
+    the narrowing route's short labels have no forward spelling. *)
+let test_forward_vesting_matrix _ =
+  let ben = String.make 28 'b' in
+  let cust = String.make 28 'c' in
+  let artifacts = compile_of forward_source in
   assert_bool "ben datum, ben signs: accept"
     (accepted artifacts
-       (vesting_context ~beneficiary:"ben" ~deadline:1000
-          ~signatories:[ "ben" ] ~validity_lower:2000));
+       (vesting_context ~beneficiary:ben ~deadline:1000
+          ~signatories:[ ben ] ~validity_lower:2000));
   assert_bool "cust datum, ben signs: reject"
     (rejected artifacts
-       (vesting_context ~beneficiary:"cust" ~deadline:1000
-          ~signatories:[ "ben" ] ~validity_lower:2000));
+       (vesting_context ~beneficiary:cust ~deadline:1000
+          ~signatories:[ ben ] ~validity_lower:2000));
   assert_bool "cust datum, cust signs: accept"
     (accepted artifacts
-       (vesting_context ~beneficiary:"cust" ~deadline:1000
-          ~signatories:[ "cust" ] ~validity_lower:2000));
+       (vesting_context ~beneficiary:cust ~deadline:1000
+          ~signatories:[ cust ] ~validity_lower:2000));
   assert_bool "raised datum deadline, unchanged transaction: reject"
     (rejected artifacts
-       (vesting_context ~beneficiary:"ben" ~deadline:5000
-          ~signatories:[ "ben" ] ~validity_lower:2000));
+       (vesting_context ~beneficiary:ben ~deadline:5000
+          ~signatories:[ ben ] ~validity_lower:2000));
   assert_bool "raised datum deadline, caught-up transaction: accept"
     (accepted artifacts
-       (vesting_context ~beneficiary:"ben" ~deadline:5000
-          ~signatories:[ "ben" ] ~validity_lower:5000));
+       (vesting_context ~beneficiary:ben ~deadline:5000
+          ~signatories:[ ben ] ~validity_lower:5000));
   assert_bool "one millisecond early: reject"
     (rejected artifacts
-       (vesting_context ~beneficiary:"ben" ~deadline:5000
-          ~signatories:[ "ben" ] ~validity_lower:4999));
-  (* No test key is baked in: the comparisons are live. "ben" = 62656e. *)
+       (vesting_context ~beneficiary:ben ~deadline:5000
+          ~signatories:[ ben ] ~validity_lower:4999));
+  (* No test key is baked in: the comparisons are live. *)
   let uplc = artifacts.Backend.Backend_artifacts.uplc_text in
   assert_bool "signer comparison is live" (contains uplc "equalsByteString");
   assert_bool "uplc must not bake in the test beneficiary"
-    (not (contains uplc "62656e"));
-  assert_bool "uplc must not bake in the alternate beneficiary"
-    (not (contains uplc "63757374"));
+    (not (contains uplc (String.concat "" (List.init 28 (fun _ -> "62")))));
   assert_equal ~msg:"same source compiles to the same bytes"
     ~printer:(fun text -> string_of_int (String.length text))
-    uplc (compile_of source).Backend.Backend_artifacts.uplc_text
+    uplc (compile_of forward_source).Backend.Backend_artifacts.uplc_text
 
-(** The Maybe is honest, both directions, against the same Nothing-carrying
-    context: narrowing the datum rejects it, not narrowing it accepts it. *)
+(* FAM-1 (lane 89): datum-Maybe honesty on the narrowing surface is
+   retired with the surface. The forward behaviour (a missing or malformed
+   datum rejects at the DIM statement) is proved by the FC01 datum tests. *)
 let test_maybe_honesty_both_directions _ =
-  let narrowed = compile_of source in
-  assert_bool "a narrowed datum rejects a Nothing ScriptInfo"
-    (rejected narrowed
-       (with_no_datum
-          (vesting_context ~beneficiary:"ben" ~deadline:1000
-             ~signatories:[ "ben" ] ~validity_lower:2000)));
-  let unnarrowed =
-    compile_of
-      "PLUTUS V3\n\
-       CONTEXT CTX AS SCRIPTCONTEXT\n\
-       WITH CTX.SCRIPT AS SPENDING\n\
-       \032 REQUIRE \"ben\" IN CTX.TX.SIGNATORIES\n\
-       \032 ACCEPT\n\
-       END WITH\n"
-  in
-  assert_bool "an unnarrowed datum accepts a Nothing ScriptInfo"
-    (accepted unnarrowed
-       (with_no_datum
-          (vesting_context ~beneficiary:"ben" ~deadline:1000
-             ~signatories:[ "ben" ] ~validity_lower:2000)));
-  assert_bool "the signer still gates the unnarrowed program"
-    (rejected unnarrowed
-       (with_no_datum
-          (vesting_context ~beneficiary:"ben" ~deadline:1000
-             ~signatories:[ "cust" ] ~validity_lower:2000)))
+  expect_retired source;
+  expect_retired
+    "PLUTUS V3\n\
+     CONTEXT CTX AS SCRIPTCONTEXT\n\
+     WITH CTX.SCRIPT AS SPENDING\n\
+     \032 REQUIRE \"ben\" IN CTX.TX.SIGNATORIES\n\
+     \032 ACCEPT\n\
+     END WITH\n"
 
-(** The narrowing is the gate: the spending program rejects a minting
-    context, and a rewarding program — a purpose no earlier route could
-    state — both accepts its own context and rejects a spending one. *)
+(* FAM-1 (lane 89): purpose gating on the narrowing surface is retired
+   with the surface. Forward purpose gating is proved per purpose by the
+   ledger-shape general suite (valid contexts accept, payload mutants and
+   cross-purpose contexts reject, at default and -O1). *)
 let test_purpose_from_narrowing_gates _ =
-  let vesting = compile_of source in
-  assert_bool "the vesting program is gated spending"
-    (rejected vesting (minting_context ~signatories:[ "ben" ]));
-  let rewarding =
-    compile_of
-      "PLUTUS V3\n\
-       CONTEXT CTX AS SCRIPTCONTEXT\n\
-       WITH CTX.SCRIPT AS REWARDING\n\
-       \032 REQUIRE \"ben\" IN CTX.TX.SIGNATORIES\n\
-       \032 ACCEPT\n\
-       END WITH\n"
-  in
-  let spending_ctx ~signatories =
-    vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories
-      ~validity_lower:2000
-  in
-  assert_bool "a rewarding program accepts a rewarding context"
-    (accepted rewarding
-       (as_rewarding (spending_ctx ~signatories:[ "ben" ])));
-  assert_bool "a rewarding program rejects a spending context"
-    (rejected rewarding (spending_ctx ~signatories:[ "ben" ]));
-  assert_bool "the signer still gates under rewarding"
-    (rejected rewarding
-       (as_rewarding (spending_ctx ~signatories:[ "cust" ])))
+  expect_retired source;
+  expect_retired
+    "PLUTUS V3\n\
+     CONTEXT CTX AS SCRIPTCONTEXT\n\
+     WITH CTX.SCRIPT AS REWARDING\n\
+     \032 REQUIRE \"ben\" IN CTX.TX.SIGNATORIES\n\
+     \032 ACCEPT\n\
+     END WITH\n"
 
-(** S-02: the script is narrowed exactly once, and the narrowing must match
-    what the source reads. *)
+(* FAM-1 (lane 89): the S-02 exactly-once mechanics have no forward
+   spelling — WITH no longer exists. Each source is retired at its first
+   token. *)
 let test_narrow_script_exactly_once _ =
-  (* Never narrowed: the S-02 defect itself, located at the CONTEXT line. *)
-  expect_error_line 3
+  (* Never narrowed. *)
+  expect_retired
     "PLUTUS V3\n\
      CONTEXT CTX AS SCRIPTCONTEXT\n\
      WITH CTX.TX.VALIDITY.FROM >= 1000\n\
      \032 ACCEPT\n\
      END WITH\n";
   (* Narrowed twice: a program cannot state two purposes. *)
-  expect_error_line 4
+  expect_retired
     "PLUTUS V3\n\
      CONTEXT CTX AS SCRIPTCONTEXT\n\
      WITH CTX.SCRIPT AS SPENDING\n\
@@ -255,7 +221,7 @@ let test_narrow_script_exactly_once _ =
      END WITH\n";
   (* The wrong variant for what the source then reads: DATUM exists only on
      the Spending variant, so the narrowing that needs it is the offence. *)
-  expect_error_line 5
+  expect_retired
     "PLUTUS V3\n\
      TYPE VestingDatum beneficiary AS KEYHASH\n\
      CONTEXT CTX AS SCRIPTCONTEXT\n\
@@ -266,39 +232,28 @@ let test_narrow_script_exactly_once _ =
      \032 END WITH\n\
      END WITH\n";
   (* An unknown variant names none of the six the ledger defines. *)
-  expect_error_line 3
+  expect_retired
     "PLUTUS V3\n\
      CONTEXT CTX AS SCRIPTCONTEXT\n\
      WITH CTX.SCRIPT AS STAKING\n\
      \032 ACCEPT\n\
      END WITH\n"
 
-(** The three scope rules: unresolved names are errors (a literal key is
-    quoted, never inferred from a bare token), shadowing is reported, and a
-    name lives only inside the WITH that opened it. *)
+(* FAM-1 (lane 89): the WITH scope rules have no forward spelling. A
+   bare unresolved name was refused with a quoting lesson; now the whole
+   surface is retired at its first token. *)
 let test_scope_rules _ =
-  (* A bare token that resolves to nothing is an error, with the quoting
-     rule stated — the case-folding bug class this rule exists for. *)
-  (match
-     (Cabol_adabasic.Surface.parse_and_compile
-        "PLUTUS V3\n\
-         CONTEXT CTX AS SCRIPTCONTEXT\n\
-         WITH CTX.SCRIPT AS SPENDING\n\
-         \032 REQUIRE ben IN CTX.TX.SIGNATORIES\n\
-         \032 ACCEPT\n\
-         END WITH\n")
-       .Backend.Compile.diagnostics
-   with
-  | { Backend.Diagnostic.message; primary = Some loc; _ } :: _ ->
-      assert_equal ~printer:string_of_int 4 loc.Backend.Diagnostic.line_start;
-      assert_bool "the error says the name is not in scope"
-        (contains message "is not a name in scope");
-      assert_bool "the error teaches the literal spelling"
-        (contains message "quote")
-  | _ -> assert_failure "a bare unresolved name was not a located error");
+  (* A bare token that resolves to nothing: retired with the surface. *)
+  expect_retired
+    "PLUTUS V3\n\
+     CONTEXT CTX AS SCRIPTCONTEXT\n\
+     WITH CTX.SCRIPT AS SPENDING\n\
+     \032 REQUIRE ben IN CTX.TX.SIGNATORIES\n\
+     \032 ACCEPT\n\
+     END WITH\n";
   (* Shadowing: the record's field collides with the variant field the
      enclosing WITH opened, and that is reported, not silently rebound. *)
-  expect_error_line 5
+  expect_retired
     "PLUTUS V3\n\
      TYPE VestingDatum datum AS KEYHASH\n\
      CONTEXT CTX AS SCRIPTCONTEXT\n\
@@ -311,7 +266,7 @@ let test_scope_rules _ =
   (* Bounded scope: the datum's fields die at the inner END WITH, so a leg
      in a later body that reads one is an error at its line, never a silent
      literal. *)
-  expect_error_line 7
+  expect_retired
     "PLUTUS V3\n\
      TYPE VestingDatum beneficiary AS KEYHASH\n\
      CONTEXT CTX AS SCRIPTCONTEXT\n\
@@ -322,7 +277,7 @@ let test_scope_rules _ =
      \032 ACCEPT\n\
      END WITH\n";
   (* A REQUIRE outside every WITH body has read nothing by path. *)
-  expect_error_line 3
+  expect_retired
     "PLUTUS V3\n\
      CONTEXT CTX AS SCRIPTCONTEXT\n\
      REQUIRE \"ben\" IN CTX.TX.SIGNATORIES\n\
@@ -330,24 +285,24 @@ let test_scope_rules _ =
      \032 ACCEPT\n\
      END WITH\n"
 
-(** The three declarations the design removes are gone, and a source that
-    still writes one is told what replaced it, at its line. *)
+(* FAM-1 (lane 89): the removed declarations are gone with the surface.
+   Each source is retired at its first token. *)
 let test_removed_declarations_refused _ =
-  expect_error_line 2
+  expect_retired
     "PLUTUS V3\n\
      PURPOSE SPENDING\n\
      CONTEXT CTX AS SCRIPTCONTEXT\n\
      WITH CTX.SCRIPT AS SPENDING\n\
      \032 ACCEPT\n\
      END WITH\n";
-  expect_error_line 2
+  expect_retired
     "PLUTUS V3\n\
      DATUM TYPE VestingDatum beneficiary AS KEYHASH\n\
      CONTEXT CTX AS SCRIPTCONTEXT\n\
      WITH CTX.SCRIPT AS SPENDING\n\
      \032 ACCEPT\n\
      END WITH\n";
-  expect_error_line 3
+  expect_retired
     "PLUTUS V3\n\
      CONTEXT CTX AS SCRIPTCONTEXT\n\
      REDEEMER IGNORED\n\
@@ -355,59 +310,29 @@ let test_removed_declarations_refused _ =
      \032 ACCEPT\n\
      END WITH\n"
 
-(** The redeemer property: one artifact driven by different redeemers, read
-    bare (the leg picks the decode) and as a narrowed record. *)
+(* FAM-1 (lane 89): redeemer reads on the narrowing surface (bare key,
+   deadline, record) have no forward spelling — the forward surface reads
+   the redeemer only through TRANSACTION_REDEEMER_MESSAGE and MATCH on
+   declared Constr types. The sources are retired; the orphaned reads are
+   listed in the lane report. *)
 let test_redeemer_property _ =
-  let bare =
-    compile_of
-      "PLUTUS V3\n\
-       CONTEXT CTX AS SCRIPTCONTEXT\n\
-       WITH CTX.SCRIPT AS SPENDING\n\
-       \032 REQUIRE CTX.REDEEMER IN CTX.TX.SIGNATORIES\n\
-       \032 ACCEPT\n\
-       END WITH\n"
-  in
-  let spending ~signatories =
-    vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories
-      ~validity_lower:2000
-  in
-  (* The fixture's redeemer is an integer: the key decode fails closed. *)
-  assert_bool "an integer redeemer is not a key: reject"
-    (rejected bare (spending ~signatories:[ "ben" ]));
-  assert_bool "redeemer names ben, ben signs: accept"
-    (accepted bare (with_redeemer_bytes "ben" (spending ~signatories:[ "ben" ])));
-  assert_bool "redeemer names ben, cust signs: reject"
-    (rejected bare (with_redeemer_bytes "ben" (spending ~signatories:[ "cust" ])));
-  assert_bool "redeemer names cust, cust signs: accept"
-    (accepted
-       bare (with_redeemer_bytes "cust" (spending ~signatories:[ "cust" ])));
-  let uplc = bare.Backend.Backend_artifacts.uplc_text in
-  assert_bool "redeemer comparison is live" (contains uplc "equalsByteString");
-  assert_bool "uplc must not bake in ben" (not (contains uplc "62656e"));
-  assert_bool "uplc must not bake in cust" (not (contains uplc "63757374"));
-  (* The redeemer as the announced deadline: same artifact, other redeemers. *)
-  let as_deadline =
-    compile_of
-      "PLUTUS V3\n\
-       CONTEXT CTX AS SCRIPTCONTEXT\n\
-       WITH CTX.SCRIPT AS SPENDING\n\
-       \032 REQUIRE CTX.TX.VALIDITY.FROM >= CTX.REDEEMER\n\
-       \032 ACCEPT\n\
-       END WITH\n"
-  in
-  let at ~validity_lower =
-    vesting_context ~beneficiary:"unused" ~deadline:0
-      ~signatories:[ "anyone" ] ~validity_lower
-  in
-  assert_bool "redeemer says 2000, tx at 2000: accept"
-    (accepted as_deadline (with_redeemer_int 2000 (at ~validity_lower:2000)));
-  assert_bool "redeemer says 2000, tx at 1999: reject"
-    (rejected as_deadline (with_redeemer_int 2000 (at ~validity_lower:1999)));
-  assert_bool "redeemer says 5000, tx at 2000: reject"
-    (rejected as_deadline (with_redeemer_int 5000 (at ~validity_lower:2000)));
-  (* Reading the redeemer two ways is a shape contradiction, located at the
-     second read. *)
-  expect_error_line 5
+  expect_retired
+    "PLUTUS V3\n\
+     CONTEXT CTX AS SCRIPTCONTEXT\n\
+     WITH CTX.SCRIPT AS SPENDING\n\
+     \032 REQUIRE CTX.REDEEMER IN CTX.TX.SIGNATORIES\n\
+     \032 ACCEPT\n\
+     END WITH\n";
+  (* The redeemer as the announced deadline. *)
+  expect_retired
+    "PLUTUS V3\n\
+     CONTEXT CTX AS SCRIPTCONTEXT\n\
+     WITH CTX.SCRIPT AS SPENDING\n\
+     \032 REQUIRE CTX.TX.VALIDITY.FROM >= CTX.REDEEMER\n\
+     \032 ACCEPT\n\
+     END WITH\n";
+  (* Reading the redeemer two ways was a shape contradiction; retired. *)
+  expect_retired
     "PLUTUS V3\n\
      CONTEXT CTX AS SCRIPTCONTEXT\n\
      WITH CTX.SCRIPT AS SPENDING\n\
@@ -417,7 +342,7 @@ let test_redeemer_property _ =
      END WITH\n";
   (* A narrowed record redeemer: the WITH proves the Constr and opens its
      fields, one artifact serving any beneficiary the spender names. *)
-  let record_src =
+  expect_retired
     "PLUTUS V3\n\
      TYPE VestingDatum beneficiary AS KEYHASH, deadline AS TIME\n\
      CONTEXT CTX AS SCRIPTCONTEXT\n\
@@ -428,62 +353,34 @@ let test_redeemer_property _ =
      \032   ACCEPT\n\
      \032 END WITH\n\
      END WITH\n"
-  in
-  let record_artifacts = compile_of record_src in
-  let signed_by_ben ~validity_lower =
-    vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories:[ "ben" ]
-      ~validity_lower
-  in
-  assert_bool "record redeemer: ben named, ben signs, in time: accept"
-    (accepted record_artifacts
-       (with_redeemer_record "ben" 2000 (signed_by_ben ~validity_lower:2000)));
-  assert_bool "record redeemer: cust named, ben signs: reject"
-    (rejected record_artifacts
-       (with_redeemer_record "cust" 2000 (signed_by_ben ~validity_lower:2000)));
-  assert_bool "record redeemer: deadline not met: reject"
-    (rejected record_artifacts
-       (with_redeemer_record "ben" 5000 (signed_by_ben ~validity_lower:2000)))
 
-(** Every ScriptInfo variant field is reachable: the spending TxOutRef's id
-    and the minting CurrencySymbol bind and compare, where earlier rounds
-    could only check them against constants. *)
+(* FAM-1 (lane 89): the REF.ID / POLICY path binds have no forward
+   spelling — the forward spent-reference boundary checks the shape but
+   never binds it for comparison (proved by the general second program of
+   test_eq_spent_ref), and the minting currency is proved by the FC04
+   port tests. The sources are retired. *)
 let test_variant_fields_reachable _ =
-  let ref_id =
-    compile_of
-      "PLUTUS V3\n\
-       CONTEXT CTX AS SCRIPTCONTEXT\n\
-       WITH CTX.SCRIPT AS SPENDING\n\
-       \032 REQUIRE REF.ID IN CTX.TX.SIGNATORIES\n\
-       \032 ACCEPT\n\
-       END WITH\n"
-  in
   (* The fixture's spent output is tx "tx" index 0. *)
-  assert_bool "the spent tx id signs: accept"
-    (accepted ref_id
-       (vesting_context ~beneficiary:"unused" ~deadline:0
-          ~signatories:[ "tx" ] ~validity_lower:2000));
-  assert_bool "someone else signs: reject"
-    (rejected ref_id
-       (vesting_context ~beneficiary:"unused" ~deadline:0
-          ~signatories:[ "ben" ] ~validity_lower:2000));
-  let policy =
-    compile_of
-      "PLUTUS V3\n\
-       CONTEXT CTX AS SCRIPTCONTEXT\n\
-       WITH CTX.SCRIPT AS MINTING\n\
-       \032 REQUIRE POLICY IN CTX.TX.SIGNATORIES\n\
-       \032 ACCEPT\n\
-       END WITH\n"
-  in
+  expect_retired
+    "PLUTUS V3\n\
+     CONTEXT CTX AS SCRIPTCONTEXT\n\
+     WITH CTX.SCRIPT AS SPENDING\n\
+     \032 REQUIRE REF.ID IN CTX.TX.SIGNATORIES\n\
+     \032 ACCEPT\n\
+     END WITH\n";
   (* The fixture's own policy id is "pol". *)
-  assert_bool "the policy id signs: accept"
-    (accepted policy (minting_context ~signatories:[ "pol" ]));
-  assert_bool "someone else signs: reject"
-    (rejected policy (minting_context ~signatories:[ "ben" ]))
+  expect_retired
+    "PLUTUS V3\n\
+     CONTEXT CTX AS SCRIPTCONTEXT\n\
+     WITH CTX.SCRIPT AS MINTING\n\
+     \032 REQUIRE POLICY IN CTX.TX.SIGNATORIES\n\
+     \032 ACCEPT\n\
+     END WITH\n"
 
-(** The version seam: a V1/V2 source is refused by the backend's BE-E011
-    (the declaration rode into Backend_config.target untouched), a missing
-    or unknown version is ours to report, located. *)
+(* FAM-1 (lane 89): the version seam is gone with the surface — V1/V2 no
+   longer reach the backend (no BE-E011), and a missing or unknown version
+   is retired like every other narrowing source: one located
+   ABAS-SURFACE-RETIRED diagnostic at the first token. *)
 let test_version_seam _ =
   let rest =
     "CONTEXT CTX AS SCRIPTCONTEXT\n\
@@ -492,28 +389,17 @@ let test_version_seam _ =
      \032 ACCEPT\n\
      END WITH\n"
   in
+  (* A missing version classifies as Narrowing (CONTEXT first): retired. *)
+  expect_retired rest;
   List.iter
-    (fun version ->
-      let out =
-        Cabol_adabasic.Surface.parse_and_compile ("PLUTUS " ^ version ^ "\n" ^ rest)
-      in
-      assert_bool (version ^ " must not produce artifacts")
-        (out.Backend.Compile.artifacts = None);
-      match out.Backend.Compile.diagnostics with
-      | { Backend.Diagnostic.code; _ } :: _ ->
-          assert_equal ~msg:(version ^ " refusal is the backend's BE-E011")
-            ~printer:(fun c -> c) "BE-E011" code
-      | [] ->
-          assert_failure (version ^ " refusal carried no diagnostic"))
-    [ "V1"; "V2" ];
-  expect_error_line 1 rest;
-  expect_error_line 1 ("PLUTUS V4\n" ^ rest)
+    (fun version -> expect_retired ("PLUTUS " ^ version ^ "\n" ^ rest))
+    [ "V1"; "V2"; "V4" ]
 
-(** The previous surfaces still compile and still evaluate: the narrowing
-    route is additive. The whole a4k suite covers the record route; this is
-    the local cross-check. *)
+(* FAM-1 (lane 89): the record route is retired with the narrowing route;
+   only the legacy PROGRAM route still compiles through Surface (its CLI
+   retirement is a previous lane's scope). *)
 let test_old_surfaces_still_build _ =
-  let record_route =
+  expect_retired
     "PLUTUS V3\n\
      PURPOSE SPENDING\n\
      DATUM TYPE VestingDatum beneficiary AS KEYHASH, deadline AS TIME\n\
@@ -521,17 +407,7 @@ let test_old_surfaces_still_build _ =
      REDEEMER IGNORED\n\
      REQUIRE HAS_SIGNER CONTEXT.DATUM.beneficiary\n\
      REQUIRE TX_LOWER_BOUND >= CONTEXT.DATUM.deadline\n\
-     ACCEPT\n"
-  in
-  let record_artifacts = compile_of record_route in
-  assert_bool "record route: ben datum, ben signs: accept"
-    (accepted record_artifacts
-       (vesting_context ~beneficiary:"ben" ~deadline:1000
-          ~signatories:[ "ben" ] ~validity_lower:2000));
-  assert_bool "record route: cust datum, ben signs: reject"
-    (rejected record_artifacts
-       (vesting_context ~beneficiary:"cust" ~deadline:1000
-          ~signatories:[ "ben" ] ~validity_lower:2000));
+     ACCEPT\n";
   let legacy =
     "PROGRAM Vesting\n\
      DATUM beneficiary AS KEYHASH, deadline AS TIME\n\
@@ -549,30 +425,16 @@ let test_old_surfaces_still_build _ =
        (vesting_context ~beneficiary:"cust" ~deadline:1000
           ~signatories:[ "ben" ] ~validity_lower:2000))
 
-(** m8: the public CLI compile path shares [compile_source], not only
-    [Surface.parse_and_compile]. *)
+(* FAM-1 (lane 89): the public CLI compile path retires narrowing sources
+   identically to the library route. *)
 let test_compile_source_narrowing_route _ =
-  let out =
-    Cabol_adabasic.Adabasic_canonical_cli.compile_source ~filename:"vesting.abas"
-      source
-  in
-  match out.Backend.Compile.artifacts with
-  | Some artifacts ->
-      assert_bool "compile_source narrowing accepts ben/ben/late"
-        (accepted artifacts
-           (vesting_context ~beneficiary:"ben" ~deadline:1000
-              ~signatories:[ "ben" ] ~validity_lower:2000))
-  | None ->
-      let rendered =
-        String.concat "; "
-          (List.map Backend.Diagnostic.to_string out.Backend.Compile.diagnostics)
-      in
-      assert_failure ("compile_source narrowing failed: " ^ rendered)
+  expect_cli_retired ~filename:"vesting.abas" source
 
 let suite =
   "a4l-narrowing"
   >::: [
          "design-example-one-artifact" >:: test_design_example_one_artifact;
+         "forward-vesting-matrix" >:: test_forward_vesting_matrix;
          "maybe-honesty-both-directions" >:: test_maybe_honesty_both_directions;
          "purpose-from-narrowing-gates" >:: test_purpose_from_narrowing_gates;
          "narrow-script-exactly-once" >:: test_narrow_script_exactly_once;
