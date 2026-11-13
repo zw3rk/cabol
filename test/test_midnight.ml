@@ -45592,6 +45592,104 @@ let test_midnight_map_data_insert_field_widening _ =
   assert_equal ~msg:"one ins op" 1 (imm_count "91");
   assert_equal ~msg:"one cached ins op" 1 (imm_count "A1");
   assert_equal ~msg:"32-byte lengths for key and value" 2 (imm_count "20");
+  (* Directly verify that the 0x11 push-value group declares the copy of
+     public input slot 0 (PAYLOAD, declared before ACCOUNT-KEY in
+     map_data_insert.cabol) as its value operand, and the 0x10 push-key
+     group declares the copies of public input slots 1 and 2 (ACCOUNT-KEY). *)
+  let v2_instructions = exec_json_list "instructions" candidate in
+  let v2_next_var = ref 3 in
+  let v2_payload_copy_var = ref None in
+  let v2_key_lo_copy_var = ref None in
+  let v2_key_hi_copy_var = ref None in
+  let v2_imm_10_var = ref None in
+  let v2_imm_11_var = ref None in
+  let v2_groups = ref [] in
+  let v2_current_pub_inputs = ref [] in
+  List.iter
+    (fun instruction ->
+      match exec_json_string "op" instruction with
+      | Some "load_imm" ->
+          let v = !v2_next_var in
+          incr v2_next_var;
+          if exec_json_string "imm" instruction = Some "10" then
+            v2_imm_10_var := Some v;
+          if exec_json_string "imm" instruction = Some "11" then
+            v2_imm_11_var := Some v
+      | Some "copy" ->
+          let v = !v2_next_var in
+          incr v2_next_var;
+          (match exec_json_int "var" instruction with
+          | Some 0 -> v2_payload_copy_var := Some v
+          | Some 1 -> v2_key_lo_copy_var := Some v
+          | Some 2 -> v2_key_hi_copy_var := Some v
+          | _ -> ())
+      | Some ("public_input" | "private_input" | "cond_select" | "test_eq"
+             | "not" | "add" | "neg" | "mul" | "less_than") ->
+          incr v2_next_var
+      | Some "declare_pub_input" -> (
+          match exec_json_int "var" instruction with
+          | Some v -> v2_current_pub_inputs := !v2_current_pub_inputs @ [ v ]
+          | None -> ())
+      | Some "pi_skip" ->
+          v2_groups := !v2_groups @ [ !v2_current_pub_inputs ];
+          v2_current_pub_inputs := []
+      | _ -> ())
+    v2_instructions;
+  let payload_copy_var =
+    match !v2_payload_copy_var with
+    | Some v -> v
+    | None -> assert_failure "map_data_insert v2: missing copy of PAYLOAD slot 0"
+  in
+  let key_lo_copy_var =
+    match !v2_key_lo_copy_var with
+    | Some v -> v
+    | None -> assert_failure "map_data_insert v2: missing copy of ACCOUNT-KEY slot 1"
+  in
+  let key_hi_copy_var =
+    match !v2_key_hi_copy_var with
+    | Some v -> v
+    | None -> assert_failure "map_data_insert v2: missing copy of ACCOUNT-KEY slot 2"
+  in
+  let imm_10_var =
+    match !v2_imm_10_var with
+    | Some v -> v
+    | None -> assert_failure "map_data_insert v2: missing load_imm 10"
+  in
+  let imm_11_var =
+    match !v2_imm_11_var with
+    | Some v -> v
+    | None -> assert_failure "map_data_insert v2: missing load_imm 11"
+  in
+  let push_10_group =
+    match
+      List.find_opt
+        (function first :: _ -> first = imm_10_var | [] -> false)
+        !v2_groups
+    with
+    | Some group -> group
+    | None -> assert_failure "map_data_insert v2: missing 0x10 declare_pub_input group"
+  in
+  assert_equal ~msg:"0x10 group has 6 vars (opcode, 1, 1, len=0x20, key0, key1)" 6
+    (List.length push_10_group);
+  assert_equal ~msg:"0x10 group key0 is copy of slot 1" key_lo_copy_var
+    (List.nth push_10_group 4);
+  assert_equal ~msg:"0x10 group key1 is copy of slot 2" key_hi_copy_var
+    (List.nth push_10_group 5);
+  let push_11_group =
+    match
+      List.find_opt
+        (function first :: _ -> first = imm_11_var | [] -> false)
+        !v2_groups
+    with
+    | Some group -> group
+    | None -> assert_failure "map_data_insert v2: missing 0x11 declare_pub_input group"
+  in
+  assert_equal ~msg:"0x11 group has 5 vars (opcode, 1, 1, len=0x20, value)" 5
+    (List.length push_11_group);
+  assert_equal
+    ~msg:"0x11 group value operand is the copy of PAYLOAD public input slot 0"
+    payload_copy_var
+    (List.nth push_11_group 4);
   (match
      Cabol_midnight.Zkir_binary_emit.serialize_json_text
        (Cabol_midnight.Midnight_ir.pp_json candidate)
@@ -45629,6 +45727,55 @@ let test_midnight_map_data_insert_field_widening _ =
             assert_failure "map_data_insert v3: official circuits not a list")
     | _ -> assert_failure "map_data_insert v3: official text not an object"
   in
+  (* Directly verify that in v3 the 0x11 impact op binds the SSA copy of
+     input %in0 (PAYLOAD) as its value operand. *)
+  let v3_instructions = exec_json_list "instructions" candidate_v3 in
+  let v3_payload_copy_out =
+    List.find_map
+      (fun instruction ->
+        if
+          exec_json_string "op" instruction = Some "copy"
+          && exec_json_string "val" instruction = Some "%in0"
+        then exec_json_string "output" instruction
+        else None)
+      v3_instructions
+  in
+  let v3_imm_11_out =
+    List.find_map
+      (fun instruction ->
+        if
+          exec_json_string "op" instruction = Some "copy"
+          && exec_json_string "val" instruction = Some "0x11"
+        then exec_json_string "output" instruction
+        else None)
+      v3_instructions
+  in
+  (match (v3_payload_copy_out, v3_imm_11_out) with
+  | Some payload_out, Some imm_11_out -> (
+      let impact_inputs =
+        List.find_map
+          (fun instruction ->
+            if exec_json_string "op" instruction = Some "impact" then
+              let inputs =
+                exec_json_list "inputs" instruction
+                |> List.filter_map (function `String s -> Some s | _ -> None)
+              in
+              match inputs with
+              | first :: _ when String.equal first imm_11_out -> Some inputs
+              | _ -> None
+            else None)
+          v3_instructions
+      in
+      match impact_inputs with
+      | Some inputs ->
+          assert_equal ~msg:"v3 0x11 impact has 5 inputs" 5 (List.length inputs);
+          assert_equal
+            ~msg:"v3 0x11 impact value operand is the copy of %in0 (PAYLOAD)"
+            payload_out (List.nth inputs 4)
+      | None -> assert_failure "map_data_insert v3: missing 0x11 impact op")
+  | _ ->
+      assert_failure
+        "map_data_insert v3: missing copy of %in0 or 0x11 immediate output");
   (match
      Cabol_midnight.Zkir_binary_emit.serialize_json_text
        (Cabol_midnight.Midnight_ir.pp_json candidate_v3)
