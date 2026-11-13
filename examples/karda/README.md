@@ -46,6 +46,7 @@ exactly:
 | Application | `f x` (M2 prefix) | one argument |
 | Postfix | `r`key`, `r[k]`, `r[i;j]` | key lookup / index-at-depth |
 | Byte views | `bytes[`len(x)]`, `bytes[`int(x)]`, `bytes[`at(x;i)]`, `bytes[`concat(x;y)]`, `bytes[`slice(x;from;to)]` | fixed arities 1/1/2/2/3; byte operands in the byte domain, index/length in `Integer` (KRD-09); any other `` `key `` is a located refusal |
+| Hash | `sha256[x]` | one byte-domain operand; the raw 32-byte digest (UPLC `sha2_256`), compared bytewise like any byte view result; a non-bytes operand is a located `KARD-E2905` (KRD-09) |
 | Mint views | ``tx[`mint;`asset(`script;"<token-name>")]`` | policy slot must be `` `script ``; token name is a string |
 | Datum | `Module.Type` references, arity-exact | the `Constr` tag list must match the declared module constructor exactly |
 | Purpose | `PlutusV3.spendingValidator` / `mintingValidator` / `certifyingValidator` / `rewardingValidator` / `votingValidator` / `proposingValidator`, or `validator` / `anyValidator` | purpose comes from the combinator (LD-K3); `purpose:` headers are refused (`KARD-E2801`) |

@@ -38,7 +38,7 @@ let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
   | LBool _ | LInt _ | LBytes _ | LIn _ | LInVec _ | LCmpInt _ | LEqBytes _
   | LNeBytes _ | LEqBool _ | LNeBool _ | LAnd _ | LOr _ | LAdd _ | LSumVec _
   | LAllVec _ | LNot _ | LConstrTag _ | LCount _ | LByteLen _ | LByteAt _
-  | LByteSlice _ | LByteConcat _ | LByteInt _ ->
+  | LByteSlice _ | LByteConcat _ | LByteInt _ | LSha256 _ ->
       User
 
 (** Shape mirrors of the emitter's normalizers (DEBT-RC-KARDA-RAW-INTERNAL):
@@ -52,7 +52,8 @@ let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
       expressions, bound names, and nominal fields (decode-at-the-use).
       Again the only check-passing gap is [`first[…]`]. *)
 let is_bytes_lowerable = function
-  | LBytes _ | LByteSlice _ | LByteConcat _ | LName _ | LNominalField _ ->
+  | LBytes _ | LByteSlice _ | LByteConcat _ | LSha256 _ | LName _
+  | LNominalField _ ->
       true
   | _ -> false
 
@@ -1007,6 +1008,23 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
            refuse code_call_misuse span
              (Printf.sprintf
                 "`first` reads the head of a data list; this argument is %s"
+                (ty_name other)))
+   | "sha256" -> (
+       (* Extension B: the only hash the karda surface supports. The
+          operand gate mirrors the byte views' byte domain (a declared
+          bytes-shaped datum field, a quoted-string byte operand, a key
+          hash, or another byte view's byte result; unchecked decodes
+          fail-closed at the use). The result is raw 32-byte-digest
+          bytes (TBytes, repr RBytes), compared bytewise like any byte
+          view result. *)
+       match ty with
+       | TBytes | TString | TPubKeyHash | TUnknown -> (LSha256 lx, TBytes)
+       | other ->
+           refuse code_call_misuse span
+             (Printf.sprintf
+                "`sha256` hashes a byte value — a declared bytes-shaped \
+                 datum field, a quoted-string byte operand, or another \
+                 byte view's byte result; this argument is %s"
                 (ty_name other)))
    | _ -> assert false (* the caller gates on is_expression_prim *)))
 

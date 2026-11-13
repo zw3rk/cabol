@@ -160,7 +160,8 @@ let rec expr_tx_fields (e : lexpr) (acc : int list) : int list =
   | LCount a
   | LFirst a
   | LByteLen a
-  | LByteInt a ->
+  | LByteInt a
+  | LSha256 a ->
       expr_tx_fields a acc
   | LCast { csubject = a; _ } | LNominalField (a, _) -> expr_tx_fields a acc
   | LByteSlice (a, b, c) ->
@@ -1532,6 +1533,13 @@ let rec emit_expr ~(path : string) ~(env : lenv)
           emit_as_rawbytes ~path ~env ~txinfo ~own_policy right
             ~k:(fun rb ->
               prim_k C.PAppendByteString [ C.TVar lb; C.TVar rb ] ~k))
+  | LSha256 operand ->
+      (* Extension B: the UPLC sha2_256 builtin over the raw operand
+         bytes; the 32-byte digest materializes raw (repr RBytes). The
+         prim_k rest jumps to the fresh continuation (never a bare
+         value rest — lane 90 r2 3A). *)
+      emit_as_rawbytes ~path ~env ~txinfo ~own_policy operand
+        ~k:(fun xb -> prim_k C.PSha256 [ C.TVar xb ] ~k)
   | LByteInt operand ->
       (* Big-endian unsigned decode: ByteStringToInteger(bigEndian, bytes)
          with the flag pinned TRUE — the corpus's decode legs
@@ -1662,7 +1670,7 @@ and emit_as_rawbytes ~(path : string) ~(env : lenv)
          contexts, which a byte view's builtin argument must not take *)
       let v = H.fresh_var "lk_bytes_raw" in
       C.TLet (v, C.TValue (C.VByteString bytes), k v)
-  | LByteSlice _ | LByteConcat _ ->
+  | LByteSlice _ | LByteConcat _ | LSha256 _ ->
       emit_expr ~path ~env ~txinfo ~own_policy e ~k
   | LName name ->
       if env_repr env name = RBytes then k (env_var env name)
@@ -1682,7 +1690,7 @@ and emit_as_data ~(path : string) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) (e : lexpr)
     ~(k : C.var -> C.term) : C.term =
   match e with
-  | LByteSlice _ | LByteConcat _ ->
+  | LByteSlice _ | LByteConcat _ | LSha256 _ ->
       emit_expr ~path ~env ~txinfo ~own_policy e ~k:(fun raw ->
           let v = H.fresh_var "lk_bytes_data" in
           H.bind_primop C.PBData [ C.TVar raw ] v (k v))

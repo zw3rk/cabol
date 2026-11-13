@@ -356,6 +356,21 @@ let test_form_imports_resolution _ =
 let test_form_membership_idiom _ =
   assert_check_positive_aux "form-membership" membership_source
 
+(* Extension B (lane 90 r2): sha256[x] is the raw 32-byte Sha2_256 digest
+   of a byte-domain operand, compared bytewise like any byte view result. *)
+let sha256_source =
+  locked_source
+    ~body:
+      "  h:sha256[\"abc\"];\n  require[\"h\";h=sha256[\"abc\"]];\n  1b\n"
+    ()
+
+let sha256_mismatch_source =
+  locked_source
+    ~body:"  require[\"h\";sha256[\"abc\"]=sha256[\"abd\"]];\n  1b\n" ()
+
+let test_form_sha256_digest _ =
+  assert_check_positive_aux "form-sha256" sha256_source
+
 let test_form_pubkeyhash_literal _ =
   (* FAM-2: the 0x literal is the locked surface's key-hash literal:
      0x followed by 56 hex characters checks as a 28-byte PubKeyHash *)
@@ -596,6 +611,11 @@ let test_diag_unknown_function_call _ =
   assert_refusal_at ~label:"diag-call" ~code:"KARD-E2905" ~line:4
     (locked_source ~body:"  require[\"x\";helper[1]];\n  1b\n" ())
 
+let test_diag_sha256_int_operand _ =
+  (* Extension B: the operand is the byte domain, never an integer width. *)
+  assert_refusal_at ~label:"diag-sha256-int" ~code:"KARD-E2905" ~line:4
+    (locked_source ~body:"  require[\"h\";sha256[50]=sha256[50]];\n  1b\n" ())
+
 let test_diag_missing_export _ =
   assert_refusal ~label:"diag-missing-export" ~code:"KARD-E2832"
     ~contains:"registers no entry"
@@ -797,6 +817,26 @@ let test_eval_boolean_boundary _ =
   assert_reject ~label:(label ^ "-rejects") arts
     (spending_ctx ~datum:(Some (datum_at 2000)) ~tag_override:None
        ~signatories:[ fb pkh_a ] ~lower_closed:true (Finite 2000) ())
+
+let test_eval_sha256_digest _ =
+  (* Extension B: the digest is deterministic (reflexive equality accepts)
+     and preimage-sensitive (a one-byte change rejects fail-closed). *)
+  let label = "eval-sha256" in
+  let accept_ctx =
+    spending_ctx
+      ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
+      ~tag_override:None ~signatories:[ fb pkh_a ] ~lower_closed:true
+      (Finite 2000) ()
+  in
+  let accept_arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") sha256_source)
+  in
+  assert_accept ~label:(label ^ "-accepts") accept_arts accept_ctx;
+  let reject_arts =
+    artifacts_of ~label:(label ^ "-mismatch")
+      (compile_auto ~path:(label ^ "-mismatch.karda") sha256_mismatch_source)
+  in
+  assert_reject ~label:(label ^ "-rejects") reject_arts accept_ctx
 
 let test_eval_threshold_count _ =
   (* the CU-144 multisig idiom: count of datum signatories that signed,
@@ -1350,6 +1390,7 @@ let () =
              "validity-inclusive-fence" >:: test_form_validity_inclusive_fence;
              "validity-strict-fence" >:: test_form_validity_strict_fence;
              "boolean-atoms" >:: test_form_boolean_atoms;
+             "sha256-digest" >:: test_form_sha256_digest;
              "integer-addition-fence" >:: test_form_integer_addition_fence;
              "threshold-count" >:: test_form_threshold_count;
              "module-case-collision" >::
@@ -1376,6 +1417,7 @@ let () =
              "collision-sibling-type" >::
              test_diag_collision_sibling_type_refuses_located;
              "unknown-function-call" >:: test_diag_unknown_function_call;
+             "sha256-int-operand" >:: test_diag_sha256_int_operand;
              "missing-export" >:: test_diag_missing_export;
              "missing-combinator" >:: test_diag_missing_combinator;
              "wrong-export-value" >:: test_diag_wrong_export_value;
@@ -1389,6 +1431,7 @@ let () =
              "datum-presence-fail-closed" >::
              test_eval_datum_presence_failclosed;
              "boolean-boundary" >:: test_eval_boolean_boundary;
+             "sha256-digest" >:: test_eval_sha256_digest;
              "threshold-count" >:: test_eval_threshold_count;
              "module-case-collision-threshold" >::
              test_eval_module_case_collision_threshold;

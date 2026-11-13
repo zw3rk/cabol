@@ -378,6 +378,9 @@ type lexpr =
                                            SliceByteString(from, to−from) *)
   | LByteConcat of lexpr * lexpr        (* bytes × bytes → bytes:
                                            AppendByteString *)
+  | LSha256 of lexpr                   (* bytes → bytes: Sha2_256 (Extension B:
+                                           the only hash the karda surface
+                                           supports; raw 32-byte digest) *)
   | LByteInt of lexpr                   (* bytes → Int, big-endian unsigned:
                                            ByteStringToInteger(true, x) *)
 
@@ -452,7 +455,7 @@ let preferred_repr (e : lexpr) : repr =
       RInt
   | LPaidTo _ -> RInt
   | LByteLen _ | LByteAt _ | LByteInt _ -> RInt
-  | LByteSlice _ | LByteConcat _ -> RBytes
+  | LByteSlice _ | LByteConcat _ | LSha256 _ -> RBytes
   | LTxSignatories | LConstrFields _ -> RList
   | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _
   | LFirst _ | LCast _ | LNominalField _ ->
@@ -650,6 +653,7 @@ let rec expr_mentions_mint (e : lexpr) : bool =
   | LByteSlice (a, b, c) ->
       expr_mentions_mint a || expr_mentions_mint b || expr_mentions_mint c
   | LByteConcat (a, b) -> expr_mentions_mint a || expr_mentions_mint b
+  | LSha256 a -> expr_mentions_mint a
 
 let body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
     bool =
