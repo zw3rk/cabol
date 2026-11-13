@@ -36,6 +36,9 @@ let check_via_library ~ctor_name ~ctor_fields ~noun ~(scope : scope)
   in
   let prefix = ref [] in
   let statetbl = ref [] in
+  (* Extension C: each policy check starts with no redeemer Constr variants,
+     like the fresh inlining table beside it. *)
+  reset_constr_decls ();
   let fixed =
     (match declared with
      | Some n -> [ AStatic (SType (n, n.nspelling)) ]

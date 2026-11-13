@@ -390,7 +390,9 @@ let check_lib_names ~(typenames : string list)
       | SExpr (e, _) -> names_of e
       | SBind (name, value, _) ->
           names_of value;
-          bind name lam.lspan)
+          bind name lam.lspan
+      | SConstrDecl _ -> ()
+      | SOn { on_scrut = scrut, _; _ } -> names_of scrut)
     lam.lbody;
   Option.iter (fun (e, _) -> names_of e) lam.lfinal
 

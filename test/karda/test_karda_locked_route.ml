@@ -170,9 +170,12 @@ let txinfo ~(valid_range : U.data) ~(signatories : U.data list) () =
       nothing (* 15 donation *) ]
 
 (** A spending ScriptContext carrying a required-Just datum of the given
-    shape (the combinator's datum decode reads ScriptInfo field 1). *)
-let spending_ctx ~(datum : U.data option) ~(tag_override : int option)
-    ~(signatories : U.data list) ~(lower_closed : bool) (lower : extended) () =
+    shape (the combinator's datum decode reads ScriptInfo field 1). The
+    redeemer defaults to [0]; dispatch tests override it with Constr
+    variants (Extension C, lane 90 r2). *)
+let spending_ctx ?(redeemer = i 0) ~(datum : U.data option)
+    ~(tag_override : int option) ~(signatories : U.data list)
+    ~(lower_closed : bool) (lower : extended) () =
   let txinfo_data =
     txinfo ~valid_range:(interval_data ~lower_closed lower ~upper_closed:true
                            Pos_inf)
@@ -188,7 +191,7 @@ let spending_ctx ~(datum : U.data option) ~(tag_override : int option)
     | None -> spending
     | Some wrong_tag -> constr wrong_tag spending_fields
   in
-  constr P.ScriptContext.constr_tag [ txinfo_data; i 0; script_info ]
+  constr P.ScriptContext.constr_tag [ txinfo_data; redeemer; script_info ]
 
 (** The teaching VestingDatum (Family_datums' VestingDatumV1.VestingDatum:
     Constr 0 [beneficiary: PubKeyHash; deadline: POSIXTime]). *)
@@ -370,6 +373,36 @@ let sha256_mismatch_source =
 
 let test_form_sha256_digest _ =
   assert_check_positive_aux "form-sha256" sha256_source
+
+(* Extension C (lane 90 r2): redeemer Constr dispatch. [Name: Constr TAG
+   [...]] declares a redeemer variant; [on[SCRUT; Name: [...]; ...; other:
+   reject "m"]] tests each declared tag with exact arity, binds the
+   declared fields in its arm, and errors the reject message when no arm
+   matches — the older constr-case verdicts on the locked route. *)
+let dispatch_program ~decls ~arms =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      decls;
+      "  on[ctx`redeemer;";
+      arms;
+      "     other: reject \"unknown action\"];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let dispatch_source =
+  dispatch_program
+    ~decls:"  Claim: Constr 0 [preimage: ByteString];\n  Cancel: Constr 1 [];"
+    ~arms:
+      "     Claim: \
+       [require[\"Claim needs the preimage\";sha256[preimage]=sha256[\"secret\"]];];\n\
+      \     Cancel: [require[\"cancel ok\";1b];];"
+
+let test_form_dispatch_constr _ =
+  assert_check_positive_aux "form-dispatch" dispatch_source
 
 let test_form_pubkeyhash_literal _ =
   (* FAM-2: the 0x literal is the locked surface's key-hash literal:
@@ -616,6 +649,23 @@ let test_diag_sha256_int_operand _ =
   assert_refusal_at ~label:"diag-sha256-int" ~code:"KARD-E2905" ~line:4
     (locked_source ~body:"  require[\"h\";sha256[50]=sha256[50]];\n  1b\n" ())
 
+let test_diag_dispatch_unknown_variant _ =
+  (* Extension C: arms dispatch only declared variants (KRD-06). *)
+  assert_refusal ~label:"diag-dispatch-unknown" ~code:"KARD-E2905"
+    ~contains:"unknown Constr variant `Nope`"
+    (dispatch_program
+       ~decls:"  Claim: Constr 0 [];"
+       ~arms:"     Nope: [require[\"x\";1b];];")
+
+let test_diag_dispatch_duplicate_arm _ =
+  (* Extension C: each variant owns exactly one arm. *)
+  assert_refusal ~label:"diag-dispatch-duplicate" ~code:"KARD-E2905"
+    ~contains:"dispatches each variant once"
+    (dispatch_program
+       ~decls:"  Claim: Constr 0 [];"
+       ~arms:
+         "     Claim: [require[\"x\";1b];];\n     Claim: [require[\"y\";1b];];")
+
 let test_diag_missing_export _ =
   assert_refusal ~label:"diag-missing-export" ~code:"KARD-E2832"
     ~contains:"registers no entry"
@@ -837,6 +887,44 @@ let test_eval_sha256_digest _ =
       (compile_auto ~path:(label ^ "-mismatch.karda") sha256_mismatch_source)
   in
   assert_reject ~label:(label ^ "-rejects") reject_arts accept_ctx
+
+let test_eval_dispatch_verdicts _ =
+  (* Extension C: tag+arity dispatch over the redeemer. A matching arm
+     binds its declared fields (the preimage gates Claim); a wrong tag, a
+     wrong arity, or no arm at all rejects fail-closed. The frozen FC06
+     reject cells (unknown-action, both redeemer-wrong-arity legs, empty-
+     and wrong-preimage) reject on the same ScriptContexts the older route
+     rejects; the claim-accept frozen cell carries the frozen hashlock, not
+     this program's "secret" literal, so it stays probe-side (see the lane
+     report for the frozen-input runs). *)
+  let label = "eval-dispatch" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") dispatch_source)
+  in
+  let arts_o1 =
+    artifacts_of ~label:(label ^ "-O1")
+      (try
+         Ok
+           (Surface.compile_auto_with
+              ~requested_optimization:Cabol_common.Optimization_level.O1
+              ~path:(label ^ "-O1.karda") dispatch_source)
+       with Invalid_argument message -> Error message)
+  in
+  let ctx redeemer =
+    spending_ctx
+      ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
+      ~tag_override:None ~signatories:[ fb pkh_a ] ~lower_closed:true
+      (Finite 2000) ~redeemer ()
+  in
+  assert_accept ~label:(label ^ "-claim") arts (ctx (constr 0 [ b "secret" ]));
+  assert_accept ~label:(label ^ "-cancel") arts (ctx (constr 1 []));
+  assert_accept ~label:(label ^ "-claim-O1") arts_o1
+    (ctx (constr 0 [ b "secret" ]));
+  assert_reject ~label:(label ^ "-wrong-preimage") arts
+    (ctx (constr 0 [ b "wrong" ]));
+  assert_reject ~label:(label ^ "-unknown-action") arts (ctx (constr 5 []));
+  assert_reject ~label:(label ^ "-claim-wrong-arity") arts
+    (ctx (constr 0 [ b "secret"; b "extra" ]))
 
 let test_eval_threshold_count _ =
   (* the CU-144 multisig idiom: count of datum signatories that signed,
@@ -1391,6 +1479,7 @@ let () =
              "validity-strict-fence" >:: test_form_validity_strict_fence;
              "boolean-atoms" >:: test_form_boolean_atoms;
              "sha256-digest" >:: test_form_sha256_digest;
+             "dispatch-constr" >:: test_form_dispatch_constr;
              "integer-addition-fence" >:: test_form_integer_addition_fence;
              "threshold-count" >:: test_form_threshold_count;
              "module-case-collision" >::
@@ -1418,6 +1507,8 @@ let () =
              test_diag_collision_sibling_type_refuses_located;
              "unknown-function-call" >:: test_diag_unknown_function_call;
              "sha256-int-operand" >:: test_diag_sha256_int_operand;
+             "dispatch-unknown-variant" >:: test_diag_dispatch_unknown_variant;
+             "dispatch-duplicate-arm" >:: test_diag_dispatch_duplicate_arm;
              "missing-export" >:: test_diag_missing_export;
              "missing-combinator" >:: test_diag_missing_combinator;
              "wrong-export-value" >:: test_diag_wrong_export_value;
@@ -1432,6 +1523,7 @@ let () =
              test_eval_datum_presence_failclosed;
              "boolean-boundary" >:: test_eval_boolean_boundary;
              "sha256-digest" >:: test_eval_sha256_digest;
+             "dispatch-verdicts" >:: test_eval_dispatch_verdicts;
              "threshold-count" >:: test_eval_threshold_count;
              "module-case-collision-threshold" >::
              test_eval_module_case_collision_threshold;

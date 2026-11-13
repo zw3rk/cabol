@@ -81,6 +81,30 @@ let shape_note = function
     Boolean vector is only ever consumed by a reduction, KRD-08).  Every
     refusal is a located structured error citing the register law it
     enforces. *)
+
+(** Extension C: redeemer Constr declarations in scope for the body being
+    checked. Statement-level: a declaration precedes its uses in the same
+    body, arms included. Reset per program ([reset_constr_decls], called by
+    the program entry alongside its fresh inlining table) and saved/restored
+    across inlined calls like that table, so a helper's declarations never
+    leak to its caller. *)
+type constr_entry = {
+  centry : constr_decl;
+  cfields_typed : (string * ty * int) list;
+}
+
+let constr_decls : constr_entry list ref = ref []
+
+let reset_constr_decls () = constr_decls := []
+
+let field_ty_of_decl = function
+  | FTBytes -> TBytes
+  | FTInt -> TInt
+  | FTBool -> TBool
+
+let lookup_constr (name : string) : constr_entry option =
+  List.find_opt (fun e -> String.equal e.centry.cdname name) !constr_decls
+
 let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
     ~(noun : string) ~(env : (string * ty * lexpr) list)
     ~(lambdas : lambda list)
@@ -1172,8 +1196,11 @@ and check_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
      inlining table is restored afterwards: helper-internal static
      bindings must not leak into the caller. *)
   let saved = !statetbl in
+  let saved_constrs = !constr_decls in
   Fun.protect
-    ~finally:(fun () -> statetbl := saved)
+    ~finally:(fun () ->
+      statetbl := saved;
+      constr_decls := saved_constrs)
     (fun () ->
       (* A body sees its own parameters only: the caller's names never
          leak into an inlined body. *)
@@ -1360,5 +1387,137 @@ and check_body ~(ctor_name : string) ~(ctor_fields : FD.field list)
                      as a statement (KRD-06)" what)
            | _ -> ());
           prefix := CExpr (ve, span) :: !prefix;
+          (env, last)
+      | SConstrDecl decl ->
+          check_constr_decl ~span decl;
+          prefix := CConstrDecl decl :: !prefix;
+          (env, last)
+      | SOn { on_scrut = scrut, scrut_span;
+              on_arms = arms;
+              on_reject = reject, reject_span;
+              on_span } ->
+          let con =
+            check_dispatch ~ctor_name ~ctor_fields ~noun ~lambdas ~scope
+              ~stack ~prefix ~statetbl ~env scrut_span scrut arms reject
+              reject_span on_span
+          in
+          prefix := con :: !prefix;
           (env, last))
     (env, None) body
+
+(** Extension C: check one [Name: Constr TAG [f: TYPE; …]] declaration and
+    register it for the [on[…]] arms below it in the same body. *)
+and check_constr_decl ~(span : S.span) (decl : constr_decl) : unit =
+  let { cdname = name; cdtag = _; cdfields = fields; cdspan = _ } = decl in
+  (match name with
+   | "on" | "other" ->
+       refuse code_call_misuse span
+         (Printf.sprintf
+            "`%s` is reserved for dispatch: a Constr variant cannot take a \
+             statement keyword" name)
+   | _ -> ());
+  (match lookup_constr name with
+   | Some _ ->
+       refuse code_call_misuse span
+         (Printf.sprintf
+            "`%s` already declares a Constr variant: each variant is \
+             declared once" name)
+   | None -> ());
+  let seen = ref [] in
+  let typed =
+    List.mapi
+      (fun i (fname, fty, fspan) ->
+        if List.mem fname !seen then
+          refuse code_call_misuse fspan
+            (Printf.sprintf
+               "`%s` declares field `%s` twice: fields are named once" name
+               fname);
+        seen := fname :: !seen;
+        (fname, field_ty_of_decl fty, i))
+      fields
+  in
+  constr_decls := { centry = decl; cfields_typed = typed } :: !constr_decls
+
+(** Extension C: check one [on[SCRUT; Name: [stmts]; …; other: reject "m"]]
+    dispatch. The scrutinee is a Constr data cell (the redeemer); each arm
+    names a declared variant and runs with its typed fields in scope; the
+    reject errors when no arm matches. Returns the checked dispatch node;
+    the caller appends it to the prefix. *)
+and check_dispatch ~(ctor_name : string) ~(ctor_fields : FD.field list)
+    ~(noun : string) ~(lambdas : lambda list)
+    ~(scope : scope) ~(stack : string list)
+    ~(prefix : checked_stmt list ref)
+    ~(statetbl : (string * static) list ref)
+    ~(env : (string * ty * lexpr) list) (scrut_span : S.span)
+    (scrut : expr)
+    (arms : (string * (stmt * S.span) list * S.span) list)
+    (reject : string) (reject_span : S.span) (on_span : S.span)
+    : checked_stmt =
+  let _ = reject_span in
+  let (se, sty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas
+      ~scope ~stack ~prefix ~statetbl scrut in
+  (match sty with
+   | TBytes | TUnknown -> ()
+   | other ->
+       refuse code_call_misuse scrut_span
+         (Printf.sprintf
+            "`on[…]` dispatches over a Constr data cell (the redeemer); \
+             this scrutinee is %s" (ty_name other)));
+  if arms = [] then
+    refuse code_call_misuse on_span
+      "`on[…]` needs at least one arm: `on[scrut; Name: [stmts; …]; \
+       other: reject \"message\"]`";
+  (* The scrutinee evaluates once into a fresh cell; arms and their tag /
+     arity tests read through it. This is the check-time twin of the M2
+     argument binding: the uses lower through the bound name. *)
+  let bridge = fresh_static scope "rd" in
+  prefix := CBind (bridge, se, sty) :: !prefix;
+  let seen_arms = ref [] in
+  let declared () =
+    match !constr_decls with
+    | [] -> "no Constr variant is declared"
+    | ds ->
+        "the declared variants are "
+        ^ String.concat ", "
+            (List.map (fun e -> "`" ^ e.centry.cdname ^ "`") ds)
+  in
+  let checked_arms =
+    List.map
+      (fun (aname, astmts, aspan) ->
+        if List.mem aname !seen_arms then
+          refuse code_call_misuse aspan
+            (Printf.sprintf
+               "`on[…]` dispatches each variant once: `%s` already has an \
+                arm" aname);
+        seen_arms := aname :: !seen_arms;
+        match lookup_constr aname with
+        | None ->
+            refuse code_call_misuse aspan
+              (Printf.sprintf
+                 "unknown Constr variant `%s`: %s (KRD-06: unknown names \
+                  fail checking)" aname (declared ()))
+        | Some entry ->
+            let fields = entry.cfields_typed in
+            let arm_env =
+              List.map
+                (fun (fname, fty, idx) ->
+                  (fname, fty, LNominalField (LName bridge, idx)))
+                fields
+              @ env
+            in
+            let arm_prefix = ref [] in
+            let (_, _) =
+              check_body ~ctor_name ~ctor_fields ~noun ~lambdas ~scope
+                ~stack ~prefix:arm_prefix ~statetbl arm_env astmts
+            in
+            (aname, entry.centry.cdtag, fields, List.rev !arm_prefix))
+      arms
+  in
+  COn
+    {
+      con_scrut = se;
+      con_bridge = bridge;
+      con_arms = checked_arms;
+      con_reject = reject;
+      con_span = on_span;
+    }

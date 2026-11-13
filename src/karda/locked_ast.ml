@@ -156,10 +156,40 @@ type expr =
   | ETypeRef of (string * S.span) * (string * S.span)
       (* M.T in argument position — a static type argument (M2) *)
 
+(** Extension C (lane 90 r2): a redeemer Constr declaration's field type.
+    The closed scalar set mirrors the byte/int/bool widths the locked
+    surface lowers (FAM-2 key hashes are not Constr fields; units such as
+    PosixTime are not field widths — KRD-09). *)
+type constr_field_type = FTBytes | FTInt | FTBool
+
+(** Extension C: a declared redeemer variant — tag, exact arity (the field
+    count) and typed fields. Checked once, never lowered (the dispatch
+    entry re-verifies tag + arity at runtime, like the older constr-case). *)
+type constr_decl = {
+  cdname : string;
+  cdtag : int;
+  cdfields : (string * constr_field_type * S.span) list;
+  cdspan : S.span;
+}
+
 type stmt =
   | SRequire of string * expr * S.span
   | SBind of string * expr * S.span
   | SExpr of expr * S.span (* a bare expression statement (M2) *)
+  | SConstrDecl of constr_decl
+      (* Extension C: [Name: Constr TAG [f: TYPE; …]] — declares a redeemer
+         variant for the [on[…]] dispatch below; emits nothing. *)
+  | SOn of {
+      on_scrut : expr * S.span;
+      on_arms : (string * (stmt * S.span) list * S.span) list;
+      on_reject : string * S.span;
+      on_span : S.span;
+    }
+      (* Extension C: [on[SCRUT; Name: [stmts]; …; other: reject "msg"]] —
+         redeemer Constr dispatch. Each arm runs when the scrutinee is a
+         Constr with the declared tag and exact arity; otherwise the next
+         arm is tried, and the reject message errors when no arm matches
+         (same verdicts as the older constr-case + other: reject). *)
 
 (** Who wrote a lambda: the program (a helper), the program's exported
     policy (its result must be a scalar Boolean, KRD-04), or the PlutusV3
@@ -512,6 +542,20 @@ type checked_stmt =
   | CRequire of string * lexpr * S.span * require_origin
   | CBind of string * lexpr * ty
   | CExpr of lexpr * S.span (* M2: a bare expression statement *)
+  | CConstrDecl of constr_decl
+      (* Extension C: checked redeemer variant; emits nothing. *)
+  | COn of {
+      con_scrut : lexpr;
+      con_bridge : string;
+      con_arms :
+        (string * int * (string * ty * int) list * checked_stmt list) list;
+      con_reject : string;
+      con_span : S.span;
+    }
+      (* Extension C: checked dispatch. [con_bridge] is the fresh cell the
+         scrutinee binds over once (prefix [CBind]); each arm carries its
+         declared tag, exact arity, typed fields (name, type, index) and
+         checked body; [con_reject] errors when no arm matches. *)
 
 (** PlutusV3 adapter ledger types, as the checker spells resolved targets
     ("Module.Type"). A user module's same-named type is a different
@@ -623,7 +667,12 @@ let check_names ~(params : string list) (lambda : lambda) : unit =
       | SExpr (e, _) -> names_of e
       | SBind (name, value, _) ->
           names_of value;
-          env := name :: !env)
+          env := name :: !env
+      | SConstrDecl _ -> ()
+      | SOn { on_scrut = scrut, _; _ } ->
+          (* Arm bodies are name-checked by the checker, which sees the
+             declared fields in scope; the scrutinee checks here. *)
+          names_of scrut)
     lambda.lbody;
   Option.iter (fun (e, _) -> names_of e) lambda.lfinal
 
@@ -655,14 +704,20 @@ let rec expr_mentions_mint (e : lexpr) : bool =
   | LByteConcat (a, b) -> expr_mentions_mint a || expr_mentions_mint b
   | LSha256 a -> expr_mentions_mint a
 
-let body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
+let rec stmt_mentions_mint = function
+  | CRequire (_, cond, _, _) -> expr_mentions_mint cond
+  | CBind (_, value, _) -> expr_mentions_mint value
+  | CExpr (value, _) -> expr_mentions_mint value
+  | CConstrDecl _ -> false
+  | COn { con_scrut; con_arms; _ } ->
+      expr_mentions_mint con_scrut
+      || List.exists
+           (fun (_, _, _, stmts) -> List.exists stmt_mentions_mint stmts)
+           con_arms
+
+and body_mentions_mint (stmts : checked_stmt list) (final : lexpr option) :
     bool =
-  List.exists
-    (function
-      | CRequire (_, cond, _, _) -> expr_mentions_mint cond
-      | CBind (_, value, _) -> expr_mentions_mint value
-      | CExpr (value, _) -> expr_mentions_mint value)
-    stmts
+  List.exists stmt_mentions_mint stmts
   ||
   match final with Some fe -> expr_mentions_mint fe | None -> false
 

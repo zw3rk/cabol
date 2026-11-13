@@ -51,6 +51,7 @@ exactly:
 | Datum | `Module.Type` references, arity-exact | the `Constr` tag list must match the declared module constructor exactly |
 | Purpose | `PlutusV3.spendingValidator` / `mintingValidator` / `certifyingValidator` / `rewardingValidator` / `votingValidator` / `proposingValidator`, or `validator` / `anyValidator` | purpose comes from the combinator (LD-K3); `purpose:` headers are refused (`KARD-E2801`) |
 | Guards | `require["message";cond]` | two arguments; the condition must be Boolean |
+| Constr dispatch | `Name: Constr TAG [f: TYPE; ...]` decls + `on[SCRUT; Name: [stmts]; ...; other: reject "m"]` | `TYPE` is `ByteString`, `Integer`, or `Boolean`; the scrutinee is tested per arm for tag then exact arity; a matching arm binds its fields (Data, coerced at typed use) and falls through; no arm matches errors the reject message; each variant owns exactly one arm; an undeclared arm is a located `KARD-E2905` (KRD-06) |
 
 There are no defaults to discover: the datum comes from the declared
 module, the purpose from the combinator, the keys from `0x` literals.

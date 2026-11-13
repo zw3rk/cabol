@@ -176,6 +176,15 @@ let tx_fields_needed (stmts : checked_stmt list) (final : lexpr option) :
     | CBind (_, value, _) :: rest -> walk (expr_tx_fields value acc) rest
     | CRequire (_, cond, _, _) :: rest -> walk (expr_tx_fields cond acc) rest
     | CExpr (value, _) :: rest -> walk (expr_tx_fields value acc) rest
+    | CConstrDecl _ :: rest -> walk acc rest
+    | COn { con_scrut; con_arms; _ } :: rest ->
+        let acc = expr_tx_fields con_scrut acc in
+        let acc =
+          List.fold_left
+            (fun a (_, _, _, stmts) -> walk a stmts)
+            acc con_arms
+        in
+        walk acc rest
   in
   walk [] stmts
 
@@ -2095,6 +2104,70 @@ let rec emit_stmts ~(path : string) ~(source_lines : int array)
       emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun _ ->
           emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
             ~is_r2 rest final ~k_result)
+  | CConstrDecl _ :: rest ->
+      (* Extension C: declarations emit nothing; the dispatch entry
+         re-verifies tag + arity at runtime. *)
+      emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
+        ~is_r2 rest final ~k_result
+  | COn { con_bridge = bridge; con_arms; con_reject; _ } :: rest ->
+      (* Extension C: redeemer Constr dispatch over the bridge cell (bound
+         once by its prefix [CBind]). Each arm tests its declared tag and
+         exact arity; a matching arm runs its body and falls through to the
+         statements after the dispatch. No arm matches: the reject message
+         errors (same verdicts as the older constr-case + other: reject).
+         Every test rest jumps to its continuation (lane 90 r2 3A). *)
+      let cell = LName bridge in
+      let test_tag tag =
+        LCmpInt (IEq, LConstrTag cell, LInt (Z.of_int tag))
+      in
+      let test_arity arity =
+        LCmpInt (IEq, LCount (LConstrFields cell), LInt (Z.of_int arity))
+      in
+      let rec dispatch = function
+        | [] -> C.TError con_reject
+        | (_, tag, fields, arm_stmts) :: more ->
+            (* Extension C: each declared field binds its nominal
+               projection off the bridge cell, in declaration order. The
+               projections sit inside the tag+arity-proven branch, so the
+               exact-arity walk they ride on cannot fail. The repr is the
+               projection's own (RData: constr fields are Data, coerced at
+               typed use sites like the older route's pattern vars). *)
+            let rec with_fields fields env2 k =
+              match fields with
+              | [] -> k env2
+              | (fname, _, fidx) :: more_fields ->
+                  let proj = LNominalField (LName bridge, fidx) in
+                  emit_expr ~path ~env ~txinfo ~own_policy proj
+                    ~k:(fun v ->
+                      with_fields more_fields
+                        ((fname, v, preferred_repr proj) :: env2)
+                        k)
+            in
+            let arm_term env2 =
+              emit_stmts ~path ~source_lines ~anchor_span ~env:env2 ~txinfo
+                ~own_policy ~is_r2 (arm_stmts @ rest) final ~k_result
+            in
+            (* Each arm is its own opening scope (emit_isolated): the
+               tests unwrap the bridge cell fresh in every arm, so a
+               later arm never reuses variables bound inside an earlier
+               arm's branch. The prefix openings stay visible inside. *)
+            let next = dispatch more in
+            emit_isolated (fun () ->
+                emit_expr ~path ~env ~txinfo ~own_policy (test_tag tag)
+                  ~k:(fun t ->
+                    emit_expr ~path ~env ~txinfo ~own_policy
+                      (test_arity (List.length fields))
+                      ~k:(fun n ->
+                        C.TIf
+                          (C.TVar t,
+                           C.TIf
+                             (C.TVar n,
+                              with_fields fields env (fun env2 ->
+                                  arm_term env2),
+                              next),
+                           next))))
+      in
+      dispatch con_arms
   | CBind (name, (LCast { cctx = Some cx; _ } as value), _) :: rest ->
       (* A cast whose target carries the checked TxInfo (the
          ScriptContext): after the cell check, that field is checked and

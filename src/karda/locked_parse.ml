@@ -565,13 +565,32 @@ let parse_sym_vector (p : parser_state) : (string * S.span) list =
   loop []
 
 (** Parse one lambda body: statements and optional final expression. *)
-let parse_lambda_body (p : parser_state) :
+let rec parse_lambda_body (p : parser_state) :
     (stmt * S.span) list * (expr * S.span) option =
+  parse_block p ~close:TRbrace ~what:"the lambda body" ~allow_final:true
+
+(** Parse one dispatch arm body: statements only (no trailing value). *)
+and parse_arm_block (p : parser_state) : (stmt * S.span) list =
+  let (stmts, final) =
+    parse_block p ~close:TRbrack ~what:"the arm body" ~allow_final:false
+  in
+  match final with
+  | None -> stmts
+  | Some _ -> assert false (* [parse_block] refuses finals when asked *)
+
+(** Parse a statement block ending at [close]: a lambda body (final bare
+    expression allowed) or a dispatch arm body (statements only). *)
+and parse_block (p : parser_state) ~(close : token) ~(what : string)
+    ~(allow_final : bool) : (stmt * S.span) list * (expr * S.span) option =
   let stmts = ref [] in
   let final = ref None in
+  let close_msg = Printf.sprintf "expected `%s` closing %s"
+    (match close with TRbrace -> "}" | TRbrack -> "]" | _ -> "?") what in
+  let seq_msg = Printf.sprintf "expected `;` or `%s` in %s"
+    (match close with TRbrace -> "}" | TRbrack -> "]" | _ -> "?") what in
   let rec unit_loop () =
     match ppeek p with
-    | Some TRbrace -> ignore (ptake p)
+    | Some t when t = close -> ignore (ptake p)
     | Some (TIdent "require") -> (
         let kw_t = Option.get (pcurrent p) in
         let kw_span = tok_span kw_t in
@@ -599,7 +618,23 @@ let parse_lambda_body (p : parser_state) :
           p.idx + 1 < Array.length p.toks
           && (match p.toks.(p.idx + 1).tok with TColon -> true | _ -> false)
         in
-        if colon_next then begin
+        let bracket_next =
+          p.idx + 1 < Array.length p.toks
+          && (match p.toks.(p.idx + 1).tok with TLbrack -> true | _ -> false)
+        in
+        let on_next =
+          (match name_t.tok with TIdent "on" -> true | _ -> false)
+          && bracket_next
+        in
+        if on_next then begin
+          (* Extension C: [on[…]] is a statement keyword like [require]:
+             redeemer Constr dispatch, never a call (KRD-06). *)
+          ignore (ptake p);
+          let on_span = tok_span name_t in
+          parse_on_stmt p ~on_span stmts;
+          after_unit ()
+        end
+        else if colon_next then begin
           ignore (ptake p);
           ignore (ptake p);
           let name =
@@ -607,15 +642,24 @@ let parse_lambda_body (p : parser_state) :
             | TIdent name -> name
             | _ -> assert false
           in
-          let value = parse_expr p in
-          stmts :=
-            (SBind (name, value, tok_span name_t), tok_span name_t) :: !stmts;
-          after_unit ()
+          (match ppeek p with
+           | Some (TIdent "Constr") when constr_decl_next p ->
+               (* Extension C: [Name: Constr TAG […]] declares a redeemer
+                  variant; it emits nothing. *)
+               parse_constr_decl p ~name ~name_span:(tok_span name_t) stmts;
+               after_unit ()
+           | _ ->
+               let value = parse_expr p in
+               stmts :=
+                 (SBind (name, value, tok_span name_t), tok_span name_t)
+                 :: !stmts;
+               after_unit ())
         end
         else begin
           (* An expression unit headed by a name: the lambda's final
-             expression before `}`, a bare expression statement before `;`
-             (M2: evaluated for its effects, e.g. a helper call). *)
+             expression before the closer, a bare expression statement
+             before `;` (M2: evaluated for its effects, e.g. a helper
+             call). *)
           let value = parse_expr p in
           let span =
             match value with
@@ -634,19 +678,22 @@ let parse_lambda_body (p : parser_state) :
                ignore (ptake p);
                stmts := (SExpr (value, span), span) :: !stmts;
                unit_loop ()
-           | Some TRbrace ->
-               final := Some (value, span);
-               ignore (ptake p)
+           | Some t when t = close ->
+               if allow_final then begin
+                 final := Some (value, span);
+                 ignore (ptake p)
+               end
+               else
+                 pfail span
+                   "an arm body is a statement list: every unit ends with \
+                    `;`, and a trailing bare expression is not a value"
            | Some _ ->
-               pfail (tok_span (Option.get (pcurrent p)))
-                 "expected `;` or `}` after the expression"
-           | None ->
-               pfail (point_span ~line:1 ~col:1)
-                 "expected `}` closing the lambda body")
+               pfail (tok_span (Option.get (pcurrent p))) seq_msg
+           | None -> pfail (point_span ~line:1 ~col:1) close_msg)
         end
     | Some _ ->
         (* A non-name expression unit (1b, 0b, a comparison, …): final
-           before `}`, a bare statement before `;` (M2). *)
+           before the closer, a bare statement before `;` (M2). *)
         let value = parse_expr p in
         let span =
           match value with
@@ -665,29 +712,189 @@ let parse_lambda_body (p : parser_state) :
              ignore (ptake p);
              stmts := (SExpr (value, span), span) :: !stmts;
              unit_loop ()
-         | Some TRbrace ->
-             final := Some (value, span);
-             ignore (ptake p)
+         | Some t when t = close ->
+             if allow_final then begin
+               final := Some (value, span);
+               ignore (ptake p)
+             end
+             else
+               pfail span
+                 "an arm body is a statement list: every unit ends with \
+                  `;`, and a trailing bare expression is not a value"
          | Some _ ->
-             pfail (tok_span (Option.get (pcurrent p)))
-               "expected `;` or `}` after the expression"
-         | None ->
-             pfail (point_span ~line:1 ~col:1)
-               "expected `}` closing the lambda body")
-    | None -> pfail (point_span ~line:1 ~col:1) "expected `}` closing the lambda body"
+             pfail (tok_span (Option.get (pcurrent p))) seq_msg
+         | None -> pfail (point_span ~line:1 ~col:1) close_msg)
+    | None -> pfail (point_span ~line:1 ~col:1) close_msg
   and after_unit () =
     match ppeek p with
     | Some TSemi ->
         ignore (ptake p);
         unit_loop ()
-    | Some TRbrace -> ignore (ptake p)
+    | Some t when t = close -> ignore (ptake p)
     | Some _ ->
-        pfail (tok_span (Option.get (pcurrent p))) "expected `;` or `}` in the lambda body"
+        pfail (tok_span (Option.get (pcurrent p))) seq_msg
     | None ->
-        pfail (point_span ~line:1 ~col:1) "expected `}` closing the lambda body"
+        pfail (point_span ~line:1 ~col:1) close_msg
   in
   unit_loop ();
   (List.rev !stmts, !final)
+
+(** Extension C lookahead: [Constr TAG [] with a tag integer and a field
+    list open next, so [Name: Constr …] is a redeemer variant declaration
+    and not a binding whose value merely starts with a name. *)
+and constr_decl_next (p : parser_state) : bool =
+  p.idx + 2 < Array.length p.toks
+  && (match p.toks.(p.idx + 1).tok with TInt _ -> true | _ -> false)
+  && (match p.toks.(p.idx + 2).tok with TLbrack -> true | _ -> false)
+
+(** Extension C: parse [Constr TAG [f: TYPE; …]] after [Name:] (the
+    [Constr] keyword is current). Pushes [SConstrDecl]; the caller runs
+    [after_unit] for the trailing separator. *)
+and parse_constr_decl (p : parser_state) ~(name : string)
+    ~(name_span : S.span) (stmts : (stmt * S.span) list ref) : unit =
+  ignore (ptake p);
+  let tag =
+    match pcurrent p with
+    | Some ({ tok = TInt n; _ } as t) ->
+        ignore (ptake p);
+        let span = tok_span t in
+        if Z.lt n Z.zero then
+          pfail span
+            "a Constr tag is a natural number: negative tags have no ledger \
+             meaning";
+        if not (Z.fits_int n) then
+          pfail span
+            "a Constr tag fits in an integer: this tag is too large for any \
+             ledger constructor";
+        Z.to_int n
+    | Some t ->
+        pfail (tok_span t)
+          "a Constr declaration spells its tag as an integer: \
+           `Name: Constr TAG [field: Type; …]`"
+    | None ->
+        pfail name_span
+          "a Constr declaration spells its tag as an integer: \
+           `Name: Constr TAG [field: Type; …]`"
+  in
+  ignore (pexpect p TLbrack "`[` opening the Constr field list");
+  let rec fields_loop acc =
+    match ppeek p with
+    | Some TRbrack ->
+        ignore (ptake p);
+        List.rev acc
+    | Some (TIdent fname) ->
+        ignore (ptake p);
+        let fspan = tok_span (Option.get (pcurrent p)) in
+        ignore (pexpect p TColon "`:` between the field name and its type");
+        let ftype =
+          match ppeek p with
+          | Some (TIdent "ByteString") -> FTBytes
+          | Some (TIdent "Integer") -> FTInt
+          | Some (TIdent "Boolean") -> FTBool
+          | Some (TIdent other) ->
+              pfail
+                (tok_span (Option.get (pcurrent p)))
+                (Printf.sprintf
+                   "unknown Constr field type `%s`: redeemer fields are \
+                    ByteString, Integer or Boolean" other)
+          | _ ->
+              pfail
+                (match pcurrent p with
+                 | Some t -> tok_span t
+                 | None -> fspan)
+                "a Constr field spells its type by name: `field: ByteString`, \
+                 `field: Integer` or `field: Boolean`"
+        in
+        ignore (ptake p);
+        (match ppeek p with
+         | Some TSemi ->
+             ignore (ptake p);
+             fields_loop ((fname, ftype, fspan) :: acc)
+         | Some TRbrack ->
+             ignore (ptake p);
+             List.rev ((fname, ftype, fspan) :: acc)
+         | _ ->
+             pfail
+               (match pcurrent p with
+                | Some t -> tok_span t
+                | None -> fspan)
+               "expected `;` between Constr fields or `]` closing the field \
+                list")
+    | _ ->
+        pfail
+          (match pcurrent p with
+           | Some t -> tok_span t
+           | None -> name_span)
+          "a Constr field list holds `name: Type` fields: `[]` declares an \
+           empty (tag-only) variant"
+  in
+  let fields = fields_loop [] in
+  stmts :=
+    ( SConstrDecl { cdname = name; cdtag = tag; cdfields = fields; cdspan = name_span },
+      name_span )
+    :: !stmts
+
+(** Extension C: parse [on[SCRUT; Name: [stmts]; …; other: reject "msg"]]
+    after [on] (the bracket is current). Pushes [SOn]; the caller runs
+    [after_unit] for the trailing separator. *)
+and parse_on_stmt (p : parser_state) ~(on_span : S.span)
+    (stmts : (stmt * S.span) list ref) : unit =
+  ignore (pexpect p TLbrack "`[` opening the dispatch scrutinee");
+  let scrut = parse_expr p in
+  ignore (pexpect p TSemi "`;` between the dispatch scrutinee and its arms");
+  let rec arms_loop acc =
+    match ppeek p with
+    | Some (TIdent arm) ->
+        let arm_t = Option.get (pcurrent p) in
+        let arm_span = tok_span arm_t in
+        ignore (ptake p);
+        ignore (pexpect p TColon "`:` after the arm name");
+        if arm = "other" then (
+          (match ppeek p with
+           | Some (TIdent "reject") -> ignore (ptake p)
+           | _ ->
+               pfail
+                 (match pcurrent p with
+                  | Some t -> tok_span t
+                  | None -> arm_span)
+                 "the fallback arm spells `other: reject \"message\"`");
+          match ppeek p with
+          | Some (TStr message) ->
+              ignore (ptake p);
+              ignore
+                (pexpect p TRbrack
+                   "`]` closing the dispatch after the reject message");
+              (List.rev acc, (message, arm_span))
+          | _ ->
+              pfail
+                (match pcurrent p with
+                 | Some t -> tok_span t
+                 | None -> arm_span)
+                "the fallback arm spells `other: reject \"message\"`")
+        else (
+          ignore (pexpect p TLbrack "`[` opening the arm body");
+          let body = parse_arm_block p in
+          ignore (pexpect p TSemi "`;` between the dispatch arms");
+          arms_loop ((arm, body, arm_span) :: acc))
+    | _ ->
+        pfail
+          (match pcurrent p with
+           | Some t -> tok_span t
+           | None -> on_span)
+          "a dispatch arm spells `Name: [statements; …]`, closed by \
+           `other: reject \"message\"`"
+  in
+  let (arms, reject_msg) = arms_loop [] in
+  stmts :=
+    ( SOn
+        {
+          on_scrut = (scrut, span_of_expr scrut);
+          on_arms = arms;
+          on_reject = reject_msg;
+          on_span;
+        },
+      on_span )
+    :: !stmts
 
 (** Parse a lambda definition tail: `{[params] body}` after the already
     consumed `name:`. Shared by programs and M4 libraries. *)
