@@ -561,9 +561,21 @@
     (run %{test})))))
 
 ; RB-01 strict sealed bounds on all ten enrolled routes (RED then GREEN).
+; Binds the private Ep_* CMIs through the in-tree objs dir (locked direct
+; leg for locked enrolled ports; pascard_main pattern).
 (test
  (name test_rb01_enrolled_route_bounds)
  (modules test_rb01_enrolled_route_bounds)
+ (flags (:standard -I src/pascard/.cabol_pascard.objs/byte))
+ ; Recompile when a private interface changes (src/pascard/dune,
+ ; private_cmi.stamp).
+ (preprocess
+  (action
+   (progn
+    (echo "(* private interfaces: ")
+    (cat %{dep:../../src/pascard/private_cmi.stamp})
+    (echo " *)\n# 1 \"%{input-file}\"\n")
+    (cat %{input-file}))))
  (libraries cabol.pascard cabol.backend cabol.kernel cabol.uplc cabol.common
    ounit2 unix)
  (deps

@@ -14,14 +14,20 @@
      at the end of 9, and one authorized key rejects. `bounded 0` is
      PASC-P5-E010. `bounded 9` compiles;
    - FC00 still has no variable walk;
-   - a purpose mutation still fails with an owned located diagnostic;
-   - installed and direct artifacts stay equal. *)
+   - a purpose mutation still fails with an owned located diagnostic
+     (locked ports: purpose line refused at parse, unknown script type
+     refused at unit resolution; the locked surface states purpose
+     through the ScriptInfo cast);
+   - installed and direct artifacts stay equal (locked ports take the
+     locked direct lowerer; the FC03 bounded cap has no locked form —
+     the threshold is structural and pinned by the s8 cells). *)
 
 open OUnit2
 
 module P = Cabol_pascard.Pascard
 module V2 = Cabol_pascard.Canonical_v2
 module SR = Cabol_pascard.Script_record
+module Ep = Cabol_pascard.Ep_compile
 module Pas_lower = Cabol_pascard.Lower
 module Pas_ast = Cabol_pascard.Ast
 module Diag = Cabol_backend.Diagnostic
@@ -186,6 +192,27 @@ let fc07_direct ~output_file path =
         ^ String.concat "; "
             (List.map Diag.to_string outcome.Compile.diagnostics))
 
+let locked_direct ~label ~output_file:_ path =
+  let source = read_text path in
+  let outcome = Ep.compile_source ~filename:path source in
+  match outcome.Compile.artifacts with
+  | Some artifacts -> artifacts
+  | None ->
+      assert_failure
+        (label ^ ": direct locked lowerer produced no artifact: "
+        ^ String.concat "; "
+            (List.map Diag.to_string outcome.Compile.diagnostics))
+
+(* Route-aware direct lowerer: locked enrolled ports (lane-88 b1 rewrites)
+   take the locked direct lowerer; the older routes keep their walkers.
+   FC07 has no old-route form left (its port is locked), so the FC07
+   script-record leg only serves pre-locked sources. *)
+let direct_lower ~label ~output_file path =
+  let source = read_text path in
+  if Ep.is_locked_surface source then locked_direct ~label ~output_file path
+  else if label = "FC07" then fc07_direct ~output_file path
+  else canonical_direct ~label ~output_file path
+
 let compile_installed_route (label, relative, _) =
   let path = abs relative in
   let root = Filename.temp_file "pascard_rb01_" "" in
@@ -216,10 +243,7 @@ let compile_installed_route (label, relative, _) =
         ~printer:string_of_int 0 status;
       assert_equal ~msg:(label ^ " installed stdout") "" (read_text stdout);
       assert_equal ~msg:(label ^ " installed stderr") "" (read_text stderr);
-      let direct =
-        if label = "FC07" then fc07_direct ~output_file:pretty path
-        else canonical_direct ~label ~output_file:pretty path
-      in
+      let direct = direct_lower ~label ~output_file:pretty path in
       let shipped =
         { direct with Arts.uplc_text = read_text pretty;
           uplc_compact_text = Some (read_text compact);
@@ -346,8 +370,23 @@ let hex_bytes hex =
   | Some bytes -> Bytes.to_string bytes
   | None -> assert_failure ("bad hex literal " ^ hex)
 
+(* Fillers are 28-byte hashes: the locked signatory walk (FAM-2/LD-P3,
+   pinned in test_fc07_datum_arity) requires every list element to decode
+   as a 28-byte key hash, like the datum key slots. The retired routes
+   tolerated short labels; the locked ports reject them as malformed, so
+   boundary fillers carry ledger-shaped bytes on both routes. *)
 let filler_signers count prefix =
-  List.init count (fun index -> Printf.sprintf "%s-%d" prefix index)
+  List.init count (fun index ->
+      let s = Printf.sprintf "%s-%d" prefix index in
+      let pad = 28 - String.length s in
+      if pad < 0 then
+        assert_failure ("filler label exceeds 28 bytes: " ^ s)
+      else if pad = 0 then s
+      else s ^ String.make pad '.')
+
+(* Ledger-shaped stand-in for the teaching "ben" beneficiary: 28 bytes so
+   locked datum casts and the signatory walk accept it. *)
+let ben28 = String.make 28 'b'
 
 let distinct_outputs count prefix =
   List.init count (fun index -> (prefix, index + 1))
@@ -391,18 +430,18 @@ let test_s8_signer_boundaries _ =
           let data signers =
             spending_with_datum
               ~datum:
-                (Fx.data_vesting_datum ~beneficiary:"ben" ~deadline_ms:1000)
+                (Fx.data_vesting_datum ~beneficiary:ben28 ~deadline_ms:1000)
               ~redeemer:(data_i 0) ~signatories:signers
-              ~outputs:[ ("ben", 40) ] ~validity_lower:1000 ()
+              ~outputs:[ (ben28, 40) ] ~validity_lower:1000 ()
           in
           accept ~label:(route ^ ": beneficiary last at 8") arts
-            (data (filler_signers 7 (route ^ "-f") @ [ "ben" ]));
+            (data (filler_signers 7 (route ^ "-f") @ [ ben28 ]));
           accept ~label:(route ^ ": beneficiary last at 9") arts
-            (data (filler_signers 8 (route ^ "-f") @ [ "ben" ]));
+            (data (filler_signers 8 (route ^ "-f") @ [ ben28 ]));
           accept
             ~label:(route ^ ": beneficiary first + ninth accepts")
             arts
-            (data ("ben" :: filler_signers 8 (route ^ "-f")));
+            (data (ben28 :: filler_signers 8 (route ^ "-f")));
           reject
             ~label:(route ^ ": beneficiary absent rejects")
             arts
@@ -647,14 +686,14 @@ let test_fc05_fc07_s8_signer_boundaries _ =
   with_retained ~label:"FC07-S" fc07 (fun arts ->
       let data signers =
         spending_with_datum
-          ~datum:(data_constr 0 [ U.B (Bytes.of_string "ben") ])
+          ~datum:(data_constr 0 [ U.B (Bytes.of_string ben28) ])
           ~redeemer:(data_i 0) ~signatories:signers
           ~outputs:[ ("ben", 1) ] ~validity_lower:0 ()
       in
       (* The FC07 datum-arity suite keeps first-at-8 and both S=9 orders;
          this is the missing last-at-8 order on the shipped route. *)
       accept ~label:"FC07: beneficiary last at 8" arts
-        (data (filler_signers 7 "fc07-f" @ [ "ben" ])))
+        (data (filler_signers 7 "fc07-f" @ [ ben28 ])))
 
 (* —— FC00: no dummy on-chain walk; Spending gate stays —— *)
 
@@ -686,7 +725,20 @@ let replace_first source needle replacement =
 
 let test_fc03_bounded_assertion_agrees_with_sealed_profile _ =
   let source = read_text (abs rel_fc03) in
-  let with_bound n =
+  if Ep.is_locked_surface source then (
+    (* Locked FC03 expresses the 2-of-3 threshold structurally (a Boolean
+       combination of SignedBy legs); there is no bounded-cap form, so the
+       author-cap mutation has no anchor. The threshold behavior itself is
+       pinned by the s8 cells above; here the enrolled port must compile. *)
+    let outcome = P.compile_source source in
+    assert_bool "locked FC03 compiles"
+      (outcome.Compile.artifacts <> None
+      && not
+           (List.exists
+              (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+              outcome.Compile.diagnostics)))
+  else (
+    let with_bound n =
     replace_first source "Signatories in"
       ("Signatories bounded " ^ string_of_int n ^ " in")
   in
@@ -715,14 +767,44 @@ let test_fc03_bounded_assertion_agrees_with_sealed_profile _ =
             (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
             nine.Compile.diagnostics));
   refuse "bounded 0" (with_bound 0);
-  refuse "bounded -1" (with_bound (-1))
+  refuse "bounded -1" (with_bound (-1)))
 
 (* —— Source-purpose mutations: owned refusal, no artifact —— *)
 
 let purpose_mutation (id, rel, _) =
   let source = read_text (abs rel) in
-  let mutated =
-    match id with
+  let assert_refused label mutated =
+    let outcome = P.compile_source mutated in
+    assert_equal ~msg:(label ^ ": no artifacts") None
+      outcome.Compile.artifacts;
+    let errors =
+      List.filter
+        (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+        outcome.Compile.diagnostics
+    in
+    assert_bool (label ^ ": at least one error") (errors <> []);
+    List.iter
+      (fun (d : Diag.t) ->
+        assert_bool (label ^ ": owned PASC diagnostic code")
+          (String.length d.Diag.code >= 5
+          && String.sub d.Diag.code 0 5 = "PASC-"))
+      errors;
+    match (List.hd errors).Diag.primary with
+    | None -> assert_failure (label ^ ": primary span")
+    | Some loc ->
+        assert_bool (label ^ ": primary line") (loc.Diag.line_start >= 1)
+  in
+  if Ep.is_locked_surface source then (
+    (* Locked states its purpose through the ScriptInfo cast; a purpose
+       line is refused at parse (E002) and an unknown script type is
+       refused at unit resolution (E005). *)
+    assert_refused (id ^ "/purpose-line") (source ^ "\npurpose withdrawing\n");
+    assert_refused (id ^ "/unknown-script")
+      (replace_first source "PlutusV3.SpendingScript"
+         "PlutusV3.NoSuchScript"))
+  else
+    let mutated =
+      match id with
     | "FC00" ->
         (* Empty accept is GEN-7 purpose-generic. Keep a parse-level
            refusal with an unknown purpose token. *)
@@ -757,26 +839,7 @@ let purpose_mutation (id, rel, _) =
         replace_first source "purpose spending\n" "purpose minting\n"
     | _ -> assert_failure "unknown route"
   in
-  let outcome = P.compile_source mutated in
-  assert_equal ~msg:(id ^ " purpose mutation: no artifacts") None
-    outcome.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
-      outcome.Compile.diagnostics
-  in
-  assert_bool (id ^ " purpose mutation: at least one error") (errors <> []);
-  List.iter
-    (fun (d : Diag.t) ->
-      assert_bool (id ^ ": owned PASC diagnostic code")
-        (String.length d.Diag.code >= 5
-        && String.sub d.Diag.code 0 5 = "PASC-"))
-    errors;
-  match (List.hd errors).Diag.primary with
-  | None -> assert_failure (id ^ " purpose mutation: primary span")
-  | Some loc ->
-      assert_bool (id ^ " purpose mutation: primary line")
-        (loc.Diag.line_start >= 1)
+  assert_refused (id ^ " purpose mutation") mutated
 
 let test_source_purpose_mutations _ = List.iter purpose_mutation enrolled_table
 
