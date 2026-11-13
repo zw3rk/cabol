@@ -56,6 +56,13 @@ type bool_expr =
       interval : Ep_schema.interval;
       at : span;
     }
+  | E_paid of {
+      beneficiary : operand;
+      minimum : operand;
+      outputs_field : int;
+      outputs_field_name : string;
+      at : span;
+    }
   | E_and of { left : bool_expr; right : bool_expr; at : span }
   | E_or of { left : bool_expr; right : bool_expr; at : span }
   | E_not of { inner : bool_expr; at : span }
@@ -400,59 +407,121 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
           (Printf.sprintf "'%s' takes %d operands" name.text
              predicate.Ep_schema.arity)
       else
-        match args with
-        | [ a0; a1 ] -> (
-            match a0 with
-            | Path { root; selectors; at = at0 } -> (
-                let tx = scope.schema.Ep_schema.tx_field_name in
-                let want =
-                  match predicate.Ep_schema.leg with
-                  | Ep_schema.Signed_by _ -> [ canon tx ]
-                  | Ep_schema.Starts_after leg ->
-                      [ canon tx; canon leg.range_field_name ]
-                in
-                match is_txinfo_root scope root selectors ~want at0 with
-                | Error _ as e -> e
-                | Ok () -> (
-                    match check_value_operand scope a1 with
+        match predicate.Ep_schema.leg with
+        | Ep_schema.Signed_by _ | Ep_schema.Starts_after _ -> (
+            match args with
+            | [ a0; a1 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    let want =
+                      match predicate.Ep_schema.leg with
+                      | Ep_schema.Signed_by _ -> [ canon tx ]
+                      | Ep_schema.Starts_after leg ->
+                          [ canon tx; canon leg.range_field_name ]
+                      | Ep_schema.Value_paid _ ->
+                          failwith "value leg takes 3 operands"
+                    in
+                    match is_txinfo_root scope root selectors ~want at0 with
                     | Error _ as e -> e
-                    | Ok operand -> (
-                        match predicate.Ep_schema.leg with
-                        | Ep_schema.Signed_by leg ->
-                            if operand_is_bytes operand then
-                              Ok
-                                (E_signed_by
-                                   {
-                                     signer = operand;
-                                     sigs_field = leg.sigs_field;
-                                     sigs_name = leg.sigs_field_name;
-                                     at;
-                                   })
-                            else
+                    | Ok () -> (
+                        match check_value_operand scope a1 with
+                        | Error _ as e -> e
+                        | Ok operand -> (
+                            match predicate.Ep_schema.leg with
+                            | Ep_schema.Signed_by leg ->
+                                if operand_is_bytes operand then
+                                  Ok
+                                    (E_signed_by
+                                       {
+                                         signer = operand;
+                                         sigs_field = leg.sigs_field;
+                                         sigs_name = leg.sigs_field_name;
+                                         at;
+                                       })
+                                else
+                                  err "PASC-EP-E008" (expr_at a1)
+                                    (Printf.sprintf
+                                       "'%s' needs a payment-key-hash operand%s"
+                                       name.text (operand_why operand))
+                            | Ep_schema.Starts_after leg ->
+                                if operand_is_int operand then
+                                  Ok
+                                    (E_starts_after
+                                       {
+                                         deadline = operand;
+                                         range_field = leg.range_field;
+                                         range_name = leg.range_field_name;
+                                         interval = leg.interval;
+                                         at;
+                                       })
+                                else
+                                  err "PASC-EP-E008" (expr_at a1)
+                                    (Printf.sprintf
+                                       "'%s' needs an integer-time operand%s"
+                                       name.text (operand_why operand))
+                            | Ep_schema.Value_paid _ ->
+                                failwith "value leg takes 3 operands")))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Value_paid { outputs_field; outputs_field_name } -> (
+            (* Capability 3: the value leg reads the beneficiary as bytes
+               and the minimum as an integer; a negative literal minimum
+               is refused at compile time like the older route's finite
+               backend integer range check. *)
+            match args with
+            | [ a0; a1; a2 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_value_operand scope a1 with
+                        | Error _ as e -> e
+                        | Ok beneficiary ->
+                            if not (operand_is_bytes beneficiary) then
                               err "PASC-EP-E008" (expr_at a1)
                                 (Printf.sprintf
                                    "'%s' needs a payment-key-hash operand%s"
-                                   name.text (operand_why operand))
-                        | Ep_schema.Starts_after leg ->
-                            if operand_is_int operand then
-                              Ok
-                                (E_starts_after
-                                   {
-                                     deadline = operand;
-                                     range_field = leg.range_field;
-                                     range_name = leg.range_field_name;
-                                     interval = leg.interval;
-                                     at;
-                                   })
+                                   name.text (operand_why beneficiary))
                             else
-                              err "PASC-EP-E008" (expr_at a1)
-                                (Printf.sprintf
-                                   "'%s' needs an integer-time operand%s"
-                                   name.text (operand_why operand)))))
-            | _ ->
-                err "PASC-EP-E008" (expr_at a0)
-                  "the first operand reads the context")
-        | _ -> failwith "arity checked above"
+                              (match check_value_operand scope a2 with
+                              | Error _ as e -> e
+                              | Ok minimum ->
+                                  if not (operand_is_int minimum) then
+                                    err "PASC-EP-E008" (expr_at a2)
+                                      (Printf.sprintf
+                                         "'%s' needs an integer minimum%s"
+                                         name.text (operand_why minimum))
+                                  else
+                                    (match minimum with
+                                    | O_lit n | O_const_int n
+                                      when Z.lt n Z.zero ->
+                                        err "PASC-EP-E008" (expr_at a2)
+                                          (Printf.sprintf
+                                             "'%s' needs a non-negative \
+                                              minimum"
+                                             name.text)
+                                    | _ ->
+                                        Ok
+                                          (E_paid
+                                             {
+                                               beneficiary;
+                                               minimum;
+                                               outputs_field;
+                                               outputs_field_name;
+                                               at;
+                                             })))))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
 
 let rec check_bool scope (e : expr) : (bool_expr, error) result =
   match e with

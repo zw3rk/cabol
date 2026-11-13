@@ -17,6 +17,7 @@ module B = Cabol_backend
 module D = Ep_decode
 module U = Ep_units
 module Chk = Ep_check
+module Frag = Cabol_backend.Residual_sc_fragment
 
 let compare_terms b ~op ~left_term ~right_term ~reject next =
   let ck = D.fresh b "cmp" in
@@ -107,6 +108,10 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           (sigs_field :: ti, scan_operand datum signer)
       | Chk.E_starts_after { deadline; range_field; _ } ->
           (range_field :: ti, scan_operand datum deadline)
+      | Chk.E_paid { beneficiary; minimum; _ } ->
+          (* The value walk projects outputs itself from the context;
+             only datum-backed operands join the holder scan. *)
+          (ti, scan_operand (scan_operand datum beneficiary) minimum)
       | Chk.E_and { left; right; _ } | Chk.E_or { left; right; _ } ->
           scan_bool (scan_bool (ti, datum) left) right
       | Chk.E_not { inner; _ } -> scan_bool (ti, datum) inner
@@ -213,6 +218,69 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                 ~index:schema.Ep_schema.re_field (fun redeemer_d ->
                   D.expect_bytes b ~d:redeemer_d ~reject:reject_malformed k))
       | _ -> failwith "ep_lower: integer operand where bytes are required"
+    (* Capability 3: the value leg reuses the shared backend's bounded
+       value walk through its leaf seam ([Residual_sc_fragment]:
+       frontend-lowered terms compose as a leg's success). The fragment
+       projects the outputs itself from the context variable and sums
+       matching lovelace with the same threshold, dedup and overflow
+       shape the older routes use; the locked operand binds stay
+       outside and the locked continuation becomes the leaf. A fragment
+       construction error is a compiler bug (fail fast): every input
+       here is valid by construction. *)
+    and with_value_paid ~beneficiary ~minimum ~at ~ok : C.term =
+      let fail_fragment code message =
+        failwith (Printf.sprintf "ep_lower: value fragment %s: %s" code message)
+      in
+      with_bytes_operand ~operand:beneficiary ~at
+        ~reject_malformed:
+          (rej at "pascard locked: malformed value beneficiary")
+        (fun bvar ->
+          with_int_operand ~operand:minimum ~at
+            ~reject_malformed:
+              (rej at "pascard locked: malformed value minimum")
+            (fun mvar ->
+              let loc = Ep_syntax.to_ast_loc at in
+              let site name : Frag.site =
+                { Frag.stable_name = name; loc }
+              in
+              let scope_name =
+                Printf.sprintf "ep-paid-%d-%d" at.start_p.line at.start_p.col
+              in
+              let scope =
+                match Frag.scope scope_name with
+                | Ok scope -> scope
+                | Error e ->
+                    fail_fragment (Frag.error_code e) (Frag.error_message e)
+              in
+              let leaf =
+                match
+                  Frag.leaf_term ~scope ~context_var:c.ctx_var
+                    ~site:(site "paid-accept") ~term:ok
+                with
+                | Ok leaf -> leaf
+                | Error e ->
+                    fail_fragment (Frag.error_code e) (Frag.error_message e)
+              in
+              let frag =
+                match
+                  Frag.bounded_value_paid_to_at_least_bound ~scope
+                    ~context_var:c.ctx_var ~beneficiary_var:bvar
+                    ~minimum_var:mvar ?max_outputs:None
+                    ~loop_site:(site "paid-loop")
+                    ~projection_site:(site "paid-projection")
+                    ~filter_site:(site "paid-filter")
+                    ~sum_site:(site "paid-sum")
+                    ~threshold_site:(site "paid-threshold")
+                    ~overflow_site:(site "paid-overflow")
+                    ~reject:"pascard locked: value paid below minimum"
+                    ~overflow_reject:"pascard locked: value sum overflow"
+                    ~success:leaf
+                with
+                | Ok frag -> frag
+                | Error e ->
+                    fail_fragment (Frag.error_code e) (Frag.error_message e)
+              in
+              Frag.term frag))
     (* A boolean condition with success/failure continuations. [top] is
        true only for the direct child of a [require]: there a false
        predicate reports its own located failure. Everywhere else
@@ -287,6 +355,13 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
             ~top:false
       | Chk.E_not { inner; at = _ } ->
           with_bool ~cond:inner ~ok:fail ~fail:ok ~top:false
+      | Chk.E_paid { beneficiary; minimum; at; _ } ->
+          (* Terminal leg like P_case and the older route's require
+             legs: mismatch and malformed shapes reject without running
+             [fail], so value legs under connectives stay fail-closed.
+             [top] is irrelevant here: the fragment carries its own
+             located reject. *)
+          with_value_paid ~beneficiary ~minimum ~at ~ok
       | Chk.E_cmp { op; left; right; at } ->
           let reject_malformed =
             rej at "pascard locked: malformed comparison operand"

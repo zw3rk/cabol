@@ -59,5 +59,6 @@ type
   end;
 function SignedBy(tx: TxInfo; key: PaymentKeyHash): Boolean; primitive signatories_member(signatories);
 function StartsAtOrAfter(range: ValidityRange; t: PosixTime): Boolean; primitive interval_lower(validity, Closed);
+function ValuePaidToAtLeast(tx: TxInfo; beneficiary: PaymentKeyHash; minimum: Integer): Boolean; primitive value_paid_to_at_least(outputs);
 implementation
 end.

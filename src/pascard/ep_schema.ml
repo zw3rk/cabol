@@ -44,6 +44,7 @@ type leg =
       range_field_name : string;
       interval : interval;
     }
+  | Value_paid of { outputs_field : int; outputs_field_name : string }
 
 type predicate = { prim : Ep_prim.prim; arity : int; leg : leg }
 
@@ -408,6 +409,23 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
                "unit '%s' routine '%s': '%s' must be a list of \
                 PaymentKeyHash"
                unit.unit_name routine.routine_name field))
+  | Ep_prim.Value_paid_to_at_least, [ (field, _) ] -> (
+      match tx_field_index field with
+      | None ->
+          unit_error (field_at field)
+            (Printf.sprintf "unit '%s' routine '%s': '%s' names no '%s' field"
+               unit.unit_name routine.routine_name field tx.record_name)
+      | Some (index, Ep_units.F_scalar Ep_units.Data)
+        when index = Cabol_common.Plutus_v3.TxInfo.outputs ->
+          Ok (Value_paid { outputs_field = index; outputs_field_name = field })
+      | Some _ ->
+          unit_error (field_at field)
+            (Printf.sprintf
+               "unit '%s' routine '%s': '%s' must be the Data outputs field \
+                at TxInfo index %d (the shared value walk projects that \
+                slot)"
+               unit.unit_name routine.routine_name field
+               Cabol_common.Plutus_v3.TxInfo.outputs))
   | Ep_prim.Interval_lower, [ (field, _); (closed, _) ] -> (
       match tx_field_index field with
       | None ->
