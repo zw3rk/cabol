@@ -206,7 +206,7 @@ argument, under every flag. The five R1 forms:
 
 - CABOL: no `SCRIPT-PURPOSE`, no `LINKAGE`, no `USING`; `PROCEDURE DIVISION` with `ACCEPT`.
 - PasCard: `program AlwaysAccept; plutus v3; begin accept end.` (no params).
-- AdaBasic: `CONTRACT T TARGET PlutusV3 VALIDATOR Main ACCEPT END VALIDATOR END CONTRACT`.
+- AdaBasic: `CONTRACT T TARGET PlutusV3 VALIDATOR Main SPENDING ACCEPT END VALIDATOR END CONTRACT`.
 - Karda: `PlutusV3.validator[alwaysAccept]` with nullary `alwaysAccept:{[] 1b}`.
 - CardaLog: `main(_).`
 

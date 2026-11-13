@@ -93,6 +93,12 @@ body owns the semantics. `IF` requires `END IF`; `ELSE` is optional — omitting
 continues after `END IF`. `'` starts a line comment
 (COBOL/BASIC style); `REM …` is also a comment.
 
+`check` refuses a body no lowering owns with `ABAS-E2401` at the
+construct's span (e.g. transaction reads under `ANY CONTEXT`, or anything
+but `ACCEPT` / signer-validity `REQUIRE`s in a `SPENDING` validator without
+`CONTEXT`). Give such a body a `SPENDING CONTEXT Ctx` line and the general
+route lowers it.
+
 ### Retired `PROGRAM` surface
 
 This cheat-sheet used to document the ABAS-0 `PROGRAM` line surface
