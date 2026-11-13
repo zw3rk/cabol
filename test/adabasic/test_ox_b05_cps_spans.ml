@@ -46,7 +46,7 @@ let source =
     [ "CONTRACT RepeatUse";
       "TARGET Cardano.PlutusV3";
       "VALIDATOR Main SPENDING";
-      "CONST Ben AS PaymentKeyHash = \"" ^ ben_hex ^ "\"";
+      "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ ben_hex ^ "\")";
       "REQUIRE TRANSACTION_SIGNED_BY(Ben)";
       "ACCEPT";
       "END VALIDATOR";

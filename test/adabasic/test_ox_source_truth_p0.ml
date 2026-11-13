@@ -124,7 +124,7 @@ TARGET Cardano.PlutusV3
 TYPE Signers AS LIST OF PaymentKeyHash MAX 8
 VALIDATOR Main SPENDING
 PARAMETER TxSigners AS Signers
-REQUIRE SIGNER_PRESENT(TxSigners, "%s")
+REQUIRE SIGNER_PRESENT(TxSigners, PaymentKeyHash("%s"))
 ACCEPT
 END VALIDATOR
 END CONTRACT
@@ -708,7 +708,7 @@ TARGET Cardano.PlutusV3
 TYPE Signers AS LIST OF PaymentKeyHash MAX 8
 VALIDATOR Main SPENDING
 PARAMETER TxSigners AS Signers
-REQUIRE SIGNER_PRESENT(TxSigners, "%s")
+REQUIRE SIGNER_PRESENT(TxSigners, PaymentKeyHash("%s"))
 REJECT "unsupported after require"
 END VALIDATOR
 END CONTRACT

@@ -4564,7 +4564,7 @@ let honest_signer_cli_src =
       "TYPE TxSigners AS LIST OF PaymentKeyHash MAX 8";
       "VALIDATOR Main SPENDING";
       "PARAMETER TxSigners AS TxSigners";
-      "REQUIRE SIGNER_PRESENT(TxSigners, \"" ^ hex ^ "\")";
+      "REQUIRE SIGNER_PRESENT(TxSigners, PaymentKeyHash(\"" ^ hex ^ "\"))";
       "ACCEPT";
       "END VALIDATOR";
       "END CONTRACT";

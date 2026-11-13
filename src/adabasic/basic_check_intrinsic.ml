@@ -690,8 +690,9 @@ let check_validity_starts_at_or_after (check : check_expr)
    literals. Today's sanctioned Ctx projections expose no value surface, and
    house law (ABA-16/FAM-2) leaves constant-literal spellings open, so
    policy/name must be ByteString datum-field reads — no literal spelling is
-   invented here. Beneficiary follows the SIGNER_PRESENT precedent (a 56-hex
-   string literal decodes at the PaymentKeyHash position); bounds follow the
+   invented here. Beneficiary follows the SIGNER_PRESENT precedent (a
+   PaymentKeyHash("56-hex") constructor decodes at the PaymentKeyHash
+   position); bounds follow the
    VALIDITY deadline precedent (an integer literal is a PosixTime/Integer at
    its operand position). Wrong types reject with located diagnostics. *)
 
@@ -913,9 +914,10 @@ let check_output_paid_any_asset (check : check_expr)
    field type is declared by the builtin variant (int-at-least reads an
    Integer field; bytes-equal reads a byte-typed field).
    Operand law, following the lane V-A precedent:
-   - Party follows the beneficiary precedent (a 56-hex string literal decodes
-     at the PaymentKeyHash position; otherwise a PaymentKeyHash expression —
-     on this surface, a decoded own-datum field read).
+   - Party follows the beneficiary precedent (a PaymentKeyHash("56-hex")
+     constructor decodes at the PaymentKeyHash position; otherwise a
+     PaymentKeyHash expression — on this surface, a decoded own-datum
+     field read).
    - Tag/Arity/Field are non-negative integer literals (Field < Arity is
      enforced here — a statically-out-of-range field read is a located
      compile error, never a runtime surprise).
@@ -1153,8 +1155,8 @@ let check_output_paid_any_asset_own_script (check : check_expr)
    payload, read from the transaction context only (FAM-2). The equality and
    key-probe operands are typed datum field reads: a Credential datum field
    for REWARD_CREDENTIAL_EQ (lane I-A's credential law), a PaymentKeyHash
-   datum field or 56-hex literal for REWARD_PAYS_TO_KEY (the V-A beneficiary
-   law). The withdrawals probes carry the value predicates' bound law
+   datum field or PaymentKeyHash("56-hex") constructor for REWARD_PAYS_TO_KEY
+   (the V-A beneficiary law). The withdrawals probes carry the value predicates' bound law
    (non-negative literal, Integer datum field with the runtime guard). The
    forms are purpose-agnostic at check (typed correctly they check); they
    lower only in the rewarding route, and any other route refuses them with
@@ -1197,7 +1199,7 @@ let check_reward_pays_to_key (check : check_expr)
       error_at source.span reward_pays_to_key_arity
         (Printf.sprintf
            "%s expects exactly 1 argument (a PaymentKeyHash datum field or a \
-            56-hex keyhash literal), got %d"
+            PaymentKeyHash(\"56-hex\") constructor), got %d"
            intrinsic (List.length arguments))
 
 let check_reward_withdrawn_present (_check : check_expr)

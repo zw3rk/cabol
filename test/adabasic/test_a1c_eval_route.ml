@@ -180,7 +180,7 @@ let signer_cli_src =
   "CONTRACT A1cSigner\nTARGET Cardano.PlutusV3\n\
    TYPE TxSigners AS LIST OF PaymentKeyHash MAX 8\n\
    VALIDATOR Only SPENDING\nPARAMETER TxSigners AS TxSigners\n\
-   REQUIRE SIGNER_PRESENT(TxSigners, \"" ^ teaching_beneficiary_hex ^ "\")\n\
+   REQUIRE SIGNER_PRESENT(TxSigners, PaymentKeyHash(\"" ^ teaching_beneficiary_hex ^ "\"))\n\
    ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
 
 let time_cli_src =

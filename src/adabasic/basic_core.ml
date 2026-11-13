@@ -191,8 +191,9 @@ and expr_node =
   (* 2026-08-22 adversarial review item 4 (FC01 source values): typed
      literals so a canonical source can STATE its specialization instead of
      only naming parameters. A PosixTime deadline is an integer literal at a
-     PosixTime operand position; a PaymentKeyHash is a 56-hex string literal
-     at a keyhash operand position. The checkers below produce these only at
+     PosixTime operand position; a PaymentKeyHash is a PaymentKeyHash("56-hex")
+     constructor (or a declared key) at a keyhash operand position. The
+     checkers below produce these only at
      those positions — they are the source-stated policy values the FC01
      recognizer compares against the CLI specialization. *)
   | Time of Z.t

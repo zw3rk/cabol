@@ -375,7 +375,7 @@ let test_reward_pays_to_key_semantics _ =
   assert_accept ~label:"key 56-hex literal"
     (compile_artifacts ~label:"key-lit"
        (source
-          (Printf.sprintf "REWARD_PAYS_TO_KEY(\"%s\")"
+          (Printf.sprintf "REWARD_PAYS_TO_KEY(PaymentKeyHash(\"%s\"))"
              (hex_of (Bytes.of_string stake_key)))))
     (rewarding_ctx ~cred:(pubkey_credential stake_key)
        ~payload:(payload ~payto:(script_credential reward_hash)

@@ -136,7 +136,8 @@ let test_r1_refuses_transaction_read _ =
   expect_check_error ~label:"R1 tx read" ~code:"ABAS-E2310" ~line:5
     (r1_with_context
        [
-         "REQUIRE TRANSACTION_SIGNED_BY(\"" ^ signer_hex ^ "\")";
+         "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ signer_hex
+         ^ "\"))";
          "ACCEPT";
        ])
 
@@ -182,7 +183,8 @@ let test_r1_refuses_function_call_read _ =
          "  RETURN TRANSACTION_SIGNED_BY(Who)";
          "END FUNCTION";
          "VALIDATOR Main";
-         "CONST Ben AS PaymentKeyHash = \"" ^ signer_hex ^ "\"";
+         "CONST Ben AS PaymentKeyHash = PaymentKeyHash(\"" ^ signer_hex
+        ^ "\")";
          "REQUIRE Signed(Ben)";
          "ACCEPT";
          "END VALIDATOR";
@@ -233,7 +235,7 @@ let r2_body =
       "TARGET PlutusV3";
       "VALIDATOR V";
       "  ANY CONTEXT Ctx";
-      "  REQUIRE TRANSACTION_SIGNED_BY(\"" ^ signer_hex ^ "\")";
+      "  REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ signer_hex ^ "\"))";
       "  REQUIRE TRANSACTION_REDEEMER_MESSAGE(\"hi\")";
       "  ACCEPT";
       "END VALIDATOR";
@@ -332,7 +334,8 @@ let test_named_tx_reads_allowed_everywhere _ =
     (check_ok ~filename:"m1.abas"
        (named_source "MINTING"
           [
-            "REQUIRE TRANSACTION_SIGNED_BY(\"" ^ signer_hex ^ "\")";
+            "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"" ^ signer_hex
+            ^ "\"))";
             "ACCEPT";
           ]));
   ignore

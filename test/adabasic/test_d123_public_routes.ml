@@ -281,10 +281,10 @@ let general_boolean_source =
     [ "CONTRACT GeneralBoolean";
       "TARGET Cardano.PlutusV3";
       "VALIDATOR Main SPENDING";
-      "CONST A AS PaymentKeyHash = \"" ^ literal 'a' ^ "\"";
-      "CONST B AS PaymentKeyHash = \"" ^ literal 'b' ^ "\"";
-      "CONST C AS PaymentKeyHash = \"" ^ literal 'c' ^ "\"";
-      "CONST D AS PaymentKeyHash = \"" ^ literal 'd' ^ "\"";
+      "CONST A AS PaymentKeyHash = PaymentKeyHash(\"" ^ literal 'a' ^ "\")";
+      "CONST B AS PaymentKeyHash = PaymentKeyHash(\"" ^ literal 'b' ^ "\")";
+      "CONST C AS PaymentKeyHash = PaymentKeyHash(\"" ^ literal 'c' ^ "\")";
+      "CONST D AS PaymentKeyHash = PaymentKeyHash(\"" ^ literal 'd' ^ "\")";
       "REQUIRE TRANSACTION_SIGNED_BY(A) OR (TRANSACTION_SIGNED_BY(B) AND (TRANSACTION_SIGNED_BY(C) OR TRANSACTION_SIGNED_BY(D)))";
       "ACCEPT";
       "END VALIDATOR";

@@ -266,7 +266,7 @@ let test_outputs_pay_asset_literal_operands _ =
       (source
          (require_line
             (Printf.sprintf
-               "OUTPUTS_PAY_ASSET_AT_LEAST(\"%s\", Policy, TokenName, 2)"
+               "OUTPUTS_PAY_ASSET_AT_LEAST(PaymentKeyHash(\"%s\"), Policy, TokenName, 2)"
                beneficiary_hex)))
   in
   let ctx =
