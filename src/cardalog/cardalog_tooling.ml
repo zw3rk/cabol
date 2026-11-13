@@ -1625,7 +1625,11 @@ type locked_prepared = {
 let failure_of_locked_lower (error : Locked_lower.error) =
   { phase = Phase_surface; code = error.code; span = error.span; message = error.message }
 
-let compile_locked_structured ~requested_optimization ~input_file ~source =
+(* [direct] marks a direct library call (no ambient policy was
+   established by a CLI wrapper): the artifact map carries the effective
+   policy annotation here, mirroring the pre-wrapper [offered_policy]
+   test. The CLI annotates in main instead. *)
+let compile_locked_structured ~direct ~requested_optimization ~input_file ~source =
   match Locked_lower.compile_with ?requested_optimization ~filename:input_file source with
   | Error error -> Error (failure_of_locked_lower error)
   | Ok compiled -> (
@@ -1642,7 +1646,7 @@ let compile_locked_structured ~requested_optimization ~input_file ~source =
           match (artifacts.uplc_compact_text, artifacts.source_map_v3) with
           | Some compact, Some source_map ->
               let source_map =
-                if !Locked_lower.offered_policy = None then
+                if direct then
                   Cabol_common.Check_policy.annotate_json source_map
                     compiled.policy
                 else source_map
@@ -2324,7 +2328,7 @@ let guard_route ~where ~filename ~route source =
    but without re-reporting) and D2 is keyed off the effective level. *)
 let with_effective_policy ~requested_optimization ~filename source f =
   match !Locked_lower.offered_policy with
-  | Some _ -> f ()
+  | Some _ -> f false
   | None -> (
       match directives_of ~filename source with
       | Error _ as error -> error
@@ -2337,7 +2341,7 @@ let with_effective_policy ~requested_optimization ~filename source f =
                     ~default:Cabol_common.Optimization_level.default)
           in
           Family_ports.with_policy policy (fun () ->
-            Locked_lower.with_policy policy f))
+            Locked_lower.with_policy policy (fun () -> f true)))
 
 let compile_bounded_auth_structured_with ~requested_optimization ~(params_sidecar : string option)
     ~input_file =
@@ -2351,12 +2355,29 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
           message = Printf.sprintf "cannot read %S: %s" input_file message;
         }
   | Ok source ->
-      with_effective_policy ~requested_optimization ~filename:input_file source (fun () ->
+      (* Direct library calls (no ambient policy yet) get their artifact
+         map annotated with the effective policy here, mirroring the
+         locked direct path; the CLI annotates in main instead. *)
+      let direct = !Locked_lower.offered_policy = None in
+      let annotate_direct artifact =
+        if not direct then Ok artifact
+        else
+          match policy_now ~filename:input_file source with
+          | Error _ as error -> error
+          | Ok policy ->
+              Ok
+                { artifact with
+                  source_map =
+                    Cabol_common.Check_policy.annotate_json artifact.source_map
+                      policy
+                }
+      in
+      with_effective_policy ~requested_optimization ~filename:input_file source (fun direct ->
       if Locked_surface.has_module_skeleton source then
         (* EP-F1 M2: locked modules lower on the default route. The
            skeleton check comes first: a locked entry head starting with
            a legacy keyword (e.g. threshold_met/1) is not legacy. *)
-        compile_locked_structured ~requested_optimization ~input_file ~source
+        compile_locked_structured ~direct ~requested_optimization ~input_file ~source
       else if legacy_line_surface source then
         match guard_route ~where:`Product ~filename:input_file ~route:"legacy" source with
         | Error _ as error -> error
@@ -2399,11 +2420,17 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
                deploy nothing, so it is refused (count mismatch) instead of
                being ignored; an empty sidecar is a no-op. *)
             match params_sidecar with
-            | None -> compile_artifact_of_prepared prepared
+            | None -> (
+                match compile_artifact_of_prepared prepared with
+                | Error _ as error -> error
+                | Ok artifact -> annotate_direct artifact)
             | Some path -> (
                 match bind_sidecar ~input_file ~source ~path with
                 | Error failure -> Error failure
-                | Ok [] -> compile_artifact_of_prepared prepared
+                | Ok [] -> (
+                    match compile_artifact_of_prepared prepared with
+                    | Error _ as error -> error
+                    | Ok artifact -> annotate_direct artifact)
                 | Ok _ ->
                     Error
                       {
@@ -2733,12 +2760,12 @@ let compile_public_structured_with ~requested_optimization ~input_file ~output_f
       match guard_route ~where:`Public ~filename:input_file ~route:(public_route source) source with
       | Error _ as error -> error
       | Ok () ->
-      with_effective_policy ~requested_optimization ~filename:input_file source (fun () ->
+      with_effective_policy ~requested_optimization ~filename:input_file source (fun direct ->
       if Locked_surface.has_module_skeleton source then
         (* EP-F1: locked modules lower on the public (installed) route too;
            the skeleton check comes first so a locked entry head starting
            with a legacy keyword is not misrouted. *)
-        compile_locked_structured ~requested_optimization ~input_file ~source
+        compile_locked_structured ~direct ~requested_optimization ~input_file ~source
       else if Family_ports.typed_shape source then
         public_typed_compile ~requested_optimization ~input_file ~source ~output_file
       else if Surface.has_narrowing_header source then
