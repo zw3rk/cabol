@@ -404,6 +404,34 @@ let dispatch_source =
 let test_form_dispatch_constr _ =
   assert_check_positive_aux "form-dispatch" dispatch_source
 
+(* Extension D (lane 90 r2): byte-list literals + the int bridge. [0x…]
+   elements read as keys (BEHash28), quoted strings as plain bytes
+   (BEPlain); int[x] is the older int' step as a bracket call (membership
+   vector in, fused count out). *)
+let list_program ~list_body ~threshold ~message =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3;";
+      "p:{[ctx]";
+      "  authorized: " ^ list_body ^ ";";
+      "  signed: authorized in ctx`tx`signatories;";
+      "  flags: int[signed];";
+      "  count: +/ flags;";
+      "  enough: count >= " ^ threshold ^ ";";
+      "  require[\"" ^ message ^ "\"; enough];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let list_source_2of3 =
+  list_program
+    ~list_body:(Printf.sprintf "[0x%s; 0x%s; 0x%s]" pkh_a pkh_b pkh_c)
+    ~threshold:"2" ~message:"two of three"
+
+let test_form_list_literal _ =
+  assert_check_positive_aux "form-list" list_source_2of3
+
 let test_form_pubkeyhash_literal _ =
   (* FAM-2: the 0x literal is the locked surface's key-hash literal:
      0x followed by 56 hex characters checks as a 28-byte PubKeyHash *)
@@ -666,6 +694,37 @@ let test_diag_dispatch_duplicate_arm _ =
        ~arms:
          "     Claim: [require[\"x\";1b];];\n     Claim: [require[\"y\";1b];];")
 
+let test_diag_list_empty _ =
+  (* Extension D: the literal is never empty (older array route, same
+     message). *)
+  assert_refusal ~label:"diag-list-empty" ~code:"KARD-E2801"
+    ~contains:"array literals must be nonempty"
+    (list_program ~list_body:"[]" ~threshold:"1" ~message:"one")
+
+let test_diag_list_mixed _ =
+  (* Extension D: one list, one element contract (older homogeneity
+     rule). *)
+  assert_refusal ~label:"diag-list-mixed" ~code:"KARD-E2825"
+    ~contains:"mixes a payment key hash"
+    (list_program
+       ~list_body:(Printf.sprintf "[0x%s; \"nope\"]" pkh_a)
+       ~threshold:"1" ~message:"one")
+
+let test_diag_int_nonvector _ =
+  (* Extension D: int maps a membership vector (the older int' step), not
+     a scalar. *)
+  assert_refusal ~label:"diag-int-nonvector" ~code:"KARD-E2905"
+    ~contains:"maps a membership vector"
+    (String.concat "\n"
+       [ "/ provenance header, one slash per line.";
+         "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  x: int[5];";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
 let test_diag_missing_export _ =
   assert_refusal ~label:"diag-missing-export" ~code:"KARD-E2832"
     ~contains:"registers no entry"
@@ -925,6 +984,60 @@ let test_eval_dispatch_verdicts _ =
   assert_reject ~label:(label ^ "-unknown-action") arts (ctx (constr 5 []));
   assert_reject ~label:(label ^ "-claim-wrong-arity") arts
     (ctx (constr 0 [ b "secret"; b "extra" ]))
+
+let test_eval_list_threshold _ =
+  (* Extension D: the authorized list gates the threshold. Two (or three)
+     of the three keys signed accepts; one or none rejects. A quoted-label
+     list never matches key hashes (FAM-2 bytewise walk, not a refusal).
+     The frozen FC03 cells accept/reject on the same ScriptContexts the
+     older route decides; see the lane report for the frozen-input runs. *)
+  let label = "eval-list" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") list_source_2of3)
+  in
+  let arts_o1 =
+    artifacts_of ~label:(label ^ "-O1")
+      (try
+         Ok
+           (Surface.compile_auto_with
+              ~requested_optimization:Cabol_common.Optimization_level.O1
+              ~path:(label ^ "-O1.karda") list_source_2of3)
+       with Invalid_argument message -> Error message)
+  in
+  let ctx signers =
+    spending_ctx
+      ~datum:(Some (vesting_datum ~beneficiary:pkh_a ~deadline:2000))
+      ~tag_override:None ~signatories:signers ~lower_closed:true
+      (Finite 2000) ()
+  in
+  assert_accept ~label:(label ^ "-2-of-3") arts
+    (ctx [ fb pkh_a; fb pkh_b ]);
+  assert_accept ~label:(label ^ "-3-of-3") arts
+    (ctx [ fb pkh_a; fb pkh_b; fb pkh_c ]);
+  assert_accept ~label:(label ^ "-2-of-3-O1") arts_o1
+    (ctx [ fb pkh_a; fb pkh_b ]);
+  assert_reject ~label:(label ^ "-1-of-3") arts (ctx [ fb pkh_a ]);
+  assert_reject ~label:(label ^ "-0-of-3") arts (ctx []);
+  (* FC02 shape: a single-key list with a 1-of-1 threshold. *)
+  let arts_1of1 =
+    artifacts_of ~label:(label ^ "-1of1")
+      (compile_auto ~path:(label ^ "-1of1.karda")
+         (list_program
+            ~list_body:(Printf.sprintf "[0x%s]" pkh_a)
+            ~threshold:"1" ~message:"hello owner"))
+  in
+  assert_accept ~label:(label ^ "-1-of-1") arts_1of1 (ctx [ fb pkh_a ]);
+  assert_reject ~label:(label ^ "-1-of-1-unsigned") arts_1of1
+    (ctx [ fb pkh_b ]);
+  (* Quoted labels are bytes, never keys: the walk finds no match. *)
+  let arts_labels =
+    artifacts_of ~label:(label ^ "-labels")
+      (compile_auto ~path:(label ^ "-labels.karda")
+         (list_program ~list_body:"[\"a1\"; \"a2\"; \"a3\"]" ~threshold:"1"
+            ~message:"labels"))
+  in
+  assert_reject ~label:(label ^ "-labels-vs-keys") arts_labels
+    (ctx [ fb pkh_a ])
 
 let test_eval_threshold_count _ =
   (* the CU-144 multisig idiom: count of datum signatories that signed,
@@ -1480,6 +1593,7 @@ let () =
              "boolean-atoms" >:: test_form_boolean_atoms;
              "sha256-digest" >:: test_form_sha256_digest;
              "dispatch-constr" >:: test_form_dispatch_constr;
+             "list-literal" >:: test_form_list_literal;
              "integer-addition-fence" >:: test_form_integer_addition_fence;
              "threshold-count" >:: test_form_threshold_count;
              "module-case-collision" >::
@@ -1509,6 +1623,9 @@ let () =
              "sha256-int-operand" >:: test_diag_sha256_int_operand;
              "dispatch-unknown-variant" >:: test_diag_dispatch_unknown_variant;
              "dispatch-duplicate-arm" >:: test_diag_dispatch_duplicate_arm;
+             "list-empty" >:: test_diag_list_empty;
+             "list-mixed" >:: test_diag_list_mixed;
+             "int-nonvector" >:: test_diag_int_nonvector;
              "missing-export" >:: test_diag_missing_export;
              "missing-combinator" >:: test_diag_missing_combinator;
              "wrong-export-value" >:: test_diag_wrong_export_value;
@@ -1524,6 +1641,7 @@ let () =
              "boolean-boundary" >:: test_eval_boolean_boundary;
              "sha256-digest" >:: test_eval_sha256_digest;
              "dispatch-verdicts" >:: test_eval_dispatch_verdicts;
+             "list-threshold" >:: test_eval_list_threshold;
              "threshold-count" >:: test_eval_threshold_count;
              "module-case-collision-threshold" >::
              test_eval_module_case_collision_threshold;

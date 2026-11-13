@@ -52,6 +52,7 @@ exactly:
 | Purpose | `PlutusV3.spendingValidator` / `mintingValidator` / `certifyingValidator` / `rewardingValidator` / `votingValidator` / `proposingValidator`, or `validator` / `anyValidator` | purpose comes from the combinator (LD-K3); `purpose:` headers are refused (`KARD-E2801`) |
 | Guards | `require["message";cond]` | two arguments; the condition must be Boolean |
 | Constr dispatch | `Name: Constr TAG [f: TYPE; ...]` decls + `on[SCRUT; Name: [stmts]; ...; other: reject "m"]` | `TYPE` is `ByteString`, `Integer`, or `Boolean`; the scrutinee is tested per arm for tag then exact arity; a matching arm binds its fields (Data, coerced at typed use) and falls through; no arm matches errors the reject message; each variant owns exactly one arm; an undeclared arm is a located `KARD-E2905` (KRD-06) |
+| List literals | `[e1; e2; ...]` + `int[x]` | all elements share one contract: `0x` literals/names bound to keys (`TBytesList` key contract) or quoted strings/names bound to bytes (plain contract); empty is `KARD-E2801` "array literals must be nonempty", mixed is `KARD-E2825`; `int[x]` is the older `int'` step over a membership vector (non-vector is `KARD-E2905`), feeding `+/`/`&/` (KRD-08/KRD-10; FAM-2 key slots) |
 
 There are no defaults to discover: the datum comes from the declared
 module, the purpose from the combinator, the keys from `0x` literals.

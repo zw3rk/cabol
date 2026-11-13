@@ -40,6 +40,13 @@ let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
   | LAllVec _ | LNot _ | LConstrTag _ | LCount _ | LByteLen _ | LByteAt _
   | LByteSlice _ | LByteConcat _ | LByteInt _ | LSha256 _ ->
       User
+  | LBytesList (elems, _) ->
+      (* Extension D: a literal is ledger-derived when any element is. *)
+      if List.exists
+           (fun e -> provenance_of_lexpr env seen e = Ledger)
+           elems
+      then Ledger
+      else User
 
 (** Shape mirrors of the emitter's normalizers (DEBT-RC-KARDA-RAW-INTERNAL):
     the checker admits only operand shapes the emitter lowers, so a
@@ -454,6 +461,42 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
              "the paid-to view's key is a bytewise filter value (a 0x \
               literal, a declared key field, or quoted bytes); this key \
               is not a byte value"))
+  | EList (elems, span) -> (
+      (* Extension D: every element checks as data; the elements share one
+         contract — all payment-key literals or names (BEHash28) or all
+         plain byte values (BEPlain) — mirroring the older array route's
+         homogeneity rule ("array literal elements must be homogeneous
+         strings, integers, or names"). TUnknown elements unify with
+         either side (an all-unknown list reads plain, like an unchecked
+         haystack). Anything else refuses: only byte scalars list. *)
+      let checked =
+        List.map
+          (check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope
+             ~stack ~prefix ~statetbl)
+          elems
+      in
+      let fits_key = function
+        | (_, (TPubKeyHash | TUnknown)) -> true
+        | _ -> false
+      in
+      let fits_plain = function
+        | (_, (TString | TBytes | TUnknown)) -> true
+        | _ -> false
+      in
+      let all_key = List.for_all fits_key checked
+      and all_plain = List.for_all fits_plain checked in
+      if all_key && not all_plain then
+        (LBytesList (List.map fst checked, BEHash28), TBytesList BEHash28)
+      else if all_plain then
+        (LBytesList (List.map fst checked, BEPlain), TBytesList BEPlain)
+      else
+        refuse code_membership span
+          (Printf.sprintf
+             "a list literal holds one kind of element — all payment-key \
+              literals or names (0x followed by 56 hex characters), or all \
+              quoted-string byte operands; this list mixes %s"
+             (String.concat " with "
+                (List.map (fun (_, ty) -> ty_name ty) checked))))
   | EIn (left, right, span) ->
       let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl right in
       (* The element contract travels with the list's type, including
@@ -1049,6 +1092,22 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 "`sha256` hashes a byte value — a declared bytes-shaped \
                  datum field, a quoted-string byte operand, or another \
                  byte view's byte result; this argument is %s"
+                (ty_name other)))
+   | "int" -> (
+       (* Extension D: the older `int'` step as a bracket call. The
+          operand is a membership vector (the list-left `in` walk); the
+          result feeds the count fold. The fold fuses the map — counting
+          matches — so the lowering is the operand itself: verdicts are
+          identical to map-then-sum by construction (each true counts
+          one, the empty vector counts zero). *)
+       match ty with
+       | TBoolVec -> (lx, TBoolVec)
+       | other ->
+           refuse code_call_misuse span
+             (Printf.sprintf
+                "`int` maps a membership vector to counts (the older \
+                 `int'` step over the authorized list); this argument is \
+                 %s"
                 (ty_name other)))
    | _ -> assert false (* the caller gates on is_expression_prim *)))
 

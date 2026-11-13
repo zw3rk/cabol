@@ -164,6 +164,8 @@ let rec expr_tx_fields (e : lexpr) (acc : int list) : int list =
   | LSha256 a ->
       expr_tx_fields a acc
   | LCast { csubject = a; _ } | LNominalField (a, _) -> expr_tx_fields a acc
+  | LBytesList (elems, _) ->
+      List.fold_left (fun a e -> expr_tx_fields e a) acc elems
   | LByteSlice (a, b, c) ->
       expr_tx_fields c (expr_tx_fields b (expr_tx_fields a acc))
 
@@ -1414,6 +1416,11 @@ let rec emit_expr ~(path : string) ~(env : lenv)
                 (H.bind_primop C.PUnMapData [ C.TVar mint_d ] mint_pairs
                    (C.TVar mint_pairs)),
               k cnt))
+  | LBytesList _ as l ->
+      (* A literal in general expression position lowers through the list
+         consult (its repr is the untagged RList, like the signatories
+         view). *)
+      emit_as_list ~path ~env ~txinfo ~own_policy l ~k
   | LIn (needle, list_side, elem) ->
       emit_as_data ~path ~env ~txinfo ~own_policy needle
         ~k:(fun nd ->
@@ -1730,6 +1737,24 @@ and emit_as_list ~(path : string) ~(env : lenv)
   | LFirst _ | LNominalField _ ->
       emit_expr ~path ~env ~txinfo ~own_policy e ~k:(fun raw ->
           prim_k C.PUnListData [ C.TVar raw ] ~k)
+  | LBytesList (elems, _) ->
+      (* Extension D: a literal byte list materializes as the untagged
+         UPLC list of its Data elements — the needle/haystack shape the
+         membership walks consume. The continuation runs exactly once, at
+         the end of the cons chain. *)
+      let rec build l k2 =
+        match l with
+        | [] ->
+            let nil = H.fresh_var "lk_lit_nil" in
+            H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] nil (k2 nil)
+        | lx :: rest ->
+            emit_as_data ~path ~env ~txinfo ~own_policy lx ~k:(fun d ->
+                build rest (fun tl ->
+                    let cons = H.fresh_var "lk_lit_cons" in
+                    H.bind_primop C.PMkCons [ C.TVar d; C.TVar tl ] cons
+                      (k2 cons)))
+      in
+      build elems k
   | _ -> invalid_arg "locked_surface: emit_as_list on a non-list operand"
 
 (** List-left membership, fused.  [sum:true] is the [+/] count, and it is

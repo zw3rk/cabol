@@ -439,6 +439,38 @@ and parse_atom p =
          instead of the generic "expected an expression". *)
       pfail (span_of ~line ~start_col:col ~end_col)
         "`|` (reverse) is not supported in Karda"
+  | Some ({ tok = TLbrack; line; col; _ } as open_t) ->
+      ignore open_t;
+      (* Extension D: [e1; e2; …] is a byte-list literal. Elements parse at
+         expression level and separate with `;`; the list is never empty
+         (the older array route refuses [] the same way). *)
+      (match ppeek p with
+       | Some TRbrack ->
+           pfail
+             (span_of ~line ~start_col:col ~end_col:(col + 1))
+             "array literals must be nonempty"
+       | _ ->
+           let rec loop acc =
+             let e = parse_expr p in
+             (match ppeek p with
+              | Some TSemi ->
+                  ignore (ptake p);
+                  loop (e :: acc)
+              | Some TRbrack ->
+                  ignore (ptake p);
+                  EList
+                    ( List.rev (e :: acc),
+                      span_of ~line ~start_col:col
+                        ~end_col:(col + 1) )
+              | Some _ ->
+                  pfail
+                    (tok_span (Option.get (pcurrent p)))
+                    "expected `;` or `]` in a list literal"
+              | None ->
+                  pfail (point_span ~line:1 ~col:1)
+                    "expected `;` or `]` in a list literal")
+           in
+           loop [])
   | Some t -> pfail (tok_span t) "expected an expression"
   | None -> pfail (point_span ~line:1 ~col:1) "expected an expression"
 
@@ -666,7 +698,7 @@ and parse_block (p : parser_state) ~(close : token) ~(what : string)
             | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) | EHash (_, sp) -> sp
             | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
             | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
-            | EPaidTo (_, sp)
+            | EPaidTo (_, sp) | EList (_, sp)
             | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
             | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
             | EByteView (_, _, sp)
@@ -700,7 +732,7 @@ and parse_block (p : parser_state) ~(close : token) ~(what : string)
           | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) | EHash (_, sp) -> sp
           | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
           | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
-          | EPaidTo (_, sp)
+          | EPaidTo (_, sp) | EList (_, sp)
           | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
           | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
           | EByteView (_, _, sp)

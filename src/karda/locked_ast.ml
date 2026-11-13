@@ -132,6 +132,11 @@ type expr =
       (* tx[`outputs;`paid_to(KEY)] — the lovelace sum over outputs whose
          payment credential is KEY, bytewise (extension A; the paid-to
          gate of the shared examples and the FC05 claim arm). *)
+  | EList of expr list * S.span
+      (* [e1; e2; …] — a byte-list literal (extension D): every element is
+         a 0x key literal, a quoted-string byte operand, or a name bound to
+         one of those scalar shapes. The checked elements share one
+         contract: all keys (BEHash28) or all plain bytes (BEPlain). *)
   | EIn of expr * expr * S.span
   | ECmp of cmp_op * expr * expr * S.span
   | EAnd of expr * expr * S.span
@@ -367,6 +372,7 @@ type lexpr =
                               credential is KEY (S1 Set-parity). *)
   | LIn of lexpr * lexpr * byte_elem  (* scalar membership; the element contract *)
   | LInVec of lexpr * lexpr * byte_elem (* list-left membership: a vector *)
+  | LBytesList of lexpr list * byte_elem (* a literal byte list (extension D) *)
   | LCmpInt of int_cmp * lexpr * lexpr  (* integer-width comparison *)
   | LEqBytes of lexpr * lexpr
   | LNeBytes of lexpr * lexpr
@@ -486,7 +492,7 @@ let preferred_repr (e : lexpr) : repr =
   | LPaidTo _ -> RInt
   | LByteLen _ | LByteAt _ | LByteInt _ -> RInt
   | LByteSlice _ | LByteConcat _ | LSha256 _ -> RBytes
-  | LTxSignatories | LConstrFields _ -> RList
+  | LTxSignatories | LConstrFields _ | LBytesList _ -> RList
   | LBytes _ | LEqBytes _ | LNeBytes _ | LIn _
   | LFirst _ | LCast _ | LNominalField _ ->
       RData
@@ -622,6 +628,7 @@ let span_of_expr = function
   | EMintAsset (_, _, sp) -> sp
   | EMintCountAt (_, sp) | EMintCount sp -> sp
   | EPaidTo (_, sp) -> sp
+  | EList (_, sp) -> sp
   | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp) -> sp
   | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp) -> sp
   | EByteView (_, _, sp) -> sp
@@ -657,7 +664,8 @@ let check_names ~(params : string list) (lambda : lambda) : unit =
         names_of r
     | EReduce (_, e, _) -> names_of e
     | EByteView (_, args, _) -> List.iter names_of args
-    | ECall (_, args, _) | EProj (_, args, _) -> List.iter names_of args
+    | ECall (_, args, _) | EProj (_, args, _) | EList (args, _) ->
+        List.iter names_of args
     | ETypeRef _ -> ()
   in
   List.iter
@@ -703,6 +711,7 @@ let rec expr_mentions_mint (e : lexpr) : bool =
       expr_mentions_mint a || expr_mentions_mint b || expr_mentions_mint c
   | LByteConcat (a, b) -> expr_mentions_mint a || expr_mentions_mint b
   | LSha256 a -> expr_mentions_mint a
+  | LBytesList (elems, _) -> List.exists expr_mentions_mint elems
 
 let rec stmt_mentions_mint = function
   | CRequire (_, cond, _, _) -> expr_mentions_mint cond
