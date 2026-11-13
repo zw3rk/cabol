@@ -834,6 +834,86 @@ let vpic_fit _ =
          \           GOBACK RETURNING WS-N.")
     ~expected:(int_result "123")
 
+(* PIC repetition counts the preceding symbol only (COBOL picture
+   rules, lane 86 r2 review r1 B4): 99(3) is four digit positions,
+   like 9(4); 9(2)9(3) is five; S9(3) is three signed. *)
+let pic_repeat_overflow _ =
+  check_value ~label:"pic-repeat-overflow"
+    ~source:
+      (prog
+         "       01 WS-N PIC 99(3) VALUE 5.\n       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 10000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON \
+          SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-F.")
+    ~expected:(int_result "7")
+
+let pic_repeat_boundary _ =
+  check_value ~label:"pic-repeat-boundary"
+    ~source:
+      (prog
+         "       01 WS-N PIC 99(3) VALUE 5.\n       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 9999 ON SIZE ERROR MOVE 7 TO WS-F NOT ON \
+          SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-F.")
+    ~expected:(int_result "1")
+
+let pic_repeat_mixed_overflow _ =
+  check_value ~label:"pic-repeat-mixed-overflow"
+    ~source:
+      (prog
+         "       01 WS-N PIC 9(2)9(3) VALUE 5.\n       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 100000 ON SIZE ERROR MOVE 7 TO WS-F NOT \
+          ON SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-F.")
+    ~expected:(int_result "7")
+
+let pic_repeat_mixed_boundary _ =
+  check_value ~label:"pic-repeat-mixed-boundary"
+    ~source:
+      (prog
+         "       01 WS-N PIC 9(2)9(3) VALUE 5.\n       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = 99999 ON SIZE ERROR MOVE 7 TO WS-F NOT ON \
+          SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-F.")
+    ~expected:(int_result "1")
+
+let pic_repeat_signed_overflow _ =
+  check_value ~label:"pic-repeat-signed-overflow"
+    ~source:
+      (prog
+         "       01 WS-N PIC S9(3) VALUE 0.\n       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = -1000 ON SIZE ERROR MOVE 7 TO WS-F NOT ON \
+          SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-F.")
+    ~expected:(int_result "7")
+
+let pic_repeat_signed_boundary _ =
+  check_value ~label:"pic-repeat-signed-boundary"
+    ~source:
+      (prog
+         "       01 WS-N PIC S9(3) VALUE 0.\n       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = -999 ON SIZE ERROR MOVE 7 TO WS-F NOT ON \
+          SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-F.")
+    ~expected:(int_result "1")
+
+let pic_repeat_unsigned_negative _ =
+  check_value ~label:"pic-repeat-unsigned-negative"
+    ~source:
+      (prog
+         "       01 WS-N PIC 9(3) VALUE 0.\n       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-N = -1 ON SIZE ERROR MOVE 7 TO WS-F NOT ON \
+          SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-F.")
+    ~expected:(int_result "7")
+
 (* USAGE DATA receiver: not PIC-bounded, always stores, NOT runs. *)
 let usage_data_receiver _ =
   check_value ~label:"usage-data-receiver"
@@ -1005,6 +1085,13 @@ let suite =
          "comp5-wide-fit" >:: comp5_wide_fit;
          "vpic-overflow" >:: vpic_overflow;
          "vpic-fit" >:: vpic_fit;
+         "pic-repeat-overflow" >:: pic_repeat_overflow;
+         "pic-repeat-boundary" >:: pic_repeat_boundary;
+         "pic-repeat-mixed-overflow" >:: pic_repeat_mixed_overflow;
+         "pic-repeat-mixed-boundary" >:: pic_repeat_mixed_boundary;
+         "pic-repeat-signed-overflow" >:: pic_repeat_signed_overflow;
+         "pic-repeat-signed-boundary" >:: pic_repeat_signed_boundary;
+         "pic-repeat-unsigned-negative" >:: pic_repeat_unsigned_negative;
          "usage-data-receiver" >:: usage_data_receiver;
          "rounded-word-is-target" >:: rounded_word_is_target;
          "divide-zero-no-clause-faults" >:: divide_zero_no_clause_faults;

@@ -2094,15 +2094,28 @@ type size_bound = {
 }
 
 (** Lane 86: integer digit positions of a numeric picture: the 9/Z/*
-    positions before V (parenthesised repeats multiply the run, as in
-    [Redefines_utils.pic_length]), plus trailing-P scaling ([9(3)PPP]
-    holds thousands up to 999000; a leading P block scales below 1
-    and contributes no integer digits). *)
+    positions before V, plus trailing-P scaling ([9(3)PPP] holds
+    thousands up to 999000; a leading P block scales below 1 and
+    contributes no integer digits). A parenthesised repeat describes
+    the immediately preceding symbol only ([99(3)] is four positions,
+    like [9(4)]; [9(2)9(3)] is five): unlike
+    [Redefines_utils.pic_length] (kept byte-identical for the
+    no-clause lowering) the run is NOT multiplied. An interior P is
+    one implied zero; a P repeat before the first digit scales below
+    1 and contributes nothing. *)
 let size_int_digits intpart =
   let n = String.length intpart in
   let is_digit = function '9' | 'Z' | '*' -> true | _ -> false in
-  let rec scan i run acc =
-    if i >= n then acc + run
+  let first_dig = ref n in
+  let last_dig = ref (-1) in
+  for i = 0 to n - 1 do
+    if is_digit intpart.[i] then begin
+      if i < !first_dig then first_dig := i;
+      last_dig := i
+    end
+  done;
+  let rec scan i acc =
+    if i >= n then acc
     else
       let c = intpart.[i] in
       if c = '(' then begin
@@ -2116,17 +2129,33 @@ let size_int_digits intpart =
           | Some k when k > 0 -> k
           | _ -> 1
         in
-        let run = if run = 0 then 1 else run in
-        scan (min n (close + 1)) 0 (acc + (run * reps))
+        (* Lane 86 r2 (review r1 B4): the repeat counts its preceding
+           symbol only. A digit repeat extends that digit to [reps]
+           total; an interior P repeat contributes its [reps] implied
+           zeros; a leading P repeat (before the first digit) scales
+           below 1; a trailing repeat is counted by [count_p]
+           below. *)
+        let prev = if i > 0 then intpart.[i - 1] else '(' in
+        let add =
+          if is_digit prev then reps - 1
+          else if prev = 'P' && i - 1 <= !last_dig
+            && i - 1 >= !first_dig then reps
+          else 0
+        in
+        scan (min n (close + 1)) (acc + add)
       end
-      else if is_digit c then scan (i + 1) (run + 1) acc
-      else scan (i + 1) run acc
+      else if is_digit c then scan (i + 1) (acc + 1)
+      else if c = 'P' && i + 1 < n && intpart.[i + 1] = '(' then
+        (* The repeat handles this P (see above); it is not also
+           counted here. *)
+        scan (i + 1) acc
+      else if c = 'P' && !first_dig <= i && i <= !last_dig then
+        (* Interior implied zero (leading P blocks scale below 1 and
+           trailing ones are counted by [count_p]). *)
+        scan (i + 1) (acc + 1)
+      else scan (i + 1) acc
   in
-  let digits = scan 0 0 0 in
-  let last_dig = ref (-1) in
-  for i = 0 to n - 1 do
-    if is_digit intpart.[i] then last_dig := i
-  done;
+  let digits = scan 0 0 in
   if !last_dig < 0 then digits
   else
     let rec count_p i pacc =
