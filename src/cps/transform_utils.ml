@@ -312,13 +312,17 @@ let cbl84_record_searchref ?(occ = None) name vary_op_loc anchor_loc =
             @ [ (name, vary_op_loc, anchor_loc, q, occ) ];
           q)
   | None -> (
+      (* Lane 69 r12 (review r11 missing-ID invariant): an occurrence
+         without a parser id never borrows a user record — only an
+         already-plumbing record is reused (see [cbl84_record_install]
+         for the invariant). *)
       match
         List.find_opt
           (fun (n, _, a, _, _) -> n = name && a = anchor_loc)
           !cbl84_search_refs
       with
-      | Some (_, _, _, q, _) -> q
-      | None ->
+      | Some (_, _, _, q, _) when cbl84_is_plumbing_seq q -> q
+      | _ ->
           let q = next_cbl84_seq () in
           cbl84_mark_plumbing q;
           cbl84_search_refs :=
@@ -346,6 +350,26 @@ let cbl84_record_searchref_copy occ name vary_op_loc site_loc =
       cbl84_search_refs :=
         !cbl84_search_refs @ [ (name, vary_op_loc, site_loc, q, Some occ) ];
       q
+
+(** Lane 69 r12 (review r11 B2): the original body record sequence
+    behind a call-site SEARCH copy [q] — through the copy's own body
+    occurrence back to the body emission's sequence. [None] for the
+    body's own emission (it maps to itself), for plumbing copies
+    without an occurrence, and for unknown sequences. Lets the
+    shared-body collector tell whether a nested anchor already
+    settles a transitive record, by lowered identity only. *)
+let cbl84_searchref_orig_seq q =
+  match
+    List.find_opt (fun (_, _, _, qq, _) -> qq = q) !cbl84_search_refs
+  with
+  | None -> None
+  | Some (_, _, _, _, occ) -> (
+      match occ with
+      | None -> None
+      | Some o -> (
+          match Hashtbl.find_opt cbl84_search_by_occ o with
+          | Some orig when orig <> q -> Some orig
+          | _ -> None))
 
 (** Lane 69 r11 (review r10 B1): SEARCH anchor tags. The lowering
     tags the SEARCH statement's own top term node with its searchref
@@ -436,13 +460,18 @@ let cbl84_record_install ?(occ = None) name def_loc stmt_loc =
             !cbl84_flow_installs @ [ (name, def_loc, stmt_loc, q) ];
           q)
   | None -> (
+      (* Lane 69 r12 (review r11 missing-ID invariant): an occurrence
+         without a parser id never borrows a user record — only an
+         already-plumbing record is reused. A hit on an unmarked user
+         sequence mints a fresh plumbing record instead, so the walk
+         gaps instead of refusing for the ID-less occurrence. *)
       match
         List.find_opt
           (fun (n, d, _, _) -> n = name && d = def_loc)
           !cbl84_flow_installs
       with
-      | Some (_, _, _, q) -> q
-      | None ->
+      | Some (_, _, _, q) when cbl84_is_plumbing_seq q -> q
+      | _ ->
           let q = next_cbl84_seq () in
           cbl84_mark_plumbing q;
           cbl84_flow_installs :=
@@ -461,13 +490,16 @@ let cbl84_record_use ?(occ = None) name op_loc stmt_loc =
             !cbl84_unbound_uses @ [ (name, op_loc, stmt_loc, q) ];
           q)
   | None -> (
+      (* Lane 69 r12 (review r11 missing-ID invariant): see
+         [cbl84_record_install] — never borrow an unmarked user
+         record. *)
       match
         List.find_opt
           (fun (n, o, _, _) -> n = name && o = op_loc)
           !cbl84_unbound_uses
       with
-      | Some (_, _, _, q) -> q
-      | None ->
+      | Some (_, _, _, q) when cbl84_is_plumbing_seq q -> q
+      | _ ->
           let q = next_cbl84_seq () in
           cbl84_mark_plumbing q;
           cbl84_unbound_uses :=
@@ -486,13 +518,16 @@ let cbl84_record_write ?(occ = None) name op_loc stmt_loc =
             !cbl84_unbound_writes @ [ (name, op_loc, stmt_loc, q) ];
           q)
   | None -> (
+      (* Lane 69 r12 (review r11 missing-ID invariant): see
+         [cbl84_record_install] — never borrow an unmarked user
+         record. *)
       match
         List.find_opt
           (fun (n, o, _, _) -> n = name && o = op_loc)
           !cbl84_unbound_writes
       with
-      | Some (_, _, _, q) -> q
-      | None ->
+      | Some (_, _, _, q) when cbl84_is_plumbing_seq q -> q
+      | _ ->
           let q = next_cbl84_seq () in
           cbl84_mark_plumbing q;
           cbl84_unbound_writes :=
@@ -516,13 +551,15 @@ let cbl84_find_use_exact ?(occ = None) name op_loc =
   match occ with
   | Some q0 -> Hashtbl.find_opt cbl84_use_by_occ q0
   | None -> (
+      (* Lane 69 r12 (review r11 missing-ID invariant): an ID-less
+         lookup never links to an unmarked user record. *)
       match
         List.find_opt
           (fun (n, o, _, _) -> n = name && o = op_loc)
           !cbl84_unbound_uses
       with
-      | Some (_, _, _, q) -> Some q
-      | None -> None)
+      | Some (_, _, _, q) when cbl84_is_plumbing_seq q -> Some q
+      | _ -> None)
 
 (** Lane 69 r9, rule 1: exact occurrence identity. Every CBL-84
     record above already carries a globally unique lowering sequence

@@ -6334,6 +6334,24 @@ let cbl84_collect_body_occs ~kname ~results body =
   let writes = ref [] in
   let searches = ref [] in
   let callees = ref [] in
+  (* Lane 69 r12 (review r11 B2): per-record coverage of transitive
+     SEARCH records at nested call anchors. [search_cover_total]
+     counts the call-owned copy anchors carrying each original record
+     sequence; [search_cover_bound] counts those whose incoming scope
+     carries the body's own binding for the record's VARYING name (a
+     real binder, or a conduit carrying a tagged installation). A
+     record settled at every nested anchor carrying it is evaluated
+     where its binder is live and must not propagate to this body's
+     callers. *)
+  let search_cover_total : (int, int) Hashtbl.t = Hashtbl.create 8 in
+  let search_cover_bound : (int, int) Hashtbl.t = Hashtbl.create 8 in
+  let bump_cover tbl q =
+    Hashtbl.replace tbl q
+      (1
+      + (match Hashtbl.find_opt tbl q with
+        | Some n -> n
+        | None -> 0))
+  in
   let result_sets : (string, int list) Hashtbl.t = Hashtbl.create 8 in
   List.iter (fun r -> Hashtbl.replace result_sets r []) results;
   let add_result r q =
@@ -6374,6 +6392,44 @@ let cbl84_collect_body_occs ~kname ~results body =
                 List.exists (fun (n, _, _) -> n = v) scope
               in
               searches := (q, bound) :: !searches)
+      (Utils.cbl84_search_anchor_tagged s);
+    (* Lane 69 r12 (review r11 B2): coverage of transitive SEARCH
+       records at nested call anchors. A call-owned copy anchor
+       evaluates its record in the incoming scope — exactly like the
+       post-splice walk evaluates it. When that scope binds the
+       record's VARYING name through a real binder (a conduit only
+       forwards the caller's value, so conduits never cover), the
+       record is settled at this call and needs no outer call-site
+       copy. Keyed by the record's own body occurrence back to its
+       original sequence, counted per anchor carrying it. *)
+    List.iter
+      (fun q ->
+        if not (Utils.cbl84_is_call_owned_search q) then ()
+        else
+          match find_search q with
+          | None -> ()
+          | Some (v, _, _, _, _) -> (
+              match Utils.cbl84_searchref_orig_seq q with
+              | None -> ()
+              | Some orig ->
+                  bump_cover search_cover_total orig;
+                  (* Lane 69 r12: a scope entry settles the record
+                     here when it carries the body's own binding —
+                     a real binder, or a conduit carrying a tagged
+                     installation (the loop counter's own
+                     introduction, a result rebinder): the inner
+                     evaluation then uses the body's value, never
+                     the caller's. An untagged conduit purely
+                     forwards the caller's value, so the outer
+                     scope's binder stays live for it. *)
+                  if
+                    List.exists
+                      (fun (n, inst, real) ->
+                        Transform_expr.same_ident n v
+                        && (real || inst <> None))
+                      scope
+                  then bump_cover search_cover_bound orig
+                  else ()))
       (Utils.cbl84_search_anchor_tagged s);
     (* Body use/write occurrences (callarg sequences are nested-call
        linkage, never body occurrences). *)
@@ -6488,11 +6544,30 @@ let cbl84_collect_body_occs ~kname ~results body =
         | Some qs -> Some (r, List.sort_uniq compare qs))
       results
   in
-  (* Lane 69 r11: union each nested callee's stored sets — the
-     transitive body, by generated-name structure, never by
-     spelling or source containment. A result's own resolved
-     installations stay first (largest-first); callee installs for
-     the same result extend the set. *)
+  (* Lane 69 r12 (review r11 B1): a result's installation set is the
+     union over the body's OWN return points only — the resolved
+     dominating installations. A nested callee's installs already
+     flow through the return-point scope (the call's result rebinder
+     carries them, killed by the body's later writes exactly like the
+     pasted form); unioning the callee's stored set again resurrects
+     installs the body overwrote, and the largest-first tag then names
+     the stale one. *)
+  (* Lane 69 r12 (review r11 B2): a transitive SEARCH record
+     propagates to this body's callers only while its binder is not
+     live here. A record settled at every nested anchor carrying it
+     ([search_covered] above) evaluates where its binder is live, so
+     an outer call-site copy — evaluated in a scope where the binder
+     is not live — must not be planted for it. *)
+  let search_covered q =
+    match Hashtbl.find_opt search_cover_total q with
+    | None -> false
+    | Some total -> (
+        total > 0
+        &&
+        match Hashtbl.find_opt search_cover_bound q with
+        | Some n -> n >= total
+        | None -> false)
+  in
   let union_lists own get =
     List.sort_uniq compare
       (own
@@ -6503,24 +6578,21 @@ let cbl84_collect_body_occs ~kname ~results body =
             | None -> [])
           !callees)
   in
-  let result_installs =
-    List.map
-      (fun (r, qs) ->
-        let extra =
-          List.concat_map
-            (fun g ->
-              match Hashtbl.find_opt Utils.cbl84_func_body_occs g with
-              | Some (o : Utils.cbl84_body_occs) -> (
-                  match List.assoc_opt r o.result_installs with
-                  | Some qs -> qs
-                  | None -> [])
-              | None -> [])
-            !callees
-        in
-        (r, List.sort_uniq compare (qs @ extra)))
-      result_installs
+  let union_searches own =
+    let extra =
+      List.concat_map
+        (fun g ->
+          match Hashtbl.find_opt Utils.cbl84_func_body_occs g with
+          | Some (o : Utils.cbl84_body_occs) ->
+              List.map
+                (fun (sq, b) -> (sq, b || search_covered sq))
+                o.searches
+          | None -> [])
+        !callees
+    in
+    List.sort_uniq compare (own @ extra)
   in
-  { Utils.searches = union_lists (List.rev !searches) (fun o -> o.searches);
+  { Utils.searches = union_searches (List.rev !searches);
     uses = union_lists (List.rev !uses) (fun o -> o.uses);
     writes = union_lists (List.rev !writes) (fun o -> o.writes);
     result_installs

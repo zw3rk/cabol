@@ -133,6 +133,10 @@ val cbl84_record_searchref_copy :
   Cabol_common.Ast.loc ->
   int
 
+(** Lane 69 r12 (review r11 B2): the original body record sequence
+    behind a call-site SEARCH copy (see the .ml comment). *)
+val cbl84_searchref_orig_seq : int -> int option
+
 (** Lane 69 r9, rule 1: exact occurrence identity (see the .ml
     comment). Binder nodes carry [(name, install-sequence)] pairs;
     read/argument leaves carry [sequence] lists. Physical identity;
