@@ -16,7 +16,21 @@ include Residual_sc_narrowing
 let error_outcome ?line ?(code = "ABAS-RESIDUAL-SC") ?(filename = "") msg =
   Dsl.error_outcome ~code ~language_id:"adabasic" ?line ~filename msg
 
-let try_compile_with ?requested_optimization ?residual_mode ?output_file ?filename (src : string) =
+(* FAM-1 (lane 89): the narrowing surface (PLUTUS V3 / CONTEXT ... AS
+   SCRIPTCONTEXT / WITH ...) is retired. The facade-level retirement text
+   names the same forward CONTRACT surface as the CLI diagnostic; the
+   command-specific CLI wrapper lives in [Adabasic_canonical_cli]. *)
+let narrowing_retired_message =
+  "the narrowing surface (PLUTUS V3 / CONTEXT ... AS SCRIPTCONTEXT / \
+   WITH ...) is retired; rewrite on the forward surface CONTRACT ... \
+   TARGET PlutusV3 ... VALIDATOR ... SPENDING CONTEXT ... (model: \
+   examples/adabasic/identity/vesting_fc01.abas)"
+
+(* FAM-1 (lane 89): ?output_file is retained for signature compatibility
+   but no longer consumed: the narrowing compile was its only user and the
+   narrowing surface is retired (no artifact is produced on any route). *)
+let try_compile_with ?requested_optimization ?residual_mode
+    ?output_file:(_ : string option) ?filename (src : string) =
   (* S4: the honesty stamp is selected by an explicit caller flag and/or the
      source's parsed MODE directive — never by comment text. The directive is
      pulled out of the numbered lines once, here, so every route below sees a
@@ -29,27 +43,18 @@ let try_compile_with ?requested_optimization ?residual_mode ?output_file ?filena
       | Error (msg, line) -> Some (error_outcome ?line msg)
       | Ok residual_mode ->
           if is_narrowing_candidate src then
-            (* The narrowing route goes first: its WITH lines and named
-               CONTEXT are unknown lines on every earlier route, so a
-               narrowing source would otherwise die with a generic scanner
-               error instead of this route's located diagnostics. The record
-               and legacy routes below are untouched and still take
-               everything they ever took. The compile still runs under the
-               shared guard: an internal Invalid_argument becomes a located
-               refusal instead of a CLI crash (S6). *)
-            match parse_narrowing_program lines with
-            | Error (msg, line) ->
-                Some (error_outcome ?line ~code:"ABAS-SC-NARROW" msg)
-            | Ok program -> (
-                match resolve_narrowing_program program with
-                | Error (msg, line) ->
-                    Some (error_outcome ?line ~code:"ABAS-SC-NARROW" msg)
-                | Ok resolved ->
-                    Some
-                      (Dsl.guarding_route ~code:"ABAS-SC-NARROW"
-                         ~language_id:"adabasic" (fun () ->
-                              compile_narrowing_program_with ?requested_optimization ~residual_mode
-                                ?output_file ?filename ~source:src resolved)))
+            (* FAM-1 (lane 89): the narrowing surface is retired. Narrowing
+               candidates are recognized only to issue the located
+               ABAS-SURFACE-RETIRED diagnostic naming the forward CONTRACT
+               surface; no artifact is produced on any route. *)
+            let line =
+              match lines with
+              | (first, _) :: _ -> Some first
+              | [] -> None
+            in
+            Some
+              (error_outcome ?line ~code:"ABAS-SURFACE-RETIRED" ?filename
+                 narrowing_retired_message)
           else if is_record_candidate src then
             (* The record route is tried before the legacy scanner: its
                declarations (PLUTUS / DATUM TYPE / CONTEXT / REDEEMER lines)
@@ -76,5 +81,5 @@ let try_compile_with ?requested_optimization ?residual_mode ?output_file ?filena
             | Residual_mint mint ->
                 Some (compile_mint_with ?requested_optimization ~residual_mode mint))
 
-let try_compile ?residual_mode ?output_file ?filename __p1 =
-  try_compile_with ?residual_mode ?output_file ?filename __p1
+let try_compile ?residual_mode ?output_file:(_ : string option) ?filename __p1 =
+  try_compile_with ?residual_mode ?output_file:None ?filename __p1
