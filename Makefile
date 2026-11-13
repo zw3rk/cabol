@@ -594,9 +594,27 @@ pascard: ## Build the pascard CLI (public_name pascard; also via make install)
 	@echo "Built: _build/default/src/pascard/pascard_main.exe"
 	@echo "Run:   dune exec -- pascard …   |   after 'make install': pascard …"
 
-examples-pascard: pascard ## Compile every examples/pascard/*.pascard via pascard CLI (v2 only; excludes legacy/)
-	@echo "Compiling examples/pascard/ (v2 product surface)..."
-	@for f in examples/pascard/*.pascard; do \
+# FAM-1 retirement (lane l88): decision-blocked sources are excluded from
+# the compile/check gates until the controller picks their rewrite (lane
+# report DECISIONS NEEDED, decisions-1b/dispatch-3/gap-4 drafts). Each file
+# rejoins its gate with its kept rewrite; the exclusion is explicit so the
+# gate keeps checking everything decided.
+PASCARD_DECISION_BLOCKED_EXAMPLES = \
+  examples/pascard/canonical_claim_v2.pascard \
+  examples/pascard/canonical_recovery_vault.pascard \
+  examples/pascard/shared_paid_to.pascard
+PASCARD_DECISION_BLOCKED_PORTS = \
+  examples/family/contracts/FC02-hello-owner/pascard/port.pascard \
+  examples/family/contracts/FC04-nft-mint-one-shot/pascard/port.pascard \
+  examples/family/contracts/FC05-vault-claim-cancel/pascard/vault.pascard \
+  examples/family/contracts/FC05-vault-claim-cancel/pascard/claim.pascard \
+  examples/family/contracts/FC06-htlc-hashlock/pascard/port.pascard
+PASCARD_GATE_EXAMPLES = $(filter-out $(PASCARD_DECISION_BLOCKED_EXAMPLES),$(wildcard examples/pascard/*.pascard))
+PASCARD_GATE_PORTS = $(filter-out $(PASCARD_DECISION_BLOCKED_PORTS),$(wildcard examples/family/contracts/*/pascard/*.pascard))
+
+examples-pascard: pascard ## Compile decided examples/pascard/*.pascard via pascard CLI (locked surface; excludes legacy/ + decision-blocked)
+	@echo "Compiling examples/pascard/ (locked product surface)..."
+	@for f in $(PASCARD_GATE_EXAMPLES); do \
 		base=$$(basename "$$f"); \
 		echo "  $$f → /tmp/pascard_ex_$${base}.uplc"; \
 		dune exec -- pascard compile "$$f" \
@@ -604,17 +622,21 @@ examples-pascard: pascard ## Compile every examples/pascard/*.pascard via pascar
 	done
 	@echo OK
 
-check-pascard: pascard ## pascard check all current-surface fixtures, examples and family ports
-	@echo "Checking current-surface PasCard (fixtures, examples, family ports)..."
-	@for f in test/pascard/fixtures/vesting_narrowing.pascard test/pascard/fixtures/vesting_script_record.pascard examples/pascard/*.pascard examples/family/contracts/*/pascard/*.pascard test/family/locked_fc01/*.pascard; do \
+check-pascard: pascard ## pascard check decided current-surface examples and family ports
+	@echo "Checking current-surface PasCard (decided examples, family ports)..."
+	@for f in $(PASCARD_GATE_EXAMPLES) $(PASCARD_GATE_PORTS) test/family/locked_fc01/*.pascard; do \
 		dune exec -- pascard check "$$f" || exit 1; \
 	done
 	@echo OK
-# NOTE (lane 49, P3): the retired v1 fixtures under test/pascard/fixtures/
-# (accept, c01_*, require_*, ...) are deliberately NOT listed here: they
-# refuse with PASC-CLI-LEGACY-RETIRE by design, pinned as expected refusals
-# in test/pascard/test_rt_p1_legacy_retire.ml and
-# test/pascard/test_l31_legacy_fence.ml (run under make test-pascard).
+# NOTE (lane 49, P3; lane 88, FAM-1): the retired v1 fixtures under
+# test/pascard/fixtures/ (accept, c01_*, require_*, ...) are deliberately
+# NOT listed here: they refuse with PASC-CLI-LEGACY-RETIRE by design,
+# pinned as expected refusals in test/pascard/test_rt_p1_legacy_retire.ml
+# and test/pascard/test_l31_legacy_fence.ml (run under make test-pascard).
+# The retired narrowing/script-record fixtures (vesting_narrowing,
+# vesting_script_record) are likewise NOT listed: the retired routes
+# refuse with PASC-SURFACE-RETIRED by design, pinned in
+# test/pascard/test_parse_route_ownership.ml.
 
 test-pascard-examples: examples-pascard ## Gate: examples/pascard compile (depends on examples-pascard)
 
