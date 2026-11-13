@@ -1,23 +1,60 @@
-% FC05 vault — one Constr claim/cancel Horn program (marker: selected_claim/selected_cancel).
-% Redeemer: Constr 0 [] Claim, Constr 1 [] Cancel. Spending Just-datum:
-% Constr 0 [beneficiary bytes, custodian bytes, deadline int, minimum int].
-% Claim reads beneficiary/deadline/minimum; Cancel reads custodian only.
-pred tx_signatory(payment_key_hash::out) is nondet.
-pred tx_redeemer_constr(integer::out) is semidet.
-pred claim_tag(integer::in) is semidet.
-pred cancel_tag(integer::in) is semidet.
-pred vault_datum(payment_key_hash::out, payment_key_hash::out, integer::out, integer::out) is semidet.
-pred tx_validity_lower(integer::out) is semidet.
-pred tx_output(payment_key_hash::out, integer::out) is nondet.
-pred selected_claim(integer::out) is semidet.
-pred selected_cancel(integer::out) is semidet.
-pred fc05_claim(integer::out, integer::out) is semidet.
-pred fc05_cancel(payment_key_hash::out) is semidet.
+% FC05 vault dispatch — locked module (FAM-1 rewrite of the Mercury
+% typed source). One Constr claim/cancel program: redeemer Constr 0 is the
+% claim leg, Constr 1 the cancel leg; operands come from the Spending
+% Just-datum Constr 0 [beneficiary, custodian, deadline, minimum].
+:- module(fc05_vault_dispatch, [vault/1]).
+:- use_module(cardano_plutus_v3).
+:- use_module(vault_datum_v1).
+
+:- plutus(v3).
+:- export_validator(vault/1).
+:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- predicate(claim_tag/1).
+:- argument(claim_tag/1, 1, integer, in).
+:- determinism(claim_tag/1, semidet).
+:- predicate(cancel_tag/1).
+:- argument(cancel_tag/1, 1, integer, in).
+:- determinism(cancel_tag/1, semidet).
+:- predicate(selected_claim/1).
+:- argument(selected_claim/1, 1, integer, out).
+:- determinism(selected_claim/1, semidet).
+:- predicate(selected_cancel/1).
+:- argument(selected_cancel/1, 1, integer, out).
+:- determinism(selected_cancel/1, semidet).
 
 claim_tag(0).
 cancel_tag(1).
 
-selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).
-selected_cancel(Action) :- tx_redeemer_constr(Action), cancel_tag(Action).
-fc05_claim(Paid, Lower) :- selected_claim(Action), vault_datum(Ben, Cust, Deadline, Minimum), tx_signatory(Ben), sum(tx_output(Ben, Amount), Amount, Paid), Paid >= Minimum, tx_validity_lower(Lower), Lower >= Deadline.
-fc05_cancel(Pkh) :- selected_cancel(Action), vault_datum(Ben, Pkh, Deadline, Minimum), tx_signatory(Pkh).
+selected_claim(Action) :-
+    tx_redeemer_constr(Action),
+    claim_tag(Action).
+
+selected_cancel(Action) :-
+    tx_redeemer_constr(Action),
+    cancel_tag(Action).
+
+vault(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vault_datum(Beneficiary, _Custodian, Deadline, Minimum)))
+    )
+) :-
+    selected_claim(_Action),
+    tx_signer(TxInfo, Beneficiary),
+    sum(tx_output(Beneficiary, Amount), Amount, Paid),
+    Paid >= Minimum,
+    tx_validity_start(TxInfo, From),
+    From >= Deadline.
+
+vault(
+    script_context(
+        TxInfo,
+        _Redeemer,
+        spending_script(_TxOutRef,
+                        just(vault_datum(_Beneficiary, Custodian, _Deadline, _Minimum)))
+    )
+) :-
+    selected_cancel(_Action),
+    tx_signer(TxInfo, Custodian).

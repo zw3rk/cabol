@@ -1028,6 +1028,71 @@ let test_fc05_cancel_pascard _ =
   assert_bool "cancel +" (Eval_reference.is_unit_success (eval_arts a sc_ok));
   assert_bool "cancel −" (Eval_reference.is_failure (eval_arts a sc_bad))
 
+(** {1 FC05 vault claim/cancel cardalog} *)
+
+(** The locked FC05 claim/cancel must agree with the pascard reference on
+    every vector (lane 91 verdict preservation). In particular the
+    identical-row split (25+25) rejects on both routes while the distinct
+    split (20+30) accepts on both. *)
+let fc05_claim_vectors =
+  [
+    ("ok", [ frozen_ben ], 2000, [ (frozen_ben, 50) ], true);
+    ("underpaid", [ frozen_ben ], 2000, [ (frozen_ben, 5) ], false);
+    ("wrong-signer", [ frozen_cust ], 2000, [ (frozen_ben, 50) ], false);
+    ("early", [ frozen_ben ], 0, [ (frozen_ben, 50) ], false);
+    ("unpaid", [ frozen_ben ], 2000, [], false);
+    ( "split-identical",
+      [ frozen_ben ],
+      2000,
+      [ (frozen_ben, 25); (frozen_ben, 25) ],
+      false );
+    ( "split-distinct",
+      [ frozen_ben ],
+      2000,
+      [ (frozen_ben, 20); (frozen_ben, 30) ],
+      true );
+    ("other-paid", [ frozen_ben ], 2000, [ (frozen_other, 50) ], false);
+  ]
+
+let check_fc05_cardalog ~label filename =
+  let a =
+    assert_arts ~label
+      (compile_cardalog
+         (read_file
+            (fam_path [ "contracts"; "FC05-vault-claim-cancel"; "cardalog"; filename ])))
+  in
+  List.iter
+    (fun (case, signatories, lower, outputs, expect) ->
+      let ctx = sc ~signatories ~validity_lower:lower ~output_addrs:outputs in
+      let got = Eval_reference.is_unit_success (eval_arts a ctx) in
+      assert_bool (Printf.sprintf "%s %s: got %b want %b" label case got expect)
+        (got = expect))
+    fc05_claim_vectors
+
+let test_fc05_vault_claim_cardalog _ =
+  check_fc05_cardalog ~label:"FC05 cardalog claim" "claim.clog"
+
+let test_fc05_vault_cancel_cardalog _ =
+  let a =
+    assert_arts ~label:"FC05 cardalog cancel"
+      (compile_cardalog
+         (read_file
+            (fam_path [ "contracts"; "FC05-vault-claim-cancel"; "cardalog"; "cancel.clog" ])))
+  in
+  List.iter
+    (fun (case, signatories, expect) ->
+      let ctx =
+        sc ~signatories ~validity_lower:2000 ~output_addrs:[ (frozen_other, 1) ]
+      in
+      let got = Eval_reference.is_unit_success (eval_arts a ctx) in
+      assert_bool (Printf.sprintf "FC05 cardalog cancel %s: got %b want %b" case got expect)
+        (got = expect))
+    [
+      ("ok", [ frozen_cust ], true);
+      ("wrong-signer", [ frozen_ben ], false);
+      ("nobody", [], false);
+    ]
+
 (** {1 Cross-language shared native examples}
 
     [examples/<lang>/shared_*.<ext>] is the shared native corpus: the same
@@ -1680,6 +1745,8 @@ let suite =
          >:: test_fc07_karda_compile_auto_enforces_one_field_gift_datum;
          "FC05 vault claim residual pascard" >:: test_fc05_vault_claim_pascard;
          "FC05 vault cancel residual pascard" >:: test_fc05_cancel_pascard;
+         "FC05 vault claim cardalog" >:: test_fc05_vault_claim_cardalog;
+         "FC05 vault cancel cardalog" >:: test_fc05_vault_cancel_cardalog;
          "shared examples exist in every language"
          >:: test_shared_examples_exist_in_every_language;
          "shared examples agree on vectors"
