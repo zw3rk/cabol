@@ -1033,6 +1033,49 @@ history: the negative importability pins in
 `test_adabasic_installed_api.ml` (the boundary that proves they stay
 gone) and historical review docs. No code change.
 
+### DEBT-ABAS-FUSED-SIGNER-WALK: fusing signer validation into the membership walk (possible future cost item, 2026-11-13)
+
+Idea (lane 83 item 5, commit `a5b4b9e3d`, reverted by controller ruling
+on review r1 `lode/critical-review/adabasic-sweep/REVIEW.md`, REVISE):
+`with_signers` bound the decoded signatories without the standalone
+per-element validation walk; `lower_signer_present` validated each
+element (Data kind probe under the same fault-guard/D2 gates, unBData,
+28-byte keyhash length with the same explicit rejects) and threaded a
+matched flag through the same pass — one list walk instead of two.
+Measured saving on the 12-case survey: locked-fc01 vesting_claim
+-1,328.97 lovelace at default / -219.76 at -O1; 11/12 artifacts
+byte-identical at both levels.
+
+Review counterexamples any revival must fix (B1/B2/B3):
+
+1. B1 — skipped validation: the fused walk runs only when a membership
+   call executes, so a membership in an untaken branch (`branch.abas`,
+   `or.abas`, `any-branch.abas`: `IF Ctx.ValidityStart >= D.Deadline`
+   takes ACCEPT while `REQUIRE D.Beneficiary IN Ctx.Signers` sits in the
+   dead branch) skips element validation entirely — malformed
+   signatories (bad bytes lengths 0/27/29, all four non-bytes Data kinds
+   before/after/between matches) accept where BASE rejects. A revival
+   must keep eager validation of every element whenever BASE validates,
+   on every accepting path. Also flips rejection kind on combined
+   faults (29-byte signer after a match + bad validity range: BASE's
+   explicit key-hash rejection becomes an evaluator fault at default).
+2. B2 — strengthened `--unchecked`: the fused membership always
+   length-checks and walks the full suffix, ignoring the
+   ledger-context/txinfo-arity suppression that previously bypassed
+   validation — BASE successes under `--unchecked=ledger-context` /
+   `txinfo-arity` become rejections. A revival must keep each
+   `--unchecked` policy's accept set exactly.
+3. B3 — higher fees on accepting rows: +49.1 (locked, 14 signers, match
+   first, default), +58.7 (O1), +673.5 (two membership checks, 1
+   signer, default), +1,323.7 (ledger-context off), +1,957.2/+4,096.7
+   (32 signers, first match, default/O1). Repeated membership calls
+   repeat validation BASE did once, and the tail keeps walking after a
+   match.
+
+Revival gate: eager validation on every BASE-validated path, exact
+`--unchecked` accept sets, no fee rise on any accepting row, and the
+reviewer's full differential matrix green.
+
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 
 Surfaced by the R9 twin convergence work (`fb1c010dd`); controller decisions
@@ -1521,6 +1564,18 @@ in ANSI bold without the quotes and the text does not match. With
 `OCAML_COLOR=never` the same cases pass. Fix direction: set
 `OCAML_COLOR=never` in the test's child environment, or strip ANSI
 sequences before matching. The assertion itself stays.
+
+**RESOLVED 2026-11-13 (lane 83, item 2).** Both halves of the fix direction
+were already in the harness (commits `070c99b32`, `4c835880f`) and are now
+verified, not just present: every child compiler command carries
+`OCAML_COLOR=never` in its own command string (never `putenv`, which would
+trip OUnit's environment check) and every captured stream passes through
+`strip_ansi`; all exact-match pins are unchanged. Proof: the full
+`adabasic-installed-api` suite (34 tests) passes with `OCAML_COLOR=always`
+and `TERM=xterm-256color` in the parent environment, and raw
+`OCAML_COLOR=always` output was shown to exhibit exactly the reported
+failure mode (bold without quotes: `Error: Unbound module Cabol_adabasic…`
+does not match the pinned `Error: Unbound module "Cabol_adabasic…"`).
 
 ## Default-O3 lane: follow-ups (2026-10-17)
 
