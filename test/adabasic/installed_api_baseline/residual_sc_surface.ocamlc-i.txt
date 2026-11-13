@@ -164,6 +164,14 @@ val compile_record_program_with :
 val compile_record_program :
   ?residual_mode:Arts.residual_mode ->
   record_program -> Cabol_backend.Compile.compile_outcome
+val route_record_source :
+  retire:bool ->
+  retired_message:string ->
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  residual_mode:Arts.residual_mode ->
+  ?filename:string ->
+  lines:(int * string) list ->
+  unit -> Cabol_backend.Compile.compile_outcome option
 module L = Cabol_common.Ledger_v3
 type narrow_kind =
   Residual_sc_narrowing.narrow_kind =
@@ -295,11 +303,21 @@ val compile_narrowing_program :
   ?filename:string ->
   ?source:string ->
   resolved_narrowing -> Cabol_backend.Compile.compile_outcome
+val route_narrowing_source :
+  retire:bool ->
+  retired_message:string ->
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  residual_mode:Arts.residual_mode ->
+  ?output_file:string ->
+  ?filename:string ->
+  lines:(int * string) list ->
+  string -> Cabol_backend.Compile.compile_outcome option
 val error_outcome :
   ?line:int ->
   ?code:string ->
   ?filename:string -> string -> Cabol_backend.Compile.compile_outcome
 val narrowing_retired_message : string
+val retirement_enabled : bool ref
 val try_compile_with :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?residual_mode:Arts.residual_mode ->

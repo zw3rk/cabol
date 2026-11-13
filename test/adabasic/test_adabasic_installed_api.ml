@@ -191,9 +191,15 @@ let baseline_interfaces =
     (* EP-ADABASIC M3: Redeemer_constr_tag joins expr_node (bindless
        SELECT CASE dispatch over the synthesized tag). Additive only;
        digest re-pinned on purpose. *)
+    (* Lane 89 r2 (FAM-1 parity): the redeemer value views
+       (Redeemer_int/Redeemer_time/Redeemer_key) and the script field
+       views (Script_ref/Script_ref_id/Script_policy) join expr_node
+       (the forward CONTRACT reads of the older routes' bare redeemer,
+       REF.ID, and POLICY). Additive only; digest re-pinned on
+       purpose. *)
     (* Ruling 23, 2026-10-14: Transaction_outputs.max_outputs is a
        Z.t option. Omitted UP TO is None. Digest re-pinned. *)
-    ("basic_core.mli", "e2f28aa6fc327e3960a5ce6a5b15576f");
+    ("basic_core.mli", "e399cd9b23384b80950c4e81d7bb527f");
     ("basic_core_explain.mli", "fabe6b615c889a8bbd254f214ef32e48");
     (* Lane 50 round 2 (R2): the FC01 vesting envelope predicate
        exact_envelope joins the interface for the plain-compile
