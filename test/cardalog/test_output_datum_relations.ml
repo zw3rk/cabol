@@ -24,7 +24,26 @@ module F = Cabol_cardalog.Fact_catalog
 module T = Cabol_kernel.Types
 module C = Cabol_cardalog.Checked
 
-let pkh value = T.Pub_key_hash.of_string value
+(* FAM-2 (lane 91): on the typed route a key position takes only a
+   56-hex string literal or a declared key — never a free atom. Short
+   fixture names are zero-padded to 28 bytes; rows use the padded bytes
+   and sources spell the same bytes as hex strings. *)
+let pad28 name =
+  let length = String.length name in
+  if length = 0 || length >= 28 then
+    failwith "output-datum fixture key must be 1-27 bytes";
+  name ^ String.make (28 - length) '\000'
+
+let hex_of_bytes bytes =
+  let buffer = Buffer.create (String.length bytes * 2) in
+  String.iter
+    (fun c -> Buffer.add_string buffer (Printf.sprintf "%02x" (Char.code c)))
+    bytes;
+  Buffer.contents buffer
+
+let pkh name = T.Pub_key_hash.of_string (pad28 name)
+let key_lit name = "\"" ^ hex_of_bytes (pad28 name) ^ "\""
+let contract_lit = key_lit "contract"
 
 let signatory_decl = "pred tx_signatory(payment_key_hash::out) is nondet."
 
@@ -254,7 +273,8 @@ let test_wrong_tag_read_fails_closed _ =
       (datum_integer_module ^ "\
         pred advance_tag_1(integer::out) is semidet.\n\
         advance_tag_1(NextDeadline) :-\n\
-          tx_output_datum_integer(contract, 1, 1, NextDeadline).\n")
+          tx_output_datum_integer("
+       ^ contract_lit ^ ", 1, 1, NextDeadline).\n")
   in
   let result = execute analysis in
   assert_equal [] (rows_of result "advance_tag_1");
@@ -282,7 +302,8 @@ let test_out_of_arity_index_read_fails_closed _ =
       (datum_integer_module ^ "\
         pred read_third_field(integer::out) is semidet.\n\
         read_third_field(Value) :-\n\
-          tx_output_datum_integer(contract, 0, 2, Value).\n")
+          tx_output_datum_integer("
+       ^ contract_lit ^ ", 0, 2, Value).\n")
   in
   assert_equal [] (rows_of (execute analysis) "read_third_field")
 
@@ -295,7 +316,8 @@ let test_wrong_field_type_read_fails_closed _ =
       (datum_integer_module ^ "\
         pred owner_as_integer(integer::out) is semidet.\n\
         owner_as_integer(Value) :-\n\
-          tx_output_datum_integer(contract, 0, 0, Value).\n")
+          tx_output_datum_integer("
+       ^ contract_lit ^ ", 0, 0, Value).\n")
   in
   let bytes_analysis =
     analyze ~outputs:[ (contract_party, Z.of_int 100) ]
@@ -303,7 +325,8 @@ let test_wrong_field_type_read_fails_closed _ =
       (datum_bytes_module ^ "\
         pred deadline_as_bytes(string::out) is semidet.\n\
         deadline_as_bytes(Value) :-\n\
-          tx_output_datum_bytes(contract, 0, 1, Value).\n")
+          tx_output_datum_bytes("
+       ^ contract_lit ^ ", 0, 1, Value).\n")
   in
   assert_equal []
     (rows_of (execute analysis) "owner_as_integer");
@@ -334,8 +357,10 @@ let test_datum_tag_enumeration_materializes_concrete_rows _ =
         | _ -> false)
       rows
   in
-  assert_bool "contract carries Constr 0" (has_party_tag "contract" Z.zero);
-  assert_bool "vault carries Constr 2" (has_party_tag "vault" (Z.of_int 2));
+  assert_bool "contract carries Constr 0"
+    (has_party_tag (pad28 "contract") Z.zero);
+  assert_bool "vault carries Constr 2"
+    (has_party_tag (pad28 "vault") (Z.of_int 2));
   let relation = relation_of result "tx_output_datum" in
   (match relation.E.rows with
    | row :: _ ->
@@ -352,7 +377,8 @@ let test_integer_field_read_materializes_the_typed_field _ =
       (datum_integer_module ^ "\
         pred deadline(integer::out) is semidet.\n\
         deadline(Value) :-\n\
-          tx_output_datum_integer(contract, 0, 1, Value).\n")
+          tx_output_datum_integer("
+       ^ contract_lit ^ ", 0, 1, Value).\n")
   in
   match rows_of (execute analysis) "deadline" with
   | [ [ F.Integer deadline ] ] -> assert_equal (Z.of_int 2500) deadline
@@ -373,7 +399,7 @@ let test_bytes_field_join_verifies_the_next_owner _ =
       agreed_next_owner(\"aabb\").\n\
       pred pays_to_agreed_owner(string::out) is semidet.\n\
       pays_to_agreed_owner(Owner) :-\n\
-        tx_output_datum_bytes(contract, 0, 0, Owner),\n\
+        tx_output_datum_bytes(" ^ contract_lit ^ ", 0, 0, Owner),\n\
         agreed_next_owner(Owner).\n"
   in
   let owners_match =
@@ -611,7 +637,8 @@ let test_negative_tag_literal_is_a_located_malformed_read _ =
   let source =
     datum_integer_module ^ "\
       pred bad(integer::out) is semidet.\n\
-      bad(Value) :- tx_output_datum_integer(contract, -1, 0, Value).\n"
+      bad(Value) :- tx_output_datum_integer("
+       ^ contract_lit ^ ", -1, 0, Value).\n"
   in
   let error = expect_error source "CLOG-E2940" in
   let line, column = locate source "-1" in
@@ -623,7 +650,8 @@ let test_negative_index_literal_is_a_located_malformed_read _ =
   let source =
     datum_integer_module ^ "\
       pred bad(integer::out) is semidet.\n\
-      bad(Value) :- tx_output_datum_integer(contract, 0, -2, Value).\n"
+      bad(Value) :- tx_output_datum_integer("
+       ^ contract_lit ^ ", 0, -2, Value).\n"
   in
   let error = expect_error source "CLOG-E2941" in
   let line, column = locate source "-2" in
@@ -635,7 +663,8 @@ let test_negative_tag_literal_in_bytes_read_is_located _ =
   let source =
     datum_bytes_module ^ "\
       pred bad(string::out) is semidet.\n\
-      bad(Value) :- tx_output_datum_bytes(contract, -3, 0, Value).\n"
+      bad(Value) :- tx_output_datum_bytes("
+       ^ contract_lit ^ ", -3, 0, Value).\n"
   in
   let error = expect_error source "CLOG-E2940" in
   let line, column = locate source "-3" in
@@ -647,7 +676,8 @@ let test_negative_tag_literal_in_a_query_goal_is_located _ =
      as a rule body's (execution alone would fail closed without naming
      the literal). *)
   let source =
-    datum_integer_module ^ "?- tx_output_datum_integer(contract, -1, 0, V).\n"
+    datum_integer_module ^ "?- tx_output_datum_integer(" ^ contract_lit
+    ^ ", -1, 0, V).\n"
   in
   let error = expect_error source "CLOG-E2940" in
   let line, column = locate source "-1" in
@@ -712,7 +742,7 @@ let test_explain_reports_the_datum_limitation_and_tables _ =
 let test_registry_rejects_a_source_fact_over_a_datum_relation _ =
   ignore
     (expect_error
-       (datum_module ^ "tx_output_datum(contract, 0).\n")
+       (datum_module ^ "tx_output_datum(" ^ contract_lit ^ ", 0).\n")
        "CLOG-E2508")
 
 (* ------------------------------------------------------------------ *)
