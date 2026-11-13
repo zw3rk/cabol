@@ -799,34 +799,57 @@ claim(
   in
   expect_refusal "CLOG-E3003" 7 1 source |> ignore
 
-(* {5 Pre-lock regression: FC00–FC07 canonical examples unchanged} *)
+(* {5 Post-landing regression: FC00–FC07 canonical examples on their final routes} *)
 
-(* Recorded at the lane base (pre-landing build): every canonical cardalog
-   example still exits 1 with exactly this first diagnostic code after the
-   route landing — the narrowing, bounded-auth, and typed routes are
-   untouched by the landing. FAM-2/LD-D4 (lane 91) intentionally moves the
-   free-atom files below from CLOG-LC2-E-SHAPE to the located CLOG-E2013
-   key error: the rejection stands, earlier and located. *)
-let pre_lock_regression : (string * string) list =
-  [ ("examples/family/contracts/FC00-always-accept/cardalog/port.clog", "CLOG-E2001");
-    ("examples/family/contracts/FC01-vesting/cardalog/claim.clog", "CLOG-SC-NARROW-ROUTE");
-    ("examples/family/contracts/FC01-vesting/cardalog/port.clog", "CLOG-SC-NARROW-ROUTE");
-    ("examples/family/contracts/FC01-vesting/cardalog/refund.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC02-hello-owner/cardalog/port.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog", "CLOG-E2001");
-    ("examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog", "CLOG-E2013");
-    ("examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog", "CLOG-E2013");
-    ("examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog", "CLOG-E2013");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog", "CLOG-LC2-E-SHAPE");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-E2001");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog", "CLOG-E2013");
-    ("examples/family/contracts/FC07-gift-simple/cardalog/port.clog", "CLOG-SC-NARROW-ROUTE");
+(* FAM-1 (lane 91) moved twelve canonical examples to locked modules:
+   they check clean (exit 0). Five cannot move (no bytes-equality on
+   Data-typed values, no sha256 primitive, `:- primitive` library-only)
+   and stay typed: the product route retires them with exactly
+   CLOG-SURFACE-RETIRED. FAM-2/LD-D4 atom errors still fire on the
+   library route (Surface.compile) and on the locked route (CLOG-E3012);
+   the CLI check retires a typed source before atom-checking it, so the
+   retired diagnostic is what the user sees there. *)
+let pre_lock_regression_clean : string list =
+  [ "examples/family/contracts/FC00-always-accept/cardalog/port.clog";
+    "examples/family/contracts/FC01-vesting/cardalog/claim.clog";
+    "examples/family/contracts/FC01-vesting/cardalog/port.clog";
+    "examples/family/contracts/FC01-vesting/cardalog/refund.clog";
+    "examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog";
+    "examples/family/contracts/FC05-vault-claim-cancel/cardalog/cancel.clog";
+    "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog";
+    "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog";
+    "examples/family/contracts/FC06-htlc-hashlock/cardalog/refund.clog";
+    "examples/family/contracts/FC07-gift-simple/cardalog/port.clog";
+  ]
+
+let pre_lock_regression_retired : (string * string) list =
+  [ ("examples/family/contracts/FC02-hello-owner/cardalog/port.clog", "CLOG-SURFACE-RETIRED");
+    ("examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog", "CLOG-SURFACE-RETIRED");
+    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog", "CLOG-SURFACE-RETIRED");
+    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog", "CLOG-SURFACE-RETIRED");
+    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-SURFACE-RETIRED");
   ]
 
 let test_pre_lock_fc_examples_reject_with_their_recorded_codes _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
+  List.iter
+    (fun relative ->
+      let path = Filename.concat project_root relative in
+      let stdout, stderr, status = run_cli [ "check"; path ] in
+      assert_equal ~msg:(relative ^ " exit") 0 status;
+      assert_bool
+        (Printf.sprintf "%s checks clean on the locked route: %s" relative stdout)
+        (try
+           ignore (Str.search_forward (Str.regexp_string "\"route\":\"locked-surface\"") stdout 0);
+           true
+         with Not_found -> false);
+      assert_bool
+        (Printf.sprintf "%s has no refusal: %s" relative stderr)
+        (try
+           ignore (Str.search_forward (Str.regexp_string "CLOG-") stderr 0);
+           false
+         with Not_found -> true))
+    pre_lock_regression_clean;
   List.iter
     (fun (relative, expected_code) ->
       let path = Filename.concat project_root relative in
@@ -839,20 +862,21 @@ let test_pre_lock_fc_examples_reject_with_their_recorded_codes _ =
            ignore (Str.search_forward (Str.regexp_string needle) stderr 0);
            true
          with Not_found -> false))
-    pre_lock_regression
+    pre_lock_regression_retired
 
 let test_pre_lock_bounded_auth_still_checks _ =
-  (* FAM-2/LD-D4 (lane 91): the bounded-auth fixture's teaching atoms in
-     key positions are now a located check error (exit 1, CLOG-E2013), not
-     a green check. Item 2 rewrites the fixture to the locked surface. *)
+  (* FAM-1 (lane 91): the bounded-auth fixture stays on the retired typed
+     route (it is the corpus the retirement diagnostic fires on), so the
+     CLI check retires it (exit 1, CLOG-SURFACE-RETIRED), not a green
+     check. FAM-2/LD-D4 atom errors still fire on the library route. *)
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
   let fixture = Filename.concat project_root "test/cardalog/fixtures/lc2_bounded_auth.clog" in
   skip_if (not (Sys.file_exists fixture)) "bounded-auth fixture not present";
   let _stdout, stderr, status = run_cli [ "check"; fixture ] in
   assert_equal ~msg:"bounded-auth check exit" 1 status;
-  assert_bool "bounded-auth refuses with CLOG-E2013"
+  assert_bool "bounded-auth retires with CLOG-SURFACE-RETIRED"
     (try
-       ignore (Str.search_forward (Str.regexp_string "CLOG-E2013") stderr 0);
+       ignore (Str.search_forward (Str.regexp_string "CLOG-SURFACE-RETIRED") stderr 0);
        true
      with Not_found -> false)
 

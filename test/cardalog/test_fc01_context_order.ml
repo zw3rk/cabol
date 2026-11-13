@@ -36,7 +36,13 @@ let source_path =
       Filename.concat project_root
         "examples/family/contracts/FC01-vesting/cardalog/claim.clog"
 
-let beneficiary = Bytes.make 28 'b' |> Bytes.to_string
+(* FAM-1 (lane 91): the FC01 claim is a locked module enrolling the frozen
+   ben key, so the vectors sign with key bytes, never teaching atoms. *)
+let beneficiary =
+  let hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b" in
+  Bytes.init (String.length hex / 2) (fun i ->
+      Char.chr (int_of_string ("0x" ^ String.sub hex (i * 2) 2)))
+  |> Bytes.to_string
 
 let deadline_ms = 1000
 
@@ -105,18 +111,12 @@ let pluc_run ~label program data =
 let pluc_blob result =
   Bytes.to_string result.Pluc.stdout ^ Bytes.to_string result.Pluc.stderr
 
+(* FAM-1 (lane 91): the public `--source` profile is retired wholesale;
+   the locked claim publishes through the default product route. *)
 let compile_claim () =
-  let output = Filename.temp_file "clog_ctx_order_" ".uplc" in
-  Sys.remove output;
-  Fun.protect
-    ~finally:(fun () -> if Sys.file_exists output then Sys.remove output)
-    (fun () ->
-      match Tooling.compile_public_structured ~input_file:source_path ~output_file:output with
-      | Ok artifact -> artifact.Tooling.uplc_text
-      | Error failure ->
-          assert_failure
-            ("FC01 claim must compile: "
-            ^ Tooling.format_compile_failure failure))
+  match Tooling.compile_bounded_auth ~input_file:source_path with
+  | Ok artifact -> artifact.Tooling.uplc_text
+  | Error message -> assert_failure ("FC01 claim must compile: " ^ message)
 
 let test_accepting_vector _ =
   let program = compile_claim () in
