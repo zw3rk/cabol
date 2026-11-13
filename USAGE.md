@@ -1292,9 +1292,15 @@ family, `BYTESTRING-AND`/`BYTESTRING-OR`/`BYTESTRING-XOR`, and the
 keep their existing lowercase spellings (`CALL "data-equals"`, `CALL
 "blake2b_256"` — not `CALL "blake2b"`). Builtin names are
 case-sensitive: unlike data names, they are never folded. A spelling
-change never changes the compiled UPLC. Dynamic `CALL` targets compare
-exact bytes at run time as before, and the Midnight intrinsics (`CALL
-"GET-LOCAL-WITNESS"`, `FUNCTION PERSISTENT-HASH`) are unaffected.
+change never changes the compiled UPLC: rewritten tracked sources are
+byte-identical except CU-020 and CU-043, which are alpha-equivalent
+only at `-O1` (binder renaming only; same evaluated values). A dynamic
+`CALL` target whose value is statically known (a `WORKING-STORAGE` item
+with a `VALUE` literal that is never written) is checked like a literal
+`CALL`; a genuinely runtime-valued target still dispatches, with
+retired spellings mapped to the canonical builtin, so no compiled
+artifact faults. The Midnight intrinsics (`CALL "GET-LOCAL-WITNESS"`,
+`FUNCTION PERSISTENT-HASH`) are unaffected.
 Register entry: LD-C4 in
 `lode/language-family/corpus-translation-2026-09-17/sections/cabol.md`.
 

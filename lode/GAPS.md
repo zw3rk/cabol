@@ -434,11 +434,18 @@ diagnostics.
   the sole 88-level writer. Rationale: breaking grammar change.
 - **LD-C3** — bind LINKAGE roles by recognized names with position fallback
   that must diagnose. Rationale: behavioral binding-contract change.
-- **LD-C4** — IMPLEMENTED (user decision 2026-11-13, lane 92): one
-  canonical spelling per builtin FUNCTION/CALL name; alias spellings are
-  refused with a located TYPE009 naming the canonical (checker +
-  lowering; builtin names case-sensitive; Midnight intrinsics exempt).
-  Tracked sources rewritten to canonical with byte-identical UPLC.
+- **LD-C4** — IMPLEMENTED (user decision 2026-11-13, lane 92; r2
+  revision): one canonical spelling per builtin FUNCTION/CALL name
+  (84 canonical FUNCTION keys, 39-entry alias map; 108 canonical CALL
+  names); alias spellings are refused with a located TYPE009 naming
+  the canonical (checker + lowering; builtin names case-sensitive;
+  Midnight intrinsics exempt). A dynamic CALL target with a
+  statically-known VALUE literal that is never written is checked like
+  a literal CALL; genuinely runtime-valued targets dispatch through
+  retired-alias rows mapped to the canonical builtin (no fault).
+  Tracked sources rewritten to canonical with byte-identical UPLC,
+  except CU-020 and CU-043 which are alpha-equivalent only at `-O1`
+  (binder renaming only; same evaluated values).
   Regression: test/reg_LDC4_canonical_spellings.ml. Rationale: behavioral
   (breaks sources using aliases).
 - **LD-C5** — make `EXIT PERFORM` a compile error until it actually exits.

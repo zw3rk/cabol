@@ -446,6 +446,14 @@ let test_value_dynamic_canonical_digests _ =
            level))
     [ Opt4.default; Opt4.O1 ]
 
+(* The canonical FUNCTION count is 84 (84 builtin keys; the 39-entry
+   alias map holds only non-canonical spellings). *)
+let test_canonical_function_count _ =
+  assert_equal ~printer:string_of_int 84
+    (List.length Cabol_validation.Type_checker.supported_function_names);
+  assert_equal ~printer:string_of_int 108
+    (List.length Cabol_validation.Type_checker.canonical_call_names)
+
 (* Consistency: every checker canonical FUNCTION key resolves Canonical
    (no key shadowed by the alias map, no duplicate drift). *)
 let test_checker_function_keys_self_consistent _ =
@@ -541,6 +549,8 @@ let () =
            >:: test_value_dynamic_written_alias_digests;
            "value: dynamic canonical returns the digest"
            >:: test_value_dynamic_canonical_digests;
+           "canonical FUNCTION count is 84, CALL names 108"
+           >:: test_canonical_function_count;
            "checker FUNCTION keys self-consistent"
            >:: test_checker_function_keys_self_consistent;
            "checker CALL names dispatch in lowering"
