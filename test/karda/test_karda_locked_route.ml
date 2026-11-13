@@ -1311,18 +1311,6 @@ let test_locked_sourcemap_positions _ =
             ~path:rel src)
      with Invalid_argument message -> Error message)
 
-(** FAM-1: only the rewritten FC ports are on the locked surface (FC01
-    claim/port/refund, FC07 port). Every other FC port still ships its
-    retired source (canonical array, constr-dispatch, typed): those rows pin
-    the decided KARD-SURFACE-RETIRED refusal, and their locked rewrites are
-    tracked as STOPPED items needing a controller ruling. Locked rows still
-    pin successful compilation with artifacts. *)
-let locked_fc_ports =
-  [ "examples/family/contracts/FC01-vesting/karda/claim.karda";
-    "examples/family/contracts/FC01-vesting/karda/port.karda";
-    "examples/family/contracts/FC01-vesting/karda/refund.karda";
-    "examples/family/contracts/FC07-gift-simple/karda/port.karda" ]
-
 let test_fc00_fc07_regression _ =
   List.iter
     (fun rel ->
@@ -1334,20 +1322,10 @@ let test_fc00_fc07_regression _ =
             ~finally:(fun () -> close_in_noerr ic)
             (fun () -> really_input_string ic (in_channel_length ic))
         in
-        let is_locked_port = List.mem rel locked_fc_ports in
         match compile_auto ~path:rel src with
-        | Error message when not is_locked_port ->
-            assert_bool
-              (Printf.sprintf "regression %s: expected KARD-SURFACE-RETIRED"
-                 rel)
-              (contains_sub ~sub:"KARD-SURFACE-RETIRED" message)
         | Error message ->
             assert_failure
               (Printf.sprintf "regression %s: refused: %s" rel message)
-        | Ok _ when not is_locked_port ->
-            assert_failure
-              (Printf.sprintf
-                 "regression %s: retired route must not compile" rel)
         | Ok outcome ->
             assert_bool
               (Printf.sprintf "regression %s: artifacts present" rel)

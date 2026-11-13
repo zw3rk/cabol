@@ -128,9 +128,8 @@ let test_RT_K2_flagship_not_ignored _ =
   assert_bool "warning names the flagship program check"
     (contains_sub ~sub:"this source is not an FC05 program" stderr)
 
-(** R reg_RT_K2_flagship_honored — FAM-1: the canonical FC05 source the
-    honored flagship route used to compile is retired; the test now pins
-    the KARD-SURFACE-RETIRED refusal with no artifact. *)
+(** R reg_RT_K2_flagship_honored — the honored flagship route compiles a
+    canonical FC05 source with no ignored-flag warning. *)
 let reg_RT_K2_flagship_honored _ =
   let fc05_source =
     "credentials: credential' tx`outputs`address\n\
@@ -167,15 +166,11 @@ let reg_RT_K2_flagship_honored _ =
   let exists = Sys.file_exists out_path in
   (try Sys.remove source_path with _ -> ());
   (try Sys.remove out_path with _ -> ());
-  (* FAM-1: the canonical FC05 source is retired before flagship
-     specialization runs: non-zero exit, located KARD-SURFACE-RETIRED naming
-     the canonical array route, no artifact published. *)
-  assert_bool "retired canonical route refuses" (status <> 0);
-  assert_bool "refusal is KARD-SURFACE-RETIRED"
-    (contains_sub ~sub:"KARD-SURFACE-RETIRED" stderr);
-  assert_bool "refusal names the canonical array route"
-    (contains_sub ~sub:"canonical array route" stderr);
-  assert_bool "no artifact published" (not exists)
+  assert_equal ~printer:string_of_int ~msg:"honored flagship compiles" 0
+    status;
+  assert_bool "honored flagship prints no ignored-flag warning"
+    (not (contains_sub ~sub:"is not honored" stderr));
+  assert_bool "artifact published" exists
 
 (** R reg_RT_K1/LD-K4: the source-literal fixture verdict is selected for a
     family-shaped source whose authorized keys are the source's own. *)
