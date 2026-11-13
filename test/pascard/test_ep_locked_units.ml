@@ -19,10 +19,21 @@ module Ep_lower = Cabol_pascard.Ep_lower
 module Ep_units = Cabol_pascard.Ep_units
 module Ep_compile = Cabol_pascard.Ep_compile
 
+(* Workspace root discovered from the executable location (rb01 pattern):
+   the PASCARD_WORKSPACE_ROOT stanza variable expands to a path relative
+   to the action directory, which resolves into the build tree under dune
+   (only materialized deps visible there); exe-relative discovery always
+   lands on the source tree that holds the corpus. *)
 let workspace_root =
-  match Sys.getenv_opt "PASCARD_WORKSPACE_ROOT" with
-  | Some r when r <> "" -> r
-  | _ -> Sys.getcwd ()
+  let rec loop directory =
+    if Sys.file_exists (Filename.concat directory "dune-project") then directory
+    else
+      let parent = Filename.dirname directory in
+      if parent = directory then
+        failwith "could not find project root"
+      else loop parent
+  in
+  loop (Filename.dirname Sys.executable_name)
 
 let repo_path rel = Filename.concat workspace_root rel
 
@@ -234,13 +245,11 @@ let test_dispatch_corpus_locked_set _test_ctxt =
           | [] -> None)
   in
   assert_bool "baseline census is non-empty" (files <> []);
+  (* Census reads are loud: a missing baseline file is a guard failure,
+     not a silent non-locked vote (a silent "" once masked 152 files). *)
   let routed =
     List.filter
-      (fun path ->
-        let src =
-          try read_text (repo_path path) with Sys_error _ -> ""
-        in
-        Ep_compile.is_locked_surface src)
+      (fun path -> Ep_compile.is_locked_surface (read_text (repo_path path)))
       files
   in
   let sort = List.sort String.compare in

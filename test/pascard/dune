@@ -26,7 +26,7 @@
    test_gen6_hashlock test_gen7_purposes test_flat_signer_datum_boundary
    test_n1_compositions)
  (libraries cabol.pascard pascard_fixture_support pascard_legacy_regression
-   cabol.backend cabol.kernel cabol.uplc ounit2 unix)
+   cabol.backend cabol.kernel cabol.uplc ounit2 unix yojson)
  (deps
   ../../src/pascard/pascard_main.exe
   fake_pluc.sh
@@ -336,14 +336,17 @@
  (libraries cabol.pascard cabol.backend ounit2 unix)
  (deps
   ../../src/pascard/pascard_main.exe
-  ../../test/family/locked_fc01/family_vesting_claim.pascard)
+  ../../test/family/locked_fc01/family_vesting_claim.pascard
+  ../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard)
  (package cabol)
  (action
   (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
    (setenv PASCARD_LOCKED_FIXTURE
     %{dep:../../test/family/locked_fc01/family_vesting_claim.pascard}
-    (setenv OUNIT_RUNNER sequential
-     (run %{test}))))))
+    (setenv PASCARD_FC07_PORT
+     %{dep:../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test})))))))
 
 ; OX-E01/E03/E09 v2-only public route consolidation (RED then GREEN).
 (test

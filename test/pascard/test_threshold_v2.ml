@@ -1,6 +1,7 @@
 open OUnit2
 
 module V2 = Cabol_pascard.Canonical_v2
+module Pc = Cabol_pascard.Pascard
 module Opt = Cabol_common.Optimization_level
 module S = Cabol_pascard.Surface_ast
 module P = Cabol_pascard.Pascore
@@ -1032,6 +1033,23 @@ let strip_one_terminal_newline text =
     String.sub text 0 (String.length text - 1)
   else text
 
+(* Source maps embed the input/output paths: the CLI file paths differ
+   from the in-memory API defaults while the mappings are identical.
+   Mask the path envelope before comparing. *)
+let mask_map_paths label map_json =
+  match Yojson.Safe.from_string map_json with
+  | `Assoc fields ->
+      let masked =
+        List.map
+          (fun (name, value) ->
+            if String.equal name "sources" || String.equal name "file" then
+              (name, `String "<path>")
+            else (name, value))
+          fields
+      in
+      Yojson.Safe.to_string (`Assoc masked)
+  | _ -> assert_failure (label ^ ": source map is not a JSON object")
+
 let v2_project_root () =
   let rec search directory =
     let dune_project = Filename.concat directory "dune-project" in
@@ -1101,11 +1119,19 @@ let test_v2_cli_matrix _ =
           let cli_uplc = strip_one_terminal_newline (read_text output) in
           let cli_map = strip_one_terminal_newline (read_text map) in
           let source = read_text input in
+          (* fc03 is locked surface since b1: the public entry routes it
+             to the locked compiler; fc01 stays old-syntax on V2. *)
           let api = artifact (label ^ " API artifact")
-              (V2.compile_source ~filename:input ~output_file:output source) in
+              (if String.equal label "fc03" then Pc.compile_source source
+               else V2.compile_source ~filename:input ~output_file:output source)
+          in
           assert_equal ~msg:(label ^ " CLI/API UPLC") api.uplc_text cli_uplc;
-          assert_equal ~msg:(label ^ " CLI/API source map")
-            api.source_map_v3 (Some cli_map);
+          (match api.source_map_v3 with
+          | None -> assert_failure (label ^ " API source map missing")
+          | Some api_map ->
+              assert_equal ~msg:(label ^ " CLI/API source map")
+                (mask_map_paths label api_map)
+                (mask_map_paths label cli_map));
           assert_bool (label ^ " CLI map is valid")
             (match Envelope.validate_source_map_v3 cli_map with Ok metrics -> metrics.decoded_vlq_segments > 0 | Error _ -> false))
         [ ("fc03", fc03_path, `Input_first); ("fc01", fc01_path, `Flags_first) ];
@@ -1194,21 +1220,22 @@ let test_example_sources_read_nine_signers _ =
      FC03 authorizer credentials, so the vectors carry the decoded
      28-byte keys. *)
   let root = v2_project_root () in
+  (* Locked signatory walks demand 28-byte elements (FAM-2/LD-P3, as in
+     rb01): pad the teaching fillers so the boundary lists stay sharp. *)
+  let filler index = ("x" ^ string_of_int index) ^ String.make 26 '.' in
   let nine_two =
-    List.init 7 (fun index -> "x" ^ string_of_int index) @ [ a1_key; a2_key ]
+    List.init 7 (fun index -> filler index) @ [ a1_key; a2_key ]
   in
-  let nine_one =
-    List.init 8 (fun index -> "x" ^ string_of_int index) @ [ a1_key ]
-  in
+  let nine_one = List.init 8 (fun index -> filler index) @ [ a1_key ] in
   List.iter
     (fun relative ->
        let path = Filename.concat root relative in
        let source = read_text path in
        assert_bool (relative ^ " drops bounded")
          (not (contains_substring source "bounded"));
-       let arts =
-         artifact relative (V2.compile_source ~filename:relative source)
-       in
+       (* Both enrolled examples are locked surface since b1: compile
+          through the public route-aware entry, not the V2 old route. *)
+       let arts = artifact relative (Pc.compile_source source) in
        assert_eval (relative ^ " nine signers, two authorized last") "accept"
          arts (data nine_two);
        assert_eval (relative ^ " nine signers, one authorized") "reject" arts

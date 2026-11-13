@@ -4814,7 +4814,15 @@ let test_menhir_case_exhaustiveness _ =
   | Ok _ -> ()
 
 (* PASC-0: product examples are v2-only; legacy archive + fixtures use internal
-   Menhir/residual routes. *)
+   Menhir/residual routes. Since b1 four examples are locked surface: the
+   Menhir route refuses them by design, so they take the compile-only leg
+   (the route-aware compile entry parses them on the locked route). *)
+let has_uses_line src =
+  String.split_on_char '\n' src
+  |> List.exists (fun line ->
+         let line = String.trim line in
+         String.length line > 5 && String.sub line 0 5 = "uses ")
+
 let test_menhir_only_examples_and_fixtures _ =
   let list_pascard dir =
     try
@@ -4837,15 +4845,23 @@ let test_menhir_only_examples_and_fixtures _ =
       assert_bool ("product example is canonical v2: " ^ path)
         (is_canonical_v2_example path);
       let src = In_channel.with_open_text path In_channel.input_all in
-      match Pascard.Canonical_v2.parse ~filename:path src with
-      | Error error ->
-          assert_failure
-            (Printf.sprintf "canonical v2 parse fail %s: %s" path
-               (Cabol_pascard.Surface_bridge.error_to_string error))
-      | Ok _ ->
-          assert_artifacts_ok
-            ~label:("canonical v2 example " ^ Filename.basename path)
-            (Pascard.compile_file path))
+      if has_uses_line src then
+        (* Locked-surface rewrite (b1): the Menhir route refuses locked
+           shapes, so parseability is established through the route-aware
+           compile entry, which parses on the locked route. *)
+        assert_artifacts_ok
+          ~label:("locked example " ^ Filename.basename path)
+          (Pascard.compile_file path)
+      else
+        (match Pascard.Canonical_v2.parse ~filename:path src with
+        | Error error ->
+            assert_failure
+              (Printf.sprintf "canonical v2 parse fail %s: %s" path
+                 (Cabol_pascard.Surface_bridge.error_to_string error))
+        | Ok _ ->
+            assert_artifacts_ok
+              ~label:("canonical v2 example " ^ Filename.basename path)
+              (Pascard.compile_file path)))
     examples;
   List.iter
     (fun path ->
