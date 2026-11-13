@@ -763,19 +763,66 @@ let with_signers ?(policy = Policy.all_on) supply span ~txinfo_fields
     in
     let sp = Runtime.builder_span span in
   (* [sigs_tail] is the TxInfo tail after 8 advances, exposed by the
-     shape proof: heading it replaces the 8-tail [nth] re-descent. The
-     element checks live in the membership walk: the general route binds
-     the list here and validates + searches it in one fused pass (every
-     bound use is a membership search; anything else has no lowering). *)
+     shape proof: heading it replaces the 8-tail [nth] re-descent. *)
   (fun _fields ->
-     with_head supply span sigs_tail (fun signatories ->
-         let unlist_k = Pure.fresh supply "sig_unl_k" span in
-         let xs_list = Pure.fresh supply "sig_xs_list" span in
-         Builder.letcont sp unlist_k [ xs_list ] (body xs_list)
-           (kind signatories 2
-              (Builder.prim sp Cps.PUnListData [ v sp signatories ]
-                 unlist_k))))
-    txinfo_fields
+                 with_head supply span sigs_tail
+                   (fun signatories ->
+                     let unlist_k = Pure.fresh supply "sig_unl_k" span in
+                     let xs_list = Pure.fresh supply "sig_xs_list" span in
+                     let self = Pure.fresh supply "sig_self" span in
+                     let xs = Pure.fresh supply "sig_xs" span in
+                     let callback = Pure.fresh supply "sig_k" span in
+                     let null_k = Pure.fresh supply "sig_null_k" span in
+                     let is_null = Pure.fresh supply "sig_is_null" span in
+                     let head_k = Pure.fresh supply "sig_hd_k" span in
+                     let head = Pure.fresh supply "sig_hd" span in
+                     let bytes_k = Pure.fresh supply "sig_b_k" span in
+                     let bytes = Pure.fresh supply "sig_b" span in
+                     let tail_k = Pure.fresh supply "sig_tl_k" span in
+                     let tail = Pure.fresh supply "sig_tl" span in
+                     let done_ = Pure.fresh supply "sig_done" span in
+                     let loop_body =
+                       Builder.letcont sp null_k [ is_null ]
+                         (Builder.if_ sp (v sp is_null)
+                            (Builder.app sp (v sp callback)
+                               [ Builder.unit sp ])
+                            (Builder.letcont sp head_k [ head ]
+                               (Builder.letcont sp bytes_k [ bytes ]
+                                  (when_length_28 supply span bytes
+                                  (Builder.letcont sp tail_k [ tail ]
+                                     (Builder.app sp (v sp self)
+                                        [ v sp tail; v sp callback ])
+                                     (Builder.prim sp Cps.PTailList
+                                        [ v sp xs ] tail_k)))
+                                  (kind head 4
+                                     (Builder.prim sp Cps.PUnBData
+                                        [ v sp head ] bytes_k)))
+                               (Builder.prim sp Cps.PHeadList [ v sp xs ]
+                                  head_k)))
+                         (Builder.prim sp Cps.PNullList [ v sp xs ] null_k)
+                     in
+                     let loop = Pure.fresh supply "sig_loop" span in
+                     let lambda parameter term =
+                       Cps.TApp
+                         ( Cps.TValue (Cps.VBuiltin "lambda"),
+                           [ Cps.TVar parameter; term ] )
+                     in
+                     let fix term =
+                       Cps.TApp
+                         (Cps.TValue (Cps.VBuiltin "fix"), [ term ])
+                     in
+                     Builder.letcont sp unlist_k [ xs_list ]
+                       (Builder.let_ sp loop
+                          (fix
+                             (lambda self
+                                (lambda xs
+                                   (lambda callback loop_body))))
+                          (Builder.app sp (v sp loop)
+                             [ v sp xs_list;
+                               lambda done_ (body xs_list) ]))
+                       (kind signatories 2
+                          (Builder.prim sp Cps.PUnListData [ v sp signatories ]
+                             unlist_k)))) txinfo_fields
 
 (* Decode one interval Bound to (extended-tag, extended-fields,
    closure-tag): Constr 0 [Extended, Closure] with exact arity. *)
