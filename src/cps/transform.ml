@@ -2099,15 +2099,20 @@ type size_bound = {
 
 (** Lane 86: integer digit positions of a numeric picture: the 9/Z/*
     positions before V, plus trailing-P scaling ([9(3)PPP] holds
-    thousands up to 999000; a leading P block scales below 1 and
-    contributes no integer digits). A parenthesised repeat describes
+    thousands up to 999000. A parenthesised repeat describes
     the immediately preceding symbol only ([99(3)] is four positions,
     like [9(4)]; [9(2)9(3)] is five): unlike
     [Redefines_utils.pic_length] (kept byte-identical for the
     no-clause lowering) the run is NOT multiplied. An interior P is
     one implied zero; a P repeat before the first digit scales below
-    1 and contributes nothing. *)
-let size_int_digits intpart =
+    1 and contributes nothing.
+    Lane 86 r3 (review r2 F4): without an explicit V, a P before the
+    first digit puts the assumed decimal point before everything
+    (COBOL PICTURE scaling: [PP9] and [P(2)9] hold values below 1),
+    so the whole intpart is fractional and contributes zero integer
+    positions. With V the point is explicit and the positional count
+    below stands. *)
+let size_int_digits ~has_v intpart =
   let n = String.length intpart in
   let is_digit = function '9' | 'Z' | '*' -> true | _ -> false in
   let first_dig = ref n in
@@ -2118,6 +2123,19 @@ let size_int_digits intpart =
       last_dig := i
     end
   done;
+  (* Lane 86 r3 (review r2 F4): a P anywhere before the first digit
+     (a leading P block, possibly repeated) puts the assumed decimal
+     point before everything when no V is present, so every position
+     is fractional: zero integer digits. *)
+  let leading_p =
+    (not has_v) && !first_dig < n
+    && (let rec any i =
+          i < !first_dig && (intpart.[i] = 'P' || any (i + 1))
+        in
+        any 0)
+  in
+  if leading_p then 0
+  else
   let rec scan i acc =
     if i >= n then acc
     else
@@ -2230,14 +2248,14 @@ let size_bound_of_dest ctx name =
               let has c = String.contains upper c in
               if (not (has '9')) || has 'X' || has 'A' then None
               else
-                let intpart =
+                let has_v, intpart =
                   match String.index_opt upper 'V' with
-                  | Some i -> String.sub upper 0 i
-                  | None -> upper
+                  | Some i -> (true, String.sub upper 0 i)
+                  | None -> (false, upper)
                 in
                 Some
                   {
-                    size_digits = size_int_digits intpart;
+                    size_digits = size_int_digits ~has_v intpart;
                     size_signed = has 'S';
                   }))
 
