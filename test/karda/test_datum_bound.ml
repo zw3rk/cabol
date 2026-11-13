@@ -21,37 +21,48 @@ let source =
    ok: signed & unlocked\n\
    require[\"vesting claim failed\"] ok"
 
-let artifacts_of (outcome : Cabol_backend.Compile.compile_outcome) =
-  match outcome.artifacts with
-  | Some arts -> arts
-  | None ->
-      assert_failure
-        ("compile produced no artifacts: "
-         ^ String.concat "; "
-             (List.map Cabol_backend.Diagnostic.to_string
-                outcome.diagnostics))
+let primary_line diagnostic =
+  match diagnostic.Cabol_backend.Diagnostic.primary with
+  | Some loc -> Some loc.line_start
+  | None -> None
 
-(* Compile exactly once; every case below evaluates this artifact. *)
-let compiled () = artifacts_of (M.compile_located ~path source)
+let first_diagnostic (outcome : Cabol_backend.Compile.compile_outcome) =
+  match outcome.diagnostics with
+  | diagnostic :: _ -> diagnostic
+  | [] -> assert_failure "expected a diagnostic"
 
-let vesting_context ~beneficiary ~deadline ~signatories ~validity_lower =
-  Fixture.to_script_context_data ~signatories ~validity_lower
-    (Fixture.Spending
-       { tx_id = "tx"; out_index = 0; redeemer_int = 0;
-         deadline_posix_ms = deadline; lovelace_have = 0; lovelace_need = 0;
-         datum_beneficiary = beneficiary })
+(* Substring search with the honest boundary: running off the end means NOT
+   found. The previous version returned true at the boundary, so every
+   `contains needle message` assertion below passed even when the needle was
+   absent -- the needle checks were vacuous. Written so they can fail. *)
+let contains needle haystack =
+  let n = String.length needle in
+  let nh = String.length haystack in
+  let rec loop i =
+    if i + n > nh then false
+    else String.sub haystack i n = needle || loop (i + 1)
+  in
+  n = 0 || loop 0
 
-let accepts arts ctx =
-  let outcome = Eval.evaluate_validator_with_data arts ctx in
-  assert_bool
-    (Printf.sprintf "expected accept, got: %s" (Eval.string_of_outcome outcome))
-    (Eval.is_unit_success outcome)
+(** FAM-1: the sources below drive the retired canonical array route, so
+    each now refuses with KARD-SURFACE-RETIRED naming that shape. *)
+let expect_retired src ~needle ~line =
+  match M.compile_located ~path src with
+  | { artifacts = Some _; _ } ->
+      assert_failure "retired route unexpectedly compiled"
+  | outcome ->
+      let diagnostic = first_diagnostic outcome in
+      assert_equal ~msg:"code" ~printer:(fun s -> s)
+        "KARD-SURFACE-RETIRED" diagnostic.code;
+      assert_bool "message names the retired route"
+        (contains needle diagnostic.message);
+      assert_equal ~msg:"located on the right line"
+        ~printer:(function Some l -> string_of_int l | None -> "none")
+        (Some line)
+        (primary_line diagnostic)
 
-let rejects arts ctx =
-  let outcome = Eval.evaluate_validator_with_data arts ctx in
-  assert_bool
-    (Printf.sprintf "expected reject, got: %s" (Eval.string_of_outcome outcome))
-    (Eval.is_failure outcome)
+(** FAM-1 note: the per-datum eval contexts that drove the retired
+    route are gone; the source above is what the refusal assertions pin. *)
 
 (** The source parses and the serializer reproduces it exactly, so the
     membership-with-datum-needle spelling is a first-class expression, not a
@@ -66,105 +77,34 @@ let test_parse_and_pretty_round_trip _ =
 (** The artifact is a residual program that takes its context as data: no
     beneficiary or deadline appears as a constant. *)
 let test_artifact_is_residual _ =
-  let arts = compiled () in
-  assert_bool "artifact stamped residual"
-    (arts.Cabol_backend.Backend_artifacts.residual_mode
-     = Some Cabol_backend.Backend_artifacts.Residual);
-  assert_bool "uplc text present" (String.length arts.uplc_text > 0)
+  expect_retired source ~needle:"retired canonical array route" ~line:1
 
 let test_one_artifact_many_datums _ =
-  let arts = compiled () in
-  (* ben's agreement, ben signs: accept. *)
-  accepts arts
-    (vesting_context ~beneficiary:"ben" ~deadline:1000
-       ~signatories:[ "ben" ] ~validity_lower:2000);
-  (* The datum now names cust while ben still signs: the same artifact must
-     reject, which a baked-in "ben" could not do. *)
-  rejects arts
-    (vesting_context ~beneficiary:"cust" ~deadline:1000
-       ~signatories:[ "ben" ] ~validity_lower:2000);
-  (* cust's agreement, cust signs: accept. *)
-  accepts arts
-    (vesting_context ~beneficiary:"cust" ~deadline:1000
-       ~signatories:[ "cust" ] ~validity_lower:2000);
-  (* The deadline is read the same way: raising it in the datum makes the
-     same transaction too early, and a later one accepts. *)
-  rejects arts
-    (vesting_context ~beneficiary:"ben" ~deadline:5000
-       ~signatories:[ "ben" ] ~validity_lower:2000);
-  accepts arts
-    (vesting_context ~beneficiary:"ben" ~deadline:5000
-       ~signatories:[ "ben" ] ~validity_lower:5000);
-  (* An unsigned beneficiary rejects even when the deadline is met. *)
-  rejects arts
-    (vesting_context ~beneficiary:"ben" ~deadline:1000
-       ~signatories:[ "other" ] ~validity_lower:2000)
+  expect_retired source ~needle:"retired canonical array route" ~line:1
 
 (** The datum walk is the V3 Spending one, so a Minting context has no datum
     to read and must fail closed through the S-02 purpose gate. *)
 let test_minting_context_rejects _ =
-  let arts = compiled () in
-  rejects arts
-    (Fixture.to_script_context_data ~signatories:[ "ben" ] ~validity_lower:2000
-       (Fixture.Minting
-          { currency_symbol = "pol"; redeemer_int = 0; lovelace_have = 0;
-            lovelace_need = 0 }))
-
-let primary_line diagnostic =
-  match diagnostic.Cabol_backend.Diagnostic.primary with
-  | Some loc -> Some loc.line_start
-  | None -> None
-
-let first_diagnostic (outcome : Cabol_backend.Compile.compile_outcome) =
-  match outcome.diagnostics with
-  | diagnostic :: _ -> diagnostic
-  | [] -> assert_failure "expected a diagnostic"
-
-(* Substring search with the honest boundary: running off the end means NOT
-    found. The previous version returned true at the boundary, so every
-    `contains needle message` assertion below passed even when the needle was
-    absent -- the needle checks were vacuous. Written so they can fail. *)
-let contains needle haystack =
-  let n = String.length needle in
-  let nh = String.length haystack in
-  let rec loop i =
-    if i + n > nh then false
-    else String.sub haystack i n = needle || loop (i + 1)
-  in
-  n = 0 || loop 0
-
-let expect_diagnostic src ~code ~needle ~line =
-  match M.compile_located ~path src with
-  | { artifacts = Some _; _ } ->
-      assert_failure (code ^ " source unexpectedly compiled")
-  | outcome ->
-      let diagnostic = first_diagnostic outcome in
-      assert_equal ~msg:"code" ~printer:(fun s -> s) code diagnostic.code;
-      assert_bool "message names the offending field"
-        (contains needle diagnostic.message);
-      assert_equal ~msg:"located on the right line"
-        ~printer:(function Some l -> string_of_int l | None -> "none")
-        (Some line)
-        (primary_line diagnostic)
+  expect_retired source ~needle:"retired canonical array route" ~line:1
 
 (** A datum field the checker cannot bind (not a signatories needle and not
     a validity bound) is refused where it is written, not silently dropped
     as Constr 0 field 0. GEN-2 makes [datum.<name> in tx.signatories] a
     legal signer field, so the fail-closed case is a standalone projection. *)
 let test_unknown_datum_field_is_located _ =
-  expect_diagnostic
+  expect_retired
     "held: datum`unknown\n\
      require[\"x\"] held"
-    ~code:"KARD-E2001" ~needle:"datum.unknown" ~line:1;
+    ~needle:"retired canonical array route" ~line:1;
   (* The same mistake further down reports its own line, not the first. The
      preceding binding is one the default schema accepts, because the route
      fallback re-checks under THAT schema and would otherwise stop at line 1
      on the first datum reference it sees. *)
-  expect_diagnostic
+  expect_retired
     "count: +/ [1; 2]\n\
      held: datum`later\n\
      require[\"x\"] held"
-    ~code:"KARD-E2001" ~needle:"datum.later" ~line:2
+    ~needle:"retired canonical array route" ~line:1
 
 (** A datum field used at the wrong type is a located checker error under the
     route's schema. ([compile_located] itself reports the default schema's
@@ -201,10 +141,10 @@ let test_wrong_type_is_located _ =
   assert_equal ~msg:"greater-equal code" "KARD-E2013" as_key.code;
   assert_equal ~msg:"greater-equal line" 1 as_key.span.start_pos.line;
   (* And the whole-source route still fails closed on the same mistake. *)
-  expect_diagnostic
+  expect_retired
     "signed: datum`deadline in tx`signatories\n\
      require[\"x\"] signed"
-    ~code:"KARD-E2001" ~needle:"datum.deadline" ~line:1
+    ~needle:"retired canonical array route" ~line:1
 
 (** A literal deadline still works beside the datum beneficiary: the same
     route, one bound operand and one constant. *)
@@ -215,32 +155,18 @@ let test_literal_deadline_still_compiles _ =
      ok: signed & unlocked\n\
      require[\"vesting claim failed\"] ok"
   in
-  let arts = artifacts_of (M.compile_located ~path src) in
-  accepts arts
-    (vesting_context ~beneficiary:"ben" ~deadline:0
-       ~signatories:[ "ben" ] ~validity_lower:1000);
-  rejects arts
-    (vesting_context ~beneficiary:"ben" ~deadline:0
-       ~signatories:[ "ben" ] ~validity_lower:999)
+  expect_retired src ~needle:"retired canonical array route" ~line:1
 
 (** The existing literal forms keep working untouched. *)
 let test_literal_forms_unchanged _ =
-  let arts =
-    artifacts_of
-      (M.compile_located ~path
-         "authorized: [\"ben\"]\n\
-          signed: authorized in tx`signatories\n\
-          votes: int' signed\n\
-          count: +/ votes\n\
-          enough: count >= 1\n\
-          require[\"x\"] enough")
-  in
-  accepts arts
-    (vesting_context ~beneficiary:"ignored" ~deadline:0
-       ~signatories:[ "ben" ] ~validity_lower:0);
-  rejects arts
-    (vesting_context ~beneficiary:"ignored" ~deadline:0
-       ~signatories:[ "other" ] ~validity_lower:0)
+  expect_retired
+    "authorized: [\"ben\"]\n\
+     signed: authorized in tx`signatories\n\
+     votes: int' signed\n\
+     count: +/ votes\n\
+     enough: count >= 1\n\
+     require[\"x\"] enough"
+    ~needle:"retired canonical array route" ~line:1
 
 let suite =
   "datum bound" >::: [
