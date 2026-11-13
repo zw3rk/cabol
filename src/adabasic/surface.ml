@@ -2496,13 +2496,11 @@ let parse_and_compile_with ?requested_optimization (src : string) : Compile.comp
   | Adabasic_canonical_cli.Canonical ->
       Adabasic_canonical_cli.compile_source_with ?requested_optimization ~filename:"<input>" src
   | Adabasic_canonical_cli.Narrowing -> (
-      match Residual_sc_surface.try_compile_with ?requested_optimization src with
-      | Some out -> out
-      | None ->
-          legacy_program_outcome ~line:1
-            ~message:
-              "narrowing source did not compile (expected PLUTUS V3 WITH … END \
-               WITH)")
+      (* FAM-1 (lane 89): the narrowing surface is retired. The classifier
+         still recognizes it so callers get a located retirement diagnostic
+         naming the forward CONTRACT surface; no artifact is produced. *)
+      Adabasic_canonical_cli.narrowing_retire_outcome ~command:"compile"
+        ~filename:"<input>" src)
   | Adabasic_canonical_cli.Not_adabasic ->
       {
         Compile.artifacts = None;

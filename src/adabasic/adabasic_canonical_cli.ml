@@ -32,9 +32,14 @@ let not_adabasic_message ~command =
   "[ABAS-CLI-NOT-ADABASIC] adabasic " ^ command
   ^ ": source is not AdaBasic (expected CONTRACT … END CONTRACT, model: "
     ^ "examples/adabasic/identity/vesting_fc01.abas"
-    ^ ", or PLUTUS V3 WITH … END WITH); the legacy PROGRAM surface is "
+    ^ "); the legacy PROGRAM surface is "
       ^ "retired
 "
+
+(* FAM-1 (lane 89): the narrowing surface (PLUTUS V3 / CONTEXT ... AS
+   SCRIPTCONTEXT / WITH ...) is retired. Narrowing sources are recognized
+   only to issue this located retirement diagnostic naming the forward
+   CONTRACT surface; they never produce an artifact. *)
 
 let line_is_noise line =
   let trimmed = String.trim line in
@@ -339,6 +344,71 @@ let legacy_program_outcome ~filename source =
         Cabol_backend.Diagnostic.error ~code:"ABAS-CLI-LEGACY-RETIRE"
           ~message:(String.trim (legacy_retire_message ~command:"compile"))
           ?primary ~origin:Cabol_backend.Diagnostic.Parser
+          ~language_id:"adabasic" ();
+      ];
+  }
+
+let narrowing_retired_bare =
+  "the narrowing surface (PLUTUS V3 / CONTEXT ... AS SCRIPTCONTEXT / \
+   WITH ...) is retired; rewrite on the forward surface CONTRACT ... \
+   TARGET PlutusV3 ... VALIDATOR ... SPENDING CONTEXT ... (model: \
+   examples/adabasic/identity/vesting_fc01.abas)"
+
+let narrowing_retire_message ~command =
+  Printf.sprintf "adabasic %s: %s\n" command narrowing_retired_bare
+
+(* The retirement diagnostic is located at the leading narrowing token
+   (the first non-noise physical line's first word): FAM-1 requires a
+   located retirement diagnostic naming the forward form. *)
+let narrowing_span ~filename source =
+  source |> String.split_on_char '\n'
+  |> List.mapi (fun index line -> (index + 1, line))
+  |> List.find_map (fun (line_number, line) ->
+         if line_is_noise line then None
+         else
+           let length = String.length line in
+           let rec first_nonspace column =
+             if column >= length then None
+             else
+               match line.[column] with
+               | ' ' | '\t' | '\r' -> first_nonspace (column + 1)
+               | _ -> Some column
+           in
+           (match first_nonspace 0 with
+           | None -> None
+           | Some column ->
+               let remaining = String.sub line column (length - column) in
+               let width =
+                 match String.index_opt remaining ' ' with
+                 | None -> String.length remaining
+                 | Some space -> space
+               in
+               let start =
+                 { Syntax.filename; line = line_number; column = column + 1 }
+               in
+               let stop =
+                 { start with Syntax.column = column + 1 + width }
+               in
+               Some { Syntax.start; stop }))
+
+let narrowing_retire_outcome ?(command = "compile") ~filename source =
+  let primary =
+    (match narrowing_span ~filename source with
+    | Some span -> span
+    | None ->
+        {
+          Syntax.start = { filename; line = 1; column = 1 };
+          stop = { filename; line = 1; column = 1 };
+        })
+    |> Runtime.builder_span
+  in
+  {
+    Compile.artifacts = None;
+    diagnostics =
+      [
+        Cabol_backend.Diagnostic.error ~code:"ABAS-SURFACE-RETIRED"
+          ~message:(String.trim (narrowing_retire_message ~command))
+          ~primary ~origin:Cabol_backend.Diagnostic.Parser
           ~language_id:"adabasic" ();
       ];
   }
@@ -1476,8 +1546,6 @@ let compile_structural_validator ?requested_optimization ~output_file ~filename 
           | Error _, _, _ -> unsupported_at [ require ])
       | body -> unsupported_at body)))
 
-module RSS = Residual_sc_surface
-
 let check_source ~filename source =
   match Syntax_parser.parse ~filename source with
   | Error error -> Error error
@@ -2232,18 +2300,11 @@ let compile_source_for_output_with ?requested_optimization ?(script_params_path)
       else legacy_program_outcome ~filename source
   | Not_adabasic -> not_adabasic_outcome ~filename source
   | Narrowing ->
-      if Cabol_common.Check_policy.any_off policy then refuse ~route:"narrowing"
-      else if script_params_path <> None then
-        sidecar_scope_error_outcome
-          ~reason:"the narrowing surface has no PARAMETER section"
-      else (
-        match RSS.try_compile_with ?requested_optimization ~output_file ~filename source with
-        | Some out -> out
-        | None ->
-            backend_error_outcome
-              "adabasic compile: narrowing source did not compile (expected \
-               PLUTUS \
-             V3 WITH … END WITH)")
+      (* FAM-1 (lane 89): the narrowing surface is retired. The classifier
+         still recognizes it so the user gets a located retirement
+         diagnostic naming the forward surface; no artifact is produced on
+         any route, under any policy. *)
+      narrowing_retire_outcome ~filename source
   | Canonical -> (
       match Syntax_parser.parse ~filename source with
       | Error error when missing_validator_parse_error error ->
@@ -2305,7 +2366,9 @@ let eval_source_with ?requested_optimization ?(script_params_path) ~filename sou
   match route_source ~filename source with
   | Legacy_program -> Error (legacy_retire_message ~command:"eval")
   | Not_adabasic -> Error (not_adabasic_message ~command:"eval")
-  | Narrowing | Canonical -> (
+  | Narrowing ->
+      Error (String.trim (narrowing_retire_message ~command:"eval"))
+  | Canonical -> (
       match
         compile_source_with ?requested_optimization ?script_params_path:(script_params_path : string option)
           ~filename source
@@ -2334,7 +2397,14 @@ let cost_source_with ?requested_optimization ~filename source _ctx =
   match route_source ~filename source with
   | Legacy_program -> Error (legacy_retire_message ~command:"cost", None)
   | Not_adabasic -> Error (not_adabasic_message ~command:"cost", None)
-  | Narrowing | Canonical -> (
+  | Narrowing ->
+      (* M29: the message is unprefixed (the CLI adds "adabasic cost: "
+         once) and the failing outcome is kept so the located retirement
+         diagnostic reaches the user instead of being discarded. *)
+      Error
+        ( narrowing_retired_bare,
+          Some (narrowing_retire_outcome ~command:"cost" ~filename source) )
+  | Canonical -> (
       if not (Residual.pluc_on_path ()) then
         Error
           ( "pluc not found on PATH (enter nix develop shell)",

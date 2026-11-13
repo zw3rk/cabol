@@ -72,6 +72,22 @@ let read_binary path =
         (Printf.sprintf "[ABAS-CLI-CONTRACT-INPUT] cannot read %s: %s" path
            message)
 
+(* FAM-1 (lane 89): the narrowing surface is retired on the contract route
+   too. Narrowing sources are recognized only to issue the located
+   ABAS-SURFACE-RETIRED diagnostic naming the forward CONTRACT surface;
+   they never produce an artifact. *)
+let refuse_narrowing_source ~command ~filename source =
+  match Canonical.route_source ~filename source with
+  | Canonical.Narrowing ->
+      let out =
+        Canonical.narrowing_retire_outcome ~command ~filename source
+      in
+      List.iter
+        (fun d -> prerr_endline (Diagnostic.to_string d))
+        out.Cabol_backend.Compile.diagnostics;
+      true
+  | _ -> false
+
 (* Catalog identity names still select the factory overlay when the caller
    supplies complete factory flags. Incomplete Claim/Cancel/Authorize flags
    stay pending until the source is read: a missing Claim validator is a
@@ -1069,6 +1085,9 @@ let run_format args =
   | Ok path ->
       (match read_binary path with
        | Error message -> prerr_endline message; 1
+       | Ok source when refuse_narrowing_source ~command:"contract format"
+           ~filename:path source ->
+           1
        | Ok source ->
            (match Syntax_parser.parse ~filename:path source with
             | Error error ->
@@ -1098,6 +1117,9 @@ let run_explain ?requested_optimization args =
   | Ok request ->
       (match read_binary request.contract_source with
        | Error message -> prerr_endline message; 1
+       | Ok source when refuse_narrowing_source ~command:"contract explain"
+           ~filename:request.contract_source source ->
+           1
        | Ok source ->
            (match Syntax_parser.parse ~filename:request.contract_source source with
             | Error error ->
@@ -1533,6 +1555,9 @@ let run_with ?requested_optimization
         | None -> (
             match read_binary request.contract_source with
             | Error message -> prerr_endline message; 1
+            | Ok source when refuse_narrowing_source ~command:"contract compile"
+                ~filename:request.contract_source source ->
+                1
             | Ok source -> (
                 match prepare_request ?requested_optimization request source with
                 | Error message -> prerr_endline message; 1
@@ -1604,6 +1629,9 @@ let run_with ?requested_optimization
       | Ok request -> (
           match read_binary request.contract_source with
           | Error message -> prerr_endline message; 1
+          | Ok source when refuse_narrowing_source ~command:"contract"
+              ~filename:request.contract_source source ->
+              1
           | Ok source -> (
               match prepare_request ?requested_optimization request source with
               | Error message -> prerr_endline message; 1
