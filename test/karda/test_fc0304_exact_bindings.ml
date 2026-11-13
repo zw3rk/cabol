@@ -16,6 +16,8 @@ let a1_hex = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 let a2_hex = "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
 let a3_hex = "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
 let authority_txid_hex = String.make 64 '1'
+let current_policy_hex = "717796d2566de37baac32a515e85fe32a0c14219fe990675b1438c76"
+let alternate_policy_hex = String.make 56 'a'
 
 let project_root =
   let rec find dir =
@@ -37,6 +39,25 @@ let includes text part =
     in
     loop 0
 
+let decode_hex hex =
+  match Residual_line_dsl.decode_hex hex with
+  | Some bytes -> Bytes.to_string bytes
+  | None -> assert_failure ("bad hex " ^ hex)
+
+let a1 = decode_hex a1_hex
+let a2 = decode_hex a2_hex
+let a3 = decode_hex a3_hex
+let authority_txid = decode_hex authority_txid_hex
+let current_policy = decode_hex current_policy_hex
+let alternate_policy = decode_hex alternate_policy_hex
+
+let hex_of_ascii label =
+  let buf = Buffer.create (String.length label * 2) in
+  String.iter
+    (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+    label;
+  Buffer.contents buf
+
 let read_file path =
   let channel = open_in_bin path in
   let length = in_channel_length channel in
@@ -52,37 +73,34 @@ let fc04_port_path =
   Filename.concat project_root
     "examples/family/contracts/FC04-nft-mint-one-shot/karda/port.karda"
 
-(* FAM-1: the canonical/vector routes are retired — Surface.compile_located
-   now reports KARD-SURFACE-RETIRED with no artifacts instead of compiling.
-   The retired shape phrase pins which surface the source drove. *)
-let assert_retired_located ~label ~shape src =
+let assert_public_arts ~label src =
   let out = Surface.compile_located ~path:label src in
-  assert_equal ~msg:(label ^ ": retired route must not emit artifacts")
-    None out.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun (d : Diagnostic.t) -> d.Diagnostic.severity = Diagnostic.Error)
-      out.diagnostics
-  in
-  (match errors with
-   | [ diag ] ->
-       assert_equal ~msg:(label ^ ": diagnostic code") "KARD-SURFACE-RETIRED"
-         diag.Diagnostic.code;
-       assert_bool
-         (label ^ ": expected " ^ shape ^ ", got: "
-         ^ Diagnostic.to_string diag)
-         (includes (Diagnostic.to_string diag) shape)
-   | _ ->
-       assert_failure
-         (label ^ ": expected exactly one Error, got "
-         ^ string_of_int (List.length errors) ^ ": "
-         ^ String.concat "; "
-             (List.map Diagnostic.to_string out.diagnostics)))
+  match out.Compile.artifacts with
+  | Some arts -> arts
+  | None ->
+      assert_failure
+        (label ^ ": public compile failed: "
+        ^ String.concat "; "
+            (List.map Diagnostic.to_string out.Compile.diagnostics))
 
-(* FAM-1: every located refusal on these routes is now the retirement —
-   the retired shape phrase and its line pin which surface the source
-   drove. *)
-let assert_retired_refusal ~label ~shape ~line src =
+let spending_ctx signatories =
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories ~validity_lower:0
+    ~output_addrs:[ ("ben", 1) ]
+    (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+
+let minting_ctx ~policy ~entries ~input_refs =
+  Cabol_kernel.Sc_fixture.to_script_context_data
+    ~mint:(Cabol_kernel.Sc_fixture.data_mint_value entries)
+    ~input_refs
+    (Cabol_kernel.Sc_fixture.Minting
+       {
+         currency_symbol = policy;
+         redeemer_int = 0;
+         lovelace_have = 0;
+         lovelace_need = 0;
+       })
+
+let assert_located_refusal ~label ~code ~line src =
   let out = Surface.compile_located ~path:label src in
   assert_equal ~msg:(label ^ ": no artifacts") None out.Compile.artifacts;
   let errors =
@@ -92,17 +110,13 @@ let assert_retired_refusal ~label ~shape ~line src =
   in
   (match errors with
    | [ diag ] ->
-       assert_equal ~msg:(label ^ ": diagnostic code") "KARD-SURFACE-RETIRED"
+       assert_equal ~msg:(label ^ ": diagnostic code") code
          diag.Diagnostic.code;
        (match diag.Diagnostic.primary with
         | None -> assert_failure (label ^ ": diagnostic missing primary span")
         | Some loc ->
             assert_equal ~msg:(label ^ ": primary line") line
-              loc.Diagnostic.line_start);
-       assert_bool
-         (label ^ ": expected " ^ shape ^ ", got: "
-         ^ Diagnostic.to_string diag)
-         (includes (Diagnostic.to_string diag) shape)
+              loc.Diagnostic.line_start)
    | [] ->
        assert_failure
          (label ^ ": missing Error diagnostic among "
@@ -147,9 +161,37 @@ let test_fc03_exact_hex_public_route _ =
   assert_bool "port carries a3 hex" (includes src a3_hex);
   assert_bool "port has no teaching array a1/a2/a3"
     (not (includes src "[\"a1\"; \"a2\"; \"a3\"]"));
-  (* FAM-1: the exact-binding route is retired — the port now refuses. *)
-  assert_retired_located ~label:"FC03" ~shape:"retired canonical array route"
-    src
+  let arts = assert_public_arts ~label:"FC03" src in
+  let uplc = arts.Backend_artifacts.uplc_text in
+  assert_bool "artifact embeds decoded a1 hex" (includes uplc a1_hex);
+  assert_bool "artifact embeds decoded a2 hex" (includes uplc a2_hex);
+  assert_bool "artifact embeds decoded a3 hex" (includes uplc a3_hex);
+  assert_bool "artifact excludes ASCII a1"
+    (not (includes uplc ("#" ^ hex_of_ascii "a1")));
+  assert_bool "artifact excludes ASCII a2"
+    (not (includes uplc ("#" ^ hex_of_ascii "a2")));
+  assert_bool "artifact excludes ASCII a3"
+    (not (includes uplc ("#" ^ hex_of_ascii "a3")));
+  assert_bool "2-of-3 accept"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx [ a1; a2 ])));
+  assert_bool "a1+a2+a3 accept"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx [ a1; a2; a3 ])));
+  assert_bool "duplicate a1 counts once → reject"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx [ a1; a1 ])));
+  assert_bool "1-of-3 reject"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx [ a1 ])));
+  assert_bool ">8 signatories reject"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx (List.init 9 (fun _ -> a1)))))
 
 let test_fc04_exact_public_route _ =
   let src = read_file fc04_port_path in
@@ -164,29 +206,73 @@ let test_fc04_exact_public_route _ =
     (not (includes src "|/"));
   assert_bool "Family_policy declines shipped port"
     (Array_live.family_policy_declines src);
-  (* FAM-1: the exact-binding route is retired — the port now refuses. *)
-  assert_retired_located ~label:"FC04" ~shape:"retired canonical array route"
-    src
+  let arts = assert_public_arts ~label:"FC04" src in
+  let uplc = arts.Backend_artifacts.uplc_text in
+  assert_bool "artifact embeds decoded authority TxId hex"
+    (includes uplc authority_txid_hex);
+  assert_bool "artifact excludes ASCII auth-tx"
+    (not (includes uplc ("#" ^ hex_of_ascii "auth-tx")));
+  assert_bool "artifact has no hardcoded current-policy digest"
+    (not (includes uplc current_policy_hex));
+  assert_bool "artifact has no hardcoded alternate-policy digest"
+    (not (includes uplc alternate_policy_hex));
+  let good = [ (current_policy, [ ("nft", 1) ]) ] in
+  let alt_good = [ (alternate_policy, [ ("nft", 1) ]) ] in
+  assert_bool "authority+mint-one accept"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (minting_ctx ~policy:current_policy ~entries:good
+             ~input_refs:[ (authority_txid, 0) ])));
+  assert_bool "dynamic alternate ScriptInfo policy accepts"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (minting_ctx ~policy:alternate_policy ~entries:alt_good
+             ~input_refs:[ (authority_txid, 0) ])));
+  assert_bool "wrong authority index reject"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (minting_ctx ~policy:current_policy ~entries:good
+             ~input_refs:[ (authority_txid, 1) ])));
+  assert_bool "missing current-policy mint reject"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (minting_ctx ~policy:current_policy
+             ~entries:[ (alternate_policy, [ ("nft", 1) ]) ]
+             ~input_refs:[ (authority_txid, 0) ])));
+  assert_bool "mint quantity 2 reject"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (minting_ctx ~policy:current_policy
+             ~entries:[ (current_policy, [ ("nft", 2) ]) ]
+             ~input_refs:[ (authority_txid, 0) ])));
+  assert_bool "missing authority reject"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (minting_ctx ~policy:current_policy ~entries:good ~input_refs:[])));
+  assert_bool "wrong purpose (spending) reject"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx [ a1 ])))
 
 let test_keyhash_wrong_width_located _ =
   let bad = String.make 55 '0' in
-  assert_retired_refusal ~label:"pkh wrong width"
-    ~shape:"retired canonical array route" ~line:1 (fc03_program bad)
+  assert_located_refusal ~label:"pkh wrong width" ~code:"KARD-E2501" ~line:1
+    (fc03_program bad)
 
 let test_keyhash_nonhex_located _ =
   let bad = String.make 55 '0' ^ "g" in
-  assert_retired_refusal ~label:"pkh nonhex"
-    ~shape:"retired canonical array route" ~line:1 (fc03_program bad)
+  assert_located_refusal ~label:"pkh nonhex" ~code:"KARD-E2501" ~line:1
+    (fc03_program bad)
 
 let test_txid_wrong_width_located _ =
   let bad = String.make 63 '1' in
-  assert_retired_refusal ~label:"txid wrong width"
-    ~shape:"retired canonical array route" ~line:1 (fc04_exact_program bad)
+  assert_located_refusal ~label:"txid wrong width" ~code:"KARD-E2502" ~line:1
+    (fc04_exact_program bad)
 
 let test_txid_nonhex_located _ =
   let bad = String.make 63 '1' ^ "g" in
-  assert_retired_refusal ~label:"txid nonhex"
-    ~shape:"retired canonical array route" ~line:1 (fc04_exact_program bad)
+  assert_located_refusal ~label:"txid nonhex" ~code:"KARD-E2502" ~line:1
+    (fc04_exact_program bad)
 
 let fc04_named_authority_program quoted_txid =
   Printf.sprintf
@@ -205,15 +291,24 @@ let fc04_named_authority_program quoted_txid =
     quoted_txid
 
 let test_fc04_named_authority_txid_resolves _ =
-  (* FAM-1: the named-authority route is retired — the source now refuses. *)
-  assert_retired_located ~label:"FC04-named-authority"
-    ~shape:"retired canonical array route"
-    (fc04_named_authority_program authority_txid_hex)
+  let arts =
+    assert_public_arts ~label:"FC04-named-authority"
+      (fc04_named_authority_program authority_txid_hex)
+  in
+  let uplc = arts.Backend_artifacts.uplc_text in
+  assert_bool "named authority embeds decoded TxId hex"
+    (includes uplc authority_txid_hex);
+  assert_bool "named authority accepts one-shot mint"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (minting_ctx ~policy:current_policy
+             ~entries:[ (current_policy, [ ("nft", 1) ]) ]
+             ~input_refs:[ (authority_txid, 0) ])))
 
 let test_fc04_named_authority_wrong_width_located _ =
   let bad = String.make 63 '1' in
-  assert_retired_refusal ~label:"named txid wrong width"
-    ~shape:"retired canonical array route" ~line:1
+  assert_located_refusal ~label:"named txid wrong width" ~code:"KARD-E2502"
+    ~line:1
     (fc04_named_authority_program bad)
 
 (** − SIGNER of an exact 56-hex PaymentKeyHash must decode to 28 bytes, so a
@@ -221,53 +316,75 @@ let test_fc04_named_authority_wrong_width_located _ =
     string through the residual builder compares against the 56-char text. *)
 let test_vector_signer_56_hex_accepts_decoded_pkh _ =
   let src = Printf.sprintf "SIGNER \"%s\"\n" a1_hex in
-  (* FAM-1: the vector route is retired — the leg now refuses. *)
-  assert_retired_located ~label:"vector SIGNER 56-hex"
-    ~shape:"retired residual-vector route" src
+  let arts = assert_public_arts ~label:"vector SIGNER 56-hex" src in
+  assert_bool "56-hex SIGNER accepts the 28-byte signatory of that hash"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts (spending_ctx [ a1 ])));
+  assert_bool "56-hex SIGNER rejects a teaching-label signatory"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx [ "ben" ])))
 
 (** − Near-digest widths are botched 56-hex attempts, not teaching labels. *)
 let test_vector_signer_near_width_refuses _ =
-  assert_retired_refusal ~label:"SIGNER 55-hex"
-    ~shape:"retired residual-vector route" ~line:1
+  assert_located_refusal ~label:"SIGNER 55-hex" ~code:"KARD-E2501" ~line:1
     (Printf.sprintf "SIGNER \"%s\"\n" (String.make 55 '0'));
-  assert_retired_refusal ~label:"SIGNER 57-hex"
-    ~shape:"retired residual-vector route" ~line:1
+  assert_located_refusal ~label:"SIGNER 57-hex" ~code:"KARD-E2501" ~line:1
     (Printf.sprintf "SIGNER \"%s\"\n" (String.make 57 '0'))
 
 (** + Teaching short labels stay unchanged. *)
 let test_vector_signer_teaching_ben_unchanged _ =
-  (* FAM-1: the vector route is retired — the leg now refuses. *)
-  assert_retired_located ~label:"vector SIGNER ben"
-    ~shape:"retired residual-vector route" "SIGNER \"ben\"\n"
+  let arts = assert_public_arts ~label:"vector SIGNER ben" "SIGNER \"ben\"\n" in
+  assert_bool "SIGNER ben accepts ben"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx [ "ben" ])));
+  assert_bool "SIGNER ben rejects another label"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts
+          (spending_ctx [ "cust" ])))
 
 let test_vector_signer_count_near_width_refuses _ =
   let near = String.make 55 '0' in
   let src = Printf.sprintf "SIGNER-COUNT 1 OF \"%s\"\n" near in
-  assert_retired_refusal ~label:"vector SIGNER-COUNT 55-hex"
-    ~shape:"retired residual-vector route" ~line:1 src
+  assert_located_refusal ~label:"vector SIGNER-COUNT 55-hex" ~code:"KARD-E2501"
+    ~line:1 src
+
+let paid_ctx addr amount =
+  Cabol_kernel.Sc_fixture.to_script_context_data ~signatories:[]
+    ~output_addrs:[ (addr, amount) ]
+    (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
 
 (** − PAID-TO of an exact 56-hex PaymentKeyHash must decode to 28 bytes, so a
     ScriptContext whose output payment credential is that hash accepts. *)
 let test_vector_paid_to_56_hex_accepts_decoded_pkh _ =
   let src = Printf.sprintf "PAID-TO \"%s\" >= 1\n" a1_hex in
-  (* FAM-1: the vector route is retired — the leg now refuses. *)
-  assert_retired_located ~label:"vector PAID-TO 56-hex"
-    ~shape:"retired residual-vector route" src
+  let arts = assert_public_arts ~label:"vector PAID-TO 56-hex" src in
+  assert_bool "56-hex PAID-TO accepts the 28-byte payment credential"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts (paid_ctx a1 1)));
+  assert_bool "56-hex PAID-TO rejects a teaching-label address"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts (paid_ctx "ben" 1)))
 
 (** − Near-digest widths are botched 56-hex attempts, not teaching labels. *)
 let test_vector_paid_to_near_width_refuses _ =
-  assert_retired_refusal ~label:"PAID-TO 55-hex"
-    ~shape:"retired residual-vector route" ~line:1
+  assert_located_refusal ~label:"PAID-TO 55-hex" ~code:"KARD-E2501" ~line:1
     (Printf.sprintf "PAID-TO \"%s\" >= 1\n" (String.make 55 '0'));
-  assert_retired_refusal ~label:"PAID-TO 57-hex"
-    ~shape:"retired residual-vector route" ~line:1
+  assert_located_refusal ~label:"PAID-TO 57-hex" ~code:"KARD-E2501" ~line:1
     (Printf.sprintf "PAID-TO \"%s\" >= 1\n" (String.make 57 '0'))
 
 (** + Teaching short labels stay unchanged. *)
 let test_vector_paid_to_teaching_ben_unchanged _ =
-  (* FAM-1: the vector route is retired — the leg now refuses. *)
-  assert_retired_located ~label:"vector PAID-TO ben"
-    ~shape:"retired residual-vector route" "PAID-TO \"ben\" >= 1\n"
+  let arts =
+    assert_public_arts ~label:"vector PAID-TO ben" "PAID-TO \"ben\" >= 1\n"
+  in
+  assert_bool "PAID-TO ben accepts ben"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts (paid_ctx "ben" 1)));
+  assert_bool "PAID-TO ben rejects another label"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts (paid_ctx "cust" 1)))
 
 let family_paid_only addr need =
   Printf.sprintf
@@ -283,16 +400,20 @@ let family_paid_only addr need =
 (** − Family paid-only uses the same 56-hex → 28-byte decode as PAID-TO. *)
 let test_family_paid_56_hex_accepts_decoded_pkh _ =
   let src = family_paid_only a1_hex 1 in
-  (* FAM-1: the canonical route is retired — the source now refuses. *)
-  assert_retired_located ~label:"family paid 56-hex"
-    ~shape:"retired canonical array route" src
+  let arts = assert_public_arts ~label:"family paid 56-hex" src in
+  assert_bool "family 56-hex paid accepts the 28-byte payment credential"
+    (Eval_reference.is_unit_success
+       (Eval_reference.evaluate_validator_with_data arts (paid_ctx a1 1)));
+  assert_bool "family 56-hex paid rejects a teaching-label address"
+    (Eval_reference.is_failure
+       (Eval_reference.evaluate_validator_with_data arts (paid_ctx "ben" 1)))
 
 let test_family_paid_near_width_refuses _ =
-  assert_retired_refusal ~label:"family paid 55-hex"
-    ~shape:"retired canonical array route" ~line:1
+  assert_located_refusal ~label:"family paid 55-hex" ~code:"KARD-E2501"
+    ~line:1
     (family_paid_only (String.make 55 '0') 1);
-  assert_retired_refusal ~label:"family paid 57-hex"
-    ~shape:"retired canonical array route" ~line:1
+  assert_located_refusal ~label:"family paid 57-hex" ~code:"KARD-E2501"
+    ~line:1
     (family_paid_only (String.make 57 '0') 1)
 
 let suite =

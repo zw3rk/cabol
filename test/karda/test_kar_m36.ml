@@ -39,26 +39,6 @@ let parse source =
   | Ok program -> program
   | Error error -> assert_failure (S.string_of_parse_error error)
 
-(* FAM-1: the canonical array route is retired — Surface.compile_located
-   now reports KARD-SURFACE-RETIRED with no artifacts instead of compiling.
-   The type-layer/audit assertions above stay; only the end-to-end public
-   compile segment is retired. *)
-let assert_retired_located ~label ~path ~shape src =
-  let outcome = Surface.compile_located ~path src in
-  assert_bool (label ^ ": retired route produces no artifacts")
-    (match outcome.artifacts with None -> true | Some _ -> false);
-  (match outcome.diagnostics with
-   | [ error ] when error.severity = Diag.Error ->
-       assert_equal ~msg:(label ^ ": diagnostic code") "KARD-SURFACE-RETIRED"
-         error.code;
-       assert_bool
-         (label ^ ": expected " ^ shape ^ ", got: " ^ error.message)
-         (contains_sub ~sub:shape error.message)
-   | diagnostics ->
-       assert_failure
-         (label ^ ": expected exactly one Error diagnostic: "
-         ^ String.concat "; " (List.map Diag.to_string diagnostics)))
-
 let fc03_schema () =
   match
     T.fc03_schema ~guard_id:"kar-m36" ~source:"tx.signatories length"
@@ -108,10 +88,16 @@ let test_M36_lowering_forms_still_lower _ =
         "ok: signer_ok & hash_ok";
         "require[\"claim\"] ok" ]
   in
-  (* FAM-1: the family redeemer route is retired — the same source now
-     refuses through the public compile. *)
-  assert_retired_located ~label:"sha256'" ~path:"m36-sha256.karda"
-    ~shape:"retired canonical array route" hashlock_source
+  let outcome = Surface.compile_located ~path:"m36-sha256.karda" hashlock_source in
+  (match outcome.artifacts with
+   | Some _ -> ()
+   | None ->
+       assert_failure
+         ("sha256' must still lower through the family route: "
+         ^ String.concat "; "
+             (List.map Diag.to_string outcome.diagnostics)));
+  Diag.has_error outcome.diagnostics
+  |> assert_equal ~msg:"sha256' route has no error diagnostics" false
 
 (** - M36: scan refuses at the type layer with the precise not-lowerable
     message (code and span stay KARD-E2213 + expression span). *)
@@ -191,10 +177,26 @@ let test_M36_boolean_reduction_refuses_named _ =
             ~sub:"boolean reduction `&/` is parsed but not lowerable"
             error.T.message)
    | Ok () -> assert_failure "audit must refuse the boolean reduction");
-  (* FAM-1: the array route is retired — the public compile now reports the
-     retirement instead of the audit diagnostic. *)
-  assert_retired_located ~label:"boolean reduction" ~path:"m36-boolred.karda"
-    ~shape:"retired canonical array route" minting_boolean_reduction_source
+  let outcome =
+    Surface.compile_located ~path:"m36-boolred.karda"
+      minting_boolean_reduction_source
+  in
+  assert_bool "boolean reduction compile produces no artifacts"
+    (match outcome.artifacts with None -> true | Some _ -> false);
+  (match outcome.diagnostics with
+   | [ error ] when error.severity = Diag.Error ->
+       assert_equal "KARD-E2219" error.code;
+       assert_bool "public refusal names the not-lowerable diagnostic"
+         (contains_sub
+            ~sub:"boolean reduction `&/` is parsed but not lowerable"
+            error.message);
+       assert_bool "public refusal is the audit, not the generic route miss"
+         (not (contains_sub ~sub:"canonical lowering through" error.message))
+   | diagnostics ->
+       assert_failure
+         (Printf.sprintf "expected exactly one Error diagnostic, got %d (%s)"
+            (List.length diagnostics)
+            (String.concat "; " (List.map Diag.to_string diagnostics))))
 
 (** - M36: lookup is refused by the pre-lowering audit with the dedicated
     named diagnostic and a use-X replacement. *)
