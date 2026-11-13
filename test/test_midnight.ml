@@ -45165,21 +45165,14 @@ let midnight_exec_crosscheck_skipped =
     (* map_read_js/read_balance removed 2026-10-05 (Lane M2b): the map
        read now lowers transcript-bound (dup/idx/idx/popeq program), so
        the ZKIR candidate is Ready and the lock applies. *)
-    (* map_read_js (Lane M2a, 2026-10-04; M2b note): insert_and_read
-       interleaves a disclosed insert (write) before the read, and the
-       transcript walk fail-closes read-after-write order — the exec side
-       is ready and executor-tested (Lane M2a), the ZKIR candidate is
-       blocked on official-irsource-query-order-interleaved, so the lock
-       legitimately skips. *)
-    ("map_read_js", "insert_and_read");
-    (* map_data_insert (Lane M2b, 2026-10-05): the Field widening closed
-       the value-type blocker, but the DATA value wire is a raw-data wire
-       with no transcript binding — the candidate fail-closes on
-       official-irsource-data-boundary-semantics-not-lowered (+
-       official-irsource-type-unsupported and
-       official-irsource-map-transcript-value-unbound on that wire), the
-       open DATA-identity item, so the lock legitimately skips. *)
-    ("map_data_insert", "update_registry");
+    (* map_read_js/insert_and_read removed: the insert-then-read
+       now lowers transcript-bound (insert program followed by the
+       deferred read program), so the ZKIR candidate is Ready and the
+       lock applies. *)
+    (* map_data_insert/update_registry removed (Lane M2b DATA-value
+       binding): the disclosed USAGE DATA value now lowers
+       transcript-bound (Field 32-byte value slot in the 0x11 push), so
+       the ZKIR candidate is Ready and the lock applies. *)
     ("field_public_return", "run");
     ("pure_hash_commitment", "commit");
     ("r7_dyn_if_defer", "run");
@@ -45541,12 +45534,14 @@ END CONTRACT MAP-INSERT-DISTINCT-KEYS.
   assert_contains "distinct keys validate"
     {|"status": "proof-output-valid"|} (Yojson.Safe.pretty_to_string distinct_json)
 
-(* Lane M2b (2026-10-05): DATA-valued map insert (M2b/bugs BUG-2). The
-   Field identity widening takes MAP-OF BYTESTRING TO DATA inserts
-   through the Field identity width path, so the insert's value boundary
-   (compact type Field) no longer fails the width check. The raw-data
-   value wire keeps the open DATA-identity blockers — pinned here so the
-   residual gap stays explicit and does not silently regress. *)
+(* Lane M2b (2026-10-05; DATA-value binding): MAP-OF BYTESTRING TO DATA
+   disclosed insert of a USAGE DATA public input. The Field identity
+   widening takes the value boundary through the Field width path, and the
+   DATA wire is transcript-bound as the insert's Field value (32-byte slot
+   in the 0x11 push). General USAGE DATA scalar
+   return/identity/equality/constructor lowering outside disclosed
+   map-value insert stays fail-closed — pinned by the negative case
+   below. *)
 let test_midnight_map_data_insert_field_widening _ =
   let program = parse_midnight_golden "map_data_insert" "map_data_insert.cabol" in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
@@ -45558,13 +45553,133 @@ let test_midnight_map_data_insert_field_widening _ =
     "official-irsource-map-insert-value-type-unsupported" official;
   assert_not_contains "key widths fine (Bytes<32> key)"
     "official-irsource-map-insert-key-type-unsupported" official;
-  (* The candidate honestly fail-closes on the DATA value wire. *)
-  assert_contains "data boundary semantics still not lowered"
+  (* The disclosed DATA value now lowers transcript-bound. *)
+  assert_contains "map_data_insert candidate ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official;
+  assert_contains "map_data_insert candidate has no blockers"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official;
+  assert_not_contains "DATA value no longer hits the boundary blocker"
     "official-irsource-data-boundary-semantics-not-lowered" official;
-  assert_contains "raw-data value wire has no transcript binding"
+  assert_not_contains "DATA value is transcript-bound"
     "official-irsource-map-transcript-value-unbound" official;
-  assert_contains "map_data_insert candidate not ready"
-    {|"officialIrSourceJsonCandidateReady": false|} official
+  let candidate =
+    match Yojson.Safe.from_string official with
+    | `Assoc fields -> (
+        match List.assoc_opt "circuits" fields with
+        | Some (`List (circuit :: _)) -> (
+            match exec_json_field "officialIrSourceJsonCandidate" circuit with
+            | Some candidate -> candidate
+            | None ->
+                assert_failure "map_data_insert: ir source candidate missing")
+        | _ -> assert_failure "map_data_insert: official circuits not a list")
+    | _ -> assert_failure "map_data_insert: official text not an object"
+  in
+  assert_equal ~msg:"map_data_insert num_inputs (2 key + 1 value)"
+    (Some 3) (exec_json_int "num_inputs" candidate);
+  let imm_count hex =
+    List.fold_left
+      (fun count instruction ->
+        if
+          exec_json_string "op" instruction = Some "load_imm"
+          && exec_json_string "imm" instruction = Some hex
+        then count + 1
+        else count)
+      0 (exec_json_list "instructions" candidate)
+  in
+  assert_equal ~msg:"one idx{pushPath} op" 1 (imm_count "70");
+  assert_equal ~msg:"one push-key op" 1 (imm_count "10");
+  assert_equal ~msg:"one push-value op" 1 (imm_count "11");
+  assert_equal ~msg:"one ins op" 1 (imm_count "91");
+  assert_equal ~msg:"one cached ins op" 1 (imm_count "A1");
+  assert_equal ~msg:"32-byte lengths for key and value" 2 (imm_count "20");
+  (match
+     Cabol_midnight.Zkir_binary_emit.serialize_json_text
+       (Cabol_midnight.Midnight_ir.pp_json candidate)
+   with
+  | Ok _ -> ()
+  | Error err ->
+      assert_failure
+        ("map_data_insert v2 candidate serializes: "
+        ^ Cabol_midnight.Zkir_binary_emit.error_to_string err));
+  let official_v3 =
+    Cabol_midnight.Direct_zkir_emit.render_official_text ~ir_major:3
+      ~ir_minor:0 ir
+  in
+  assert_contains "map_data_insert v3 candidate ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_v3;
+  assert_contains "map_data_insert v3 candidate has no blockers"
+    {|"officialIrSourceJsonCandidateBlockers": []|} official_v3;
+  assert_contains "map_data_insert v3 fuses transcript inputs into impact"
+    {|"op": "impact"|} official_v3;
+  assert_contains "map_data_insert v3 uses v3-generic envelope"
+    "ir-source[v3-generic]" official_v3;
+  assert_contains "map_data_insert v3 types inputs as BLS12-381 scalars"
+    "Scalar<BLS12-381>" official_v3;
+  let candidate_v3 =
+    match Yojson.Safe.from_string official_v3 with
+    | `Assoc fields -> (
+        match List.assoc_opt "circuits" fields with
+        | Some (`List (circuit :: _)) -> (
+            match exec_json_field "officialIrSourceJsonCandidate" circuit with
+            | Some candidate -> candidate
+            | None ->
+                assert_failure
+                  "map_data_insert v3: ir source candidate missing")
+        | _ ->
+            assert_failure "map_data_insert v3: official circuits not a list")
+    | _ -> assert_failure "map_data_insert v3: official text not an object"
+  in
+  (match
+     Cabol_midnight.Zkir_binary_emit.serialize_json_text
+       (Cabol_midnight.Midnight_ir.pp_json candidate_v3)
+   with
+  | Ok _ -> ()
+  | Error err ->
+      assert_failure
+        ("map_data_insert v3 candidate serializes: "
+        ^ Cabol_midnight.Zkir_binary_emit.error_to_string err));
+  (* A USAGE DATA input that is BOTH inserted into a map AND returned
+     still fail-closes on the DATA boundary. *)
+  let both_source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-DATA-INSERT-RETURN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  REGISTRY MAP-OF BYTESTRING TO DATA.
+
+LINKAGE SECTION.
+01  RUN-INPUTS.
+    05  PAYLOAD USAGE DATA.
+    05  ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT UPDATE-REGISTRY USING PAYLOAD ACCOUNT-KEY.
+    MOVE PAYLOAD TO REGISTRY(ACCOUNT-KEY) WITH DISCLOSURE.
+    GOBACK RETURNING PAYLOAD.
+
+END CONTRACT MAP-DATA-INSERT-RETURN.
+|}
+  in
+  let both_program =
+    parse_source ~filename:"map_data_insert_return.cabol" both_source
+  in
+  let both_ir = Cabol_midnight.Midnight_ir.lower_program both_program in
+  assert_equal ~msg:"insert-and-return lowers without diagnostics" []
+    both_ir.diagnostics;
+  let both_official =
+    Cabol_midnight.Direct_zkir_emit.render_official_text both_ir
+  in
+  assert_contains "insert-and-return candidate not ready"
+    {|"officialIrSourceJsonCandidateReady": false|} both_official;
+  assert_contains "insert-and-return keeps the DATA boundary blocker"
+    "official-irsource-data-boundary-semantics-not-lowered" both_official
 
 (* Lane M2a: the map_read_js exec-IR runs end-to-end through the embedded
    M2a executor. The executor sources are materialized from the PINNED

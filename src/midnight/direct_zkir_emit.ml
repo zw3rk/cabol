@@ -4093,6 +4093,124 @@ let field_vector_includes_needle_receiver circuit instruction wire_id =
       | _ -> false)
   | _ -> false
 
+(* Lane M2b DATA-value insert (map_data_insert): a disclosed Field-valued
+   map insert whose value boundary is a USAGE DATA public input. The
+   encoder payload for Wire_map_insert carries mapName/mapValueType (not
+   the lookup-style mapType/mapInputWireId), so resolve the declared
+   (key, value) types from the payload's mapType when present and
+   otherwise from the ledger-backed map wire's Map<k, v> type. Accept
+   both "disclosure" (emitted) and "disclosed" spellings for the
+   disclosure flag, and both "valueType" and "mapValueType" for the value
+   type. Defined here (before field_wire_native_receiver_with_seen) so
+   the native receiver can use it as a leaf; only earlier helpers are
+   used (no payload_type_or_wire_type / map_insert_* which are defined
+   later). *)
+let map_insert_supported_field_value_receiver circuit
+    (instruction : instruction) wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Wire_map_insert, Some payload ->
+      let disclosure_ok =
+        json_bool_value "disclosure" payload = Some true
+        || json_bool_value "disclosed" payload = Some true
+      in
+      if not disclosure_ok then false
+      else
+        (match json_string_value "valueExpressionInputWireId" payload with
+        | Some value_wire_id when String.equal value_wire_id wire_id -> (
+            match json_string_value "keyExpressionInputWireId" payload with
+            | Some key_wire_id when not (String.equal key_wire_id wire_id) -> (
+                let map_wire_id_opt =
+                  match json_string_value "mapInputWireId" payload with
+                  | Some _ as id -> id
+                  | None -> (
+                      match json_string_value "mapName" payload with
+                      | Some map_name ->
+                          let output_candidates =
+                            instruction.output_wire_ids
+                            |> List.filter_map
+                                 (wire_by_id_tables
+                                    (dependency_tables circuit))
+                          in
+                          (match
+                             List.find_opt
+                               (fun (w : wire) -> map_shaped_type w.typ)
+                               output_candidates
+                           with
+                          | Some (w : wire) -> Some w.wire_id
+                          | None ->
+                              circuit.wires
+                              |> List.find_opt (fun (w : wire) ->
+                                     map_shaped_type w.typ
+                                     &&
+                                     (w.value_name = Some map_name
+                                     || w.source_name = Some map_name))
+                              |> Option.map (fun (w : wire) -> w.wire_id))
+                      | None -> None)
+                in
+                (match map_wire_id_opt with
+                | Some map_wire_id
+                  when not (String.equal map_wire_id wire_id) -> (
+                    match
+                      wire_by_id_tables (dependency_tables circuit)
+                        map_wire_id
+                    with
+                    | Some map_wire
+                      when (map_wire.role = Some Ledger
+                           || map_wire.role = Some Ledger_write
+                           || List.mem map_wire_id
+                                circuit.ledger_write_wire_ids)
+                           && map_shaped_type map_wire.typ -> (
+                        let declared_opt =
+                          match json_string_value "mapType" payload with
+                          | Some _ as mt -> map_type_parts mt
+                          | None -> map_type_parts map_wire.typ
+                        in
+                        (match declared_opt with
+                        | Some (declared_key_type, "Field") -> (
+                            match
+                              field_byte_widths_for_identity_type
+                                (Some declared_key_type)
+                            with
+                            | Ok _ ->
+                                let wire_typ target_wire_id =
+                                  match
+                                    wire_by_id_tables
+                                      (dependency_tables circuit)
+                                      target_wire_id
+                                  with
+                                  | Some (w : wire) -> w.typ
+                                  | None -> None
+                                in
+                                let key_typ =
+                                  match
+                                    json_string_value "keyType" payload
+                                  with
+                                  | Some _ as typ -> typ
+                                  | None -> wire_typ key_wire_id
+                                in
+                                let value_typ =
+                                  match
+                                    json_string_value "valueType" payload
+                                  with
+                                  | Some _ as typ -> typ
+                                  | None -> (
+                                      match
+                                        json_string_value "mapValueType"
+                                          payload
+                                      with
+                                      | Some _ as typ -> typ
+                                      | None -> wire_typ wire_id)
+                                in
+                                key_typ = Some declared_key_type
+                                && value_typ = Some "Field"
+                            | Error _ -> false)
+                        | _ -> false))
+                    | _ -> false)
+                | _ -> false))
+            | _ -> false)
+        | _ -> false)
+  | _ -> false
+
 let rec field_wire_native_receiver_with_seen circuit seen wire_id =
   if List.mem wire_id seen || not (field_typed_wire circuit wire_id) then false
   else
@@ -4112,6 +4230,8 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
                  wire_id
             || field_scalar_equality_receiver circuit instruction wire_id
             || field_vector_includes_needle_receiver circuit instruction wire_id
+            || map_insert_supported_field_value_receiver circuit instruction
+                 wire_id
             || field_reference_native_only_with_seen circuit seen instruction
                  wire_id
             || field_assignment_native_only_with_seen circuit seen instruction
@@ -4130,6 +4250,8 @@ let rec field_wire_native_receiver_with_seen circuit seen wire_id =
                     instruction wire_id
                || field_scalar_equality_receiver circuit instruction wire_id
                || field_vector_includes_needle_receiver circuit instruction
+                    wire_id
+               || map_insert_supported_field_value_receiver circuit instruction
                     wire_id
                || field_reference_native_only_with_seen circuit seen instruction
                     wire_id
@@ -4159,6 +4281,65 @@ and field_assignment_native_only_with_seen circuit seen instruction wire_id =
 let field_public_input_native_only circuit wire_id =
   native_field_identity_source_wire circuit wire_id
   && field_wire_native_receiver_with_seen circuit [] wire_id
+
+(* Lane M2b DATA-value insert: value-dependency bookkeeping on a map
+   insert. The insert's inputWireIds concatenate expression wires and
+   value-dependency wires, so a USAGE DATA public input appears both as
+   the reference source (expression leg) and as a value-dependency input
+   on the insert itself. The latter is benign bookkeeping, not a second
+   value use: the value boundary is the reference output named by
+   valueExpressionInputWireId. *)
+let map_insert_value_dependency_instruction (instruction : instruction)
+    wire_id =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Wire_map_insert, Some payload ->
+      List.mem wire_id instruction.input_wire_ids
+      && json_string_value "valueExpressionInputWireId" payload
+         <> Some wire_id
+      && json_string_value "keyExpressionInputWireId" payload
+         <> Some wire_id
+  | _ -> false
+
+let rec raw_data_wire_map_insert_value_receiver_with_seen seen circuit
+    wire_id =
+  if List.mem wire_id seen || not (field_typed_wire circuit wire_id) then
+    false
+  else
+    let seen = wire_id :: seen in
+    match wire_consumers circuit wire_id with
+    | [] -> false
+    | consumers ->
+        List.exists
+          (fun instruction ->
+            map_insert_supported_field_value_receiver circuit instruction
+              wire_id
+            || (match reference_source_and_output instruction with
+               | Some (Some source_wire_id, Some output_wire_id) ->
+                   String.equal source_wire_id wire_id
+                   && raw_data_wire_map_insert_value_receiver_with_seen seen
+                        circuit output_wire_id
+               | _ -> false))
+          consumers
+        && List.for_all
+             (fun instruction ->
+               map_insert_supported_field_value_receiver circuit instruction
+                 wire_id
+               || (match reference_source_and_output instruction with
+                  | Some (Some source_wire_id, Some output_wire_id) ->
+                      String.equal source_wire_id wire_id
+                      && raw_data_wire_map_insert_value_receiver_with_seen
+                           seen circuit output_wire_id
+                  | _ -> false)
+               || map_insert_value_dependency_instruction instruction wire_id)
+             consumers
+
+let raw_data_public_input_map_insert_value_only circuit wire_id =
+  match wire_by_id_tables (dependency_tables circuit) wire_id with
+  | Some wire ->
+      wire.source_kind = Value && wire.role = Some Public_input
+      && raw_data_wire wire
+      && raw_data_wire_map_insert_value_receiver_with_seen [] circuit wire_id
+  | None -> false
 
 let rec fixed_bytes_wire_supported_byte_split_receiver_with_seen circuit seen
     wire_id =
@@ -5558,7 +5739,11 @@ let wire_proof_input_plan ~public circuit (wire : wire) : wire_proof_input_plan 
        transcript op programs (Lane M2b/E3), which address the map by
        ledger cell index. *)
     Wire_no_slots
-  else if public && field_public_input_native_only circuit wire.wire_id then
+  else if
+    public
+    && (field_public_input_native_only circuit wire.wire_id
+       || raw_data_public_input_map_insert_value_only circuit wire.wire_id)
+  then
     Wire_widths (native_field_identity_byte_widths, None)
   else if raw_data_wire wire then
     if raw_data_wire_is_data_constr_extraction_input circuit wire.wire_id then
