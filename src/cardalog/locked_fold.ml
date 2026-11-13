@@ -6,20 +6,25 @@
    Set semantics), and the total binds the result. Absent rows total
    zero: the fold starts from the empty seen-list.
 
-   A `count(Inner, Result)` goal folds the same way but counts every
-   solution path once (bag semantics, as in mainstream Datalog: row
-   identities do not exist on chain, so fully-identical tuples count
-   once per derivation, unlike the reference's table-set counting).
+   A `count(Inner, Result)` goal folds the same way but counts exactly
+   the distinct satisfying bindings of its body under the clause's
+   bindings (lane 94): an imported call with bound arguments constrains
+   the count, and variables bound inside one clause do not leak into
+   another. Walk rows carry ledger duplicates (the same signatory or
+   output twice in one list), so each count walk keeps a walk-local
+   seen-list of row values and skips rows it has already counted;
+   equal row values under fixed outer bindings are equal bindings.
+   Written duplicate facts keep per-path counting (each written clause
+   is a derivation), as before.
 
    The fold spine mirrors the boolean spine with a fold continuation
-   ([fk]) that carries the running accumulator: tests fail to it,
-   walks thread it through an accumulator lambda, and single clauses
-   run straight through. A multi-clause inline folds one clause per
-   path and runs the rest after each — correct for sums because the
-   dedup collapses repeats (every library sum is single-clause, so no
-   run repeats), and for counts because each path counts once. A
-   nested aggregate is a scalar: its own self-contained fold binds one
-   value per outer row. *)
+   ([fk]) that carries the running accumulator: each clause path runs
+   the continuation under its own bindings and threads the resulting
+   accumulator into the remaining clauses, which start from the
+   incoming bindings. A clause miss runs the remaining clauses with
+   the accumulator unchanged, like the boolean spine's alternatives.
+   A nested aggregate is a scalar: its own self-contained fold binds
+   one value per outer row. *)
 
 open Locked_lower_common
 
@@ -27,31 +32,36 @@ open Locked_lower_common
    seen-list) and the extended bindings. *)
 type fk = mode -> bound -> (C.term, error) result
 
-(* A bounded list walk threading the seen-list: [row] sees each
-   decoded element, the current seen term, and a recurse-with function
-   taking the updated seen-list. *)
+(* A bounded list walk threading the accumulator and the walk-local
+   distinct-row seen-list: [row] sees each decoded element, the current
+   accumulator term, the current seen-list term, and a recurse-with
+   function taking the updated accumulator and seen-list. The seen-list
+   starts empty at every walk site: outer bindings are fixed for one
+   walk execution, so equal row values are equal bindings. *)
 let walk_list_fold scope ?(user_data = false) (span : Builder.span) mode elem_rep
-    list_data ~init row =
+    list_data ~init ~seen row =
   let loop = fresh scope "loop" in
   let self = fresh scope "self" in
   let pairs = fresh scope "rows" in
   let acc = fresh scope "seen" in
+  let seen_var = fresh scope "count_seen" in
   let* body =
     with_prim scope span C.PNullList [ Builder.var span pairs ] (fun is_null ->
         let* nonempty =
           with_prim scope span C.PHeadList [ Builder.var span pairs ] (fun head ->
               with_prim scope span C.PTailList [ Builder.var span pairs ] (fun tail ->
                   decode_to scope ~mode ~user_data span elem_rep head (fun element ->
-                      row element (Builder.var span acc) (fun seen' ->
-                          Builder.app span (C.TVar self) [ tail; seen' ]))))
+                      row element (Builder.var span acc) (Builder.var span seen_var)
+                        (fun acc' seen' ->
+                          Builder.app span (C.TVar self) [ tail; acc'; seen' ]))))
         in
         Ok (Builder.if_ span is_null (Builder.var span acc) nonempty))
   in
   let start converted =
     Ok
       (Builder.let_ span loop
-         (fix_app span (lambda self (lambda pairs (lambda acc body))))
-         (Builder.app span (Builder.var span loop) [ converted; init ]))
+         (fix_app span (lambda self (lambda pairs (lambda acc (lambda seen_var body)))))
+         (Builder.app span (Builder.var span loop) [ converted; init; seen ]))
   in
   let unwrap () = with_prim scope span C.PUnListData [ list_data ] start in
   (* A list projected from datum or redeemer Data misses on the wrong
@@ -59,13 +69,15 @@ let walk_list_fold scope ?(user_data = false) (span : Builder.span) mode elem_re
   if user_data then expect_data_tag scope span mode list_data data_tag_list (fun _ -> unwrap ())
   else unwrap ()
 
-(* A bounded map walk threading the seen-list. *)
+(* A bounded map walk threading the accumulator and the walk-local
+   distinct-row seen-list (see [walk_list_fold]). *)
 let walk_map_fold scope ?(user_data = false) (span : Builder.span) mode key_rep val_rep
-    map_data ~init row =
+    map_data ~init ~seen row =
   let loop = fresh scope "loop" in
   let self = fresh scope "self" in
   let pairs = fresh scope "pairs" in
   let acc = fresh scope "seen" in
+  let seen_var = fresh scope "count_seen" in
   let* body =
     with_prim scope span C.PNullList [ Builder.var span pairs ] (fun is_null ->
         let* nonempty =
@@ -77,21 +89,55 @@ let walk_map_fold scope ?(user_data = false) (span : Builder.span) mode key_rep 
                               decode_to scope ~mode ~user_data span val_rep val_data
                                 (fun value ->
                                   row key value (Builder.var span acc)
-                                    (fun seen' ->
+                                    (Builder.var span seen_var)
+                                    (fun acc' seen' ->
                                       Builder.app span (C.TVar self)
-                                        [ tail; seen' ])))))))
+                                        [ tail; acc'; seen' ])))))))
         in
         Ok (Builder.if_ span is_null (Builder.var span acc) nonempty))
   in
   let start converted =
     Ok
       (Builder.let_ span loop
-         (fix_app span (lambda self (lambda pairs (lambda acc body))))
-         (Builder.app span (Builder.var span loop) [ converted; init ]))
+         (fix_app span (lambda self (lambda pairs (lambda acc (lambda seen_var body)))))
+         (Builder.app span (Builder.var span loop) [ converted; init; seen ]))
   in
   let unwrap () = with_prim scope span C.PUnMapData [ map_data ] start in
   if user_data then expect_data_tag scope span mode map_data data_tag_map (fun _ -> unwrap ())
   else unwrap ()
+
+(* Encode one walk row value as Data for the walk-local distinct-row
+   seen-list: integers via IData, byte strings via BData, Data as-is. *)
+let encode_seen_key scope (span : Builder.span) rep term k =
+  match rep with
+  | RInt -> with_prim scope span C.PIData [ term ] k
+  | RBytes -> with_prim scope span C.PBData [ term ] k
+  | RData -> k term
+
+(* Run [count] unless [key_data] is already in the walk-local seen-list
+   [seen_in] (a Data list), in which case run [skip]: equal row values
+   under fixed outer bindings are equal bindings, counted once. The
+   walk itself still visits every row, so validation is unchanged. *)
+let skip_seen_key scope (span : Builder.span) key_data seen_in ~skip ~count =
+  let loop = fresh scope "seen_loop" in
+  let self = fresh scope "seen_self" in
+  let rest = fresh scope "seen_rest" in
+  let* body =
+    with_prim scope span C.PNullList [ Builder.var span rest ] (fun is_null ->
+        let* nonempty =
+          with_prim scope span C.PHeadList [ Builder.var span rest ] (fun head ->
+              with_prim scope span C.PTailList [ Builder.var span rest ] (fun tail ->
+                  with_prim scope span C.PEqualsData [ head; key_data ] (fun same ->
+                      Ok
+                        (Builder.if_ span same skip
+                           (Builder.app span (C.TVar self) [ tail ])))))
+        in
+        Ok (Builder.if_ span is_null count nonempty))
+  in
+  Ok
+    (Builder.let_ span loop
+       (fix_app span (lambda self (lambda rest body)))
+       (Builder.app span (Builder.var span loop) [ seen_in ]))
 
 (* The `list_member` builtin in a fold row. *)
 let fold_list_member scope (span : Builder.span) (loc : Syntax.span) bound
@@ -106,13 +152,36 @@ let fold_list_member scope (span : Builder.span) (loc : Syntax.span) bound
       else
         let elem_rep = rep_of_typ scope.env elem_typ in
         let user = argument_user_data bound list_arg in
+        let* seen_nil =
+          with_prim scope span C.PMkNilData [ Builder.unit span ] (fun nil -> Ok nil)
+        in
         walk_list_fold scope ~user_data:user span mode elem_rep list_term ~init:acc0
-          (fun element acc_in recurse_with ->
+          ~seen:seen_nil
+          (fun element acc_in seen_in recurse_with ->
             bind_or_test_member scope ~user_data:user span loc bound elem_arg
-              elem_rep element ~fail:(recurse_with acc_in) (fun bound1 ->
-              let* row_mode = with_acc loc mode acc_in in
-              let* rest = fk row_mode bound1 in
-              Ok (recurse_with rest)))
+              elem_rep element ~fail:(recurse_with acc_in seen_in) (fun bound1 ->
+              match mode with
+              | Fold _ ->
+                  (* Sums dedup by value at the leaf (cons_value); every
+                     matching row runs the continuation. *)
+                  let* row_mode = with_acc loc mode acc_in in
+                  let* rest = fk row_mode bound1 in
+                  Ok (recurse_with rest seen_in)
+              | Count _ ->
+                  (* Counts tally distinct satisfying bindings: a row
+                     whose value is already in the walk-local seen-list
+                     is validated and skipped without counting again. *)
+                  let* row_mode = with_acc loc mode acc_in in
+                  encode_seen_key scope span elem_rep element (fun key_data ->
+                      let* counted =
+                        let* rest = fk row_mode bound1 in
+                        with_prim scope span C.PMkCons [ key_data; seen_in ]
+                          (fun seen' -> Ok (recurse_with rest seen'))
+                      in
+                      skip_seen_key scope span key_data seen_in
+                        ~skip:(recurse_with acc_in seen_in)
+                        ~count:counted)
+              | Bool -> lower_error loc "cannot lower: fold walk outside a fold"))
   | _ ->
       lower_error loc
         (Printf.sprintf
@@ -134,16 +203,39 @@ let fold_map_member scope (span : Builder.span) (loc : Syntax.span) bound
         let key_rep = rep_of_typ scope.env key_typ in
         let val_rep = rep_of_typ scope.env val_typ in
         let user = argument_user_data bound map_arg in
+        let* seen_nil =
+          with_prim scope span C.PMkNilData [ Builder.unit span ] (fun nil -> Ok nil)
+        in
         walk_map_fold scope ~user_data:user span mode key_rep val_rep map_term
-          ~init:acc0
-          (fun key_term val_term acc_in recurse_with ->
+          ~init:acc0 ~seen:seen_nil
+          (fun key_term val_term acc_in seen_in recurse_with ->
             bind_or_test_member scope ~user_data:user span loc bound key_arg key_rep
-              key_term ~fail:(recurse_with acc_in) (fun bound1 ->
+              key_term ~fail:(recurse_with acc_in seen_in) (fun bound1 ->
               bind_or_test_member scope ~user_data:user span loc bound1 val_arg
-                val_rep val_term ~fail:(recurse_with acc_in) (fun bound2 ->
-                let* row_mode = with_acc loc mode acc_in in
-                let* rest = fk row_mode bound2 in
-                Ok (recurse_with rest))))
+                val_rep val_term ~fail:(recurse_with acc_in seen_in) (fun bound2 ->
+                match mode with
+                | Fold _ ->
+                    let* row_mode = with_acc loc mode acc_in in
+                    let* rest = fk row_mode bound2 in
+                    Ok (recurse_with rest seen_in)
+                | Count _ ->
+                    (* The row identity is the decoded pair: equal pairs
+                       under fixed outer bindings are equal bindings. *)
+                    let* row_mode = with_acc loc mode acc_in in
+                    encode_seen_key scope span key_rep key_term (fun key_data ->
+                        encode_seen_key scope span val_rep val_term (fun val_data ->
+                            with_prim scope span C.PMkPairData
+                              [ key_data; val_data ] (fun pair_data ->
+                                let* counted =
+                                  let* rest = fk row_mode bound2 in
+                                  with_prim scope span C.PMkCons
+                                    [ pair_data; seen_in ]
+                                    (fun seen' -> Ok (recurse_with rest seen'))
+                                in
+                                skip_seen_key scope span pair_data seen_in
+                                  ~skip:(recurse_with acc_in seen_in)
+                                  ~count:counted)))
+                | Bool -> lower_error loc "cannot lower: fold walk outside a fold")))
   | _ ->
       lower_error loc
         (Printf.sprintf
@@ -161,8 +253,12 @@ let fold_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
   let user =
     match args with map_arg :: _ -> argument_user_data bound map_arg | [] -> false
   in
+  let* seen_nil =
+    with_prim scope span C.PMkNilData [ Builder.unit span ] (fun nil -> Ok nil)
+  in
   walk_map_fold scope ~user_data:user span mode key_rep val_rep map_term ~init:acc0
-    (fun key_value val_value acc_in recurse_with ->
+    ~seen:seen_nil
+    (fun key_value val_value acc_in seen_in recurse_with ->
       let* row_mode = with_acc loc mode acc_in in
       let* then_ =
         out_unify scope ~mode:row_mode ~user_data:user span loc bound val_arg
@@ -170,7 +266,7 @@ let fold_map_lookup scope (span : Builder.span) (loc : Syntax.span) bound
           (fun bound' -> fk row_mode bound')
       in
       if_eq scope span key_rep key_value key_term ~then_
-        ~else_:(recurse_with acc_in))
+        ~else_:(recurse_with acc_in seen_in))
 
 (* Cons this row's value onto the seen-list unless it is already
    there (a PEqualsData walk over the IData integers). *)
@@ -221,14 +317,6 @@ let cons_value scope (span : Builder.span) (loc : Syntax.span) mode bound :
           lower_error loc
             (Printf.sprintf "cannot lower: sum value `%s` is not an integer" value))
 
-(* After one solution path, extend the accumulator for the next: a sum
-   row conses its value, a count row adds one. *)
-let cons_row scope (span : Builder.span) (loc : Syntax.span) mode bound =
-  match mode with
-  | Fold _ -> cons_value scope span loc mode bound
-  | Count _ -> cons_one scope span loc mode
-  | Bool -> lower_error loc "cannot lower: fold cons outside a fold"
-
 (* Sum a seen-list of IData integers. *)
 let sum_seen scope (span : Builder.span) seen k =
   let loop = fresh scope "loop" in
@@ -250,6 +338,17 @@ let sum_seen scope (span : Builder.span) seen k =
     (Builder.let_ span loop
        (fix_app span (lambda self (lambda rest body)))
        (Builder.app span (Builder.var span loop) [ seen ]))
+
+(* A wildcard actual in a fold is a value the caller does not read but
+   the fold must count: freshen it so the callee joins on a real
+   variable instead of matching everything vacuously. Wildcards at In
+   positions never reach lowering (the checker refuses them). *)
+let freshen_wildcards scope (actuals : T.call_arg list) : T.call_arg list =
+  List.map
+    (function
+      | T.A_var "_" -> T.A_var (fresh_src scope "wild")
+      | actual -> actual)
+    actuals
 
 let rec fold_goals scope (goals : T.goal list) bound mode (fk : fk) :
     (C.term, error) result =
@@ -316,6 +415,7 @@ and fold_or_clauses scope ?(owned_reader = false) (span : Builder.span)
 
 and fold_imported scope (span : Builder.span) (loc : Syntax.span) bound mode
     name arity args (signature : Locked_core.signature) (fk : fk) =
+  let args = freshen_wildcards scope args in
   match List.assoc_opt (name, arity) scope.libraries with
   | Some clauses when owned_endpoint_reader name ->
       fold_or_clauses scope ~owned_reader:true span loc bound mode clauses args fk
@@ -368,6 +468,7 @@ and fold_primitive scope (span : Builder.span) (loc : Syntax.span) bound
 
 and fold_call scope (span : Builder.span) (loc : Syntax.span) bound mode name
     arity actuals (fk : fk) =
+  let actuals = freshen_wildcards scope actuals in
   match List.assoc_opt (name, arity) scope.helpers with
   | None | Some [] -> Ok (fail_term mode span)
   | Some clauses -> fold_clauses scope span loc bound mode clauses actuals fk
@@ -381,20 +482,36 @@ and fold_clauses scope (span : Builder.span) (loc : Syntax.span) bound mode
       match mode with
       | Bool -> lower_error loc "cannot lower: fold inline outside a fold"
       | (Fold _ | Count _) as fold_mode ->
-          (* After each path of this clause, fold the rest: every path
-             contributes once (a sum row conses, a count row adds one;
-             sum repeats collapse in the dedup). *)
-          fold_clause scope span loc bound fold_mode clause actuals
-            (fun mode1 bound1 ->
-              let* acc_after_this = cons_row scope span loc mode1 bound1 in
-              let seen_var = fresh scope "seen" in
-              let* rest_mode =
-                with_acc loc mode1 (Builder.var span seen_var)
-              in
-              let* rest_term =
-                fold_clauses scope span loc bound1 rest_mode rest actuals fk
-              in
-              Ok (Builder.let_ span seen_var acc_after_this rest_term)))
+          (* Each clause path runs the continuation (the rest of the
+             goals) under its own bindings; the resulting accumulator
+             threads into the remaining clauses, which start from the
+             incoming [bound] so bindings made inside one disjunct or
+             clause do not leak into another. A clause miss runs the
+             remaining clauses with the accumulator unchanged, like the
+             boolean spine's alternatives; the remaining clauses are a
+             thunk over the accumulator so every miss and path shares
+             one copy. *)
+          let next_name = fresh scope "cl_next" in
+          let acc_name = fresh scope "cl_acc" in
+          let* rest_mode = with_acc loc fold_mode (Builder.var span acc_name) in
+          let* on_fail =
+            fold_clauses scope span loc bound rest_mode rest actuals fk
+          in
+          let delayed = lambda acc_name on_fail in
+          let* acc0 = acc_of_mode loc fold_mode in
+          let mode_try =
+            with_fail fold_mode
+              (Builder.app span (Builder.var span next_name) [ acc0 ])
+          in
+          let* tried =
+            fold_clause scope span loc bound mode_try clause actuals
+              (fun mode1 bound1 ->
+                let* acc_after_path = fk mode1 bound1 in
+                Ok
+                  (Builder.app span (Builder.var span next_name)
+                     [ acc_after_path ]))
+          in
+          Ok (Builder.let_ span next_name delayed tried))
 
 and fold_clause scope ?(owned_reader = false) (span : Builder.span)
     (loc : Syntax.span) bound mode (clause : T.clause) actuals (fk : fk) =
