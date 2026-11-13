@@ -539,46 +539,61 @@ let test_m2_subrange_runtime _test_ctxt =
      |> with_attempts 50 1000)
 
 (* ------------------------------------------------------------------ *)
-(* Legacy purpose-line fix: the written purpose is gated (old branch). *)
+(* Locked purpose gating: the checked cast is the gate. A SpendingScript
+   cast accepts only Spending ScriptInfo; a MintingScript cast accepts
+   only Minting; a program with no cast accepts every purpose. *)
 (* ------------------------------------------------------------------ *)
 
-(* WO M2's state: plutus v3 + a purpose line + bare params + accept.
-   Before the fix the artifact ignored its argument; now it checks the
-   stated ScriptInfo shape. *)
-let legacy_spending_src =
-  {|program LegacySpendingShell;
-plutus v3
-purpose spending
-params Context
+let locked_spending_src =
+  {|program LockedSpendingGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.
+|}
+
+let locked_minting_src =
+  {|program LockedMintingGate;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Mint: PlutusV3.MintingScript;
+
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+
+  accept
+end.
+|}
+
+let locked_ungated_src =
+  {|program LockedUngated;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
 begin
   accept
 end.
 |}
 
-let legacy_minting_src =
-  {|program LegacyMintingShell;
-plutus v3
-purpose minting
-params Context
-begin
-  accept
-end.
-|}
-
-let legacy_undeclared_src =
-  {|program LegacyUndeclaredShell;
-plutus v3
-params Context
-begin
-  accept
-end.
-|}
-
-let test_m2_legacy_written_purpose_gated _test_ctxt =
-  assert_cli_check_compile_0 ~label:"legacy spending" legacy_spending_src;
-  assert_cli_check_compile_0 ~label:"legacy minting" legacy_minting_src;
+let test_m2_locked_written_purpose_gated _test_ctxt =
+  assert_cli_check_compile_0 ~label:"locked spending" locked_spending_src;
+  assert_cli_check_compile_0 ~label:"locked minting" locked_minting_src;
   let gated_only =
-    compile_artifact_or_fail ~label:"legacy spending" legacy_spending_src
+    compile_artifact_or_fail ~label:"locked spending" locked_spending_src
   in
   accept gated_only "spending accepts"
     (Ctx.context_of_purpose Purpose.Spending);
@@ -597,15 +612,15 @@ let test_m2_legacy_written_purpose_gated _test_ctxt =
         (Ctx.with_script_info script_info))
     Ctx.malformed_script_infos;
   let gated_mint =
-    compile_artifact_or_fail ~label:"legacy minting" legacy_minting_src
+    compile_artifact_or_fail ~label:"locked minting" locked_minting_src
   in
   accept gated_mint "minting accepts"
     (Ctx.context_of_purpose Purpose.Minting);
   reject gated_mint "spending rejected"
     (Ctx.context_of_purpose Purpose.Spending);
-  (* Undeclared keeps the spending default: stamp, no gate. *)
+  (* No cast, no gate: every purpose accepts. *)
   let ungated =
-    compile_artifact_or_fail ~label:"legacy undeclared" legacy_undeclared_src
+    compile_artifact_or_fail ~label:"locked ungated" locked_ungated_src
   in
   List.iter
     (fun purpose ->
@@ -771,7 +786,7 @@ let () =
            "bool combo" >:: test_m2_bool_combo;
            "in-file types" >:: test_m2_in_file_types;
            "subrange runtime" >:: test_m2_subrange_runtime;
-           "legacy written purpose gated"
-           >:: test_m2_legacy_written_purpose_gated;
+           "locked checked-cast purpose gated"
+           >:: test_m2_locked_written_purpose_gated;
            "redeemer any data" >:: test_m2_redeemer_any_data;
          ])
