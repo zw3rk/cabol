@@ -153,7 +153,7 @@ let fc01_context ~outputs ~lower =
     (F.Spending
        { tx_id = "tx"; out_index = 0; redeemer_int = 0;
          deadline_posix_ms = lower; lovelace_have = 0; lovelace_need = 0;
-         datum_beneficiary = "ben" })
+         datum_beneficiary = Fc01_live_plan.beneficiary_key })
 
 (* S-02: a canonical Spending ScriptInfo. These fixtures used the malformed
    [Constr 0 []], which finalized Spending routes now reject on purpose. *)
@@ -180,7 +180,7 @@ let fc05_context ~redeemer_int ~signatories ~outputs ~lower =
     ~validity_lower:lower
     (F.Spending
        { tx_id = "tx"; out_index = 0; redeemer_int; deadline_posix_ms = lower;
-         lovelace_have = 0; lovelace_need = 0; datum_beneficiary = "ben" })
+         lovelace_have = 0; lovelace_need = 0; datum_beneficiary = Fc01_live_plan.beneficiary_key })
 
 let direct_artifact_with ?requested_optimization flagship =
   match flagship with
@@ -238,14 +238,14 @@ let direct_artifact flagship = direct_artifact_with flagship
 
 let direct_contexts = function
   | "fc01" ->
-      ( fc01_context ~outputs:[ "other", 9; "ben", 2; "ben", 3 ] ~lower:100,
-        fc01_context ~outputs:[ "ben", 2; "ben", 2 ]
+      ( fc01_context ~outputs:[ "other", 9; Fc01_live_plan.beneficiary_key, 2; Fc01_live_plan.beneficiary_key, 3 ] ~lower:100,
+        fc01_context ~outputs:[ Fc01_live_plan.beneficiary_key, 2; Fc01_live_plan.beneficiary_key, 2 ]
           ~lower:100 )
-  | "fc03" -> fc03_context [ "alice"; "bob" ], fc03_context [ "alice" ]
+  | "fc03" -> fc03_context [ alice_key; padded_key "bob" ], fc03_context [ alice_key ]
   | "fc05" ->
-      ( fc05_context ~redeemer_int:0 ~signatories:[ "ben" ]
-          ~outputs:[ "ben", 2; "ben", 3 ] ~lower:100,
-        fc05_context ~redeemer_int:7 ~signatories:[ "ben" ] ~outputs:[] ~lower:100 )
+      ( fc05_context ~redeemer_int:0 ~signatories:[ Fc05_claim_plan.beneficiary_key ]
+          ~outputs:[ Fc05_claim_plan.beneficiary_key, 2; Fc05_claim_plan.beneficiary_key, 3 ] ~lower:100,
+        fc05_context ~redeemer_int:7 ~signatories:[ Fc05_claim_plan.beneficiary_key ] ~outputs:[] ~lower:100 )
   | _ -> assert_failure "unknown direct flagship"
 
 let assert_strict_error args needle _context =

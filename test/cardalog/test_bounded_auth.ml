@@ -270,18 +270,15 @@ let test_negative_matrix _ =
   let comparison_error = expect_build_error "comparison marker" comparison in
   assert_equal "CLOG-LC2-E-SHAPE" comparison_error.code;
   assert_equal (snd (checked_rule comparison)).span comparison_error.span;
-  (* FAM-2 (lane 91): the FC01/FC03 canonical generator sources still
-     carry free atoms in key slots, so check refuses them with CLOG-E2013
-     before the shape analysis runs. After the generators emit validated
-     keys, those two land on CLOG-LC2-E-SHAPE again (neither is
-     bounded-auth-shaped); the atom-free FC05 source already does. The
-     shape rule itself is covered by the cases above. *)
+  (* The canonical generator sources carry validated keys, so the shape
+     analysis runs: none is bounded-auth-shaped, hence CLOG-LC2-E-SHAPE.
+     The shape rule itself is covered by the cases above. *)
   List.iter
-    (fun (label, expected, canonical) ->
-      expect_build_code label expected canonical)
-    [ ("exact FC01 source", "CLOG-E2013", Cabol_cardalog.Fc01_live_plan.canonical_source);
-      ("exact FC03 source", "CLOG-E2013", Cabol_cardalog.Fc03_live_plan.canonical_source);
-      ("exact FC05 source", "CLOG-LC2-E-SHAPE", Cabol_cardalog.Fc05_dispatch_plan.canonical_source) ]
+    (fun (label, canonical) ->
+      expect_build_code label "CLOG-LC2-E-SHAPE" canonical)
+    [ ("exact FC01 source", Cabol_cardalog.Fc01_live_plan.canonical_source);
+      ("exact FC03 source", Cabol_cardalog.Fc03_live_plan.canonical_source);
+      ("exact FC05 source", Cabol_cardalog.Fc05_dispatch_plan.canonical_source) ]
 
 let test_generic_single_rule_scheduler _ =
   let source = read fixture in
