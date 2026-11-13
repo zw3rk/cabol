@@ -526,8 +526,9 @@ let run_cli args =
   (out, err, status)
 
 (** Locked family ports compile through the product CLI; the STOP
-    sources (FC06 claim/dispatch: atoms, no sha256 on the locked route)
-    are retired with CLOG-SURFACE-RETIRED. *)
+    sources stay on the live older route: FC06 dispatch lowers through
+    the typed path, while FC06 claim keeps the free `buyer` atom and is
+    refused with the FAM-2 CLOG-E2013 key error. *)
 let test_cli_compiles_family_ports _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
   let compile_ok path =
@@ -543,7 +544,7 @@ let test_cli_compiles_family_ports _ =
         assert_bool "CLI wrote UPLC" (Sys.file_exists output);
         assert_bool "CLI wrote map" (Sys.file_exists (output ^ ".map")))
   in
-  List.iter compile_ok [ dispatch_path; fc06_refund_path ];
+  List.iter compile_ok [ dispatch_path; fc06_refund_path; fc06_dispatch_path ];
   List.iter
     (fun path ->
       let output = Filename.temp_file "cardalog_family_cli_" ".uplc" in
@@ -551,10 +552,10 @@ let test_cli_compiles_family_ports _ =
         ~finally:(fun () -> List.iter (fun p -> try Sys.remove p with _ -> ()) [ output; output ^ ".map" ])
         (fun () ->
           let _out, err, status = run_cli [ "compile"; path; "-o"; output ] in
-          assert_bool (Printf.sprintf "CLI retires %s (exit 1)" path) (status = 1);
-          assert_bool "CLI retirement is located and coded"
-            (contains err "CLOG-SURFACE-RETIRED")))
-    [ fc06_dispatch_path; fc06_claim_path ]
+          assert_bool (Printf.sprintf "CLI refuses %s (exit 1)" path) (status = 1);
+          assert_bool "CLI refusal is the FAM-2 key error"
+            (contains err "CLOG-E2013")))
+    [ fc06_claim_path ]
 
 let test_cli_refuses_malformed_port _ =
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";

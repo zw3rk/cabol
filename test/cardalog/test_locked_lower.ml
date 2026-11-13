@@ -81,9 +81,9 @@ let test_missing_import_refused_on_import _ =
     (try ignore (Str.search_forward (Str.regexp_string "no_such_datum_v9") error.LL.message 0); true
      with Not_found -> false)
 
-(* EP-F1 M4: count lowers now, so the still-unlowerable goal is an
-   atom argument (`check` accepts it; atoms have no on-chain meaning).
-   The diagnostic still names the first bad goal. *)
+(* FAM-2/LD-D4 (lane 91): the atom argument is refused at check time
+   now (CLOG-E3012 names the atom), before lowering is reached; atoms
+   have no on-chain meaning. The diagnostic still names the bad atom. *)
 let test_unlowerable_goal_names_first _ =
   let source =
     skeleton "claim/1"
@@ -93,7 +93,7 @@ claim(script_context(TxInfo, _Redeemer, spending_script(_Ref, nothing))) :-
     tx_signer(TxInfo, foo).
 |}
   in
-  let error = expect_lower_error "CLOG-E3103" 10 5 source in
+  let error = expect_lower_error "CLOG-E3012" 10 23 source in
   assert_bool "names the atom"
     (try ignore (Str.search_forward (Str.regexp_string "foo") error.LL.message 0); true
      with Not_found -> false)
