@@ -840,7 +840,7 @@
 (test
  (name test_fc01_context_order)
  (modules test_fc01_context_order)
- (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 unix zarith)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

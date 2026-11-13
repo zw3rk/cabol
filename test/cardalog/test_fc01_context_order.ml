@@ -111,10 +111,12 @@ let pluc_run ~label program data =
 let pluc_blob result =
   Bytes.to_string result.Pluc.stdout ^ Bytes.to_string result.Pluc.stderr
 
-(* FAM-1 (lane 91): the public `--source` profile is retired wholesale;
-   the locked claim publishes through the default product route. *)
-let compile_claim () =
-  match Tooling.compile_bounded_auth ~input_file:source_path with
+(* The locked claim publishes through the default product route. *)
+let compile_claim ?(level = None) () =
+  match
+    Tooling.compile_bounded_auth_with ~requested_optimization:level
+      ~input_file:source_path
+  with
   | Ok artifact -> artifact.Tooling.uplc_text
   | Error message -> assert_failure ("FC01 claim must compile: " ^ message)
 
@@ -129,9 +131,16 @@ let test_accepting_vector _ =
     && contains_sub ~sub:"(con unit ())" output)
 
 let test_dual_invalid_keeps_context_first _ =
-  let program = compile_claim () in
+  (* D2 (user decision 2026-11-05) reorders the envelope before the context
+     check at the default O3 level, so the integer datum faults in
+     unConstrData instead of reaching the script error. The context-first
+     order is pinned at explicit O1; the default-level D2 order is pinned
+     as a fault. *)
+  let program_o1 =
+    compile_claim ~level:(Some Cabol_common.Optimization_level.O1) ()
+  in
   let data = base_ctx |> with_integer_datum |> with_wrong_tag_txinfo in
-  let result = pluc_run ~label:"dual invalid" program data in
+  let result = pluc_run ~label:"dual invalid O1" program_o1 data in
   let output = pluc_blob result in
   (* The context/TxInfo shape check runs before the datum envelope, so a
      wrong-tag TxInfo rejects with the script error even though the datum
@@ -139,11 +148,21 @@ let test_dual_invalid_keeps_context_first _ =
      on the integer datum before reaching the context check. *)
   assert_bool
     (Printf.sprintf
-       "dual invalid: expected the script error term, output %s"
+       "dual invalid O1: expected the script error term, output %s"
        (String.escaped output))
     (result.Pluc.status <> Pluc.Exited 0
     && contains_sub ~sub:"Encountered error term" output
-    && not (contains_sub ~sub:"Type mismatch:" output))
+    && not (contains_sub ~sub:"Type mismatch:" output));
+  let program = compile_claim () in
+  let fault = pluc_run ~label:"dual invalid default (D2)" program data in
+  let fault_output = pluc_blob fault in
+  assert_bool
+    (Printf.sprintf
+       "dual invalid default: expected an evaluator fault, output %s"
+       (String.escaped fault_output))
+    (fault.Pluc.status <> Pluc.Exited 0
+    && not (contains_sub ~sub:"(con unit ())" fault_output)
+    && not (contains_sub ~sub:"Encountered error term" fault_output))
 
 let suite =
   "fc01 context order"
