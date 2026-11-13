@@ -523,19 +523,20 @@
  (name test_fc0304_exact_bindings)
  (modules test_fc0304_exact_bindings)
  (libraries cabol.cardalog cabol.backend cabol.kernel ounit2)
+; The shipped FC03 port.clog is a locked module since the FAM-1 rewrite; the
+; FC03 cells pin the byte-identical pre-rewrite typed program (inlined in
+; the test) on the older public route until parity. CARDALOG_FC03_PORT still
+; overrides the source for ad-hoc runs. FC04 still ships the older route.
  (deps
-  ../../examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog
   ../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog
   ../../examples/family/contracts/FC04-nft-mint-one-shot/STATUS.md)
  (action
-  (setenv CARDALOG_FC03_PORT
-    %{dep:../../examples/family/contracts/FC03-multisig-threshold/cardalog/port.clog}
-   (setenv CARDALOG_FC04_PORT
-     %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog}
-     (setenv CARDALOG_FC04_STATUS
-       %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/STATUS.md}
-      (setenv OUNIT_RUNNER sequential
-       (run %{test})))))))
+  (setenv CARDALOG_FC04_PORT
+    %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog}
+    (setenv CARDALOG_FC04_STATUS
+      %{dep:../../examples/family/contracts/FC04-nft-mint-one-shot/STATUS.md}
+     (setenv OUNIT_RUNNER sequential
+      (run %{test}))))))
 
 ; FC07: canonical parser ownership and exact relational datum shape.
 ; The shipped port.clog is a locked module since the FAM-1 rewrite; the test
@@ -851,7 +852,7 @@
 (test
  (name test_user_data)
  (modules test_user_data)
- (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 unix zarith)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 unix zarith)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

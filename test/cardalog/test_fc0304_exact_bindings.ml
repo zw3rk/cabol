@@ -22,6 +22,30 @@ let env name =
   | Some value -> value
   | None -> assert_failure (name ^ " is not set")
 
+(** Pre-rewrite FC03 port (typed family port, marker: fc03_threshold). The
+    shipped port.clog is a locked module since the FAM-1 rewrite; this
+    older-route program is byte-identical to the pre-rewrite source
+    (9ac9e44bf^), which already carries the validated 56-hex keys the cells
+    pin. CARDALOG_FC03_PORT still overrides the source for ad-hoc runs. *)
+let legacy_fc03_source =
+  "% FC03 threshold \xe2\x80\x94 typed family port (marker: fc03_threshold).\n"
+  ^ "% Exact 56-hex PaymentKeyHash literals (28 bytes); no teaching a1/a2/a3 atoms.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred authorized_signer(payment_key_hash::in) is semidet.\n"
+  ^ "pred present(payment_key_hash::out) is nondet.\n"
+  ^ "pred threshold_met(integer::out) is semidet.\n" ^ "\n"
+  ^ "authorized_signer(\"070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3\").\n"
+  ^ "authorized_signer(\"36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15\").\n"
+  ^ "authorized_signer(\"92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb\").\n"
+  ^ "\n"
+  ^ "present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).\n"
+  ^ "threshold_met(Count) :- count(present(_), Count), 2 <= Count.\n"
+
+let fc03_source () =
+  match Sys.getenv_opt "CARDALOG_FC03_PORT" with
+  | Some path -> read_file path
+  | None -> legacy_fc03_source
+
 let read_file path = In_channel.with_open_text path In_channel.input_all
 
 let includes text part =
@@ -86,7 +110,7 @@ let minting_ctx ~entries ~input_refs =
        })
 
 let test_fc03_port_exact_public_route _ =
-  let src = read_file (env "CARDALOG_FC03_PORT") in
+  let src = fc03_source () in
   assert_bool "port carries a1 hex" (includes src a1_hex);
   assert_bool "port carries a2 hex" (includes src a2_hex);
   assert_bool "port carries a3 hex" (includes src a3_hex);

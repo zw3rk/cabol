@@ -140,7 +140,7 @@ let remove_tree dir =
     (Sys.readdir dir);
   try Unix.rmdir dir with Unix.Unix_error _ -> ()
 
-let compile ~label ~schemas source =
+let compile ?(level = None) ~label ~schemas source =
   let dir = Filename.temp_file "clog_user_" "" in
   Sys.remove dir;
   Unix.mkdir dir 0o700;
@@ -150,7 +150,10 @@ let compile ~label ~schemas source =
         schemas;
       let path = Filename.concat dir "probe.clog" in
       write_file path source;
-      match Cabol_cardalog.Cardalog_tooling.compile_bounded_auth ~input_file:path with
+      match
+        Cabol_cardalog.Cardalog_tooling.compile_bounded_auth_with
+          ~requested_optimization:level ~input_file:path
+      with
       | Ok artifact -> artifact.Cabol_cardalog.Cardalog_tooling.uplc_text
       | Error message -> assert_failure (label ^ ": compile failed: " ^ message))
 
@@ -350,6 +353,15 @@ let test_ledger _ =
   let program =
     compile ~label:"ledger" ~schemas:[] (spend "tx_redeemer_constr(0)")
   in
+  (* D2 (user decision 2026-11-05) drops the reference kind probe at the
+     default O3 level: a non-Constr reference faults in the unwrapping
+     builtin instead of reaching the script error term. The O1 program
+     keeps the named check, so the malformed-record contract is pinned at
+     O1 while the default-level D2 drop is pinned as a fault. *)
+  let program_o1 =
+    compile ~level:(Some Cabol_common.Optimization_level.O1) ~label:"ledger-o1"
+      ~schemas:[] (spend "tx_redeemer_constr(0)")
+  in
   let mint_only =
     compile ~label:"mint only" ~schemas:[] (spend "count(tx_mint(Cs, Tn, Q), N), N >= 1")
   in
@@ -363,7 +375,10 @@ let test_ledger _ =
       [ (bytes (String.make 28 'p'), U.Map [ (bytes "asset", integer 7) ]) ]
   in
   assert_accept ~label:"well formed redeemer" program good;
-  assert_check ~label:"integer reference" program (with_reference (integer 42) good);
+  assert_check ~label:"integer reference O1" program_o1
+    (with_reference (integer 42) good);
+  assert_fault ~label:"integer reference default (D2)" program
+    (with_reference (integer 42) good);
   assert_check ~label:"short reference" program (with_reference short good);
   assert_check ~label:"wrong reference tag" program
     (with_reference (constr 1 [ bytes "tx"; integer 0 ]) good);
