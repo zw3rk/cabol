@@ -47,6 +47,7 @@ type leg =
   | Value_paid of { outputs_field : int; outputs_field_name : string }
   | Mints_one of { mint_field : int; mint_field_name : string }
   | Authority_spent of { inputs_field : int; inputs_field_name : string }
+  | Sha256_preimage
 
 type predicate = { prim : Ep_prim.prim; arity : int; leg : leg }
 
@@ -463,6 +464,11 @@ and check_linkage ~unit ~(tx : Ep_units.record_shape)
                 slot)"
                unit.unit_name routine.routine_name field
                Cabol_common.Plutus_v3.TxInfo.inputs))
+  | Ep_prim.Sha256_preimage, [] ->
+      (* Capability 5: the sha256 walk projects only the redeemer out
+         of the context (the slot is fixed by schema resolution), so
+         the empty linkage validates by arity alone. *)
+      Ok Sha256_preimage
   | Ep_prim.Interval_lower, [ (field, _); (closed, _) ] -> (
       match tx_field_index field with
       | None ->

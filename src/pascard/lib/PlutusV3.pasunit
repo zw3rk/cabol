@@ -62,5 +62,6 @@ function StartsAtOrAfter(range: ValidityRange; t: PosixTime): Boolean; primitive
 function ValuePaidToAtLeast(tx: TxInfo; beneficiary: PaymentKeyHash; minimum: Integer): Boolean; primitive value_paid_to_at_least(outputs);
 function MintsExactlyOne(tx: TxInfo): Boolean; primitive mints_exactly_one(mint);
 function AuthoritySpent(tx: TxInfo; id: Bytes; index: Integer): Boolean; primitive authority_spent(inputs);
+function Sha256(tx: TxInfo; digest: Bytes): Boolean; primitive sha256();
 implementation
 end.

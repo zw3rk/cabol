@@ -75,6 +75,7 @@ type bool_expr =
       inputs_field_name : string;
       at : span;
     }
+  | E_sha of { digest : operand; at : span }
   | E_and of { left : bool_expr; right : bool_expr; at : span }
   | E_or of { left : bool_expr; right : bool_expr; at : span }
   | E_not of { inner : bool_expr; at : span }
@@ -405,6 +406,27 @@ let operand_why = function
   | O_bytes_lit _ -> " (a byte-string literal reads as bytes here)"
   | _ -> ""
 
+(* Capability 5: the older route's sha256 digest rule (the general
+   teaching lowerer): 64 hexadecimal characters decode to the 32-byte
+   digest; 28 raw bytes (a PaymentKeyHash const or datum field) pass
+   through — a 32-byte hash never equals 28 bytes, so the leg is
+   unsatisfiable but fail-closed, like the older route's const case;
+   anything else is refused (the older route's E022). On the older
+   route a datum digest is refused too (only the FC06 named fragment
+   reads datum digests, with a field-0 preimage the locked surface
+   does not read yet); here it compiles fail-closed — the mint
+   spending-gate precedent (one-directional loosening, pinned). *)
+let decode_sha256_digest (value : string) : (string, string) result =
+  match Cabol_backend.Residual_line_dsl.decode_hex value with
+  | Some bytes when Bytes.length bytes = 32 -> Ok (Bytes.to_string bytes)
+  | _ when String.length value = 28 -> Ok value
+  | _ ->
+      Error
+        (Printf.sprintf
+           "digest %S is neither 64 hexadecimal characters (a sha256 \
+            digest) nor 28 raw bytes"
+           value)
+
 (* A 64-hex authority TxId decodes to 32 bytes; any other length
    passes through raw. Mirrors the older route's
    [normalize_source_txid]. *)
@@ -452,6 +474,8 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                           failwith "mint leg takes 1 operand"
                       | Ep_schema.Authority_spent _ ->
                           failwith "authority leg takes 3 operands"
+                      | Ep_schema.Sha256_preimage ->
+                          failwith "sha256 leg takes 2 operands"
                     in
                     match is_txinfo_root scope root selectors ~want at0 with
                     | Error _ as e -> e
@@ -496,7 +520,9 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                             | Ep_schema.Mints_one _ ->
                                 failwith "mint leg takes 1 operand"
                             | Ep_schema.Authority_spent _ ->
-                                failwith "authority leg takes 3 operands")))
+                                failwith "authority leg takes 3 operands"
+                            | Ep_schema.Sha256_preimage ->
+                                failwith "sha256 leg takes 2 operands")))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")
@@ -642,6 +668,60 @@ let check_predicate scope ~(name : ident) ~(args : expr list) ~at :
                                  "'%s' needs a quoted authority TxId \
                                   literal (64 hex characters)"
                                  name.text)))
+                | _ ->
+                    err "PASC-EP-E008" (expr_at a0)
+                      "the first operand reads the context")
+            | _ -> failwith "arity checked above")
+        | Ep_schema.Sha256_preimage -> (
+            (* Capability 5: the sha256 leg reads the transaction and
+               the expected digest. The digest is a byte-string operand
+               — a quoted literal, a declared const, a Bytes28 datum
+               field or a PaymentKeyHash script parameter — decoded by
+               the older route's digest rule (64 hex characters to the
+               32-byte digest, 28 raw bytes passthrough). The redeemer
+               itself is the preimage (the walk unBData's it with no
+               length gate, like the older route's general walk), so a
+               redeemer read cannot be a digest. *)
+            match args with
+            | [ a0; a1 ] -> (
+                match a0 with
+                | Path { root; selectors; at = at0 } -> (
+                    let tx = scope.schema.Ep_schema.tx_field_name in
+                    match
+                      is_txinfo_root scope root selectors ~want:[ canon tx ]
+                        at0
+                    with
+                    | Error _ as e -> e
+                    | Ok () -> (
+                        match check_value_operand scope a1 with
+                        | Error _ as e -> e
+                        | Ok operand -> (
+                            match operand with
+                            | O_bytes_lit s | O_const_bytes s -> (
+                                match decode_sha256_digest s with
+                                | Error detail ->
+                                    err "PASC-EP-E008" (expr_at a1)
+                                      (Printf.sprintf "'%s' %s" name.text
+                                         detail)
+                                | Ok _ -> Ok (E_sha { digest = operand; at })
+                                )
+                            | O_datum { spec = F_bytes; _ }
+                            | O_param { pty = P_pkh; _ } ->
+                                Ok (E_sha { digest = operand; at })
+                            | O_redeemer ->
+                                err "PASC-EP-E008" (expr_at a1)
+                                  (Printf.sprintf
+                                     "'%s' needs a byte-string digest \
+                                      naming the expected hash bytes — \
+                                      the preimage hashed is the redeemer \
+                                      itself, so a redeemer read cannot \
+                                      be a digest"
+                                     name.text)
+                            | _ ->
+                                err "PASC-EP-E008" (expr_at a1)
+                                  (Printf.sprintf
+                                     "'%s' needs a byte-string digest%s"
+                                     name.text (operand_why operand)))))
                 | _ ->
                     err "PASC-EP-E008" (expr_at a0)
                       "the first operand reads the context")

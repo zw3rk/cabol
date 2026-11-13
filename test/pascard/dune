@@ -1065,6 +1065,21 @@
     (setenv OUNIT_RUNNER sequential
      (run %{test}))))))
 
+; Redeemer sha256 on the locked route (capability 5).
+(test
+ (name test_ep_sha256)
+ (modules test_ep_sha256)
+ (libraries cabol.pascard cabol.backend cabol.kernel cabol.common
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; Check-class directives on the locked route.
 (test
  (name test_check_policy)

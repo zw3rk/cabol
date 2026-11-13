@@ -117,6 +117,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
              context like the value walk projects outputs: no holder
              operands. *)
           (ti, datum)
+      | Chk.E_sha { digest; _ } ->
+          (* The sha256 walk projects the redeemer itself from the
+             context; only a datum-backed digest joins the holder
+             scan. *)
+          (ti, scan_operand datum digest)
       | Chk.E_and { left; right; _ } | Chk.E_or { left; right; _ } ->
           scan_bool (scan_bool (ti, datum) left) right
       | Chk.E_not { inner; _ } -> scan_bool (ti, datum) inner
@@ -308,6 +313,81 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
             fail_fragment (Frag.error_code e) (Frag.error_message e)
       in
       Frag.term frag
+    (* Capability 5: the sha256 leg reuses the shared backend's
+       hash-compare walk through its leaf seam
+       ([Residual_sc_fragment]: frontend-lowered terms compose as a
+       leg's success). The preimage is the redeemer itself (projected
+       out of the context and unBData'd with no length gate, like the
+       older route's general walk and capability 2); the digest binds
+       from the locked operand (literal and const digests decode now,
+       datum and param digests bind their decoded variables). Neither
+       operand is embedded: the fragment computes sha2_256 over the
+       bound preimage and compares it with the bound digest — the same
+       walk the older route's FC06 named fragment uses. A fragment
+       construction error is a compiler bug (fail fast): every input
+       here is valid by construction. *)
+    and with_sha256 ~digest ~at ~ok : C.term =
+      let fail_fragment code message =
+        failwith
+          (Printf.sprintf "ep_lower: sha256 fragment %s: %s" code message)
+      in
+      with_bytes_operand ~operand:Chk.O_redeemer ~at
+        ~reject_malformed:
+          (rej at "pascard locked: malformed redeemer (want bytes)")
+        (fun pvar ->
+          let bind_digest (k : string -> C.term) : C.term =
+            match digest with
+            | Chk.O_bytes_lit s | Chk.O_const_bytes s -> (
+                match Chk.decode_sha256_digest s with
+                | Error _ ->
+                    failwith "ep_lower: sha256 digest refused by the checker"
+                | Ok bytes ->
+                    let v = D.fresh b "dgst" in
+                    C.TLet (v, D.byts b bytes, k v))
+            | _ ->
+                with_bytes_operand ~operand:digest ~at
+                  ~reject_malformed:
+                    (rej at
+                       "pascard locked: malformed sha256 digest (want \
+                        28-byte digest bytes)")
+                  k
+          in
+          bind_digest (fun dvar ->
+              let loc = Ep_syntax.to_ast_loc at in
+              let site name : Frag.site =
+                { Frag.stable_name = name; loc }
+              in
+              let scope_name =
+                Printf.sprintf "ep-sha256-%d-%d" at.start_p.line
+                  at.start_p.col
+              in
+              let scope =
+                match Frag.scope scope_name with
+                | Ok scope -> scope
+                | Error e ->
+                    fail_fragment (Frag.error_code e) (Frag.error_message e)
+              in
+              let leaf =
+                match
+                  Frag.leaf_term ~scope ~context_var:c.ctx_var
+                    ~site:(site "sha256-accept") ~term:ok
+                with
+                | Ok leaf -> leaf
+                | Error e ->
+                    fail_fragment (Frag.error_code e) (Frag.error_message e)
+              in
+              let frag =
+                match
+                  Frag.sha2_256_bound_equals ~scope ~context_var:c.ctx_var
+                    ~preimage_var:pvar ~digest_var:dvar ~site:(site "sha256")
+                    ~reject:"pascard locked: redeemer sha256 mismatch"
+                    ~success:leaf
+                with
+                | Ok frag -> frag
+                | Error e ->
+                    fail_fragment (Frag.error_code e) (Frag.error_message e)
+              in
+              Frag.term frag))
     (* Capability 3: the value leg reuses the shared backend's bounded
        value walk through its leaf seam ([Residual_sc_fragment]:
        frontend-lowered terms compose as a leg's success). The fragment
@@ -460,6 +540,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
       | Chk.E_authority { txid; index; at; _ } ->
           (* Terminal leg like the value leg (see above). *)
           with_authority_spent ~txid ~index ~at ~ok
+      | Chk.E_sha { digest; at } ->
+          (* Terminal leg like the value leg: the older routes have no
+             boolean connectives over legs, so sha256 legs under
+             connectives stay fail-closed. *)
+          with_sha256 ~digest ~at ~ok
       | Chk.E_cmp { op; left; right; at } ->
           let reject_malformed =
             rej at "pascard locked: malformed comparison operand"
