@@ -28,6 +28,7 @@ Lane uncertainties for the reviewer: Parse not run (lane interlock): locked-surf
 - Parse gate `dune exec pascard -- parse` not run by this lane (ask forbids parsers/compilers); controller verifies per A5/A6.
 
 Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids running parsers/compilers; controller verifies (shell-3 route-register forms are the class the style guide expects to parse). Three judgment calls a reviewer may relabel freely: (1) names PlutoAssemblerExamples / BeneficiaryDatum / field beneficiary derive from the unit slug and the source's own 'beneficiary' vocabulary (trace :58, twin Haskell.hs:27); (2) lane id w6-cu-231-pascard follows the W6 sibling CU-169's `w6-cu-<n>-pascard` form rather than PAS-21(2)'s longer `wave-<unit-slug>-pascard` spelling; (3) purpose `spending` is fixed via the twin's mkValidatorScript plus the mustSpendScriptOutput driver flow (Haskell.hs:32, Offchain.hs:61), since the .pluto file itself names no purpose. The datum carrier is the campaign stand-in record ABI, not the source's bare key-hash Data bytes — recorded in the header with the net-acceptance sentence.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.beneficiary). Verdict battery pairs-2.json CU-231-pluto-assembler-examples agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
 ## adabasic
 

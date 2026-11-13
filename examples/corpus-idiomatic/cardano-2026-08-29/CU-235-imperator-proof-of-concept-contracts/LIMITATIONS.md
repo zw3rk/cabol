@@ -29,6 +29,7 @@ Lane uncertainties for the reviewer: License recorded exactly as given (unknown)
 - Parse gate not run by this lane (interlock: controller verifies); reviewer: queued pending senior review.
 
 Lane uncertainties for the reviewer: License recorded verbatim as "unknown": this is a user-ruling W7-makeup promotion row whose corpus license record is empty; never invented or upgraded. purpose: spending is inferred from artifact shape, not a declaration in the pinned .pluto: three on-chain args with ctx third (README:65-79 shows main's params bind runtime args directly), PlutusScriptV1 validator.plutus and script-address validator.addr ship alongside, and a minting policy takes two args — the datum-carried-key reading rests on this 3-arg shape; unlike CU-231, the repo has no off-chain driver fixing the datum position. Parse gate NOT run (lanes may not run parsers/compilers; controller verifies) — shell 3 is the route-register form expected to parse.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.beneficiary). Verdict battery pairs-2.json CU-235-imperator-proof-of-concept-contracts agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
 ## adabasic
 
