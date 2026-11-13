@@ -2768,8 +2768,10 @@ let parent_of_condition condition_values id =
     the lowering binds as a flow-local from the undeclared-comparison
     refusal. Three exemption-only flags widen the collection to names
     the lowering binds but loop accumulators must NOT thread
-    (loop-accumulator semantics unchanged: every lowering call site
-    keeps the defaults):
+    (loop-accumulator semantics: every lowering call site keeps the
+    defaults, except Lane 86 r3 (review r2 F3), where every
+    loop-accumulator collection passes [include_handler_bodies:true]
+    so handler-body writes are loop-carried values):
     - [include_handler_bodies]: recurse into ADD/SUBTRACT/COMPUTE
       ON SIZE ERROR and NOT ON SIZE ERROR bodies (lane 86: both
       handlers lower and bind — the size branch sequences each after
@@ -3659,10 +3661,12 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let from_term = Transform_expr.transform_operand ~loc:from.loc ctx from.node in
   let by_term = Transform_expr.transform_operand ~loc:by.loc ctx by.node in
 
+  (* Lane 86 r3 (review r2 F3): handler-body writes are loop-carried
+     values like any other write. *)
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values
       ~set_parent:(Transform_expr.set_condition_write_name ctx)
-      ~ctx body
+      ~include_handler_bodies:true ~ctx body
   in
   (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
      in the body write (transitively). Empty on the default path. *)
@@ -3967,10 +3971,12 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      body write and stays in the dataflow gate. *)
   Utils.mark_loop_machinery self_v [];
 
+  (* Lane 86 r3 (review r2 F3): handler-body writes are loop-carried
+     values like any other write. *)
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values
       ~set_parent:(Transform_expr.set_condition_write_name ctx)
-      ~ctx body
+      ~include_handler_bodies:true ~ctx body
   in
   (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
      in the body write (transitively). Empty on the default path. *)
@@ -4329,10 +4335,12 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
      resolve to the lambda param. *)
   let map_term = fst (Transform_expr.transform_identifier ctx map_name) in
 
+  (* Lane 86 r3 (review r2 F3): handler-body writes are loop-carried
+     values like any other write. *)
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values
       ~set_parent:(Transform_expr.set_condition_write_name ctx)
-      ~ctx body
+      ~include_handler_bodies:true ~ctx body
   in
   (* DEBT-D9 hybrid: also thread what function paragraphs PERFORMed
      in the body write (transitively). Empty on the default path. *)
@@ -4701,10 +4709,12 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
     count_ae (Cabol_common.Ast.OpIdentifier count_int_var)
   in
 
+  (* Lane 86 r3 (review r2 F3): handler-body writes are loop-carried
+     values like any other write. *)
   let mutated =
     collect_body_mutations ~condition_values:ctx.condition_values
       ~set_parent:(Transform_expr.set_condition_write_name ctx)
-      ~ctx body
+      ~include_handler_bodies:true ~ctx body
   in
   let mutated =
     List.sort_uniq String.compare
