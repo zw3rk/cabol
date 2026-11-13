@@ -30,6 +30,7 @@ Lane uncertainties for the reviewer: Parse not run (non-goal; controller verifie
 - else(_) { fail } (every non-spend purpose fails) is realized by the single-purpose `purpose spending` artifact (purpose pinning).
 
 Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids running the parser; controller verifies via `dune exec pascard -- parse <file>`. `reviewer:` written as bare `queued` per PAS-21(1), treating the ask's parenthetical as instruction (3 of 4 W3 sibling headers match; CU-013 wrote the full string instead). Program name expands the truncated slug word `transf` -> `TokenTransfer` per the CU-025 `PaymentSplitter` precedent. A sibling-language artifact (CU-035-….abas, another lane) sits in the same unit directory — untouched per I-6. Datum relocation for the receiver was judged a trust-model change (the locker would choose the receiver, unlike address instantiation); a reviewer could instead hold datum relocation equivalent at lock time, which would swap the placeholder const for a datum record.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(receiver zero-key const). Verdict battery pairs-2.json CU-035-cardano-foundation-template-token-transf agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
 ## adabasic
 

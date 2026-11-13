@@ -27,6 +27,7 @@ Lane uncertainties for the reviewer: 1) Lane id uses the short form w5-cu-0162-c
 - Parse gate not run (ask forbids parsers/builds); route-register shell-1 forms expected to parse per the style-guide parse-gate note — controller verifies per A5/A6.
 
 Lane uncertainties for the reviewer: 1) Posture call: fail-closed (b) over CU-084-style documented fail-open because a guardrail accepting everything authorizes unconstitutional parameter changes; PAS-19 says review sets the posture when the whole policy is inexpressible — a reviewer preferring bare accept gets a strictly weaker artifact, flagged. 2) Shell: 1 (clauseless) over same-repo sibling CU-164's shell 2 because proposing has no purpose clause (sibling was spending); const-in-shell-1 is route-register-evidenced (FC01-refund), not a hybrid. 3) PAS-21(3) datum-relocation default not taken for the config parameter — disclosed deviation, CU-143/CU-084 precedent. 4) Action names ParameterChange/TreasuryWithdrawals corroborated from the Plinth twin, outside the row-pinned hash. 5) Parse gate NOT run (ask forbids parsers/builds); shell-1 forms expected to parse; controller verifies per A5/A6.
+- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(signatory zero-key const). Verdict battery pairs-2.json CU-162-plinth-plutarch-comparison-guardrail-pro agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
 ## adabasic
 
