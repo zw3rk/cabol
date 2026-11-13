@@ -496,6 +496,17 @@ let refuse_bare_validity_end (body : Core.statement list) : error option =
    internal callers. *)
 let unlowered_code = "ABAS-E2401"
 
+(* Lane 89 r2 B3: factory catalog names belong to their routes' own
+   purpose validation (the FC01/FC03/FC05 live routes and the factory
+   command hint); the generic LD-A2 arms below yield to them, so a
+   mistyped factory purpose keeps its route-specific diagnostic.
+   Mirrors [Adabasic_canonical_cli.is_catalog_validator] — if that
+   list grows, this must grow with it. *)
+let is_factory_validator_name name =
+  match String.lowercase_ascii name with
+  | "claim" | "cancel" | "authorize" | "vesting" -> true
+  | _ -> false
+
 (* Lane 89 r2 B3: the check mirrors two more compile-chain codes. The
    message strings repeat [Adabasic_canonical_cli]'s [e2401_body_message],
    [e2402_outcome] and [e2403_outcome] texts verbatim so a check refusal
@@ -546,6 +557,7 @@ let refuse_unlowered ~(validator : Core.validator)
   let purpose = validator.Core.purpose in
   let has_context = Option.is_some validator.Core.context in
   let has_parameters = validator.Core.parameters <> [] in
+  let is_factory = is_factory_validator_name validator.Core.name in
   (* Lane 89 r2 B3: no blanket parameter exemption. Each arm below
      states its own parameter discipline, mirroring the compile-chain arm
      that owns the shape: parameterized validators reach the same routes
@@ -785,17 +797,20 @@ let refuse_unlowered ~(validator : Core.validator)
          walk_s ignore_stmt
            (fun node span ->
              match node with
-             | Core.Sha2_256_equals _ -> r1_sha2 span
+             | Core.Sha2_256_equals _
+               when (not has_parameters) || (not is_factory) ->
+                 r1_sha2 span
              | _ -> ())
            body
      | Some Core.Any ->
-         walk_s
-           (fun span ->
-             fail span
-               "MATCH and WITH have no supported lowering under ANY \
-                CONTEXT; name a SPENDING CONTEXT")
-           (fun node span -> r2_node node span)
-           body;
+         (if (not has_parameters) || (not is_factory) then
+            walk_s
+              (fun span ->
+                fail span
+                  "MATCH and WITH have no supported lowering under ANY \
+                   CONTEXT; name a SPENDING CONTEXT")
+              (fun node span -> r2_node node span)
+              body);
          (* Lane 89 r2 B3: without CONTEXT the compile chain's
             purpose-match arm refuses every ANY validator at the
             validator span, and with parameters the general route
@@ -803,18 +818,21 @@ let refuse_unlowered ~(validator : Core.validator)
             so every remaining parameterized ANY shape fails compile.
             Neither shape compiles, so refusing here changes no
             compiling program. The walk above keeps construct-span
-            precision for the listed reads; [fail] is first-wins. *)
-         if (not has_context) || has_parameters then
+            precision for the listed reads; [fail] is first-wins.
+            Factory catalog names keep their routes' own purpose
+            validation. *)
+         if ((not has_context) || has_parameters) && not is_factory then
            fail validator.span unlowered_body_message
      | Some Core.Spending when not has_context -> (
          (* Lane 89 r2 B3: the out-of-range literal law fires on the
             exact structural shape with or without parameters (the
-            structural match never looks at parameters). *)
+            structural match never looks at parameters). Factory
+            catalog names keep their routes' own validation. *)
          match e2403_exact_shape body with
-         | Some literal_span ->
+         | Some literal_span when not is_factory ->
              fail_as unlowered_literal_code literal_span
                unlowered_literal_message
-         | None -> (
+         | _ -> (
              (* Lane 89 r2 B3: a parameterized single-SHA2 REQUIRE that
                 no route owns (non-literal operands never enroll as
                 GEN-6) reaches the structural route's unsupported arm at
@@ -826,8 +844,8 @@ let refuse_unlowered ~(validator : Core.validator)
                    span = require_span;
                    _ };
                  { Core.node = Core.Accept; _ } ]
-               when has_parameters && not enrolled_ok && not boolean_ok
-                    && not if_ok ->
+               when has_parameters && not is_factory && not enrolled_ok
+                    && not boolean_ok && not if_ok ->
                  fail_as unlowered_code require_span unlowered_body_message
              | _ ->
                  if has_parameters then ()
@@ -856,8 +874,12 @@ let refuse_unlowered ~(validator : Core.validator)
             routes are Spending-gated, the CONTEXT-needing routes
             decline, and the chain's purpose-match arm emits ABAS-E2402
             at the validator span. Parameters change nothing in that
-            dispatch, so the arm runs with or without them. *)
-         if (not enrolled_ok) && not boolean_ok && not if_ok then
+            dispatch, so the arm runs with or without them. Factory
+            catalog names keep their routes' own purpose validation. *)
+         if
+           (not is_factory) && (not enrolled_ok) && not boolean_ok
+           && not if_ok
+         then
            fail_as unlowered_purpose_code validator.span
              unlowered_purpose_message
      | _ when has_context ->

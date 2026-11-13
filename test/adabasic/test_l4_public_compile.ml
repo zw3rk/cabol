@@ -465,15 +465,21 @@ let test_semantic_diagnostic_comes_from_compile_phase _ =
 let test_lowering_diagnostic_comes_from_lowering_phase _ =
   with_temp_dir "lowering" (fun root ->
       let invalid = Filename.concat root "lowering.abas" in
-      (* LD-A2 (lane 89): a context-free SPENDING REJECT is refused at
-         check time now, so the lowering-owned pin uses a non-Spending
-         structural shape (MINTING REJECT): check passes and the E2402
-         refusal still comes from the lowering phase. *)
+      (* LD-A2 (lane 89 r2 B3): every context-free non-Spending shape the
+         old pin could use is refused at check time now, so the
+         lowering-owned pin uses a MINTING CONTEXT shape the general
+         route declines (a signer leg never enrolls under MINTING): check
+         passes and the E2402 refusal still comes from the lowering
+         phase at the validator span. *)
       write invalid
         (String.concat "\n"
            [ "CONTRACT LoweringFailure"; "TARGET Cardano.PlutusV3";
-             "VALIDATOR Port MINTING"; "REJECT \"closed\"";
-             "END VALIDATOR"; "END CONTRACT"; "" ]);
+             "VALIDATOR Port MINTING"; "CONTEXT Ctx AS SCRIPTCONTEXT";
+             "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\""
+             ^ String.init 56 (fun i ->
+                   if i mod 2 = 0 then 'a' else 'b')
+             ^ "\"))";
+             "ACCEPT"; "END VALIDATOR"; "END CONTRACT"; "" ]);
       let output = outputs root in
       let result = run_compile ~source:invalid output in
       assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
