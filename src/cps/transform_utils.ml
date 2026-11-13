@@ -1144,5 +1144,5 @@ module ListUpdate = struct
               in
               bind_tag dest_name t;
               t),
-             TPrimApp (PSub, [index_use; TVar cobol_one], k_sub)))))
+             TPrimApp (PSub, [index_use; TVar cobol_one], k_sub))))))
 end
