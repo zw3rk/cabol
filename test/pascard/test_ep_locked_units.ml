@@ -149,11 +149,13 @@ let test_dispatch_legacy_keeps_route _test_ctxt =
     legacy_sources
 
 (* Lane l88 rewrite set: the corpus units ported to the locked surface
-   (batches b2a/b2b/b2c/b2d). Every other census file keeps a retired
-   route. Controller decisions extend this set; update it with them. *)
+   (batches b2a/b2b/b2c/b2d, plus r2 capability exemplars). Every other
+   census file keeps a retired route. Controller decisions extend this
+   set; update it with them. *)
 let lane_l88_locked_corpus =
   [
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard";
+    "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-026-cardano-foundation-template-payment-spli/CU-026-cardano-foundation-template-payment-spli.pascard";
     "examples/corpus-idiomatic/cardano-2026-08-29/CU-029-cardano-foundation-template-simple-trans/CU-029-cardano-foundation-template-simple-trans.pascard";

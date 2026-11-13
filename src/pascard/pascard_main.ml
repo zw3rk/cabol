@@ -272,6 +272,7 @@ let cmd_parse path =
             | S.Assign _ | S.ResultAssign _ -> None
             | S.Require _ -> Some "require-cardano"
             | S.If _ -> Some "if"
+            | S.Case _ -> Some "case"
             | S.Reject _ -> Some "reject"
             | S.Accept _ -> Some "accept"
             | S.CallStmt _ -> Some "call"

@@ -986,6 +986,22 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; Redeemer case dispatch on the locked route (capability 1).
+(test
+ (name test_ep_dispatch_case)
+ (modules test_ep_dispatch_case)
+ (libraries cabol.pascard ep_test_support cabol.backend cabol.kernel
+   cabol.uplc zarith ounit2 unix)
+ (deps
+  ../../src/pascard/pascard_main.exe
+  ../../examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.pascard)
+ (package cabol)
+ (action
+  (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
+   (setenv PASCARD_WORKSPACE_ROOT %{workspace_root}
+    (setenv OUNIT_RUNNER sequential
+     (run %{test}))))))
+
 ; Check-class directives on the locked route.
 (test
  (name test_check_policy)

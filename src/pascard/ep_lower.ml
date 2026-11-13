@@ -101,6 +101,11 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           let acc = scan_bool acc cond in
           let acc = scan_stmt acc then_p in
           (match else_p with None -> acc | Some s -> scan_stmt acc s)
+      | Chk.P_case { arms; _ } ->
+          List.fold_left
+            (fun acc (arm : Chk.case_arm) ->
+              List.fold_left scan_stmt acc arm.arm_body)
+            acc arms
       | Chk.P_accept _ | Chk.P_reject _ -> acc
     in
     let ti_wants_raw, datum_wants_raw =
@@ -279,6 +284,57 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
               | Some else_p -> with_single ~stmt:else_p
               | None -> next ())
             ~pol:`Pos
+      | Chk.P_case { redeemer_field; redeemer_name = _; arms; at } ->
+          (* Redeemer dispatch over the context: project the redeemer
+             field, unConstrData it, compare the tag arm by arm in
+             ascending order, gate each matching arm on the empty field
+             list, and reject unmatched redeemers. Capability-1 arms
+             read no redeemer fields, so the R-P exact arity is 0 for
+             every arm. Same prims (PUnConstrData/PFstPair/PSndPair/PEq/
+             PTailList-free null check) and the same fault/reject shape
+             as the older route's constr dispatch walk. *)
+          let fail_unknown = rej at "pascard locked: unknown redeemer" in
+          let with_exact_empty ~fields body =
+            let nk = D.fresh b "ren" and nv = D.fresh b "re" in
+            C.TLetCont
+              ( nk,
+                [ nv ],
+                C.TIf (D.v b nv, body, fail_unknown),
+                C.TPrimApp (C.PNullList, [ D.v b fields ], nk) )
+          in
+          let rec with_arm_body ~stmts (next_outer : unit -> C.term) =
+            match stmts with
+            | [] -> next_outer ()
+            | s :: rest ->
+                with_policy_stmt ~stmt:s (fun () ->
+                    with_arm_body ~stmts:rest next_outer)
+          in
+          let rec dispatch tag fields = function
+            | [] -> fail_unknown
+            | (arm : Chk.case_arm) :: rest ->
+                let eq_k = D.fresh b "rtk" and eq = D.fresh b "rte" in
+                C.TLetCont
+                  ( eq_k,
+                    [ eq ],
+                    C.TIf
+                      ( D.v b eq,
+                        with_exact_empty ~fields
+                          (with_arm_body ~stmts:arm.Chk.arm_body next),
+                        dispatch tag fields rest ),
+                    C.TPrimApp (C.PEq, [ D.v b tag; D.i b arm.Chk.arm_tag ], eq_k)
+                  )
+          in
+          let ordered =
+            List.sort
+              (fun (a : Chk.case_arm) (b' : Chk.case_arm) ->
+                compare a.Chk.arm_tag b'.Chk.arm_tag)
+              arms
+          in
+          D.un_constr b ~scrut:c.ctx_var (fun _ctx_tag ctx_fields ->
+              D.proj_field b ~fields:ctx_fields ~index:redeemer_field
+                (fun redeemer_d ->
+                D.un_constr b ~scrut:redeemer_d (fun tag fields ->
+                    dispatch tag fields ordered)))
       | Chk.P_accept at -> located at (B.Cps_builder.halt b.sp (D.unit_t b))
       | Chk.P_reject at -> rej at "pascard locked: reject"
     and with_single ~stmt : C.term =

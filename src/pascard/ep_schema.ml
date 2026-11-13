@@ -54,6 +54,8 @@ type t = {
   ctx_tag : int;
   tx_field : int;
   tx_field_name : string;
+  re_field : int;
+  re_field_name : string;
   si_field : int;
   si_field_name : string;
   tx_name : string;
@@ -276,8 +278,11 @@ let rec resolve ~(params_at : Ep_syntax.span) ~(context : string)
   | None -> not_context "it names no record here"
   | Some ctx -> (
       match ctx.fields with
-      | [ (tx_name, Ep_units.F_record tx); _; (si_name, Ep_units.F_variant si) ]
-        -> (
+      | [
+          (tx_name, Ep_units.F_record tx);
+          (re_name, Ep_units.F_scalar Ep_units.Data);
+          (si_name, Ep_units.F_variant si);
+        ] -> (
           match check_routines ~params_at ~unit ~tx with
           | Error _ as e -> e
           | Ok predicates -> (
@@ -292,6 +297,8 @@ let rec resolve ~(params_at : Ep_syntax.span) ~(context : string)
                       ctx_tag = ctx.constr_tag;
                       tx_field = 0;
                       tx_field_name = tx_name;
+                      re_field = 1;
+                      re_field_name = re_name;
                       si_field = 2;
                       si_field_name = si_name;
                       tx_name = tx.record_name;

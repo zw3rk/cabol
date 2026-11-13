@@ -67,8 +67,16 @@ type policy_stmt =
       else_p : policy_stmt option;
       at : span;
     }
+  | P_case of {
+      redeemer_field : int;
+      redeemer_name : string;
+      arms : case_arm list;
+      at : span;
+    }
   | P_accept of span
   | P_reject of span
+
+and case_arm = { arm_tag : int; arm_body : policy_stmt list; at : span }
 
 type datum_need = {
   layout : (string * fspec) list;
@@ -697,6 +705,67 @@ let rec check_policy_stmt scope ~in_branch (stmt : stmt) :
       match dominates scope at "reject" with
       | Error _ as e -> e
       | Ok () -> Ok (Some (P_reject at)))
+  | Case { scrutinee; arms; at } -> (
+      match dominates scope at "case" with
+      | Error _ as e -> e
+      | Ok () -> (
+          match scrutinee with
+          | Path { root; selectors = [ sel ]; at = sat } -> (
+              match scope.ctx_var with
+              | Some ctx
+                when String.equal (canon root.text) (canon ctx)
+                     && String.equal (canon sel.text)
+                          (canon
+                             scope.schema.Ep_schema.re_field_name) -> (
+                  let seen = ref [] in
+                  let rec go checked = function
+                    | [] ->
+                        Ok
+                          (Some
+                             (P_case
+                                {
+                                  redeemer_field =
+                                    scope.schema.Ep_schema.re_field;
+                                  redeemer_name =
+                                    scope.schema.Ep_schema.re_field_name;
+                                  arms = List.rev checked;
+                                  at;
+                                }))
+                    | (arm : Ep_syntax.case_arm) :: rest ->
+                        if arm.arm_tag < 0 then
+                          err "PASC-EP-E008" arm.at
+                            "redeemer tags are non-negative"
+                        else if List.mem arm.arm_tag !seen then
+                          err "PASC-EP-E008" arm.at
+                            (Printf.sprintf "duplicate redeemer tag %d"
+                               arm.arm_tag)
+                        else if arm.arm_body = [] then
+                          err "PASC-EP-E007" arm.at
+                            "a case arm holds at least one statement"
+                        else
+                          match check_arm_body scope arm.arm_body with
+                          | Error _ as e -> e
+                          | Ok body ->
+                              seen := arm.arm_tag :: !seen;
+                              go
+                                ({ arm_tag = arm.arm_tag; arm_body = body; at = arm.at }
+                                  :: checked)
+                                rest
+                  in
+                  go [] arms)
+              | _ ->
+                  err "PASC-EP-E008" sat
+                    (Printf.sprintf
+                       "a case discriminates the context redeemer: want \
+                        '%s.%s' here"
+                       (match scope.ctx_var with
+                       | Some ctx -> ctx
+                       | None -> "ctx")
+                       scope.schema.Ep_schema.re_field_name))
+          | _ ->
+              err "PASC-EP-E008" (expr_at scrutinee)
+                "a case discriminates the context redeemer: want a path \
+                 here"))
   | CallStmt _ | ResultAssign _ ->
       failwith "ep_check: unexpanded routine statement (Ep_routine first)"
 
@@ -713,15 +782,42 @@ and stmt_at : stmt -> span = function
   | If i -> i.at
   | Accept s -> s
   | Reject s -> s
+  | Case c -> c.at
   | CallStmt c -> c.at
   | ResultAssign r -> r.at
 
-let rec terminates : policy_stmt -> bool = function
+and check_arm_body scope (body : stmt list) : (policy_stmt list, error) result =
+  let checked = ref [] in
+  let terminated = ref false in
+  let rec go = function
+    | [] -> Ok !checked
+    | stmt :: rest ->
+        if !terminated then
+          err "PASC-EP-E007" (stmt_at stmt)
+            "unreachable: the arm already ended"
+        else
+          match check_policy_stmt scope ~in_branch:true stmt with
+          | Error _ as e -> e
+          | Ok None -> go rest
+          | Ok (Some p) ->
+              checked := !checked @ [ p ];
+              if terminates p then terminated := true;
+              go rest
+  in
+  go body
+
+and terminates : policy_stmt -> bool = function
   | P_accept _ | P_reject _ -> true
   | P_require _ -> false
   | P_if { then_p; else_p = Some else_p; _ } ->
       terminates then_p && terminates else_p
   | P_if { else_p = None; _ } -> false
+  | P_case { arms; _ } ->
+      arms <> []
+      && List.for_all
+           (fun arm ->
+             List.exists terminates arm.arm_body)
+           arms
 
 (* --- Program. --- *)
 

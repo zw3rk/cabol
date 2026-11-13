@@ -107,8 +107,11 @@ type stmt =
     }
   | Reject of span
   | Accept of span
+  | Case of { scrutinee : expr; arms : case_arm list; at : span }
   | CallStmt of { name : ident; args : expr list; at : span }
   | ResultAssign of { target : ident; value : expr; at : span }
+
+and case_arm = { arm_tag : int; arm_body : stmt list; at : span }
 
 (* M3 routines: inlined at AST level before checking ([Ep_routine]).
    Procedures hold policy statements; functions hold exactly one

@@ -295,6 +295,7 @@ let rec parse_stmt ~in_routine c =
       let t = advance c in
       ignore (accept_kind c K_semi);
       Reject t.span
+  | K_case -> parse_case ~in_routine c
   | K_require ->
       let req = advance c in
       (match (peek c).kind with
@@ -407,8 +408,8 @@ let rec parse_stmt ~in_routine c =
       | _ -> fail (peek c) "expected ':=' or a call after the identifier")
   | _ ->
       fail (peek c)
-        "expected a statement ('require', 'if', 'accept', 'reject', \
-         assignment or call)"
+        "expected a statement ('require', 'if', 'case', 'accept', \
+         'reject', assignment or call)"
 
 and stmt_end : stmt -> span = function
   | Assign a -> a.at
@@ -416,8 +417,65 @@ and stmt_end : stmt -> span = function
   | If i -> i.at
   | Reject s -> s
   | Accept s -> s
+  | Case c -> c.at
   | CallStmt c -> c.at
   | ResultAssign r -> r.at
+
+(* Redeemer dispatch: [case ctx.Redeemer of constr <tag>: <stmts>; …
+   end;]. Arm tags are plain ints here; the checker places the
+   located refusal for negative or duplicate tags. *)
+and parse_case ~in_routine c =
+  let _ = in_routine in
+  let case_tok = advance c in
+  let scrutinee = parse_expr c in
+  (match (peek c).kind with
+  | K_of -> ignore (advance c)
+  | _ -> fail (peek c) "expected 'of' after the case scrutinee");
+  let arms = ref [] in
+  let rec arm_body () =
+    match (peek c).kind with
+    | K_constr | K_end | K_eof -> []
+    | _ ->
+        let s = parse_stmt ~in_routine c in
+        s :: arm_body ()
+  in
+  let rec arm_loop () =
+    match (peek c).kind with
+    | K_constr ->
+        let constr_tok = advance c in
+        let tag =
+          match (peek c).kind with
+          | K_int _ ->
+              let value, _ = read_int c "constructor tag" in
+              if not (Z.fits_int value) then
+                fail (peek c) "constructor tag out of range"
+              else Z.to_int value
+          | _ -> fail (peek c) "expected a constructor tag after 'constr'"
+        in
+        (match (peek c).kind with
+        | K_colon -> ignore (advance c)
+        | _ -> fail (peek c) "expected ':' after the constr tag");
+        let body = arm_body () in
+        let at =
+          span constr_tok.span.file constr_tok.span.start_p
+            (match List.rev body with
+            | [] -> (peek c).span.end_p
+            | last :: _ -> (stmt_end last).end_p)
+        in
+        arms := !arms @ [ { arm_tag = tag; arm_body = body; at } ];
+        arm_loop ()
+    | _ -> ()
+  in
+  arm_loop ();
+  if !arms = [] then fail (peek c) "a case needs at least one constr arm";
+  let end_tok = expect c "'end' to close 'case'" (function K_end -> true | _ -> false) in
+  ignore (accept_kind c K_semi);
+  Case
+    {
+      scrutinee;
+      arms = !arms;
+      at = span case_tok.span.file case_tok.span.start_p end_tok.span.end_p;
+    }
 
 (* --- Headers. --- *)
 
