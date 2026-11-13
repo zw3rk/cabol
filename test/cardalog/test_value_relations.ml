@@ -21,6 +21,15 @@ module C = Cabol_cardalog.Checked
 
 let pkh value = T.Pub_key_hash.of_string value
 
+(* FAM-2 (lane 91): on the typed route a key position takes only a
+   56-hex string literal or a declared key — never a free atom. (pkh('..')
+   is the locked-route spelling; the typed parser has no quoted atoms.)
+   The synthetic owner is 28 raw bytes spelled as a hex string in sources
+   and as raw bytes in rows. *)
+let owner_hex = String.concat "" (List.init 28 (fun _ -> "6f"))
+let owner = pkh (Bytes.make 28 'o' |> Bytes.to_string)
+let owner_lit = "\"" ^ owner_hex ^ "\""
+
 (* Exactly 56 lowercase hex characters (28 bytes) and two 4-char token
    names — the typed quoted-literal spelling of the currency_symbol and
    token_name nominals. *)
@@ -302,14 +311,14 @@ let test_sum_output_asset_sums_across_outputs _ =
   let analysis =
     analyze ~output_assets:
       [
-        (pkh "ben", cs, tn, Z.of_int 2);
-        (pkh "ben", cs, tn, Z.of_int 3);
-        (pkh "ben", cs, tn_other, Z.of_int 9);
+        (owner, cs, tn, Z.of_int 2);
+        (owner, cs, tn, Z.of_int 3);
+        (owner, cs, tn_other, Z.of_int 9);
       ]
       (sum_output_module
      ^ "pred paid(integer::out) is semidet.\n\
-        paid(Total) :- sum_output_asset(ben, \""
-       ^ cs ^ "\", \"" ^ tn ^ "\", Total), Total >= 5.\n")
+        paid(Total) :- sum_output_asset("
+       ^ owner_lit ^ ", \"" ^ cs ^ "\", \"" ^ tn ^ "\", Total), Total >= 5.\n")
   in
   let result = execute analysis in
   (match rows_of result "paid" with
@@ -341,14 +350,14 @@ let test_empty_token_name_sums_through_value_views _ =
   let analysis =
     analyze ~output_assets:
       [
-        (pkh "ben", cs, "", Z.of_int 2);
-        (pkh "ben", cs, "", Z.of_int 3);
-        (pkh "ben", cs, tn_other, Z.of_int 9);
+        (owner, cs, "", Z.of_int 2);
+        (owner, cs, "", Z.of_int 3);
+        (owner, cs, tn_other, Z.of_int 9);
       ]
       (sum_output_module
      ^ "pred paid(integer::out) is semidet.\n\
-        paid(Total) :- sum_output_asset(ben, \""
-       ^ cs ^ "\", \"\", Total), Total >= 5.\n")
+        paid(Total) :- sum_output_asset("
+       ^ owner_lit ^ ", \"" ^ cs ^ "\", \"\", Total), Total >= 5.\n")
   in
   let result = execute analysis in
   (match rows_of result "paid" with
@@ -361,11 +370,11 @@ let test_empty_token_name_sums_through_value_views _ =
 let test_sum_output_asset_absent_asset_totals_zero _ =
   let analysis =
     analyze ~output_assets:
-      [ (pkh "ben", cs, tn, Z.of_int 2); (pkh "ben", cs, tn, Z.of_int 3) ]
+      [ (owner, cs, tn, Z.of_int 2); (owner, cs, tn, Z.of_int 3) ]
       (sum_output_module
      ^ "pred summed(integer::out) is semidet.\n\
-        summed(Total) :- sum_output_asset(ben, \""
-       ^ cs ^ "\", \"" ^ tn_other ^ "\", Total).\n")
+        summed(Total) :- sum_output_asset("
+       ^ owner_lit ^ ", \"" ^ cs ^ "\", \"" ^ tn_other ^ "\", Total).\n")
   in
   match rows_of (execute analysis) "summed" with
   | [ [ F.Integer zero ] ] -> assert_equal Z.zero zero
@@ -374,17 +383,22 @@ let test_sum_output_asset_absent_asset_totals_zero _ =
         ("an absent asset must total exactly one zero row, found: "
          ^ String.concat "; " (List.map F.string_of_tuple rows))
 
+let alice_hex = String.concat "" (List.init 28 (fun _ -> "70"))
+let alice = pkh (Bytes.make 28 'p' |> Bytes.to_string)
+let alice_lit = "\"" ^ alice_hex ^ "\""
+let bob = pkh (Bytes.make 28 'q' |> Bytes.to_string)
+
 let test_sum_input_asset_mirrors_inputs _ =
   let analysis =
     analyze ~input_assets:
       [
-        (pkh "alice", cs, tn, Z.of_int 4);
-        (pkh "bob", cs, tn, Z.of_int 1);
+        (alice, cs, tn, Z.of_int 4);
+        (bob, cs, tn, Z.of_int 1);
       ]
       (sum_input_module
      ^ "pred provided(integer::out) is semidet.\n\
-        provided(Total) :- sum_input_asset(alice, \""
-       ^ cs ^ "\", \"" ^ tn ^ "\", Total), Total >= 4.\n")
+        provided(Total) :- sum_input_asset("
+       ^ alice_lit ^ ", \"" ^ cs ^ "\", \"" ^ tn ^ "\", Total), Total >= 4.\n")
   in
   match rows_of (execute analysis) "provided" with
   | [ [ F.Integer total ] ] -> assert_equal (Z.of_int 4) total
@@ -400,13 +414,13 @@ let test_duplicate_identical_asset_rows_count_once_in_the_sum _ =
   let analysis =
     analyze ~output_assets:
       [
-        (pkh "ben", cs, tn, Z.of_int 2);
-        (pkh "ben", cs, tn, Z.of_int 2);
+        (owner, cs, tn, Z.of_int 2);
+        (owner, cs, tn, Z.of_int 2);
       ]
       (sum_output_module
      ^ "pred summed(integer::out) is semidet.\n\
-        summed(Total) :- sum_output_asset(ben, \""
-       ^ cs ^ "\", \"" ^ tn ^ "\", Total).\n")
+        summed(Total) :- sum_output_asset("
+       ^ owner_lit ^ ", \"" ^ cs ^ "\", \"" ^ tn ^ "\", Total).\n")
   in
   assert_equal (Z.of_int 2) analysis.R.output_assets.R.source_occurrence_count;
   assert_equal (Z.of_int 1) analysis.R.output_assets.R.admitted_count;
@@ -625,13 +639,13 @@ let test_negated_computed_call_is_rejected _ =
   let source =
     sum_output_module
     ^ "pred blocked() is semidet.\n\
-       blocked :- not sum_output_asset(ben, \""
-    ^ cs ^ "\", \"" ^ tn ^ "\", Total).\n"
+       blocked :- not sum_output_asset("
+    ^ owner_lit ^ ", \"" ^ cs ^ "\", \"" ^ tn ^ "\", Total).\n"
   in
   (* The planner refuses the negative goal over an Out argument at
-     that argument's span (probe-verified 5:106). *)
+     that argument's span (probe-verified 5:161 with the hex owner). *)
   let error = expect_error source "CLOG-E2301" in
-  assert_span_is 5 106 error;
+  assert_span_is 5 161 error;
   assert_contains "the message names the negative Out argument"
     error.R.message "negative goal has an out argument"
 
@@ -639,8 +653,8 @@ let test_computed_relation_is_not_an_aggregate_target _ =
   let source =
     sum_output_module
     ^ "pred n(integer::out) is semidet.\n\
-       n(N) :- count(sum_output_asset(ben, \""
-    ^ cs ^ "\", \"" ^ tn ^ "\", _), N).\n"
+       n(N) :- count(sum_output_asset("
+    ^ owner_lit ^ ", \"" ^ cs ^ "\", \"" ^ tn ^ "\", _), N).\n"
   in
   let analysis = analyze source in
   match E.execute analysis with
@@ -657,8 +671,8 @@ let test_sum_aggregate_over_computed_relation_is_rejected _ =
   let source =
     sum_output_module
     ^ "pred twice(integer::out) is semidet.\n\
-       twice(X) :- sum(sum_output_asset(ben, \""
-    ^ cs ^ "\", \"" ^ tn ^ "\", T), T, X).\n"
+       twice(X) :- sum(sum_output_asset("
+    ^ owner_lit ^ ", \"" ^ cs ^ "\", \"" ^ tn ^ "\", T), T, X).\n"
   in
   let analysis = analyze source in
   match E.execute analysis with
@@ -672,19 +686,19 @@ let test_hex_literal_laws_are_located _ =
   let short_source =
     sum_output_module
     ^ "pred paid(integer::out) is semidet.\n\
-       paid(Total) :- sum_output_asset(ben, \"abcd\", \""
-    ^ tn ^ "\", Total).\n"
+       paid(Total) :- sum_output_asset("
+    ^ owner_lit ^ ", \"abcd\", \"" ^ tn ^ "\", Total).\n"
   in
   let error = expect_error short_source "CLOG-E2013" in
-  assert_span_is 5 38 error;
+  assert_span_is 5 93 error;
   let odd_source =
     sum_output_module
     ^ "pred paid(integer::out) is semidet.\n\
-       paid(Total) :- sum_output_asset(ben, \""
-    ^ cs ^ "\", \"abc\", Total).\n"
+       paid(Total) :- sum_output_asset("
+    ^ owner_lit ^ ", \"" ^ cs ^ "\", \"abc\", Total).\n"
   in
   let odd_error = expect_error odd_source "CLOG-E2013" in
-  assert_span_is 5 98 odd_error;
+  assert_span_is 5 153 odd_error;
   assert_contains "the message names the token name law" odd_error.R.message
     "token_name"
 
