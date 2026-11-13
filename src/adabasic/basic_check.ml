@@ -145,6 +145,18 @@ let lookup_assigned (environment : environment) assigned
       else Ok binding
 let expr span typ node : Basic_core.expr = { node; typ; span }
 
+(* Lane 89 r2: a bare redeemer read is the opaque ScriptContext projection
+   of the [Redeemer] field (through parentheses). The value-view
+   elaboration below re-checks such a read where the operand position
+   demands Integer, PosixTime, or PaymentKeyHash. *)
+let rec redeemer_projection (checked : Basic_core.expr) =
+  match checked.Basic_core.node with
+  | Basic_core.Field_projection (_, (rf : Basic_core.record_field))
+    when String.equal (key rf.Basic_core.field_name) "redeemer" ->
+      checked.Basic_core.typ = Basic_core.ScriptContext
+  | Basic_core.Parenthesized inner -> redeemer_projection inner
+  | _ -> false
+
 let constructor_expr resolver ?expected span
     (identifier : Syntax_ast.identifier) =
   match Basic_type_check.resolve_constructor resolver ?expected identifier with
@@ -398,22 +410,107 @@ let rec check_expr resolver
                     (Printf.sprintf "unknown ScriptContext field %S"
                        field.spelling)
                 in
-                match Basic_plutus_v3.find_field field.spelling with
-                | None -> unknown ()
-                | Some entry -> (
-                    match entry.Basic_plutus_v3.primitive with
-                    | Basic_plutus_v3.Intrinsic _ -> unknown ()
-                    | Basic_plutus_v3.Field field_primitive -> (
-                        match field_primitive with
-                        | Basic_plutus_v3.Script | Basic_plutus_v3.Redeemer ->
-                            gated entry.Basic_plutus_v3.requirement (fun () ->
-                                expr source.span Basic_core.ScriptContext
-                                  (Basic_core.Field_projection
-                                     (checked_receiver,
-                                      { Basic_core.record_name = "ScriptContext";
-                                        field_name = field.spelling;
-                                        typ = Basic_core.ScriptContext;
-                                        span = field.span })))
+                (* Lane 89 r2 (FAM-1 parity): the script-field value views.
+                   [Ctx.Script.Ref] / [Ctx.Script.Policy] project the named
+                   purpose's ScriptInfo (the spent output reference / the
+                   minting CurrencySymbol); [Ctx.Script.Ref.Id] reads the
+                   spent output's transaction id. These are not flat Ctx
+                   fields, so they match on the receiver node before the
+                   shipped-module table. Anything else falls through to the
+                   table (and its E2218 refusal). *)
+                let script_view () =
+                  match checked_receiver.node with
+                  | Basic_core.Field_projection
+                      (_, (rf : Basic_core.record_field))
+                    when String.equal (key rf.Basic_core.field_name) "script" -> (
+                      match key field.spelling with
+                      | "ref" ->
+                          Some
+                            (Basic_purpose_read.require_gate gate
+                               ~span:field.span ~read:"Ctx.Script.Ref"
+                               (Basic_purpose_read.Named Basic_core.Spending)
+                            |> Result.map (fun () ->
+                                   expr source.span Basic_core.ScriptContext
+                                     Basic_core.Script_ref))
+                      | "policy" ->
+                          Some
+                            (Basic_purpose_read.require_gate gate
+                               ~span:field.span ~read:"Ctx.Script.Policy"
+                               (Basic_purpose_read.Named Basic_core.Minting)
+                            |> Result.map (fun () ->
+                                   expr source.span Basic_core.PaymentKeyHash
+                                     Basic_core.Script_policy))
+                      | _ -> None)
+                  | Basic_core.Script_ref
+                    when String.equal (key field.spelling) "id" ->
+                      Some
+                        (Basic_purpose_read.require_gate gate ~span:field.span
+                           ~read:"Ctx.Script.Ref.Id"
+                           (Basic_purpose_read.Named Basic_core.Spending)
+                        |> Result.map (fun () ->
+                               expr source.span Basic_core.PaymentKeyHash
+                                 Basic_core.Script_ref_id))
+                  | _ -> None
+                in
+                match script_view () with
+                | Some result -> result
+                | None -> (
+                    match Basic_plutus_v3.find_field field.spelling with
+                    | None -> unknown ()
+                    | Some entry -> (
+                        match entry.Basic_plutus_v3.primitive with
+                        | Basic_plutus_v3.Intrinsic _ -> unknown ()
+                        | Basic_plutus_v3.Field field_primitive -> (
+                            match field_primitive with
+                            | Basic_plutus_v3.Script ->
+                                gated entry.Basic_plutus_v3.requirement
+                                  (fun () ->
+                                    expr source.span Basic_core.ScriptContext
+                                      (Basic_core.Field_projection
+                                         (checked_receiver,
+                                          { Basic_core.record_name =
+                                              "ScriptContext";
+                                            field_name = field.spelling;
+                                            typ = Basic_core.ScriptContext;
+                                            span = field.span })))
+                            | Basic_plutus_v3.Redeemer -> (
+                                (* Lane 89 r2: value views on the script
+                                   redeemer. A bare [Ctx.Redeemer] stays the
+                                   opaque context value (the SELECT/MATCH
+                                   scrutinee); where the operand position
+                                   demands a value type, the matching raw
+                                   decode is elaborated — the same reads
+                                   the residual routes lower (raw unIData
+                                   for int/time, raw unBData for keys). *)
+                                match expected with
+                                | Some (Basic_core.PaymentKeyHash) ->
+                                    gated entry.Basic_plutus_v3.requirement
+                                      (fun () ->
+                                        expr source.span
+                                          Basic_core.PaymentKeyHash
+                                          Basic_core.Redeemer_key)
+                                | Some (Basic_core.PosixTime) ->
+                                    gated entry.Basic_plutus_v3.requirement
+                                      (fun () ->
+                                        expr source.span Basic_core.PosixTime
+                                          Basic_core.Redeemer_time)
+                                | Some (Basic_core.Integer) ->
+                                    gated entry.Basic_plutus_v3.requirement
+                                      (fun () ->
+                                        expr source.span Basic_core.Integer
+                                          Basic_core.Redeemer_int)
+                                | _ ->
+                                    gated entry.Basic_plutus_v3.requirement
+                                      (fun () ->
+                                        expr source.span
+                                          Basic_core.ScriptContext
+                                          (Basic_core.Field_projection
+                                             (checked_receiver,
+                                              { Basic_core.record_name =
+                                                  "ScriptContext";
+                                                field_name = field.spelling;
+                                                typ = Basic_core.ScriptContext;
+                                                span = field.span }))))
                         | Basic_plutus_v3.Validity_end ->
                             (* Gap-closure 2026-10-03 lane T-A: the
                                readable validity-interval UPPER bound
@@ -458,7 +555,7 @@ let rec check_expr resolver
                             (* Datum is DIM-only sugar, never a bare
                                projection; it keeps the unknown-field
                                refusal. *)
-                            unknown ())))
+                            unknown ()))) )
             | _ ->
                 error_at source.span invalid_projection_receiver
                   "record projection requires a record receiver"))
@@ -505,6 +602,24 @@ let rec check_expr resolver
        with
        | Error error, _ | _, Error error -> Error error
        | Ok element, Ok collection ->
+           (* Lane 89 r2: a bare redeemer read in a key slot elaborates the
+              key view (raw unBData of the redeemer, as on the residual
+              routes). Every other shape keeps its existing refusal. *)
+           let element =
+             match collection.typ with
+             | Basic_core.List (_, Basic_core.PaymentKeyHash, _)
+               when element.Basic_core.typ <> Basic_core.PaymentKeyHash
+                    && redeemer_projection element -> (
+                 match
+                   check_expr resolver ~functions ~gate environment assigned
+                     ~expected:Basic_core.PaymentKeyHash element_source
+                 with
+                 | Ok viewed
+                   when viewed.Basic_core.typ = Basic_core.PaymentKeyHash ->
+                     viewed
+                 | Ok _ | Error _ -> element)
+             | _ -> element
+           in
            (match collection.typ with
             | Basic_core.List (_, Basic_core.PaymentKeyHash, _)
               when element.typ = Basic_core.PaymentKeyHash ->
@@ -560,7 +675,36 @@ let rec check_expr resolver
                    check_expr resolver ~functions ~gate environment assigned right with
               | Error error, _ | _, Error error -> Error error
               | Ok checked_left, Ok checked_right ->
-                 Ok (checked_left, checked_right))
+                  (* Lane 89 r2: a bare redeemer read on either side of an
+                     ordering elaborates the view the other side demands
+                     (raw unIData, as on the residual routes). Arithmetic,
+                     equality, and logic keep the opaque read and their
+                     existing refusals — the older routes have no legs for
+                     those shapes. *)
+                  let view_redeemer other_typ source checked =
+                    match operator, other_typ with
+                    | ( Less | Less_equal | Greater | Greater_equal ),
+                      (Basic_core.Integer | Basic_core.PosixTime)
+                      when redeemer_projection checked -> (
+                        match
+                          check_expr resolver ~functions ~gate environment
+                            assigned ~expected:other_typ source
+                        with
+                        | Ok viewed
+                          when Basic_check_type.same_type
+                                 viewed.Basic_core.typ other_typ ->
+                            viewed
+                        | Ok _ | Error _ -> checked)
+                    | _ -> checked
+                  in
+                  let checked_left =
+                    view_redeemer checked_right.Basic_core.typ left checked_left
+                  in
+                  let checked_right =
+                    view_redeemer checked_left.Basic_core.typ right
+                      checked_right
+                  in
+                  Ok (checked_left, checked_right))
        with
        | Error error -> Error error
        | Ok (left, right) ->

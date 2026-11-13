@@ -1024,6 +1024,13 @@ sed -n '/BEGIN OX-B05 CPS SPANS/,/END OX-B05 CPS SPANS/p' %{deps}"))))
  (deps ../../src/adabasic/adabasic_main.exe
        ../../test/family/locked_fc01/family_vesting_claim.abas))
 
+; Lane 89 r2 (FAM-1 parity): forward CONTRACT redeemer/script-field views.
+(test
+ (name test_cap_forward_views)
+ (modules test_cap_forward_views ep_purpose_context)
+ (libraries cabol.adabasic cabol.backend cabol.kernel cabol.common cabol.uplc
+   ounit2 zarith))
+
 ; -O LEVEL / --no-optimize on `adabasic compile` (CLI option test).
 (test
  (name test_optflag_cli)

@@ -1012,6 +1012,8 @@ let map_expr f (expression : Core.expr) =
     match expression.node with
     | Core.Int _ | Core.Bool _ | Core.Bytes_literal _ | Core.Name _
     | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
+    | Core.Redeemer_int | Core.Redeemer_time | Core.Redeemer_key
+    | Core.Script_ref | Core.Script_ref_id | Core.Script_policy
     | Core.Transaction_mints_exactly_one | Core.Transaction_outputs _ ->
         expression.node
     | Core.Signer_present { signers; signer } ->
@@ -1254,6 +1256,8 @@ let normalize_validator_body (validator : Core.validator) =
     | Core.Transaction_validity_starts_after _
     | Core.Context_validity_end | Core.Context_signers
     | Core.Context_validity_start | Core.Redeemer_constr_tag
+    | Core.Redeemer_int | Core.Redeemer_time | Core.Redeemer_key
+    | Core.Script_ref | Core.Script_ref_id | Core.Script_policy
     | Core.Validity_ends_at_or_before _
     | Core.Validity_ends_before _
     | Core.Value_paid_to_at_least _ | Core.Sha2_256_equals _
@@ -1437,6 +1441,8 @@ let normalize_validator_body (validator : Core.validator) =
               expression constants right )
       | Core.Int _ | Core.Bool _ | Core.Bytes_literal _
       | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
+      | Core.Redeemer_int | Core.Redeemer_time | Core.Redeemer_key
+      | Core.Script_ref | Core.Script_ref_id | Core.Script_policy
       | Core.Transaction_outputs _ -> source.node
     in
     match source.node, node with

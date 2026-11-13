@@ -174,6 +174,11 @@ let of_core_node (node : Core.expr_node) : requirement option =
   | Validity_ends_before _ | Transaction_outputs _ ->
       Some Transaction
   | Transaction_redeemer_message _ | Redeemer_constr_tag -> Some Redeemer
+  (* Lane 89 r2: the redeemer value views read the redeemer; the script
+     field views read the named purpose's ScriptInfo. *)
+  | Redeemer_int | Redeemer_time | Redeemer_key -> Some Redeemer
+  | Script_ref | Script_ref_id -> Some (Named Spending)
+  | Script_policy -> Some (Named Minting)
   | Own_script_credential_eq _ | Outputs_pay_asset_at_least_own_script _
   | Output_paid_any_asset_own_script _ ->
       Some (Named Spending)
@@ -289,6 +294,8 @@ let direct_reads (body : Core.expr) : reads * string list =
     | Core.Transaction_mints_exactly_one | Core.Context_validity_end
     | Core.Context_signers | Core.Context_validity_start
     | Core.Redeemer_constr_tag
+    | Core.Redeemer_int | Core.Redeemer_time | Core.Redeemer_key
+    | Core.Script_ref | Core.Script_ref_id | Core.Script_policy
     | Core.Transaction_outputs _ | Core.Reward_withdrawn_present
     | Core.Voter_is_committee | Core.Voter_is_drep
     | Core.Voter_is_stake_pool | Core.Proposal_action_is _ ->
@@ -428,6 +435,8 @@ let refuse_bare_validity_end (body : Core.statement list) : error option =
     | Core.Transaction_mints_exactly_one | Core.Context_validity_end
     | Core.Context_signers | Core.Context_validity_start
     | Core.Redeemer_constr_tag
+    | Core.Redeemer_int | Core.Redeemer_time | Core.Redeemer_key
+    | Core.Script_ref | Core.Script_ref_id | Core.Script_policy
     | Core.Transaction_outputs _ | Core.Reward_withdrawn_present
     | Core.Voter_is_committee | Core.Voter_is_drep
     | Core.Voter_is_stake_pool | Core.Proposal_action_is _ ->
@@ -678,7 +687,9 @@ let refuse_unlowered ~(validator : Core.validator)
       | Core.Redeemer_constr_tag
       | Core.Transaction_outputs _ | Core.Reward_withdrawn_present
       | Core.Voter_is_committee | Core.Voter_is_drep
-      | Core.Voter_is_stake_pool | Core.Proposal_action_is _ ->
+      | Core.Voter_is_stake_pool | Core.Proposal_action_is _
+      | Core.Redeemer_int | Core.Redeemer_time | Core.Redeemer_key
+      | Core.Script_ref | Core.Script_ref_id | Core.Script_policy ->
           ()
     in
     let rec walk_s stmt_report expr_report statements =
@@ -740,6 +751,35 @@ let refuse_unlowered ~(validator : Core.validator)
            (match body with
             | first :: _ -> spn_body first.Core.span
             | [] -> ())
+     | _ when has_context ->
+         (* Lane 89 r2 (FAM-1 parity): the redeemer and script-field value
+            views lower only on the general route, which declines WITH and
+            MATCH blocks (the whole validator then falls to the context
+            route, which has no reader for them); a bare [Ctx.Script.Ref]
+            is a namespace with no value reading on any route. Refuse those
+            shapes here so check refuses exactly what compile refuses. *)
+         let has_block = ref false in
+         let views = ref [] in
+         walk_s
+           (fun _ -> has_block := true)
+           (fun node span ->
+             match node with
+             | Core.Script_ref ->
+                 fail span
+                   "Ctx.Script.Ref is a namespace, not a value: read \
+                    Ctx.Script.Ref.Id"
+             | Core.Redeemer_int | Core.Redeemer_time | Core.Redeemer_key
+             | Core.Script_ref_id | Core.Script_policy ->
+                 views := span :: !views
+             | _ -> ())
+           body;
+         (match !has_block, !views with
+          | true, span :: _ ->
+              fail span
+                "the redeemer and script-field value views have no lowering \
+                 inside WITH or MATCH blocks; hoist the read to a plain \
+                 REQUIRE"
+          | _ -> ())
      | _ -> ());
     (* Inlining preserves source spans, so a construct that reached the
        validator through a FUNCTION call still carries the span it had in
@@ -884,6 +924,8 @@ let check_calls ~validator_purpose ~reads (body : Core.statement list) :
     | Core.Transaction_mints_exactly_one | Core.Context_validity_end
     | Core.Context_signers | Core.Context_validity_start
     | Core.Redeemer_constr_tag
+    | Core.Redeemer_int | Core.Redeemer_time | Core.Redeemer_key
+    | Core.Script_ref | Core.Script_ref_id | Core.Script_policy
     | Core.Transaction_outputs _ | Core.Reward_withdrawn_present
     | Core.Voter_is_committee | Core.Voter_is_drep
     | Core.Voter_is_stake_pool | Core.Proposal_action_is _ ->
