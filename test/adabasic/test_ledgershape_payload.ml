@@ -1,11 +1,11 @@
-(* FAM-1 (lane 89): the narrowing route (the old public [adabasic
-   compile] route for WITH programs) is retired — the purpose-specific
-   WITH suite below pins the located ABAS-SURFACE-RETIRED diagnostic.
-   Ledger-shape payload verdicts now live on the forward CONTRACT surface:
+(* Lane 61: ledger-shape payload regressions for the AdaBasic narrowing
+   route (the public [adabasic compile] route for WITH programs), plus
    lane 61r2 B3 regressions for the general route (the public fallback
-   for every named purpose) plus the lane-67 FC04 port suite.
+   for every named purpose).
+   PARITY GAP (lane 89 r2): restored — the narrowing WITH suite compiles
+   as on main.
 
-   Every general case compiles a purpose-specific validator whose body reads
+   Every case compiles a purpose-specific validator whose body reads
    nothing from the ScriptInfo payload, then evaluates it with the real
    [pluc] against a ledger-valid context (must accept) and against
    single-node payload mutations (must reject). The mutated rows are the
@@ -115,6 +115,30 @@ let b s = U.B (Bytes.of_string s)
 let constr tag fields = U.Constr (Z.of_int tag, fields)
 let pkh c = String.make 28 c
 
+let compile_source label src =
+  match Cabol_adabasic.Surface.parse_and_compile src with
+  | out -> (
+      match out.Cabol_backend.Compile.artifacts with
+      | Some arts
+        when not
+               (Cabol_backend.Diagnostic.has_error
+                  out.Cabol_backend.Compile.diagnostics) ->
+          arts.Cabol_backend.Backend_artifacts.uplc_text
+      | _ ->
+          assert_failure
+            (Printf.sprintf "%s: compile failed: %s" label
+               (String.concat "; "
+                  (List.map Cabol_backend.Diagnostic.to_string
+                     out.Cabol_backend.Compile.diagnostics))))
+
+let eval_source label src arg =
+  let uplc = compile_source label src in
+  let uplc_path = Filename.temp_file "ledgershape-uplc" ".uplc" in
+  write_file uplc_path uplc;
+  Fun.protect
+    ~finally:(fun () -> (try Sys.remove uplc_path with Sys_error _ -> ()))
+    (fun () -> classify label (run_pluc uplc_path arg))
+
 let assert_verdict label expected actual =
   assert_equal ~msg:label ~printer:show expected actual
 
@@ -169,10 +193,9 @@ let voting_info = constr 4 [ constr 0 [ credential ] ]
 let proposing_info =
   constr 5 [ i 0; constr 0 [ i 1000; credential; constr 6 [] ] ]
 
-(* FAM-1 (lane 89): the narrowing surface is retired. The purpose-specific
-   WITH sources below are the retired spellings of the six rewritten
-   test/family/ledgershape/adabasic-unused-*.abas fixtures; they must
-   diagnose (never compile) on every route. *)
+(* The purpose-specific WITH sources below are the older-route spellings
+   of the six test/family/ledgershape/adabasic-unused-*.abas fixtures.
+   PARITY GAP (lane 89 r2): restored — they compile as on main. *)
 let source_of_purpose purpose =
   Printf.sprintf
     "PLUTUS V3\nCONTEXT CTX AS SCRIPTCONTEXT\nWITH CTX.SCRIPT AS %s\n  ACCEPT\nEND WITH\n"
@@ -224,40 +247,26 @@ let cases =
               credential; constr 7 [] ] ]) ctx ) ] );
   ]
 
-(* FAM-1 (lane 89): a retired narrowing source reports the located
-   ABAS-SURFACE-RETIRED diagnostic naming the forward CONTRACT surface and
-   produces no artifact. The same accept/reject behaviour on the forward
-   surface is pinned by [general_suite] below (same contexts, same
-   mutations, same purposes) and by the rewritten .abas fixtures in the
-   ledger-shape survey. *)
-let test_retired_case (purpose, _, _) =
+(* Every case compiles a purpose-specific validator whose body reads
+   nothing from the ScriptInfo payload, then evaluates it with the real
+   [pluc] against a ledger-valid context (must accept) and against
+   single-node payload mutations (must reject). *)
+let test_case (purpose, base, mutated) =
   let label = "adabasic/" ^ String.lowercase_ascii purpose in
   let source = source_of_purpose purpose in
-  let out = Cabol_adabasic.Surface.parse_and_compile source in
-  assert_bool (label ^ ": retired surface produces no artifact")
-    (out.Cabol_backend.Compile.artifacts = None);
-  (match out.Cabol_backend.Compile.diagnostics with
-  | [ diagnostic ] ->
-      let text = Cabol_backend.Diagnostic.to_string diagnostic in
-      assert_equal ~msg:(label ^ ": retirement code") "ABAS-SURFACE-RETIRED"
-        diagnostic.Cabol_backend.Diagnostic.code;
-      assert_bool (label ^ ": diagnostic names the forward surface, got: " ^ text)
-        (contains text "forward surface CONTRACT"
-        && contains text "examples/adabasic/identity/vesting_fc01.abas");
-      assert_bool (label ^ ": diagnostic is located at the PLUTUS line, got: " ^ text)
-        (contains text "<input>:1:1")
-  | diagnostics ->
-      assert_failure
-        (Printf.sprintf "%s: expected exactly one retirement diagnostic, got: %s"
-           label
-           (String.concat "; "
-              (List.map Cabol_backend.Diagnostic.to_string diagnostics))))
+  assert_verdict (label ^ "/valid") Accept
+    (eval_source (label ^ "/valid") source (data_text base));
+  List.iter
+    (fun (name, mutate) ->
+      assert_verdict (label ^ "/" ^ name) Reject
+        (eval_source (label ^ "/" ^ name) source (data_text (mutate base))))
+    mutated
 
 let suite =
-  "adabasic narrowing retirement"
+  "adabasic ledger-shape payload"
   >::: List.map
-         (fun (((purpose, _, _) as case) : string * _ * _) ->
-           String.lowercase_ascii purpose >:: (fun _ -> test_retired_case case))
+         (fun ((purpose, _, _) as case) ->
+           String.lowercase_ascii purpose >:: (fun _ -> test_case case))
          cases
 
 (* B3 (lane 61r2, review r1; user decision 2026-11-09): the general

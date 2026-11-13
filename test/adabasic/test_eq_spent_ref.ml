@@ -213,13 +213,11 @@ let test_second_program_is_general _ =
     Ctx.known_purposes
 
 (* ------------------------------------------------------------------ *)
-(* FAM-1 (lane 89): the two other retired surfaces with a declared       *)
-(* spending context: the narrowing surface (PLUTUS V3 WITH ... AS        *)
-(* SPENDING) and the record surface (PURPOSE SPENDING). Both are refused  *)
-(* with the located ABAS-SURFACE-RETIRED diagnostic and produce no       *)
-(* artifact; the spent-reference behaviour they used to prove now lives  *)
-(* on the forward CONTRACT surface ("second program is general" above,  *)
-(* plus the locked FC01 fixture).                                        *)
+(* The two other public surfaces with a declared spending context:      *)
+(* the narrowing surface (PLUTUS V3 WITH ... AS SPENDING) and the record *)
+(* surface (PURPOSE SPENDING). Both check the reference before any body, *)
+(* also when the program never reads it.                                 *)
+(* PARITY GAP (lane 89 r2): restored — both compile as on main. *)
 
 let narrow_unread_source =
   String.concat "\n"
@@ -241,39 +239,59 @@ let record_source =
       "REQUIRE HAS_SIGNER CONTEXT.DATUM.beneficiary";
       "REQUIRE TX_LOWER_BOUND >= CONTEXT.DATUM.deadline"; "ACCEPT"; "" ]
 
-(* A retired surface reports the located ABAS-SURFACE-RETIRED diagnostic
-   naming the forward CONTRACT surface and produces no artifact — at
-   default and -O1 alike. *)
-let check_surface_retired label source =
-  let check filename out =
-    assert_bool (label ^ " (" ^ filename ^ "): retired surface compiled")
-      (out.Cabol_backend.Compile.artifacts = None);
-    match out.Cabol_backend.Compile.diagnostics with
-    | [ diagnostic ] ->
-        assert_equal ~msg:(label ^ ": retirement code") "ABAS-SURFACE-RETIRED"
-          diagnostic.Cabol_backend.Diagnostic.code
-    | diagnostics ->
-        assert_failure
-          (label ^ ": expected exactly one retirement diagnostic, got: "
-          ^ String.concat "; "
-              (List.map Cabol_backend.Diagnostic.to_string diagnostics))
-  in
-  check (label ^ ".abas")
-    (Cabol_adabasic.Adabasic_canonical_cli.compile_source
-       ~filename:(label ^ ".abas") source);
-  check (label ^ "-o1.abas")
-    (Cabol_adabasic.Adabasic_canonical_cli.compile_source_with
-       ~requested_optimization:Cabol_common.Optimization_level.O1
-       ~filename:(label ^ "-o1.abas") source)
+(* [accepting] are well-formed references the program's policy accepts. *)
+let check_surface ?(base = vesting_context) label source ~accepting =
+  let arts = Ctx.compile_ok label ~filename:(label ^ ".abas") source in
+  let arts_o1 = compile_o1 label ~filename:(label ^ ".abas") source in
+  assert_accepts arts (label ^ " accepts the context") base;
+  List.iter
+    (fun (name, outref) ->
+      assert_accepts arts (label ^ " accepts " ^ name)
+        (with_outref outref base))
+    accepting;
+  List.iter
+    (fun ((name, _) as row) ->
+      assert_reject_both label arts arts_o1 (label ^ " rejects " ^ name) row
+        base)
+    (malformed_refs_for beneficiary);
+  (* Other purposes keep rejecting: the new prefix does not replace the
+     purpose gate. *)
+  List.iter
+    (fun purpose ->
+      if purpose <> Purpose.Spending then
+        Ctx.reject arts
+          (label ^ " rejects " ^ Ctx.purpose_name purpose)
+          (Ctx.context_of_purpose purpose))
+    Ctx.known_purposes
 
 let test_narrowing_unread _ =
-  check_surface_retired "narrowing unread reference" narrow_unread_source
+  check_surface "narrowing unread reference" narrow_unread_source
+    ~accepting:
+      [ ("a well-formed reference", constr 0 [ bytes beneficiary; int 0 ]);
+        ("empty bytes", constr 0 [ bytes ""; int 0 ]);
+        ("a negative index", constr 0 [ bytes tx_id; int (-1) ]) ]
 
 let test_narrowing_ref_id _ =
-  check_surface_retired "narrowing REF.ID" narrow_ref_id_source
+  check_surface
+    ~base:(with_outref (constr 0 [ bytes beneficiary; int 0 ]) vesting_context)
+    "narrowing REF.ID" narrow_ref_id_source
+    ~accepting:
+      [ ("a well-formed reference", constr 0 [ bytes beneficiary; int 0 ]);
+        ("a negative index", constr 0 [ bytes beneficiary; int (-1) ]) ];
+  (* The policy still bites: a well-formed reference whose id is no signer. *)
+  let arts =
+    Ctx.compile_ok "narrowing REF.ID" ~filename:"ref-id.abas"
+      narrow_ref_id_source
+  in
+  Ctx.reject arts "REF.ID not among the signatories"
+    (with_outref good_ref vesting_context)
 
 let test_record_surface _ =
-  check_surface_retired "record surface" record_source
+  check_surface "record surface" record_source
+    ~accepting:
+      [ ("a well-formed reference", constr 0 [ bytes tx_id; int 0 ]);
+        ("empty bytes", constr 0 [ bytes ""; int 0 ]);
+        ("a negative index", constr 0 [ bytes tx_id; int (-1) ]) ]
 
 let suite =
   "EQ spent output reference"

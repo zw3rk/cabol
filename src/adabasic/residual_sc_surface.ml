@@ -51,63 +51,17 @@ let try_compile_with ?requested_optimization ?residual_mode
       | Error (msg, line) -> Some (error_outcome ?line msg)
       | Ok residual_mode ->
           if is_narrowing_candidate src then
-            if !retirement_enabled then
-              (* FAM-1: retirement armed at parity. Narrowing candidates
-                 are recognized only to issue the located
-                 ABAS-SURFACE-RETIRED diagnostic naming the forward
-                 CONTRACT surface; no artifact is produced on any route. *)
-              let line =
-                match lines with
-                | (first, _) :: _ -> Some first
-                | [] -> None
-              in
-              Some
-                (error_outcome ?line ~code:"ABAS-SURFACE-RETIRED" ?filename
-                   narrowing_retired_message)
-            else
-              (* PARITY GAP: the narrowing route compiles as on main. The
-                 record and legacy routes below are untouched and still take
-                 everything they ever took. The compile still runs under the
-                 shared guard: an internal Invalid_argument becomes a located
-                 refusal instead of a CLI crash (S6). *)
-              match parse_narrowing_program lines with
-              | Error (msg, line) ->
-                  Some (error_outcome ?line ~code:"ABAS-SC-NARROW" msg)
-              | Ok program -> (
-                  match resolve_narrowing_program program with
-                  | Error (msg, line) ->
-                      Some (error_outcome ?line ~code:"ABAS-SC-NARROW" msg)
-                  | Ok resolved ->
-                      Some
-                        (Dsl.guarding_route ~code:"ABAS-SC-NARROW"
-                           ~language_id:"adabasic" (fun () ->
-                                compile_narrowing_program_with ?requested_optimization ~residual_mode
-                                  ?output_file ?filename ~source:src resolved)))
+            (* The narrowing arm lives in its own module so this facade
+               stays a thin re-export (M31 census); the gate flips both
+               arms between compiling (parity gap) and retiring (parity). *)
+            route_narrowing_source ~retire:!retirement_enabled
+              ~retired_message:narrowing_retired_message
+              ?requested_optimization ~residual_mode ?output_file ?filename
+              ~lines src
           else if is_record_candidate src then
-            if !retirement_enabled then
-              (* FAM-1: retirement armed at parity. Record candidates are
-                 recognized only to issue the located ABAS-SURFACE-RETIRED
-                 diagnostic; no artifact is produced. *)
-              let line =
-                match lines with
-                | (first, _) :: _ -> Some first
-                | [] -> None
-              in
-              Some
-                (error_outcome ?line ~code:"ABAS-SURFACE-RETIRED" ?filename
-                   narrowing_retired_message)
-            else
-              (* PARITY GAP: the record route compiles as on main: its
-                 declarations (PLUTUS / DATUM TYPE / CONTEXT / REDEEMER lines)
-                 are unknown lines on the legacy scanner below. *)
-              match parse_record_program lines with
-              | Error (msg, line) ->
-                  Some (error_outcome ?line ~code:"ABAS-SC-RECORD" msg)
-              | Ok program ->
-                  Some
-                    (Dsl.guarding_route ~code:"ABAS-SC-RECORD"
-                       ~language_id:"adabasic" (fun () ->
-                            compile_record_program_with ?requested_optimization ~residual_mode program))
+            route_record_source ~retire:!retirement_enabled
+              ~retired_message:narrowing_retired_message
+              ?requested_optimization ~residual_mode ?filename ~lines ()
           else
             match parse_legs_lines lines with
             | Not_residual -> None

@@ -59,12 +59,12 @@ let definition_count path name =
    header). *)
 let size_budget = 1400
 
-(** FAM-1 (lane 89): the legacy residual-SC legs route still compiles
-    through the facade name; the record route and the narrowing route are
-    retired — each reports the located ABAS-SURFACE-RETIRED diagnostic
-    naming the forward CONTRACT surface and produces no artifact
-    (fixtures reuse the shapes pinned by test_ox_b05_cps_spans,
-    test_a4k_scriptcontext_record and test_a4l_narrowing). *)
+(** PARITY GAP (lane 89 r2): one compile per sub-surface still routes
+    through the facade names — legacy residual-SC legs, the record route
+    and the narrowing route (fixtures reuse the shapes pinned by
+    test_ox_b05_cps_spans, test_a4k_scriptcontext_record and
+    test_a4l_narrowing). The legs key discipline (FAM-2 bare-label
+    refusal) lands here with item B4. *)
 let test_facade_routes_every_sub_surface _ =
   let assert_artifacts ~route = function
     | Some out when out.Compile.artifacts <> None -> ()
@@ -74,20 +74,6 @@ let test_facade_routes_every_sub_surface _ =
          ^ String.concat "; "
              (List.map Cabol_backend.Diagnostic.to_string out.Compile.diagnostics)
          ^ ")")
-    | None -> assert_failure (route ^ " route: try_compile returned None")
-  in
-  let assert_retired ~route = function
-    | Some out when out.Compile.artifacts = None -> (
-        match out.Compile.diagnostics with
-        | [ diagnostic ] ->
-            assert_equal ~msg:(route ^ " retirement code")
-              "ABAS-SURFACE-RETIRED" diagnostic.Cabol_backend.Diagnostic.code
-        | diagnostics ->
-            assert_failure
-              (route ^ " route: expected exactly one retirement diagnostic, got: "
-              ^ String.concat "; "
-                  (List.map Cabol_backend.Diagnostic.to_string diagnostics)))
-    | Some _ -> assert_failure (route ^ " route: retired surface compiled")
     | None -> assert_failure (route ^ " route: try_compile returned None")
   in
   (* Legacy residual-SC legs route. *)
@@ -104,7 +90,7 @@ let test_facade_routes_every_sub_surface _ =
      REQUIRE TX_LOWER_BOUND >= CONTEXT.DATUM.deadline\n\
      ACCEPT\n"
   in
-  assert_retired ~route:"record"
+  assert_artifacts ~route:"record"
     (Residual_sc_surface.try_compile record_src);
   (* Narrowing route (CONTEXT + WITH). *)
   let narrowing_src =
@@ -119,7 +105,7 @@ let test_facade_routes_every_sub_surface _ =
      \032 END WITH\n\
      END WITH\n"
   in
-  assert_retired ~route:"narrowing"
+  assert_artifacts ~route:"narrowing"
     (Residual_sc_surface.try_compile narrowing_src)
 
 (** R: reg_M31_split_census — the module census pinning the split layout. *)

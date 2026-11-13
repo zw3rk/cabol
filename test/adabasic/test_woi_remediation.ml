@@ -102,22 +102,23 @@ let i02_record_negative_deadline =
    REQUIRE TX_LOWER_BOUND >= -1000\n\
    ACCEPT\n"
 
-(* FAM-1 (lane 89): the record surface is retired, so the negative-bound
-   record source is refused with ABAS-SURFACE-RETIRED rather than the old
-   "must not be negative" diagnostic. The forward CONTRACT surface accepts
-   negative validity deadlines (a separate contract question, recorded
-   under DECISIONS NEEDED in the lane report). *)
+let i02_record_positive_deadline =
+  "PLUTUS V3\n\
+   PURPOSE SPENDING\n\
+   DATUM TYPE VestingDatum beneficiary AS KEYHASH\n\
+   CONTEXT AS SCRIPTCONTEXT OF VestingDatum\n\
+   REDEEMER IGNORED\n\
+   REQUIRE HAS_SIGNER CONTEXT.DATUM.beneficiary\n\
+   REQUIRE TX_LOWER_BOUND >= 1000\n\
+   ACCEPT\n"
+
+(* PARITY GAP (lane 89 r2): the record route compiles as on main. The
+   negative-bound refusal ("must not be negative") is the D1 backlog
+   item: the forward CONTRACT surface accepts negative validity
+   deadlines while the record route refuses them. *)
 let test_i02_record_negative_deadline_is_an_error _ =
-  let out = parse_outcome i02_record_negative_deadline in
-  assert_bool
-    (Printf.sprintf "record-route negative bound is retired, not compiled; diags=[%s]"
-       (render out.diagnostics))
-    (Option.is_none out.artifacts
-    && Diagnostic.has_error out.diagnostics
-    && List.exists
-         (fun (d : Diagnostic.t) ->
-           String.equal d.Diagnostic.code "ABAS-SURFACE-RETIRED")
-         out.diagnostics)
+  assert_error_mentions "record-route negative TX_LOWER_BOUND is refused"
+    i02_record_negative_deadline "must not be negative"
 
 let i02_positive_src =
   "PROGRAM WO-I02-Positive\n\
@@ -129,10 +130,8 @@ let i02_positive_src =
 let test_i02_nonnegative_literals_still_compile _ =
   assert_compiles "non-negative thresholds still compile" i02_positive_src
 
-(* FAM-1 (lane 89): the non-negative literal bound moves to the forward
-   CONTRACT surface, where the same validity check compiles
-   (the [Ctx.ValidityStart] projection form; the legacy leg spelling has
-   no forward equivalent). *)
+(* The same non-negative bound on the forward CONTRACT surface, where the
+   [Ctx.ValidityStart] projection form compiles. *)
 let i02_forward_positive_deadline =
   "CONTRACT T\n\
    TARGET PlutusV3\n\
@@ -144,6 +143,10 @@ let i02_forward_positive_deadline =
    END CONTRACT\n"
 
 let test_i02_record_nonnegative_literal_still_compiles _ =
+  assert_compiles "record-route literal deadline >= 0 still compiles"
+    i02_record_positive_deadline
+
+let test_i02_forward_nonnegative_literal_still_compiles _ =
   assert_compiles "forward literal deadline >= 0 still compiles"
     i02_forward_positive_deadline
 
@@ -405,6 +408,8 @@ let suite =
          >:: test_i02_nonnegative_literals_still_compile;
          "DEF-I-02: record route literal deadline >= 0 still compiles"
          >:: test_i02_record_nonnegative_literal_still_compiles;
+         "DEF-I-02: forward literal deadline >= 0 still compiles"
+         >:: test_i02_forward_nonnegative_literal_still_compiles;
          "DEF-I-03: overflowing pluc cost field parses as None, not raises"
          >:: test_i03_overflow_cost_field_is_none;
          "DEF-I-03: normal pluc cost line still parses"

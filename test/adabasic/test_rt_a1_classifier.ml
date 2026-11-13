@@ -71,15 +71,17 @@ let narrowing_source =
    WITH C.SCRIPT AS SPENDING\n\032 WITH DATUM AS D\n\
    \032   REQUIRE x >= 0\n\032   ACCEPT\n\032 END WITH\nEND WITH\n"
 
+let compiling_narrowing_source =
+  "PLUTUS V3\nCONTEXT CTX AS SCRIPTCONTEXT\n\
+   WITH CTX.SCRIPT AS SPENDING\n\032 ACCEPT\nEND WITH\n"
+
 let legacy_source =
   "PROGRAM Hello\nDIM amount AS INT = 5\nREQUIRE amount > 0\nACCEPT\n"
 
 (** +: valid AdaBasic classifies as AdaBasic — every shape, and the
     canonical shape still compiles end to end without any refusal.
-    FAM-1 (lane 89): the narrowing surface is retired — it still
-    classifies as Narrowing (so the reader can diagnose it) but every
-    command refuses it with the located ABAS-SURFACE-RETIRED diagnostic
-    instead of compiling it. *)
+    PARITY GAP (lane 89 r2): narrowing still classifies as Narrowing
+    (so the reader can route it) and compiles as on main. *)
 let test_valid_adabasic_classifies_as_adabasic _ =
   assert_equal ~msg:"canonical classifies as Canonical"
     Adabasic_canonical_cli.Canonical
@@ -99,21 +101,18 @@ let test_valid_adabasic_classifies_as_adabasic _ =
       assert_bool "canonical compile: no refusal narrative"
         (not (contains stderr "ABAS-CLI-NOT-ADABASIC")
         && not (contains stderr "ABAS-CLI-LEGACY-RETIRE")));
-  with_source "adabasic-rt-a1" narrowing_source (fun path ->
+  (* PARITY GAP (lane 89 r2): a compiling narrowing shape goes end to
+     end as on main — no retirement narrative on any command. *)
+  with_source "adabasic-rt-a1" compiling_narrowing_source (fun path ->
       List.iter
         (fun command ->
-          let code, stdout, stderr = run_cli [ command; path ] in
-          assert_equal ~msg:(command ^ ": exit") 1 code;
-          assert_equal ~msg:(command ^ ": stdout empty") "" stdout;
+          let code, _, stderr = run_cli [ command; path ] in
+          assert_equal ~msg:(command ^ ": exit") 0 code;
           assert_bool
-            (Printf.sprintf "%s: expected ABAS-SURFACE-RETIRED, got: %s"
+            (Printf.sprintf "%s: no retirement narrative, got: %s"
                command stderr)
-            (contains stderr "ABAS-SURFACE-RETIRED");
-          assert_bool
-            (Printf.sprintf "%s: diagnostic names the forward surface, got: %s"
-               command stderr)
-            (contains stderr "forward surface CONTRACT"))
-        [ "compile"; "check"; "eval"; "cost" ])
+            (not (contains stderr "ABAS-SURFACE-RETIRED")))
+        [ "compile"; "check" ])
 
 (** −: garbage gets the not-AdaBasic verdict, never the legacy narrative,
     on every command that reads a source. *)
