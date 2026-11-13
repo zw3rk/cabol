@@ -388,10 +388,21 @@ let test_adv0821_keyhash_parity _ =
                (String.lowercase_ascii d.Cabol_backend.Diagnostic.message)
                "not hexadecimal")
           out.diagnostics);
-  (* Short teaching names keep their raw bytes (fixtures depend on it). *)
-  let arts = assert_compiles "short name unchanged" require_src in
-  assert_bool "beneficiary bytes unchanged"
-    (contains_substr arts.uplc_text "#62656e6566696369617279")
+  (* Lane 89 B4 (FAM-2): a bare label is a located refusal, not raw
+     bytes — no fixture may depend on the old passthrough. *)
+  let bare_src =
+    "PROGRAM MembershipRequire\n\
+     REQUIRE HAS_SIGNER beneficiary\n\
+     ACCEPT\n"
+  in
+  (match (compile bare_src).Cabol_backend.Compile.artifacts with
+  | Some _ -> assert_failure "a bare key label must not compile"
+  | None -> ());
+  assert_bool "bare label refusal names the key law"
+    (List.exists
+       (fun d ->
+         contains_substr d.Cabol_backend.Diagnostic.message "are not keys")
+       (compile bare_src).Cabol_backend.Compile.diagnostics)
 
 let suite =
   "membership_expression"
