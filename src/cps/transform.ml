@@ -3459,8 +3459,16 @@ and transform_stmt_body ctx stmt =
         | None, None -> None
         | _ ->
             let bounds = List.map (size_bound_of_dest ctx) (dest :: extra_dests) in
-            if List.for_all Option.is_none bounds then None
+            if List.for_all Option.is_none bounds
+               && size_divisors [] expr = [] then None
             else
+              (* Lane 86 r2 (review r1 B5): no PIC-bounded receiver
+                 exempts the capacity comparison, but a zero divisor
+                 is still a size error when the clause is present, so
+                 a divide with only USAGE DATA receivers keeps a
+                 guards-only plan (unconditional stores, no overflow
+                 check). A divide-free statement keeps the historical
+                 lowering byte-for-byte. *)
               let entry = Transform_context.lane76_snapshot_repr ctx in
               let on_zero =
                 match on_size_error with
@@ -3610,10 +3618,16 @@ and transform_stmt_body ctx stmt =
                 per body
             in
             (* Lane 86: every receiver stores iff it fits (unbounded
-               receivers always store); the handler runs last. *)
+               receivers always store); the handler runs last. With
+               no bounded receiver there is no overflow check, so the
+               NOT body runs unconditionally (a guards-only plan still
+               routes zero divisors to the ON body above). *)
             let tail =
-              Utils.CpsPatterns.sequence
-                (stores @ [ TIf (or_chain, on_zero, not_body) ])
+              match ovf_vars with
+              | [] -> Utils.CpsPatterns.sequence (stores @ [ not_body ])
+              | _ ->
+                  Utils.CpsPatterns.sequence
+                    (stores @ [ TIf (or_chain, on_zero, not_body) ])
             in
             let core = TLet (tmp, expr_term, bind_checks tail) in
             (* Lane 86: hoisted divisor-zero checks, innermost divisor

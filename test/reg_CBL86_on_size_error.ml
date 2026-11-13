@@ -914,6 +914,44 @@ let pic_repeat_unsigned_negative _ =
          \           GOBACK RETURNING WS-F.")
     ~expected:(int_result "7")
 
+(* USAGE DATA receivers with division: no PIC bound exempts the
+   capacity check, but a zero divisor is still a size error with the
+   clause present (lane 86 r2 review r1 B5). *)
+let data_zero_guard _ =
+  check_value ~label:"data-zero-guard"
+    ~source:
+      (prog
+         "       01 WS-D USAGE DATA.\n       01 WS-E USAGE DATA.\n\
+         \       01 WS-Z PIC 9 VALUE 0.\n       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-D WS-E = 7 / WS-Z ON SIZE ERROR MOVE 7 TO WS-F NOT ON \
+          SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-F.")
+    ~expected:(int_result "7")
+
+let data_zero_guard_single _ =
+  check_value ~label:"data-zero-guard-single"
+    ~source:
+      (prog
+         "       01 WS-D USAGE DATA.\n       01 WS-Z PIC 9 VALUE 0.\n       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-D = 7 / WS-Z ON SIZE ERROR MOVE 7 TO WS-F NOT ON \
+          SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-F.")
+    ~expected:(int_result "7")
+
+(* USAGE DATA receivers, nonzero divisor: stores, NOT runs. *)
+let data_nonzero_fit _ =
+  check_value ~label:"data-nonzero-fit"
+    ~source:
+      (prog
+         "       01 WS-D USAGE DATA.\n       01 WS-Z PIC 9 VALUE 2.\n       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           COMPUTE WS-D = 7 / WS-Z ON SIZE ERROR MOVE 7 TO WS-F NOT ON \
+          SIZE ERROR MOVE 1 TO WS-F END-COMPUTE.\n\
+         \           GOBACK RETURNING WS-F.")
+    ~expected:(int_result "1")
+
 (* USAGE DATA receiver: not PIC-bounded, always stores, NOT runs. *)
 let usage_data_receiver _ =
   check_value ~label:"usage-data-receiver"
@@ -1092,6 +1130,9 @@ let suite =
          "pic-repeat-signed-overflow" >:: pic_repeat_signed_overflow;
          "pic-repeat-signed-boundary" >:: pic_repeat_signed_boundary;
          "pic-repeat-unsigned-negative" >:: pic_repeat_unsigned_negative;
+         "data-zero-guard" >:: data_zero_guard;
+         "data-zero-guard-single" >:: data_zero_guard_single;
+         "data-nonzero-fit" >:: data_nonzero_fit;
          "usage-data-receiver" >:: usage_data_receiver;
          "rounded-word-is-target" >:: rounded_word_is_target;
          "divide-zero-no-clause-faults" >:: divide_zero_no_clause_faults;
