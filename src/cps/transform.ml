@@ -4875,17 +4875,21 @@ and transform_set_stmt ctx = function
         (Transform_expr.binding_kind_of ctx id);
       let value_term = Transform_expr.transform_operand ctx value in
       let t = TLet (id, value_term, mk_value VUnit) in
-      (* Lane 69 r10 FIX-B (idx_search_varying, lk_search_idx): a SET
-         index destination is NOT tagged as a plain-write
-         installation. An index update binds the loop-stepping index
-         binding, never a value installation — index reads resolve
-         through the table machinery (CBL-57/CBL-83 at lowering), not
-         the value walk. Tagging it manufactured a B3 flow candidate
-         that collided with a case-differing SEARCH VARYING stepping
-         over the same table, refusing correct programs the r9
-         contract pins byte-identical. Refusals for bad SET shapes
-         still fire before lowering ([check_plain_write_target] /
+      (* Lane 69 r11 (review r10 B2): a SET destination is an
+         installation and a write like any other value write — tag it
+         with its occurrence identity so later case-only references
+         resolve through the scope the walk traverses. A destination
+         stepping a table index is still a write of that index
+         binding. The idx_search_varying / lk_search_idx false
+         refusals are fixed by correct identity (a VARYING stepping
+         the searched table's own declared index is
+         declaration-bound, never a flow-scope candidate — see
+         [refuse_undeclared_search_varying]), not by untagging: an
+         untagged SET binder hides a real installation behind a
+         case-only use. Refusals for bad SET shapes still fire before
+         lowering ([check_plain_write_target] /
          [refuse_returned_kind] above), never through the walk. *)
+      Transform_expr.tag_plain_write_binder ctx ~target:0 id t;
       t
   | SetCondition (id, bool_val) ->
       let rec find_condition = function

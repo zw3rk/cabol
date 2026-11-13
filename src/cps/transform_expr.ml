@@ -13807,18 +13807,30 @@ let refuse_undeclared_search_varying ctx table_name v =
      the Cardano target; the walk decides inline, pasted, shared
      (via [build_call]'s call-site copies) and exit-retained
      shapes. *)
+  (* Lane 69 r11 (review r10 B2, FIX-B by identity): a VARYING
+     occurrence stepping the searched table's own declared INDEXED BY
+     index denotes that index declaration — a declaration-bound name,
+     never a flow-scope candidate. The occurrence's identity is its
+     declaration here (as in [search_varying_is_undeclared]'s own
+     exemption and [check_cbl84_varying]'s introduction rule), so no
+     flow record is allocated for it. A case-differing flow-local
+     binder can no longer collide with it once SET destinations carry
+     their installation identity. *)
   (if ctx.cbl57_active then
      match resolve_bare_decl ctx v with
      | R_unknown -> (
-       match !Utils.current_stmt_loc with
-       | Some stmt_loc ->
-           ignore
-             (Utils.cbl84_record_searchref
-                ~occ:(Utils.occ_id_of ctx.occ_identities v)
-                v
-                (write_operand_loc ctx ~target:0)
-                stmt_loc)
-       | None -> ())
+       match first_indexed_by_name ctx table_name with
+       | Some idx when same_ident v idx -> ()
+       | _ -> (
+         match !Utils.current_stmt_loc with
+         | Some stmt_loc ->
+             ignore
+               (Utils.cbl84_record_searchref
+                  ~occ:(Utils.occ_id_of ctx.occ_identities v)
+                  v
+                  (write_operand_loc ctx ~target:0)
+                  stmt_loc)
+         | None -> ()))
      | _ -> ());
   if search_varying_is_undeclared ctx table_name v then
     Error.raise
