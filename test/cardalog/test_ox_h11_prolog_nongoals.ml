@@ -294,7 +294,7 @@ let recursive_path_with_signatory_source =
 let recursive_pkh_with_signatory_source =
   "pred tx_signatory(payment_key_hash::out) is nondet.\n\
    pred ghost(payment_key_hash::out) is nondet.\n\
-   ghost(alice).\n\
+   ghost(\"616c6963655f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
    ghost(X) :- ghost(X).\n"
 
 (** Review: recursive path + custodian beside signatory must not compile via
@@ -305,7 +305,7 @@ let recursive_path_custodian_shape_source =
    pred custodian(payment_key_hash::in) is semidet.\n\
    pred blocked_member(payment_key_hash::in) is semidet.\n\
    pred path(payment_key_hash::out) is semidet.\n\
-   custodian(cust).\n\
+   custodian(\"637573745f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
    path(Key) :- path(Key), tx_signatory(Key), not blocked_member(Key).\n"
 
 (** Review: planner negative self-cycle must dominate compile (no UPLC/map). *)
@@ -313,7 +313,7 @@ let planner_negative_self_cycle_source =
   "pred tx_signatory(payment_key_hash::out) is nondet.\n\
    pred custodian(payment_key_hash::in) is semidet.\n\
    pred path(payment_key_hash::out) is semidet.\n\
-   custodian(cust).\n\
+   custodian(\"637573745f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
    path(Key) :- tx_signatory(Key), not path(Key).\n"
 
 (** Real successful specialization-miss fallback: exact custodian cancel.
@@ -322,7 +322,7 @@ let valid_fallback_custodian_cancel_source =
   "pred tx_signatory(payment_key_hash::out) is nondet.\n\
    pred custodian(payment_key_hash::in) is semidet.\n\
    pred cancel(payment_key_hash::out) is semidet.\n\
-   custodian(cust).\n\
+   custodian(\"637573745f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
    cancel(Key) :- tx_signatory(Key), custodian(Key).\n"
 
 (** Line residual-SC is Phase_parse and must remain final (no Surface
@@ -995,13 +995,13 @@ let custodian_attacker_head_source =
 let paid_ben_source =
   "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
    pred shared_paid_to(integer::out) is semidet.\n\
-   shared_paid_to(Paid) :- sum(tx_output(ben, Amount), Amount, Paid), Paid >= \
+   shared_paid_to(Paid) :- sum(tx_output(\"62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\", Amount), Amount, Paid), Paid >= \
 40.\n"
 
 let paid_attacker_source =
   "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
    pred shared_paid_to(integer::out) is semidet.\n\
-   shared_paid_to(Paid) :- sum(tx_output(attacker, Amount), Amount, Paid), Paid \
+   shared_paid_to(Paid) :- sum(tx_output(\"61747461636b65725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\", Amount), Amount, Paid), Paid \
 >= 40.\n"
 
 let compile_uplc_text source =
@@ -1057,9 +1057,11 @@ let test_recognizer_mutants_refuse _ =
     ]
 
 let test_paid_sum_extracts_payee_identity _ =
-  (* Residual SC embeds short atom payees as UTF-8 bytestring constants. *)
-  let ben_hex = "#62656e" in
-  let attacker_hex = "#61747461636b6572" in
+  (* Residual SC embeds validated 28-byte payee keys as bytestring constants. *)
+  let ben_hex = "#62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f" in
+  let attacker_hex =
+    "#61747461636b65725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f"
+  in
   let ben_uplc = compile_uplc_text paid_ben_source in
   let attacker_uplc = compile_uplc_text paid_attacker_source in
   assert_bool "ben residual embeds ben bytes" (contains ben_uplc ben_hex);
@@ -1254,7 +1256,7 @@ let auth_eligible_other_self_call_source =
    pred allow_member(payment_key_hash::in) is semidet.\n\
    pred blocked_member(payment_key_hash::in) is semidet.\n\
    pred eligible(payment_key_hash::out) is semidet.\n\
-   allow_member(alice).\n\
+   allow_member(\"616c6963655f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
    eligible(Key) :- tx_signatory(Key), allow_member(Key), not \
 blocked_member(Key), eligible(Other).\n"
 
@@ -1263,7 +1265,7 @@ let fc06_invalid_hashlock_source =
    pred buyer(payment_key_hash::in) is semidet.\n\
    pred hashlock(string::in) is semidet.\n\
    pred fc06_claim(payment_key_hash::out) is semidet.\n\
-   buyer(buyer).\n\
+   buyer(\"62757965725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
    hashlock(\"not-a-valid-sha256-digest\").\n\
    fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer).\n"
 
@@ -1275,7 +1277,7 @@ let fc06_claim_hashlock_body_literal_mismatch_source =
    pred buyer(payment_key_hash::in) is semidet.\n\
    pred hashlock(string::in) is semidet.\n\
    pred fc06_claim(payment_key_hash::out) is semidet.\n\
-   buyer(buyer).\n\
+   buyer(\"62757965725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
    hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
    fc06_claim(Buyer) :- buyer(Buyer), \
 hashlock(\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"), \
@@ -1288,7 +1290,7 @@ let fc06_claim_hashlock_body_literal_match_source =
    pred buyer(payment_key_hash::in) is semidet.\n\
    pred hashlock(string::in) is semidet.\n\
    pred fc06_claim(payment_key_hash::out) is semidet.\n\
-   buyer(buyer).\n\
+   buyer(\"62757965725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
    hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
    fc06_claim(Buyer) :- buyer(Buyer), \
 hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\"), \
@@ -1411,7 +1413,7 @@ let shipped_fc05_cancel_source =
    pred custodian(payment_key_hash::in) is semidet.\n\
    pred fc05_cancel(payment_key_hash::out) is semidet.\n\
    \n\
-   custodian(cust).\n\
+   custodian(\"637573745f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
    \n\
    fc05_cancel(Pkh) :- custodian(Pkh), tx_signatory(Pkh).\n"
 
@@ -1419,8 +1421,8 @@ let test_shipped_fc05_cancel_compiles _ =
   assert_bool "shipped cancel.clog present"
     (Sys.file_exists shipped_fc05_cancel_path);
   let shipped = read_file shipped_fc05_cancel_path in
-  assert_bool "shipped cancel declares fc05_cancel"
-    (contains shipped "fc05_cancel");
+  assert_bool "shipped cancel declares cancel/1"
+    (contains shipped "cancel/1");
   with_temp_source ~prefix:"ox_h11_fc05c_" shipped_fc05_cancel_source
     (fun path ->
       let uplc = Filename.chop_extension path ^ ".uplc" in
@@ -1897,8 +1899,8 @@ let two_rule_signer_count_source =
    pred present(payment_key_hash::out) is nondet.\n\
    pred threshold_met(integer::out) is semidet.\n\
    \n\
-   authorized_signer(a1).\n\
-   authorized_signer(a2).\n\
+   authorized_signer(\"070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3\").\n\
+   authorized_signer(\"36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15\").\n\
    \n\
    present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).\n\
    threshold_met(Count) :- count(present(_), Count), 2 <= Count.\n"
@@ -1999,7 +2001,7 @@ let fc05_claim_positive_source =
    pred tx_validity_lower(integer::out) is semidet.\n\
    pred tx_output(payment_key_hash::out, integer::out) is nondet.\n\
    pred fc05_claim(integer::out, integer::out) is semidet.\n\
-   beneficiary(ben).\n\
+   beneficiary(\"62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
    fc05_claim(Paid, Lower) :- beneficiary(Ben), tx_signatory(Ben), \
 sum(tx_output(Ben, Amount), Amount, Paid), Paid >= 40, \
 tx_validity_lower(Lower), Lower >= 1000.\n"
@@ -2009,7 +2011,7 @@ let fc06_claim_positive_source =
    pred buyer(payment_key_hash::in) is semidet.\n\
    pred hashlock(string::in) is semidet.\n\
    pred fc06_claim(payment_key_hash::out) is semidet.\n\
-   buyer(buyer).\n\
+   buyer(\"62757965725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
    hashlock(\"d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7\").\n\
    fc06_claim(Buyer) :- buyer(Buyer), hashlock(Digest), tx_signatory(Buyer).\n"
 
@@ -2018,7 +2020,7 @@ let fc06_refund_positive_source =
    pred seller(payment_key_hash::in) is semidet.\n\
    pred tx_validity_lower(integer::out) is semidet.\n\
    pred fc06_refund(payment_key_hash::out) is semidet.\n\
-   seller(seller).\n\
+   seller(\"73656c6c65725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n\
    fc06_refund(Seller) :- seller(Seller), tx_signatory(Seller), \
 tx_validity_lower(Lower), Lower >= 2000.\n"
 
@@ -2026,13 +2028,13 @@ let fc01_claim_positive_source =
   "pred tx_signatory(payment_key_hash::out) is nondet.\n\
    pred tx_validity_lower(integer::out) is semidet.\n\
    pred fc01_claim(integer::out) is semidet.\n\
-   fc01_claim(Lower) :- tx_signatory(ben), tx_validity_lower(Lower), Lower >= \
+   fc01_claim(Lower) :- tx_signatory(\"62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\"), tx_validity_lower(Lower), Lower >= \
 1000.\n"
 
 let fc01_refund_positive_source =
   "pred tx_signatory(payment_key_hash::out) is nondet.\n\
    pred fc01_refund(payment_key_hash::out) is semidet.\n\
-   fc01_refund(cust) :- tx_signatory(cust).\n"
+   fc01_refund(\"637573745f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\") :- tx_signatory(\"637573745f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n"
 
 let shared_valid_from_positive_source =
   "pred tx_validity_lower(integer::out) is semidet.\n\
@@ -2194,19 +2196,21 @@ let salvage_residual_map_routes : salvage_residual_map_route list =
             column_start_1based = 22;
             column_end_1based = 33;
           };
+          (* Validated 56-hex key literal (+55 columns): the rule-body key
+             atom is spelled as pkh hex under FAM-2. *)
           {
             name = "tx_validity_lower";
             source_lexeme = "tx_validity_lower";
             line_1based = 4;
-            column_start_1based = 41;
-            column_end_1based = 57;
+            column_start_1based = 96;
+            column_end_1based = 112;
           };
           {
             name = "validity_comparison";
             source_lexeme = ">=";
             line_1based = 4;
-            column_start_1based = 73;
-            column_end_1based = 74;
+            column_start_1based = 128;
+            column_end_1based = 129;
           };
         ];
     };
@@ -2223,12 +2227,14 @@ let salvage_residual_map_routes : salvage_residual_map_route list =
             column_start_1based = 1;
             column_end_1based = 11;
           };
+          (* Validated 56-hex key literal (+54 columns): the rule-head key
+             atom is spelled as pkh hex under FAM-2. *)
           {
             name = "tx_signatory";
             source_lexeme = "tx_signatory";
             line_1based = 3;
-            column_start_1based = 22;
-            column_end_1based = 33;
+            column_start_1based = 76;
+            column_end_1based = 87;
           };
         ];
     };
@@ -2259,12 +2265,14 @@ let salvage_residual_map_routes : salvage_residual_map_route list =
             column_start_1based = 29;
             column_end_1based = 37;
           };
+          (* Validated 56-hex key literal (+55 columns): the rule-body key
+             atom is spelled as pkh hex under FAM-2. *)
           {
             name = "paid_comparison";
             source_lexeme = ">=";
             line_1based = 3;
-            column_start_1based = 73;
-            column_end_1based = 74;
+            column_start_1based = 128;
+            column_end_1based = 129;
           };
         ];
     };
