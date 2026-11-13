@@ -3203,6 +3203,23 @@ behavior): roughly 100 lines in the verdict-critical path plus its own
 verdict-matrix proof, for a cost-only +5B/+44B. A later session can implement
 that rule; until then the head check stays.
 
+Follow-up (lane 85, 2026-11-13): re-verified at HEAD, no code change.
+The narrow probe (`head SI variable + body spending_outref narrow`) still
+measures exactly 327 flat bytes at default / 984 at -O1 with both walks
+present. Fresh re-runs of the lane-77 probe sets against this HEAD give
+58/58 verdict-identical cells vs review-r4 PRE and 90/90 vs the
+review-r5 adversarial PRE contract (the only deltas vs the recorded
+r4/r5 HEAD snapshots are the intended post-snapshot fixes: the r6 B1
+same-value repair on gate-datum and the r5 whole-helper repair, both
+pinned in `test_locked_purpose.ml`). Per-site D2 equivalence holds, but
+verdict identity still needs first-goal dominance plus the recursive
+every-path narrow proof (a pre-narrow failing goal changes the reject
+kind; a narrow under `not`/`count`/`sum` accepts-or-filters a malformed
+SI instead of rejecting — the B1 episode showed this flip class with 36
+accept-regressions). ~100 lines in the verdict-critical lowering plus
+proof matrix for +5B/+44B on a rare shape is not cheap, so the head
+check stays per the order's fallback.
+
 ### DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA: R2 mint-view bodies unwrap the ScriptInfo twice (closed, cost-only)
 
 **CLOSED (recorded 2026-11-12, lane 77r3; review r1 N3; fixed 2026-11-12,
