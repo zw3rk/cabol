@@ -328,6 +328,22 @@ except AdaBasic `contract compile`):
   unchanged). Pure, core, value, datum, validity-end, rewarding,
   minting, governance, context, structural, parameters, narrowing:
   refuse (`[ABAS-CHECK-ROUTE] route ...`, located). Legacy is retired
+
+PasCard datum decoding (the rec3 accepted class, lane 82): a validator
+with a declared datum record reads its fields by index from a `Constr`
+whose tag and arity must match the declared record — a datum with any
+other tag or arity rejects at the B1 boundary, on every route that
+decodes a datum (the canonical and teaching routes pin tag 0).
+Fields the body never
+reads are never decoded: a datum of the declared width accepts
+regardless of unread-field kinds or values (for example a
+`[beneficiary; deadline; memo]` record accepts
+`Constr 0 [bytes; int; 7]` while reading only the first two fields).
+The unread values are ledger-unreachable — the same values are read
+either way — so this is an accepted decoding class under the
+decoding-strictness decision, not a dropped check. Corpus units whose
+translations read a subset of a wider declared record record this in
+their `LIMITATIONS.md`.
   and fails identically with and without the flag.
 - Karda locked route: honours (same D2 note). Canonical, constr,
   narrowing, script-argument: refuse (`KARD-E2840 route ...`).
