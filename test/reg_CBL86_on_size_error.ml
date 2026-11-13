@@ -2,11 +2,13 @@
 
     Value cells for checked arithmetic: ADD / SUBTRACT / COMPUTE with
     ON SIZE ERROR and/or NOT ON SIZE ERROR. Each cell compiles
-    in-process at O3 (default) and O0 and evaluates the UPLC with the
-    exact nix [pluc] binary, asserting the exact program value. Loop
-    and performed-paragraph cells additionally run at
+    in-process at O3 (default), O1 and O0 and evaluates the UPLC with
+    the exact nix [pluc] binary, asserting the exact program value.
+    Loop and performed-paragraph cells additionally run at
     [CABOL_DEBUG_PERFORM_CALL_BUDGET=0] (shared path) in a forked
-    child, mirroring reg_CBL58.
+    child, mirroring reg_CBL58; the over-budget paragraph cell also
+    asserts its pasted size above the default shared-function budget
+    via [CABOL_DEBUG_PERFORM_SIZES=1].
 
     Decided rule (see the report): the result is checked against each
     receiving field's PIC (integer digits, sign; an unsigned PIC
@@ -174,7 +176,8 @@ let prog ws_division main_paragraphs =
     \       END CONTRACT SIZE86.\n"
     ws_division main_paragraphs
 
-(** Assert the evaluated value at O3 and O0. *)
+(** Assert the evaluated value at O3, O1 and O0 (r1(d): default,
+    -O1 and the unoptimized level). *)
 let check_value ~label ~source ~expected =
   require_pluc ();
   List.iter
@@ -192,15 +195,15 @@ let check_value ~label ~source ~expected =
           (Printf.sprintf "%s (%s): value" label
              (Opt.to_string level))
         expected first)
-    [ Opt.O3; Opt.O0 ]
+    [ Opt.O3; Opt.O1; Opt.O0 ]
 
 (** Assert the evaluated value at the default budget and at call
-    budget 0 (shared PERFORM path). *)
+    budget 0 (shared PERFORM path), each at O3 and O1. *)
 let check_value_budgets ~label ~source ~expected =
   require_pluc ();
   List.iter
-    (fun budget ->
-      let uplc = compile_isolated ~label ~source ~budget Opt.O3 in
+    (fun (level, budget) ->
+      let uplc = compile_isolated ~label ~source ~budget level in
       let status, out = eval_uplc uplc spending_arg in
       assert_equal
         ~msg:(label ^ ": pluc exit (budget)")
@@ -212,10 +215,80 @@ let check_value_budgets ~label ~source ~expected =
       in
       assert_equal
         ~msg:
-          (Printf.sprintf "%s (budget %s): value" label
+          (Printf.sprintf "%s (%s, budget %s): value" label
+             (Opt.to_string level)
              (match budget with None -> "default" | Some n -> string_of_int n))
         expected first)
-    [ None; Some 0 ]
+    [ (Opt.O3, None); (Opt.O3, Some 0); (Opt.O1, None); (Opt.O1, Some 0) ]
+
+(** Paragraph pasted sizes via [CABOL_DEBUG_PERFORM_SIZES=1] in a
+    forked child (OUnit2 fails tests that mutate their own env). *)
+let paragraph_sizes ~label ~source =
+  let err_path = Filename.temp_file "reg_c86_sizes_" ".txt" in
+  (match Unix.fork () with
+  | 0 -> (
+      try
+        Unix.putenv "CABOL_DEBUG_PERFORM_SIZES" "1";
+        let fd =
+          Unix.openfile err_path [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600
+        in
+        Unix.dup2 fd Unix.stderr;
+        Unix.close fd;
+        ignore (compile_source ~label ~source Opt.O3);
+        exit 0
+      with exn ->
+        (try
+           let oc = open_out_bin (err_path ^ ".exn") in
+           output_string oc (Printexc.to_string exn);
+           close_out_noerr oc
+         with Sys_error _ -> ());
+        exit 1)
+  | pid ->
+      let _, status = Unix.waitpid [] pid in
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ -> assert_failure (label ^ ": sizes probe compile failed")));
+  let text = read_file err_path in
+  (try Sys.remove err_path with Sys_error _ -> ());
+  text
+
+(** Assert the named paragraph's pasted size exceeds the default
+    shared-function budget (7000 nodes), i.e. it is shared even at
+    the default budget. *)
+let assert_shared_at_default ~label ~source ~para =
+  let text = paragraph_sizes ~label ~source in
+  let pasted =
+    let lines = String.split_on_char '\n' text in
+    let prefix = Printf.sprintf "cabol-perform-size para=%s " para in
+    let rec find = function
+      | [] -> None
+      | l :: ls -> (
+          let n = String.length prefix in
+          if String.length l > n && String.sub l 0 n = prefix then (
+            match String.split_on_char ' ' l with
+            | _ :: _ :: _ :: _ :: pasted :: _ -> (
+                let digits =
+                  String.sub pasted 7 (String.length pasted - 7)
+                in
+                (try Some (int_of_string digits) with _ -> None))
+            | _ -> None)
+          else find ls)
+    in
+    find lines
+  in
+  match pasted with
+  | None -> assert_failure (label ^ ": no SIZES line for " ^ para)
+  | Some n ->
+      assert_bool
+        (Printf.sprintf "%s: %s pasted=%d, want > 7000" label para n)
+        (n > 7000)
+
+(** A malformed source next to an accept cell must be a located
+    syntax refusal (r1(e)). *)
+let expect_syntax_error ~label ~source =
+  match Parse.parse_string ~filename:(label ^ ".cabol") source with
+  | Ok _ -> assert_failure (label ^ ": malformed source parsed")
+  | Error _ -> ()
 
 (* ------------------------------------------------------------------ *)
 (* Cells                                                              *)
@@ -552,6 +625,134 @@ let loop_overflow _ =
          \           GOBACK RETURNING WS-N.")
     ~expected:(int_result "900")
 
+(* Loop exit values agree across inline forms (r1(b)): UNTIL with a
+   manual counter overflows on iterations 10-11, same as VARYING. *)
+let loop_until_overflow _ =
+  check_value_budgets ~label:"loop-until-overflow"
+    ~source:
+      (prog
+         "       01 WS-N PIC 9(3) VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-I PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           PERFORM UNTIL WS-I > 11 ADD 1 TO WS-I ADD 100 TO WS-N ON \
+          SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-ADD \
+          END-PERFORM.\n\
+         \           GOBACK RETURNING WS-N.")
+    ~expected:(int_result "900")
+
+(* PERFORM n TIMES: 11 iterations, the last two overflow. *)
+let loop_times_overflow _ =
+  check_value_budgets ~label:"loop-times-overflow"
+    ~source:
+      (prog
+         "       01 WS-N PIC 9(3) VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           PERFORM 11 TIMES ADD 100 TO WS-N ON SIZE ERROR MOVE 7 \
+          TO WS-F NOT ON SIZE ERROR MOVE 1 TO WS-F END-ADD END-PERFORM.\n\
+         \           GOBACK RETURNING WS-N.")
+    ~expected:(int_result "900")
+
+(* WITH TEST AFTER VARYING runs the body before the first test:
+   11 iterations, the last two overflow. *)
+let loop_test_after_overflow _ =
+  check_value_budgets ~label:"loop-test-after-overflow"
+    ~source:
+      (prog
+         "       01 WS-N PIC 9(3) VALUE 0.\n\
+         \       01 WS-F PIC 9 VALUE 0.\n\
+         \       01 WS-I PIC 9 VALUE 0."
+         "       MAIN.\n\
+         \           PERFORM WITH TEST AFTER VARYING WS-I FROM 1 BY 1 UNTIL \
+          WS-I > 11 ADD 100 TO WS-N ON SIZE ERROR MOVE 7 TO WS-F NOT ON SIZE \
+          ERROR MOVE 1 TO WS-F END-ADD END-PERFORM.\n\
+         \           GOBACK RETURNING WS-N.")
+    ~expected:(int_result "900")
+
+(* Over-budget paragraph (r1(a)): BUMP2 is PERFORMed from two sites
+   and its pasted size (one 1500-term COMPUTE with both handlers:
+   own = pasted = 12035 stage-1 nodes, measured) sits above the
+   7000-node default shared-function budget, so it is a shared
+   function even at the default budget. Each call stores 1500 into
+   WS-N and runs the NOT body: N = 1500, F = 1. *)
+let over_budget_prog ret =
+  let buf = Buffer.create 16384 in
+  for i = 1 to 1500 do
+    if i > 1 then Buffer.add_string buf " + ";
+    Buffer.add_string buf "1"
+  done;
+  prog
+    "       01 WS-N PIC 9(8) VALUE 0.\n\
+    \       01 WS-F PIC 9 VALUE 0."
+    (Printf.sprintf
+       "       MAIN.\n\
+       \           PERFORM BUMP2.\n\
+       \           PERFORM BUMP2.\n\
+       \           GOBACK RETURNING %s.\n\
+       \       BUMP2.\n\
+       \           COMPUTE WS-N = %s ON SIZE ERROR MOVE 7 TO WS-F NOT ON \
+        SIZE ERROR MOVE 1 TO WS-F END-COMPUTE."
+       ret
+       (Buffer.contents buf))
+
+(** Value at the default budget and at call budget 0, at O3: the
+    over-budget paragraph is shared on both. *)
+let check_value_budgets_o3 ~label ~source ~expected =
+  require_pluc ();
+  List.iter
+    (fun budget ->
+      let uplc = compile_isolated ~label ~source ~budget Opt.O3 in
+      let status, out = eval_uplc uplc spending_arg in
+      assert_equal ~msg:(label ^ ": pluc exit (budget)") 0 status;
+      let first =
+        match String.split_on_char '\n' out with
+        | h :: _ -> String.trim h
+        | [] -> ""
+      in
+      assert_equal
+        ~msg:
+          (Printf.sprintf "%s (O3, budget %s): value" label
+             (match budget with None -> "default" | Some n -> string_of_int n))
+        expected first)
+    [ None; Some 0 ]
+
+let performed_over_budget_n _ =
+  let source = over_budget_prog "WS-N" in
+  assert_shared_at_default ~label:"over-budget-shared" ~source ~para:"BUMP2";
+  check_value_budgets_o3 ~label:"performed-over-budget-n" ~source
+    ~expected:(int_result "1500")
+
+let performed_over_budget_f _ =
+  check_value_budgets_o3 ~label:"performed-over-budget-f"
+    ~source:(over_budget_prog "WS-F")
+    ~expected:(int_result "1")
+
+(* Malformed twins (r1(e)): empty ON / missing END-ADD / missing
+   END-COMPUTE / empty NOT are all located syntax refusals. *)
+let malformed_twins =
+  [
+    ( "empty-on",
+      "           ADD 1 TO WS-N ON SIZE ERROR END-ADD.\n\
+      \           GOBACK RETURNING WS-N." );
+    ( "missing-end-add",
+      "           ADD 1 TO WS-N ON SIZE ERROR MOVE 7 TO WS-F.\n\
+      \           GOBACK RETURNING WS-N." );
+    ( "missing-end-compute",
+      "           COMPUTE WS-N = 1 + 2 ON SIZE ERROR MOVE 7 TO WS-F.\n\
+      \           GOBACK RETURNING WS-N." );
+    ( "empty-not",
+      "           ADD 1 TO WS-N NOT ON SIZE ERROR END-ADD.\n\
+      \           GOBACK RETURNING WS-N." );
+  ]
+
+let malformed_twin _ =
+  List.iter
+    (fun (label, body) ->
+      expect_syntax_error ~label:("malformed-" ^ label)
+        ~source:(prog ws_nf ("       MAIN.\n" ^ body)))
+    malformed_twins
+
 (* Performed paragraph, pasted and shared: first call fits, second
    overflows. Both budgets must agree. *)
 let performed_prog ret =
@@ -792,8 +993,14 @@ let suite =
          "nested-handlers-m" >:: nested_handlers_m;
          "loop-fit" >:: loop_fit;
          "loop-overflow" >:: loop_overflow;
+         "loop-until-overflow" >:: loop_until_overflow;
+         "loop-times-overflow" >:: loop_times_overflow;
+         "loop-test-after-overflow" >:: loop_test_after_overflow;
          "performed-bump" >:: performed_bump;
          "performed-bump-flag" >:: performed_bump_flag;
+         "performed-over-budget-n" >:: performed_over_budget_n;
+         "performed-over-budget-f" >:: performed_over_budget_f;
+         "malformed-twins" >:: malformed_twin;
          "comp5-wide-overflow" >:: comp5_wide_overflow;
          "comp5-wide-fit" >:: comp5_wide_fit;
          "vpic-overflow" >:: vpic_overflow;
