@@ -377,6 +377,18 @@
  (libraries cabol_parser cabol_common cabol_validation ounit2)
  (modules reg_M5_statement_recursion))
 
+; Lane 86: ON SIZE ERROR follows COBOL — value cells for checked
+; arithmetic (ADD/SUBTRACT/COMPUTE, fit/no-fit/boundary, signed,
+; ROUNDED-as-target, div-zero, multi-receiver, nested, loop and
+; performed-paragraph at default/b0). Real pluc, default + -O0.
+(test
+ (name reg_CBL86_on_size_error)
+ (libraries cabol_parser cabol_common cabol_cps cabol.backend cabol.uplc
+   cabol.kernel cabol_validation ounit2 unix)
+ (modules reg_CBL86_on_size_error)
+ (action
+  (run %{test})))
+
 ; M13: multi-use inlining must alpha-freshen spliced lambda binders.
 (test
  (name reg_M13_alpha_freshened_inline)

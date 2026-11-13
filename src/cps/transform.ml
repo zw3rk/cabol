@@ -3580,11 +3580,13 @@ and transform_stmt_body ctx stmt =
                   | Some (bound, ovf) -> bind_overflow_bool bound tmp ovf acc)
                 per body
             in
-            let fit_path = Utils.CpsPatterns.sequence (stores @ [ not_body ]) in
-            let core =
-              TLet (tmp, expr_term,
-                bind_checks (TIf (or_chain, on_zero, fit_path)))
+            (* Lane 86: every receiver stores iff it fits (unbounded
+               receivers always store); the handler runs last. *)
+            let tail =
+              Utils.CpsPatterns.sequence
+                (stores @ [ TIf (or_chain, on_zero, not_body) ])
             in
+            let core = TLet (tmp, expr_term, bind_checks tail) in
             (* Lane 86: hoisted divisor-zero checks, innermost divisor
                outermost: each runs before any division that could fault
                on it, and each routes straight to the ON body (already

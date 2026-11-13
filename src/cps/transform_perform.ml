@@ -5175,7 +5175,13 @@ let call_budget () =
 let transitive_writes paragraph_names para_stmts condition_values =
   let direct name =
     match List.assoc_opt name para_stmts with
-    | Some stmts -> collect_body_mutations ~condition_values stmts
+    | Some stmts ->
+        (* Lane 86: a shared paragraph function must return every name
+           its body writes, including ON/NOT ON SIZE ERROR handler
+           writes (which lower and bind since lane 86); otherwise the
+           pasted path and the shared path disagree after PERFORM. *)
+        collect_body_mutations ~condition_values ~include_handler_bodies:true
+          stmts
     | None -> []
   in
   let names = List.map fst para_stmts in
