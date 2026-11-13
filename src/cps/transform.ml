@@ -2088,6 +2088,43 @@ let with_unwrapped_element_operand ctx op raw_term build =
       TLetCont (k, [unw], build (TVar unw), TPrimApp (PUnIData, [raw_term], k))
   | _ -> build raw_term
 
+(** Lane 86 r3 (review r2 F7): a scalar PIC cell currently holding a
+    Data value is unwrapped before checked integer arithmetic exactly
+    as array elements are above. The reaching representation (not the
+    declaration) decides: [Data] unwraps via [PUnIData] (unIData
+    faults fail-safe on non-integers); anything else — including
+    [Unknown] — keeps its term byte-for-byte, so bare statements and
+    no-clause programs are untouched. [repr] is the reaching
+    representation captured BEFORE the arm installs its own
+    optimistic integer-store record (which would otherwise shadow the
+    incoming value's representation); applied inside the checked
+    arm's combiner closure only (never on the historical path), so a
+    stashed rest rebuilds the unwrap with its arm. *)
+let with_unwrapped_scalar_operand _ctx op ~repr raw_term build =
+  let scalar_op =
+    match op with
+    | Cabol_common.Ast.OpIdentifier _
+    | Cabol_common.Ast.OpQualified _
+    | Cabol_common.Ast.OpQualifiedMulti _ ->
+        true
+    | _ -> false
+  in
+  if scalar_op && repr = Transform_context.Lane76_data then
+    let unw = fresh_var "scalar_int" in
+    let k = fresh_cont "unwrap_scalar" in
+    TLetCont (k, [unw], build (TVar unw), TPrimApp (PUnIData, [raw_term], k))
+  else build raw_term
+
+(** Lane 86 r3 (review r2 F7): capture the reaching representations
+    of an ADD/SUBTRACT destination and source before the arm installs
+    its optimistic integer-store record (see
+    [with_unwrapped_scalar_operand]). Reads do not record, so
+    capturing right after the operand terms are lowered observes the
+    incoming values. *)
+let lane86_capture_operand_repr ctx dest src_node =
+  ( Transform_expr.lane76_reaching_repr ctx dest,
+    Transform_expr.lane76_reaching_repr ctx src_node )
+
 (** Lane 86: PIC capacity of one receiving field. [None] means no
     check applies (unresolvable picture, non-numeric picture, or a
     USAGE DATA receiver): the statement keeps the historical
@@ -3317,6 +3354,12 @@ and transform_stmt_body ctx stmt =
         | None -> None
         | Some name -> single_size_plan ctx name on_size_error not_on_size_error
       in
+      (* Lane 86 r3 (review r2 F7): incoming operand representations
+         for the checked scalar unwrap, captured before the arm body
+         installs its own optimistic integer-store record. *)
+      let lane86_dest_repr, lane86_src_repr =
+        lane86_capture_operand_repr ctx dest src.node
+      in
       let add_body =
         (* CBL-62: arithmetic into an unsubscripted table field reads and
            writes one element without a subscript (write_spans order:
@@ -3376,9 +3419,19 @@ and transform_stmt_body ctx stmt =
                         [ store_hist sum; not_body ]
                     in
                     let outer tIf =
-                      TLetCont
-                        (k, [sum], tIf,
-                         TPrimApp (PAdd, [current; src_val], k))
+                      (* Lane 86 r3 (review r2 F7): scalar Data
+                         operands unwrap inside the combiner closure,
+                         so stashed rest rebuilds keep the unwrap. *)
+                      with_unwrapped_scalar_operand ctx dest
+                        ~repr:lane86_dest_repr current
+                        (fun current_val ->
+                          with_unwrapped_scalar_operand ctx src.node
+                            ~repr:lane86_src_repr src_val
+                            (fun src_val' ->
+                              TLetCont
+                                (k, [sum], tIf,
+                                 TPrimApp
+                                   (PAdd, [current_val; src_val'], k))))
                     in
                     if lane86_addsub_can_stash dest src.node then
                       lane86_stash_addsub ctx stmt bound sum on_body
@@ -3404,9 +3457,18 @@ and transform_stmt_body ctx stmt =
                     let sum = fresh_var "add_result" in
                     let fit_prefix = TLet (id, TVar sum, not_body) in
                     let outer tIf =
-                      TLetCont
-                        (k, [sum], tIf,
-                         TPrimApp (PAdd, [current; src_val], k))
+                      (* Lane 86 r3 (review r2 F7): scalar Data
+                         operands unwrap inside the combiner closure. *)
+                      with_unwrapped_scalar_operand ctx dest
+                        ~repr:lane86_dest_repr current
+                        (fun current_val ->
+                          with_unwrapped_scalar_operand ctx src.node
+                            ~repr:lane86_src_repr src_val
+                            (fun src_val' ->
+                              TLetCont
+                                (k, [sum], tIf,
+                                 TPrimApp
+                                   (PAdd, [current_val; src_val'], k))))
                     in
                     if lane86_addsub_can_stash dest src.node then
                       lane86_stash_addsub ctx stmt bound sum on_body
@@ -3458,10 +3520,21 @@ and transform_stmt_body ctx stmt =
                                [ store_hist sum; not_body ]
                            in
                            let outer tIf =
-                             TLetCont
-                               (k_add, [sum], tIf,
-                                TPrimApp
-                                  (PAdd, [ current_val; src_val ], k_add))
+                             (* Lane 86 r3 (review r2 F7): a scalar
+                                source holding Data unwraps here (array
+                                operands already unwrapped above). *)
+                             with_unwrapped_scalar_operand ctx dest
+                               ~repr:lane86_dest_repr current_val
+                               (fun current_val' ->
+                               with_unwrapped_scalar_operand ctx
+                                 src.node ~repr:lane86_src_repr src_val
+                                 (fun src_val' ->
+                                 TLetCont
+                                   (k_add, [sum], tIf,
+                                    TPrimApp
+                                      ( PAdd,
+                                        [ current_val'; src_val' ],
+                                        k_add ))))
                            in
                            if lane86_addsub_can_stash dest src.node then
                              lane86_stash_addsub ctx stmt bound sum on_body
@@ -3511,6 +3584,12 @@ and transform_stmt_body ctx stmt =
         match size_dest_name dest with
         | None -> None
         | Some name -> single_size_plan ctx name on_size_error not_on_size_error
+      in
+      (* Lane 86 r3 (review r2 F7): incoming operand representations
+         for the checked scalar unwrap, captured before the arm body
+         installs its own optimistic integer-store record. *)
+      let lane86_dest_repr, lane86_src_repr =
+        lane86_capture_operand_repr ctx dest src.node
       in
       let sub_body =
         (* CBL-62: arithmetic into an unsubscripted table field reads and
@@ -3570,9 +3649,18 @@ and transform_stmt_body ctx stmt =
                         [ store_hist diff; not_body ]
                     in
                     let outer tIf =
-                      TLetCont
-                        (k, [diff], tIf,
-                         TPrimApp (PSub, [current; src_val], k))
+                      (* Lane 86 r3 (review r2 F7): scalar Data
+                         operands unwrap inside the combiner closure. *)
+                      with_unwrapped_scalar_operand ctx dest
+                        ~repr:lane86_dest_repr current
+                        (fun current_val ->
+                          with_unwrapped_scalar_operand ctx src.node
+                            ~repr:lane86_src_repr src_val
+                            (fun src_val' ->
+                              TLetCont
+                                (k, [diff], tIf,
+                                 TPrimApp
+                                   (PSub, [current_val; src_val'], k))))
                     in
                     if lane86_addsub_can_stash dest src.node then
                       lane86_stash_addsub ctx stmt bound diff on_body
@@ -3598,9 +3686,18 @@ and transform_stmt_body ctx stmt =
                     let diff = fresh_var "sub_result" in
                     let fit_prefix = TLet (id, TVar diff, not_body) in
                     let outer tIf =
-                      TLetCont
-                        (k, [diff], tIf,
-                         TPrimApp (PSub, [current; src_val], k))
+                      (* Lane 86 r3 (review r2 F7): scalar Data
+                         operands unwrap inside the combiner closure. *)
+                      with_unwrapped_scalar_operand ctx dest
+                        ~repr:lane86_dest_repr current
+                        (fun current_val ->
+                          with_unwrapped_scalar_operand ctx src.node
+                            ~repr:lane86_src_repr src_val
+                            (fun src_val' ->
+                              TLetCont
+                                (k, [diff], tIf,
+                                 TPrimApp
+                                   (PSub, [current_val; src_val'], k))))
                     in
                     if lane86_addsub_can_stash dest src.node then
                       lane86_stash_addsub ctx stmt bound diff on_body
@@ -3652,10 +3749,21 @@ and transform_stmt_body ctx stmt =
                                [ store_hist diff; not_body ]
                            in
                            let outer tIf =
-                             TLetCont
-                               (k_sub, [diff], tIf,
-                                TPrimApp
-                                  (PSub, [ current_val; src_val ], k_sub))
+                             (* Lane 86 r3 (review r2 F7): a scalar
+                                source holding Data unwraps here (array
+                                operands already unwrapped above). *)
+                             with_unwrapped_scalar_operand ctx dest
+                               ~repr:lane86_dest_repr current_val
+                               (fun current_val' ->
+                               with_unwrapped_scalar_operand ctx
+                                 src.node ~repr:lane86_src_repr src_val
+                                 (fun src_val' ->
+                                 TLetCont
+                                   (k_sub, [diff], tIf,
+                                    TPrimApp
+                                      ( PSub,
+                                        [ current_val'; src_val' ],
+                                        k_sub ))))
                            in
                            if lane86_addsub_can_stash dest src.node then
                              lane86_stash_addsub ctx stmt bound diff on_body
