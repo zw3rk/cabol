@@ -48,6 +48,17 @@ MAIN.
 
 let epilogue = "       GOBACK RETURNING WS-N.\nEND CONTRACT LDC4.\n"
 
+let parse_full source =
+  match Cabol_parser.Parse.parse_string ~filename:"ldc4d.cabol" source with
+  | Ok p -> p
+  | Error e ->
+      assert_failure
+        ("ldc4d: unexpected parse error: "
+        ^ Cabol_parser.Parse.format_error e)
+
+let check_prog source =
+  Cabol_validation.Type_checker.check_program (parse_full source)
+
 let parse body =
   match
     Cabol_parser.Parse.parse_string ~filename:"ldc4.cabol"
@@ -108,6 +119,9 @@ let assert_no_new_warnings body =
 let lower body =
   let program = parse body in
   Cabol_cps.Transform.transform_program_with_locations program
+
+let lower_full source =
+  Cabol_cps.Transform.transform_program_with_locations (parse_full source)
 
 let assert_lower_alias_naming canonical body =
   (try
@@ -218,6 +232,220 @@ let test_lower_canonical_dispatch _ =
     (lower "       MOVE FUNCTION APPEND-BYTESTRING(\"a\", \"b\") TO WS-X.\n");
   ignore (lower "       CALL \"sha256\" USING WS-X RETURNING WS-Y.\n")
 
+(* LD-C4 B2 (r2 revision): a dynamic CALL target whose value is
+   statically known — a WS item with a VALUE literal that is never
+   written — is checked like a literal CALL. *)
+
+let dyn_prelude target_decl target_body =
+  Printf.sprintf
+    {|IDENTIFICATION DIVISION.
+CONTRACT-ID. LDC4D.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+COMPILER-TARGET. CARDANO-UPLC-V3.
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+%s
+01 D PIC X(32).
+PROCEDURE DIVISION.
+MAIN.
+%s
+GOBACK RETURNING D.
+END CONTRACT LDC4D.
+|}
+    target_decl target_body
+
+let assert_prog_type009_naming canonical source =
+  let warnings = check_prog source in
+  let refused = warnings_with "TYPE009" warnings in
+  assert_bool
+    (Printf.sprintf "expected a TYPE009 refusal for dynamic [%s]"
+       (String.sub source 0 (min 60 (String.length source))))
+    (refused <> []);
+  List.iter
+    (fun (w : Cabol_validation.Type_checker.warning) ->
+      assert_bool
+        (Printf.sprintf "TYPE009 must name %s, got: %s" canonical
+           w.w_message)
+        (has_substring w.w_message canonical))
+    refused
+
+let assert_prog_no_type009 source =
+  let warnings = check_prog source in
+  let bad = warnings_with "TYPE009" warnings in
+  assert_bool
+    (Printf.sprintf "expected no TYPE009, got: %s"
+       (String.concat "; "
+          (List.map
+             (fun (w : Cabol_validation.Type_checker.warning) -> w.w_message)
+             bad)))
+    (bad = [])
+
+(* B2: never-written TARGET holding "blake2b" is statically known:
+   checked like CALL "blake2b". *)
+let test_dynamic_static_alias_refused _ =
+  assert_prog_type009_naming "blake2b_256"
+    (dyn_prelude "01 TARGET PIC X(7) VALUE \"blake2b\"."
+       "       CALL TARGET USING \"abc\" RETURNING D.")
+
+(* B2: the refusal names the canonical spelling through the holds-text. *)
+let test_dynamic_static_alias_message _ =
+  let warnings =
+    check_prog
+      (dyn_prelude "01 TARGET PIC X(7) VALUE \"blake2b\"."
+         "       CALL TARGET USING \"abc\" RETURNING D.")
+  in
+  let refused = warnings_with "TYPE009" warnings in
+  assert_bool "expected a TYPE009" (refused <> []);
+  List.iter
+    (fun (w : Cabol_validation.Type_checker.warning) ->
+      assert_bool
+        (Printf.sprintf "must say holds, got: %s" w.w_message)
+        (has_substring w.w_message "holds"))
+    refused
+
+(* B2: letter-case in the VALUE literal still resolves (BLAKE2B). *)
+let test_dynamic_static_alias_case_refused _ =
+  assert_prog_type009_naming "blake2b_256"
+    (dyn_prelude "01 TARGET PIC X(7) VALUE \"BLAKE2B\"."
+       "       CALL TARGET USING \"abc\" RETURNING D.")
+
+(* B2: a written TARGET is genuinely dynamic: no static refusal, and
+   the lowering dispatches (no unknown-target fault). *)
+let test_dynamic_written_alias_ok _ =
+  assert_prog_no_type009
+    (dyn_prelude "01 TARGET PIC X(7) VALUE \"blake2b\"."
+       "       MOVE \"blake2b\" TO TARGET.\n       CALL TARGET USING \"abc\" RETURNING D.")
+
+(* B2: a statically-known canonical value checks clean. *)
+let test_dynamic_static_canonical_ok _ =
+  assert_prog_no_type009
+    (dyn_prelude "01 TARGET PIC X(11) VALUE \"blake2b_256\"."
+       "       CALL TARGET USING \"abc\" RETURNING D.")
+
+(* B2: a non-literal VALUE is not statically known. *)
+let test_dynamic_nonliteral_value_ok _ =
+  assert_prog_no_type009
+    (dyn_prelude "01 TARGET PIC 9(5) VALUE 0."
+       "       CALL TARGET USING \"abc\" RETURNING D.")
+
+(* Lowering: a genuinely-dynamic alias target dispatches (the
+   retired-alias row maps to the canonical builder). *)
+let test_lower_dynamic_written_alias_dispatches _ =
+  ignore
+    (lower_full
+       (dyn_prelude "01 TARGET PIC X(7) VALUE \"blake2b\"."
+          "       MOVE \"blake2b\" TO TARGET.\n       CALL TARGET USING \"abc\" RETURNING D."))
+
+(* ---------- executable value cells (accepted programs) ---------- *)
+
+module Backend4 = Cabol_backend
+module Opt4 = Cabol_common.Optimization_level
+
+let pluc_bin4 =
+  "/nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc"
+
+let require_pluc4 () =
+  if Sys.command (Printf.sprintf "test -x %s" (Filename.quote pluc_bin4)) <> 0
+  then
+    assert_failure
+      "reg_LDC4 value cells require the exact pluc binary; refusing to \
+       silently skip"
+
+let compile_uplc4 ~label source level =
+  require_pluc4 ();
+  let program = parse_full source in
+  let cps_term, _ =
+    try
+      Cabol_cps.Transform.transform_program_with_locations
+        ~optimization:(Some level) program
+    with Cabol_cps.Transform_error.Error err ->
+      assert_failure
+        (Printf.sprintf "%s: unexpected lowering refusal: %s" label
+           (Cabol_cps.Transform_error.to_string err))
+  in
+  let field_info =
+    Cabol_cps.Field_analysis.analyze_program program cps_term
+  in
+  let input : Backend4.Backend_input.t =
+    {
+      program = cps_term;
+      source_files = [ { path = label ^ ".cabol"; content = Some source } ];
+      field_strategy = Backend4.Backend_input.Cabol_fields field_info;
+      language_id = "cabol";
+      language_version = "0.0.0";
+      purpose = None;
+      source_map_locs = None;
+    }
+  in
+  let config =
+    { (Backend4.Backend_config.default ()) with optimization = level }
+  in
+  let outcome = Backend4.Compile.compile_from_cps config input in
+  match outcome.artifacts with
+  | Some arts -> arts.Backend4.Backend_artifacts.uplc_text
+  | None ->
+      assert_failure
+        (Printf.sprintf "%s: backend produced no artifacts: %s" label
+           (String.concat "; "
+              (List.map Backend4.Diagnostic.to_string outcome.diagnostics)))
+
+let eval_has_digest ~label uplc =
+  let uplc_path = Filename.temp_file "reg_ldc4_" ".uplc" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove uplc_path with Sys_error _ -> ())
+    (fun () ->
+      let oc = open_out_bin uplc_path in
+      Fun.protect
+        ~finally:(fun () -> close_out_noerr oc)
+        (fun () -> output_string oc uplc);
+      let cmd =
+        Printf.sprintf "%s --timeout 15 %s --arg '(con data (I 0))'"
+          (Filename.quote pluc_bin4) (Filename.quote uplc_path)
+      in
+      let ic = Unix.open_process_in cmd in
+      let out =
+        Fun.protect
+          ~finally:(fun () -> ignore (Unix.close_process_in ic))
+          (fun () ->
+            let buf = Buffer.create 256 in
+            (try
+               while true do
+                 Buffer.add_string buf (input_line ic ^ "\n")
+               done
+             with End_of_file -> ());
+            Buffer.contents buf)
+      in
+      assert_bool
+        (Printf.sprintf "%s: expected blake2b-256 digest of \"abc\", got: %s"
+           label
+           (String.sub out 0 (min 200 (String.length out))))
+        (has_substring out
+           "#bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319"))
+
+(* B2: a genuinely-dynamic alias target returns the canonical digest
+   (was a pluc-6 fault before the retired-alias row). *)
+let test_value_dynamic_written_alias_digests _ =
+  List.iter
+    (fun level ->
+      eval_has_digest ~label:"dynamic-alias"
+        (compile_uplc4 ~label:"dynamic-alias"
+           (dyn_prelude "01 TARGET PIC X(7) VALUE \"blake2b\"."
+              "       MOVE \"blake2b\" TO TARGET.\n       CALL TARGET USING \"abc\" RETURNING D.")
+           level))
+    [ Opt4.default; Opt4.O1 ]
+
+(* B2: the dynamic canonical target returns the same digest. *)
+let test_value_dynamic_canonical_digests _ =
+  List.iter
+    (fun level ->
+      eval_has_digest ~label:"dynamic-canonical"
+        (compile_uplc4 ~label:"dynamic-canonical"
+           (dyn_prelude "01 TARGET PIC X(11) VALUE \"blake2b_256\"."
+              "       CALL TARGET USING \"abc\" RETURNING D.")
+           level))
+    [ Opt4.default; Opt4.O1 ]
+
 (* Consistency: every checker canonical FUNCTION key resolves Canonical
    (no key shadowed by the alias map, no duplicate drift). *)
 let test_checker_function_keys_self_consistent _ =
@@ -295,6 +523,24 @@ let () =
            >:: test_lower_call_alias_refused;
            "lowering dispatches canonical names"
            >:: test_lower_canonical_dispatch;
+           "dynamic static-known alias refused naming blake2b_256"
+           >:: test_dynamic_static_alias_refused;
+           "dynamic static-known refusal says holds"
+           >:: test_dynamic_static_alias_message;
+           "dynamic static-known uppercase alias refused"
+           >:: test_dynamic_static_alias_case_refused;
+           "dynamic written alias checks clean"
+           >:: test_dynamic_written_alias_ok;
+           "dynamic static-known canonical checks clean"
+           >:: test_dynamic_static_canonical_ok;
+           "dynamic non-literal VALUE checks clean"
+           >:: test_dynamic_nonliteral_value_ok;
+           "lowering dispatches genuinely-dynamic alias"
+           >:: test_lower_dynamic_written_alias_dispatches;
+           "value: dynamic alias returns the canonical digest"
+           >:: test_value_dynamic_written_alias_digests;
+           "value: dynamic canonical returns the digest"
+           >:: test_value_dynamic_canonical_digests;
            "checker FUNCTION keys self-consistent"
            >:: test_checker_function_keys_self_consistent;
            "checker CALL names dispatch in lowering"
