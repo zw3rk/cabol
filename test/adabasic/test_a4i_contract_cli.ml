@@ -620,10 +620,13 @@ let test_program_and_generic_routes _ =
       assert_bool "generic check has no legacy route diagnostic"
         (not (contains stderr "ABAS-CLI-CONTRACT-ROUTE")))
 
-(* Lane 83 item 3: the [contract compile]/[compile-contract] unchecked-class
-   gate refusal is a located diagnostic in the route's [ABAS-CHECK-ROUTE]
-   style: the input file at 1:1 for a command-line class, the directive
-   position for an in-source [PRAGMA SUPPRESS]. *)
+(* Lane 83 item 3 (r2 fix for review B4): the [contract compile]/
+   [compile-contract] unchecked-class gate refusal is a located diagnostic
+   in the route's [ABAS-CHECK-ROUTE] style, with the refused set equal to
+   BASE's exactly — a source-directive-only suppression still compiles.
+   A refused command-line class is cited at the input file (1:1); when the
+   refused class is also suppressed in-source, the directive position is
+   cited. *)
 let test_contract_compile_unchecked_refusal_is_located _ =
   let out = output () in
   let pragma_source = Filename.temp_file "adabasic-a4i-pragma-" ".abas" in
@@ -672,8 +675,10 @@ let test_contract_compile_unchecked_refusal_is_located _ =
             unchecked check classes: ledger-context (command line)\n"
            vesting_source)
         stderr;
-      (* In-source directive: cited at the directive position. *)
-      let status, stdout, stderr =
+      (* In-source directive only (r1 B4 fix): the refused set equals
+         BASE's, so a source-only suppression still compiles (with the
+         usual suppression warning from lowering). *)
+      let status, _stdout, stderr =
         run
           [
             "contract";
@@ -689,14 +694,39 @@ let test_contract_compile_unchecked_refusal_is_located _ =
             out;
           ]
       in
-      assert_equal ~msg:("directive refusal status: " ^ stderr) 1 status;
-      assert_equal ~msg:"directive refusal stdout" "" stdout;
-      assert_equal ~msg:"directive refusal stderr"
+      assert_equal ~msg:("directive compile status: " ^ stderr) 0 status;
+      assert_bool "directive compile emits an artifact"
+        (try (Unix.stat out).Unix.st_size > 0 with Unix.Unix_error _ -> false);
+      (* The factory route ignores the source-only suppression exactly as
+         BASE did: byte-identical artifact, silent stderr. *)
+      assert_equal ~msg:"directive compile stderr" "" stderr;
+      (* Command line plus the same in-source directive: refused (the CLI
+         suppression is in BASE's refused set), cited at the directive. *)
+      let status, stdout, stderr =
+        run
+          [
+            "contract";
+            "compile";
+            pragma_source;
+            "--validator";
+            "Vesting";
+            "--beneficiary-hex";
+            one;
+            "--deadline";
+            "100";
+            "-o";
+            out;
+            "--unchecked=ledger-context";
+          ]
+      in
+      assert_equal ~msg:("overlap refusal status: " ^ stderr) 1 status;
+      assert_equal ~msg:"overlap refusal stdout" "" stdout;
+      assert_equal ~msg:"overlap refusal stderr"
         (Printf.sprintf
-           "warning: check class ledger-context is off (%s:3:1)\n\
+           "warning: check class ledger-context is off (command line)\n\
             %s:3:1: error: [ABAS-LOWER] [ABAS-CHECK-ROUTE] route contract refuses \
-            unchecked check classes: ledger-context (%s:3:1)\n"
-           pragma_source pragma_source pragma_source)
+            unchecked check classes: ledger-context (command line)\n"
+           pragma_source)
         stderr;
       (* The compile-contract spelling refuses the same way. *)
       let status, stdout, stderr =
