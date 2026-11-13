@@ -128,6 +128,10 @@ type expr =
   | EMintCount of S.span
       (* tx[`mint;`count] — the distinct (policy, token) assets of the
          whole mint map (R4MV census). *)
+  | EPaidTo of expr * S.span
+      (* tx[`outputs;`paid_to(KEY)] — the lovelace sum over outputs whose
+         payment credential is KEY, bytewise (extension A; the paid-to
+         gate of the shared examples and the FC05 claim arm). *)
   | EIn of expr * expr * S.span
   | ECmp of cmp_op * expr * expr * S.span
   | EAnd of expr * expr * S.span
@@ -328,6 +332,9 @@ type lexpr =
                               names minted under the own policy id (R4MV) *)
   | LMintCount             (* tx[`mint;`count] — the distinct (policy, token)
                               assets of the whole mint map (R4MV) *)
+  | LPaidTo of lexpr          (* tx[`outputs;`paid_to(KEY)] — the lovelace
+                              sum over distinct outputs whose payment
+                              credential is KEY (S1 Set-parity). *)
   | LIn of lexpr * lexpr * byte_elem  (* scalar membership; the element contract *)
   | LInVec of lexpr * lexpr * byte_elem (* list-left membership: a vector *)
   | LCmpInt of int_cmp * lexpr * lexpr  (* integer-width comparison *)
@@ -443,6 +450,7 @@ let preferred_repr (e : lexpr) : repr =
   | LInt _ | LAdd _ | LSumVec _ | LMintAsset _ | LMintCountAt | LMintCount
   | LValidityFrom | LValidityTo | LConstrTag _ | LCount _ ->
       RInt
+  | LPaidTo _ -> RInt
   | LByteLen _ | LByteAt _ | LByteInt _ -> RInt
   | LByteSlice _ | LByteConcat _ -> RBytes
   | LTxSignatories | LConstrFields _ -> RList
@@ -566,6 +574,7 @@ let span_of_expr = function
   | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp) -> sp
   | EMintAsset (_, _, sp) -> sp
   | EMintCountAt (_, sp) | EMintCount sp -> sp
+  | EPaidTo (_, sp) -> sp
   | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp) -> sp
   | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp) -> sp
   | EByteView (_, _, sp) -> sp
@@ -594,6 +603,7 @@ let check_names ~(params : string list) (lambda : lambda) : unit =
                 fallback to a global name (KRD-06)" n)
     | EKey (s, _, _) | EIndex (s, _, _) -> names_of s
     | EMintAsset _ | EMintCountAt _ | EMintCount _ -> ()
+    | EPaidTo (key, _) -> names_of key
     | EIn (l, r, _) | ECmp (_, l, r, _) | EAnd (l, r, _) | EOr (l, r, _)
     | EAdd (l, r, _) ->
         names_of l;
@@ -622,6 +632,7 @@ let eof_span : S.span = point_span ~line:1 ~col:1
 let rec expr_mentions_mint (e : lexpr) : bool =
   match e with
   | LMintAsset _ | LMintCountAt -> true
+  | LPaidTo key -> expr_mentions_mint key
   | LBool _ | LInt _ | LBytes _ | LName _ | LTxSignatories
   | LValidityFrom | LValidityTo | LMintCount ->
       false

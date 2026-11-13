@@ -33,7 +33,7 @@ let rec provenance_of_lexpr (env : (string * ty * lexpr) list)
         provenance_of_lexpr env seen csubject
       else User
   | LTxSignatories | LValidityFrom | LValidityTo | LMintAsset _
-  | LMintCountAt | LMintCount ->
+  | LMintCountAt | LMintCount | LPaidTo _ ->
       Ledger
   | LBool _ | LInt _ | LBytes _ | LIn _ | LInVec _ | LCmpInt _ | LEqBytes _
   | LNeBytes _ | LEqBool _ | LNeBool _ | LAnd _ | LOr _ | LAdd _ | LSumVec _
@@ -58,8 +58,8 @@ let is_bytes_lowerable = function
 
 let is_int_lowerable = function
   | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LMintCountAt
-  | LMintCount | LValidityFrom | LValidityTo | LConstrTag _ | LCount _
-  | LByteLen _ | LByteAt _ | LByteInt _ | LName _ | LNominalField _ ->
+  | LMintCount | LPaidTo _ | LValidityFrom | LValidityTo | LConstrTag _
+  | LCount _ | LByteLen _ | LByteAt _ | LByteInt _ | LName _ | LNominalField _ ->
       true
   | _ -> false
 
@@ -393,6 +393,42 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
           "the PlutusV3 library declares no mint census: the \
            tx[`mint;`count] census is unavailable";
       (LMintCount, TInt)
+  | EPaidTo (key, span) -> (
+      (* R1 policies take no context, so the paid-to view — a transaction
+         read — refuses there (same scope law as the mint views). *)
+      let tx_in_scope =
+        List.exists (fun (_, ty, _) -> ty = TTx || (match ty with TNominal n -> ctx_shape_of n <> None | _ -> false)) env
+      in
+      if not tx_in_scope then
+        refuse code_ctx_path span
+          "the paid-to view reads the transaction, but this policy takes no \
+           context (an R1 validator policy takes no parameters)";
+      (* M4: the paid-to view is available only when the library declares a
+         view lowering through the paid-to prim (the argument-carrying
+         syntax stays grammar; availability is declared). *)
+      let paid_declared =
+        List.exists
+          (fun (v : Locked_lib.view_decl) ->
+            Locked_prim.view_prim_of_name v.Locked_lib.vprim
+            = Some Locked_prim.V_paid_to)
+          scope.lib.Locked_lib.lviews
+      in
+      if not paid_declared then
+        refuse code_lib span
+          "the PlutusV3 library declares no outputs paid-to view: the \
+           tx[`outputs;`paid_to(KEY)] view is unavailable";
+      (* The filter key is a bytewise value, not a key slot: a 0x literal,
+         a declared PubKeyHash field, a name bound to one, unchecked bytes,
+         or a quoted string — mirroring the older route's `credentials =
+         KEY` bytewise equality (the shared examples filter on "ben"). *)
+      let (ke, kty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl key in
+      (match kty with
+       | TPubKeyHash | TUnknown | TBytes | TString -> (LPaidTo ke, TInt)
+       | _ ->
+           refuse code_tx_view span
+             "the paid-to view's key is a bytewise filter value (a 0x \
+              literal, a declared key field, or quoted bytes); this key \
+              is not a byte value"))
   | EIn (left, right, span) ->
       let (re, rty) = check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope ~stack ~prefix ~statetbl right in
       (* The element contract travels with the list's type, including

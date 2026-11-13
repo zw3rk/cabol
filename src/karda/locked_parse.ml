@@ -239,6 +239,33 @@ and parse_postfix p =
                      in
                      ignore t2;
                      loop (EMintCount sp)
+                 | Some (TSym "paid_to") when k1 = "outputs"
+                    && p.idx + 1 < Array.length p.toks
+                    && (match p.toks.(p.idx + 1).tok with
+                       | TLParen -> true
+                       | _ -> false) -> (
+                     (* The outputs paid-to view (extension A, r2 lane 90):
+                        tx[`outputs;`paid_to(KEY)] — the lovelace sum over
+                        distinct outputs whose payment credential is KEY
+                        (bytewise).  KEY parses as a full expression (a 0x
+                        literal, a declared key field, a name, or quoted
+                        bytes — a bytewise filter value, not a key slot).
+                        Without the argument paren the path falls through
+                        to the generic index arm: the checker refuses it
+                        (the view needs its filter key). *)
+                     ignore (ptake p);
+                     ignore
+                       (pexpect p TLParen
+                          "`(` (the paid-to view spells tx[`outputs;`paid_to(KEY)])");
+                     let key = parse_expr p in
+                     ignore
+                       (pexpect p TRParen
+                          "`)` closing the paid-to view's key argument");
+                     let close = pexpect p TRbrack "`]` closing the paid-to view" in
+                     let sp =
+                       span_of ~line ~start_col:col ~end_col:close.end_col
+                     in
+                     loop (EPaidTo (key, sp)))
                  | Some (TSym k2) ->
                      ignore (ptake p);
                      (* Further `;`symbol keys extend the depth path (M1: the
@@ -595,6 +622,7 @@ let parse_lambda_body (p : parser_state) :
             | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) | EHash (_, sp) -> sp
             | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
             | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
+            | EPaidTo (_, sp)
             | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
             | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
             | EByteView (_, _, sp)
@@ -625,6 +653,7 @@ let parse_lambda_body (p : parser_state) :
           | EBool (_, sp) | EInt (_, sp) | EStr (_, sp) | EHash (_, sp) -> sp
           | EName (_, sp) | EKey (_, _, sp) | EIndex (_, _, sp)
           | EMintAsset (_, _, sp) | EMintCountAt (_, sp) | EMintCount sp
+          | EPaidTo (_, sp)
           | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
           | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
           | EByteView (_, _, sp)

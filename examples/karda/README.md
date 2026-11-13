@@ -82,7 +82,7 @@ backtick symbol is not a value (`KARD-E2801`); a short `0x` literal is
 | `shared_signer.karda` | locked | beneficiary signed |
 | `shared_valid_from.karda` | locked | validity lower bound |
 | `vault_s3_cancel.karda` | locked | custodian signed |
-| `shared_paid_to.karda` | canonical (retired; rewrite STOPPED — outputs view) | paid-to fold |
+| `shared_paid_to.karda` | canonical (retired; locked `tx[`outputs;`paid_to(KEY)]` view available, rewrite pending) | paid-to fold |
 | `shared_signer_count.karda` | canonical (retired; rewrite STOPPED — no list literals) | 2-of-3 authorized signers |
 
 Retired sources keep shipping so the refusal is pinned; their locked

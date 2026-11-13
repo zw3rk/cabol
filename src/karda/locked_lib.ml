@@ -353,6 +353,7 @@ let check_lib_names ~(typenames : string list)
                 sibling lambdas and library types" n)
     | EKey (s, _, _) | EIndex (s, _, _) -> names_of s
     | EMintAsset _ | EMintCountAt _ | EMintCount _ -> ()
+    | EPaidTo (key, _) -> names_of key
     | EIn (l, r, _) | ECmp (_, l, r, _) | EAnd (l, r, _) | EOr (l, r, _)
     | EAdd (l, r, _) ->
         names_of l;

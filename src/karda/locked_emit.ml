@@ -136,6 +136,8 @@ let rec expr_tx_fields (e : lexpr) (acc : int list) : int list =
   | LMintAsset _ | LMintCountAt ->
       add_tx_idx Schema.TxInfo.inputs (add_tx_idx Schema.TxInfo.mint acc)
   | LMintCount -> add_tx_idx Schema.TxInfo.mint acc
+  | LPaidTo key ->
+      add_tx_idx Schema.TxInfo.outputs (expr_tx_fields key acc)
   | LBool _ | LInt _ | LBytes _ | LName _ -> acc
   | LIn (a, b, _)
   | LInVec (a, b, _)
@@ -776,6 +778,190 @@ let vector_membership_fold ~(sum : bool) ~(elem : byte_elem)
     C.TLet (o_walker, fix,
       C.TApp (C.TVar o_walker, [ C.TVar needle_list; start ])))
 
+(** Extension A (r2 lane 90): the outputs paid-to sum. The S1 Set-parity
+    law mirrors Residual_sc_pred.residual_value_paid_to_ge: a fix over the
+    outputs Data list threading an integer accumulator and a seen-list of
+    full output Data cells; a byte-identical repeat advances with acc/seen
+    unchanged (a PEqualsData scan). Per distinct output: TxOut must be
+    Constr 0 (else a located-shaped error); its Address must be Constr 0;
+    credential tag 0 yields the hash bytes, tag 1 (script) yields empty
+    bytes, anything else errors — so a script output never matches (the
+    canonical None-semantics, bytewise). The lovelace walk sums the
+    ("","") entries and skips native assets; absent reads 0 (the KRD-20
+    value law). No arity is checked on TxOut/Address — the older walk
+    heads fields 0/1 without one, and the same contexts must read the
+    same way. *)
+let paid_to_fold ~(txinfo : C.var) ~(key_b : C.var)
+    ~(k_out : C.var -> C.term) : C.term =
+  let r_out =
+    "karda locked surface: paid-to output is not a TxOut (Constr 0)"
+  in
+  let r_addr =
+    "karda locked surface: paid-to address is not Constr 0"
+  in
+  let r_cred =
+    "karda locked surface: paid-to credential tag is not 0 (pubkey) or 1 (script)"
+  in
+  let r_list = "karda locked surface: tx outputs are not a list" in
+  let self = H.fresh_var "lk_paid_self" in
+  let walker = H.fresh_var "lk_paid_walker" in
+  let xs = H.fresh_var "lk_paid_xs" in
+  let acc = H.fresh_var "lk_paid_acc" in
+  let seen = H.fresh_var "lk_paid_seen" in
+  let k_result = H.fresh_cont "lk_paid_k_result" in
+  let result = H.fresh_var "lk_paid_result" in
+  let hd = H.fresh_var "lk_paid_hd" in
+  let tl = H.fresh_var "lk_paid_tl" in
+  let k_null = H.fresh_cont "lk_paid_k_null" in
+  let is_empty = H.fresh_var "lk_paid_empty" in
+  let k_dup = H.fresh_cont "lk_paid_k_dup" in
+  let dup = H.fresh_var "lk_paid_dup" in
+  let cred_b = H.fresh_var "lk_paid_cred" in
+  let lov = H.fresh_var "lk_paid_lov" in
+  let matched = H.fresh_var "lk_paid_match" in
+  let acc2 = H.fresh_var "lk_paid_acc2" in
+  let seen2 = H.fresh_var "lk_paid_seen2" in
+  let empty_bs = H.fresh_var "lk_paid_empty_bs" in
+  let ed = H.fresh_var "lk_paid_ed" in
+  (* Duplicate scan: a self-contained fix over the seen-list; a
+     PEqualsData hit advances the outer fold with acc/seen unchanged. *)
+  let d_self = H.fresh_var "lk_paid_dself" in
+  let d_walker = H.fresh_var "lk_paid_dwalker" in
+  let d_ys = H.fresh_var "lk_paid_dys" in
+  let d_hd = H.fresh_var "lk_paid_dhd" in
+  let d_tl = H.fresh_var "lk_paid_dtl" in
+  let d_eq = H.fresh_var "lk_paid_deq" in
+  let k_d_null = H.fresh_cont "lk_paid_k_dnull" in
+  let d_empty = H.fresh_var "lk_paid_dempty" in
+  (* The lovelace of one output value: the ("","") entry, native assets
+     skipped, absent reading 0. *)
+  let lovelace_of val_var k_lov_term =
+    let pairs_v = H.fresh_var "lk_paid_pairs" in
+    C.TLet (lov,
+      H.value_of_asset_lookup ~policy_data_term:(C.TVar ed)
+        ~name_data_term:(C.TVar ed)
+        (H.bind_primop C.PUnMapData [ C.TVar val_var ] pairs_v
+           (C.TVar pairs_v)),
+      k_lov_term)
+  in
+  (* Per-output projection: head output Data continues with (cred_b, lov)
+     in scope, or fails closed on a wrong tag. *)
+  let project o_var k_proj_term =
+    let o_pair = H.fresh_var "lk_paid_opair" in
+    let o_tag = H.fresh_var "lk_paid_otag" in
+    let o_flds = H.fresh_var "lk_paid_oflds" in
+    let o_ok = H.fresh_var "lk_paid_ook" in
+    let addr_d = H.fresh_var "lk_paid_addrd" in
+    let rest_o = H.fresh_var "lk_paid_resto" in
+    let val_d = H.fresh_var "lk_paid_vald" in
+    let a_pair = H.fresh_var "lk_paid_apair" in
+    let a_tag = H.fresh_var "lk_paid_atag" in
+    let a_flds = H.fresh_var "lk_paid_aflds" in
+    let a_ok = H.fresh_var "lk_paid_aok" in
+    let cred_d = H.fresh_var "lk_paid_credd" in
+    let c_pair = H.fresh_var "lk_paid_cpair" in
+    let c_tag = H.fresh_var "lk_paid_ctag" in
+    let c_flds = H.fresh_var "lk_paid_cflds" in
+    let is_pub = H.fresh_var "lk_paid_ispub" in
+    let is_script = H.fresh_var "lk_paid_isscript" in
+    H.bind_primop C.PUnConstrData [ C.TVar o_var ] o_pair
+      (H.bind_primop C.PFstPair [ C.TVar o_pair ] o_tag
+        (H.bind_primop C.PEq [ C.TVar o_tag; C.TValue (C.VInt 0) ] o_ok
+          (C.TIf (C.TVar o_ok,
+             H.bind_primop C.PSndPair [ C.TVar o_pair ] o_flds
+               (H.bind_primop C.PHeadList [ C.TVar o_flds ] addr_d
+                 (H.bind_primop C.PTailList [ C.TVar o_flds ] rest_o
+                   (H.bind_primop C.PHeadList [ C.TVar rest_o ] val_d
+                     (H.bind_primop C.PUnConstrData [ C.TVar addr_d ] a_pair
+                       (H.bind_primop C.PFstPair [ C.TVar a_pair ] a_tag
+                         (H.bind_primop C.PEq [ C.TVar a_tag; C.TValue (C.VInt 0) ] a_ok
+                           (C.TIf (C.TVar a_ok,
+                              H.bind_primop C.PSndPair [ C.TVar a_pair ] a_flds
+                                (H.bind_primop C.PHeadList [ C.TVar a_flds ] cred_d
+                                  (H.bind_primop C.PUnConstrData [ C.TVar cred_d ] c_pair
+                                    (H.bind_primop C.PFstPair [ C.TVar c_pair ] c_tag
+                                      (H.bind_primop C.PSndPair [ C.TVar c_pair ] c_flds
+                                        (H.bind_primop C.PEq [ C.TVar c_tag; C.TValue (C.VInt 0) ] is_pub
+                                          (C.TIf (C.TVar is_pub,
+                                             H.bind_primop C.PHeadList [ C.TVar c_flds ] cred_d
+                                               (H.bind_primop C.PUnBData [ C.TVar cred_d ] cred_b
+                                                 (lovelace_of val_d k_proj_term)),
+                                             H.bind_primop C.PEq [ C.TVar c_tag; C.TValue (C.VInt 1) ] is_script
+                                               (C.TIf (C.TVar is_script,
+                                                  C.TLet (cred_b, C.TValue (C.VByteString (Bytes.of_string "")),
+                                                    (lovelace_of val_d k_proj_term)),
+                                                  C.TError r_cred))))))))),
+                              C.TError r_addr)))))))),
+             C.TError r_out))))
+  in
+  let dup_scan_term =
+    let d_body =
+      C.TLetCont (k_d_null, [ d_empty ],
+        C.TIf (C.TVar d_empty, C.TContApp (k_dup, [ C.TValue (C.VBool false) ]),
+          H.bind_primop C.PHeadList [ C.TVar d_ys ] d_hd
+            (H.bind_primop C.PTailList [ C.TVar d_ys ] d_tl
+              (H.bind_primop C.PEqualsData [ C.TVar hd; C.TVar d_hd ] d_eq
+                (C.TIf (C.TVar d_eq, C.TContApp (k_dup, [ C.TValue (C.VBool true) ]),
+                   C.TApp (C.TVar d_self, [ C.TVar d_tl ])))))),
+        C.TPrimApp (C.PNullList, [ C.TVar d_ys ], k_d_null))
+    in
+    let d_fix =
+      C.TApp (C.TValue (C.VBuiltin "fix"),
+        [ C.TApp (C.TValue (C.VBuiltin "lambda"),
+            [ C.TVar d_self;
+              C.TApp (C.TValue (C.VBuiltin "lambda"), [ C.TVar d_ys; d_body ]) ]) ])
+    in
+    C.TLet (d_walker, d_fix, C.TApp (C.TVar d_walker, [ C.TVar seen ]))
+  in
+  let step =
+    C.TIf (C.TVar dup,
+      C.TApp (C.TVar self, [ C.TVar tl; C.TVar acc; C.TVar seen ]),
+      project hd
+        (H.bind_primop C.PEqualsByteString [ C.TVar cred_b; C.TVar key_b ] matched
+          (C.TIf (C.TVar matched,
+             H.bind_primop C.PAdd [ C.TVar acc; C.TVar lov ] acc2
+               (H.bind_primop C.PMkCons [ C.TVar hd; C.TVar seen ] seen2
+                 (C.TApp (C.TVar self,
+                    [ C.TVar tl; C.TVar acc2; C.TVar seen2 ]))),
+             H.bind_primop C.PMkCons [ C.TVar hd; C.TVar seen ] seen2
+               (C.TApp (C.TVar self, [ C.TVar tl; C.TVar acc; C.TVar seen2 ]))))))
+  in
+  let walker_body =
+    C.TLetCont (k_null, [ is_empty ],
+      C.TIf (C.TVar is_empty, C.TContApp (k_result, [ C.TVar acc ]),
+        H.bind_primop C.PHeadList [ C.TVar xs ] hd
+          (H.bind_primop C.PTailList [ C.TVar xs ] tl
+            (C.TLetCont (k_dup, [ dup ], step, dup_scan_term)))),
+      C.TPrimApp (C.PNullList, [ C.TVar xs ], k_null))
+  in
+  let fix =
+    C.TApp (C.TValue (C.VBuiltin "fix"),
+      [ C.TApp (C.TValue (C.VBuiltin "lambda"),
+          [ C.TVar self;
+            C.TApp (C.TValue (C.VBuiltin "lambda"),
+              [ C.TVar xs;
+                C.TApp (C.TValue (C.VBuiltin "lambda"),
+                  [ C.TVar acc;
+                    C.TApp (C.TValue (C.VBuiltin "lambda"),
+                      [ C.TVar seen; walker_body ]) ]) ]) ]) ])
+  in
+  let seen0 = H.fresh_var "lk_paid_seen0" in
+  let outs = H.fresh_var "lk_paid_outs" in
+  C.TLetCont (k_result, [ result ], k_out result,
+    H.bind_primop C.PBData
+      [ C.TValue (C.VByteString (Bytes.of_string "")) ] empty_bs
+      (C.TLet (ed, C.TVar empty_bs,
+         with_tx_field ~txinfo ~idx:Schema.TxInfo.outputs (fun fld_d ->
+             (if ledger_on () && keep_kind () then
+                expect_data_kind ~cell:fld_d ~want:2 ~reject:r_list
+                  ~unwrapped:outs
+              else fun body ->
+                H.bind_primop C.PUnListData [ C.TVar fld_d ] outs body)
+               (H.bind_primop C.PMkNilData [ C.TValue C.VUnit ] seen0
+                  (C.TLet (walker, fix,
+                     C.TApp (C.TVar walker,
+                       [ C.TVar outs; C.TValue (C.VInt 0); C.TVar seen0 ]))))))))
+
 (* ------------------------------------------------------------------ *)
 (* CPS lowering: expressions                                           *)
 (* ------------------------------------------------------------------ *)
@@ -1195,6 +1381,18 @@ let rec emit_expr ~(path : string) ~(env : lenv)
                        (C.TVar mint_pairs))
                     ~policy_data_term:(C.TVar own),
                   k cnt))))
+  | LPaidTo key ->
+      (* Extension A: the lovelace sum over distinct outputs whose payment
+         credential is the key (S1 Set-parity). The key evaluates to Data
+         and unwraps to raw bytes once; script outputs contribute nothing
+         but still join the seen-list. *)
+      emit_as_data ~path ~env ~txinfo ~own_policy key ~k:(fun kd ->
+          let kb = H.fresh_var "lk_paid_key" in
+          H.bind_primop C.PUnBData [ C.TVar kd ] kb
+            (paid_to_fold ~txinfo ~key_b:kb
+               ~k_out:(fun total ->
+                 let v = H.fresh_var "lk_paid_int" in
+                 C.TLet (v, C.TVar total, k v))))
   | LMintCount ->
       (* The whole-mint census (R4MV): the number of distinct (policy,
          token) assets the whole mint map carries; an absent mint reads 0. *)
@@ -1434,8 +1632,8 @@ and emit_as_int ~(path : string) ~(env : lenv)
     ~(k : C.var -> C.term) : C.term =
   match e with
   | LInt _ | LAdd _ | LSumVec _ | LInVec _ | LMintAsset _ | LMintCountAt
-  | LMintCount | LValidityFrom | LValidityTo | LConstrTag _ | LCount _
-  | LByteLen _ | LByteAt _ | LByteInt _ ->
+  | LMintCount | LPaidTo _ | LValidityFrom | LValidityTo | LConstrTag _
+  | LCount _ | LByteLen _ | LByteAt _ | LByteInt _ ->
       (* the byte views' integer results materialize as RAW integers
          (R4BS re-base) *)
       emit_expr ~path ~env ~txinfo ~own_policy e ~k
