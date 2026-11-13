@@ -721,7 +721,7 @@ let split_private (src : string) : private_split =
     the public split contract returns. The legacy coordinate is the
     [legacy_span] the refusal carries (the public/legacy projection pinned by
     the legacy CLI text); only refusals without one fall back to the native
-    span. The surface handler adds the compiling file. *)
+    span. *)
 let typed_of_controlled (r : Structured_refuse.t) : Typed.error =
   let pos (p : Structured_refuse.position) : S.position =
     { S.line = p.Structured_refuse.line; S.column = p.Structured_refuse.column
@@ -1150,9 +1150,7 @@ and compile_body_with ?requested_optimization ~path ~line_indent (sp : split) : 
   let program =
     match S.parse sp.body with
     | Error parse_error ->
-        (* The legacy CLI string names the compiling file, the way the
-           canonical parse errors do (DEBT-DEFECTS-4 remainder). *)
-        let legacy = S.string_of_parse_error ~path parse_error in
+        let legacy = S.string_of_parse_error parse_error in
         raise (Structured_refuse.Controlled
           (Structured_refuse.make ~code:"KARD-E2001" ~span:(sr_span parse_error.span)
              ~message:parse_error.message

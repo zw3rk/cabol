@@ -45,13 +45,11 @@ let legacy_sa =
    header must state its Plutus version: `plutus: v3`"
 
 let () =
-  (* Lane 84 item 4: the legacy CLI text names the compiling file (G2 style);
-     the vector message body is unchanged. *)
   (try
      ignore (Surface.compile_auto ~path:"client.karda" "");
      prerr_endline "ox_fl_w2_karda: empty did not raise";
      exit 1
-   with Invalid_argument s when s = "client.karda:" ^ legacy_empty -> ());
+   with Invalid_argument s when s = legacy_empty -> ());
   (try
      ignore (Surface.compile_auto ~path:"client.karda" "TABLE t\n");
      prerr_endline "ox_fl_w2_karda: compile_auto did not raise";

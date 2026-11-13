@@ -811,10 +811,8 @@ let () =
       Surface.compile_datum_deadline_legs ~path:"d.karda"
         ~residual_mode:Arts.Residual
         { empty_legs with paid = Some ("addr", 1) });
-  (* Lane 84 item 4: the legacy CLI text names the compiling file (G2 style);
-     the vector message body is unchanged. *)
-  expect_ia ~label:"compile_without_header" ~exact:("w.karda:" ^ legacy_empty)
-    (fun () -> Surface.compile_without_header ~path:"w.karda" "");
+  expect_ia ~label:"compile_without_header" ~exact:legacy_empty (fun () ->
+      Surface.compile_without_header ~path:"w.karda" "");
   expect_ia ~label:"canonical_route" ~exact:legacy_typing_e2304 (fun () ->
       match Syntax.parse "x: 1 = 1\nrequire[\"x\"] x\n" with
       | Error _ -> failwith "parse"
