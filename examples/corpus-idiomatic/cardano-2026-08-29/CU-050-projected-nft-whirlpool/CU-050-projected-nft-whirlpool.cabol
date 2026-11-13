@@ -388,17 +388,17 @@
       *    receipt arm peeks it (143-156) — conjunct reorder only,
       *    the source decodes the same datum.
                IF WS-OWNER-TAG IS EQUAL TO 0
-      *    PKH owner: the datum's key hash must have signed (114).
+      *>    PKH owner: the datum's key hash must have signed (114).
                    CALL "data-constr-field-bytes"
                       USING WS-OWNER 0 RETURNING WS-OWNER-PKH
                    VALIDATE SIGNATURE OF WS-OWNER-PKH
                       USING TX-INFO OF SCRIPT-CONTEXT
                ELSE
                    IF WS-OWNER-TAG IS EQUAL TO 1
-      *    NFT owner: the redeemer's input reference must be
-      *    present (121-122, Some = Constr 0) and the NFT must be
-      *    spent (123-130; the per-input quantity is proxied by
-      *    the total spent — banner).
+      *>    NFT owner: the redeemer's input reference must be
+      *>    present (121-122, Some = Constr 0) and the NFT must be
+      *>    spent (123-130; the per-input quantity is proxied by
+      *>    the total spent — banner).
                        CALL "data-constr-field-bytes"
                           USING WS-OWNER 0 RETURNING WS-NFT-POLICY
                        CALL "data-constr-field-bytes"
@@ -417,9 +417,9 @@
                        END-IF
                    ELSE
                        IF WS-OWNER-TAG IS EQUAL TO 2
-      *    Receipt owner (134-157): the receipt policy is this
-      *    script's own credential (135-137 -> WS-OWN-HASH); the
-      *    old receipt must be burned exactly once (142).
+      *>    Receipt owner (134-157): the receipt policy is this
+      *>    script's own credential (135-137 -> WS-OWN-HASH); the
+      *>    old receipt must be burned exactly once (142).
                            CALL "data-constr-field-bytes"
                               USING WS-OWNER 0
                                  RETURNING WS-RECEIPT-NAME
@@ -431,9 +431,9 @@
                                   "RECEIPT MUST BE BURNED"
                            END-IF
                            IF WS-STATUS-TAG IS EQUAL TO 0
-      *    Locked: a fresh receipt is minted (143-152, Some =
-      *    Constr 0, quantity +1) and becomes the next owner
-      *    (151); its name feeds the Unlocking-datum owner pin.
+      *>    Locked: a fresh receipt is minted (143-152, Some =
+      *>    Constr 0, quantity +1) and becomes the next owner
+      *>    (151); its name feeds the Unlocking-datum owner pin.
                                CALL "data-constr-tag"
                                   USING WS-R-NEW-RECEIPT
                                      RETURNING WS-NREF-TAG

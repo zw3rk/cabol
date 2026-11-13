@@ -858,9 +858,9 @@
                   "NURSERY INDEX PAST THE LAST LEAF"
            END-IF
            COMPUTE WS-REMAINING = 84 - WS-NEXT-IDX
-      *    Genuine nursery (356): it holds exactly the undistributed
-      *    markers — the aggregate fold over all inputs at the
-      *    address must equal remaining.
+      *>    Genuine nursery (356): it holds exactly the undistributed
+      *>    markers — the aggregate fold over all inputs at the
+      *>    address must equal remaining.
            CALL "sum-input-value-at-script"
               USING WS-OWN-HASH WS-OWN-HASH WS-LEAF-NFT-NAME
                  RETURNING WS-MK-IN-QTY

@@ -668,14 +668,14 @@
               MOVE WS-STEP-TAG TO WS-R-TAG (WS-K)
               MOVE WS-STEP-SKIP TO WS-R-SKIP (WS-K)
               IF WS-STEP-TAG IS EQUAL TO 0
-      *            Branch: neighbors = n8 || n4 || n2 || n1.
+      *>            Branch: neighbors = n8 || n4 || n2 || n1.
                   CALL "data-constr-field-bytes"
                      USING WS-STEP-EL 1
                      RETURNING WS-NBR-BYTES
                   MOVE WS-NBR-BYTES TO WS-R-NEIGHBORS (WS-K)
               ELSE
                   IF WS-STEP-TAG IS EQUAL TO 1
-      *                Fork: the neighbor must be Constr 0.
+      *>                Fork: the neighbor must be Constr 0.
                       CALL "data-constr-field-data"
                          USING WS-STEP-EL 1
                          RETURNING WS-NEIGHBOR-EL
@@ -939,8 +939,8 @@
            COMPUTE WS-NEXT-CURSOR =
                WS-WALK-CURSOR + WS-LAST-SKIP + 1
            IF WS-STEP-TAG IS EQUAL TO 1
-      *            Fork last step: special prefix
-      *            reconstruction (220-235).
+      *>            Fork last step: special prefix
+      *>            reconstruction (220-235).
                IF WS-LAST-SKIP IS EQUAL TO ZERO
                    MOVE FUNCTION CONS-BYTES(
                       WS-R-NIBBLE (WS-ROW),
@@ -1090,7 +1090,7 @@
        FOLD-SPARSE-16.
            IF WS-SM16-ME IS LESS THAN 8
               IF WS-SM16-NB IS LESS THAN 8
-      *            both low: recurse low, NullHash8 high (143).
+      *>            both low: recurse low, NullHash8 high (143).
                   MOVE WS-SM16-ME TO WS-SM8-ME
                   MOVE WS-SM16-ME-H TO WS-SM8-ME-H
                   MOVE WS-SM16-NB TO WS-SM8-NB
@@ -1125,8 +1125,8 @@
               END-IF
            ELSE
               IF WS-SM16-NB IS GREATER THAN OR EQUAL TO 8
-      *            both high: NullHash8 low, recurse high
-      *            (149-153).
+      *>            both high: NullHash8 low, recurse high
+      *>            (149-153).
                   COMPUTE WS-SM8-ME = WS-SM16-ME - 8
                   MOVE WS-SM16-ME-H TO WS-SM8-ME-H
                   COMPUTE WS-SM8-NB = WS-SM16-NB - 8
@@ -1232,7 +1232,7 @@
            COMPUTE WS-SM4-NB-2 = WS-SM4-NB - 2
            IF WS-SM4-ME IS LESS THAN 2
               IF WS-SM4-NB IS LESS THAN 2
-      *            merkle2(me, meH, nbH) then NullHash2 (194).
+      *>            merkle2(me, meH, nbH) then NullHash2 (194).
                   IF WS-SM4-ME IS LESS THAN OR EQUAL TO 0
                       MOVE WS-SM4-ME-H TO WS-CMB-L
                       MOVE WS-SM4-NB-H TO WS-CMB-R
@@ -1279,7 +1279,7 @@
               END-IF
            ELSE
               IF WS-SM4-NB IS GREATER THAN OR EQUAL TO 2
-      *            both high: NullHash2 low (200).
+      *>            both high: NullHash2 low (200).
                   IF WS-SM4-ME-2 IS LESS THAN OR EQUAL TO 0
                       MOVE WS-SM4-ME-H TO WS-CMB-L
                       MOVE WS-SM4-NB-H TO WS-CMB-R
