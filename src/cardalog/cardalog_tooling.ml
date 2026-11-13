@@ -2230,7 +2230,10 @@ let product_route source =
   else "surface"
 
 let public_route source =
-  if Family_ports.typed_shape source then "typed"
+  (* A :- module skeleton is unambiguous (as on the default route): locked
+     modules never take a legacy/line spelling. *)
+  if Locked_surface.has_module_skeleton source then "locked"
+  else if Family_ports.typed_shape source then "typed"
   else if Surface.has_narrowing_header source then "narrowing"
   else if legacy_line_surface source then "legacy"
   else "line"
@@ -2312,6 +2315,30 @@ let guard_route ~where ~filename ~route source =
       | Some failure -> Error failure
       | None -> Ok ())
 
+(* D2 (user decision 2026-11-05) keys off the effective level: a direct
+   library call with no requested optimization compiles at the O3 backend
+   default, exactly like the CLI with no -O flag, so the installed/direct
+   contract holds on every route. When the CLI wrapper already
+   established the ambient policy this is a passthrough; otherwise the
+   source directives are merged with an empty CLI (as [policy_now] does,
+   but without re-reporting) and D2 is keyed off the effective level. *)
+let with_effective_policy ~requested_optimization ~filename source f =
+  match !Locked_lower.offered_policy with
+  | Some _ -> f ()
+  | None -> (
+      match directives_of ~filename source with
+      | Error _ as error -> error
+      | Ok source_directives ->
+          let policy =
+            Cabol_common.Check_policy.merge
+              ~cli:Cabol_common.Check_policy.empty_cli ~source:source_directives
+            |> Cabol_common.Check_policy.with_d2_for_level
+                 (Option.value requested_optimization
+                    ~default:Cabol_common.Optimization_level.default)
+          in
+          Family_ports.with_policy policy (fun () ->
+            Locked_lower.with_policy policy f))
+
 let compile_bounded_auth_structured_with ~requested_optimization ~(params_sidecar : string option)
     ~input_file =
   match read_file input_file with
@@ -2324,6 +2351,7 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
           message = Printf.sprintf "cannot read %S: %s" input_file message;
         }
   | Ok source ->
+      with_effective_policy ~requested_optimization ~filename:input_file source (fun () ->
       if Locked_surface.has_module_skeleton source then
         (* EP-F1 M2: locked modules lower on the default route. The
            skeleton check comes first: a locked entry head starting with
@@ -2433,7 +2461,7 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
                     in
                     if is_family_fe surface_failure.code then
                       Error surface_failure
-                    else Error failure)))
+                    else Error failure))))
 
 let compile_bounded_auth_structured ~(params_sidecar : string option) ~input_file =
   compile_bounded_auth_structured_with ~requested_optimization:None ~params_sidecar ~input_file
@@ -2705,11 +2733,17 @@ let compile_public_structured_with ~requested_optimization ~input_file ~output_f
       match guard_route ~where:`Public ~filename:input_file ~route:(public_route source) source with
       | Error _ as error -> error
       | Ok () ->
-      if Family_ports.typed_shape source then
+      with_effective_policy ~requested_optimization ~filename:input_file source (fun () ->
+      if Locked_surface.has_module_skeleton source then
+        (* EP-F1: locked modules lower on the public (installed) route too;
+           the skeleton check comes first so a locked entry head starting
+           with a legacy keyword is not misrouted. *)
+        compile_locked_structured ~requested_optimization ~input_file ~source
+      else if Family_ports.typed_shape source then
         public_typed_compile ~requested_optimization ~input_file ~source ~output_file
       else if Surface.has_narrowing_header source then
         public_narrowing_compile ~requested_optimization ~input_file ~source ~output_file
-      else public_line_compile ~requested_optimization ~input_file ~source ~output_file)
+      else public_line_compile ~requested_optimization ~input_file ~source ~output_file))
 
 (* [plan] is deliberately a strict canonical-only evidence tool. The explicit
    flagship selects the live compiler; the semantic comparison is an
