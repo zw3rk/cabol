@@ -1,5 +1,16 @@
-% FC01 vesting port — datum-bound beneficiary and deadline (W10-D008).
-signed: datum`beneficiary in tx`signatories
-unlocked: tx`validity`from >= datum`deadline
-ok: signed & unlocked
-require["vesting port failed"] ok
+/ FC01 vesting port — locked Karda module form (FAM-1 forward surface).
+/ Datum-bound beneficiary and deadline (W10-D008).
+/ Pure business logic receives checked TxInfo and VestingDatum values.
+imports:`PlutusV3`VestingDatumV1;
+portLogic:{[tx;datum]
+  signed:(datum`beneficiary) in tx`signatories;
+  unlocked:tx[`validity;`from]>=datum`deadline;
+  require["vesting port failed";signed & unlocked];
+  1b
+ };
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  portLogic
+ ];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];

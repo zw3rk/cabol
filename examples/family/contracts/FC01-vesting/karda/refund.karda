@@ -1,8 +1,16 @@
-% FC01 vesting refund — canonical array syntax.
-cust: "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
-authorized: [cust]
-signed: authorized in tx`signatories
-flags: int' signed
-count: +/ flags
-signer_ok: count >= 1
-require["vesting refund failed"] signer_ok
+/ FC01 vesting refund — locked Karda module form (FAM-1 forward surface).
+/ The custodian key must have signed. The spending combinator still pins
+/ the vesting datum (a refund spends the vesting output, so its datum is
+/ present); the refund logic itself reads only the signatories.
+/ Pure business logic receives checked TxInfo and VestingDatum values.
+imports:`PlutusV3`VestingDatumV1;
+refundLogic:{[tx;datum]
+  require["vesting refund failed";0x08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4 in tx`signatories];
+  1b
+ };
+compiledValidator:PlutusV3.spendingValidator[
+  VestingDatumV1.VestingDatum;
+  refundLogic
+ ];
+/ Entry selection is explicit; the binding name has no special meaning.
+PlutusV3.exportValidator[`compiledValidator;compiledValidator];
