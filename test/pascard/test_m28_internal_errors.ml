@@ -1,4 +1,5 @@
-(* M28 (2026-09-12 defect campaign) — internal faults keep a distinct code.
+(* M28 (2026-09-12 defect campaign) — internal faults keep a distinct code,
+   on the FAM-1 forward route (the canonical compile route retired).
 
    The v2 bridge's exception handlers converted escaping
    [Failure]/[Invalid_argument] into [PASC-P5-E010] pinned at EOF,
@@ -11,8 +12,9 @@
    Tests (test law +/−/R):
    + m28_pos_parse_errors_stay_e010_true_location — real parse and lex
      faults still surface as [PASC-P5-E010] located at the true source
-     position (via the public [Surface_bridge.of_v2_string] and the
-     canonical compile route).
+     position via the public [Surface_bridge.of_v2_string]; the retired
+     canonical source retires at the product route, and a locked syntax
+     error surfaces as the locked [PASC-EP-E002] (never EOF-pinned).
    − m28_neg_internal_code_not_laundered — the exception handler no
      longer reports internal faults under [PASC-P5-E010]; the handler
      carries the distinct internal code (census over the injected bridge
@@ -21,8 +23,7 @@
      end to end; the census pins the laundering arm as gone).
    R reg_M28_internal_errors — the original repro shape: broken sources
      through the public bridge keep located (never EOF-pinned) parse
-     diagnostics, and the canonical route keeps reporting [PASC-P5-E010]
-     for genuine syntax errors. *)
+     diagnostics. *)
 
 open OUnit2
 
@@ -102,26 +103,61 @@ let test_m28_pos_parse_errors_stay_e010_true_location _ =
     "PASC-P5-E010" d2.S.code;
   assert_equal ~msg:"lex error at true line" ~printer:string_of_int 5
     d2.S.primary.S.start_pos.S.line;
-  (* The canonical compile route keeps the located E010 too. *)
+  (* The retired canonical source retires at the product route. *)
   let outcome = P.compile_source syntax_error_source in
-  assert_bool "canonical route refuses the broken source"
+  assert_bool "retired canonical route refuses the broken source"
     (match outcome.Cabol_backend.Compile.artifacts with
     | None -> true
     | Some _ -> false);
-  let located =
+  let retired =
     List.find_opt
-      (fun (d : Diag.t) -> d.Diag.code = "PASC-P5-E010")
+      (fun (d : Diag.t) -> d.Diag.code = "PASC-SURFACE-RETIRED")
       outcome.Cabol_backend.Compile.diagnostics
   in
-  (match located with
-  | None -> assert_failure "canonical route lost the located E010"
+  (match retired with
+  | None -> assert_failure "retired canonical route lost the retirement"
   | Some d ->
       let line =
         match d.Diag.primary with Some loc -> loc.Diag.line_start | None -> 0
       in
-      assert_bool
-        (Printf.sprintf "canonical E010 located (line %d)" line)
-        (line >= 4))
+      assert_equal ~msg:"retirement at 1:1" ~printer:string_of_int 1 line);
+  (* A locked syntax error surfaces as the locked parse error, located. *)
+  let locked_typo =
+    {|program M28LockedTypo;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  acceptt
+end.|}
+  in
+  let locked_out = P.compile_source locked_typo in
+  assert_bool "locked route refuses the typo source"
+    (match locked_out.Cabol_backend.Compile.artifacts with
+    | None -> true
+    | Some _ -> false);
+  let e002 =
+    List.find_opt
+      (fun (d : Diag.t) -> d.Diag.code = "PASC-EP-E002")
+      locked_out.Cabol_backend.Compile.diagnostics
+  in
+  match e002 with
+  | None -> assert_failure "locked route lost the located E002"
+  | Some d -> (
+      match d.Diag.primary with
+      | None -> assert_failure "locked E002 has no span"
+      | Some loc ->
+          assert_bool
+            (Printf.sprintf "locked E002 located (line %d, never EOF-pinned)"
+               loc.Diag.line_start)
+            (loc.Diag.line_start >= 1 && loc.Diag.line_start <= 14))
 
 let test_m28_neg_internal_code_not_laundered _ =
   (* The laundering arm is gone: no Failure/Invalid_argument handler may
