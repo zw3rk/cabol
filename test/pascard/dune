@@ -480,11 +480,13 @@
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
 
-; Forward set-type declarations (const before type) remain base-compatible.
+; FAM-1/LD-P2: set-of retired at the product route; locked FC03 threshold.
 (test
  (name test_forward_set_decl)
  (modules test_forward_set_decl)
  (libraries cabol.pascard cabol.backend str ounit2)
+ (deps
+  ../../examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard)
  (package cabol)
  (action
   (setenv OUNIT_RUNNER sequential

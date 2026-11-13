@@ -1,6 +1,9 @@
-(* Forward set-type declarations remain base-compatible: a Named set const
-   may appear before its [type … = set of …] header. Action / unknown Named
-   set(...) still refuse at the public bridge with exact PASC-P5-E004. *)
+(* FAM-1/LD-P2: the [set of] surface is retired. A Named set const may
+   still appear before its [type … = set of …] header at the surface
+   bridge (Action / unknown Named set(...) refuse there with exact
+   PASC-P5-E004), but the product route retires every [set of] source
+   with PASC-SURFACE-RETIRED. The forward threshold shape is the enrolled
+   locked FC03 port: explicit typed consts combined with boolean logic. *)
 
 open OUnit2
 
@@ -46,6 +49,61 @@ begin
 end.|}
     pkh28_hex
 
+let resolve_repo_path rel =
+  let from_cwd = Filename.concat (Sys.getcwd ()) rel in
+  if Sys.file_exists from_cwd then from_cwd
+  else
+    Filename.concat
+      (Filename.dirname Sys.argv.(0))
+      (Filename.concat "../../../../" rel)
+
+let fc03_locked_port =
+  "examples/family/contracts/FC03-multisig-threshold/pascard/port.pascard"
+
+let retire_code = "PASC-SURFACE-RETIRED"
+
+let assert_compile_retired ~label src =
+  let out =
+    try Cabol_pascard.Pascard.compile_source src
+    with exn ->
+      assert_failure
+        (label ^ ": unexpected exception " ^ Printexc.to_string exn)
+  in
+  assert_equal ~msg:(label ^ ": retired artifacts=None") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors =
+    List.filter
+      (fun (d : Cabol_backend.Diagnostic.t) ->
+        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+      out.Cabol_backend.Compile.diagnostics
+  in
+  assert_equal ~msg:(label ^ ": exactly one retire error") 1
+    (List.length errors);
+  let diag = List.hd errors in
+  assert_equal ~msg:(label ^ ": retire code") retire_code
+    diag.Cabol_backend.Diagnostic.code;
+  (match diag.Cabol_backend.Diagnostic.primary with
+  | None -> assert_failure (label ^ ": retire diagnostic has no span")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": retire start line") 1
+        loc.Cabol_backend.Diagnostic.line_start;
+      assert_equal ~msg:(label ^ ": retire start column") 1
+        loc.Cabol_backend.Diagnostic.col_start)
+
+let assert_locked_threshold_compiles ~label =
+  let out =
+    try Cabol_pascard.Pascard.compile_file (resolve_repo_path fc03_locked_port)
+    with exn ->
+      assert_failure
+        (label ^ ": unexpected exception " ^ Printexc.to_string exn)
+  in
+  assert_bool (label ^ ": locked threshold has no error")
+    (not
+       (Cabol_backend.Diagnostic.has_error out.Cabol_backend.Compile.diagnostics));
+  match out.Cabol_backend.Compile.artifacts with
+  | None -> assert_failure (label ^ ": locked threshold expected artifacts")
+  | Some _ -> ()
+
 let const_c_type_prefix = "const c: "
 
 let type_token_columns ~prefix type_name =
@@ -81,41 +139,7 @@ let assert_bridge_e004 ~label ~prefix ~type_name ~line err =
       assert_equal ~msg:(label ^ ": bridge end column") col_end
         p.S.end_pos.S.column
 
-let assert_compile_e004 ~label ~prefix ~type_name ~line src =
-  let col_start, col_end = type_token_columns ~prefix type_name in
-  let expected_msg = expected_e004_message type_name in
-  let out =
-    try Cabol_pascard.Pascard.compile_source src
-    with exn ->
-      assert_failure
-        (label ^ ": unexpected exception " ^ Printexc.to_string exn)
-  in
-  assert_equal ~msg:(label ^ ": artifacts=None") None
-    out.Cabol_backend.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
-      out.Cabol_backend.Compile.diagnostics
-  in
-  assert_equal ~msg:(label ^ ": exactly one compile error") 1
-    (List.length errors);
-  let diag = List.hd errors in
-  assert_equal ~msg:(label ^ ": compile code") "PASC-P5-E004"
-    diag.Cabol_backend.Diagnostic.code;
-  assert_equal ~msg:(label ^ ": compile message") expected_msg
-    diag.Cabol_backend.Diagnostic.message;
-  match diag.Cabol_backend.Diagnostic.primary with
-  | None -> assert_failure (label ^ ": missing primary span")
-  | Some loc ->
-      assert_equal ~msg:(label ^ ": compile start line") line
-        loc.Cabol_backend.Diagnostic.line_start;
-      assert_equal ~msg:(label ^ ": compile end line") line
-        loc.Cabol_backend.Diagnostic.line_end;
-      assert_equal ~msg:(label ^ ": compile start column") col_start
-        loc.Cabol_backend.Diagnostic.col_start;
-      assert_equal ~msg:(label ^ ": compile end column") col_end
-        loc.Cabol_backend.Diagnostic.col_end
+
 
 let contains_substring hay needle =
   try
@@ -151,18 +175,10 @@ let test_forward_set_parse_pretty_resolve_compile _ =
   | Ok parsed ->
       assert_equal ~msg:"typed set constants" 1
         (List.length parsed.V2.typed.Cabol_pascard.Pascore.constants));
-  let out =
-    try Cabol_pascard.Pascard.compile_source forward_set_source
-    with exn ->
-      assert_failure
-        ("forward set compile: " ^ Printexc.to_string exn)
-  in
-  assert_bool "forward set compile has no error"
-    (not
-       (Cabol_backend.Diagnostic.has_error out.Cabol_backend.Compile.diagnostics));
-  match out.Cabol_backend.Compile.artifacts with
-  | None -> assert_failure "forward set compile: expected artifacts"
-  | Some _ -> ()
+  (* The retired [set of] source is refused at the product route; the
+     forward threshold shape is the locked FC03 port. *)
+  assert_compile_retired ~label:"forward set" forward_set_source;
+  assert_locked_threshold_compiles ~label:"forward set"
 
 let test_forward_action_still_e004 _ =
   let label = "forward RecoveryAction as set" in
@@ -174,8 +190,8 @@ let test_forward_action_still_e004 _ =
   | Error err ->
       assert_bridge_e004 ~label ~prefix:const_c_type_prefix
         ~type_name:"RecoveryAction" ~line:3 err);
-  assert_compile_e004 ~label ~prefix:const_c_type_prefix
-    ~type_name:"RecoveryAction" ~line:3 forward_action_as_set_source
+  (* Retired at the product route; the bridge diagnostic is unchanged. *)
+  assert_compile_retired ~label forward_action_as_set_source
 
 let test_unknown_named_still_e004 _ =
   let label = "FutureNominal as set" in
@@ -187,8 +203,8 @@ let test_unknown_named_still_e004 _ =
   | Error err ->
       assert_bridge_e004 ~label ~prefix:const_c_type_prefix
         ~type_name:"FutureNominal" ~line:3 err);
-  assert_compile_e004 ~label ~prefix:const_c_type_prefix
-    ~type_name:"FutureNominal" ~line:3 unknown_named_as_set_source
+  (* Retired at the product route; the bridge diagnostic is unchanged. *)
+  assert_compile_retired ~label unknown_named_as_set_source
 
 let suite =
   "pascard-forward-set-decl"
