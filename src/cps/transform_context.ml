@@ -594,7 +594,101 @@ type context = {
       answer a read that resolves to another; anything the record
       does not prove under the read's own binding is
       [Lane76_unknown]. *)
+  lane86_pending_checked : lane86_pending_checked option ref;
+  (** Lane 86 r2 (review r1 B2): a checked arithmetic statement
+      (ADD/SUBTRACT/COMPUTE with ON SIZE ERROR and/or NOT ON SIZE
+      ERROR) whose size-join is ambiguous stashes its per-arm
+      reaching states and a rest-combining closure here while its
+      own lowering returns; the immediately enclosing statement
+      sequencer takes it (matched by physical statement identity),
+      lowers the following statements once per distinct arm state,
+      and assembles the arms. A reference cell so every
+      [{ ctx with ... }] copy shares it; each stash is consumed by
+      exactly one sequencer step (stale entries are cleared
+      unread). *)
+  lane86_loop_flag : string option ref;
+  (** Lane 86 r2 (review r1 B2): when a loop lowering lowers a
+      single-statement body that may be an ambiguous checked
+      statement, it installs a fresh flag variable here. An ambiguous
+      checked statement lowered while this is set binds the flag in
+      each arm (overflow [true], fit [false]) so the loop can return
+      the last iteration's arm and select per-arm post-loop code.
+      [None] outside such bodies (straight-line code is unaffected).
+      A reference cell so every [{ ctx with ... }] copy shares it;
+      saved and restored around nested loops. *)
 }
+
+(** Lane 86 r2 (review r1 B1/B2): per-arm continuation data for one
+    checked arithmetic statement. The statement lowering builds its
+    core (value, checks, stores, handler bodies) as usual, snapshots
+    the representation state at the end of each arm, and — when the
+    arm-end states disagree — stashes this record; the enclosing
+    sequencer lowers the rest of the statement list once per
+    distinct arm state ([pending_div0]/[pending_ovf]/[pending_fit])
+    and calls [pending_combine] with the three rest terms (the
+    divisor rest is ignored when [pending_div0] is [None]). When the
+    arm-end states agree the statement keeps the historical single
+    lowering and nothing is stashed. *)
+and lane86_pending_checked = {
+  pending_stmt : statement node;
+  (** Physical identity of the checked statement (matched with [==]
+      by the enclosing sequencer). *)
+  pending_div0 : (lane76_repr_key * lane76_value_repr) list option;
+  (** Reaching state down the zero-divisor arm ([None] when the
+      expression does not divide). *)
+  pending_ovf : (lane76_repr_key * lane76_value_repr) list;
+  (** Reaching state down the size-overflow arm (after the fitting
+      receivers stored and the ON body ran). *)
+  pending_fit : (lane76_repr_key * lane76_value_repr) list;
+  (** Reaching state down the fit arm (after every store and the NOT
+      body ran). *)
+  pending_combine :
+    (Cps_ast.term -> Cps_ast.term -> Cps_ast.term) ->
+    Cps_ast.term ->
+    Cps_ast.term ->
+    Cps_ast.term ->
+    Cps_ast.term;
+  (** [pending_combine seq rest_div0 rest_ovf rest_fit] builds the
+      complete statement-plus-rest term, sequencing each arm prefix
+      with its rest via [seq] (the sequencer's completion-point
+      threading, already closed over the in-scope loop-exit
+      stack). The divisor rest is ignored when [pending_div0] is
+      [None]. *)
+}
+
+(** Lane 86 r2 (review r1 B2): normalise a representation snapshot
+    for comparison (newest install per key wins, then sort): two
+    arm-end states are equal iff the same names prove the same
+    representations. *)
+let lane86_norm_state st =
+  let rec dedupe seen = function
+    | [] -> []
+    | (k, r) :: rest ->
+        if List.mem k seen then dedupe seen rest
+        else (k, r) :: dedupe (k :: seen) rest
+  in
+  List.sort compare (dedupe [] st)
+
+(** Lane 86 r2: true iff every given arm-end state proves the same
+    representations (the checked statement's join is exact, so one
+    lowering of the following statements serves every arm). *)
+let lane86_states_agree states =
+  match states with
+  | [] | [ _ ] -> true
+  | first :: rest ->
+      let norm = lane86_norm_state first in
+      List.for_all (fun s -> lane86_norm_state s = norm) rest
+
+(** Lane 86 r2: take this statement's stashed checked-statement data
+    (set while its own lowering returns), clearing the cell either
+    way. A stash for any other statement is stale and is cleared
+    unread. Shared with the loop lowerings (module-cycle freedom). *)
+let take_lane86_pending ctx stmt =
+  match !(ctx.lane86_pending_checked) with
+  | None -> None
+  | Some p ->
+      ctx.lane86_pending_checked := None;
+      if p.pending_stmt == stmt then Some p else None
 
 (** Key a user name by the exact binding spelling the lowering
     creates. COBOL names are case-insensitive, but the lowering
@@ -789,6 +883,8 @@ let empty_context =
     data_index_names = [];
     program_binders_available = false;
     lane76_value_repr = ref [];
+    lane86_pending_checked = ref None;
+    lane86_loop_flag = ref None;
   }
 
 (** {2 LINKAGE ScriptContext pieces}

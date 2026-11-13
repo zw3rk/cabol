@@ -268,7 +268,43 @@ type context = {
       (** Lane 76 r7: user-name spelling (uppercase) to the
           representation of the value a read of that name observes
           at the current lowering point. See the [.ml] comment. *)
+  lane86_pending_checked : lane86_pending_checked option ref;
+      (** Lane 86 r2 (review r1 B2): a checked arithmetic statement
+          whose size-join is ambiguous stashes its per-arm reaching
+          states and rest-combining closure here. See the [.ml]
+          comment. *)
+  lane86_loop_flag : string option ref;
+      (** Lane 86 r2 (review r1 B2): arm flag variable installed by a
+          loop lowering a single-statement body. See the [.ml]
+          comment. *)
 }
+
+(** Lane 86 r2 (review r1 B1/B2): per-arm continuation data for one
+    checked arithmetic statement. See the [.ml] comment. *)
+and lane86_pending_checked = {
+  pending_stmt : Cabol_common.Ast.statement Cabol_common.Ast.node;
+  pending_div0 : (lane76_repr_key * lane76_value_repr) list option;
+  pending_ovf : (lane76_repr_key * lane76_value_repr) list;
+  pending_fit : (lane76_repr_key * lane76_value_repr) list;
+  pending_combine :
+    (Cps_ast.term -> Cps_ast.term -> Cps_ast.term) ->
+    Cps_ast.term ->
+    Cps_ast.term ->
+    Cps_ast.term ->
+    Cps_ast.term;
+}
+
+val lane86_norm_state :
+  (lane76_repr_key * lane76_value_repr) list ->
+  (lane76_repr_key * lane76_value_repr) list
+
+val lane86_states_agree :
+  (lane76_repr_key * lane76_value_repr) list list -> bool
+
+val take_lane86_pending :
+  context ->
+  Cabol_common.Ast.statement Cabol_common.Ast.node ->
+  lane86_pending_checked option
 
 (** Record the representation a lowering bind establishes for [id],
     shadowing any older entry (straight-line program order: the

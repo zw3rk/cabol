@@ -31,6 +31,15 @@ val append_after_loop_exits :
   ?force_gate:bool ->
   ?exit_conts:Cps_ast.cont list ->
   Cps_ast.term -> Cps_ast.term -> Cps_ast.term option
+
+val sequence_stmt_rest :
+  append_site:string ->
+  exit_site:string ->
+  join_site:string ->
+  Cps_ast.cont list ->
+  Cps_ast.term ->
+  Cps_ast.term ->
+  Cps_ast.term
 val contains_exit_app : Cps_ast.cont list -> Cps_ast.term -> bool
 val as_bare_exit_transfer : Cps_ast.cont list -> Cps_ast.term -> bool
 val refuse_exit_unthreadable : ?site:string -> Cps_ast.term -> 'a

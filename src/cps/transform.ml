@@ -2062,13 +2062,17 @@ let try_input_script_two_count_output_value_guard_fusion ctx
     - treats a negative result into an unsigned picture as a size
       error; a signed picture accepts -(10^digits - 1)..(10^digits - 1);
     - treats a zero divisor in a COMPUTE expression as a size error
-      (each [Divide] arm binds a zero flag for the branch decision via
-      [Transform_expr.transform_arith_expr]'s [~divzero], dividing only
-      when nonzero); without the clause division by zero keeps today's
-      fault.
+      (each [Divide] divisor is hoisted by [size_divisors] into a
+      zero check guarding the core: on zero the ON body runs and no
+      receiver stores); without the clause division by zero keeps
+      today's fault.
     For multi-receiver COMPUTE the expression is evaluated once; each
     receiver is stored iff it fits, and the ON body runs iff any
-    receiver overflows (else the NOT body runs). *)
+    receiver overflows (else the NOT body runs). The ON body copy on
+    the overflow arm is lowered against the post-store representation
+    state (a zero divisor routes to the entry-state copy instead);
+    when the arm-end states disagree the following statements are
+    lowered once per reaching state (see [lane86_pending_checked]). *)
 (* Lane 44 r7 (P6): ADD/SUBTRACT integer builtins need raw integers,
    but an OCCURS element reads as a Data value (every element is stored
    Data-wrapped). A numeric element is UnIData-unwrapped before the
@@ -2280,9 +2284,20 @@ let bind_overflow_bool bound result_var ovf_var body =
        bind_primop PSub [ mk_value (VInt 0); mk_var max_var ] min_var (check (mk_var min_var))
      else check (mk_value (VInt 0)))
 
+(** Lane 86 r2 (review r1 B2): bind the loop arm flag when a loop is
+    lowering a single-statement body. [is_ovf] selects the literal:
+    overflow arms bind [true], fit arms [false]. A [None] flag (all
+    straight-line code) leaves the prefix unchanged. *)
+let lane86_flag_wrap ctx is_ovf prefix =
+  match !(ctx.lane86_loop_flag) with
+  | None -> prefix
+  | Some flag -> TLet (flag, mk_value (VBool is_ovf), prefix)
+
 (** Lane 86: [TIf] selecting [on_body] on overflow of [TVar result_var]
     against [bound], else [fit_body]. *)
-let size_branch bound result_var on_body fit_body =
+let size_branch ctx bound result_var on_body fit_body =
+  let on_body = lane86_flag_wrap ctx true on_body in
+  let fit_body = lane86_flag_wrap ctx false fit_body in
   let ovf = fresh_var "sizeovf" in
   bind_overflow_bool bound result_var ovf (TIf (mk_var ovf, on_body, fit_body))
 
@@ -2292,6 +2307,134 @@ let size_dest_name = function
   | OpIdentifier id -> Some id
   | OpArrayAccess (arr, _) -> Some arr
   | _ -> None
+
+(** Lane 86 r2: per-arm rest helpers shared with the loop lowerings
+    live in [Transform_context] (module-cycle freedom):
+    [lane86_norm_state], [lane86_states_agree],
+    [take_lane86_pending]. *)
+
+(** Lane 86 r2: statement/rest sequencing shared with the loop
+    lowerings lives in [Transform_perform.sequence_stmt_rest]
+    (module-cycle freedom). *)
+
+(** Lane 86 r2 (review r1 B2): an ADD/SUBTRACT stash is only sound
+    when the stashed combiner closes over its own bindings. The
+    array-element unwrap ([with_unwrapped_element_operand]) binds its
+    result outside the callback that builds the arm prefixes, but the
+    stashed combiner runs later (in the sequencer, outside that
+    binder): stashing an arm that reads through an unwrap leaves the
+    unwrap variable free (BE-CPS-WF failure, e.g. [elem_int]). Scalar
+    destinations with scalar sources never unwrap, so they stash;
+    anything array-involved keeps the historical single lowering
+    (sound; the suite's array case passes on it). *)
+let lane86_addsub_can_stash dest src_node =
+  (match dest with
+   | OpIdentifier _ -> true
+   | OpArrayAccess _ -> false
+   | OpQualified _ -> false
+   | OpQualifiedMulti _ -> false
+   | _ -> false)
+  &&
+  (match src_node with
+   | OpArrayAccess _ -> false
+   | _ -> true)
+
+(** Lane 86 r2 (review r1 B2): after a single-receiver checked
+    ADD/SUBTRACT body is built, stash per-arm rest data when the
+    size-join is ambiguous. [outer] rebuilds the statement skeleton
+    around a replacement overflow/fit decision; [fit_prefix] is the
+    fit arm without its rest (store plus NOT body). The overflow arm
+    needs no separate copy here: with one receiver nothing stores
+    before the overflow decision, so the entry-lowered ON body is
+    exact. Single top-level [let] (no [transform_stmts]
+    dependency): the shape arms call it with their pieces. *)
+let lane86_stash_addsub ctx stmt bound v on_body fit_prefix outer s_on
+    s_not =
+  let s_fit = s_not @ Transform_context.lane76_snapshot_repr ctx in
+  if lane86_states_agree [ s_on; s_fit ] then ()
+  else
+    ctx.lane86_pending_checked :=
+      Some
+        {
+          pending_stmt = stmt;
+          pending_div0 = None;
+          pending_ovf = s_on;
+          pending_fit = s_fit;
+          pending_combine =
+            (fun seq _rest_div0 rest_ovf rest_fit ->
+              outer
+                (size_branch ctx bound v (seq on_body rest_ovf)
+                   (seq fit_prefix rest_fit)));
+        }
+
+(** Lane 86 r2 (review r1 B2): assemble a stashed checked statement
+    with per-arm rest lowerings. Lowers [rest] once per distinct arm
+    state (zero-divisor, overflow, fit), shares structurally identical
+    rest terms (the common state-insensitive tails), and calls the
+    stashed combiner. The ambient representation record is saved and
+    restored (the join the statement lowering installed); each arm
+    lowering starts from its own arm state with a clean
+    [string_digits_use]. *)
+let lane86_assemble_pending ctx go_stmts rest p ~append_site ~exit_site
+    ~join_site exit_conts =
+  let saved_repr = !(ctx.lane76_value_repr) in
+  let saved_digits = !(ctx.string_digits_use) in
+  let arms =
+    match p.pending_div0 with
+    | None -> [ p.pending_ovf; p.pending_fit ]
+    | Some d -> [ d; p.pending_ovf; p.pending_fit ]
+  in
+  let distinct =
+    List.fold_left
+      (fun acc st ->
+        if
+          List.exists
+            (fun s -> lane86_norm_state s = lane86_norm_state st)
+            acc
+        then acc
+        else acc @ [ st ])
+      [] arms
+  in
+  let lowered =
+    List.map
+      (fun st ->
+        ctx.lane76_value_repr := st;
+        ctx.string_digits_use := saved_digits;
+        go_stmts ctx rest)
+      distinct
+  in
+  ctx.lane76_value_repr := saved_repr;
+  ctx.string_digits_use := saved_digits;
+  let rest_of state =
+    let rec find j = function
+      | [] -> List.hd lowered
+      | s :: _ when lane86_norm_state s = lane86_norm_state state ->
+          List.nth lowered j
+      | _ :: ss -> find (j + 1) ss
+    in
+    find 0 distinct
+  in
+  let rest_ovf = rest_of p.pending_ovf
+  and rest_fit = rest_of p.pending_fit in
+  let rest_div0 =
+    match p.pending_div0 with
+    | None -> mk_value VUnit
+    | Some d -> rest_of d
+  in
+  (* Share structurally identical rest lowerings: a state-insensitive
+     tail compiles the same under every arm, so no code is
+     duplicated for it. *)
+  let rest_ovf = if rest_ovf = rest_fit then rest_fit else rest_ovf in
+  let rest_div0 =
+    if rest_div0 = rest_ovf then rest_ovf
+    else if rest_div0 = rest_fit then rest_fit
+    else rest_div0
+  in
+  let seq prefix tail =
+    Transform_perform.sequence_stmt_rest ~append_site ~exit_site
+      ~join_site exit_conts prefix tail
+  in
+  p.pending_combine seq rest_div0 rest_ovf rest_fit
 
 (** Lane 86: divisor subexpressions of every [Divide] node in an
     arithmetic expression, innermost first: each divisor is only
@@ -2325,11 +2468,14 @@ let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
     body lower on the entry state ([s_not] snapshots the NOT body so
     the fit state is NOT over CORE, matching the historical
     core-then-handler recording order). The join is the IF-arm meet:
-    a no-op when only one arm writes. *)
+    a no-op when only one arm writes. Returns the fit-end state (the
+    core state, which already includes the NOT body's installs) for
+    the lane-86 r2 ambiguity check. *)
 and size_finish_checked ctx entry s_on s_not =
   let s_core = Transform_context.lane76_snapshot_repr ctx in
   Transform_context.lane76_restore_repr ctx entry;
-  Transform_context.lane76_join_branches ctx entry s_on (s_not @ s_core)
+  Transform_context.lane76_join_branches ctx entry s_on (s_not @ s_core);
+  s_core
 
 (** Lane 86: size plan for one receiving name: [None] keeps the
     historical lowering byte-for-byte (no clause, or the receiver is
@@ -3160,11 +3306,20 @@ and transform_stmt_body ctx stmt =
                         Transform_context.lane76_record_repr ctx id
                           Transform_context.Lane76_int;
                         Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add")
-                | Some (bound, on_body, not_body, _, _, _) ->
-                    TLetCont (k, [sum],
-                      size_branch bound sum on_body
-                        (Utils.CpsPatterns.sequence [store_hist sum; not_body]),
-                      TPrimApp (PAdd, [current; src_val], k)))
+                | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
+                    let fit_prefix =
+                      Utils.CpsPatterns.sequence
+                        [ store_hist sum; not_body ]
+                    in
+                    let outer tIf =
+                      TLetCont
+                        (k, [sum], tIf,
+                         TPrimApp (PAdd, [current; src_val], k))
+                    in
+                    if lane86_addsub_can_stash dest src.node then
+                      lane86_stash_addsub ctx stmt bound sum on_body
+                        fit_prefix outer s_on s_not;
+                    outer (size_branch ctx bound sum on_body fit_prefix))
         | OpIdentifier id ->
             let current =
               fst (Transform_expr.transform_identifier ctx id)
@@ -3179,14 +3334,20 @@ and transform_stmt_body ctx stmt =
                 | None ->
                     Utils.CpsPatterns.binary_op_assign PAdd current src_val
                       id "add"
-                | Some (bound, on_body, not_body, _, _, _) ->
+                | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
                     (* Lane 86: bind the sum, check it, and store only on fit. *)
                     let k = fresh_cont "add" in
                     let sum = fresh_var "add_result" in
-                    TLetCont (k, [sum],
-                      size_branch bound sum on_body
-                        (TLet (id, TVar sum, not_body)),
-                      TPrimApp (PAdd, [current; src_val], k)))
+                    let fit_prefix = TLet (id, TVar sum, not_body) in
+                    let outer tIf =
+                      TLetCont
+                        (k, [sum], tIf,
+                         TPrimApp (PAdd, [current; src_val], k))
+                    in
+                    if lane86_addsub_can_stash dest src.node then
+                      lane86_stash_addsub ctx stmt bound sum on_body
+                        fit_prefix outer s_on s_not;
+                    outer (size_branch ctx bound sum on_body fit_prefix))
         | OpArrayAccess (arr, indices) ->
             (match indices with
              | [idx] ->
@@ -3227,11 +3388,21 @@ and transform_stmt_body ctx stmt =
                        | None ->
                            TLetCont (k_add, [sum], store_hist sum,
                              TPrimApp (PAdd, [current_val; src_val], k_add))
-                       | Some (bound, on_body, not_body, _, _, _) ->
-                           TLetCont (k_add, [sum],
-                             size_branch bound sum on_body
-                               (Utils.CpsPatterns.sequence [store_hist sum; not_body]),
-                             TPrimApp (PAdd, [current_val; src_val], k_add))))
+                       | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
+                           let fit_prefix =
+                             Utils.CpsPatterns.sequence
+                               [ store_hist sum; not_body ]
+                           in
+                           let outer tIf =
+                             TLetCont
+                               (k_add, [sum], tIf,
+                                TPrimApp
+                                  (PAdd, [ current_val; src_val ], k_add))
+                           in
+                           if lane86_addsub_can_stash dest src.node then
+                             lane86_stash_addsub ctx stmt bound sum on_body
+                               fit_prefix outer s_on s_not;
+                           outer (size_branch ctx bound sum on_body fit_prefix)))
              | _ ->
                  Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
         | _ ->
@@ -3251,7 +3422,7 @@ and transform_stmt_body ctx stmt =
       (match size_plan with
       | None -> wrap_size_error_handlers ctx add_body not_on_size_error on_size_error
       | Some (_, _, _, entry, s_on, s_not) ->
-          size_finish_checked ctx entry s_on s_not;
+          let _s_fit_end = size_finish_checked ctx entry s_on s_not in
           add_body)
   | SubtractStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
       (* CBL-57: refuse before lowering (write_spans order: [dest]). A
@@ -3329,11 +3500,20 @@ and transform_stmt_body ctx stmt =
                         Transform_context.lane76_record_repr ctx id
                           Transform_context.Lane76_int;
                         Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub")
-                | Some (bound, on_body, not_body, _, _, _) ->
-                    TLetCont (k, [diff],
-                      size_branch bound diff on_body
-                        (Utils.CpsPatterns.sequence [store_hist diff; not_body]),
-                      TPrimApp (PSub, [current; src_val], k)))
+                | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
+                    let fit_prefix =
+                      Utils.CpsPatterns.sequence
+                        [ store_hist diff; not_body ]
+                    in
+                    let outer tIf =
+                      TLetCont
+                        (k, [diff], tIf,
+                         TPrimApp (PSub, [current; src_val], k))
+                    in
+                    if lane86_addsub_can_stash dest src.node then
+                      lane86_stash_addsub ctx stmt bound diff on_body
+                        fit_prefix outer s_on s_not;
+                    outer (size_branch ctx bound diff on_body fit_prefix))
         | OpIdentifier id ->
             let current =
               fst (Transform_expr.transform_identifier ctx id)
@@ -3348,14 +3528,20 @@ and transform_stmt_body ctx stmt =
                 | None ->
                     Utils.CpsPatterns.binary_op_assign PSub current src_val
                       id "sub"
-                | Some (bound, on_body, not_body, _, _, _) ->
+                | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
                     (* Lane 86: bind the difference, check it, store only on fit. *)
                     let k = fresh_cont "sub" in
                     let diff = fresh_var "sub_result" in
-                    TLetCont (k, [diff],
-                      size_branch bound diff on_body
-                        (TLet (id, TVar diff, not_body)),
-                      TPrimApp (PSub, [current; src_val], k)))
+                    let fit_prefix = TLet (id, TVar diff, not_body) in
+                    let outer tIf =
+                      TLetCont
+                        (k, [diff], tIf,
+                         TPrimApp (PSub, [current; src_val], k))
+                    in
+                    if lane86_addsub_can_stash dest src.node then
+                      lane86_stash_addsub ctx stmt bound diff on_body
+                        fit_prefix outer s_on s_not;
+                    outer (size_branch ctx bound diff on_body fit_prefix))
         | OpArrayAccess (arr, indices) ->
             (match indices with
              | [idx] ->
@@ -3396,11 +3582,21 @@ and transform_stmt_body ctx stmt =
                        | None ->
                            TLetCont (k_sub, [diff], store_hist diff,
                              TPrimApp (PSub, [current_val; src_val], k_sub))
-                       | Some (bound, on_body, not_body, _, _, _) ->
-                           TLetCont (k_sub, [diff],
-                             size_branch bound diff on_body
-                               (Utils.CpsPatterns.sequence [store_hist diff; not_body]),
-                             TPrimApp (PSub, [current_val; src_val], k_sub))))
+                       | Some (bound, on_body, not_body, _entry, s_on, s_not) ->
+                           let fit_prefix =
+                             Utils.CpsPatterns.sequence
+                               [ store_hist diff; not_body ]
+                           in
+                           let outer tIf =
+                             TLetCont
+                               (k_sub, [diff], tIf,
+                                TPrimApp
+                                  (PSub, [ current_val; src_val ], k_sub))
+                           in
+                           if lane86_addsub_can_stash dest src.node then
+                             lane86_stash_addsub ctx stmt bound diff on_body
+                               fit_prefix outer s_on s_not;
+                           outer (size_branch ctx bound diff on_body fit_prefix)))
              | _ ->
                  Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
         | _ ->
@@ -3420,7 +3616,7 @@ and transform_stmt_body ctx stmt =
       (match size_plan with
       | None -> wrap_size_error_handlers ctx sub_body not_on_size_error on_size_error
       | Some (_, _, _, entry, s_on, s_not) ->
-          size_finish_checked ctx entry s_on s_not;
+          let _s_fit_end = size_finish_checked ctx entry s_on s_not in
           sub_body)
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
       (* CBL-57: refuse every target before lowering (write_spans
@@ -3595,11 +3791,50 @@ and transform_stmt_body ctx stmt =
                   else cond_store (TLet (d, TVar tmp, mk_value VUnit)) ovf_opt)
                 per
             in
+            (* Lane 86 r2 (review r1 B1): the overflow arm runs after
+               the fitting receivers stored, so its ON body is lowered
+               against the post-store state — not the entry state (a
+               zero divisor still routes to the entry-lowered
+               [on_zero], where nothing stored). With a single
+               receiver the overflow arm stores nothing, so the entry
+               copy is exact and reused. *)
+            let post_store = Transform_context.lane76_snapshot_repr ctx in
+            let on_overflow, s_ovf_end =
+              match extra_dests with
+              | [] -> (on_zero, s_on)
+              | _
+                when lane86_norm_state post_store
+                     = lane86_norm_state entry ->
+                  (* The fitting stores prove the entry
+                     representations, so the entry-lowered copy is
+                     exact (and byte-identical to the historical
+                     single lowering). *)
+                  (on_zero, s_on)
+              | _ -> (
+                  let on_overflow =
+                    match on_size_error with
+                    | Some stmts -> transform_stmts ctx stmts
+                    | None -> mk_value VUnit
+                  in
+                  let s_ovf_end =
+                    Transform_context.lane76_snapshot_repr ctx
+                  in
+                  Transform_context.lane76_restore_repr ctx post_store;
+                  (on_overflow, s_ovf_end))
+            in
             let not_body =
               match not_on_size_error with
               | Some stmts -> transform_stmts ctx stmts
               | None -> mk_value VUnit
             in
+            (* Lane 86 r2 (review r1 B2): bind the loop arm flag (see
+               [lane86_flag_wrap]) so a cooperating loop can select
+               per-arm post-loop code. Shared with the per-arm
+               combiner below (dead bindings when no loop reads the
+               flag). *)
+            let on_overflow = lane86_flag_wrap ctx true on_overflow in
+            let not_body = lane86_flag_wrap ctx false not_body in
+            let s_fit_end = Transform_context.lane76_snapshot_repr ctx in
             let ovf_vars =
               List.filter_map (fun (_, ovf_opt) -> Option.map snd ovf_opt) per
             in
@@ -3622,12 +3857,15 @@ and transform_stmt_body ctx stmt =
                no bounded receiver there is no overflow check, so the
                NOT body runs unconditionally (a guards-only plan still
                routes zero divisors to the ON body above). *)
+            let fit_prefix =
+              Utils.CpsPatterns.sequence (stores @ [ not_body ])
+            in
             let tail =
               match ovf_vars with
-              | [] -> Utils.CpsPatterns.sequence (stores @ [ not_body ])
+              | [] -> fit_prefix
               | _ ->
                   Utils.CpsPatterns.sequence
-                    (stores @ [ TIf (or_chain, on_zero, not_body) ])
+                    (stores @ [ TIf (or_chain, on_overflow, not_body) ])
             in
             let core = TLet (tmp, expr_term, bind_checks tail) in
             (* Lane 86: hoisted divisor-zero checks, innermost divisor
@@ -3635,14 +3873,66 @@ and transform_stmt_body ctx stmt =
                on it, and each routes straight to the ON body (already
                in a continuation position, so the statement sequencer
                threads the rest after every copy). A divide-free
-               expression keeps [core] unchanged. *)
+               expression keeps [core] unchanged. Lowered here (same
+               point as the historical guard build) and shared with the
+               lane-86 r2 per-arm assembly below. *)
+            let divisors = size_divisors [] expr in
+            let ztests = List.map (size_zero_test ctx) divisors in
             let guarded =
               List.fold_right
-                (fun divisor rest ->
-                  TIf (size_zero_test ctx divisor, on_zero, rest))
-                (size_divisors [] expr) core
+                (fun ztest rest -> TIf (ztest, on_zero, rest))
+                ztests core
             in
-            size_finish_checked ctx entry s_on [];
+            let _s_fit_end =
+              size_finish_checked ctx entry s_ovf_end []
+            in
+            (* Lane 86 r2 (review r1 B2): when the arm-end states
+               disagree, one lowering of the following statements
+               cannot serve every arm (each arm presents different
+               representations). Stash the arm states and a combiner;
+               the enclosing sequencer lowers the rest once per
+               distinct state and assembles (B1's handler copies above
+               make each arm prefix read the state that reaches it). *)
+            let div0_state =
+              match divisors with [] -> None | _ -> Some s_on
+            in
+            let arm_states =
+              match div0_state with
+              | None -> [ s_ovf_end; s_fit_end ]
+              | Some d -> [ d; s_ovf_end; s_fit_end ]
+            in
+            (if not (lane86_states_agree arm_states) then
+               (* The fitting stores stay before the handler
+                  decision (flat multi-receiver values: every fitting
+                  receiver stores even when another overflows), while
+                  each handler arm carries its own rest. *)
+               let combine seq rest_div0 rest_ovf rest_fit =
+                 let arm_ovf = seq on_overflow rest_ovf in
+                 let arm_fit = seq not_body rest_fit in
+                 let decide =
+                   match ovf_vars with
+                   | [] -> arm_fit
+                   | _ -> TIf (or_chain, arm_ovf, arm_fit)
+                 in
+                 let tail =
+                   Utils.CpsPatterns.sequence (stores @ [ decide ])
+                 in
+                 let core =
+                   TLet (tmp, expr_term, bind_checks tail)
+                 in
+                 List.fold_right
+                   (fun ztest rest -> TIf (ztest, seq on_zero rest_div0, rest))
+                   ztests core
+               in
+               ctx.lane86_pending_checked :=
+                 Some
+                   {
+                     pending_stmt = stmt;
+                     pending_div0 = div0_state;
+                     pending_ovf = s_ovf_end;
+                     pending_fit = s_fit_end;
+                     pending_combine = combine;
+                   });
             guarded
       in
       (match size_plan with
@@ -8267,7 +8557,6 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                       ctx txinfo_idx n
                   in
                   let s_term = transform_stmt cached_ctx s in
-                  let rest_term = go cached_ctx rest in
                   (* Lane 41: sequence the rest after every completion
                      point (plain terminals as before, nested-loop exits
                      inside accumulator scope); the TLet fallback is
@@ -8280,52 +8569,31 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                     List.map fst cached_ctx.current_loop_exits
                     @ List.map fst cached_ctx.current_loop_cycles
                   in
+                  (* Lane 86 r2 (review r1 B2): a stashed checked
+                     statement takes per-arm rest lowerings; anything
+                     else keeps the historical sequencing. A loop
+                     lowering a single-statement body installs
+                     [lane86_loop_flag] and takes the stash itself;
+                     the statement-level take stands down for an
+                     empty tail as above. *)
                   let body =
                     match
-                      Transform_perform.append_after_loop_exits
-                        ~site:"stmt-join-cached" ~exit_conts s_term
-                        rest_term
+                      (if !(cached_ctx.lane86_loop_flag) <> None && rest = []
+                       then None
+                       else take_lane86_pending cached_ctx s)
                     with
-                    | Some t -> t
-                    | None
-                      when Transform_perform.as_bare_exit_transfer
-                             exit_conts s_term ->
-                        s_term
-                    | None
-                      when Transform_perform.contains_exit_app
-                             exit_conts s_term ->
-                        Transform_perform.refuse_exit_unthreadable
-                          ~site:"stmt-seq" s_term
-                    | None
-                      when Transform_perform.halt_needs_drop s_term ->
-                        (* Y1 (lane 41 r5), narrowed lane 41 r8: [s]
-                           delivers a bare halt as a value. The rest
-                           must not run, and TLet-wrapping it would
-                           still run it (codegen erases [THalt] in value
-                           position), so drop it. *)
-                        s_term
-                    | None
-                      when Transform_perform.may_halt s_term
-                           && not
-                                (Transform_perform.contains_marker
-                                   s_term) -> (
-                        (* Lane 41 r10, K1/K2 (REVIEW-R3 B7/B8): [s_term]
-                           may halt (no markers) while [rest_term]
-                           continues. Join-thread through every completion
-                           point, drop when [s_term] halts on every path,
-                           else refuse. Never wrapped. *)
-                        match
-                          Transform_perform.thread_rest_join ~exit_conts
-                            s_term rest_term
-                        with
-                        | Some t -> t
-                        | None when Transform_perform.branch_halts s_term ->
-                            s_term
-                        | None ->
-                            Transform_perform.refuse_halt_erase
-                              ~site:"transform-seq" [])
+                    | Some p ->
+                        lane86_assemble_pending cached_ctx go rest p
+                          ~append_site:"stmt-join-cached"
+                          ~exit_site:"stmt-seq"
+                          ~join_site:"transform-seq" exit_conts
                     | None ->
-                        TLet (Utils.fresh_var "ignore", s_term, rest_term)
+                        let rest_term = go cached_ctx rest in
+                        Transform_perform.sequence_stmt_rest
+                          ~append_site:"stmt-join-cached"
+                          ~exit_site:"stmt-seq"
+                          ~join_site:"transform-seq" exit_conts s_term
+                          rest_term
                   in
                   TLet (cache_var, pair_term, body)
               | _ -> (
@@ -8353,7 +8621,6 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                         ~site:s.loc ctx ~rest_stmts:rest p)
               | _ ->
                   let s_term = transform_stmt ctx s in
-                  let rest_term = go ctx rest in
                   (* Lane 41: sequence the rest after every completion
                      point (plain terminals as before, nested-loop exits
                      inside accumulator scope); the TLet fallback is
@@ -8368,57 +8635,32 @@ and transform_stmts_with_tail ?cps_tail ctx stmts =
                     List.map fst ctx.current_loop_exits
                     @ List.map fst ctx.current_loop_cycles
                   in
+                  (* Lane 86 r2 (review r1 B2): a stashed checked
+                     statement takes per-arm rest lowerings; anything
+                     else keeps the historical sequencing via
+                     [sequence_stmt_rest]. A loop lowering a
+                     single-statement body installs [lane86_loop_flag]
+                     and takes the stash itself after the body lowers
+                     (per-arm post-loop rests); the statement-level
+                     take stands down for an empty tail so the stash
+                     survives (a singleton has no tail to specialise,
+                     so standing down is a no-op semantically). *)
                   (match
-                     Transform_perform.append_after_loop_exits
-                       ~site:"stmt-join" ~exit_conts s_term rest_term
+                    (if !(ctx.lane86_loop_flag) <> None && rest = [] then
+                       None
+                     else take_lane86_pending ctx s)
                    with
-                   | Some t -> t
-                   | None
-                     when Transform_perform.as_bare_exit_transfer
-                            exit_conts s_term ->
-                       (* Lane 44: a bare loop-exit transfer never falls
-                          through — keep it alone (drop the rest). *)
-                       s_term
-                   | None
-                     when Transform_perform.contains_exit_app
-                            exit_conts s_term ->
-                       (* Lane 44: a transfer in an unthreadable
-                          position — refuse loudly rather than sequence
-                          past the exit. Unreachable for
-                          statement-lowered terms. *)
-                       Transform_perform.refuse_exit_unthreadable
-                         ~site:"tail-seq" s_term
-                   | None
-                     when Transform_perform.halt_needs_drop s_term ->
-                       (* Y1 (lane 41 r5), narrowed lane 41 r8: [s]
-                          delivers a bare halt as a value. The rest
-                          must not run, and TLet-wrapping it would
-                          still run it (codegen erases [THalt] in value
-                          position), so drop it. *)
-                       s_term
-                   | None
-                     when Transform_perform.may_halt s_term
-                          && not
-                               (Transform_perform.contains_marker
-                                  s_term) -> (
-                       (* Lane 41 r10, K1/K2 (REVIEW-R3 B7/B8): [s_term]
-                          may halt (no markers) while [rest_term]
-                          continues. Join-thread through every completion
-                          point, drop when [s_term] halts on every path,
-                          else refuse. Never wrapped. *)
-                       match
-                         Transform_perform.thread_rest_join ~exit_conts
-                           s_term rest_term
-                       with
-                       | Some t -> t
-                       | None when Transform_perform.branch_halts s_term ->
-                           s_term
-                       | None ->
-                           Transform_perform.refuse_halt_erase
-                             ~site:"transform-seq2" [])
+                   | Some p ->
+                       lane86_assemble_pending ctx go rest p
+                         ~append_site:"stmt-join" ~exit_site:"tail-seq"
+                         ~join_site:"transform-seq2" exit_conts
                    | None ->
-                       TLet
-                         (Utils.fresh_var "ignore", s_term, rest_term)))))))))
+                       let rest_term = go ctx rest in
+                       Transform_perform.sequence_stmt_rest
+                         ~append_site:"stmt-join"
+                         ~exit_site:"tail-seq"
+                         ~join_site:"transform-seq2" exit_conts s_term
+                         rest_term))))))))
         in
         let with_leaf_cache ctx =
           let linkage_leaf_candidates =

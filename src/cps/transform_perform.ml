@@ -1013,6 +1013,10 @@ let refuse_exit_unthreadable ?(site = "?") term =
     transfer to an enclosing loop's join — absorb those transfers
     instead of sequencing [after] past them. [count] is lane 42's
     splice statistics record. *)
+
+
+
+
 let rec splice_loop_exits count ?(force_gate = false) ?(exit_conts = []) self
     after fixapp =
   match fixapp with
@@ -1049,8 +1053,11 @@ and rebuild_selflam count ?(force_gate = false) ?(exit_conts = []) self after t 
     and the search continues into the [self]-applying branch (an
     exit-flag wrapper hides the until check underneath; the until
     core's own rest lives in its non-self branch). A [TIf] with two
-    self-applying branches is a join, not an exit: it — and
-    everything below it on this path — is left alone. A [TIf] with no
+    self-applying branches is a join, not an exit — but either arm
+    may still complete past its own recursion, so the splice
+    descends into both arms and keeps every side that threads (a
+    pure-recurse join threads neither side and keeps today's
+    [None]). A [TIf] with no
     self-applying branch completes the kernel invocation on both
     arms, so both arms are exits ([kernel_exits] classifies them that
     way too) and [after] is sequenced there exactly as
@@ -2059,9 +2066,55 @@ let append_after_loop_exits ?(site = "stmt-join") ?(force_gate = false)
      hash-cons sweep over the final tree. *)
   result
 
+(** Lane 86 r2: sequence [s_term] with [rest_term] (the lane-41
+    completion-point threading with the lane-44 exit-stack and the
+    lane-41 r10 halt-join fallbacks, factored verbatim from the two
+    statement-sequencing sites; only the diagnostic sites vary). *)
+let sequence_stmt_rest ~append_site ~exit_site ~join_site exit_conts
+    s_term rest_term =
+  match
+    append_after_loop_exits ~site:append_site
+      ~exit_conts s_term rest_term
+  with
+  | Some t -> t
+  | None
+    when as_bare_exit_transfer exit_conts s_term ->
+      (* Lane 44: a bare loop-exit transfer never falls through —
+         keep it alone (drop the rest). *)
+      s_term
+  | None
+    when contains_exit_app exit_conts s_term ->
+      (* Lane 44: a transfer in an unthreadable position — refuse
+         loudly rather than sequence past the exit. Unreachable for
+         statement-lowered terms. *)
+      refuse_exit_unthreadable ~site:exit_site s_term
+  | None when halt_needs_drop s_term ->
+      (* Y1 (lane 41 r5), narrowed lane 41 r8: [s] delivers a bare
+         halt as a value. The rest must not run, and TLet-wrapping it
+         would still run it (codegen erases [THalt] in value
+         position), so drop it. *)
+      s_term
+  | None
+    when may_halt s_term
+         && not (contains_marker s_term) -> (
+      (* Lane 41 r10, K1/K2 (REVIEW-R3 B7/B8): [s_term] may halt (no
+         markers) while [rest_term] continues. Join-thread through
+         every completion point, drop when [s_term] halts on every
+         path, else refuse. Never wrapped. *)
+      match
+        thread_rest_join ~exit_conts s_term rest_term
+      with
+      | Some t -> t
+      | None when branch_halts s_term -> s_term
+      | None ->
+          refuse_halt_erase ~site:join_site [])
+  | None -> TLet (fresh_var "ignore", s_term, rest_term)
+
 (** Lane 68 r2 B2: head variable of a chunk tail continuation
     ([return_app k results] is [TApp (k, results)]), if it is a
     variable application. *)
+
+
 let tail_cont_head k =
   match strip_located_term k with
   | TApp (f, _) -> (
@@ -2571,6 +2624,8 @@ and stmt_has_exit_perform (s : statement node) =
     transform handles its own continue join). Mirrors the EXIT
     PERFORM scan above (lane 44 r7, G1); likewise exhaustive, so a
     new AST arm is a compile error, not a silent miss. *)
+
+
 let rec body_has_exit_cycle stmts =
   List.exists stmt_has_exit_cycle stmts
 
@@ -2633,9 +2688,49 @@ and stmt_has_exit_cycle (s : statement node) =
   | ExitCircuitStmt -> false
   | ContinueStmt -> false
 
+(** Lane 86 r2 (review r1 B2): loop cooperation for a single-statement
+    loop body that is an ambiguous checked statement. The checked
+    lowering binds a fresh arm flag in each arm ([true] on overflow,
+    [false] on fit; see [Transform.lane86_flag_wrap]) when the loop
+    installs one in [ctx.lane86_loop_flag] before lowering the body.
+    The flag is an ordinary shadowed binding: the loop's until-exit,
+    spliced into each arm by [extend_body_with_recurse], reads the
+    arm's flag to select the post-loop rest lowered for that arm's
+    state. Lower the loop's rest statements once per arm state
+    ([lower_rest]); when both arms lower identically no selection is
+    needed. Returns [Some] exit term or [None] (multi-statement body,
+    no stash for this statement, a zero-divisor arm needing a
+    three-way selection, or no flag installed: proceed as today). A
+    stash taken for another statement is put back. *)
+let lane86_loop_flag_exit ctx ~body ~lower_rest =
+  match body with
+  | [ s ] -> (
+      match Transform_context.take_lane86_pending ctx s with
+      | None -> None
+      | Some p when p.pending_stmt != s ->
+          ctx.lane86_pending_checked := Some p;
+          None
+      | Some p -> (
+          match p.pending_div0 with
+          | Some _ ->
+              (* A boolean flag cannot select three rests; the
+                 standard single rest serves (as today). *)
+              None
+          | None -> (
+              match !(ctx.lane86_loop_flag) with
+              | None -> None
+              | Some flag ->
+                  let ro = lower_rest p.pending_ovf
+                  and rf = lower_rest p.pending_fit in
+                  if ro = rf then Some ro
+                  else Some (TIf (mk_var flag, ro, rf)))))
+  | _ -> None
+
 (** Parent WS / LINKAGE name of an 88-level condition, same map as
     [Transform.transform_set_stmt]. [SET IS-OK TO TRUE] writes the
     parent flag, not the condition identifier. *)
+
+
 let parent_of_condition condition_values id =
   let rec find = function
     | [] -> id
@@ -3977,20 +4072,29 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   (* Lane 44: the until exit transfers through the exit join too (see
      the VARYING lowering): the exit code exists exactly once, and
      the until check runs at iteration entry. *)
-  let until_exit =
+  let until_exit_default =
     match own_exits with
     | (k_exit, exit_params) :: _ ->
         TContApp (k_exit, List.map mk_var exit_params)
     | [] -> rest_term
   in
+  (* Lane 86 r2 (review r1 B2): the until exit is refined after the
+     body lowers when the loop cooperates with an ambiguous checked
+     single-statement body (a flag-selecting exit replacing the
+     single rest). All uses below run after the body lowers, so they
+     observe the refined exit. *)
+  let until_exit_ref = ref until_exit_default in
   (* The next-iteration logic (no counter step here): BEFORE recurses
      at once; AFTER (lane 44 r7, G1) tests first, so the body runs
      before the first test. [recurse] is the self application inside
-     the kernel, or the whole-loop application in the continue join. *)
-  let post_body recurse =
-    if test_after then TIf (until_cond, until_exit, recurse)
+     the kernel, or the whole-loop application in the continue join.
+     Lane 86 r2 takes the exit as a parameter ([post_body_for]) so
+     loop cooperation can thread per-arm rests through it. *)
+  let post_body_for exit_arm recurse =
+    if test_after then TIf (until_cond, exit_arm, recurse)
     else recurse
   in
+  let post_body recurse = post_body_for !until_exit_ref recurse in
   (* Lane 44 r7 (G1): the continue join carries the same
      parameters and runs the next-iteration logic with the fixpoint
      self application (in scope: the join wraps the kernel body
@@ -4026,6 +4130,15 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   let accumulator_inits =
     List.map (make_accumulator_init ctx) mutated
   in
+  (* Lane 86 r2 (review r1 B2): a single-statement body may be an
+     ambiguous checked statement. Install a fresh arm flag BEFORE the
+     body lowers so its lowering binds the taken arm ([true] on
+     overflow, [false] on fit; see [Transform.lane86_flag_wrap]).
+     Saved and restored around the body (nested loops in turn). *)
+  let saved_loop_flag = !(ctx.lane86_loop_flag) in
+  (match body with
+   | [ _ ] -> ctx.lane86_loop_flag := Some (fresh_var "lane86arm")
+   | _ -> ());
   let body_term = transform_stmts body_ctx body in
   (* Lane 76 r8 (rule 3): leave the rest chain's end state for the
      code after the loop — the join of the entry state and the
@@ -4033,6 +4146,58 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
      Restoring the entry map here would erase facts the
      already-lowered rest chain established (review r7 B3). *)
   Transform_context.lane76_restore_repr ctx lane76_rest_end;
+  (* Lane 86 r2 (review r1 B2): loop cooperation (TEST AFTER only —
+     TEST BEFORE exits before the body, so no per-arm rest can serve
+     its shared exit; likewise a tail-position loop or an empty tail
+     has no state-sensitive rest to specialise, and an EXIT/CYCLE in
+     the body needs the single shared exit). On cooperation the
+     until exit selects the per-arm rest via the body's arm flag. *)
+  (match body with
+   | [ _ ]
+     when test_after && rest_stmts <> [] && cps_rest = None
+          && own_exits = [] && own_cycles = [] ->
+       let lower_rest_in st =
+         (* Lane 86 r2 (review r1 B2): the arm states start from the
+            loop-body entry, where every body-written name is
+            [Unknown] (a later iteration may have written it). A name
+            the taken arm does not write still holds its pre-loop
+            value when no earlier iteration wrote it with a different
+            representation (the pinned table twin exits the first
+            iteration; its fit arm never runs). Refine such [Unknown]
+            entries with the pre-loop ([lane76_entry]) representation
+            so the rest lowering reads them as the loop found them;
+            names the arm writes stay precise, and names with no
+            pre-loop fact stay [Unknown] (today's optimistic wrap,
+            today's fault — not a regression). *)
+         let st =
+           List.map
+             (fun (k, r) ->
+               match r with
+               | Transform_context.Lane76_unknown -> (
+                   match List.assoc_opt k lane76_entry with
+                   | Some r'
+                     when r' <> Transform_context.Lane76_unknown ->
+                       (k, r')
+                   | _ -> (k, r))
+               | _ -> (k, r))
+             st
+         in
+         let saved = !(ctx.lane76_value_repr) in
+         let saved_digits = !(ctx.string_digits_use) in
+         ctx.lane76_value_repr := st;
+         ctx.string_digits_use := saved_digits;
+         let r = rest_stmts_fn body_ctx_pre rest_stmts in
+         ctx.lane76_value_repr := saved;
+         ctx.string_digits_use := saved_digits;
+         r
+       in
+       (match
+          lane86_loop_flag_exit ctx ~body ~lower_rest:lower_rest_in
+        with
+        | None -> ()
+        | Some exit_term -> until_exit_ref := exit_term)
+   | _ -> ());
+  ctx.lane86_loop_flag := saved_loop_flag;
 
   (* Lane 44 r7 (G1): the continue join wraps the kernel body
      inside the lambdas (see [prepare_cycle_join]). *)
@@ -4041,13 +4206,16 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   if mutated = [] then begin
     let unit_var = fresh_var "u" in
     let recursive_call = TApp (mk_var self_v, [mk_value VUnit]) in
-    let body_with_recurse =
-      extend_body_with_recurse ~exit_conts:body_exit_conts body_term
-        (post_body recursive_call)
-    in
+    (* Lane 86 r2 (review r1 B2): the until exit above already selects
+       the per-arm rest on cooperation (see the refinement after the
+       body lowers); the kernel assembles as today. *)
     let core_body =
+      let body_with_recurse =
+        extend_body_with_recurse ~exit_conts:body_exit_conts
+          body_term (post_body recursive_call)
+      in
       if test_after then body_with_recurse
-      else TIf (until_cond, until_exit, body_with_recurse)
+      else TIf (until_cond, !until_exit_ref, body_with_recurse)
     in
 
     (* Lane 44: bind the exit join around the whole loop
@@ -4068,13 +4236,16 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
   end else begin
     let recursive_call =
       TApp (mk_var self_v, List.map mk_var mutated) in
-    let body_with_recurse =
-      extend_body_with_recurse ~exit_conts:body_exit_conts body_term
-        (post_body recursive_call)
-    in
+    (* Lane 86 r2 (review r1 B2): the until exit above already selects
+       the per-arm rest on cooperation (see the refinement after the
+       body lowers); the kernel assembles as today. *)
     let core_body =
+      let body_with_recurse =
+        extend_body_with_recurse ~exit_conts:body_exit_conts
+          body_term (post_body recursive_call)
+      in
       if test_after then body_with_recurse
-      else TIf (until_cond, until_exit, body_with_recurse)
+      else TIf (until_cond, !until_exit_ref, body_with_recurse)
     in
 
     let first_var = List.hd mutated in
