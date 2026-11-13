@@ -637,6 +637,15 @@
        ../../test/family/locked_fc01/family_vesting_claim.clog)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 
+; Lane 94 (2026-11-14): the locked Count fold counts exactly the distinct
+; satisfying bindings of its body — value cells per shape (default, -O1),
+; the FC03 2-of-3 mirror, and the shared sum-fold fix.
+(test
+ (name test_locked_count_distinct)
+ (modules test_locked_count_distinct)
+ (libraries cabol.cardalog cabol.backend cabol.common unix ounit2 str)
+ (action (setenv OUNIT_RUNNER sequential (run %{test}))))
+
 ; R4-P1 lane L (residual-closure 2026-10-05): the CLG-28 cardalog parameter
 ; spelling on the SUB-PARAM-1 seam — value-level applied-instance evidence
 ; through Surface.compile + Eval_reference, located BE-PARAM-* refusals
