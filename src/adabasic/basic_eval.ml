@@ -430,7 +430,12 @@ let execute ?context declarations function_index (validator : Basic_core.validat
             fail trace e.span malformed_core
               "the validity-end fence is not evaluated by Basic_eval (compile and evaluate the residual artifact)"
         | Basic_core.Context_signers | Basic_core.Context_validity_start
-        | Basic_core.Redeemer_constr_tag ->
+        | Basic_core.Redeemer_constr_tag
+        (* Lane 89 r2: the redeemer/script-field value views are context
+           reads too (compile and evaluate the residual artifact). *)
+        | Basic_core.Redeemer_int | Basic_core.Redeemer_time
+        | Basic_core.Redeemer_key | Basic_core.Script_ref
+        | Basic_core.Script_ref_id | Basic_core.Script_policy ->
             fail trace e.span malformed_core
               "context reads are not evaluated by Basic_eval (compile and evaluate the residual artifact)"
         | Basic_core.Transaction_outputs { max_outputs; _ } ->
