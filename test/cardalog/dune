@@ -729,11 +729,18 @@
    (run %{test}))))
 
 ; Check-class directives on the locked route.
+; Every file the suite reads at runtime is a stanza dep: dune runs the
+; action from _build/default/test/cardalog with CARDALOG_WORKSPACE_ROOT
+; pointing at the build tree, so an undeclared read resolves against
+; materialized deps only (same class as the test/karda source_tree fix).
 (test
  (name test_check_policy)
  (modules test_check_policy)
  (libraries cabol.cardalog cabol.backend cabol.common ounit2)
- (deps ../../test/family/locked_fc01/family_vesting_claim.clog)
+ (deps ../../test/family/locked_fc01/family_vesting_claim.clog
+       ../../examples/cardalog/shared_valid_from.clog
+       ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog
+       fixtures/lc2_bounded_auth.clog)
  (package cabol)
  (action
   (setenv CARDALOG_WORKSPACE_ROOT %{workspace_root}
