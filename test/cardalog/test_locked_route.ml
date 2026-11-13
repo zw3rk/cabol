@@ -801,14 +801,13 @@ claim(
 
 (* {5 Post-landing regression: FC00–FC07 canonical examples on their final routes} *)
 
-(* FAM-1 (lane 91) moved twelve canonical examples to locked modules:
-   they check clean (exit 0). Five cannot move (no bytes-equality on
+(* FAM-1 (lane 91) moved ten canonical examples to locked modules: they
+   check clean (exit 0). Five cannot move yet (no bytes-equality on
    Data-typed values, no sha256 primitive, `:- primitive` library-only)
-   and stay typed: the product route retires them with exactly
-   CLOG-SURFACE-RETIRED. FAM-2/LD-D4 atom errors still fire on the
-   library route (Surface.compile) and on the locked route (CLOG-E3012);
-   the CLI check retires a typed source before atom-checking it, so the
-   retired diagnostic is what the user sees there. *)
+   and stay typed: the live older route refuses them with exactly the
+   recorded codes below (verified against the restored route chooser).
+   FAM-2/LD-D4 atom errors fire on the library route (Surface.compile)
+   and on the locked route (CLOG-E3012). *)
 let pre_lock_regression_clean : string list =
   [ "examples/family/contracts/FC00-always-accept/cardalog/port.clog";
     "examples/family/contracts/FC01-vesting/cardalog/claim.clog";
@@ -822,12 +821,14 @@ let pre_lock_regression_clean : string list =
     "examples/family/contracts/FC07-gift-simple/cardalog/port.clog";
   ]
 
-let pre_lock_regression_retired : (string * string) list =
-  [ ("examples/family/contracts/FC02-hello-owner/cardalog/port.clog", "CLOG-SURFACE-RETIRED");
-    ("examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog", "CLOG-SURFACE-RETIRED");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog", "CLOG-SURFACE-RETIRED");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog", "CLOG-SURFACE-RETIRED");
-    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-SURFACE-RETIRED");
+(* STOP set (lane 91 round 2): the gap inventory keeps these five on the
+   live older route until the locked surface reaches parity. *)
+let pre_lock_regression_stop : (string * string) list =
+  [ ("examples/family/contracts/FC02-hello-owner/cardalog/port.clog", "CLOG-LC2-E-SHAPE");
+    ("examples/family/contracts/FC04-nft-mint-one-shot/cardalog/port.clog", "CLOG-E2001");
+    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/claim.clog", "CLOG-E2013");
+    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog", "CLOG-LC2-E-SHAPE");
+    ("examples/family/contracts/FC06-htlc-hashlock/cardalog/port.clog", "CLOG-E2001");
   ]
 
 let test_pre_lock_fc_examples_reject_with_their_recorded_codes _ =
@@ -862,21 +863,20 @@ let test_pre_lock_fc_examples_reject_with_their_recorded_codes _ =
            ignore (Str.search_forward (Str.regexp_string needle) stderr 0);
            true
          with Not_found -> false))
-    pre_lock_regression_retired
+    pre_lock_regression_stop
 
 let test_pre_lock_bounded_auth_still_checks _ =
-  (* FAM-1 (lane 91): the bounded-auth fixture stays on the retired typed
-     route (it is the corpus the retirement diagnostic fires on), so the
-     CLI check retires it (exit 1, CLOG-SURFACE-RETIRED), not a green
-     check. FAM-2/LD-D4 atom errors still fire on the library route. *)
+  (* The bounded-auth fixture keeps free atoms in key slots on the live
+     typed route, so the CLI check refuses it (exit 1, CLOG-E2013), not
+     a green check. *)
   skip_if (not (Sys.file_exists cardalog_exe)) "cardalog_main.exe not built";
   let fixture = Filename.concat project_root "test/cardalog/fixtures/lc2_bounded_auth.clog" in
   skip_if (not (Sys.file_exists fixture)) "bounded-auth fixture not present";
   let _stdout, stderr, status = run_cli [ "check"; fixture ] in
   assert_equal ~msg:"bounded-auth check exit" 1 status;
-  assert_bool "bounded-auth retires with CLOG-SURFACE-RETIRED"
+  assert_bool "bounded-auth refuses free atoms with CLOG-E2013"
     (try
-       ignore (Str.search_forward (Str.regexp_string "CLOG-SURFACE-RETIRED") stderr 0);
+       ignore (Str.search_forward (Str.regexp_string "CLOG-E2013") stderr 0);
        true
      with Not_found -> false)
 

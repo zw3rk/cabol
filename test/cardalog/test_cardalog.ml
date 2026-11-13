@@ -2862,27 +2862,41 @@ let test_cli_version _ =
   in
   assert_equal ~printer:string_of_int ~msg:"cardalog version exit 0" 0 status
 
-(** FAM-1: `explain` served the retired bounded-auth route. Preparing the
-    retired fixture now fails with CLOG-SURFACE-RETIRED (API), and the
-    binary refuses it the same way. *)
+(** [cardalog explain] prints bounded-auth JSON explanation. The fixture
+    carries free atoms in key slots, so FAM-2 refuses it with the located
+    CLOG-E2013 key error on the live typed route (API and binary agree). *)
 let test_cli_explain _ =
   let path =
     Filename.concat cardalog_project_root
       "test/cardalog/fixtures/lc2_bounded_auth.clog"
   in
   (match Cardalog_tooling.prepare_bounded_auth ~input_file:path with
-  | Ok _ -> assert_failure "retired bounded-auth fixture must not prepare"
+  | Ok _ -> assert_failure "atom-keyed fixture must not prepare"
   | Error message ->
-      assert_bool "explain prepare retires with CLOG-SURFACE-RETIRED"
-        (contains_substr message "CLOG-SURFACE-RETIRED"));
+      assert_bool "explain prepare refuses free atoms with CLOG-E2013"
+        (contains_substr message "CLOG-E2013"));
   skip_if (not (Sys.file_exists cardalog_exe))
     "cardalog_main.exe not built";
-  let status =
-    Sys.command
-      (Printf.sprintf "%s explain %s >/dev/null 2>&1"
-         (Filename.quote cardalog_exe) (Filename.quote path))
-  in
-  assert_equal ~printer:string_of_int ~msg:"cardalog explain exits 1" 1 status
+  let err_tmp = Filename.temp_file "cardalog_cli_explain" ".err" in
+  Fun.protect
+    ~finally:(fun () -> try Sys.remove err_tmp with _ -> ())
+    (fun () ->
+      let status =
+        Sys.command
+          (Printf.sprintf "%s explain %s >/dev/null 2>%s"
+             (Filename.quote cardalog_exe) (Filename.quote path)
+             (Filename.quote err_tmp))
+      in
+      assert_equal ~printer:string_of_int ~msg:"cardalog explain exits 1" 1
+        status;
+      let err =
+        let ic = open_in_bin err_tmp in
+        Fun.protect
+          ~finally:(fun () -> close_in_noerr ic)
+          (fun () -> really_input_string ic (in_channel_length ic))
+      in
+      assert_bool "cardalog explain reports CLOG-E2013"
+        (contains_substr err "CLOG-E2013"))
 
 (** [cardalog compile] lowers locked residual UPLC by default. *)
 let test_cli_compile _ =
@@ -5305,8 +5319,10 @@ let test_surface_context_inject_rule _ =
 
     Each shipped example under [examples/cardalog/] (top level, not
     [legacy/]) is compiled through [Cardalog_tooling.compile_bounded_auth]
-    and asserted to produce residual UPLC with a trustworthy source map.
-    The binary layer is covered by [make examples-cardalog]. *)
+    and asserted to produce residual UPLC with a trustworthy source map,
+    except [bounded_auth.clog], which keeps free atoms in key slots and
+    pins the FAM-2 CLOG-E2013 refusal. The binary layer is covered by
+    [make examples-cardalog]. *)
 
 let assert_bounded_auth_example ~(label : string) (name : string) =
   let path =
@@ -5326,9 +5342,9 @@ let assert_bounded_auth_example ~(label : string) (name : string) =
       assert_equal "[RESIDUAL-SC]"
         (Backend_artifacts.cli_stamp_of_option artifact.residual_mode)
 
-(** FAM-1: the bounded-auth example stays on the retired typed route, so
-    the default compile route retires it with CLOG-SURFACE-RETIRED
-    instead of producing an artifact. *)
+(** The bounded-auth example keeps free atoms in key slots on the live
+    typed route, so the default compile route refuses it with the located
+    CLOG-E2013 key error instead of producing an artifact. *)
 let test_example_bounded_auth _ =
   let path =
     Filename.concat
@@ -5336,10 +5352,10 @@ let test_example_bounded_auth _ =
       "bounded_auth.clog"
   in
   match Cardalog_tooling.compile_bounded_auth ~input_file:path with
-  | Ok _artifact -> assert_failure "bounded_auth.clog must not compile on the retired route"
+  | Ok _artifact -> assert_failure "bounded_auth.clog must not compile with free atoms"
   | Error message ->
-      assert_bool "bounded-auth retires with CLOG-SURFACE-RETIRED"
-        (contains_substr message "CLOG-SURFACE-RETIRED")
+      assert_bool "bounded-auth refuses free atoms with CLOG-E2013"
+        (contains_substr message "CLOG-E2013")
 
 let test_example_shared_signer _ =
   assert_bounded_auth_example ~label:"example-shared-signer" "shared_signer"
