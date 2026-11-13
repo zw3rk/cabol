@@ -1109,7 +1109,8 @@ let contract_compile_with_flags ~tool rest =
              ~default:Cabol_common.Optimization_level.default)
           check_policy
       in
-      Adabasic_contract_cli.run_with ~check_policy ?requested_optimization rest
+      Adabasic_contract_cli.run_with ~check_policy ~check_cli
+        ?requested_optimization rest
 
 let main () =
   match Array.to_list Sys.argv with
