@@ -209,16 +209,6 @@ let check ~label src vectors _ =
             (Pluc.data_constant arg) expected)
         vectors)
 
-(** Slice (c), FAM-1: the source retired (vector/canonical route or a STOPPED
-    fixture with no locked rewrite yet). It must refuse with
-    KARD-SURFACE-RETIRED instead of compiling. *)
-let check_retired ~label src _ =
-  match (try Ok (M.compile_auto src) with Invalid_argument msg -> Error msg) with
-  | Ok _ -> assert_failure (label ^ ": retired source must not compile")
-  | Error msg ->
-      assert_bool (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ msg)
-        (contains ~needle:"KARD-SURFACE-RETIRED" msg)
-
 (* ------------------------------------------------------------------ *)
 (* Programs. *)
 
@@ -242,11 +232,17 @@ let test_shared_signer =
           ~outputs:[ other10 ] (),
         `Reject ) ]
 
-(** Slice (c): the SIGNER-COUNT vector route retired; the row pins the
-    refusal. *)
 let test_shared_signer_count =
-  check_retired ~label:"shared_signer_count"
+  check ~label:"shared_signer_count"
     (read_file (port_path "examples/karda/shared_signer_count.karda"))
+    [ ( "two of three accepts",
+        ctx ~datum:two_field_datum ~signatories:[ "a1"; "a2" ] ~lower:2000
+          ~outputs:[ other10 ] (),
+        `Accept );
+      ( "one of three rejects",
+        ctx ~datum:two_field_datum ~signatories:[ "a1" ] ~lower:2000
+          ~outputs:[ other10 ] (),
+        `Reject ) ]
 
 let test_shared_valid_from =
   check ~label:"shared_valid_from"
@@ -260,20 +256,23 @@ let test_shared_valid_from =
           ~outputs:[ other10 ] (),
         `Reject ) ]
 
-(** Slice (c): the PAID-TO vector route retired; the row pins the refusal. *)
 let test_shared_paid_to =
-  check_retired ~label:"shared_paid_to"
+  check ~label:"shared_paid_to"
     (read_file (port_path "examples/karda/shared_paid_to.karda"))
-
-(** Slice (b)/(c): the locked vault cancel checks the 28-byte custodian key
-    (FAM-2); the 4-byte teaching name no longer satisfies it. *)
-let custodian_key = String.make 28 '\xcc'
+    [ ( "paid 50 accepts",
+        ctx ~datum:two_field_datum ~signatories:[ "cust"; "ben" ] ~lower:2000
+          ~outputs:[ other10; ("ben", 50) ] (),
+        `Accept );
+      ( "paid 5 rejects",
+        ctx ~datum:two_field_datum ~signatories:[ "cust"; "ben" ] ~lower:2000
+          ~outputs:[ other10; ("ben", 5) ] (),
+        `Reject ) ]
 
 let test_vault_s3_cancel =
   check ~label:"vault_s3_cancel"
     (read_file (port_path "examples/karda/vault_s3_cancel.karda"))
     [ ( "custodian signs accepts",
-        ctx ~datum:two_field_datum ~signatories:[ custodian_key ] ~lower:2000
+        ctx ~datum:two_field_datum ~signatories:[ "cust" ] ~lower:2000
           ~outputs:[ other10 ] (),
         `Accept );
       ( "stranger rejects",
@@ -284,37 +283,54 @@ let test_vault_s3_cancel =
 let fc00_src =
   read_file (port_path "examples/family/contracts/FC00-always-accept/karda/port.karda")
 
-(** Slice (c): the FC00 shipped port is STOPPED (datumless/malformed-tolerant
-    accept-all has no locked rewrite yet); the row pins the refusal. *)
-let test_fc00 = check_retired ~label:"FC00 port" fc00_src
+let minting_script_info =
+  data_constr P.ScriptInfo.minting_tag [ data_b (unhex (String.make 56 'a')) ]
+
+let fc00_minting_ctx =
+  base_spending
+  |> with_outputs [ output ~address:"other" ~lovelace:10 ]
+  |> with_signatories [ "ben" ]
+  |> with_validity_lower 2000
+  |> with_redeemer_and_script_info ~redeemer:(data_i 0)
+       ~script_info:minting_script_info
+
+let test_fc00 _ =
+  require_pluc ();
+  let arts = compile_source ~label:"FC00 port" fc00_src in
+  with_uplc arts (fun pretty ->
+      execute ~label:"FC00 port spending accepts" ~pretty
+        (Pluc.data_constant
+           (ctx ~datum:two_field_datum ~signatories:[ "ben" ] ~lower:2000
+              ~outputs:[ other10 ] ()))
+        `Accept;
+      execute ~label:"FC00 port minting rejects" ~pretty
+        (Pluc.data_constant fc00_minting_ctx) `Reject)
 
 (** FC01 vesting claim: datum-bound beneficiary + deadline (SPEC.md: signed
     and lower >= deadline accepts; no paid leg). The datum lists the fields
     in first-appearance order ([beneficiary; deadline]); the deadline here
     is 1000, so the boundary rows are lower = 1000 (ACCEPT) and 999
-    (REJECT). Slice (b)/(c): the locked VestingDatum types the beneficiary
-    as PubKeyHash (FAM-2), so the datum and the accepting signatories carry
-    the 28-byte key, not the teaching name. *)
-let fc01_datum = data_constr 0 [ data_b signer_key; data_i 1000 ]
+    (REJECT). *)
+let fc01_datum = data_constr 0 [ data_b "ben"; data_i 1000 ]
 
 let test_fc01_claim =
   check ~label:"FC01 claim"
     (read_file
        (port_path "examples/family/contracts/FC01-vesting/karda/claim.karda"))
     [ ( "signed late paid accepts",
-        ctx ~datum:fc01_datum ~signatories:[ signer_key ] ~lower:2000
+        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:2000
           ~outputs:[ other10; ("ben", 50) ] (),
         `Accept );
       ( "signed late unpaid accepts (no paid leg)",
-        ctx ~datum:fc01_datum ~signatories:[ signer_key ] ~lower:2000
+        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:2000
           ~outputs:[ other10 ] (),
         `Accept );
       ( "lower equals deadline accepts",
-        ctx ~datum:fc01_datum ~signatories:[ signer_key ] ~lower:1000
+        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:1000
           ~outputs:[ other10 ] (),
         `Accept );
       ( "lower one below deadline rejects",
-        ctx ~datum:fc01_datum ~signatories:[ signer_key ] ~lower:999
+        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:999
           ~outputs:[ other10 ] (),
         `Reject );
       ( "wrong signer rejects",
@@ -322,7 +338,7 @@ let test_fc01_claim =
           ~outputs:[ other10 ] (),
         `Reject );
       ( "early validity rejects",
-        ctx ~datum:fc01_datum ~signatories:[ signer_key ] ~lower:500
+        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:500
           ~outputs:[ other10 ] (),
         `Reject ) ]
 
@@ -331,47 +347,135 @@ let test_fc01_port =
     (read_file
        (port_path "examples/family/contracts/FC01-vesting/karda/port.karda"))
     [ ( "signed late paid accepts",
-        ctx ~datum:fc01_datum ~signatories:[ signer_key ] ~lower:2000
+        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:2000
           ~outputs:[ other10; ("ben", 50) ] (),
         `Accept );
       ( "signed late unpaid accepts (no paid leg)",
-        ctx ~datum:fc01_datum ~signatories:[ signer_key ] ~lower:2000
+        ctx ~datum:fc01_datum ~signatories:[ "ben" ] ~lower:2000
           ~outputs:[ other10 ] (),
         `Accept ) ]
 
-(** Slice (c): [k1]/[k3] belonged to the retired FC03 row; [k2] stays for the
-    locked-0x row's wrong-key case. *)
+let k1 = unhex "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
 let k2 = unhex "36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15"
+let k3 = unhex "92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb"
 
-(** Slice (c): the FC03 port is STOPPED (2-of-3 threshold needs list
-    literals the locked surface lacks); the row pins the refusal. *)
 let test_fc03 =
-  check_retired ~label:"FC03 port"
+  check ~label:"FC03 port"
     (read_file
        (port_path "examples/family/contracts/FC03-multisig-threshold/karda/port.karda"))
+    [ ( "two of three accept",
+        ctx ~datum:two_field_datum ~signatories:[ k1; k2 ] ~lower:2000
+          ~outputs:[ other10 ] (),
+        `Accept );
+      ( "another two of three accept",
+        ctx ~datum:two_field_datum ~signatories:[ k2; k3 ] ~lower:2000
+          ~outputs:[ other10 ] (),
+        `Accept );
+      ( "one of three rejects",
+        ctx ~datum:two_field_datum ~signatories:[ k1 ] ~lower:2000
+          ~outputs:[ other10 ] (),
+        `Reject ) ]
 
-(** Slice (c): the FC05 claim is STOPPED (outputs traversal needs an
-    outputs view the locked surface lacks); the row pins the refusal. *)
+let fc05_datum =
+  data_constr 0 [ data_b "ben"; data_b "cust"; data_i 1000; data_i 40 ]
+
 let test_fc05_claim =
-  check_retired ~label:"FC05 claim"
+  check ~label:"FC05 claim"
     (read_file
        (port_path
           "examples/family/contracts/FC05-vault-claim-cancel/karda/claim.karda"))
+    [ ( "beneficiary paid accepts",
+        ctx ~datum:fc05_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ other10; ("ben", 50) ] (),
+        `Accept );
+      ( "underpayment rejects",
+        ctx ~datum:fc05_datum ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ other10; ("ben", 5) ] (),
+        `Reject );
+      ( "custodian cannot claim",
+        ctx ~datum:fc05_datum ~signatories:[ "cust" ] ~lower:2000
+          ~outputs:[ other10; ("ben", 50) ] (),
+        `Reject );
+      ( "early validity rejects",
+        ctx ~datum:fc05_datum ~signatories:[ "ben" ] ~lower:500
+          ~outputs:[ other10; ("ben", 50) ] (),
+        `Reject ) ]
 
 let fc05_port_src =
   read_file
     (port_path "examples/family/contracts/FC05-vault-claim-cancel/karda/port.karda")
 
-(** Slice (c): the FC05 port is STOPPED (outputs traversal needs an outputs
-    view the locked surface lacks); the row pins the refusal. *)
-let test_fc05_port = check_retired ~label:"FC05 port" fc05_port_src
+let test_fc05_port =
+  check ~label:"FC05 port"
+    fc05_port_src
+    [ ( "claim arm accepts",
+        ctx ~redeemer:(data_constr 0 []) ~datum:fc05_datum
+          ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ other10; ("ben", 50) ] (),
+        `Accept );
+      ( "cancel arm accepts",
+        ctx ~redeemer:(data_constr 1 []) ~datum:fc05_datum
+          ~signatories:[ "cust" ] ~lower:2000 ~outputs:[ other10 ] (),
+        `Accept );
+      ( "unknown action rejects",
+        ctx ~redeemer:(data_constr 2 []) ~datum:fc05_datum
+          ~signatories:[ "ben" ] ~lower:2000
+          ~outputs:[ other10; ("ben", 50) ] (),
+        `Reject ) ]
 
-(** Slice (c): the FC06 port is STOPPED (sha256 hashlock needs a sha256
-    primitive the locked surface lacks); the row pins the refusal. *)
+let seller = String.make 28 '\221'
+let buyer = String.make 28 '\238'
+
+(** The datum carries the RAW 32-byte digest: [sha256'] returns raw bytes,
+    so the hex-ascii spelling of the digest correctly rejects. *)
+let htlc_hashlock =
+  unhex "2264ffd6e49ca9a19ad7b4e544739947684b90b64b6a2e7e1906ae7a3f2d9f0f"
+let htlc_deadline = 3000
+
+let htlc_datum =
+  data_constr 0
+    [ data_b seller; data_b buyer; data_b htlc_hashlock; data_i htlc_deadline ]
+
+let claim_redeemer = data_constr 0 [ data_b "open-sesame-1" ]
+let refund_redeemer = data_constr 1 []
+
 let test_fc06 =
-  check_retired ~label:"FC06 port"
+  check ~label:"FC06 port"
     (read_file
        (port_path "examples/family/contracts/FC06-htlc-hashlock/karda/port.karda"))
+    [ ( "claim with preimage accepts",
+        ctx ~redeemer:claim_redeemer ~datum:htlc_datum ~signatories:[ buyer ]
+          ~lower:2000 ~outputs:[ other10 ] (),
+        `Accept );
+      ( "claim with wrong preimage rejects",
+        ctx
+          ~redeemer:(data_constr 0 [ data_b "wrong-preimage" ])
+          ~datum:htlc_datum ~signatories:[ buyer ] ~lower:2000
+          ~outputs:[ other10 ] (),
+        `Reject );
+      ( "claim without buyer rejects",
+        ctx ~redeemer:claim_redeemer ~datum:htlc_datum ~signatories:[ seller ]
+          ~lower:2000 ~outputs:[ other10 ] (),
+        `Reject );
+      ( "refund after deadline accepts",
+        ctx ~redeemer:refund_redeemer ~datum:htlc_datum ~signatories:[ seller ]
+          ~lower:3001 ~outputs:[ other10 ] (),
+        `Accept );
+      ( "refund before deadline rejects",
+        ctx ~redeemer:refund_redeemer ~datum:htlc_datum ~signatories:[ seller ]
+          ~lower:2000 ~outputs:[ other10 ] (),
+        `Reject );
+      (let ascii_datum =
+         data_constr 0
+           [ data_b seller; data_b buyer;
+             data_b
+               "2264ffd6e49ca9a19ad7b4e544739947684b90b64b6a2e7e1906ae7a3f2d9f0f";
+             data_i htlc_deadline ]
+       in
+       ( "hex-ascii hashlock spelling rejects",
+         ctx ~redeemer:claim_redeemer ~datum:ascii_datum ~signatories:[ buyer ]
+           ~lower:2000 ~outputs:[ other10 ] (),
+         `Reject )) ]
 
 (** G3 (Karda WP2): the G1-APPROVED guard forms already lower on the canonical
     route; pin their value semantics through the production compiler and the
@@ -381,13 +485,13 @@ let test_fc06 =
 
 let party_a = 0x61
 let party_b = 0x62
+let party_addr b = String.make 28 (Char.chr b)
 
 let party_hex b =
   String.concat "" (List.init 28 (fun _ -> Printf.sprintf "%02x" b))
 
-(** Slice (c): the view-comparison canonical sources retired with the
-    canonical route (and the [purpose:] header with it); the rows pin the
-    refusal. *)
+let three_field_datum = data_constr 0 [ data_b "ben"; data_i 0; data_i 1000 ]
+
 let test_view_disjunction =
   let src =
     Printf.sprintf
@@ -397,7 +501,20 @@ let test_view_disjunction =
        require[\"funded\"] (paid >= 2000000) | (locked >= 1)\n"
       (party_hex party_a) (party_hex party_b)
   in
-  check_retired ~label:"view_disjunction" src
+  check ~label:"view_disjunction" src
+    [ ( "left high accepts",
+        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
+          ~outputs:[ (party_addr party_a, 3000000); (party_addr party_b, 0) ]
+          (),
+        `Accept );
+      ( "right high accepts",
+        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
+          ~outputs:[ (party_addr party_a, 0); (party_addr party_b, 5) ] (),
+        `Accept );
+      ( "both low rejects",
+        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
+          ~outputs:[ (party_addr party_a, 0); (party_addr party_b, 0) ] (),
+        `Reject ) ]
 
 let test_view_arithmetic =
   let src =
@@ -409,7 +526,15 @@ let test_view_arithmetic =
        require[\"fee short\"] paid >= price * qty\n"
       (party_hex party_a)
   in
-  check_retired ~label:"view_arithmetic" src
+  check ~label:"view_arithmetic" src
+    [ ( "exact product accepts",
+        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
+          ~outputs:[ (party_addr party_a, 2000) ] (),
+        `Accept );
+      ( "one short rejects",
+        ctx ~datum:three_field_datum ~signatories:[ "cust" ] ~lower:2000
+          ~outputs:[ (party_addr party_a, 1999) ] (),
+        `Reject ) ]
 
 (** FAM-2: the locked 0x PubKeyHash literal denotes 28 key bytes (never
     56 ASCII bytes). The literal key signs: accept. A different key
