@@ -491,9 +491,13 @@ let test_route_inventory _ =
          (Ir.purpose_accept ~name:"inv"
             ~purpose:Cabol_kernel.Script_context.Spending))
         .artifacts);
+  (* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals; the "ab"
+     hex decodes to 28 0xab bytes. *)
   classify "residual_sc_surface-fixture" `Disabled (fun () ->
       match
-        RSS.try_compile "REQUIRE HAS_SIGNER beneficiary\nACCEPT\n"
+        RSS.try_compile
+          (Printf.sprintf "REQUIRE HAS_SIGNER %s\nACCEPT\n"
+             (String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')))
       with
       | None -> assert_failure "residual_sc_surface fixture did not compile"
       | Some outcome -> outcome.artifacts);
