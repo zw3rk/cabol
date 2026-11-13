@@ -17752,7 +17752,20 @@ let test_generator_lowers_list_data_function_theorem_operands _ =
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx)";
   assert_not_contains spec
-    "opaque cabolData_function_list_data_beneficiary_pkh__deadline_timestamp__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh__"
+    "opaque cabolData_function_list_data_beneficiary_pkh__deadline_timestamp__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh__";
+  assert_contains lean
+    "    try cases spendingDatum with\n    | Constr spendingDatumTag spendingDatumFields =>";
+  assert_contains lean "| Map spendingDatumMap =>";
+  assert_contains lean "| List spendingDatumList =>";
+  assert_contains lean "| I spendingDatumInteger =>";
+  assert_contains lean "| B spendingDatumBytes =>";
+  assert_contains lean
+    "    try cases spendingDatumFields with\n    | nil =>";
+  assert_contains lean
+    "    | cons spendingDatumField_0 spendingDatumFieldRest =>";
+  assert_not_contains lean "try rename_i spendingDatumTag spendingDatumFields";
+  assert_not_contains lean
+    "try rename_i spendingDatumField_0 spendingDatumFieldRest"
 
 let test_generator_lowers_constr_data_function_theorem_operands _ =
   let program =
@@ -17778,7 +17791,20 @@ let test_generator_lowers_constr_data_function_theorem_operands _ =
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx)";
   assert_not_contains spec
-    "opaque cabolData_function_constr_data_2__function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh___"
+    "opaque cabolData_function_constr_data_2__function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___function_b_data_beneficiary_pkh___";
+  assert_contains lean
+    "    try cases spendingDatum with\n    | Constr spendingDatumTag spendingDatumFields =>";
+  assert_contains lean "| Map spendingDatumMap =>";
+  assert_contains lean "| List spendingDatumList =>";
+  assert_contains lean "| I spendingDatumInteger =>";
+  assert_contains lean "| B spendingDatumBytes =>";
+  assert_contains lean
+    "    try cases spendingDatumFields with\n    | nil =>";
+  assert_contains lean
+    "    | cons spendingDatumField_0 spendingDatumFieldRest =>";
+  assert_not_contains lean "try rename_i spendingDatumTag spendingDatumFields";
+  assert_not_contains lean
+    "try rename_i spendingDatumField_0 spendingDatumFieldRest"
 
 let test_generator_lowers_list_accessor_function_theorem_operands _ =
   let program =
@@ -17812,7 +17838,20 @@ let test_generator_lowers_list_accessor_function_theorem_operands _ =
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx)";
   assert_not_contains spec
-    "opaque cabolData_function_head_list_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___"
+    "opaque cabolData_function_head_list_function_list_data_beneficiary_pkh__function_i_data_deadline_timestamp___";
+  assert_contains lean
+    "    try cases spendingDatum with\n    | Constr spendingDatumTag spendingDatumFields =>";
+  assert_contains lean "| Map spendingDatumMap =>";
+  assert_contains lean "| List spendingDatumList =>";
+  assert_contains lean "| I spendingDatumInteger =>";
+  assert_contains lean "| B spendingDatumBytes =>";
+  assert_contains lean
+    "    try cases spendingDatumFields with\n    | nil =>";
+  assert_contains lean
+    "    | cons spendingDatumField_0 spendingDatumFieldRest =>";
+  assert_not_contains lean "try rename_i spendingDatumTag spendingDatumFields";
+  assert_not_contains lean
+    "try rename_i spendingDatumField_0 spendingDatumFieldRest"
 
 let test_generator_lowers_address_value_function_theorem_operands _ =
   let program =

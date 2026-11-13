@@ -1153,7 +1153,13 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         | names -> String.concat " " names ^ " ⊢"
       in
       Printf.sprintf
-        "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n  cases scriptInfo <;>\n    simp at %s\n  rename_i ownTxOutRef ownDatum\n  all_goals\n    cases ownDatum <;>\n      try simp at %s\n    try contradiction\n  all_goals\n    try rename_i spendingDatum\n    try cases spendingDatum <;>\n      try simp at %s\n    try contradiction\n    try rename_i spendingDatumTag spendingDatumFields\n  all_goals\n    try cases spendingDatumFields <;>\n      try simp at %s\n    try contradiction\n    try rename_i spendingDatumField_0 spendingDatumFieldRest\n  all_goals\n    try cases spendingDatumFieldRest <;>\n      try simp at %s\n    try contradiction\n    try rename_i spendingDatumField_1 spendingDatumFieldRest1\n  all_goals\n    cases redeemer\n  all_goals\n    try simp at %s\n    try contradiction\n    try rename_i redeemerTag redeemerFields\n  all_goals\n    try cases redeemerFields <;>\n      try simp at %s\n    try contradiction\n  all_goals\n    try cases txInfoInputs <;>\n      try simp at %s\n    try contradiction\n    try rename_i inputData1 inputRest\n  all_goals\n    try cases inputRest <;>\n      try simp at %s\n    try contradiction\n  all_goals\n    try (rcases inputData1 with ⟨inputOutRef, inputResolved⟩)\n    try (rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩)\n    try simp at %s\n"
+        "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n  cases scriptInfo <;>\n    simp at %s\n  rename_i ownTxOutRef ownDatum\n  all_goals\n    cases ownDatum <;>\n      try simp at %s\n    try contradiction\n  all_goals\n    try rename_i spendingDatum\n    try cases spendingDatum with\n    | Constr spendingDatumTag spendingDatumFields =>\n      try simp at %s\n      try contradiction\n    | Map spendingDatumMap =>\n      try simp at %s\n      try contradiction\n    | List spendingDatumList =>\n      try simp at %s\n      try contradiction\n    | I spendingDatumInteger =>\n      try simp at %s\n      try contradiction\n    | B spendingDatumBytes =>\n      try simp at %s\n      try contradiction\n  all_goals\n    try cases spendingDatumFields with\n    | nil =>\n      try simp at %s\n      try contradiction\n    | cons spendingDatumField_0 spendingDatumFieldRest =>\n      try simp at %s\n      try contradiction\n  all_goals\n    try cases spendingDatumFieldRest with\n    | nil =>\n      try simp at %s\n      try contradiction\n    | cons spendingDatumField_1 spendingDatumFieldRest1 =>\n      try simp at %s\n      try contradiction\n  all_goals\n    cases redeemer\n  all_goals\n    try simp at %s\n    try contradiction\n    try rename_i redeemerTag redeemerFields\n  all_goals\n    try cases redeemerFields <;>\n      try simp at %s\n    try contradiction\n  all_goals\n    try cases txInfoInputs <;>\n      try simp at %s\n    try contradiction\n    try rename_i inputData1 inputRest\n  all_goals\n    try cases inputRest <;>\n      try simp at %s\n    try contradiction\n  all_goals\n    try (rcases inputData1 with ⟨inputOutRef, inputResolved⟩)\n    try (rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩)\n    try simp at %s\n"
+        fact_names
+        fact_names
+        fact_names
+        fact_names
+        fact_names
+        fact_names
         fact_names
         fact_names
         fact_names
@@ -2097,11 +2103,12 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
                   Printf.sprintf "spendingDatumFieldRest%d" index
               in
               Printf.sprintf
-                "  all_goals\n    try cases %s <;>\n      try simp at %s ⊢\n    try contradiction\n    try rename_i %s %s\n%s"
+                "  all_goals\n    try cases %s with\n    | nil =>\n      try simp at %s ⊢\n      try contradiction\n    | cons %s %s =>\n      try simp at %s ⊢\n      try contradiction\n%s"
                 list_name
                 fact_names
                 field_name
                 rest_name
+                fact_names
                 (field_list_split (index + 1) rest_name)
           in
           let type_splits =
@@ -2121,7 +2128,11 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             |> String.concat ""
           in
           Printf.sprintf
-            "  all_goals\n    try rename_i spendingDatum\n    try cases spendingDatum <;>\n      try simp at %s ⊢\n    try contradiction\n    try rename_i spendingDatumTag spendingDatumFields\n"
+            "  all_goals\n    try rename_i spendingDatum\n    try cases spendingDatum with\n    | Constr spendingDatumTag spendingDatumFields =>\n      try simp at %s ⊢\n      try contradiction\n    | Map spendingDatumMap =>\n      try simp at %s ⊢\n      try contradiction\n    | List spendingDatumList =>\n      try simp at %s ⊢\n      try contradiction\n    | I spendingDatumInteger =>\n      try simp at %s ⊢\n      try contradiction\n    | B spendingDatumBytes =>\n      try simp at %s ⊢\n      try contradiction\n"
+            fact_names
+            fact_names
+            fact_names
+            fact_names
             fact_names
           ^ field_list_split 0 "spendingDatumFields"
           ^ type_splits
