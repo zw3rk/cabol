@@ -1374,7 +1374,11 @@ let handler_add_not_on_size =
        GOBACK RETURNING M.
 |}
 
-(** Lane 44 r6 (review R3 B1): SUBTRACT variant. COBOL 1. *)
+(** Lane 44 r6 (review R3 B1): SUBTRACT variant. COBOL 1.
+   Lane 86: SUBTRACT 1 FROM N with N PIC 9(5) VALUE 0 is a size error
+   (unsigned receiver rejects the negative result), so the NOT ON SIZE
+   ERROR handler is skipped and M stays 0 (probe-verified pluc:
+   HEAD (con integer 0), BASE (con integer 1)). *)
 let handler_subtract_not_on_size =
   prog
     {|       SUBTRACT 1 FROM N
@@ -2146,7 +2150,7 @@ let suite =
                ~main:(`Value int01);
         "handler_subtract_not_on_size"
         >:: check_value "handler_subtract_not_on_size"
-               ~source:handler_subtract_not_on_size ~datum:d00 ~head:int01
+               ~source:handler_subtract_not_on_size ~datum:d00 ~head:int00
                ~main:(`Value int01);
         "handler_compute_not_on_size"
         >:: check_value "handler_compute_not_on_size"

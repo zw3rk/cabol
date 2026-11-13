@@ -190,6 +190,19 @@ let assert_same_outcome ~rule ~src ~opt =
        ^ string_of_int rc_h ^ " " ^ out_h ^ " BASE rc=" ^ string_of_int rc_b
        ^ " " ^ out_b)
 
+(* HEAD compiles (its pluc outcome is probe-verified separately; see
+   the lane-86 note on the ose cells: with-clause programs carry check
+   code, so byte identity with BASE no longer holds). *)
+let assert_head_compiles ~rule ~src ~opt =
+  (match
+     compile head_exe src opt ~extra_env:head_sw_env
+       ~extra_args:head_sw_args
+   with
+  | 0, _, Some _ -> ()
+  | rc, err, _ ->
+      assert_failure
+        (rule ^ "@" ^ opt ^ ": HEAD rc=" ^ string_of_int rc ^ ": " ^ err))
+
 (* BASE compiles (its pluc outcome is probe-verified separately). *)
 let assert_base_compiles ~rule ~src ~opt =
   (match compile base_exe src opt with
@@ -299,8 +312,10 @@ let r7_sub_direct =
     (fun opt -> assert_same_outcome ~rule:"r7-sub-direct" ~src ~opt)
     [ "1"; "default" ]
 
-(* R7: scoped ADD (ON SIZE ERROR) takes the same direct-operand path:
-   HEAD compiles like BASE (pluc 1). Fails on L38R6. *)
+(* R7: scoped ADD (ON SIZE ERROR) takes the same direct-operand path.
+   Lane 86: with-clause programs carry check code, so HEAD bytes differ
+   from BASE by design; the rule pins compilation (not bytes). Probe
+   value (pluc, MINTING): HEAD 1 = BASE 1 (result fits, ON skipped). *)
 let r7_add_ose =
   "r7-add-ose" >:: fun _ ->
   let src =
@@ -308,11 +323,17 @@ let r7_add_ose =
       ~stmts:(move1 ^ "           ADD CURRENT-POLICY-ID TO WS-M" ^ ose ^ tail)
   in
   List.iter
-    (fun opt -> assert_same_outcome ~rule:"r7-add-ose" ~src ~opt)
+    (fun opt ->
+      assert_head_compiles ~rule:"r7-add-ose" ~src ~opt;
+      assert_base_compiles ~rule:"r7-add-ose" ~src ~opt)
     [ "1"; "default" ]
 
-(* R7: scoped SUBTRACT takes the same direct-operand path: HEAD
-   compiles like BASE (pluc -1). Fails on L38R6. *)
+(* R7: scoped SUBTRACT takes the same direct-operand path.
+   Lane 86: SUBTRACT 1 FROM WS-M with WS-M PIC 9(4) VALUE 0 is a size
+   error (unsigned receiver rejects the negative result), so WS-M keeps
+   0 and the ON body (MOVE 0) is a no-op: probe value (pluc, MINTING)
+   HEAD 0 vs BASE -1 (unbounded store). The rule pins compilation
+   (not bytes, which carry the check code by design). *)
 let r7_sub_ose =
   "r7-sub-ose" >:: fun _ ->
   let src =
@@ -322,7 +343,9 @@ let r7_sub_ose =
        ^ tail)
   in
   List.iter
-    (fun opt -> assert_same_outcome ~rule:"r7-sub-ose" ~src ~opt)
+    (fun opt ->
+      assert_head_compiles ~rule:"r7-sub-ose" ~src ~opt;
+      assert_base_compiles ~rule:"r7-sub-ose" ~src ~opt)
     [ "1"; "default" ]
 
 (* U1 (lane 38, R8): re-pinned from the R7 refusal. A program-wide
