@@ -14,8 +14,10 @@
    output twice in one list), so each count walk keeps a walk-local
    seen-list of row values and skips rows it has already counted;
    equal row values under fixed outer bindings are equal bindings.
-   Written duplicate facts keep per-path counting (each written clause
-   is a derivation), as before.
+   Clause paths whose head tuple (the call actuals) is already counted
+   are likewise skipped: equal head tuples under fixed outer bindings
+   are equal bindings, matching the reference route's set semantics.
+   A clause that never binds an actual keeps per-path counting.
 
    The fold spine mirrors the boolean spine with a fold continuation
    ([fk]) that carries the running accumulator: each clause path runs
@@ -419,7 +421,11 @@ and fold_imported scope (span : Builder.span) (loc : Syntax.span) bound mode
   match List.assoc_opt (name, arity) scope.libraries with
   | Some clauses when owned_endpoint_reader name ->
       fold_or_clauses scope ~owned_reader:true span loc bound mode clauses args fk
-  | Some clauses -> fold_clauses scope span loc bound mode clauses args fk
+  | Some clauses ->
+      let* seen0 =
+        with_prim scope span C.PMkNilData [ Builder.unit span ] (fun nil -> Ok nil)
+      in
+      fold_clauses scope span loc bound mode clauses args ~seen:seen0 fk
   | None -> (
       match Locked_schema.find_primitive scope.env name with
       | Some builtin ->
@@ -466,18 +472,87 @@ and fold_primitive scope (span : Builder.span) (loc : Syntax.span) bound
         (Printf.sprintf "cannot lower: builtin `%s` lowers with its M3 family"
            (Locked_primitive.to_string builtin))
 
+(* Encode one call actual under the post-body bindings as Data for
+   the clause-level distinct-row seen-list. Returns None when the
+   actual is a variable the clause never bound: that path keeps
+   per-path counting. *)
+and encode_actual_key scope (span : Builder.span) (loc : Syntax.span) bound
+    (actual : T.call_arg) k =
+  let* resolved =
+    match actual with
+    | T.A_var name -> (
+        match resolve_binding bound name with
+        | None -> Ok None
+        | Some resolved -> Ok (Some resolved))
+    | T.A_int _ | T.A_string _ | T.A_pkh _ -> (
+        match term_of_literal scope span loc actual with
+        | Ok resolved -> Ok (Some resolved)
+        | Error _ as error -> error)
+    | T.A_atom value ->
+        lower_error loc
+          (Printf.sprintf "cannot lower: atom `%s` has no on-chain meaning" value)
+  in
+  match resolved with
+  | None -> k None
+  | Some (arep, aterm) ->
+      encode_seen_key scope span arep aterm (fun data -> k (Some data))
+
+(* Encode the call actuals as one Data value (a Constr tuple) for the
+   clause-level distinct-row seen-list: equal head tuples under fixed
+   outer bindings are equal bindings. *)
+and encode_actuals_key scope (span : Builder.span) (loc : Syntax.span) bound
+    (actuals : T.call_arg list) k =
+  let rec fields k' = function
+    | [] ->
+        with_prim scope span C.PMkNilData [ Builder.unit span ] (fun nil -> k' nil)
+    | actual :: rest ->
+        encode_actual_key scope span loc bound actual (function
+          | None -> k None
+          | Some data ->
+              fields
+                (fun rest_data ->
+                  with_prim scope span C.PMkCons [ data; rest_data ]
+                    (fun field_list -> k' field_list))
+                rest)
+  in
+  fields
+    (fun field_list ->
+      with_prim scope span C.PConstrData
+        [ Builder.integer span Z.zero; field_list ]
+        (fun key -> k (Some key)))
+    actuals
+
 and fold_call scope (span : Builder.span) (loc : Syntax.span) bound mode name
     arity actuals (fk : fk) =
   let actuals = freshen_wildcards scope actuals in
   match List.assoc_opt (name, arity) scope.helpers with
   | None | Some [] -> Ok (fail_term mode span)
-  | Some clauses -> fold_clauses scope span loc bound mode clauses actuals fk
+  | Some clauses ->
+      let* seen0 =
+        with_prim scope span C.PMkNilData [ Builder.unit span ] (fun nil -> Ok nil)
+      in
+      fold_clauses scope span loc bound mode clauses actuals ~seen:seen0 fk
 
 and fold_clauses scope (span : Builder.span) (loc : Syntax.span) bound mode
-    (clauses : T.clause list) actuals (fk : fk) =
+    (clauses : T.clause list) actuals ~seen (fk : fk) =
   match clauses with
   | [] -> Ok (fail_term mode span)
-  | [ clause ] -> fold_clause scope span loc bound mode clause actuals fk
+  | [ clause ] -> (
+      (* The last sibling checks too: its head tuple may duplicate an
+         earlier sibling's. A lone clause starts from the empty
+         seen-list, so the check always misses. *)
+      match mode with
+      | Bool -> lower_error loc "cannot lower: fold inline outside a fold"
+      | (Fold _ | Count _) ->
+          fold_clause scope span loc bound mode clause actuals
+            (fun mode1 bound1 ->
+              encode_actuals_key scope span loc bound1 actuals (function
+                | None -> fk mode1 bound1
+                | Some key_data ->
+                    let* counted = fk mode1 bound1 in
+                    let* acc_here = acc_of_mode loc mode1 in
+                    skip_seen_key scope span key_data seen ~skip:acc_here
+                      ~count:counted)))
   | clause :: rest -> (
       match mode with
       | Bool -> lower_error loc "cannot lower: fold inline outside a fold"
@@ -488,28 +563,44 @@ and fold_clauses scope (span : Builder.span) (loc : Syntax.span) bound mode
              incoming [bound] so bindings made inside one disjunct or
              clause do not leak into another. A clause miss runs the
              remaining clauses with the accumulator unchanged, like the
-             boolean spine's alternatives; the remaining clauses are a
-             thunk over the accumulator so every miss and path shares
-             one copy. *)
+             boolean spine's alternatives. Paths whose head tuple is
+             already in the clause-level seen-list are validated and
+             skipped without counting again: equal head tuples under
+             fixed outer bindings are equal bindings. The remaining
+             clauses are a thunk over the accumulator and the seen-list
+             so every miss and path shares one copy. *)
           let next_name = fresh scope "cl_next" in
           let acc_name = fresh scope "cl_acc" in
+          let seen_name = fresh scope "cl_seen" in
           let* rest_mode = with_acc loc fold_mode (Builder.var span acc_name) in
           let* on_fail =
-            fold_clauses scope span loc bound rest_mode rest actuals fk
+            fold_clauses scope span loc bound rest_mode rest actuals
+              ~seen:(Builder.var span seen_name) fk
           in
-          let delayed = lambda acc_name on_fail in
+          let delayed = lambda acc_name (lambda seen_name on_fail) in
           let* acc0 = acc_of_mode loc fold_mode in
-          let mode_try =
-            with_fail fold_mode
-              (Builder.app span (Builder.var span next_name) [ acc0 ])
+          let next_app acc_term seen_term =
+            Builder.app span (Builder.var span next_name) [ acc_term; seen_term ]
           in
+          let mode_try = with_fail fold_mode (next_app acc0 seen) in
           let* tried =
             fold_clause scope span loc bound mode_try clause actuals
               (fun mode1 bound1 ->
-                let* acc_after_path = fk mode1 bound1 in
-                Ok
-                  (Builder.app span (Builder.var span next_name)
-                     [ acc_after_path ]))
+                encode_actuals_key scope span loc bound1 actuals (function
+                  | None ->
+                      (* An actual the clause never bound: keep per-path
+                         counting. *)
+                      let* acc_after_path = fk mode1 bound1 in
+                      Ok (next_app acc_after_path seen)
+                  | Some key_data ->
+                      let* counted =
+                        let* acc_after_path = fk mode1 bound1 in
+                        with_prim scope span C.PMkCons [ key_data; seen ]
+                          (fun seen' -> Ok (next_app acc_after_path seen'))
+                      in
+                      let* acc_here = acc_of_mode loc mode1 in
+                      skip_seen_key scope span key_data seen
+                        ~skip:(next_app acc_here seen) ~count:counted))
           in
           Ok (Builder.let_ span next_name delayed tried))
 
