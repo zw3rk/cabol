@@ -23,6 +23,32 @@ let root =
 
 let fixture = Filename.concat root "test/cardalog/fixtures/lc2_bounded_auth.clog"
 
+(* FAM-2 (lane 91): key positions take only validated 56-hex literals.
+   Fixture keys are printable 28-byte names (short name padded with '_',
+   spelled as 56-hex in the source) so the same bytes cross the CLI
+   --tx-signer boundary, where NUL bytes cannot travel. [resolve_signer]
+   expands a short name to its key bytes; [key_lit] quotes it for
+   generated sources. *)
+let resolve_signer name =
+  if String.length name = 0 || String.length name > 28 then
+    failwith "signer name must be 1-28 bytes";
+  name ^ String.make (28 - String.length name) '_'
+
+let hex_of_bytes bytes =
+  let buffer = Buffer.create (String.length bytes * 2) in
+  String.iter
+    (fun c -> Buffer.add_string buffer (Printf.sprintf "%02x" (Char.code c)))
+    bytes;
+  Buffer.contents buffer
+
+let key_lit name = "\"" ^ hex_of_bytes (resolve_signer name) ^ "\""
+
+let alice_key = resolve_signer "alice"
+let bob_key = resolve_signer "bob"
+let carol_key = resolve_signer "carol"
+let mallory_key = resolve_signer "mallory"
+let dave_key = resolve_signer "dave"
+
 let read path =
   let ic = open_in_bin path in
   Fun.protect ~finally:(fun () -> close_in_noerr ic) (fun () ->
@@ -116,9 +142,9 @@ let test_located_checked_planned_reference_backend _ =
     [ "unconstrdata"; "unlistdata"; "equalsbytestring"; "lessthanequalsinteger" ]
 
 let test_accepts_eligible_and_rejects_unlisted_or_blocked _ =
-  assert_bool "eligible alice accepts" (E.is_unit_success (eval [ "alice" ]));
-  assert_bool "unlisted mallory rejects" (E.is_failure (eval [ "mallory" ]));
-  assert_bool "blocked bob rejects" (E.is_failure (eval [ "bob" ]))
+  assert_bool "eligible alice accepts" (E.is_unit_success (eval [ alice_key ]));
+  assert_bool "unlisted mallory rejects" (E.is_failure (eval [ mallory_key ]));
+  assert_bool "blocked bob rejects" (E.is_failure (eval [ bob_key ]))
 
 let test_naf_is_completed_lower_stratum _ =
   let relations : R.relation list = plan.reference.R.relations in
@@ -190,13 +216,13 @@ let test_negative_matrix _ =
     (Str.global_replace (Str.regexp "pred allow_member(payment_key_hash::in)")
        "pred allow_member(payment_key_hash::in, payment_key_hash::in)" source);
   expect_build_code "non-ground fact" "CLOG-E2005"
-    (Str.global_replace (Str.regexp "allow_member(alice).")
+    (Str.global_replace (Str.regexp_string ("allow_member(" ^ key_lit "alice" ^ ")."))
        "allow_member(Unknown)." source);
   (match
      B.build ~filename:fixture
        (source
-      ^ "\nallow_member(dave).\nallow_member(erin).\nallow_member(frank).\n"
-      ^ "allow_member(gina).\nallow_member(henry).\nallow_member(ivy).\n")
+      ^ "\nallow_member(" ^ key_lit "dave" ^ ").\nallow_member(" ^ key_lit "erin" ^ ").\nallow_member(" ^ key_lit "frank" ^ ").\n"
+      ^ "allow_member(" ^ key_lit "gina" ^ ").\nallow_member(" ^ key_lit "henry" ^ ").\nallow_member(" ^ key_lit "ivy" ^ ").\n")
    with
    | Error error ->
        assert_failure
@@ -228,8 +254,8 @@ let test_negative_matrix _ =
   assert_bool "unsafe-negation message names Unknown"
     (contains unsafe_error.message "Unknown");
   expect_build_code "zero eligible" "CLOG-LC2-E-NO-ELIGIBLE"
-    (Str.global_replace (Str.regexp "blocked_member(bob).")
-       "blocked_member(alice).\nblocked_member(bob).\nblocked_member(carol)." source);
+    (Str.global_replace (Str.regexp_string ("blocked_member(" ^ key_lit "bob" ^ ")."))
+       ("blocked_member(" ^ key_lit "alice" ^ ").\nblocked_member(" ^ key_lit "bob" ^ ").\nblocked_member(" ^ key_lit "carol" ^ ").") source);
   let aggregate =
     Str.global_replace (Str.regexp "not blocked_member(Key)")
       "not blocked_member(Key), count(allow_member(Key), Count)" source
@@ -244,12 +270,18 @@ let test_negative_matrix _ =
   let comparison_error = expect_build_error "comparison marker" comparison in
   assert_equal "CLOG-LC2-E-SHAPE" comparison_error.code;
   assert_equal (snd (checked_rule comparison)).span comparison_error.span;
+  (* FAM-2 (lane 91): the FC01/FC03 canonical generator sources still
+     carry free atoms in key slots, so check refuses them with CLOG-E2013
+     before the shape analysis runs. After the generators emit validated
+     keys, those two land on CLOG-LC2-E-SHAPE again (neither is
+     bounded-auth-shaped); the atom-free FC05 source already does. The
+     shape rule itself is covered by the cases above. *)
   List.iter
-    (fun (label, canonical) ->
-      expect_build_code label "CLOG-LC2-E-SHAPE" canonical)
-    [ ("exact FC01 source", Cabol_cardalog.Fc01_live_plan.canonical_source);
-      ("exact FC03 source", Cabol_cardalog.Fc03_live_plan.canonical_source);
-      ("exact FC05 source", Cabol_cardalog.Fc05_dispatch_plan.canonical_source) ]
+    (fun (label, expected, canonical) ->
+      expect_build_code label expected canonical)
+    [ ("exact FC01 source", "CLOG-E2013", Cabol_cardalog.Fc01_live_plan.canonical_source);
+      ("exact FC03 source", "CLOG-E2013", Cabol_cardalog.Fc03_live_plan.canonical_source);
+      ("exact FC05 source", "CLOG-LC2-E-SHAPE", Cabol_cardalog.Fc05_dispatch_plan.canonical_source) ]
 
 let test_generic_single_rule_scheduler _ =
   let source = read fixture in
@@ -442,7 +474,7 @@ let declaration_lines () =
     "pred blocked_member(payment_key_hash::in) is semidet.";
     "pred authorized_now(payment_key_hash::out) is semidet." ]
 
-let fact_line predicate key = Printf.sprintf "%s(%s)." predicate key
+let fact_line predicate key = Printf.sprintf "%s(%s)." predicate (key_lit key)
 
 let render_auth_source ?(layout = Declarations_first) ?(variable = "Key")
     ?(allow = [ "alice"; "bob"; "carol" ]) ?(deny = [ "bob" ])
@@ -536,12 +568,12 @@ let observe (candidate : B.candidate) (compiled : C.compiled) signers :
 
 let witness_matrix =
   [ ("no signers", [], false);
-    ("allowed signer", [ "alice" ], true);
-    ("blocked signer", [ "bob" ], false);
-    ("unlisted signer", [ "mallory" ], false);
-    ("mixed unlisted plus allowed", [ "mallory"; "alice" ], true);
-    ("duplicate allowed signer", [ "alice"; "alice" ], true);
-    ("duplicate blocked signer", [ "bob"; "bob" ], false) ]
+    ("allowed signer", [ alice_key ], true);
+    ("blocked signer", [ bob_key ], false);
+    ("unlisted signer", [ mallory_key ], false);
+    ("mixed unlisted plus allowed", [ mallory_key; alice_key ], true);
+    ("duplicate allowed signer", [ alice_key; alice_key ], true);
+    ("duplicate blocked signer", [ bob_key; bob_key ], false) ]
 
 let assert_observation_matrix label (candidate : B.candidate)
     (compiled : C.compiled) witnesses =
@@ -727,14 +759,14 @@ let test_semantic_alpha_and_order_matrix _ =
       assert_equal ~msg:(witness ^ " alpha retained UPLC") left.retained
         right.retained)
     witness_matrix;
-  let mutant = render_auth_source ~allow:[ "bob"; "carol" ] ~deny:[ "bob" ] () in
+  let mutant = render_auth_source ~allow:[ "bob"; "carol" ] ~deny:[ bob_key ] () in
   let mutant_compiled = get_compilation "semantic mutant" mutant in
   assert_same_source_determinism "semantic mutant determinism" mutant
     mutant_compiled (get_compilation "semantic mutant repeat" mutant);
   let mutant_witnesses =
-    [ ("allowed signer", [ "carol" ], true);
-      ("blocked signer", [ "bob" ], false);
-      ("unlisted signer", [ "alice" ], false) ]
+    [ ("allowed signer", [ carol_key ], true);
+      ("blocked signer", [ bob_key ], false);
+      ("unlisted signer", [ alice_key ], false) ]
   in
   assert_mutant_sensitivity (fst original_compiled) (snd original_compiled)
     (fst mutant_compiled) (snd mutant_compiled) mutant_witnesses;
@@ -775,24 +807,24 @@ let test_duplicate_bound_and_runtime_policy _ =
   let duplicate_allow_error = expect_build_error "duplicate allow fact" duplicate_allow in
   assert_equal "CLOG-LC2-E-DUPLICATE-FACT" duplicate_allow_error.code;
   assert_equal (List.nth allow_spans 1) duplicate_allow_error.span;
-  let duplicate_deny = render_auth_source ~deny:[ "bob"; "bob" ] () in
+  let duplicate_deny = render_auth_source ~deny:[ bob_key; bob_key ] () in
   let deny_spans = checked_fact_spans duplicate_deny "blocked_member" in
   let duplicate_deny_error = expect_build_error "duplicate deny fact" duplicate_deny in
   assert_equal "CLOG-LC2-E-DUPLICATE-FACT" duplicate_deny_error.code;
   assert_equal (List.nth deny_spans 1) duplicate_deny_error.span;
-  let overlap = render_auth_source ~allow:[ "alice"; "bob" ] ~deny:[ "bob" ] () in
+  let overlap = render_auth_source ~allow:[ "alice"; "bob" ] ~deny:[ bob_key ] () in
   let overlap_compiled = get_compilation "cross-table overlap" overlap in
   assert_same_source_determinism "cross-table overlap determinism" overlap
     overlap_compiled (get_compilation "cross-table overlap repeat" overlap);
   assert_observation_matrix "cross-table overlap" (fst overlap_compiled)
     (snd overlap_compiled) witness_matrix;
   expect_build_code "zero allow rows" "CLOG-LC2-E-BOUND"
-    (render_auth_source ~allow:[] ~deny:[ "bob" ] ());
-  let one_allow = render_auth_source ~allow:[ "alice" ] ~deny:[] () in
+    (render_auth_source ~allow:[] ~deny:[ bob_key ] ());
+  let one_allow = render_auth_source ~allow:[ alice_key ] ~deny:[] () in
   let one_allow_compiled = get_compilation "one allow row" one_allow in
   assert_observation_matrix "one allow row" (fst one_allow_compiled)
     (snd one_allow_compiled) witness_matrix;
-  let zero_deny = render_auth_source ~allow:[ "alice" ] ~deny:[] () in
+  let zero_deny = render_auth_source ~allow:[ alice_key ] ~deny:[] () in
   let zero_deny_compiled = get_compilation "zero deny rows" zero_deny in
   assert_observation_matrix "zero deny rows" (fst zero_deny_compiled)
     (snd zero_deny_compiled) witness_matrix;
@@ -802,12 +834,12 @@ let test_duplicate_bound_and_runtime_policy _ =
   let eight_compiled = get_compilation "eight allow and deny rows" eight_source in
   assert_observation_matrix "eight allow and deny rows" (fst eight_compiled)
     (snd eight_compiled)
-    [ ("allowed signer", [ List.hd eight_allow ], true);
-      ("unlisted signer", [ "outsider" ], false) ];
+    [ ("allowed signer", [ resolve_signer (List.hd eight_allow) ], true);
+      ("unlisted signer", [ resolve_signer "outsider" ], false) ];
   let nine_allow_one_overlap =
     render_auth_source
       ~allow:("alice" :: List.init 8 (fun index -> "allow" ^ string_of_int index))
-      ~deny:[ "alice" ] ()
+      ~deny:[ alice_key ] ()
   in
   let nine_overlap_compiled =
     get_compilation "nine allow one overlap" nine_allow_one_overlap
@@ -815,11 +847,11 @@ let test_duplicate_bound_and_runtime_policy _ =
   assert_equal 8 (List.length (fst nine_overlap_compiled).eligible_keys);
   assert_observation_matrix "nine allow one overlap" (fst nine_overlap_compiled)
     (snd nine_overlap_compiled)
-    [ ("eligible derived signer", [ "allow0" ], true);
-      ("blocked overlap signer", [ "alice" ], false) ];
+    [ ("eligible derived signer", [ resolve_signer "allow0" ], true);
+      ("blocked overlap signer", [ alice_key ], false) ];
   let nine_deny_one_allow =
     render_auth_source
-      ~allow:[ "alice" ]
+      ~allow:[ alice_key ]
       ~deny:(List.init 9 (fun index -> "deny" ^ string_of_int index)) ()
   in
   let nine_deny_compiled = get_compilation "nine deny rows" nine_deny_one_allow in
@@ -827,8 +859,8 @@ let test_duplicate_bound_and_runtime_policy _ =
     (Z.compare (fst nine_deny_compiled).bounds.deny (Z.of_int 9) >= 0);
   assert_observation_matrix "nine deny rows" (fst nine_deny_compiled)
     (snd nine_deny_compiled)
-    [ ("remaining eligible authority", [ "alice" ], true);
-      ("unlisted signer", [ "outsider" ], false) ]
+    [ ("remaining eligible authority", [ alice_key ], true);
+      ("unlisted signer", [ resolve_signer "outsider" ], false) ]
 
 let test_more_than_eight_eligible_derived_rows_reject _ =
   let nine_eligible =
@@ -855,7 +887,7 @@ let test_ninth_runtime_signatory_rejects _ =
   let eight_runtime_compiled = get_compilation "eight runtime signers" eight_runtime in
   let candidate = fst eight_runtime_compiled in
   let compiled = snd eight_runtime_compiled in
-  let eight_signers = eight_allow in
+  let eight_signers = List.map resolve_signer eight_allow in
   let accepted = observe candidate compiled eight_signers in
   assert_equal ~msg:"eight runtime signers reference"
     (Reference_policy Reference_authorized)
@@ -864,7 +896,7 @@ let test_ninth_runtime_signatory_rejects _ =
   assert_equal Unit_success accepted.retained_class;
   (* Limit removal, 2026-10-14: the UPLC walk has no signatory cap.
      The reference executor still applies the planner finite bound. *)
-  let ninth_signers = eight_signers @ [ "ninth" ] in
+  let ninth_signers = eight_signers @ [ resolve_signer "ninth" ] in
   let ninth_eval = C.evaluate compiled (expected_context ninth_signers) in
   assert_equal Unit_success (classify_eval ninth_eval);
   assert_bool "ninth runtime retained is authorized"
@@ -915,12 +947,12 @@ let test_parallel_reentrant_variants _ =
   assert_observation_matrix "parallel A" (fst actual_a) (snd actual_a) witness_matrix;
   let source_b_witnesses =
     [ ("no signers", [], false);
-      ("allowed signer", [ "dave" ], true);
-      ("blocked signer", [ "bob" ], false);
-      ("unlisted signer", [ "alice" ], false);
-      ("mixed unlisted plus allowed", [ "mallory"; "dave" ], true);
-      ("duplicate allowed signer", [ "dave"; "dave" ], true);
-      ("duplicate blocked signer", [ "bob"; "bob" ], false) ]
+      ("allowed signer", [ dave_key ], true);
+      ("blocked signer", [ bob_key ], false);
+      ("unlisted signer", [ alice_key ], false);
+      ("mixed unlisted plus allowed", [ mallory_key; dave_key ], true);
+      ("duplicate allowed signer", [ dave_key; dave_key ], true);
+      ("duplicate blocked signer", [ bob_key; bob_key ], false) ]
   in
   assert_observation_matrix "parallel B" (fst actual_b) (snd actual_b)
     source_b_witnesses
