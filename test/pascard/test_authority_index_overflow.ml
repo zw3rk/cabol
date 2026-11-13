@@ -1,6 +1,12 @@
-(* Authority-index overflow: record PASC-P5-E010 and refuse without calling
-   [Z.to_int] on a non-fitting [Z.t] (no [Z.Overflow]). True int boundaries
-   are [max_int+1] / [min_int-1]; huge literals are additional probes. *)
+(* Authority-index overflow, on the FAM-1 forward route (the minting
+   AuthoritySpent position retired with the canonical route).
+
+   The old rule recorded PASC-P5-E010 and refused without calling
+   [Z.to_int] on a non-fitting [Z.t] (no [Z.Overflow]). On locked,
+   integer literals are arbitrary precision: huge positives compile
+   exactly (no overflow fault exists), and unary minus is not a value
+   operand (located PASC-EP-E008, never an exception). The retired
+   minting shells retire at the product route. *)
 
 open OUnit2
 
@@ -25,15 +31,25 @@ begin
 end.|}
     authority_txid_hex index
 
-(** 1-based start/end columns of the index token on line 5. *)
-let index_span_for index_lexeme =
-  let prefix =
-    Printf.sprintf "  require Context.Tx.AuthoritySpent(\"%s\", " authority_txid_hex
-  in
-  let start_col = String.length prefix + 1 in
-  (* Lexeme end is one past the last character (Lexing.lexeme_end_p). *)
-  let end_col = start_col + String.length index_lexeme in
-  (5, start_col, 5, end_col)
+(* Locked integer shell: the require sits on line 13. *)
+let locked_int_program requirement =
+  Printf.sprintf
+    {|program LockedIntProbe;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  require(%s);
+  accept
+end.|}
+    requirement
 
 let project_root =
   let rec loop directory =
@@ -90,45 +106,65 @@ let run_cli args =
           in
           (code, read_file stdout_path, read_file stderr_path)))
 
-let assert_no_overflow_compile ~label ~index =
-  let start_line, start_col, end_line, end_col = index_span_for index in
-  let src = authority_program index in
+let errors_of out =
+  List.filter
+    (fun (d : Cabol_backend.Diagnostic.t) ->
+      d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
+    out.Cabol_backend.Compile.diagnostics
+
+let assert_retired ~label src =
   let out =
     try Cabol_pascard.Pascard.compile_source src
     with Z.Overflow ->
-      assert_failure (label ^ ": raised Z.Overflow (must stop before Z.to_int)")
+      assert_failure (label ^ ": raised Z.Overflow (must never escape)")
+  in
+  assert_equal ~msg:(label ^ ": retired artifacts=None") None
+    out.Cabol_backend.Compile.artifacts;
+  let errors = errors_of out in
+  assert_equal ~msg:(label ^ ": exactly one retire error") 1
+    (List.length errors);
+  let diag = List.hd errors in
+  assert_equal ~msg:(label ^ ": retire code") "PASC-SURFACE-RETIRED"
+    diag.Cabol_backend.Diagnostic.code;
+  match diag.Cabol_backend.Diagnostic.primary with
+  | None -> assert_failure (label ^ ": retire diagnostic has no span")
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": retire line") 1
+        loc.Cabol_backend.Diagnostic.line_start
+
+(* Locked huge positives are exact: no overflow fault can arise. *)
+let assert_locked_huge_compiles ~label requirement =
+  let out =
+    try Cabol_pascard.Pascard.compile_source (locked_int_program requirement)
+    with Z.Overflow ->
+      assert_failure (label ^ ": raised Z.Overflow (must never escape)")
+  in
+  assert_bool (label ^ ": no error diagnostics")
+    (not
+       (Cabol_backend.Diagnostic.has_error
+          out.Cabol_backend.Compile.diagnostics));
+  assert_bool (label ^ ": artifact present")
+    (out.Cabol_backend.Compile.artifacts <> None)
+
+(* Locked unary minus is not a value operand: located refusal, no exception. *)
+let assert_locked_negative_refuses ~label requirement =
+  let out =
+    try Cabol_pascard.Pascard.compile_source (locked_int_program requirement)
+    with Z.Overflow ->
+      assert_failure (label ^ ": raised Z.Overflow (must never escape)")
   in
   assert_equal ~msg:(label ^ ": no artifacts") None
     out.Cabol_backend.Compile.artifacts;
-  let errors =
-    List.filter
-      (fun (d : Cabol_backend.Diagnostic.t) ->
-        d.Cabol_backend.Diagnostic.severity = Cabol_backend.Diagnostic.Error)
-      out.Cabol_backend.Compile.diagnostics
-  in
+  let errors = errors_of out in
   assert_equal ~msg:(label ^ ": exactly one error") 1 (List.length errors);
   let diag = List.hd errors in
-  assert_equal ~msg:(label ^ ": code") "PASC-P5-E010"
+  assert_equal ~msg:(label ^ ": code") "PASC-EP-E008"
     diag.Cabol_backend.Diagnostic.code;
-  (match diag.Cabol_backend.Diagnostic.primary with
-  | None -> assert_failure (label ^ ": missing primary span")
+  match diag.Cabol_backend.Diagnostic.primary with
+  | None -> assert_failure (label ^ ": E008 has no span")
   | Some loc ->
-      assert_equal ~msg:(label ^ ": start line") start_line
-        loc.Cabol_backend.Diagnostic.line_start;
-      assert_equal ~msg:(label ^ ": start column") start_col
-        loc.Cabol_backend.Diagnostic.col_start;
-      assert_equal ~msg:(label ^ ": end line") end_line
-        loc.Cabol_backend.Diagnostic.line_end;
-      assert_equal ~msg:(label ^ ": end column") end_col
-        loc.Cabol_backend.Diagnostic.col_end);
-  assert_bool (label ^ ": message mentions authority index")
-    (let m = diag.Cabol_backend.Diagnostic.message in
-     let n = String.length "authority index" in
-     let rec loop i =
-       i + n <= String.length m
-       && (String.sub m i n = "authority index" || loop (i + 1))
-     in
-     loop 0)
+      assert_equal ~msg:(label ^ ": line") 13
+        loc.Cabol_backend.Diagnostic.line_start
 
 let assert_cli_refusal ~label ~index =
   if not (Sys.file_exists pascard_exe) then
@@ -152,25 +188,27 @@ let assert_cli_refusal ~label ~index =
       assert_equal ~msg:(label ^ ": exit") 1 code;
       assert_equal ~msg:(label ^ ": empty success stdout") "" stdout;
       assert_bool (label ^ ": no UPLC artifact") (not (Sys.file_exists uplc));
-      assert_bool (label ^ ": stderr carries PASC-P5-E010")
-        (let n = String.length "PASC-P5-E010" in
+      assert_bool (label ^ ": stderr carries PASC-SURFACE-RETIRED")
+        (let n = String.length "PASC-SURFACE-RETIRED" in
          let rec loop i =
            i + n <= String.length stderr
-           && (String.sub stderr i n = "PASC-P5-E010" || loop (i + 1))
+           && (String.sub stderr i n = "PASC-SURFACE-RETIRED" || loop (i + 1))
          in
          loop 0))
 
 let test_boundary_max_int_plus_one_api _ =
-  assert_no_overflow_compile ~label:"max_int+1 api" ~index:max_int_plus_one
+  assert_retired ~label:"max_int+1 api" (authority_program max_int_plus_one)
 
 let test_boundary_min_int_minus_one_api _ =
-  assert_no_overflow_compile ~label:"min_int-1 api" ~index:min_int_minus_one
+  assert_retired ~label:"min_int-1 api" (authority_program min_int_minus_one)
 
 let test_huge_positive_api _ =
-  assert_no_overflow_compile ~label:"huge +index api" ~index:huge_positive
+  assert_locked_huge_compiles ~label:"huge +index api"
+    ("1 = " ^ huge_positive)
 
 let test_huge_negative_api _ =
-  assert_no_overflow_compile ~label:"huge -index api" ~index:huge_negative
+  assert_locked_negative_refuses ~label:"huge -index api"
+    ("-1 = " ^ huge_negative)
 
 let test_boundary_max_int_plus_one_cli _ =
   assert_cli_refusal ~label:"max_int+1 cli" ~index:max_int_plus_one
@@ -181,12 +219,12 @@ let test_boundary_min_int_minus_one_cli _ =
 let suite =
   "pascard-authority-index-overflow"
   >::: [
-         "boundary max_int+1 API" >:: test_boundary_max_int_plus_one_api;
-         "boundary min_int-1 API" >:: test_boundary_min_int_minus_one_api;
-         "huge positive index API" >:: test_huge_positive_api;
-         "huge negative index API" >:: test_huge_negative_api;
-         "boundary max_int+1 CLI" >:: test_boundary_max_int_plus_one_cli;
-         "boundary min_int-1 CLI" >:: test_boundary_min_int_minus_one_cli;
+         "retired max_int+1 API" >:: test_boundary_max_int_plus_one_api;
+         "retired min_int-1 API" >:: test_boundary_min_int_minus_one_api;
+         "locked huge positive index API" >:: test_huge_positive_api;
+         "locked huge negative index API" >:: test_huge_negative_api;
+         "retired max_int+1 CLI" >:: test_boundary_max_int_plus_one_cli;
+         "retired min_int-1 CLI" >:: test_boundary_min_int_minus_one_cli;
        ]
 
 let () = run_test_tt_main suite
