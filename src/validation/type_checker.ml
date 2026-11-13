@@ -148,6 +148,7 @@ let operand_type (tbl : sym_table) (op : operand) : field_type option =
   | OpQualifiedArray (field, _record, _) -> lookup tbl field
   | OpFunctionCall _ -> None  (* Cannot infer function return types *)
 
+
 (** Infer the type of an arithmetic expression. All sub-expressions
     are expected to be numeric; returns Numeric if any operand is. *)
 let rec expr_type (tbl : sym_table) (expr : arithmetic_expr) : field_type option =
@@ -172,11 +173,186 @@ type warning = {
     threaded explicitly through the walk. *)
 type check_context = {
   warnings : warning list ref;
+  ws_static_values : (string, string) Hashtbl.t;
+      (** Uppercase WS/linkage item name -> VALUE string literal, for
+          names whose every declaration agrees on one [OpLiteral]
+          value (LD-C4 B2: statically-known dynamic CALL targets). *)
+  ws_written : (string, unit) Hashtbl.t;
+      (** Uppercase names ever written anywhere in PROCEDURE DIVISION
+          (LD-C4 B2: a statically-known VALUE is only static when the
+          item is never written). *)
 }
 
 let add_warning (ctx : check_context) loc code message =
   ctx.warnings :=
     { w_loc = loc; w_code = code; w_message = message } :: !(ctx.warnings)
+
+(* ── LD-C4 B2: statically-known dynamic CALL targets ────────────────── *)
+
+(** Collect uppercase item name -> VALUE string literal for data items
+    whose every declaration carries the same [OpLiteral] VALUE. Names
+    with no VALUE, a non-literal VALUE, or conflicting literal VALUEs
+    across declarations are excluded (treated as genuinely dynamic). *)
+let collect_static_values (program : program) : (string, string) Hashtbl.t =
+  let tbl : (string, string) Hashtbl.t = Hashtbl.create 16 in
+  let excluded : (string, unit) Hashtbl.t = Hashtbl.create 4 in
+  let consider (desc : data_description) =
+    let key = String.uppercase_ascii desc.name in
+    if not (Hashtbl.mem excluded key) then
+      match desc.value with
+      | Some (OpLiteral s) -> (
+          match Hashtbl.find_opt tbl key with
+          | None -> Hashtbl.add tbl key s
+          | Some s' ->
+              if s <> s' then begin
+                Hashtbl.remove tbl key;
+                Hashtbl.replace excluded key ()
+              end)
+      | _ ->
+          Hashtbl.remove tbl key;
+          Hashtbl.replace excluded key ()
+  in
+  let rec entries (es : data_entry node list) =
+    List.iter
+      (fun e ->
+        match e.node with
+        | DataDescription desc ->
+            consider desc;
+            entries desc.subordinates
+        | ConditionName _ -> ())
+      es
+  in
+  let data = program.data.node in
+  entries data.working_storage;
+  entries data.ledger_storage;
+  entries data.witness_storage;
+  List.iter
+    (fun (_name, _loc, es) -> entries es)
+    data.linkage_records;
+  tbl
+
+(** Base names a write-position operand binds: plain and qualified
+    fields and array heads (both ends of a qualification are treated as
+    written: over-approximating writes is the sound direction — a name
+    written anywhere is never claimed statically-known). *)
+let written_operand_names (op : operand) : string list =
+  match op with
+  | OpIdentifier id -> [ id ]
+  | OpQualified (field, record) -> [ field; record ]
+  | OpQualifiedMulti (field, path) -> field :: path
+  | OpArrayAccess (id, _) -> [ id ]
+  | OpQualifiedArray (field, record, _) -> [ field; record ]
+  | _ -> []
+
+(** Every statement constructor of [Cabol_common.Ast.statement] is
+    matched explicitly — no wildcard arm — so a new write-carrying
+    constructor is a compile-time reminder, never a silent
+    statically-known misclaim. Reads (sources, USING params, indices,
+    conditions, call arguments) contribute nothing: only write
+    positions disqualify a VALUE literal. *)
+let rec collect_written_stmt (acc : (string, unit) Hashtbl.t)
+    (stmt : statement node) : unit =
+  let add id = Hashtbl.replace acc (String.uppercase_ascii id) () in
+  let add_op op = List.iter add (written_operand_names op) in
+  let add_opt = function None -> () | Some id -> add id in
+  let stmts ss = List.iter (collect_written_stmt acc) ss in
+  let stmts_opt = function None -> () | Some ss -> stmts ss in
+  let rec perf = function
+    | PerformParagraph _ | PerformThru _ -> ()
+    | PerformVarying { varying; body; _ } ->
+        add varying;
+        stmts body
+    | PerformUntil { body; _ } -> stmts body
+    | PerformTestAfter inner -> perf inner
+    | PerformVaryingMap { key_var; value_var; body; _ } ->
+        add key_var;
+        add value_var;
+        stmts body
+    | PerformTimes { body; _ } -> stmts body
+  in
+  (match stmt.node with
+   | MoveStmt (_, dest) | MoveDisclosureStmt (_, dest) -> add_op dest
+   | MoveCorresponding (_, dest_record, _) -> add dest_record
+   | AddStmt { dest; on_size_error; not_on_size_error; _ }
+   | SubtractStmt { dest; on_size_error; not_on_size_error; _ } ->
+       add_op dest;
+       stmts_opt on_size_error;
+       stmts_opt not_on_size_error
+   | ComputeStmt { dest; extra_dests; on_size_error; not_on_size_error; _ }
+     ->
+       add dest;
+       List.iter add extra_dests;
+       stmts_opt on_size_error;
+       stmts_opt not_on_size_error
+   | InspectStmt { tallying; _ } -> add tallying
+   | InspectReplacingStmt { target; _ } -> add target
+   | SetStmt (SetIndex (id, _)) -> add id
+   | SetStmt (SetCondition (id, _)) -> add id
+   | StringStmt { target; string_pointer; _ } ->
+       add target;
+       add_opt string_pointer
+   | UnstringStmt { targets; unstring_pointer; tallying; _ } ->
+       List.iter add targets;
+       add_opt unstring_pointer;
+       add_opt tallying
+   | CallStmt { returning; _ } -> add_opt returning
+   | PerformStmt p -> perf p
+   | SearchStmt
+       (SearchBasic { varying; at_end; when_clauses; _ }) ->
+       add_opt varying;
+       stmts at_end;
+       List.iter (fun (_, ss) -> stmts ss) when_clauses
+   | SearchStmt (SearchAll { at_end; when_clause = (_, ss); _ }) ->
+       stmts at_end;
+       stmts ss
+   | IfStmt { then_stmts; else_stmts; _ } ->
+       stmts then_stmts;
+       stmts_opt else_stmts
+   | EvaluateStmt { when_clauses; when_other; _ } ->
+       List.iter (fun (_, ss) -> stmts ss) when_clauses;
+       stmts_opt when_other
+   | EvaluateMatchingStmt { arms; when_other; _ } ->
+       List.iter
+         (fun arm ->
+           List.iter add arm.arm_binds;
+           stmts arm.arm_stmts)
+         arms;
+       stmts_opt when_other
+   | ValidateStmt _ -> ()
+   | AssertStmt _ -> ()
+   | RejectStmt _ -> ()
+   | RejectTransactionStmt _ -> ()
+   | GobackStmt _ -> ()
+   | AcceptStmt -> ()
+   | DisplayStmt _ -> ()
+   | ExitCircuitStmt -> ()
+   | ExitPerformStmt -> ()
+   | ExitPerformCycleStmt -> ()
+   | ContinueStmt -> ())
+  [@warning "@8@9"]
+
+(** Uppercase names ever written anywhere in PROCEDURE DIVISION. One
+    global set for the whole program (not per-paragraph flow): a write
+    on any path disqualifies the static claim. *)
+let collect_written_program (program : program) : (string, unit) Hashtbl.t =
+  let acc : (string, unit) Hashtbl.t = Hashtbl.create 32 in
+  let sentences ss = List.iter (collect_written_stmt acc) ss in
+  List.iter
+    (fun para -> List.iter sentences para.node.sentences)
+    program.procedure.node.paragraphs;
+  List.iter
+    (fun entry -> List.iter sentences entry.node.entry_sentences)
+    program.procedure.node.entry_points;
+  acc
+
+(** The statically-known value of a dynamic CALL target, if any: the
+    WS/linkage item's agreed VALUE literal, provided the item is never
+    written. *)
+let static_call_target_value (ctx : check_context) (id : string) :
+    string option =
+  let key = String.uppercase_ascii id in
+  if Hashtbl.mem ctx.ws_written key then None
+  else Hashtbl.find_opt ctx.ws_static_values key
 
 (** Check that an operand is numeric. Emits a warning if not. *)
 let expect_numeric ctx tbl loc (context : string) (op : operand) =
@@ -750,8 +926,12 @@ let canonical_call_names : string list =
 
 (** LD-C4 CALL alias resolution: [Some canonical] for a non-canonical
     spelling that still names a known builtin, [None] for canonical
-    and unknown spellings. Dynamic CALL targets are not resolved here:
-    they already compare exact bytes at run time. *)
+    and unknown spellings. Dynamic CALL targets are resolved through
+    this table only when their value is statically known (see
+    [static_call_target_value]): a WS/linkage item with an agreed VALUE
+    literal that is never written is checked like a literal CALL.
+    Genuinely runtime-valued targets keep the dynamic dispatch, whose
+    retired-alias rows map to the canonical builtin. *)
 let call_alias_table : (string * string) list = [ ("blake2b", "blake2b_256") ]
 
 let call_alias_target name : string option =
@@ -1229,8 +1409,12 @@ let rec check_stmt_functions ctx tbl spans (stmt : statement node) : unit =
       (* LD-C4: a static CALL alias spelling is refused outright
          (named canonical). Unknown names keep today's behaviour
          (Midnight intrinsics, datum-schema family, and truly unknown
-         names are diagnosed — or not — downstream); dynamic targets
-         already compare exact bytes at run time. *)
+         names are diagnosed — or not — downstream). A dynamic target
+         whose value is statically known (a WS/linkage item with an
+         agreed VALUE literal that is never written) is checked like a
+         literal CALL; a genuinely runtime-valued target keeps the
+         dynamic dispatch (whose retired-alias rows map to the canonical
+         builtin, so no artifact faults). *)
       (match call_target with
       | CallLiteral name -> (
           match call_alias_target name with
@@ -1241,7 +1425,18 @@ let rec check_stmt_functions ctx tbl spans (stmt : statement node) : unit =
                     \"%s\""
                    name canonical)
           | None -> ())
-      | CallIdentifier _ -> ());
+      | CallIdentifier cid -> (
+          match static_call_target_value ctx cid with
+          | Some value -> (
+              match call_alias_target value with
+              | Some canonical ->
+                  add_warning ctx loc "TYPE009"
+                    (Printf.sprintf
+                       "CALL %s holds \"%s\", which is not the canonical \
+                        spelling; use CALL \"%s\""
+                       cid value canonical)
+              | None -> ())
+          | None -> ()));
       List.iter op using_params)
   | GobackStmt (Some value) -> op value
   | GobackStmt None -> ()
@@ -1352,7 +1547,13 @@ let check_function_builtins ctx tbl program =
 
 (** Type-check an entire program. Returns a list of warnings. *)
 let check_program (program : program) : warning list =
-  let ctx = { warnings = ref [] } in
+  let ctx =
+    {
+      warnings = ref [];
+      ws_static_values = collect_static_values program;
+      ws_written = collect_written_program program;
+    }
+  in
   let tbl = build_sym_table program in
   (* Walk all paragraphs and their sentences *)
   List.iter (fun para ->

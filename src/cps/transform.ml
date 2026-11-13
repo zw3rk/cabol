@@ -7296,12 +7296,16 @@ and transform_call_stmt ctx call =
     call.using_params;
   let dispatch_table = [
     (* Cryptographic hashes (1 arg). LD-C4: canonical spellings only —
-       "blake2b" was an alias of "blake2b_256" and is refused by the
-       alias check below (and the checker above); the dynamic CALL
-       chain below compares exact bytes, so it already refuses it at
-       run time with "Unknown dynamic CALL target". *)
+       "blake2b" was an alias of "blake2b_256" and is refused for
+       static CALLs by the alias check below (and the checker above);
+       the dynamic CALL chain below appends [dynamic_alias_rows] so
+       runtime-valued targets still digest instead of faulting. *)
     ("sha256",            unary_primop PSha256       "sha256");
     ("sha3_256",          unary_primop PSha3_256     "sha3_256");
+    (* LD-C4 B2: the retired "blake2b" spelling is refused for static
+       CALLs by the alias check; the dynamic chain appends it from
+       [dynamic_alias_rows] below so runtime-valued targets still
+       digest. *)
     ("blake2b_256",       unary_primop PBlake2b_256  "blake2b_256");
     ("blake2b_224",       unary_primop PBlake2b_224  "blake2b_224");
     ("keccak_256",        unary_primop PKeccak_256   "keccak_256");
@@ -7468,6 +7472,19 @@ and transform_call_stmt ctx call =
     ("choose-unit",       choose_unit_call);
     ("mk-nil-pair-data",  mk_nil_pair_data_call);
   ] in
+  (* LD-C4 B2 (r2 revision): retired-alias rows for the DYNAMIC chain
+     only. A dynamic target whose value is statically known (a WS item
+     with an agreed VALUE literal that is never written) is refused by
+     the checker above, like a literal CALL; but a genuinely
+     runtime-valued target may still hold a retired spelling at run
+     time (BASE-compiled artifacts did). These rows map each retired
+     spelling to the canonical builder, so no compiled artifact faults
+     with "Unknown dynamic CALL target". The static [CallLiteral] path
+     never reaches these rows: [call_alias_target] refuses every alias
+     spelling before [resolve_name]. *)
+  let dynamic_alias_rows = [
+    ("blake2b", unary_primop PBlake2b_256 "blake2b_256");
+  ] in
   (* LD-C4 (user decision 2026-11-13): CALL strings are exact values
      — the table holds the one canonical spelling per builtin.
      [resolve_name] lowercases only so the alias check below can name
@@ -7527,9 +7544,12 @@ and transform_call_stmt ctx call =
          The identifier variable holds a bytestring at runtime; we compare
          against each known builtin name and dispatch to the corresponding
          implementation, falling through to TError for unknown names.
-         CBL-62 (checked by default): the target is one bytestring
-         value — an unsubscripted table field reads a list where one
-         value is expected. *)
+         The chain covers the canonical table plus the retired-alias
+         rows (LD-C4 B2): a genuinely runtime-valued target holding a
+         retired spelling dispatches to the canonical builtin instead
+         of faulting. CBL-62 (checked by default): the target is one
+         bytestring value — an unsubscripted table field reads a list
+         where one value is expected. *)
       (* CBL-62 decided from the kind the term call returns. *)
       let id_term, id_kind = Transform_expr.transform_identifier ctx id in
       Transform_expr.refuse_returned_kind ctx
@@ -7575,7 +7595,7 @@ and transform_call_stmt ctx call =
           TIf (TVar eq_result, branch, fallback),
           TPrimApp (PEqualsByteString,
             [id_term; mk_value (VByteString (Bytes.of_string name))], k_eq))
-      ) dispatch_table
+      ) (dispatch_table @ dynamic_alias_rows)
         (TError (Printf.sprintf "Unknown dynamic CALL target: %s" id))
 
 (** Transform multiple statements into sequenced CPS.

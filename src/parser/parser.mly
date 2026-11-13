@@ -71,11 +71,15 @@ let mk_loc startpos endpos =
     - PARSE-043  CONFIGURATION SECTION CHECKING clause: unknown class,
       or a state other than ON or OFF. The message lists
       LEDGER-CONTEXT, FAULT-GUARDS, PURPOSE
-    - PARSE-044  LD-C1 (user decision 2026-11-13): a `*` comment line
-      inside an unfinished statement. Raised from the lexer (not a
-      grammar action): the previous significant token ends a value and
-      the line is exactly an optional `-`, an integer literal, and the
-      sentence period (`COMPUTE N = I + 1` / `* 7.`).
+    - PARSE-044  LD-C1 (user decision 2026-11-13, r2 revision): a `*`
+      comment line inside an unfinished statement. Raised from the
+      lexer (not a grammar action): the previous significant token is
+      an operator or `=`/`(` requiring an operand, or ends an operand
+      in a COMPUTE right-hand side or an arithmetic/relational
+      expression (`COMPUTE N = I` / `* B.`, `COMPUTE N = 3 +` / `* 7.`).
+      Whatever the `*` line's text is, it refuses; anything that cannot
+      continue with `*` (MOVE destinations, completed verbs, periods,
+      bare WHEN/IF operands) stays a comment, as does `*>` anywhere.
     Diagnostics that already carried an established CABOL-* code keep it:
     CABOL-TARGET-MISSING, CABOL-TARGET-UNSUPPORTED, CABOL-TARGET-UNKNOWN,
     CABOL-DISCLOSURE-DIRECTION.
