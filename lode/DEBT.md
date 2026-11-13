@@ -1610,14 +1610,21 @@ location/code prefix twice. Pre-existing; out of the batch charter.
 Fix direction: keep the structured fields and make the message the bare
 message, then re-pin the AdaBasic diagnostic tests.
 
-### DEBT-DEFECTS-4 — Karda syntax diagnostics omit the filename (not fixed)
+### DEBT-DEFECTS-4 — Karda syntax diagnostics omit the filename (not fixed; prefix reverted per gate r88)
 
 `Syntax.parse_error` (`src/karda/syntax.ml`) is `{ span; message }`
-with `position = { line; column }` — no filename — and
+with `position = { line; column }` — no filename — and the bare
 `string_of_parse_error` renders `karda syntax <span>: <message>`, so a
 syntax diagnostic never names its file. Pre-existing; out of the batch
-charter. Fix direction: thread the filename through `parse`/`error`
-into the span and printer, then re-pin the Karda diagnostic tests.
+charter. Lane 84 item 4 briefly prefixed the compiling file onto the
+public legacy `Invalid_argument` texts, but gate r88 pinned the exact
+installed-API text as a contract (`test_fl_w2_installed_client`
+"api compat client"): the prefix is reverted, and the legacy strings
+keep their historical unprefixed rendering on every public route.
+Filenames remain available in the structured `compile_located`
+diagnostics and the pre-existing `Typed.Refuse` G2 rendering.
+Fix direction: thread the filename through `parse`/`error` into the
+span and printer, then re-pin the Karda diagnostic tests.
 
 ### DEBT-DEFECTS-5 — `test_parser` has no expected-AST oracle (not fixed)
 

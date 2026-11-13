@@ -1,8 +1,9 @@
 (** Public Script_argument facade (FL-W2 option A).
 
-    Semantics live once in {!Script_argument_impl} (private). Historical public
-    behavior: controlled header refusals raise [Invalid_argument] with
-    [Typed.string_of_error] text. No [Structured_refuse.Controlled] escapes. *)
+    Semantics live once in {!Script_argument_impl} (private). This seals the
+    historical public API: [split] returns [Error Typed.error] carrying the
+    legacy [Typed.string_of_error] text; [compile] raises [Invalid_argument].
+    No [Structured_refuse.Controlled] escapes. *)
 
 include Script_argument_impl
 

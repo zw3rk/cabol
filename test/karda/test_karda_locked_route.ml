@@ -38,6 +38,9 @@
    (e) pre-lock regression — every FC00–FC07 canonical karda example still
        compiles with artifacts through the same route (the ownership gate
        never reroutes them: none carries a locked spelling).
+   (g) source-map validity — the locked fixture's v3 map at default and -O1
+       names only positions that exist in the fixture source
+       (DEBT-RC-SOURCE-MAPS-LOCKED).
 
    V3 Data shapes (src/common/plutus_v3.ml): ScriptContext = Constr 0
    [TxInfo; Redeemer; ScriptInfo]; spending ScriptInfo = Constr 1
@@ -1039,6 +1042,202 @@ let fc_examples =
     "examples/family/contracts/FC06-htlc-hashlock/karda/refund.karda";
     "examples/family/contracts/FC07-gift-simple/karda/port.karda" ]
 
+(* ------------------------------------------------------------------ *)
+(* (g) Source-map validity (DEBT-RC-SOURCE-MAPS-LOCKED)                  *)
+(* ------------------------------------------------------------------ *)
+
+(* Every mapped original position must exist in the compiled source. The
+   locked route inlines library guards whose spans come from the library
+   text; the emitter attributes those to the user's combinator span, so the
+   map below must name only real fixture lines. The check runs the public
+   route at default and -O1 and decodes the emitted v3 mappings itself
+   (relative Base64-VLQ segments: generated-column, source, original line,
+   original column, optional name). *)
+
+let sourcemap_b64_value c =
+  match c with
+  | 'A' .. 'Z' -> Char.code c - Char.code 'A'
+  | 'a' .. 'z' -> Char.code c - Char.code 'a' + 26
+  | '0' .. '9' -> Char.code c - Char.code '0' + 52
+  | '+' -> 62
+  | '/' -> 63
+  | _ -> failwith ("locked-sourcemap: bad base64 char " ^ Char.escaped c)
+
+let sourcemap_decode_segment seg =
+  let values = ref [] in
+  let v = ref 0 in
+  let shift = ref 0 in
+  String.iter
+    (fun c ->
+      let d = sourcemap_b64_value c in
+      let cont = d land 32 <> 0 in
+      v := !v lor ((d land 31) lsl !shift);
+      if cont then shift := !shift + 5
+      else (
+        let neg = !v land 1 = 1 in
+        let x = !v lsr 1 in
+        values := (if neg then -x else x) :: !values;
+        v := 0;
+        shift := 0))
+    seg;
+  List.rev !values
+
+(* (source index, 0-based original line, 0-based original column) per
+   segment that carries an original position. *)
+let sourcemap_positions mappings =
+  let src = ref 0 in
+  let line = ref 0 in
+  let col = ref 0 in
+  let acc = ref [] in
+  List.iter
+    (fun group ->
+      if not (String.equal group "") then
+        List.iter
+          (fun seg ->
+            match sourcemap_decode_segment seg with
+            | _gen :: s :: l :: c :: _ ->
+                src := !src + s;
+                line := !line + l;
+                col := !col + c;
+                acc := (!src, !line, !col) :: !acc
+            | _ -> ())
+          (String.split_on_char ',' group))
+    (String.split_on_char ';' mappings);
+  List.rev !acc
+
+(* Minimal reader for the machine-written v3 map: the string value of a
+   top-level "key", and the string list of a top-level ["key"]. *)
+let sourcemap_skip_ws json i =
+  let n = String.length json in
+  let rec go i =
+    if i < n then
+      match json.[i] with
+      | ' ' | '\t' | '\n' | '\r' -> go (i + 1)
+      | _ -> i
+    else i
+  in
+  go i
+
+let sourcemap_read_string json i =
+  let n = String.length json in
+  let buf = Buffer.create 16 in
+  let rec go i =
+    if i >= n then failwith "locked-sourcemap: unterminated string";
+    match json.[i] with
+    | '"' -> (Buffer.contents buf, i + 1)
+    | '\\' ->
+        if i + 1 >= n then failwith "locked-sourcemap: bad escape";
+        (match json.[i + 1] with
+        | '"' -> Buffer.add_char buf '"'
+        | '\\' -> Buffer.add_char buf '\\'
+        | '/' -> Buffer.add_char buf '/'
+        | 'n' -> Buffer.add_char buf '\n'
+        | 'r' -> Buffer.add_char buf '\r'
+        | 't' -> Buffer.add_char buf '\t'
+        | 'u' ->
+            failwith "locked-sourcemap: unicode escapes unsupported"
+        | c -> failwith ("locked-sourcemap: bad escape \\" ^ Char.escaped c));
+        go (i + 2)
+    | c ->
+        Buffer.add_char buf c;
+        go (i + 1)
+  in
+  go i
+
+let sourcemap_field json key =
+  let needle = "\"" ^ key ^ "\"" in
+  let n = String.length json in
+  let m = String.length needle in
+  let rec find i =
+    if i + m > n then failwith ("locked-sourcemap: missing field " ^ key);
+    if String.sub json i m = needle then
+      let j = sourcemap_skip_ws json (i + m) in
+      if j < n && json.[j] = ':' then sourcemap_skip_ws json (j + 1) else find (i + 1)
+    else find (i + 1)
+  in
+  find 0
+
+let sourcemap_string_field json key =
+  let i = sourcemap_field json key in
+  if i >= String.length json || json.[i] <> '"' then
+    failwith ("locked-sourcemap: field " ^ key ^ " is not a string");
+  fst (sourcemap_read_string json (i + 1))
+
+let sourcemap_string_list_field json key =
+  let i = sourcemap_field json key in
+  let n = String.length json in
+  if i >= n || json.[i] <> '[' then
+    failwith ("locked-sourcemap: field " ^ key ^ " is not a list");
+  let rec go i acc =
+    let i = sourcemap_skip_ws json i in
+    if i < n && json.[i] = ']' then (List.rev acc, i + 1)
+    else if i < n && json.[i] = '"' then
+      let (s, j) = sourcemap_read_string json (i + 1) in
+      let j = sourcemap_skip_ws json j in
+      let j =
+        if j < n && json.[j] = ',' then sourcemap_skip_ws json (j + 1) else j
+      in
+      go j (s :: acc)
+    else failwith ("locked-sourcemap: bad list in field " ^ key)
+  in
+  fst (go (i + 1) [])
+
+let assert_sourcemap_positions_exist ~label ~rel ~src map_json =
+  let sources = sourcemap_string_list_field map_json "sources" in
+  assert_equal ~msg:(label ^ ": map sources")
+    ~printer:(String.concat ";") [ rel ] sources;
+  let positions =
+    sourcemap_positions (sourcemap_string_field map_json "mappings")
+  in
+  assert_bool (label ^ ": source map carries no mappings") (positions <> []);
+  let lines = Array.of_list (String.split_on_char '\n' src) in
+  List.iter
+    (fun (s, line, col) ->
+      let where =
+        Printf.sprintf "source %d line %d col %d" s (line + 1) (col + 1)
+      in
+      assert_bool (label ^ ": mapped to another source: " ^ where) (s = 0);
+      assert_bool (label ^ ": mapped line outside the source: " ^ where)
+        (line >= 0 && line < Array.length lines);
+      let len = String.length lines.(line) in
+      assert_bool
+        (label ^ ": mapped column outside the source line: " ^ where)
+        (col >= 0 && col <= len))
+    positions
+
+let test_locked_sourcemap_positions _ =
+  let rel = "test/family/locked_fc01/family_vesting_claim.karda" in
+  let channel = open_in_bin locked_fixture_path in
+  let src =
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr channel)
+      (fun () -> really_input_string channel (in_channel_length channel))
+  in
+  let check ~label = function
+    | Error message ->
+        assert_failure (label ^ ": compile refused: " ^ message)
+    | Ok (outcome : Compile.compile_outcome) -> (
+        match outcome.Compile.artifacts with
+        | None ->
+            assert_failure
+              (label ^ ": no artifacts: "
+              ^ String.concat "; "
+                  (List.map Diagnostic.to_string outcome.diagnostics))
+        | Some arts -> (
+            match (arts : Backend_artifacts.t).source_map_v3 with
+            | None -> assert_failure (label ^ ": no source map emitted")
+            | Some map_json ->
+                assert_sourcemap_positions_exist ~label ~rel ~src map_json))
+  in
+  check ~label:"sourcemap-default" (compile_auto ~path:rel src);
+  check ~label:"sourcemap-O1"
+    (try
+       Ok
+         (Surface.compile_auto_with
+            ~requested_optimization:Cabol_common.Optimization_level.O1
+            ~path:rel src)
+     with Invalid_argument message -> Error message)
+
 let test_fc00_fc07_regression _ =
   List.iter
     (fun rel ->
@@ -1120,4 +1319,5 @@ let () =
              test_eval_bound_signatories_view_member;
              "bound-view-reduce-sum" >:: test_eval_bound_view_reduce_sum;
              "bound-view-needle-sum" >:: test_eval_bound_view_needle_sum ];
-         "fc00-fc07-regression" >:: test_fc00_fc07_regression ])
+         "fc00-fc07-regression" >:: test_fc00_fc07_regression;
+         "locked-sourcemap-positions" >:: test_locked_sourcemap_positions ])

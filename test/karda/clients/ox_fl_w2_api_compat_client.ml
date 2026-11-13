@@ -674,23 +674,30 @@ let () =
    | Ok _ ->
        prerr_endline "narrow split expected Error";
        exit 1);
-  (try
-     ignore
-       (Script_argument.split
-          "purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n");
-     prerr_endline "sa split missing IA";
-     exit 1
-   with Invalid_argument s when s = legacy_sa_split -> ());
+  (match
+     Script_argument.split
+       "purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n"
+   with
+   | Error e when Typed.string_of_error e = legacy_sa_split -> ()
+   | Error e ->
+       prerr_endline ("sa split mismatch: " ^ Typed.string_of_error e);
+       exit 1
+   | Ok _ ->
+       prerr_endline "sa split expected Error";
+       exit 1);
   (* Indented purpose: public legacy split remains exact 1:1; native located
      lands on the purpose token (cols 3–10). *)
   let indented_sa =
     "  purpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n"
   in
-  (try
-     ignore (Script_argument.split indented_sa);
-     prerr_endline "indented sa split missing IA";
-     exit 1
-   with Invalid_argument s when s = legacy_sa_split -> ());
+  (match Script_argument.split indented_sa with
+   | Error e when Typed.string_of_error e = legacy_sa_split -> ()
+   | Error e ->
+       prerr_endline ("indented sa split mismatch: " ^ Typed.string_of_error e);
+       exit 1
+   | Ok _ ->
+       prerr_endline "indented sa split expected Error";
+       exit 1);
   (match Surface.compile_located ~path:"sa-indented.karda" indented_sa with
    | { Compile.artifacts = None; diagnostics = d :: _; _ } when d.code = "KARD-E2501"
      -> (

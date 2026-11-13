@@ -2206,13 +2206,32 @@ let line_indent_of indents line =
   | Some n -> n
   | None -> 0
 
+(** Project a raised [Controlled] refusal back to the legacy [Typed.error]
+    the public split contract returns. The legacy coordinate is the
+    [legacy_span] the refusal carries (the public/legacy projection pinned by
+    the legacy CLI text); only refusals without one fall back to the native
+    span. *)
+let typed_of_controlled (r : Structured_refuse.t) : Typed.error =
+  let pos (p : Structured_refuse.position) : S.position =
+    { S.line = p.Structured_refuse.line; S.column = p.Structured_refuse.column
+    }
+  in
+  let span =
+    match r.Structured_refuse.legacy_span with
+    | Some legacy -> legacy
+    | None -> r.Structured_refuse.span
+  in
+  { Typed.code = r.Structured_refuse.code;
+    span =
+      { S.start_pos = pos span.start_pos; S.end_pos = pos span.end_pos };
+    message = r.Structured_refuse.message }
+
 let split (src : string) : (split option, Typed.error) result =
   try
     match split_private src with
     | Private_ok { split; _ } -> Ok split
     | Private_err (e, _) -> Error e
-  with Structured_refuse.Controlled r ->
-    raise (Structured_refuse.Controlled r)
+  with Structured_refuse.Controlled r -> Error (typed_of_controlled r)
 
 (** Private [Surface.compile_located] path: header errors raise [Controlled]
     with Parser origin and optional native span. Public {!Narrowing.split}
