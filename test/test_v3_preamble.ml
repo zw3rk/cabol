@@ -108,6 +108,40 @@ END CONTRACT S02A-%s.
      | A.Proposing -> "PROPOSING")
     c.label
 
+(** Lane 95 reader twin: the same untagged spending shape, but the body
+    reads the datum field, so Nothing must still reject fail-closed with
+    the named check. *)
+let spending_reader_source =
+  {|IDENTIFICATION DIVISION.
+CONTRACT-ID. S02A-SPENDING-READER.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SCRIPT-CONTEXT.
+05 TEST-TRANSACTION.
+   10 FILLER PIC X(1).
+05 TEST-REDEEMER.
+   10 FILLER PIC X(1).
+05 SCRIPT-INFO.
+10 FIELD-DATUM.
+   15 D-AMOUNT PIC S9(18) USAGE COMP-5.
+
+PROCEDURE DIVISION.
+MAIN.
+    IF D-AMOUNT IS NOT LESS THAN 0
+       ACCEPT
+    ELSE
+       REJECT BECAUSE "NEG"
+    END-IF.
+
+END CONTRACT S02A-SPENDING-READER.
+|}
+
 let contains haystack needle =
   try
     ignore (Str.search_forward (Str.regexp_string needle) haystack 0);
@@ -233,8 +267,8 @@ let ledger_context_off_cli =
   | Error message ->
       failwith ("ledger-context is a known check class: " ^ message)
 
-let compile ?(optimization = None) ?(check_cli = Cabol_common.Check_policy.empty_cli) c =
-  let source = source_for c in
+let compile ?(optimization = None) ?(check_cli = Cabol_common.Check_policy.empty_cli) ?source c =
+  let source = Option.value source ~default:(source_for c) in
   let filename = "s02a_" ^ c.label ^ ".cabol" in
   match Cabol_parser.Parse.parse_string ~filename source with
   | Error error ->
@@ -637,12 +671,22 @@ let test_v3_preamble_runtime _ =
           (with_script_info c c.script_tag wrong);
       (match c.purpose with
        | A.Spending ->
+           (* Lane 95 (user decision 2026-11-13): the S-02A spending
+              source never reads its datum (FILLER-only datum group),
+              so Nothing accepts; malformed Maybe shapes still
+              reject. *)
            assert_reject c artifact "non-Constr Maybe datum"
              (with_script_info c c.script_tag
                 [ tx_out_ref; i 0 ]);
-           assert_reject c artifact "Nothing datum"
+           assert_accept c artifact
              (with_script_info c c.script_tag
                 [ tx_out_ref; constr P.Maybe.nothing_tag [] ]);
+           assert_reject c artifact "wrong Maybe tag"
+             (with_script_info c c.script_tag
+                [ tx_out_ref; constr 2 [] ]);
+           assert_reject c artifact "Nothing with fields"
+             (with_script_info c c.script_tag
+                [ tx_out_ref; constr P.Maybe.nothing_tag [ datum ] ]);
            assert_reject c artifact "short Just fields"
              (with_script_info c c.script_tag
                 [ tx_out_ref; constr P.Maybe.just_tag [] ]);
@@ -730,6 +774,59 @@ let test_v3_preamble_runtime _ =
         artifact.source_map_v3 artifact_again.source_map_v3)
     cases
 
+(** Lane 95 (user decision 2026-11-13: "ignorers accept, readers
+    reject"). The S-02A spending source never reads its datum
+    (FILLER-only datum group): Nothing accepts at default and -O1,
+    while malformed Maybe shapes still reject. Its reader twin
+    ([spending_reader_source], whose body reads the datum field)
+    still rejects Nothing with the named check and accepts a
+    well-formed Just — never weakened. *)
+let test_v3_preamble_spending_datum_none _ =
+  let spending =
+    List.find (fun c -> c.purpose = A.Spending) cases
+  in
+  let reader_just = constr P.Maybe.just_tag [ constr 0 [ i 9 ] ] in
+  let levels =
+    [ None; Some Cabol_common.Optimization_level.O1 ]
+  in
+  List.iter
+    (fun optimization ->
+      let artifact, _, _ = compile ~optimization spending in
+      assert_accept spending artifact (valid_context spending);
+      assert_accept spending artifact
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr P.Maybe.nothing_tag [] ]);
+      List.iter
+        (fun (label, maybe_datum) ->
+          assert_reject spending artifact label
+            (with_script_info spending spending.script_tag
+               [ tx_out_ref; maybe_datum ]))
+        [ ("non-Constr Maybe datum", i 0);
+          ("wrong Maybe tag", constr 2 []);
+          ("Nothing with fields",
+           constr P.Maybe.nothing_tag [ datum ]);
+          ("short Just fields", constr P.Maybe.just_tag []);
+          ("surplus Just fields",
+           constr P.Maybe.just_tag [ datum; extra ]) ];
+      let reader_artifact, _, _ =
+        compile ~optimization ~source:spending_reader_source spending
+      in
+      assert_accept spending reader_artifact
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; reader_just ]);
+      assert_reject_check spending reader_artifact "reader Nothing datum"
+        (with_script_info spending spending.script_tag
+           [ tx_out_ref; constr P.Maybe.nothing_tag [] ]);
+      List.iter
+        (fun (label, maybe_datum) ->
+          assert_reject spending reader_artifact label
+            (with_script_info spending spending.script_tag
+               [ tx_out_ref; maybe_datum ]))
+        [ ("reader non-Constr Maybe datum", i 0);
+          ("reader wrong Maybe tag", constr 2 []);
+          ("reader short Just fields", constr P.Maybe.just_tag []) ])
+    levels
+
 let suite =
   "S-02A V3 preamble" >::: [
     "Plutus V3 ScriptInfo tags" >:: test_plutus_v3_script_info_tags;
@@ -744,6 +841,8 @@ let suite =
     "B1 minting currency kind faults at default, named at O1" >::
       test_v3_minting_currency_kind_forced;
     "ledger-off still accepts well-formed ScriptInfo" >::
-      test_v3_payload_law_ledger_off ]
+      test_v3_payload_law_ledger_off;
+    "spending datum Nothing: ignorers accept, readers reject" >::
+      test_v3_preamble_spending_datum_none ]
 
 let () = run_test_tt_main suite
