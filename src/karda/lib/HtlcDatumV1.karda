@@ -1,0 +1,13 @@
+/ HtlcDatumV1.q
+module HtlcDatumV1;
+imports:`PlutusV3;
+
+HtlcDatum:PlutusV3.constrType[
+  0;
+  `seller`buyer`hashlock`deadline!(
+    PlutusV3.PubKeyHash;
+    PlutusV3.PubKeyHash;
+    PlutusV3.Bytes;
+    PlutusV3.POSIXTime
+   )
+ ];

@@ -1578,6 +1578,202 @@ let test_fc00_fc07_regression _ =
 
 (* ------------------------------------------------------------------ *)
 
+(* Extension E (lane 90 r2): purpose narrowing + datum casts. [Spending $
+   CELL] keeps only the Spending purpose (its tag and txOutRef/datum
+   shape); [M.T $ VIEW] runs the module's (tag, arity) schema as
+   combinator decode steps over the view, so a wrong tag, a wrong arity,
+   or a malformed shape rejects fail-closed — the older $ route's
+   verdicts on the locked route. *)
+let htlc_claim_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3`HtlcDatumV1;";
+      "p:{[ctx]";
+      "  Claim: Constr 0 [preimage: ByteString];";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  d: HtlcDatumV1.HtlcDatum $ s`datum;";
+      "  on[ctx`redeemer;";
+      "     Claim: [digest_ok: sha256[preimage] = d`hashlock;";
+      "             signed: d`buyer in ctx`tx`signatories;";
+      "             ok: digest_ok & signed;";
+      "             require[\"hashlock claim unauthorized\"; ok];];";
+      "     other: reject \"unknown htlc action\"];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let vault_claim_source =
+  String.concat "\n"
+    [ "/ provenance header, one slash per line.";
+      "imports:`PlutusV3`VaultDatumV1;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  d: VaultDatumV1.VaultDatum $ s`datum;";
+      "  signed: d`beneficiary in ctx`tx`signatories;";
+      "  unlocked: ctx`tx[`validity;`from] >= d`deadline;";
+      "  paid: tx[`outputs;`paid_to(d`beneficiary)];";
+      "  paid_ok: paid >= d`minimum;";
+      "  ok: signed & unlocked & paid_ok;";
+      "  require[\"vault claim unauthorized\"; ok];";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_form_spending_narrow_cast _ =
+  assert_check_positive_aux "form-narrow-cast" htlc_claim_source
+
+let test_form_vault_cast _ =
+  assert_check_positive_aux "form-vault-cast" vault_claim_source
+
+let narrow_cast_diag_source ~cast =
+  String.concat "\n"
+    [ "imports:`PlutusV3`HtlcDatumV1;";
+      "p:{[ctx]";
+      "  s: Spending $ ctx`scriptInfo;";
+      "  d: " ^ cast ^ " $ s`datum;";
+      "  1b";
+      " };";
+      "compiledValidator:PlutusV3.anyValidator[p];";
+      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ]
+
+let test_diag_unknown_datum_module _ =
+  assert_refusal_at ~label:"diag-unknown-datum-module" ~code:"KARD-E2810"
+    ~line:4
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  s: Spending $ ctx`scriptInfo;";
+         "  d: Nope.Nope $ s`datum;";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+let test_diag_unknown_datum_type _ =
+  assert_refusal_at ~label:"diag-unknown-datum-type" ~code:"KARD-E2830"
+    ~line:4
+    (narrow_cast_diag_source ~cast:"HtlcDatumV1.Nope")
+
+let test_diag_narrow_non_view _ =
+  assert_refusal_at ~label:"diag-narrow-non-view" ~code:"KARD-E2903" ~line:3
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "p:{[ctx]";
+         "  s: Spending $ 1b;";
+         "  1b";
+         " };";
+         "compiledValidator:PlutusV3.anyValidator[p];";
+         "PlutusV3.exportValidator[`compiledValidator;compiledValidator];" ])
+
+(** The HtlcDatumV1 record (HtlcDatumV1.HtlcDatum: Constr 0
+    [seller: PubKeyHash; buyer: PubKeyHash; hashlock: ByteString;
+    deadline: POSIXTime]). *)
+let htlc_datum ~seller ~buyer ~hashlock ~deadline =
+  constr 0 [ fb seller; fb buyer; U.B hashlock; i deadline ]
+
+(** The VaultDatumV1 record (VaultDatumV1.VaultDatum: Constr 0
+    [beneficiary: PubKeyHash; custodian: PubKeyHash; deadline: POSIXTime;
+    minimum: Integer]). *)
+let vault_datum ~beneficiary ~custodian ~deadline ~minimum =
+  constr 0 [ fb beneficiary; fb custodian; i deadline; i minimum ]
+
+let compile_o1 ~label src =
+  artifacts_of ~label:(label ^ "-O1")
+    (try
+       Ok
+         (Surface.compile_auto_with
+            ~requested_optimization:Cabol_common.Optimization_level.O1
+            ~path:(label ^ "-O1.karda") src)
+     with Invalid_argument message -> Error message)
+
+let test_eval_htlc_claim_verdicts _ =
+  (* Extension E: the full claim shape — Spending narrow, HtlcDatum cast,
+     Claim dispatch — over real V3 contexts. Accept only when the buyer
+     signed AND the preimage digests to the datum hashlock; every
+     malformed shape (Minting purpose, wrong datum tag/arity, unknown
+     action, wrong-arity redeemer, wrong buyer) rejects. The frozen FC06
+     claim cells run probe-side under pluc (see the lane report); the
+     "secret" literal here keeps the committed cells self-contained. *)
+  let label = "eval-htlc-claim" in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") htlc_claim_source)
+  in
+  let arts_o1 = compile_o1 ~label htlc_claim_source in
+  let lock = Cabol_common.Sha256.sha256_bytes (Bytes.of_string "secret") in
+  let good_datum =
+    htlc_datum ~seller:pkh_c ~buyer:pkh_a ~hashlock:lock ~deadline:2000
+  in
+  let ctx ?(tag_override = None) ~datum ~redeemer ~signatories () =
+    spending_ctx ~datum:(Some datum) ~tag_override ~signatories
+      ~lower_closed:true (Finite 2000) ~redeemer ()
+  in
+  let claim = constr 0 [ b "secret" ] in
+  assert_accept ~label:(label ^ "-accept") arts
+    (ctx ~datum:good_datum ~redeemer:claim ~signatories:[ fb pkh_a ] ());
+  assert_accept ~label:(label ^ "-accept-O1") arts_o1
+    (ctx ~datum:good_datum ~redeemer:claim ~signatories:[ fb pkh_a ] ());
+  assert_reject ~label:(label ^ "-wrong-preimage") arts
+    (ctx ~datum:good_datum
+       ~redeemer:(constr 0 [ b "wrong" ])
+       ~signatories:[ fb pkh_a ] ());
+  assert_reject ~label:(label ^ "-unknown-action") arts
+    (ctx ~datum:good_datum ~redeemer:(constr 5 []) ~signatories:[ fb pkh_a ]
+       ());
+  assert_reject ~label:(label ^ "-claim-wrong-arity") arts
+    (ctx ~datum:good_datum
+       ~redeemer:(constr 0 [ b "secret"; b "extra" ])
+       ~signatories:[ fb pkh_a ] ());
+  assert_reject ~label:(label ^ "-wrong-buyer") arts
+    (ctx
+       ~datum:(htlc_datum ~seller:pkh_c ~buyer:pkh_b ~hashlock:lock ~deadline:2000)
+       ~redeemer:claim ~signatories:[ fb pkh_a ] ());
+  assert_reject ~label:(label ^ "-minting-purpose") arts
+    (ctx ~datum:good_datum ~tag_override:(Some 0) ~redeemer:claim
+       ~signatories:[ fb pkh_a ] ());
+  assert_reject ~label:(label ^ "-datum-wrong-tag") arts
+    (ctx
+       ~datum:(constr 1 [ fb pkh_c; fb pkh_a; U.B lock; i 2000 ])
+       ~redeemer:claim ~signatories:[ fb pkh_a ] ());
+  assert_reject ~label:(label ^ "-datum-wrong-arity") arts
+    (ctx ~datum:(constr 0 [ fb pkh_a ]) ~redeemer:claim
+       ~signatories:[ fb pkh_a ] ())
+
+let test_eval_vault_claim_verdicts _ =
+  (* Extension E: the FC05-claim shape — Spending narrow, VaultDatum cast,
+     beneficiary/custodian/deadline/minimum gates — over real V3
+     contexts. The teaching txinfo pays pkh_b 5 lovelace, so a minimum of
+     5 accepts and 6 rejects. The frozen FC05 claim cells run probe-side
+     under pluc (see the lane report). *)
+  let label = "eval-vault-claim" in
+  let arts =
+    artifacts_of ~label
+      (compile_auto ~path:(label ^ ".karda") vault_claim_source)
+  in
+  let arts_o1 = compile_o1 ~label vault_claim_source in
+  let good_datum =
+    vault_datum ~beneficiary:pkh_b ~custodian:pkh_c ~deadline:2000 ~minimum:5
+  in
+  let ctx ~datum ~signatories ~lower () =
+    spending_ctx ~datum:(Some datum) ~tag_override:None ~signatories
+      ~lower_closed:true lower ()
+  in
+  assert_accept ~label:(label ^ "-accept") arts
+    (ctx ~datum:good_datum ~signatories:[ fb pkh_b ] ~lower:(Finite 2000) ());
+  assert_accept ~label:(label ^ "-accept-O1") arts_o1
+    (ctx ~datum:good_datum ~signatories:[ fb pkh_b ] ~lower:(Finite 2000) ());
+  assert_reject ~label:(label ^ "-wrong-signer") arts
+    (ctx ~datum:good_datum ~signatories:[ fb pkh_a ] ~lower:(Finite 2000) ());
+  assert_reject ~label:(label ^ "-early") arts
+    (ctx ~datum:good_datum ~signatories:[ fb pkh_b ] ~lower:(Finite 1000) ());
+  assert_reject ~label:(label ^ "-underpayment") arts
+    (ctx
+       ~datum:
+         (vault_datum ~beneficiary:pkh_b ~custodian:pkh_c ~deadline:2000
+            ~minimum:6)
+       ~signatories:[ fb pkh_b ] ~lower:(Finite 2000) ())
+
 let () =
   run_test_tt_main
     (TestList
@@ -1596,6 +1792,8 @@ let () =
              "list-literal" >:: test_form_list_literal;
              "integer-addition-fence" >:: test_form_integer_addition_fence;
              "threshold-count" >:: test_form_threshold_count;
+             "spending-narrow-cast" >:: test_form_spending_narrow_cast;
+             "vault-cast" >:: test_form_vault_cast;
              "module-case-collision" >::
              test_form_module_case_collision_resolves;
              "helper-record" >:: test_form_helper_record;
@@ -1625,6 +1823,9 @@ let () =
              "dispatch-duplicate-arm" >:: test_diag_dispatch_duplicate_arm;
              "list-empty" >:: test_diag_list_empty;
              "list-mixed" >:: test_diag_list_mixed;
+             "unknown-datum-module" >:: test_diag_unknown_datum_module;
+             "unknown-datum-type" >:: test_diag_unknown_datum_type;
+             "narrow-non-view" >:: test_diag_narrow_non_view;
              "int-nonvector" >:: test_diag_int_nonvector;
              "missing-export" >:: test_diag_missing_export;
              "missing-combinator" >:: test_diag_missing_combinator;
@@ -1643,6 +1844,8 @@ let () =
              "dispatch-verdicts" >:: test_eval_dispatch_verdicts;
              "list-threshold" >:: test_eval_list_threshold;
              "threshold-count" >:: test_eval_threshold_count;
+             "htlc-claim-verdicts" >:: test_eval_htlc_claim_verdicts;
+             "vault-claim-verdicts" >:: test_eval_vault_claim_verdicts;
              "module-case-collision-threshold" >::
              test_eval_module_case_collision_threshold;
              "bound-datum-field-decodes" >:: test_eval_bound_datum_field_decodes;

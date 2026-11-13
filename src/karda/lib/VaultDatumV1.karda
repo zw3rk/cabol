@@ -1,0 +1,13 @@
+/ VaultDatumV1.q
+module VaultDatumV1;
+imports:`PlutusV3;
+
+VaultDatum:PlutusV3.constrType[
+  0;
+  `beneficiary`custodian`deadline`minimum!(
+    PlutusV3.PubKeyHash;
+    PlutusV3.PubKeyHash;
+    PlutusV3.POSIXTime;
+    PlutusV3.Integer
+   )
+ ];

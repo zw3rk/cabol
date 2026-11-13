@@ -680,6 +680,17 @@ and parse_block (p : parser_state) ~(close : token) ~(what : string)
                   variant; it emits nothing. *)
                parse_constr_decl p ~name ~name_span:(tok_span name_t) stmts;
                after_unit ()
+           | Some (TIdent _) when cast_spending_next p ->
+               (* Extension E: [Name: Spending $ subject] narrows the
+                  script info to the spending purpose. *)
+               parse_cast_spending p ~name ~name_span:(tok_span name_t)
+                 stmts;
+               after_unit ()
+           | Some (TIdent _) when cast_nominal_next p ->
+               (* Extension E: [Name: M.T $ subject] casts the cell to the
+                  declared datum type. *)
+               parse_cast_nominal p ~name ~name_span:(tok_span name_t) stmts;
+               after_unit ()
            | _ ->
                let value = parse_expr p in
                stmts :=
@@ -702,7 +713,7 @@ and parse_block (p : parser_state) ~(close : token) ~(what : string)
             | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
             | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
             | EByteView (_, _, sp)
-            | ECall (_, _, sp) | EProj (_, _, sp) -> sp
+            | ECall (_, _, sp) | EProj (_, _, sp) | ECast (_, _, sp) -> sp
             | ETypeRef ((_, sp), _) -> sp
           in
           (match ppeek p with
@@ -736,7 +747,7 @@ and parse_block (p : parser_state) ~(close : token) ~(what : string)
           | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp)
           | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp)
           | EByteView (_, _, sp)
-          | ECall (_, _, sp) | EProj (_, _, sp) -> sp
+          | ECall (_, _, sp) | EProj (_, _, sp) | ECast (_, _, sp) -> sp
           | ETypeRef ((_, sp), _) -> sp
         in
         (match ppeek p with
@@ -778,6 +789,68 @@ and constr_decl_next (p : parser_state) : bool =
   p.idx + 2 < Array.length p.toks
   && (match p.toks.(p.idx + 1).tok with TInt _ -> true | _ -> false)
   && (match p.toks.(p.idx + 2).tok with TLbrack -> true | _ -> false)
+
+(** Extension E lookahead: [Purpose $] with a name purpose and the dollar
+    next, so [Name: Spending $ subject] is a purpose narrowing and not a
+    binding whose value merely starts with a name. *)
+and cast_spending_next (p : parser_state) : bool =
+  p.idx + 1 < Array.length p.toks
+  && (match p.toks.(p.idx + 1).tok with TDollar -> true | _ -> false)
+
+(** Extension E lookahead: [M.T $] with the dotted type and the dollar
+    next, so [Name: M.T $ subject] is a datum cast. *)
+and cast_nominal_next (p : parser_state) : bool =
+  p.idx + 3 < Array.length p.toks
+  && (match p.toks.(p.idx + 1).tok with TDot -> true | _ -> false)
+  && (match p.toks.(p.idx + 2).tok with TIdent _ -> true | _ -> false)
+  && (match p.toks.(p.idx + 3).tok with TDollar -> true | _ -> false)
+
+(** Extension E: parse [Spending $ subject] after [Name:] (the purpose is
+    current). Pushes the narrowing binding; the caller runs [after_unit]. *)
+and parse_cast_spending (p : parser_state) ~(name : string)
+    ~(name_span : S.span) (stmts : (stmt * S.span) list ref) : unit =
+  let purpose_t = Option.get (ptake p) in
+  let purpose_span = tok_span purpose_t in
+  let purpose =
+    match purpose_t.tok with TIdent purpose -> purpose | _ -> assert false
+  in
+  ignore (pexpect p TDollar "`$` (a purpose narrowing spells Purpose $ cell)");
+  let subject = parse_expr p in
+  let target =
+    if String.equal purpose "Spending" then CastSpending purpose_span
+    else
+      pfail purpose_span
+        (Printf.sprintf
+           "purpose `%s` does not narrow on the locked surface: only \
+            Spending narrows (other purposes are a located refusal, not a \
+            fallback)" purpose)
+  in
+  stmts :=
+    (SBind (name, ECast (target, subject, purpose_span), name_span), name_span)
+    :: !stmts
+
+(** Extension E: parse [M.T $ subject] after [Name:] (the module is
+    current). Pushes the datum-cast binding; the caller runs [after_unit]. *)
+and parse_cast_nominal (p : parser_state) ~(name : string)
+    ~(name_span : S.span) (stmts : (stmt * S.span) list ref) : unit =
+  let module_t = Option.get (ptake p) in
+  let module_span = tok_span module_t in
+  let modname =
+    match module_t.tok with TIdent modname -> modname | _ -> assert false
+  in
+  ignore (ptake p);
+  let (tname, tspan) = expect_ident p "the declared type name" in
+  ignore (pexpect p TDollar "`$` (a datum cast spells M.T $ cell)");
+  let subject = parse_expr p in
+  stmts :=
+    ( SBind
+        ( name,
+          ECast
+            ( CastNominal ((modname, module_span), (tname, tspan)), subject,
+              module_span ),
+          name_span ),
+      name_span )
+    :: !stmts
 
 (** Extension C: parse [Constr TAG [f: TYPE; …]] after [Name:] (the
     [Constr] keyword is current). Pushes [SConstrDecl]; the caller runs

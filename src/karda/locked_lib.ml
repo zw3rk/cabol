@@ -360,6 +360,7 @@ let check_lib_names ~(typenames : string list)
         names_of r
     | EReduce (_, e, _) -> names_of e
     | EByteView (_, args, _) | EList (args, _) -> List.iter names_of args
+    | ECast (_, subj, _) -> names_of subj
     | ECall (callee, args, span) ->
         if not (List.mem callee !env || List.mem callee siblings
                 || Locked_prim.is_expression_prim callee)
@@ -630,7 +631,14 @@ let schema_of_library ~(source : string) (lib : library) : FD.schema =
                   (fun (fname, ftype) ->
                     match ftype with
                     | FScalar ftype -> Some { FD.fname; ftype }
-                    | FData | FOpaque _ | FNominal _ | FShape _ -> None)
+                    (* Extension E: shape-checked library fields record by
+                       their checked kind, so datum modules can declare
+                       byte and integer fields (hashlock, minimum). *)
+                    | FShape Shape_bytes ->
+                        Some { FD.fname; ftype = FD.T_bytes }
+                    | FShape Shape_int ->
+                        Some { FD.fname; ftype = FD.T_int }
+                    | FShape _ | FData | FOpaque _ | FNominal _ -> None)
                   fields
               in
               if List.exists Option.is_none scalar_fields then None
@@ -674,6 +682,8 @@ let parse_text ~(expect : string) ~(source : string) (text : string) :
 let embedded =
   [ ("VestingDatumV1", Locked_lib_text.vesting_datum_v1);
     ("GiftDatumV1", Locked_lib_text.gift_datum_v1);
+    ("VaultDatumV1", Locked_lib_text.vault_datum_v1);
+    ("HtlcDatumV1", Locked_lib_text.htlc_datum_v1);
     ("PlutusV3", Locked_lib_text.plutus_v3) ]
 
 let read_sibling ~(dir : string) (name : string) : (string * string) option =

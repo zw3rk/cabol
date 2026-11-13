@@ -13,7 +13,7 @@ type token =
   | TSym of string  (* `name — a backtick symbol *)
   | TBool of bool   (* 1b / 0b *)
   | TLbrace | TRbrace | TLbrack | TRbrack | TLParen | TRParen
-  | TSemi | TColon | TDot
+  | TSemi | TColon | TDot | TDollar
   | TGe | TGt | TLe | TLt | TEq | TNe
   | TAmp | TBar | TPlus | TStar | TDiv
   | TSumRed  (* +/ *)
@@ -91,6 +91,7 @@ let lex (src : string) : (ltoken list, S.span * string) result =
           | ';' -> continue TSemi
           | ':' -> continue TColon
           | '.' -> continue TDot
+          | '$' -> continue TDollar
           | '*' -> continue TStar
           | '+' ->
               if i + 1 < n && src.[i + 1] = '/' then continue ~len:2 TSumRed

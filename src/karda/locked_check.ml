@@ -942,6 +942,100 @@ let rec check_expr ~(ctor_name : string) ~(ctor_fields : FD.field list)
         let p = fresh_static scope "p" in
         statetbl := (p, SProj (lam, total)) :: !statetbl;
         (LName p, TStatic)
+  | ECast (target, subject, span) -> (
+      (* Extension E: T $ x desugars to the combinator's own decode steps —
+         the tag require, the shape cast, and the TxOutRef / Maybe-unwrap
+         checks — so verdicts match the older narrowing and datum casts by
+         construction. The effects (requires, cells) prefix the binding;
+         the uses lower through the bound name. *)
+      let (slx, sty) =
+        check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope
+          ~stack ~prefix ~statetbl subject
+      in
+      let bind_cell lx ty =
+        let cell = fresh_static scope "cs" in
+        prefix := CBind (cell, lx, ty) :: !prefix;
+        (LName cell, ty)
+      in
+      let require message cond =
+        let origin =
+          if in_library_body stack && scope.lib_trusted then Adapter_require
+          else User_require
+        in
+        prefix := CRequire (message, cond, span, origin) :: !prefix
+      in
+      (* A declared datum type resolves exactly like a combinator's
+         declared type (KRD-14); the fresh static it registers is inert. *)
+      let nominal_of_ref mname tname mspan tspan =
+        let (tlx, tty) =
+          check_expr ~ctor_name ~ctor_fields ~noun ~env ~lambdas ~scope
+            ~stack ~prefix ~statetbl
+            (ETypeRef ((mname, mspan), (tname, tspan)))
+        in
+        match tlx, tty with
+        | LName key, TStatic -> (
+            match List.find_opt (fun (k, _) -> k = key) !statetbl with
+            | Some (_, SType (n, _)) -> n
+            | _ ->
+                invalid_arg
+                  "locked_surface: a resolved type reference without a value")
+        | _ ->
+            invalid_arg
+              "locked_surface: a resolved type reference without a name"
+      in
+      match target with
+      | CastSpending pspan -> (
+          (match sty with
+          | TScriptInfo -> ()
+          | other ->
+              refuse code_unnarrowed span
+                (Printf.sprintf
+                   "purpose narrowing reads the script info (as in Spending \
+                    $ ctx`script); this cell is %s" (ty_name other)));
+          (* Mirror spendingValidatorApply: the purpose tag, the Spending
+             shape, and the spent-output-reference shape. *)
+          require "Not a spending script"
+            (LCmpInt (IEq, LInt (Z.of_int 1), LConstrTag slx));
+          let spending = nominal_of_ref "PlutusV3" "SpendingScript" pspan pspan in
+          let (cast_lx, cast_ty) = cast_cells ~scope ~stack ~env spending slx in
+          let (cell_lx, _) = bind_cell cast_lx cast_ty in
+          let txoutref = nominal_of_ref "PlutusV3" "TxOutRef" pspan pspan in
+          let (out_lx, out_ty) =
+            cast_cells ~scope ~stack ~env txoutref
+              (LNominalField (cell_lx, 0))
+          in
+          let _ = bind_cell out_lx out_ty in
+          (* The Spending view mirrors the SpendingScript layout
+             ([txOutRef; maybeDatum]), so `datum` projects the raw Maybe
+             at index 1; the output reference stays checked but unread. *)
+          let view =
+            { nspelling = "Spending";
+              ntag = 1;
+              nnoun = Some "spending";
+              nfields = [ ("txOutRef", NFRaw); ("datum", NFRaw) ] }
+          in
+          (cell_lx, TNominal view))
+      | CastNominal ((mname, mspan), (tname, tspan)) -> (
+          (match sty with
+          | TBytes | TString | TPubKeyHash | TUnknown | TScriptInfo -> ()
+          | other ->
+              refuse code_call_misuse span
+                (Printf.sprintf
+                   "a datum cast checks a data cell against the declared \
+                    type %s.%s (as in HtlcDatumV1.HtlcDatum $ s`datum); this \
+                    cell is %s" mname tname (ty_name other)));
+          let nominal = nominal_of_ref mname tname mspan tspan in
+          (* Mirror unwrapJust: the Just tag, exactly one field, then the
+             datum-type cast of the payload. *)
+          require "Expected Just"
+            (LCmpInt (IEq, LInt (Z.of_int 0), LConstrTag slx));
+          let (fields_lx, _) = bind_cell (LConstrFields slx) TDataList in
+          require "Expected exactly one Just field"
+            (LCmpInt (IEq, LInt (Z.of_int 1), LCount fields_lx));
+          let (cast_lx, cast_ty) =
+            cast_cells ~scope ~stack ~env nominal (LFirst fields_lx)
+          in
+          bind_cell cast_lx cast_ty))
   | ETypeRef ((module_name, module_span), (type_name, type_span)) -> (
       (* M2: a static type argument resolves like a combinator's declared
          type (KRD-14); M4: PlutusV3.* resolves through the adapter
@@ -1111,6 +1205,39 @@ and check_prim_call ~(ctor_name : string) ~(ctor_fields : FD.field list)
                 (ty_name other)))
    | _ -> assert false (* the caller gates on is_expression_prim *)))
 
+(** Extension E: the checked Constr cast of an already-checked Data cell
+    against a resolved nominal — the shared core of the [cast] prim and
+    the [$] casts. The caller checks the subject and resolves the target;
+    only the record build (tag, arity, shapes, ledger mark) is shared. *)
+and cast_cells ~(scope : scope) ~(stack : string list)
+    ~(env : (string * ty * lexpr) list) (nominal : nominal) (lx : lexpr) :
+    lexpr * ty =
+  let shape_of = function
+    | NFShape kind -> Some kind
+    (* POSIXTime projects as TPosix. The cast still checks the integer. *)
+    | NFChecked TPosix -> Some Shape_int
+    | NFChecked _ | NFTx _ | NFRaw | NFNominal _ | NFOpaque -> None
+  in
+  (* The ledger-decoder mark: written in the trusted adapter, targeting a
+     PlutusV3 ledger type, over a ledger-built value. Anything else — user
+     code, a user-module target, a ledger-named target over user Data — is
+     the program's own check and stays under every class. *)
+  let cledger =
+    in_library_body stack && scope.lib_trusted
+    && is_plutus_ledger_spelling nominal.nspelling
+    && provenance_of_lexpr env [] lx = Ledger
+  in
+  ( LCast
+      { ctag = nominal.ntag;
+        carity = List.length nominal.nfields;
+        cspelling = nominal.nspelling;
+        csubject = lx;
+        cctx = ctx_shape_of nominal;
+        cshapes =
+          List.map (fun (_, field) -> shape_of field) nominal.nfields;
+        cledger },
+    TNominal nominal )
+
 (** M4: [cast[Type; value]] checks one Constr data cell against a declared
     nominal type (an imported datum-module constructor or an explicit-field
     PlutusV3 nominal) and reads it as a nominal value. *)
@@ -1161,31 +1288,7 @@ and check_cast ~(ctor_name : string) ~(ctor_fields : FD.field list)
                  "`cast` checks a Constr data cell against the declared type \
                   %s; this cell is %s" nominal.nspelling (ty_name other)))
   in
-  let shape_of = function
-    | NFShape kind -> Some kind
-    (* POSIXTime projects as TPosix. The cast still checks the integer. *)
-    | NFChecked TPosix -> Some Shape_int
-    | NFChecked _ | NFTx _ | NFRaw | NFNominal _ | NFOpaque -> None
-  in
-  (* The ledger-decoder mark: written in the trusted adapter, targeting a
-     PlutusV3 ledger type, over a ledger-built value. Anything else — user
-     code, a user-module target, a ledger-named target over user Data — is
-     the program's own check and stays under every class. *)
-  let cledger =
-    in_library_body stack && scope.lib_trusted
-    && is_plutus_ledger_spelling nominal.nspelling
-    && provenance_of_lexpr env [] lx = Ledger
-  in
-  ( LCast
-      { ctag = nominal.ntag;
-        carity = List.length nominal.nfields;
-        cspelling = nominal.nspelling;
-        csubject = lx;
-        cctx = ctx_shape_of nominal;
-        cshapes =
-          List.map (fun (_, field) -> shape_of field) nominal.nfields;
-        cledger },
-    TNominal nominal )
+  cast_cells ~scope ~stack ~env nominal lx
 
 (** M2: check one static argument (shared by calls and projections). *)
 and check_static_arg ~(ctor_name : string) ~(ctor_fields : FD.field list)

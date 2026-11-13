@@ -106,6 +106,14 @@ type mint_slot =
   | SlotSym of string * S.span    (* another symbol — refused *)
   | SlotBytes of string * S.span  (* a literal — refused *)
 
+(** Extension E (lane 90 r2): a `$` cast target — a spending purpose or a
+    declared datum type. Only Spending narrows on the locked surface; the
+    datum target resolves like a combinator's declared type (KRD-14). *)
+type cast_target =
+  | CastSpending of S.span (* Spending $ x — purpose narrowing *)
+  | CastNominal of (string * S.span) * (string * S.span)
+      (* M.T $ x — datum cast *)
+
 type expr =
   | EBool of bool * S.span
   | EInt of Z.t * S.span
@@ -158,6 +166,11 @@ type expr =
   | EProj of string * expr list * S.span
       (* f[a1;…;] — a projection: the trailing elided slot leaves ≥1
          parameter open (M2) *)
+  | ECast of cast_target * expr * S.span
+      (* T $ x in binding position — a purpose narrowing
+         ([Spending $ ctx`script]) or a datum cast ([M.T $ s`datum]),
+         desugared in the checker to the combinator's own decode steps
+         (extension E) *)
   | ETypeRef of (string * S.span) * (string * S.span)
       (* M.T in argument position — a static type argument (M2) *)
 
@@ -629,6 +642,7 @@ let span_of_expr = function
   | EMintCountAt (_, sp) | EMintCount sp -> sp
   | EPaidTo (_, sp) -> sp
   | EList (_, sp) -> sp
+  | ECast (_, _, sp) -> sp
   | EIn (_, _, sp) | ECmp (_, _, _, sp) | EAnd (_, _, sp) -> sp
   | EOr (_, _, sp) | EAdd (_, _, sp) | EReduce (_, _, sp) -> sp
   | EByteView (_, _, sp) -> sp
@@ -666,6 +680,7 @@ let check_names ~(params : string list) (lambda : lambda) : unit =
     | EByteView (_, args, _) -> List.iter names_of args
     | ECall (_, args, _) | EProj (_, args, _) | EList (args, _) ->
         List.iter names_of args
+    | ECast (_, subj, _) -> names_of subj
     | ETypeRef _ -> ()
   in
   List.iter
