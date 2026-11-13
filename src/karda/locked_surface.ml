@@ -189,6 +189,7 @@ let inspect ?(dir = ".") (src : string) : (string * kind * string option) option
 let compile_with ?requested_optimization ?(output_file : string option)
     ?(check_policy : Cabol_common.Check_policy.t option) ~(path : string)
     (src : string) : Compile.compile_outcome =
+  ignore output_file;
   let policy =
     match check_policy with
     | Some policy -> policy
@@ -218,7 +219,7 @@ let compile_with ?requested_optimization ?(output_file : string option)
           in
           let outcome =
             Locked_decode.build_policy_with ?requested_optimization ~path
-              ~source:src ~check_policy:policy ?output_file checked
+              ~source:src ~check_policy:policy checked
           in
           match outcome.Compile.artifacts with
           | None ->

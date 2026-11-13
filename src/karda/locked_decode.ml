@@ -10,7 +10,6 @@ open Locked_emit
     conversion sees it. *)
 let build_policy_with ?requested_optimization ~(path : string) ~(source : string)
     ?(check_policy = Cabol_common.Check_policy.all_on)
-    ?(output_file : string option)
     (checked : checked_program)
     : Compile.compile_outcome =
   (* D2 keys off the effective level: requested, else the backend
@@ -63,11 +62,6 @@ let build_policy_with ?requested_optimization ~(path : string) ~(source : string
     | KProposing -> Some Cabol_kernel.Script_context.Proposing
     | KNoPurpose | KAnyPurpose -> None
   in
-  (* The owning Source Map [file] is the caller's output file when one is
-     given (the [compile_located_for_output] contract), else [path ^ ".uplc".
-     Empty loc lists keep the backend's derived mappings byte-identical;
-     only the [file] field changes. *)
-  let output_file = Option.value output_file ~default:(path ^ ".uplc") in
   let input : Backend_input.t =
     { Backend_input.program = cps_program;
       source_files = [ { Backend_input.path; content = Some source } ];
@@ -75,12 +69,7 @@ let build_policy_with ?requested_optimization ~(path : string) ~(source : string
       language_id = "karda";
       language_version = "0.0.0";
       purpose = backend_purpose;
-      source_map_locs =
-        Some
-          { Backend_input.loc_map = [];
-            use_locs = [];
-            use_site_names = [];
-            output_file } }
+      source_map_locs = None }
   in
   let config =
     let c = Backend_config.default () in
