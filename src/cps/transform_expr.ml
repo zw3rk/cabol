@@ -12776,8 +12776,8 @@ let collect_data_index_names ctx =
     Bound-but-undeclared names keep their binding: an enclosing
     loop's counter (and its binder-stack siblings), a MATCHING arm
     bind, a program-wide procedure write (implicit MOVE/… locals,
-    including writes inside NOT ON SIZE ERROR handler bodies — the
-    ON handler is dropped at lowering and never binds), a
+    including writes inside size-error handler bodies (since lane 86
+    both the NOT ON and the ON handler lower and bind), a
     whole-program MATCHING arm bind, a SEARCH/SEARCH ALL index
     (explicit VARYING or generated TABLE_IDX), and a V3
     ScriptInfo identity name (preamble-bound; the purpose gate still

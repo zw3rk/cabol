@@ -2040,20 +2040,35 @@ let try_input_script_two_count_output_value_guard_fusion ctx
    The mutual recursion group: all functions that directly or indirectly
    call [transform_stmts] are connected via [let rec ... and ...]. *)
 
-(** Wrap arithmetic result with ON SIZE ERROR / NOT ON SIZE ERROR
-    handlers. UPLC integers are unbounded so native arithmetic
-    overflow cannot occur; the ON SIZE ERROR branch is therefore
-    unreachable for the intended UPLC use case and is currently
-    DROPPED (neither compiled nor wired into the result). The NOT
-    ON SIZE ERROR branch is sequenced after the main body since it
-    is always reached on success.
+(** Lane 86 (user decision 2026-11-13: ON SIZE ERROR follows COBOL).
 
-    Caveat: if a user genuinely intends an application-level overflow
-    guard (e.g. simulating a fixed-width COBOL ADD on top of unbounded
-    UPLC ints), they must implement the guard manually via an IF +
-    explicit upper-bound check before ADD/SUBTRACT/COMPUTE. The ON
-    SIZE ERROR body is silently dropped — beware of false sense of
-    security. *)
+    An arithmetic statement carrying ON SIZE ERROR and/or NOT ON SIZE
+    ERROR checks its computed result against each receiving field's
+    PIC: when the result fits, it is stored and the NOT ON SIZE ERROR
+    body runs; when it does not fit, the receiving field keeps its old
+    value and the ON SIZE ERROR body runs. Statements without the
+    clause keep today's unbounded behaviour byte-for-byte.
+
+    The check (see [size_bound_of_dest], [bind_overflow_bool]):
+    - applies only to receivers with a resolvable numeric PIC
+      (a 9-digit picture, signed iff it carries S). USAGE DATA
+      receivers are not PIC-bounded, so they never size-error; any
+      other unresolvable receiver keeps the historical lowering
+      (fail-open to today's behaviour);
+    - compares the integer result against 10^digits - 1, where digits
+      counts the 9/Z/* positions before V plus trailing-P scaling
+      (decimal positions never fire: every CABOL value is an integer;
+      division truncates toward zero via quotientInteger);
+    - treats a negative result into an unsigned picture as a size
+      error; a signed picture accepts -(10^digits - 1)..(10^digits - 1);
+    - treats a zero divisor in a COMPUTE expression as a size error
+      (each [Divide] arm binds a zero flag for the branch decision via
+      [Transform_expr.transform_arith_expr]'s [~divzero], dividing only
+      when nonzero); without the clause division by zero keeps today's
+      fault.
+    For multi-receiver COMPUTE the expression is evaluated once; each
+    receiver is stored iff it fits, and the ON body runs iff any
+    receiver overflows (else the NOT body runs). *)
 (* Lane 44 r7 (P6): ADD/SUBTRACT integer builtins need raw integers,
    but an OCCURS element reads as a Data value (every element is stored
    Data-wrapped). A numeric element is UnIData-unwrapped before the
@@ -2069,6 +2084,205 @@ let with_unwrapped_element_operand ctx op raw_term build =
       TLetCont (k, [unw], build (TVar unw), TPrimApp (PUnIData, [raw_term], k))
   | _ -> build raw_term
 
+(** Lane 86: PIC capacity of one receiving field. [None] means no
+    check applies (unresolvable picture, non-numeric picture, or a
+    USAGE DATA receiver): the statement keeps the historical
+    lowering. *)
+type size_bound = {
+  size_digits : int;  (** integer digit positions *)
+  size_signed : bool;  (** picture accepts negatives *)
+}
+
+(** Lane 86: integer digit positions of a numeric picture: the 9/Z/*
+    positions before V (parenthesised repeats multiply the run, as in
+    [Redefines_utils.pic_length]), plus trailing-P scaling ([9(3)PPP]
+    holds thousands up to 999000; a leading P block scales below 1
+    and contributes no integer digits). *)
+let size_int_digits intpart =
+  let n = String.length intpart in
+  let is_digit = function '9' | 'Z' | '*' -> true | _ -> false in
+  let rec scan i run acc =
+    if i >= n then acc + run
+    else
+      let c = intpart.[i] in
+      if c = '(' then begin
+        let close =
+          match String.index_from_opt intpart (i + 1) ')' with
+          | Some j -> j
+          | None -> n
+        in
+        let reps =
+          match int_of_string_opt (String.sub intpart (i + 1) (close - i - 1)) with
+          | Some k when k > 0 -> k
+          | _ -> 1
+        in
+        let run = if run = 0 then 1 else run in
+        scan (min n (close + 1)) 0 (acc + (run * reps))
+      end
+      else if is_digit c then scan (i + 1) (run + 1) acc
+      else scan (i + 1) run acc
+  in
+  let digits = scan 0 0 0 in
+  let last_dig = ref (-1) in
+  for i = 0 to n - 1 do
+    if is_digit intpart.[i] then last_dig := i
+  done;
+  if !last_dig < 0 then digits
+  else
+    let rec count_p i pacc =
+      if i >= n then pacc
+      else if i <= !last_dig then count_p (i + 1) pacc
+      else if intpart.[i] = 'P' then
+        let reps, next =
+          if i + 1 < n && intpart.[i + 1] = '(' then
+            let close =
+              match String.index_from_opt intpart (i + 2) ')' with
+              | Some j -> j
+              | None -> n
+            in
+            let k =
+              match int_of_string_opt (String.sub intpart (i + 2) (close - i - 2)) with
+              | Some k when k > 0 -> k
+              | _ -> 1
+            in
+            (k, min n (close + 1))
+          else (1, i + 1)
+        in
+        count_p next (pacc + reps)
+      else count_p (i + 1) pacc
+    in
+    digits + count_p 0 0
+
+(** Lane 86: exact-power-of-10 by integer arithmetic (a float [10.0 **]
+    would round above 2^53; [n] is at most 18 here). *)
+let int_pow10 n =
+  let rec go i acc = if i <= 0 then acc else go (i - 1) (acc * 10) in
+  go n 1
+
+(** Lane 86: numeric-PIC bound of the data item named [name] (working
+    storage first, then linkage — the same scope as
+    [Transform_expr.find_pic]). [None] when the name carries no
+    resolvable numeric picture (group, alphanumeric, unknown) or is a
+    USAGE DATA receiver (not PIC-bounded: never a size error). *)
+let size_bound_of_dest ctx name =
+  let same n = String.uppercase_ascii n = String.uppercase_ascii name in
+  let rec scan entries =
+    match entries with
+    | [] -> None
+    | entry :: rest -> (
+        match entry.node with
+        | DataDescription d when same d.name -> Some d
+        | DataDescription d -> (
+            match scan d.subordinates with Some _ as found -> found | None -> scan rest)
+        | ConditionName _ -> scan rest)
+  in
+  let found =
+    match scan ctx.working_storage_entries with
+    | Some _ as f -> f
+    | None ->
+        List.find_map
+          (fun (_, _, entries) -> scan entries)
+          ctx.linkage_records
+  in
+  match found with
+  | None -> None
+  | Some d -> (
+      match d.usage with
+      | Some Data -> None
+      | _ -> (
+          match d.picture with
+          | None -> None
+          | Some pic ->
+              let upper = String.uppercase_ascii pic in
+              let has c = String.contains upper c in
+              if (not (has '9')) || has 'X' || has 'A' then None
+              else
+                let intpart =
+                  match String.index_opt upper 'V' with
+                  | Some i -> String.sub upper 0 i
+                  | None -> upper
+                in
+                Some
+                  {
+                    size_digits = size_int_digits intpart;
+                    size_signed = has 'S';
+                  }))
+
+(** Lane 86: bind [max_var] to 10^digits - 1. At most an 18-digit
+    literal; wider capacities multiply <= 18-digit literal chunks
+    (one PMul per extra chunk), so S9(36)/S9(72) receivers — present
+    in the corpus — stay exact without 63-bit overflow. *)
+let bind_size_max digits max_var body =
+  if digits <= 18 then
+    TLet (max_var, mk_value (VInt (int_pow10 digits - 1)), body)
+  else
+    let rec chunks n = if n <= 18 then [ n ] else 18 :: chunks (n - 18) in
+    let rec chain acc_var = function
+      | [] -> bind_primop PSub [ mk_var acc_var; mk_value (VInt 1) ] max_var body
+      | c :: rest ->
+          let p_var = fresh_var "sizep10" in
+          TLet (p_var, mk_value (VInt (int_pow10 c)),
+            bind_primop PMul [ mk_var acc_var; mk_var p_var ] acc_var (chain acc_var rest))
+    in
+    match chunks digits with
+    | [] -> TLet (max_var, mk_value (VInt 0), body)
+    | c :: rest ->
+        let acc_var = fresh_var "sizeacc" in
+        TLet (acc_var, mk_value (VInt (int_pow10 c)), chain acc_var rest)
+
+(** Lane 86: bind [ovf_var] to the overflow boolean for [TVar result_var]
+    against [bound]: result > max OR result < min, where min is
+    0 - max for a signed picture and 0 for an unsigned one (a negative
+    result into an unsigned picture is a size error, as in COBOL). *)
+let bind_overflow_bool bound result_var ovf_var body =
+  let max_var = fresh_var "sizemax" in
+  let gt_var = fresh_var "sizegt" in
+  let lt_var = fresh_var "sizelt" in
+  let check min_term =
+    bind_primop PLt [ mk_var max_var; mk_var result_var ] gt_var
+      (bind_primop PLt [ mk_var result_var; min_term ] lt_var
+         (TLet (ovf_var,
+            TIf (mk_var gt_var, mk_value (VBool true), mk_var lt_var),
+            body)))
+  in
+  bind_size_max bound.size_digits max_var
+    (if bound.size_signed then
+       let min_var = fresh_var "sizemin" in
+       bind_primop PSub [ mk_value (VInt 0); mk_var max_var ] min_var (check (mk_var min_var))
+     else check (mk_value (VInt 0)))
+
+(** Lane 86: [TIf] selecting [on_body] on overflow of [TVar result_var]
+    against [bound], else [fit_body]. *)
+let size_branch bound result_var on_body fit_body =
+  let ovf = fresh_var "sizeovf" in
+  bind_overflow_bool bound result_var ovf (TIf (mk_var ovf, on_body, fit_body))
+
+(** Lane 86: the receiving name whose PIC bounds an ADD/SUBTRACT
+    destination ([None] keeps the historical lowering). *)
+let size_dest_name = function
+  | OpIdentifier id -> Some id
+  | OpArrayAccess (arr, _) -> Some arr
+  | _ -> None
+
+(** Lane 86: divisor subexpressions of every [Divide] node in an
+    arithmetic expression, innermost first: each divisor is only
+    evaluated after the checks for the divides nested inside it, so
+    every zero check runs on a fault-free value. *)
+let rec size_divisors acc expr =
+  match expr.node with
+  | AEBinary (l, Divide, r) -> size_divisors (size_divisors (r :: acc) l) r
+  | AEBinary (l, _, r) -> size_divisors (size_divisors acc l) r
+  | _ -> acc
+
+(** Lane 86: a `divisor = 0` test term for one hoisted divisor check,
+    located at the divisor (so diagnostics point at the source). *)
+let size_zero_test ctx divisor_node =
+  let zero_node = { node = AEOperand (OpInteger 0); loc = divisor_node.loc } in
+  let cond_node =
+    { node = CondCompare (divisor_node, Equal, zero_node); loc = divisor_node.loc }
+  in
+  Transform_expr.transform_condition ~position:"COMPUTE" ctx cond_node
+
 let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
   match not_on_size_error with
   | Some stmts ->
@@ -2076,6 +2290,50 @@ let rec wrap_size_error_handlers ctx body not_on_size_error _on_size_error =
       let handler_body = transform_stmts ctx stmts in
       Utils.CpsPatterns.sequence [body; handler_body]
   | None -> body
+
+(** Lane 86: join the representation state after a checked statement.
+    The ON body is lowered in isolation ([s_on]); the core and the NOT
+    body lower on the entry state ([s_not] snapshots the NOT body so
+    the fit state is NOT over CORE, matching the historical
+    core-then-handler recording order). The join is the IF-arm meet:
+    a no-op when only one arm writes. *)
+and size_finish_checked ctx entry s_on s_not =
+  let s_core = Transform_context.lane76_snapshot_repr ctx in
+  Transform_context.lane76_restore_repr ctx entry;
+  Transform_context.lane76_join_branches ctx entry s_on (s_not @ s_core)
+
+(** Lane 86: size plan for one receiving name: [None] keeps the
+    historical lowering byte-for-byte (no clause, or the receiver is
+    not PIC-bounded); otherwise the bound, both lowered bodies, and
+    the representation snapshots for the post-statement join. Handler
+    bodies lower before the arithmetic core in the checked path (the
+    COMPUTE divisor guards need the ON body during expression
+    lowering); core diagnostics keep firing from the same lowering —
+    only multi-error precedence can differ, which no tracked test
+    pins. *)
+and single_size_plan ctx name on_size_error not_on_size_error =
+  match on_size_error, not_on_size_error with
+  | None, None -> None
+  | _ -> (
+      match size_bound_of_dest ctx name with
+      | None -> None
+      | Some bound ->
+          let entry = Transform_context.lane76_snapshot_repr ctx in
+          let on_body =
+            match on_size_error with
+            | Some stmts -> transform_stmts ctx stmts
+            | None -> mk_value VUnit
+          in
+          let s_on = Transform_context.lane76_snapshot_repr ctx in
+          Transform_context.lane76_restore_repr ctx entry;
+          let not_body =
+            match not_on_size_error with
+            | Some stmts -> transform_stmts ctx stmts
+            | None -> mk_value VUnit
+          in
+          let s_not = Transform_context.lane76_snapshot_repr ctx in
+          Transform_context.lane76_restore_repr ctx entry;
+          Some (bound, on_body, not_body, entry, s_on, s_not))
 
 (** Transform statement.
 
@@ -2813,6 +3071,13 @@ and transform_stmt_body ctx stmt =
            Transform_expr.check_qualified_write_target ctx ~target:0 field
              records
        | _ -> ());
+      (* Lane 86: size plan for the single receiving field ([None] keeps
+         the historical lowering byte-for-byte). *)
+      let size_plan =
+        match size_dest_name dest with
+        | None -> None
+        | Some name -> single_size_plan ctx name on_size_error not_on_size_error
+      in
       let add_body =
         (* CBL-62: arithmetic into an unsubscripted table field reads and
            writes one element without a subscript (write_spans order:
@@ -2839,17 +3104,38 @@ and transform_stmt_body ctx stmt =
             let sum = fresh_var "add_result" in
             with_unwrapped_element_operand ctx src.node src_raw
               (fun src_val ->
-                (match Transform_expr.redefines_splice_write ctx id (TVar sum) with
-                 | Some splice ->
-                     (* Lane 76 r7: the splice stores a native sum
-                        into the base. *)
-                     Transform_expr.lane76_record_splice_write ctx id
-                       Transform_context.Lane76_int;
-                     TLetCont (k, [sum], splice, TPrimApp (PAdd, [current; src_val], k))
-                 | None ->
-                     Transform_context.lane76_record_repr ctx id
-                       Transform_context.Lane76_int;
-                     Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add"))
+                (* Lane 86: the historical store, as a function of the
+                   result variable, so the size branch can sequence it
+                   after the fit check. *)
+                let store_hist res_var =
+                  match Transform_expr.redefines_splice_write ctx id (TVar res_var) with
+                  | Some splice ->
+                      (* Lane 76 r7: the splice stores a native sum
+                         into the base. *)
+                      Transform_expr.lane76_record_splice_write ctx id
+                        Transform_context.Lane76_int;
+                      splice
+                  | None ->
+                      Transform_context.lane76_record_repr ctx id
+                        Transform_context.Lane76_int;
+                      TLet (id, TVar res_var, mk_value VUnit)
+                in
+                match size_plan with
+                | None -> (
+                    match Transform_expr.redefines_splice_write ctx id (TVar sum) with
+                    | Some splice ->
+                        Transform_expr.lane76_record_splice_write ctx id
+                          Transform_context.Lane76_int;
+                        TLetCont (k, [sum], splice, TPrimApp (PAdd, [current; src_val], k))
+                    | None ->
+                        Transform_context.lane76_record_repr ctx id
+                          Transform_context.Lane76_int;
+                        Utils.CpsPatterns.binary_op_assign PAdd current src_val id "add")
+                | Some (bound, on_body, not_body, _, _, _) ->
+                    TLetCont (k, [sum],
+                      size_branch bound sum on_body
+                        (Utils.CpsPatterns.sequence [store_hist sum; not_body]),
+                      TPrimApp (PAdd, [current; src_val], k)))
         | OpIdentifier id ->
             let current =
               fst (Transform_expr.transform_identifier ctx id)
@@ -2860,8 +3146,18 @@ and transform_stmt_body ctx stmt =
                 (* Lane 76 r7: arithmetic stores a native integer. *)
                 Transform_context.lane76_record_repr ctx id
                   Transform_context.Lane76_int;
-                Utils.CpsPatterns.binary_op_assign PAdd current src_val
-                  id "add")
+                match size_plan with
+                | None ->
+                    Utils.CpsPatterns.binary_op_assign PAdd current src_val
+                      id "add"
+                | Some (bound, on_body, not_body, _, _, _) ->
+                    (* Lane 86: bind the sum, check it, and store only on fit. *)
+                    let k = fresh_cont "add" in
+                    let sum = fresh_var "add_result" in
+                    TLetCont (k, [sum],
+                      size_branch bound sum on_body
+                        (TLet (id, TVar sum, not_body)),
+                      TPrimApp (PAdd, [current; src_val], k)))
         | OpArrayAccess (arr, indices) ->
             (match indices with
              | [idx] ->
@@ -2872,7 +3168,9 @@ and transform_stmt_body ctx stmt =
                  let k_add = fresh_cont "add_arr" in
                  let sum = fresh_var "sum" in
                  let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
-                 let cont_body =
+                 (* Lane 86: the historical element store, as a function
+                    of the result variable. *)
+                 let store_hist res_var =
                    let idx_term = Transform_expr.transform_operand ctx idx in
                    (* Lane 80: arithmetic stores [iData] of the native
                       sum, so a literal index records Int; a dynamic
@@ -2887,17 +3185,24 @@ and transform_stmt_body ctx stmt =
                           ctx arr);
                    match idx with
                    | OpInteger n ->
-                       ListUpdate.update_at_index arr_term n (TVar sum) arr
+                       ListUpdate.update_at_index arr_term n (TVar res_var) arr
                          (mk_value VUnit)
                    | _ ->
-                       ListUpdate.update_at_dynamic_index arr_term idx_term (TVar sum) arr
+                       ListUpdate.update_at_dynamic_index arr_term idx_term (TVar res_var) arr
                          (mk_value VUnit)
                  in
                  with_unwrapped_element_operand ctx                    (OpArrayAccess (arr, indices)) current_raw
                    (fun current_val ->
                      with_unwrapped_element_operand ctx                        src.node src_raw (fun src_val ->
-                       TLetCont (k_add, [sum], cont_body,
-                         TPrimApp (PAdd, [current_val; src_val], k_add))))
+                       match size_plan with
+                       | None ->
+                           TLetCont (k_add, [sum], store_hist sum,
+                             TPrimApp (PAdd, [current_val; src_val], k_add))
+                       | Some (bound, on_body, not_body, _, _, _) ->
+                           TLetCont (k_add, [sum],
+                             size_branch bound sum on_body
+                               (Utils.CpsPatterns.sequence [store_hist sum; not_body]),
+                             TPrimApp (PAdd, [current_val; src_val], k_add))))
              | _ ->
                  Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
         | _ ->
@@ -2911,9 +3216,14 @@ and transform_stmt_body ctx stmt =
          written value, so the check classifies at [`Other]. *)
       Transform_expr.check_cbl75_arith_operand ctx ~statement:"ADD"
         ~site:`Other ~loc:src.loc src.node;
-      (* UPLC has unbounded integers — ON SIZE ERROR can never trigger natively.
-         We compile the normal path and the NOT ON SIZE ERROR handler. *)
-      wrap_size_error_handlers ctx add_body not_on_size_error on_size_error
+      (* Lane 86: the checked body already sequences both handlers;
+         only the historical body needs the wrapper. The join settles
+         the post-statement representation state. *)
+      (match size_plan with
+      | None -> wrap_size_error_handlers ctx add_body not_on_size_error on_size_error
+      | Some (_, _, _, entry, s_on, s_not) ->
+          size_finish_checked ctx entry s_on s_not;
+          add_body)
   | SubtractStmt { source = src; dest; on_size_error; not_on_size_error; _ } ->
       (* CBL-57: refuse before lowering (write_spans order: [dest]). A
          qualified destination resolving to LINKAGE storage refuses
@@ -2931,6 +3241,13 @@ and transform_stmt_body ctx stmt =
            Transform_expr.check_qualified_write_target ctx ~target:0 field
              records
        | _ -> ());
+      (* Lane 86: size plan for the single receiving field ([None] keeps
+         the historical lowering byte-for-byte). *)
+      let size_plan =
+        match size_dest_name dest with
+        | None -> None
+        | Some name -> single_size_plan ctx name on_size_error not_on_size_error
+      in
       let sub_body =
         (* CBL-62: arithmetic into an unsubscripted table field reads and
            writes one element without a subscript (write_spans order:
@@ -2957,17 +3274,37 @@ and transform_stmt_body ctx stmt =
             let diff = fresh_var "sub_result" in
             with_unwrapped_element_operand ctx src.node src_raw
               (fun src_val ->
-                (match Transform_expr.redefines_splice_write ctx id (TVar diff) with
-                 | Some splice ->
-                     (* Lane 76 r7: the splice stores a native
-                        difference into the base. *)
-                     Transform_expr.lane76_record_splice_write ctx id
-                       Transform_context.Lane76_int;
-                     TLetCont (k, [diff], splice, TPrimApp (PSub, [current; src_val], k))
-                 | None ->
-                     Transform_context.lane76_record_repr ctx id
-                       Transform_context.Lane76_int;
-                     Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub"))
+                (* Lane 86: the historical store, as a function of the
+                   result variable. *)
+                let store_hist res_var =
+                  match Transform_expr.redefines_splice_write ctx id (TVar res_var) with
+                  | Some splice ->
+                      (* Lane 76 r7: the splice stores a native
+                         difference into the base. *)
+                      Transform_expr.lane76_record_splice_write ctx id
+                        Transform_context.Lane76_int;
+                      splice
+                  | None ->
+                      Transform_context.lane76_record_repr ctx id
+                        Transform_context.Lane76_int;
+                      TLet (id, TVar res_var, mk_value VUnit)
+                in
+                match size_plan with
+                | None -> (
+                    match Transform_expr.redefines_splice_write ctx id (TVar diff) with
+                    | Some splice ->
+                        Transform_expr.lane76_record_splice_write ctx id
+                          Transform_context.Lane76_int;
+                        TLetCont (k, [diff], splice, TPrimApp (PSub, [current; src_val], k))
+                    | None ->
+                        Transform_context.lane76_record_repr ctx id
+                          Transform_context.Lane76_int;
+                        Utils.CpsPatterns.binary_op_assign PSub current src_val id "sub")
+                | Some (bound, on_body, not_body, _, _, _) ->
+                    TLetCont (k, [diff],
+                      size_branch bound diff on_body
+                        (Utils.CpsPatterns.sequence [store_hist diff; not_body]),
+                      TPrimApp (PSub, [current; src_val], k)))
         | OpIdentifier id ->
             let current =
               fst (Transform_expr.transform_identifier ctx id)
@@ -2978,8 +3315,18 @@ and transform_stmt_body ctx stmt =
                 (* Lane 76 r7: arithmetic stores a native integer. *)
                 Transform_context.lane76_record_repr ctx id
                   Transform_context.Lane76_int;
-                Utils.CpsPatterns.binary_op_assign PSub current src_val
-                  id "sub")
+                match size_plan with
+                | None ->
+                    Utils.CpsPatterns.binary_op_assign PSub current src_val
+                      id "sub"
+                | Some (bound, on_body, not_body, _, _, _) ->
+                    (* Lane 86: bind the difference, check it, store only on fit. *)
+                    let k = fresh_cont "sub" in
+                    let diff = fresh_var "sub_result" in
+                    TLetCont (k, [diff],
+                      size_branch bound diff on_body
+                        (TLet (id, TVar diff, not_body)),
+                      TPrimApp (PSub, [current; src_val], k)))
         | OpArrayAccess (arr, indices) ->
             (match indices with
              | [idx] ->
@@ -2990,7 +3337,9 @@ and transform_stmt_body ctx stmt =
                  let k_sub = fresh_cont "sub_arr" in
                  let diff = fresh_var "diff" in
                  let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
-                 let cont_body =
+                 (* Lane 86: the historical element store, as a function
+                    of the result variable. *)
+                 let store_hist res_var =
                    let idx_term = Transform_expr.transform_operand ctx idx in
                    (* Lane 80: arithmetic stores [iData] of the native
                       difference, so a literal index records Int; a
@@ -3005,17 +3354,24 @@ and transform_stmt_body ctx stmt =
                           ctx arr);
                    match idx with
                    | OpInteger n ->
-                       ListUpdate.update_at_index arr_term n (TVar diff) arr
+                       ListUpdate.update_at_index arr_term n (TVar res_var) arr
                          (mk_value VUnit)
                    | _ ->
-                       ListUpdate.update_at_dynamic_index arr_term idx_term (TVar diff) arr
+                       ListUpdate.update_at_dynamic_index arr_term idx_term (TVar res_var) arr
                          (mk_value VUnit)
                  in
                  with_unwrapped_element_operand ctx                    (OpArrayAccess (arr, indices)) current_raw
                    (fun current_val ->
                      with_unwrapped_element_operand ctx                        src.node src_raw (fun src_val ->
-                       TLetCont (k_sub, [diff], cont_body,
-                         TPrimApp (PSub, [current_val; src_val], k_sub))))
+                       match size_plan with
+                       | None ->
+                           TLetCont (k_sub, [diff], store_hist diff,
+                             TPrimApp (PSub, [current_val; src_val], k_sub))
+                       | Some (bound, on_body, not_body, _, _, _) ->
+                           TLetCont (k_sub, [diff],
+                             size_branch bound diff on_body
+                               (Utils.CpsPatterns.sequence [store_hist diff; not_body]),
+                             TPrimApp (PSub, [current_val; src_val], k_sub))))
              | _ ->
                  Error.raise (UnsupportedPattern "Multi-dimensional array arithmetic not yet implemented"))
         | _ ->
@@ -3029,7 +3385,14 @@ and transform_stmt_body ctx stmt =
          written value, so the check classifies at [`Other]. *)
       Transform_expr.check_cbl75_arith_operand ctx ~statement:"SUBTRACT"
         ~site:`Other ~loc:src.loc src.node;
-      wrap_size_error_handlers ctx sub_body not_on_size_error on_size_error
+      (* Lane 86: the checked body already sequences both handlers;
+         only the historical body needs the wrapper. The join settles
+         the post-statement representation state. *)
+      (match size_plan with
+      | None -> wrap_size_error_handlers ctx sub_body not_on_size_error on_size_error
+      | Some (_, _, _, entry, s_on, s_not) ->
+          size_finish_checked ctx entry s_on s_not;
+          sub_body)
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
       (* CBL-57: refuse every target before lowering (write_spans
          order: [dest; extra_dests...]). *)
@@ -3058,6 +3421,27 @@ and transform_stmt_body ctx stmt =
             extra
             (Transform_expr.binding_kind_of ctx extra))
         extra_dests;
+      (* Lane 86: size plan over every receiving field. [None] keeps
+         the historical lowering byte-for-byte (no clause, or no
+         receiver is PIC-bounded). The ON body lowers before the
+         expression: divisor guards jump straight to it. *)
+      let size_plan =
+        match on_size_error, not_on_size_error with
+        | None, None -> None
+        | _ ->
+            let bounds = List.map (size_bound_of_dest ctx) (dest :: extra_dests) in
+            if List.for_all Option.is_none bounds then None
+            else
+              let entry = Transform_context.lane76_snapshot_repr ctx in
+              let on_zero =
+                match on_size_error with
+                | Some stmts -> transform_stmts ctx stmts
+                | None -> mk_value VUnit
+              in
+              let s_on = Transform_context.lane76_snapshot_repr ctx in
+              Transform_context.lane76_restore_repr ctx entry;
+              Some (bounds, entry, s_on, on_zero)
+      in
       let raw_term =
         Transform_expr.transform_arith_expr ~statement:"COMPUTE" ctx expr
       in
@@ -3114,23 +3498,111 @@ and transform_stmt_body ctx stmt =
           (mk_value VUnit)
       in
       let compute_body =
-        (* DEF-B-03: a REDEFINES destination splices the result into the
-           base field's digits. Multi-target COMPUTE keeps the legacy
-           shadow chain — the extras read [dest] directly, which the
-           splice path does not bind. *)
-        match extra_dests, Transform_expr.redefines_splice_write ctx dest expr_term with
-        | [], Some splice ->
-            Transform_expr.lane76_record_splice_write ctx dest stored;
-            splice
-        | _ ->
-            Transform_context.lane76_record_repr ctx dest stored;
-            List.iter
-              (fun extra ->
-                Transform_context.lane76_record_repr ctx extra stored)
-              extra_dests;
-            TLet (dest, expr_term, chain)
+        match size_plan with
+        | None ->
+            (* DEF-B-03: a REDEFINES destination splices the result into the
+               base field's digits. Multi-target COMPUTE keeps the legacy
+               shadow chain — the extras read [dest] directly, which the
+               splice path does not bind. *)
+            (match extra_dests, Transform_expr.redefines_splice_write ctx dest expr_term with
+            | [], Some splice ->
+                Transform_expr.lane76_record_splice_write ctx dest stored;
+                splice
+            | _ ->
+                Transform_context.lane76_record_repr ctx dest stored;
+                List.iter
+                  (fun extra ->
+                    Transform_context.lane76_record_repr ctx extra stored)
+                  extra_dests;
+                TLet (dest, expr_term, chain))
+        | Some (bounds, entry, s_on, on_zero) ->
+            (* Lane 86: evaluate once into [tmp]; each receiver is stored
+               iff it fits its PIC. A zero divisor already ran [on_zero]
+               inside the expression (divisor guards), skipping every
+               store. The ON body runs iff any receiver overflows, else
+               the stores run and then the NOT body. Unbounded receivers
+               store unconditionally and never overflow. *)
+            let tmp = fresh_var "compute_result" in
+            let dests = dest :: extra_dests in
+            let per =
+              List.map2
+                (fun d b ->
+                  match b with
+                  | None -> (d, None)
+                  | Some bound -> (d, Some (bound, fresh_var "sizeovf")))
+                dests bounds
+            in
+            let primary_store =
+              match extra_dests, Transform_expr.redefines_splice_write ctx dest (TVar tmp) with
+              | [], Some splice ->
+                  Transform_expr.lane76_record_splice_write ctx dest stored;
+                  splice
+              | _ ->
+                  Transform_context.lane76_record_repr ctx dest stored;
+                  List.iter
+                    (fun extra ->
+                      Transform_context.lane76_record_repr ctx extra stored)
+                    extra_dests;
+                  TLet (dest, TVar tmp, mk_value VUnit)
+            in
+            let cond_store store_term ovf_opt =
+              match ovf_opt with
+              | None -> store_term
+              | Some (_, ovf) ->
+                  TIf (mk_var ovf, mk_value VUnit, store_term)
+            in
+            let stores =
+              List.mapi
+                (fun i (d, ovf_opt) ->
+                  if i = 0 then cond_store primary_store ovf_opt
+                  else cond_store (TLet (d, TVar tmp, mk_value VUnit)) ovf_opt)
+                per
+            in
+            let not_body =
+              match not_on_size_error with
+              | Some stmts -> transform_stmts ctx stmts
+              | None -> mk_value VUnit
+            in
+            let ovf_vars =
+              List.filter_map (fun (_, ovf_opt) -> Option.map snd ovf_opt) per
+            in
+            let or_chain =
+              List.fold_right
+                (fun ovf acc -> TIf (mk_var ovf, mk_value (VBool true), acc))
+                ovf_vars
+                (mk_value (VBool false))
+            in
+            let bind_checks body =
+              List.fold_right
+                (fun (_, ovf_opt) acc ->
+                  match ovf_opt with
+                  | None -> acc
+                  | Some (bound, ovf) -> bind_overflow_bool bound tmp ovf acc)
+                per body
+            in
+            let fit_path = Utils.CpsPatterns.sequence (stores @ [ not_body ]) in
+            let core =
+              TLet (tmp, expr_term,
+                bind_checks (TIf (or_chain, on_zero, fit_path)))
+            in
+            (* Lane 86: hoisted divisor-zero checks, innermost divisor
+               outermost: each runs before any division that could fault
+               on it, and each routes straight to the ON body (already
+               in a continuation position, so the statement sequencer
+               threads the rest after every copy). A divide-free
+               expression keeps [core] unchanged. *)
+            let guarded =
+              List.fold_right
+                (fun divisor rest ->
+                  TIf (size_zero_test ctx divisor, on_zero, rest))
+                (size_divisors [] expr) core
+            in
+            size_finish_checked ctx entry s_on [];
+            guarded
       in
-      wrap_size_error_handlers ctx compute_body not_on_size_error on_size_error
+      (match size_plan with
+      | None -> wrap_size_error_handlers ctx compute_body not_on_size_error on_size_error
+      | Some _ -> compute_body)
   | ValidateStmt vtype -> Transform_validate.transform_validate ctx vtype
   | AssertStmt atype -> Transform_validate.transform_assert ctx atype
   | RejectStmt reason ->

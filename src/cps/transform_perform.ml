@@ -2639,9 +2639,9 @@ let parent_of_condition condition_values id =
     (loop-accumulator semantics unchanged: every lowering call site
     keeps the defaults):
     - [include_handler_bodies]: recurse into ADD/SUBTRACT/COMPUTE
-      NOT ON SIZE ERROR bodies (sequenced inline by
-      wrap_size_error_handlers, so their writes bind; the ON SIZE
-      ERROR handler is dropped at lowering and never binds);
+      ON SIZE ERROR and NOT ON SIZE ERROR bodies (lane 86: both
+      handlers lower and bind — the size branch sequences each after
+      its own fit check, so either arm's writes must scope);
     - [include_arm_binders]: EVALUATE MATCHING arm binds (the arm
       [TLet] binds the raw name);
     - [include_search_indices]: every name the SEARCH lowering steps
@@ -2740,7 +2740,7 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
   let visited = Hashtbl.create 16 in
   let rec collect acc (stmt : statement node) =
     match stmt.node with
-    | AddStmt { dest; not_on_size_error; _ } -> (
+    | AddStmt { dest; on_size_error; not_on_size_error; _ } -> (
         let acc =
           match dest_var dest with
           | Some v -> v :: acc
@@ -2751,18 +2751,22 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
         in
         (* Lane 44 r6 (B1): the NOT ON SIZE ERROR handler is sequenced
            inline (wrap_size_error_handlers), so a MOVE (or any nested
-           write) inside it binds exactly like a top-level write. The
-           ON SIZE ERROR handler is dropped at lowering (UPLC integers
-           are unbounded), so its writes never bind and are NOT
-           collected — exempting them would trade the located refusal
-           for a free-variable crash. Exemption-only: accumulators
-           keep the historical direct-dest threading. *)
+           write) inside it binds exactly like a top-level write.
+           Lane 86: the ON SIZE ERROR handler lowers too (the size
+           branch runs it on overflow), so its writes bind and are
+           collected as well. Exemption-only: accumulators keep the
+           historical direct-dest threading. *)
         if include_handler_bodies then
+          let acc =
+            match on_size_error with
+            | Some stmts -> List.fold_left collect acc stmts
+            | None -> acc
+          in
           (match not_on_size_error with
           | Some stmts -> List.fold_left collect acc stmts
           | None -> acc)
         else acc)
-    | SubtractStmt { dest; not_on_size_error; _ } -> (
+    | SubtractStmt { dest; on_size_error; not_on_size_error; _ } -> (
         let acc =
           match dest_var dest with
           | Some v -> v :: acc
@@ -2771,18 +2775,28 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
               | Some a -> a :: acc
               | None -> acc)
         in
-        (* Lane 44 r6 (B1): as for AddStmt above (NOT ON only; the ON
-           handler is dropped at lowering). *)
+        (* Lane 44 r6 (B1): as for AddStmt above (both handlers bind
+           since lane 86). *)
         if include_handler_bodies then
+          let acc =
+            match on_size_error with
+            | Some stmts -> List.fold_left collect acc stmts
+            | None -> acc
+          in
           (match not_on_size_error with
           | Some stmts -> List.fold_left collect acc stmts
           | None -> acc)
         else acc)
-    | ComputeStmt { dest; extra_dests; not_on_size_error; _ } ->
+    | ComputeStmt { dest; extra_dests; on_size_error; not_on_size_error; _ } ->
         let acc = dest :: extra_dests @ acc in
-        (* Lane 44 r6 (B1): as for AddStmt above (NOT ON only; the ON
-           handler is dropped at lowering). *)
+        (* Lane 44 r6 (B1): as for AddStmt above (both handlers bind
+           since lane 86). *)
         if include_handler_bodies then
+          let acc =
+            match on_size_error with
+            | Some stmts -> List.fold_left collect acc stmts
+            | None -> acc
+          in
           (match not_on_size_error with
           | Some stmts -> List.fold_left collect acc stmts
           | None -> acc)

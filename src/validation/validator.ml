@@ -162,6 +162,10 @@ let rec validate_statement collector stmt =
       (* Check for division by zero literals *)
       Option.iter (List.iter (validate_statement collector)) on_size_error;
       Option.iter (List.iter (validate_statement collector)) not_on_size_error;
+      (* Lane 86: with ON SIZE ERROR and/or NOT ON SIZE ERROR present, a
+         literal zero divisor is a runtime size error (the handler runs;
+         the destination is unchanged), not a compile error — the
+         STMT002 refusal below is skipped. Bare COMPUTE keeps it. *)
       let rec check_div_zero = function
         | AEBinary (left, Divide, right) ->
             (match right.node with
@@ -180,8 +184,10 @@ let rec validate_statement collector stmt =
             check_div_zero right.node
         | _ -> ()
       in
-      check_div_zero expr.node
-      
+      (match on_size_error, not_on_size_error with
+      | None, None -> check_div_zero expr.node
+      | _ -> ())
+
   | IfStmt { then_stmts; else_stmts; _ } ->
       List.iter (validate_statement collector) then_stmts;
       Option.iter (List.iter (validate_statement collector)) else_stmts
