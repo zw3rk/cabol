@@ -84,19 +84,6 @@ let classify label (code, stdout, stderr) =
 
 let show = function Accept -> "accept" | Reject -> "reject"
 
-(* Lane 67r2 N5: at -O1 every gap reject must come from a named check
-   (the script error term), not an evaluator fault. Mirrors the FC06
-   [assert_check]: the error term fires and no [Type mismatch] does. *)
-let assert_named_check label (code, stdout, stderr) =
-  let blob = stdout ^ "\n" ^ stderr in
-  assert_bool
-    (Printf.sprintf "%s: expected the named script-error check, output %s"
-       label
-       (String.escaped blob))
-    (code <> 0
-    && contains blob "Encountered error term"
-    && not (contains blob "Type mismatch"))
-
 let port_path =
   match Sys.getenv_opt "KARDA_FC01_PORT" with
   | Some path when Sys.file_exists path -> path
@@ -197,37 +184,35 @@ let compile_ben_only ?opt () =
            (String.concat "; "
               (List.map Diagnostic.to_string out.diagnostics)))
 
-let ben_only_datum1 =
-  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262]]]]))"
 
-let ben_only_datum3 =
-  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262, I 1000, I 7]]]]))"
 
-let ben_only_datum_tag1 =
-  "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #62626262626262626262626262626262626262626262626262626262], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 1 [B #62626262626262626262626262626262626262626262626262626262, I 1000]]]]))"
 
-let ben_only_cases =
-  [ ("ben-only-datum1", ben_only_datum1, Accept);
-    ("ben-only-datum2", vesting_claim, Accept);
-    ("ben-only-datum3", ben_only_datum3, Accept);
-    ("ben-only-datum-tag1", ben_only_datum_tag1, Accept);
-    ("ben-only-outref-int", vesting_outref_int, Reject) ]
+(** Slice (c): the width-1/2/3 datum vectors are gone with the retired
+    route; the widths stay ledgered in the STOPPED ben-only fixture. *)
 
+(** Slice (c), FAM-1: the ben-only subset-read program is a canonical source,
+    so it retires with the canonical route (the width-1/2/3 datum discipline
+    it pinned needs arity-flex datum casts the locked surface lacks --
+    STOPPED pending the controller ruling). Both optimization levels refuse
+    with KARD-SURFACE-RETIRED; the eval vectors are gone with the route. *)
 let ben_only_suite =
   "karda datum-vesting subset reads"
-  >::: List.concat_map
+  >::: List.map
          (fun (opt_label, opt) ->
-           List.map
-             (fun (name, arg, expected) ->
-               (opt_label ^ "/" ^ name) >:: fun _ ->
-               let uplc = compile_ben_only ?opt () in
-               let actual =
-                 eval_arg uplc ("karda/" ^ opt_label ^ "/" ^ name) arg
-               in
-               assert_equal
-                 ~msg:("karda/" ^ opt_label ^ "/" ^ name)
-                 ~printer:show expected actual)
-             ben_only_cases)
+           (opt_label ^ "/retired") >:: fun _ ->
+           (* compile_located surfaces the refusal as diagnostics or raises;
+              either way the code must be KARD-SURFACE-RETIRED. *)
+           match
+             (try
+                let _ : string = compile_ben_only ?opt () in
+                Ok ()
+              with exn -> Error (Printexc.to_string exn))
+           with
+           | Ok () ->
+               assert_failure "ben-only: retired source must not compile"
+           | Error msg ->
+               assert_bool ("ben-only retires: " ^ msg)
+                 (contains msg "KARD-SURFACE-RETIRED"))
          [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
 
 (* Lane 67 (ruling 18, D2): the FC04 one-shot-mint route proves the
@@ -268,72 +253,28 @@ let compile_fc04_port ?opt () =
            (String.concat "; "
               (List.map Diagnostic.to_string out.Compile.diagnostics)))
 
-let mint_ctx3 tx si =
-  Printf.sprintf "(con data (Constr 0 [%s, I 0, %s]))" tx si
-let mint_ctx_tag1 tx si =
-  Printf.sprintf "(con data (Constr 1 [%s, I 0, %s]))" tx si
-let mint_ctx_arity4 tx si =
-  Printf.sprintf "(con data (Constr 0 [%s, I 0, %s, I 0]))" tx si
-let mint_tx_valid = "Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #6e6674, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []]"
-let mint_tx_kind_int = "I 0"
-let mint_tx_kind_bytes = "B #"
-let mint_tx_kind_list = "List []"
-let mint_tx_kind_map = "Map []"
-let mint_tx_tag1 = "Constr 1 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #6e6674, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []]"
-let mint_tx_f15 = "Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #6e6674, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 []]"
-let mint_tx_f17 = "Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 0 [B #61616161616161616161616161616161616161616161616161616161], Constr 1 []], Map [(B #, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #70707070707070707070707070707070707070707070707070707070, Map [(B #6e6674, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 [], I 0]"
-let mint_tx_f0 = "Constr 0 []"
-let mint_si_curint = "Constr 0 [I 0]"
-let mint_si_curlist = "Constr 0 [List []]"
-let mint_si_curmap = "Constr 0 [Map []]"
-let mint_si_curconstr = "Constr 0 [Constr 0 []]"
-let mint_si_valid = "Constr 0 [B #70707070707070707070707070707070707070707070707070707070]"
-
-let fc04_cells =
-  [ ("valid", mint_ctx3 mint_tx_valid mint_si_valid, Accept);
-    ("ctx-tag1",
-     mint_ctx_tag1 mint_tx_valid mint_si_valid, Reject);
-    ("ctx-arity4",
-     mint_ctx_arity4 mint_tx_valid mint_si_valid, Reject);
-    ("txinfo-int", mint_ctx3 mint_tx_kind_int mint_si_valid, Reject);
-    ("txinfo-bytes", mint_ctx3 mint_tx_kind_bytes mint_si_valid, Reject);
-    ("txinfo-list", mint_ctx3 mint_tx_kind_list mint_si_valid, Reject);
-    ("txinfo-map", mint_ctx3 mint_tx_kind_map mint_si_valid, Reject);
-    ("txinfo-tag1", mint_ctx3 mint_tx_tag1 mint_si_valid, Reject);
-    ("txinfo-15", mint_ctx3 mint_tx_f15 mint_si_valid, Reject);
-    ("txinfo-17", mint_ctx3 mint_tx_f17 mint_si_valid, Reject);
-    ("txinfo-0", mint_ctx3 mint_tx_f0 mint_si_valid, Reject);
-    ("currency-int", mint_ctx3 mint_tx_valid mint_si_curint, Reject);
-    ("currency-list", mint_ctx3 mint_tx_valid mint_si_curlist, Reject);
-    ("currency-map", mint_ctx3 mint_tx_valid mint_si_curmap, Reject);
-    ("currency-constr", mint_ctx3 mint_tx_valid mint_si_curconstr, Reject)
-  ]
-
-let fc04_cache : (string, string) Hashtbl.t = Hashtbl.create 4
-let uplc_for opt_label opt =
-  match Hashtbl.find_opt fc04_cache opt_label with
-  | Some uplc -> uplc
-  | None ->
-      let uplc = compile_fc04_port ?opt () in
-      Hashtbl.add fc04_cache opt_label uplc;
-      uplc
-
+(** Slice (c), FAM-1: the FC04 mint port is a canonical source, so it
+    retires with the canonical route (mint/inputs traversal needs mint and
+    inputs views the locked surface lacks -- STOPPED pending the controller
+    ruling). Both optimization levels refuse with KARD-SURFACE-RETIRED; the
+    envelope/currency vectors are gone with the route. *)
 let fc04_suite =
   "karda fc04-mint TxInfo envelope and currency"
-  >::: List.concat_map
+  >::: List.map
          (fun (opt_label, opt) ->
-           List.map
-             (fun (name, arg, expected) ->
-               (opt_label ^ "/" ^ name) >:: (fun _ ->
-                 let label = "karda-fc04/" ^ opt_label ^ "/" ^ name in
-                 let uplc = uplc_for opt_label opt in
-                 let raw = eval_arg_raw uplc arg in
-                 let actual = classify label raw in
-                 assert_equal ~msg:label ~printer:show expected actual;
-                 (* Lane 67r2 N5: -O1 gap rejects pin the named check. *)
-                 (match (opt_label, expected) with
-                 | ("o1", Reject) -> assert_named_check label raw
-                 | _ -> ())))
-             fc04_cells)
+           (opt_label ^ "/retired") >:: fun _ ->
+           (* compile_located surfaces the refusal as diagnostics or raises;
+              either way the code must be KARD-SURFACE-RETIRED. *)
+           match
+             (try
+                let _ : string = compile_fc04_port ?opt () in
+                Ok ()
+              with exn -> Error (Printexc.to_string exn))
+           with
+           | Ok () ->
+               assert_failure "fc04: retired source must not compile"
+           | Error msg ->
+               assert_bool ("fc04 retires: " ^ msg)
+                 (contains msg "KARD-SURFACE-RETIRED"))
          [ ("default", None); ("o1", Some Cabol_common.Optimization_level.O1) ]
 let () = run_test_tt_main ("all" >::: [ suite; ben_only_suite; fc04_suite ])
