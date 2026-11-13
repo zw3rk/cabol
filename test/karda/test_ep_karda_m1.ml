@@ -18,6 +18,7 @@ open Cabol_karda
 module Eval = Eval_reference
 module U = Cabol_uplc.Uplc_ast
 module P = Cabol_common.Plutus_v3
+module Opt = Cabol_common.Optimization_level
 module M = Ep_karda_purpose
 
 let cli =
@@ -218,6 +219,31 @@ let test_r2_accept_when_unlocked _ =
     (six ~label (fun p ->
          M.context_of_purpose ~lower:(M.Finite 1790000000) p))
 
+(* R2 SI kind (user decision 2026-11-12; ruling 18): a non-Constr
+   ScriptInfo rejects on the accept-only R2 route, at default and -O1.
+   The lower bound passes here, so only the Constr-kind check can
+   reject. *)
+let test_r2_rejects_nonconstr_script_info _ =
+  let compile_o1 ~path src =
+    try Ok (Surface.compile_auto_with ~requested_optimization:Opt.O1 ~path src) with
+    | Invalid_argument message -> Error message
+  in
+  let contexts =
+    six ~label:"r2-si" (fun p ->
+        M.context_of_purpose ~lower:(M.Finite 1790000000) p
+        |> M.with_script_info (U.I Z.zero))
+  in
+  let arts =
+    artifacts_of ~label:"r2-si"
+      (compile_auto ~path:"r2-si.karda" r2_timelock_source)
+  in
+  assert_reject_matrix ~label:"r2-si" arts contexts;
+  let arts_o1 =
+    artifacts_of ~label:"r2-si-o1"
+      (compile_o1 ~path:"r2-si-o1.karda" r2_timelock_source)
+  in
+  assert_reject_matrix ~label:"r2-si-o1" arts_o1 contexts
+
 let test_r2_reject_when_locked _ =
   let label = "r2-reject" in
   let arts = artifacts_of ~label (compile_auto ~path:(label ^ ".karda")
@@ -370,6 +396,38 @@ let test_r2_redeemer_has_no_subreads _ =
 let test_r2_bad_tx_path _ =
   assert_refusal_at ~label:"r2-tx-path" ~code:"KARD-E2902" ~line:3
     (r2_body_line3 "require[\"x\";ctx[`tx;`bogus;`from]>=1];")
+
+(* R2 singleton count (lane 84 item 3): [count = 1] over the signatory
+   list fuses to a direct singleton test without the fixpoint walk. The
+   fused default path and the general-walk -O1 path agree on the
+   empty/singleton/multi-element boundary. *)
+let test_r2_singleton_count_boundary _ =
+  let label = "r2-single" in
+  let src =
+    r2_body_line3 "require[\"not one\";1=count[ctx[`tx;`signatories]]];"
+  in
+  let compile_o1 ~path src =
+    try Ok (Surface.compile_auto_with ~requested_optimization:Opt.O1 ~path src) with
+    | Invalid_argument message -> Error message
+  in
+  let context signatories =
+    M.context_of_purpose ~signatories M.Purpose.Spending
+  in
+  let accept = [ ("one", context [ M.fb M.pkh_a ]) ] in
+  let rejects =
+    [ ("none", context []); ("two", context [ M.fb M.pkh_a; M.fb M.pkh_b ]) ]
+  in
+  let arts =
+    artifacts_of ~label (compile_auto ~path:(label ^ ".karda") src)
+  in
+  let arts_o1 =
+    artifacts_of ~label:(label ^ "-o1")
+      (compile_o1 ~path:(label ^ "-o1.karda") src)
+  in
+  assert_accept_matrix ~label arts accept;
+  assert_accept_matrix ~label:(label ^ "-o1") arts_o1 accept;
+  assert_reject_matrix ~label arts rejects;
+  assert_reject_matrix ~label:(label ^ "-o1") arts_o1 rejects
 
 (* ------------------------------------------------------------------ *)
 (* One combinator per file stays the rule (KARD-E2831)                 *)
@@ -558,6 +616,7 @@ let suite =
          "r1-takes-no-datum-type" >:: test_r1_validator_takes_no_datum_type;
          "r1-body-sees-no-context" >:: test_r1_body_sees_no_context;
          "r2-accept-when-unlocked" >:: test_r2_accept_when_unlocked;
+         "r2-rejects-nonconstr-script-info" >:: test_r2_rejects_nonconstr_script_info;
          "r2-reject-when-locked" >:: test_r2_reject_when_locked;
          "r2-open-bound-adjusts" >:: test_r2_open_bound_adjusts;
          "r2-reject-infinite-lower" >:: test_r2_reject_infinite_lower;
@@ -570,6 +629,7 @@ let suite =
          "r2-scriptinfo-reads-refuse" >:: test_r2_scriptinfo_reads_refuse;
          "r2-redeemer-has-no-subreads" >:: test_r2_redeemer_has_no_subreads;
          "r2-bad-tx-path" >:: test_r2_bad_tx_path;
+         "r2-singleton-count-boundary" >:: test_r2_singleton_count_boundary;
          "mixed-combinators-refuse" >:: test_mixed_combinators_refuse;
          "second-combinator-is-named" >:: test_second_combinator_is_named;
          "second-export-is-located" >:: test_second_export_is_located;

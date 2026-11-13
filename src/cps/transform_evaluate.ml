@@ -41,10 +41,21 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
       "EVALUATE FALSE is not supported: test each negated condition \
        under EVALUATE TRUE instead"
   else if expr = "TRUE" then
+    (* Lane 76 r7: WHEN OTHER and every WHEN arm run in the entry
+       state (first match wins, so no arm observes another's
+       writes); the code after the EVALUATE observes the join of
+       all arm-end states. Conditions lower between the arms in
+       source order, as before. Inert until the r7 consumers read
+       the cell.
+       Lane 76 r8 (rule N1): with an explicit WHEN OTHER the arms
+       are exhaustive, so the entry state is not joined in. *)
+    let lane76_entry = Transform_context.lane76_snapshot_repr ctx in
     let default = match when_other with
       | Some stmts -> transform_stmts ctx stmts
       | None -> mk_value VUnit
     in
+    let lane76_snaps = ref [Transform_context.lane76_snapshot_repr ctx] in
+    Transform_context.lane76_restore_repr ctx lane76_entry;
     let extract_cond vc = match vc.node with
       | Condition cond -> cond
       | ValueCond _ -> Error.raise InvalidEvaluateTrueValue
@@ -53,14 +64,27 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
     let rec build_chain = function
       | [] -> default
       | (vc, stmts) :: rest ->
-          TIf (
+          let cond_term =
             Transform_expr.transform_condition ~position:"EVALUATE WHEN" ctx
-              (extract_cond vc),
-            transform_stmts ctx stmts,
-            build_chain rest
-          )
+              (extract_cond vc)
+          in
+          let arm_term = transform_stmts ctx stmts in
+          lane76_snaps :=
+            Transform_context.lane76_snapshot_repr ctx :: !lane76_snaps;
+          Transform_context.lane76_restore_repr ctx lane76_entry;
+          TIf (cond_term, arm_term, build_chain rest)
     in
-    build_chain when_clauses
+    let chain = build_chain when_clauses in
+    (match List.rev !lane76_snaps with
+     | [] -> ()
+     | lane76_first :: lane76_rest_snaps ->
+         Transform_context.lane76_restore_repr ctx lane76_first;
+         List.iter
+           (fun s ->
+             let cur = Transform_context.lane76_snapshot_repr ctx in
+             Transform_context.lane76_join_branches ctx lane76_entry cur s)
+           lane76_rest_snaps);
+    chain
   else
     (* EVALUATE <expr> WHEN <value | low THRU high | condition> ...
        Desugared into a fall-through if-chain. Each WHEN selection
@@ -172,19 +196,42 @@ let transform_evaluate (transform_stmts : transform_stmts_fn)
                             compare (bound_loc high) NotGreaterThan high);
             loc }
     in
+    (* Lane 76 r7: WHEN OTHER and every WHEN arm run in the entry
+       state (first match wins); the code after the EVALUATE
+       observes the join of all arm-end states. Clause conditions
+       lower between the arms in source order, as before. Inert
+       until the r7 consumers read the cell.
+       Lane 76 r8 (rule N1): with an explicit WHEN OTHER the arms
+       are exhaustive, so the entry state is not joined in. *)
+    let lane76_entry = Transform_context.lane76_snapshot_repr ctx in
     let default =
       match when_other with
       | Some stmts -> transform_stmts ctx stmts
       | None -> mk_value VUnit
     in
+    let lane76_snaps = ref [Transform_context.lane76_snapshot_repr ctx] in
+    Transform_context.lane76_restore_repr ctx lane76_entry;
     let rec build_chain = function
       | [] -> default
       | (value_or_cond, stmts) :: rest ->
-          TIf (
+          let cond_term =
             Transform_expr.transform_condition ~position:"EVALUATE WHEN" ctx
-              (clause_condition value_or_cond),
-            transform_stmts ctx stmts,
-            build_chain rest
-          )
+              (clause_condition value_or_cond)
+          in
+          let arm_term = transform_stmts ctx stmts in
+          lane76_snaps :=
+            Transform_context.lane76_snapshot_repr ctx :: !lane76_snaps;
+          Transform_context.lane76_restore_repr ctx lane76_entry;
+          TIf (cond_term, arm_term, build_chain rest)
     in
-    build_chain when_clauses
+    let chain = build_chain when_clauses in
+    (match List.rev !lane76_snaps with
+     | [] -> ()
+     | lane76_first :: lane76_rest_snaps ->
+         Transform_context.lane76_restore_repr ctx lane76_first;
+         List.iter
+           (fun s ->
+             let cur = Transform_context.lane76_snapshot_repr ctx in
+             Transform_context.lane76_join_branches ctx lane76_entry cur s)
+           lane76_rest_snaps);
+    chain

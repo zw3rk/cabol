@@ -210,6 +210,15 @@ argument, under every flag. The five R1 forms:
 - Karda: `PlutusV3.validator[alwaysAccept]` with nullary `alwaysAccept:{[] 1b}`.
 - CardaLog: `main(_).`
 
+R2 (purpose-agnostic but context-reading: PasCard params-without-cast,
+AdaBasic `ANY CONTEXT`, Karda `anyValidator`, CardaLog variable-head) keeps
+the envelope checks and additionally requires the `ScriptInfo` to be a
+constructor (user decision 2026-11-12); its tag, arity and payload stay raw
+by design, and `--unchecked=ledger-context` restores the old raw bind.
+CardaLog proves the `TxInfo` envelope (tag 0, exactly 16 fields) in the
+variable head itself when no body read decodes the transaction; a body
+read keeps the lane-71 skip so the walk runs once.
+
 `payload-shape` (lane 48, purpose-shape parity) owns the CABOL V3
 preamble payload-shape checks: the TxOutRef, Credential, and
 ProposalProcedure envelopes and their field kinds. It is on by
@@ -250,29 +259,118 @@ with no entry clauses compiles to the fail-closed always-reject stub with
 one warning naming the entry rule; the uplc.map and the blueprint record
 it under `fail_closed`.
 
-The locked vesting route applies the classes. The CardaLog typed
-purpose-gated path (`purpose(spending|minting|rewarding|certifying|voting|proposing).`
-plus a nullary user head) applies `ledger-context`
-(the purpose tag itself is always checked); `fault-guards` has no
-check to drop there — no builtin follows a kind test — so turning it
-off changes nothing; `--unchecked=purpose`
-stays refused there. Any other route rejects a source or a command
-line that leaves a class off, as a located `file:line:col` diagnostic
-that names that route and the classes left off. `--checked=all`
-leaves every class on, so those routes compile.
+The CardaLog locked vesting route applies every class.
+`--unchecked=ledger-context` drops the envelope kind/arity checks
+(the locked readers keep their own exact-shape reads). `--unchecked=purpose`
+changes the locked output (the route proves the purpose); valid
+contexts keep their verdict. `--unchecked=fault-guards` is a no-op at
+default (D2 already drops those guards) and changes the output at `-O1`.
+
+The CardaLog typed purpose-gated path (an explicit
+`purpose(spending|minting|rewarding|certifying|voting|proposing).`
+fact, or a plain nullary user head with implicit Spending —
+`go.`, `?- go.`, `go :- always_accept.` — plus that nullary head)
+honours `ledger-context` (the purpose tag
+itself is always checked) and `fault-guards` (the structural guards
+drop so the following builtin faults instead of failing a named check;
+payload kind probes, tag equalities and the surplus test stay, so those
+rows still reject with the error term). `--unchecked=purpose` stays
+refused there. Any other route rejects a source or a command line that
+leaves a class off, as a diagnostic that names that route and the
+classes left off (all are located `file:line:col`). `--checked=all` leaves every class
+on, so those routes compile.
 `compare --profile unchecked` is under Cost measurement and guard.
 
-The FC06 dispatch route
-(`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`)
-does not thread the check policy (pre-existing): it emits the full
-`ledger-context` checks under every flag, so `--unchecked=ledger-context`
-leaves its output byte-identical to the checked output (verified with
-`cmp`). Disclosed cost of the ignored flag, measured on the valid claim
-with the pinned fee rule (44·flat + 0.0577·mem + 0.0000721·cpu), MAIN vs
-HEAD: default 717 → 802 flat bytes (fee 35620.38 → 40595.25,
-+4974.87 lovelace); -O1 1477 → 1887 flat bytes (fee 74902.23 →
-96990.64, +22088.41 lovelace). Threading the policy into this route is
-out of scope.
+The CardaLog FC05 and FC06 dispatch routes
+(`examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog`,
+`examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog`)
+thread the effective policy into the shared purpose-shape gate:
+`--unchecked=ledger-context` drops the envelope kind/arity checks and
+`--unchecked=fault-guards` drops the structural guards, exactly as on
+the purpose-gated path (the purpose tag and the arms' own exact-shape
+reads stay, so those rows still reject by name). Checked-default D2
+exception: the dispatch gate strips D2 to reproduce the checked
+baseline, so the dispatch default keeps its named guards — unlike the
+blanket default-D2 rule elsewhere. Dispatch and locked ledger-off
+semantics differ, so no route-equivalence is claimed: `ctx:tag1`,
+`ctx:arity4`, `txinfo:tag1` and `txinfo:17` reject by name on dispatch
+but accept on locked, while surplus ScriptInfo fields
+(`payload.root.2:extra_field`, `si:arity_plus1`, `si:arity_plus1_dup`)
+accept on dispatch but reject by name on locked; valid contexts accept
+and user-data verdicts never change on either.
+
+The other typed exact ports thread no policy, so a class they cannot
+drop is refused with located `CLOG-E2840` (`route typed refuses ...`)
+instead of compiling the checked program silently: `constr_redeemer`,
+bound-hex, signer-count, signer-validity, signer-paid, signer-only,
+paid-sum, validity-only, mints-exactly-one, SHA256/signer, the FC05
+exact claim and cancel, custodian-cancel, and the FC06 exact claim and
+refund ports refuse `ledger-context` and `fault-guards`. The CardaLog
+bounded-auth port likewise refuses `ledger-context`/`fault-guards`.
+`--unchecked=purpose` is refused on the whole typed route.
+
+Per-route treatment (same at default and `-O1` unless noted; refusals
+name the route; all refusals are located `file:line:col` diagnostics):
+
+- CABOL cardano backend: honours all three classes. R1 (no purpose)
+  compiles under every flag with identical output (no ledger shape to
+  read). Midnight: refuses (`[CABOL-CHECK-ROUTE] route midnight`).
+- PasCard locked surface: honours (all three; `fault-guards` at default
+  O3 is a no-op by the D2 rule, changes output at `-O1`). Canonical,
+  menhir, legacy, nongoal: refuse (`[PASC-CHECK-ROUTE] route ...`).
+  Legacy is retired and fails without the flag too.
+- AdaBasic general route (locked fixture, general programs, R2):
+  honours (same D2 note). `contract compile` / `compile-contract`:
+  refuses a command-line `--unchecked` class with a located error
+  (`FILE:1:1: error: [ABAS-LOWER] [ABAS-CHECK-ROUTE] route contract
+  refuses unchecked check classes: ...`; the `PRAGMA SUPPRESS` directive
+  position when that class is also suppressed in-source; an in-source
+  suppression alone still compiles; behaviour otherwise unchanged).
+  Pure, core, value, datum, validity-end, rewarding,
+  minting, governance, context, structural, parameters, narrowing:
+  refuse (`[ABAS-CHECK-ROUTE] route ...`, located). Legacy is retired
+
+PasCard datum decoding (the rec3 accepted class, lane 82): a validator
+with a declared datum record reads its fields by index from a `Constr`
+whose tag and arity must match the declared record — a datum with any
+other tag or arity rejects at the B1 boundary, on every route that
+decodes a datum (the canonical and teaching routes pin tag 0).
+Fields the body never
+reads are never decoded: a datum of the declared width accepts
+regardless of unread-field kinds or values (for example a
+`[beneficiary; deadline; memo]` record accepts
+`Constr 0 [bytes; int; 7]` while reading only the first two fields).
+The unread values are ledger-unreachable — the same values are read
+either way — so this is an accepted decoding class under the
+decoding-strictness decision, not a dropped check. Corpus units whose
+translations read a subset of a wider declared record record this in
+their `LIMITATIONS.md`.
+  and fails identically with and without the flag.
+- Karda locked route: honours (same D2 note). Canonical, constr,
+  narrowing, script-argument: refuse (`KARD-E2840 route ...`).
+- CardaLog locked route: honours `ledger-context`, `fault-guards`
+  (`-O1` only; default is a D2 no-op) and `purpose`. Since lane 78,
+  `--unchecked=fault-guards` at `-O1` also drops the shared
+  purpose-shape gate's structural guards (named checks become builtin
+  faults); verdicts are unchanged and the default output is unchanged.
+- CardaLog typed purpose-gated path: honours `ledger-context` and
+  `fault-guards`; refuses `purpose` (located `CLOG-E2840`).
+- CardaLog FC05/FC06 dispatch: honour `ledger-context` and
+  `fault-guards` (D2-off gate, disclosed above); refuse `purpose`
+  (located `CLOG-E2840`).
+- CardaLog fixed exact ports (`constr_redeemer`, bound-hex,
+  signer-count, signer-validity, signer-paid, signer-only, paid-sum,
+  validity-only, mints-exactly-one, SHA256/signer, FC05 exact
+  claim/cancel, custodian-cancel, FC06 exact claim/refund) and
+  bounded-auth: refuse `ledger-context`/`fault-guards` (located
+  `CLOG-E2840` `route typed refuses ...`); `purpose` is refused at the
+  route top.
+- CardaLog public `compile --source ...`: refuses every class (located
+  `CLOG-E2840`). Surface, legacy, narrowing-outside-`compile`: refuse
+  or fail closed.
+
+An unknown class is an error listing the known classes, in all five
+compilers.
 
 ## LINKAGE items are read-only (CBL-57)
 
@@ -683,10 +781,21 @@ refusal sits at the target name in every `PERFORM` form.
 On the Cardano target, a `MOVE` of a `USAGE DATA` value — a scalar or
 table-element source, `LINKAGE` or `WORKING-STORAGE`, qualified or
 not — into a group item is a located compile error (user decision
-2026-11-11). A group holds one value per member, so a raw Data value
-has no defined landing: before, the scalar form compiled as a silent
-no-op (the members kept their `VALUE` defaults) and the element form
-faulted at run time:
+2026-11-11). The same refusal covers every other source that denotes
+a Data value: a live `SELECT`-bound name (including `UTXO-REFERENCE`
+binds, which hold a `TxOutRef` Data term), a `MAP-OF ... TO DATA`
+iteration binder, an
+`EVALUATE MATCHING` arm bind holding raw Data (a `PIC`-converted bind
+unwraps and is not a Data value), a `CALL ... RETURNING` name
+registered Data-bound, a `SCRIPT-PARAMETERS` name, a `FUNCTION`
+result of Data type (`I-DATA`, `B-DATA`, `LIST-DATA`, `CONSTR-DATA`,
+`HEAD-LIST`, `TAIL-LIST`), and the preamble-bound
+`CURRENT-SPENDING-UTXO` under Spending (a `TxOutRef` Data term).
+`CURRENT-POLICY-ID` is a bytestring, not Data, so it keeps the
+alphanumeric-to-group behaviour. A group holds one value per member, so a
+raw Data value has no defined landing: before, the scalar form
+compiled as a silent no-op (the members kept their `VALUE` defaults)
+and the element form faulted at run time:
 
 ```cobol
        01 GD.
@@ -710,7 +819,11 @@ For `USAGE DATA` sources, `MOVE` is defined as follows: into a
 by the destination `PIC` (the transaction faults when the Data is of
 another kind); into a group it is the refusal above. A `USAGE DATA`
 leaf under a static `OCCURS` group reads raw Data like an own-`OCCURS`
-table leaf.
+table leaf. Writing into a `USAGE DATA` table element takes the
+write's kind: a bytes write (`"abc"`, a `PIC X` scalar) is stored as
+bytes Data (`bData`), an integer write as integer Data (`iData`), and
+a value that is already Data is stored raw — a bytes write no longer
+faults `Expected integer`.
 
 Still legal: a `MOVE` of a group into a `USAGE DATA` item, a
 group-to-group `MOVE`, and every `MOVE` whose destination is a

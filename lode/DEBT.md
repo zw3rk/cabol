@@ -908,7 +908,23 @@ CardaLog-lane edit: either port it to the shared fragment core or re-encode it
 onto the Map Value walk. Until then it is fenced: it rejects chain-shaped
 Values rather than mis-reading them.
 
-### DEBT-S1-FE-CEILINGS — PasCard flagship FC01 ceilings need an FE re-pin
+### DEBT-S1-FE-CEILINGS — PasCard flagship FC01 ceilings need an FE re-pin (closed)
+
+**CLOSED 2026-11-13, lane 82.** Was OPEN: the FC01 artifact exceeds the
+four historical ceilings. Re-measured at HEAD and session base
+669fbce92 (identical bytes): pretty 32087, compact 25083, flat 686,
+double_cbor 692 — exactly the pinned observations
+(test_flagship_envelope green, 16 tests), so no observation re-pin is
+needed. The ceilings stay as historical ledger-budget probes by design
+(ceiling_for: metrics exceed them on purpose; tests pin the measured
+exceedance, not the ceiling itself), so no ceiling re-pin either:
+raising them would erase the probe and bless current sizes without a
+budget justification. The flagship FC01 path already shares the single
+decoded context (bounded_value_paid_to_at_least_in_context inside
+with_decoded_context); the remaining cost is required checks, and
+lane-82's walk sharing does not move the flagship artifact (BASE==HEAD
+bytes). The size-reduction alternative (bounded-variant gate) remains a
+separate optimization, not a re-pin.
 
 The S1 real-shape paid walk roughly doubles the FC01 flagship artifact
 (measured native pretty 36,678 bytes, compact 6,457, flat 821,
@@ -1016,6 +1032,49 @@ nothing left to delete or keep. Remaining references are intentional
 history: the negative importability pins in
 `test_adabasic_installed_api.ml` (the boundary that proves they stay
 gone) and historical review docs. No code change.
+
+### DEBT-ABAS-FUSED-SIGNER-WALK: fusing signer validation into the membership walk (possible future cost item, 2026-11-13)
+
+Idea (lane 83 item 5, commit `a5b4b9e3d`, reverted by controller ruling
+on review r1 `lode/critical-review/adabasic-sweep/REVIEW.md`, REVISE):
+`with_signers` bound the decoded signatories without the standalone
+per-element validation walk; `lower_signer_present` validated each
+element (Data kind probe under the same fault-guard/D2 gates, unBData,
+28-byte keyhash length with the same explicit rejects) and threaded a
+matched flag through the same pass — one list walk instead of two.
+Measured saving on the 12-case survey: locked-fc01 vesting_claim
+-1,328.97 lovelace at default / -219.76 at -O1; 11/12 artifacts
+byte-identical at both levels.
+
+Review counterexamples any revival must fix (B1/B2/B3):
+
+1. B1 — skipped validation: the fused walk runs only when a membership
+   call executes, so a membership in an untaken branch (`branch.abas`,
+   `or.abas`, `any-branch.abas`: `IF Ctx.ValidityStart >= D.Deadline`
+   takes ACCEPT while `REQUIRE D.Beneficiary IN Ctx.Signers` sits in the
+   dead branch) skips element validation entirely — malformed
+   signatories (bad bytes lengths 0/27/29, all four non-bytes Data kinds
+   before/after/between matches) accept where BASE rejects. A revival
+   must keep eager validation of every element whenever BASE validates,
+   on every accepting path. Also flips rejection kind on combined
+   faults (29-byte signer after a match + bad validity range: BASE's
+   explicit key-hash rejection becomes an evaluator fault at default).
+2. B2 — strengthened `--unchecked`: the fused membership always
+   length-checks and walks the full suffix, ignoring the
+   ledger-context/txinfo-arity suppression that previously bypassed
+   validation — BASE successes under `--unchecked=ledger-context` /
+   `txinfo-arity` become rejections. A revival must keep each
+   `--unchecked` policy's accept set exactly.
+3. B3 — higher fees on accepting rows: +49.1 (locked, 14 signers, match
+   first, default), +58.7 (O1), +673.5 (two membership checks, 1
+   signer, default), +1,323.7 (ledger-context off), +1,957.2/+4,096.7
+   (32 signers, first match, default/O1). Repeated membership calls
+   repeat validation BASE did once, and the tail keeps walking after a
+   match.
+
+Revival gate: eager validation on every BASE-validated path, exact
+`--unchecked` accept sets, no fee rise on any accepting row, and the
+reviewer's full differential matrix green.
 
 ## Midnight direct-ZKIR emitter scaling notes (2026-09-29, MZK-O R9 review)
 
@@ -1506,6 +1565,18 @@ in ANSI bold without the quotes and the text does not match. With
 `OCAML_COLOR=never` in the test's child environment, or strip ANSI
 sequences before matching. The assertion itself stays.
 
+**RESOLVED 2026-11-13 (lane 83, item 2).** Both halves of the fix direction
+were already in the harness (commits `070c99b32`, `4c835880f`) and are now
+verified, not just present: every child compiler command carries
+`OCAML_COLOR=never` in its own command string (never `putenv`, which would
+trip OUnit's environment check) and every captured stream passes through
+`strip_ansi`; all exact-match pins are unchanged. Proof: the full
+`adabasic-installed-api` suite (34 tests) passes with `OCAML_COLOR=always`
+and `TERM=xterm-256color` in the parent environment, and raw
+`OCAML_COLOR=always` output was shown to exhibit exactly the reported
+failure mode (bold without quotes: `Error: Unbound module Cabol_adabasic…`
+does not match the pinned `Error: Unbound module "Cabol_adabasic…"`).
+
 ## Default-O3 lane: follow-ups (2026-10-17)
 
 ### DEBT-O3-COMPILE-LATENCY: O3 compiler latency is ~8x O1 on the example corpus
@@ -1594,14 +1665,21 @@ location/code prefix twice. Pre-existing; out of the batch charter.
 Fix direction: keep the structured fields and make the message the bare
 message, then re-pin the AdaBasic diagnostic tests.
 
-### DEBT-DEFECTS-4 — Karda syntax diagnostics omit the filename (not fixed)
+### DEBT-DEFECTS-4 — Karda syntax diagnostics omit the filename (not fixed; prefix reverted per gate r88)
 
 `Syntax.parse_error` (`src/karda/syntax.ml`) is `{ span; message }`
-with `position = { line; column }` — no filename — and
+with `position = { line; column }` — no filename — and the bare
 `string_of_parse_error` renders `karda syntax <span>: <message>`, so a
 syntax diagnostic never names its file. Pre-existing; out of the batch
-charter. Fix direction: thread the filename through `parse`/`error`
-into the span and printer, then re-pin the Karda diagnostic tests.
+charter. Lane 84 item 4 briefly prefixed the compiling file onto the
+public legacy `Invalid_argument` texts, but gate r88 pinned the exact
+installed-API text as a contract (`test_fl_w2_installed_client`
+"api compat client"): the prefix is reverted, and the legacy strings
+keep their historical unprefixed rendering on every public route.
+Filenames remain available in the structured `compile_located`
+diagnostics and the pre-existing `Typed.Refuse` G2 rendering.
+Fix direction: thread the filename through `parse`/`error` into the
+span and printer, then re-pin the Karda diagnostic tests.
 
 ### DEBT-DEFECTS-5 — `test_parser` has no expected-AST oracle (not fixed)
 
@@ -2960,23 +3038,33 @@ succeed at O3; all other classes were already level-consistent.
 
 ## Corpus-backlog lane 59 (2026-11-04, branch family/cabol-corpus-backlog-20261104)
 
-### DEBT-CORPBACK-VALUELESS-MOVE-DEST: valueless MOVE-written WS leaf in Data position faults on MAIN and HEAD (recorded gap)
+### DEBT-CORPBACK-VALUELESS-MOVE-DEST: valueless MOVE-written WS leaf in Data position (closed)
 
-A valueless WORKING-STORAGE leaf that is MOVE-written and then read
-in a Data position faults with `Type mismatch: Expected data
-constant` on both MAIN (`main-859baa83d`) and HEAD (byte-identical
-UPLC): the fail-safe rule (controller ruling F1) keeps MAIN's
-blanket Data mark for any name with a statement-target occurrence,
-so the later operand lift double-wraps the moved Data. The
-source-correct behaviour is hit-accepts (the moved value matches)
-and miss-cleanly-rejects (the ZERO error term), as the round-2
-cells pinned before the rule was found unsound (review r3 finding
-3). A source-correct fix needs per-binding representation (one
-name holding native at one use and Data at another must lower
-each use to its own representation) instead of the single
-per-name mark. Pinned by `test/reg_ws_databind_flows.ml`
-(`move-chain-hit` / `move-chain-miss`, marked RECORDED GAP in the
-test per controller ruling G3).
+**CLOSED 2026-11-12, lane 80 (commits 238785453, d427ced22).** Was
+a RECORDED GAP (lane 59 r6, ruling G3): a valueless
+WORKING-STORAGE leaf MOVE-written and read in a Data position
+faulted with `Type mismatch: Expected data constant` on both MAIN
+and HEAD, because the fail-safe rule (ruling F1) kept MAIN's
+blanket Data mark and the operand lift passed the native value
+raw. Lane 76's flow-sensitive record proves the reaching
+representation at the read, and lane 80's operand lift uses it
+(`Bytes` wraps with `bData`). `move-chain-hit` accepts and
+`move-chain-miss` rejects by the ZERO error term on HEAD
+(`test/reg_ws_databind_flows.ml`, re-pinned; value evidence in the
+lane-80 matrix); MAIN (`main-859baa83d`) still faults on both, as
+pinned. Shared-FUNCTION boundaries and loop exits invalidate the
+record, so the same shape through a shared paragraph or a
+loop-carried write keeps the fault on HEAD too (sound
+conservatism, no regression). Bounded to the recorded cases only
+(lane-80 r2 matrix `r1-movechain` rows at def/O0/b0):
+`move-chain-miss`, `move-chain-branch-agree-miss`,
+`move-chain-loop-varying-miss`, `move-chain-loop-untouched-miss`
+and `move-chain-performed-miss` (both sides fault; each miss row
+changes a base type fault into the intended explicit rejection,
+except `move-chain-performed-miss` at b0, which keeps the identical
+`Expected data constant` on both sides — value evidence in the
+lane-80 r3 scratch cells), plus the `g2-ba` fault-site row. No wider
+shared/loop fallback is claimed.
 
 ## TxInfo-envelope lane 67 (2026-11-11, branch family/txinfo-envelope-20261110)
 
@@ -3123,17 +3211,258 @@ expected). Entry stays CLOSED on this evidence.
 
 ## No-purpose lane 73 (2026-11-11, branch family/no-purpose-20261111)
 
-### DEBT-NOPURPOSE-R2-UNMEASURED: purpose-agnostic R2 routes unmeasured vs ruling 18 (open)
+### DEBT-NOPURPOSE-R2-UNMEASURED: purpose-agnostic R2 routes measured; SI Constr decided (closed 2026-11-12)
 
-measure: purpose-agnostic R2 routes vs ruling 18. Lane 73 measured only
-the no-purpose R1 routes (all five compile to `(lam ctx (con unit ()))`
-and accept any argument; user decision 2026-11-11 keeps them
-accept-any). Three purpose-agnostic R2 routes decode the context without
-declaring a purpose and were NOT measured: PasCard params-without-cast,
-AdaBasic ANY CONTEXT, Karda anyValidator. Whether they emit the
-ruling-18 ledger-context checks, and at what fee, is unknown. Extend the
-lane-73 survey (`T/nopurpose/r1/work/survey_nopurpose.py`) to those three
-routes at default, -O1 and `--unchecked=ledger-context` before closing.
+measured: lane 77 surveyed all five R2 routes with real pluc at default,
+-O1 and `--unchecked=ledger-context` (60 columns each); all six valid
+purposes accept on every route. Envelope checks held everywhere. The one
+family gap — non-Constr ScriptInfo accepted in the four non-CABOL walks —
+is closed by user decision 2026-11-12: R2 keeps the envelope checks and
+additionally requires the ScriptInfo to be a constructor; measured
+(envelope + SI Constr checked; SI tag/payload raw by design). CABOL ANY
+already enforced this (S-02A); PasCard params-without-cast, AdaBasic ANY
+CONTEXT, Karda anyValidator and the CardaLog variable-head routes now do
+too, inside the walk each route already performs (D2: named check at
+-O0/-O1, guarded builtin fault at default/O3; `--unchecked=ledger-context`
+equals MAIN).
+
+Follow-up (lane 77r3, review r1 B1, closed 2026-11-12): the "held
+everywhere" claim above was false for one route. The CardaLog variable
+head without a transaction read (`main(script_context(_Tx, _R, _Info)).`)
+left the TxInfo envelope unchecked: `I 0`, `Constr 1 [...]` and 15-field
+TxInfo accepted at default and -O1, while the sibling R2 walks, CABOL ANY
+and CardaLog's own named heads all rejected without reading the
+transaction. The r1 survey had measured CardaLog R2 only with a tx read,
+so the gap hid inside this closure. The controller ruled (user decision
+2026-11-12, ruling 18) that the variable head must check the TxInfo
+envelope (Constr 0, exactly 16 fields) whether or not the body reads the
+transaction. The fix (`lower_tx` in `src/cardalog/locked_lower_common.ml`,
+flagged per clause by the lane-71 skip analysis in `src/cardalog/locked_lower.ml`):
+the head decodes the envelope when no body read does; a body read keeps
+the lane-71 skip so the two never double-walk (no TxInfo walk added to
+the tx-reading route: same flat size, normalised-structure diff confined
+to the lane-77 SI region). Re-surveyed on all 60 columns at default, -O1 and
+unchecked: only the `txinfo:*` rows of the no-read variant move, from
+accept to reject; `--unchecked=ledger-context` stays byte-identical to
+MAIN; R1 (`main(_).`) stays accept-any. New pins:
+`test/cardalog/test_locked_purpose.ml` (`test_variable_info`, unread
+program) plus one non-Constr-SI cell each at default and -O1 in
+`test_ep_locked_m2.ml`, `test_ep_m2_general.ml`, `test_ep_karda_m1.ml`.
+
+## R2 lane 77 round 3 (2026-11-12, branch family/r2-routes-20261112)
+
+### DEBT-R2-CARDALOG-REDUNDANT-SI-HEAD-CHECK: the R2 head kind check stays when the body later narrows the ScriptInfo (open, cost-only)
+
+**OPEN (recorded 2026-11-12, lane 77r3; review r1 N2; narrowed 2026-11-12,
+lane 79r1).** `lower_si` fires for every variable/ignored ScriptInfo field
+of a `script_context` head, before the body runs. When the body later
+narrows the ScriptInfo itself (e.g. `main(script_context(_Tx,_R,Info)) :-
+spending_outref(Info,_Ref).`), both walks run: the head check rejects
+every non-Spending and non-Constr SI identically on MAIN and HEAD, so
+verdicts never change, but HEAD pays the redundant walk (review-measured
++5 flat bytes at default, 157 -> 162, about +220 lovelace, and +44 at
+-O1, 500 -> 544; lane-79 narrow probe at 327 default / 984 -O1, unchanged).
+The lane-77 exemption ("never a purpose constructor, whose own walk proves
+the kind") covers head patterns only, not body narrowing. Lane 79 assessed
+the body-narrowing exemption and left the code unchanged: per-site D2
+equivalence holds (both the head check and a body purpose-constructor narrow
+go through `expect_data_tag ~fault:true`, `src/cardalog/locked_lower_common.ml:502`,
+dropping to the bare unwrap under the identical `skip_kind` conditions), but
+verdict identity additionally needs the narrow to dominate every path that
+could otherwise fail or accept (a pre-narrow failing goal, or a later clause
+accepting without narrowing, diverges from the head-first fault, including
+reject_kind). So the sound rule is first-goal dominance plus a recursive
+every-path narrow proof through inlined helpers/libraries with memo and
+cycle guard, mirroring the lane-71 `txinfo_skip_*` analysis
+(`src/cardalog/locked_lower.ml:928-1077`, `T.goal` has only
+`G_call`/`G_compare`/`G_aggregate`/`G_not` so the shape is bounded, and only
+`P_constr` callee heads count since literals/records have different fault
+behavior): roughly 100 lines in the verdict-critical path plus its own
+verdict-matrix proof, for a cost-only +5B/+44B. A later session can implement
+that rule; until then the head check stays.
+
+Follow-up (lane 85, 2026-11-13): re-verified at HEAD, no code change.
+The narrow probe (`head SI variable + body spending_outref narrow`) still
+measures exactly 327 flat bytes at default / 984 at -O1 with both walks
+present. Fresh re-runs of the lane-77 probe sets against this HEAD give
+58/58 verdict-identical cells vs review-r4 PRE and 90/90 vs the
+review-r5 adversarial PRE contract (the only deltas vs the recorded
+r4/r5 HEAD snapshots are the intended post-snapshot fixes: the r6 B1
+same-value repair on gate-datum and the r5 whole-helper repair, both
+pinned in `test_locked_purpose.ml`). Per-site D2 equivalence holds, but
+verdict identity still needs first-goal dominance plus the recursive
+every-path narrow proof (a pre-narrow failing goal changes the reject
+kind; a narrow under `not`/`count`/`sum` accepts-or-filters a malformed
+SI instead of rejecting — the B1 episode showed this flip class with 36
+accept-regressions). ~100 lines in the verdict-critical lowering plus
+proof matrix for +5B/+44B on a rare shape is not cheap, so the head
+check stays per the order's fallback.
+
+### DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA: R2 mint-view bodies unwrap the ScriptInfo twice (closed, cost-only)
+
+**CLOSED (recorded 2026-11-12, lane 77r3; review r1 N3; fixed 2026-11-12,
+lane 79r1, commit 17c9056ae).** The R2 ScriptInfo kind check now opens the
+cell (`open_cell ~guard:true` in `emit_stmts`, `src/karda/locked_emit.ml`),
+so `derive_own_policy` reuses its tag and fields instead of unwrapping the
+same cell again: one `unConstrData` with the same reject, named at -O0/-O1
+and a guarded builtin fault at default/O3. Measured on an R2 mint-view body
+(`ctx[`mint;`asset(`script;"6e6674")]>=1` under `anyValidator`): flat bytes
+350 -> 346 at default and 1157 -> 1153 at -O1, cpu -104588 and mem -532 on
+the accepting minting context at both levels (exclusive rerun), fee
+17502.06 -> 17287.82 at default (-214.24) and 57998.07 -> 57783.84 at -O1
+(-214.23). Verdicts: 0 differences over 60 envelope/payload/purpose cells at
+default and -O1 before vs after; all other R2 survey programs byte-identical;
+the 478-file tracked Karda+CardaLog sweep shows no other change. Follow-up
+the same session: the reuse first bound the opening's variables through
+alias lets, which stay live at -O0 (+1 flat byte, +68 mem, fee +47.30 there);
+`derive_own_policy` now takes the tag/fields variables as parameters and a
+recorded opening is reused directly with no alias lets (the unrecorded path
+emits the identical term). Final at that commit (48c2388ee): -4 flat bytes on the mint-view body at
+default, -O1 and -O0 (350 -> 346, 1157 -> 1153, 1181 -> 1177), fee -214.24 /
+-214.23 / -214.24 there. CORRECTION (review r1 BLOCKER B1, fixed lane 79r2,
+commit 7958b23d0): the "no rise on any program or config" claim was false.
+The unconditional `open_cell` also bound `fstPair`/`sndPair` on bodies that
+never consume the opening, and those projections survive at -O0: the minimal
+`anyValidator` grew 556 -> 566 flat bytes (+507,887 CPU, +1,464 mem,
++561.09 lovelace), with 574 accepting comparisons fee-rised across the
+review matrix. The fix opens the cell only when `body_mentions_mint` holds;
+other bodies keep the BASE `expect_data_kind` term. Measured after the fix
+(exclusive rerun): non-mint `anyValidator` byte-identical base-vs-head at
+all three levels (default 124 flat, -O0 556, -O1 551; -O0 costs equal at
+17,159,940 CPU / 67,329 mem, fee 29586.1150 both); signers/time/count_all/
+redeemer probes identical too (-O0 flats 752/1098/726/632). Mint-view saving
+kept at every level (accepting minting context): default 350 -> 346,
+7,909,823 -> 7,805,235 CPU, 26,547 -> 26,015 mem, fee -214.24; -O1
+1157 -> 1153, 25,257,747 -> 25,153,159 CPU, 91,317 -> 90,785 mem, fee
+-214.24; -O0 1181 -> 1177, 25,497,747 -> 25,393,159 CPU, 92,817 -> 92,285
+mem, fee -214.24. Verdicts: 0 differences on the review matrix rerun
+(13 programs x 3 levels x 223 contexts = 8,697 comparisons), the author
+5-level matrix (300 cells) and the 478-source sweep at default/-O0/-O1
+(0 diffs; only probe mint-view programs change).
+
+## Data-group lane 76 (2026-11-11, branch family/data-group-20261111)
+
+### DEBT-CBL85-DATA-ELEM-FUNCTION-ARG: a DATA table element at a typed FUNCTION position unwraps with unIData unless its kind is proven (open)
+
+**OPEN (recorded 2026-11-12, lane 76 r2; review r1 N3, pre-existing;
+narrowed 2026-11-12, lane 80 r2: the proven literal-index case is
+fixed, review r1 documentation point 1).** Lane 76 ITEM B stores a
+`USAGE DATA` table element in its writes' kind, and lane 80's
+FUNCTION-argument read path unwraps a proven element by its own
+recorded representation (`lane76_lookup_elem_repr` at the literal
+index in `prepare_native_args`): a literal-index bytes write read
+back at a literal index uses `unBData`, so `MOVE "abc" TO WS-T(2)`
+followed by `MOVE FUNCTION LENGTH-BYTESTRING(WS-T(2)) TO K` computes
+3 and the program accepts (`test_r2_q3_bytes_fn_arg`, `(con integer
+1)`; BASE still faults `unIData`, as pinned).
+
+What remains: an element read whose reaching representation is
+`Unknown` keeps the integer fallback (`unIData`), identically on
+BASE and HEAD (byte-identical UPLC, lane-80 r2 docprobes):
+- a dynamic-index write invalidates every recorded element of the
+  array, so a later literal read is unproven (`elem-dynamic`,
+  both sides fault with the same error term);
+- disagreeing literal writes joined across branches prove no
+  common kind (`elem-disagree`, both sides fault identically);
+- a LINKAGE DATA element holding bytes faults the same way on
+  BASE and HEAD (`test_r2_q3_fn_arg_linkage`, byte-identical
+  `unIData` fault), while a WS DATA scalar works
+  (`q3-fn-arg-wsdata`: 1 on both).
+Close by proving one of the remaining `Unknown` shapes (dynamic
+index, linkage element, disagreeing join) under a new controller
+ruling; the proven literal-index rule is complete.
+
+### DEBT-CBL85-ITEMB-UNPROVEN-BYTES: a DATA-table store of an unproven name keeps BASE's wrapper (open)
+
+**OPEN (recorded 2026-11-12, lane 76 r5; rewritten 2026-11-12, lane
+80 r1: the r5 program-wide exclusion is superseded by the r7
+flow-sensitive record).** The r5 rule is gone: a `CALL ...
+RETURNING` write no longer kills every proof program-wide — it
+invalidates just that name at that point, and a later rewrite
+re-proves it. So the r5 casualty is fixed on main:
+`r2/q1-call-rewrite-elem` (`MV` written by `CALL
+"map-value-of-key" ... RETURNING MV`, then rewritten with `MOVE
+"xyz" TO MV`) stores `bData` at `MOVE MV TO WS-T(2)` and accepts
+`(con integer 1)` on BASE (main 4768927c5) and HEAD identically
+(lane-80 matrix `review-r2,q3-bytes-fn-arg` rows are the analogous
+typed-FUNCTION-argument fix; the store-level proof is the same
+record). The suite cells `test_r2_q1_call_rewrite_elem` and the older
+duplicate `test_call_rewritten_to_data_elem_ok` are accept cells on
+main now, not fault cells.
+
+What remains: a `MOVE` into a `DATA` table whose source has no
+common reaching proof at the `MOVE` keeps BASE's wrapper selection
+— the integer fallback (`iData`) for an unmarked name —
+byte-for-byte. No common reaching proof means no single
+representation is proven on all reaching paths: a `CALL`-written
+name with no later rewrite on some path, disagreeing proven writes
+joined across branches (each arm proves its own kind, so the join
+is `Unknown`), or loop-carried/loop-exit writes. A dynamic
+destination index does not itself make the source's representation
+`Unknown` — it invalidates the recorded elements of the target
+array, so a later element read is unproven while the source
+operand keeps its own fact. A bytes-holding value stored that way
+faults at the store (`Type mismatch: Expected integer constant`),
+identically on BASE and HEAD. Probe: lane-80 `g2-item-b-remainder`
+(`CALL ... RETURNING MV`, then a one-branch `MOVE "xyz" TO MV`, so
+the one-arm join of proven `Bytes` against the entry's `Unknown` is
+`Unknown`; `MOVE MV TO WS-T(2)` wraps `iData` and faults identically
+on both).
+The r6 `unmark_data_bound` whole-program whitelist is unchanged, and
+every round-3/round-4 ITEM B bytes repair stays proven (direct
+literals, `PUnBData` elements, bytestring `FUNCTION` results, and the
+unwritten `VALUE "zzz"` `PIC X` of `r2/q3-picx-compare`). Close by
+proving one of the remaining `Unknown` shapes (branch-join,
+loop-carried, dynamic-index) under a new controller ruling; the
+current last-write rule is complete.
+
+### DEBT-CBL85-MARK-FLOW-LENIENCY: the CBL-85 proof stays lenient for Unknown-reaching group MOVEs (open, accepted)
+
+**OPEN (rewritten 2026-11-12, lane 76 r4; rewritten 2026-11-12,
+lane 80 r1: rules (a)/(b)/(c) are superseded by the r7
+program-order record and the ITEM-A reaching-`Data` refusal).** A
+`CALL ... RETURNING` write invalidates just that name (no
+program-wide proof survives a `CALL`, and none is needed: the cell
+holds the reaching write, not a name property). A group `MOVE`
+refuses with a located CBL-85 when the moved value's reaching
+representation at the `MOVE` is `Data` — declared `USAGE
+DATA`, an active lane-34 binder fact, a direct Data-typed
+expression, or any last write the record proves (a `CALL`-written
+name rewritten afterwards counts: the rewrite re-proves it) — or
+(as retained below) when main's declaration rule fires for a
+`USAGE DATA`-denoting source even when its reaching value is
+native or unproven.
+The refusal also fires when main's declaration rule fires even
+though the reaching value is native: the source operand denotes a
+`USAGE DATA` leaf or group (lane-80 r2 docprobe `decl-except`, a
+native-valued `01 D USAGE DATA VALUE 7` moved into a group, refuses
+with the identical located CBL-85 on BASE and HEAD). The
+declaration-based refusal exception is preserved byte-for-byte;
+reaching-`Data` is not the only trigger.
+The r4 arm-bind leniency is gone on main: pure `EVALUATE MATCHING` arm
+binds install `Data` in the record, so the group `MOVE` refuses at
+compile time — `extra-nested-match`, `q2-match`,
+`x-leniency-match` are `BOTH-REFUSE` with identical located CBL-85
+diagnostics on BASE (main 4768927c5) and HEAD (lane-80 matrix,
+def mode). Exactly these forms stay lenient (accepted gap, by
+controller ruling) — each has no reaching-`Data` proof at the group
+`MOVE`, so no refusal fires and the lowering path is untouched:
+- reaching-`Unknown` with no proof: `new-call-no-competing` (a
+  `CALL` into `PIC X(3)` with the group `MOVE` a silent no-op —
+  `(con integer 1)`, byte-identical UPLC on both) and
+  `new-callee-map-undeclared` (`(con integer 7)`, byte-identical),
+  or a competing write in a never-performed paragraph
+  (`x-leniency-call`, `(con integer 1)`, byte-identical);
+- a proven non-`Data` reaching value: `q1-call-rewrite` (the
+  literal `MOVE "xyz" TO MV` before the group `MOVE` records
+  `Bytes`, `(con integer 7)`, byte-identical) — lenient because
+  only reaching `Data` refuses, not an `Unknown` example.
+Every lenient form above is a silent no-op on BASE too, so none is
+a regression. Close by re-proving one of the remaining
+`Unknown`-reaching forms `Data` only under a new controller
+ruling; the current rule (proven `Data` at the `MOVE` refuses,
+anything unproven stays silent) is complete.
+
 
 ## Name-case lane 69 (2026-11-11, branch family/name-case-20261111)
 

@@ -1128,6 +1128,22 @@ let select_binding ctx id =
       | Some _ as found -> found
       | None -> find ctx.reference_input_names)
 
+(** Lane 80 r3 (review r2 B1): true iff [resolved] — the binding the
+    read actually resolves to ([Transform_context.lookup_var ctx id])
+    — IS a SELECT binder's binding, compared by exact emitted name.
+    The SELECT wrappers ([Transform.bind_script_hash] and siblings)
+    bind the AST-authored SELECT name verbatim, and
+    [select_script_names]/[select_utxo_names]/[reference_input_names]
+    carry those same authored spellings, so exact equality with one
+    of them means the read emits a reference to the SELECT TLet.
+    A differently cased read (e.g. [N] while SELECT binds [n])
+    references another variable (the WORKING-STORAGE TLet the
+    preamble installed) and must never take the SELECT binder fact. *)
+let select_binds_exact ctx resolved =
+  List.exists (fun n -> String.equal n resolved)
+    (ctx.select_script_names @ ctx.select_utxo_names
+   @ ctx.reference_input_names)
+
 (** Resolve a bare name to the declaration the read binds, following
     [transform_identifier] branch for branch. *)
 let resolve_bare_decl ctx id =
@@ -7585,6 +7601,11 @@ let rec lane37_writes_of_stmt ctx (scope : lane37_scope) st =
          else [])
   | CallStmt c -> (
       match c.returning with
+      (* Lane 76 r4: a [CALL ... RETURNING] write proves no
+         representation kind ([W_never], like every other unproven
+         write) — the CALL-name proof is deleted (controller ruling,
+         review r3 B1/B2/B3), so no CALL-written name is proven Data
+         at a later MOVE. *)
       | Some r -> at_here (lane37_write_keys ctx r) W_never (Some r)
       | None -> [])
   | PerformStmt (PerformVarying { varying; from; by; body; _ }) ->
@@ -8373,6 +8394,12 @@ let lane34_void_spellings_of_writes writes =
          | _ -> None)
        writes)
 
+(** Lane 76 r4 (controller ruling, review r3 B1/B2/B3): the
+    CALL-name proof is deleted — [lane76_call_returns_data], the
+    write walk ([lane76_write]/[lane76_writes_of_stmt(s)]) and
+    [lane76_data_call_names_of_stmts]. A CALL is a statement, never
+    a MOVE source, so rule (c) never fires through a name. *)
+
 (** Lane 34 round 9 (lane 45 R3: plus USAGE BINARY): true iff [d]
     is a scalar WS USAGE DATA/BINARY description the N1/N2 rule
     (and the lane-45 integer-storage join) reasons about — the same
@@ -8659,7 +8686,12 @@ let collect_lane37_storage_kinds ctx paragraphs entry_sentence_lists =
         | Some n -> (spelling, n + 1) :: List.remove_assoc spelling acc)
       [] binds
   in
-  (kinds, dropped, written, lane34_void, lane34_rebind_counts, lane34_data)
+  ( kinds,
+    dropped,
+    written,
+    lane34_void,
+    lane34_rebind_counts,
+    lane34_data )
 
 (** Lane 37 round 7 (controller decision 1 + addendum B), round 9
     (controller decision 2): ONE entry point to the run-time
@@ -9304,6 +9336,257 @@ let lane34_binder_kind ~site ctx op decl =
           else Some `Int)
       | _ -> None)
   | _ -> None
+
+(** Lane 76 r4 (controller ruling, review r3 B1/B2/B3): the
+    mark-based CBL-85 / DATA-table proof is REMOVED — no consult of
+    the program-global [Utils.is_data_bound] table, no
+    [lane34_plain_written_spellings], no [W_call] distinction, and no
+    CALL-name proof ([lane76_data_call_names_of_stmts] and its write
+    walk are deleted). See [lane76_reaching_repr] below for the r7
+    decision, which subsumes the r6 declaration/binder classifier:
+    the reaching representation comes from the lowering's own
+    program-order record. *)
+
+(** Lane 76 r7: the representation a MAP loop binder holds. The
+    per-iteration TLets unwrap by the map's declared value kind
+    (BYTESTRING with [PUnBData], INTEGER with [PUnIData], DATA
+    binds raw) — the same live-binder fact the old classifier
+    answered, so a voided or re-bound name stays unproven. The
+    caller installs this at the loop's binder scope. *)
+let lane76_map_binder_repr ctx id =
+  match resolve_bare_decl ctx id with
+  | (R_override _ as rd) when is_iteration_binder ctx id -> (
+      match
+        lane34_binder_kind ~site:`Compare ctx (OpIdentifier id)
+          (D_bare rd)
+      with
+      | Some `Data -> Transform_context.Lane76_data
+      | Some `Utxo -> Transform_context.Lane76_data
+      | Some `Int -> Transform_context.Lane76_int
+      | Some `Bytes -> Transform_context.Lane76_bytes
+      | None -> Transform_context.Lane76_unknown)
+  | _ -> Transform_context.Lane76_unknown
+
+(** Lane 76 r7: the representation of an already-built stored
+    term — what a [TLet] binds: a value literal classifies
+    directly; a variable answers the program-order record (a fresh
+    compiler temporary proves nothing); anything else (primop
+    chains, applications, conditionals) is unproven. Callers that
+    build a wrapping primop around the term record the wrap's kind
+    themselves. *)
+let lane76_repr_of_term ctx term =
+  let rec strip = function
+    | Cps_ast.TLocated (_, t) -> strip t
+    | t -> t
+  in
+  match strip term with
+  | Cps_ast.TValue (Cps_ast.VInt _) -> Transform_context.Lane76_int
+  | Cps_ast.TValue (Cps_ast.VInteger _) -> Transform_context.Lane76_int
+  | Cps_ast.TValue (Cps_ast.VByteString _) ->
+      Transform_context.Lane76_bytes
+  | Cps_ast.TVar v -> Transform_context.lane76_lookup_repr ctx v
+  | _ -> Transform_context.Lane76_unknown
+
+(** Lane 76 r7: the representation of a WORKING-STORAGE preamble
+    initial-value term — the exact mirror of
+    [Transform_perf.scalar_default], taken from the term it built
+    (no parallel model, no drift: whatever that function binds for
+    a VALUE, this classifies the same). OCCURS list builds and
+    every other non-scalar shape answer [Lane76_unknown]. *)
+let lane76_repr_of_init_term term =
+  let rec strip = function
+    | Cps_ast.TLocated (_, t) -> strip t
+    | t -> t
+  in
+  match strip term with
+  | Cps_ast.TValue (Cps_ast.VInt _) -> Transform_context.Lane76_int
+  | Cps_ast.TValue (Cps_ast.VInteger _) -> Transform_context.Lane76_int
+  | Cps_ast.TValue (Cps_ast.VByteString _) ->
+      Transform_context.Lane76_bytes
+  | _ -> Transform_context.Lane76_unknown
+
+(** Lane 76 r7: the REACHING representation of a MOVE source
+    operand — the representation of the value that actually reaches
+    the MOVE. A bare/qualified name answers the lowering's own
+    program-order record ([Transform_context.lane76_lookup_repr]):
+    VALUE initialisation, MOVE/COMPUTE/STRING/SET writes, CALL
+    RETURNING invalidation, loop counter/accumulator installs,
+    MAP/SELECT/MATCHING binder installs and the branch/loop/
+    paragraph joins maintain it next to the binding, so a
+    declaration's or binder's initial role never answers for a
+    rebound name (reviews r6 B1/B2). Anything the record does not
+    prove answers [Lane76_unknown] (main's decision byte-for-byte),
+    except read-only bindings no write can change: LINKAGE DATA
+    leaves, SCRIPT-PARAMETERS binders and un-dropped
+    CURRENT-SPENDING-UTXO are raw Data; REDEFINES recurses to its
+    base (whole window) or is a native integer (partial window:
+    the numeric extraction builds it). Group, table ([occurs]),
+    MAP-OF and OPTIONAL declarations answer [Lane76_unknown]:
+    they never reach the scalar consumers (CBL-62 refuses bare
+    table sources first; group paths decide elsewhere). Operand
+    shapes classify directly: literals are native bytestrings,
+    integers native integers, array reads raw Data (the lowering's
+    array read is a Data term, review r6 N1), FUNCTION results
+    through the result-kind table. *)
+let lane76_reaching_repr ctx op =
+  let scalar_data_leaf (d : data_description) =
+    d.usage = Some Data && not (has_data_children d)
+    && d.occurs = None && (not d.occurs_dynamic)
+    && d.map_of = None && (not d.optional_item)
+  in
+  let of_linkage_leaf = function
+    | Some d when scalar_data_leaf d -> Transform_context.Lane76_data
+    | _ -> Transform_context.Lane76_unknown
+  in
+  let of_binder_fact id decl =
+    match lane34_binder_kind ~site:`Compare ctx (OpIdentifier id) decl with
+    | Some `Data -> Transform_context.Lane76_data
+    | Some `Utxo -> Transform_context.Lane76_data
+    | Some `Int -> Transform_context.Lane76_int
+    | Some `Bytes -> Transform_context.Lane76_bytes
+    | None -> Transform_context.Lane76_unknown
+  in
+  let rec bare_repr id =
+    (* Lane 76 r8 (rule 4): a REDEFINES alias never consults the
+       cell. The alias's own initializer (recorded at the preamble)
+       describes dead storage the read does not extract — the read
+       resolves to the base or to the numeric extraction — so any
+       cell entry under an alias spelling is stale by construction
+       (review r7 B5). Reads are Unknown unless the read's
+       extracted term is proven: the whole window equals the base
+       (answered by the base's own fact) and the partial window is
+       the numeric extraction (a native integer). *)
+    match resolve_bare_decl ctx id with
+    | R_redefines info ->
+        if redefines_window_is_whole info then
+          bare_repr info.Redefines_types.base_field
+        else Transform_context.Lane76_int
+    | _ -> (
+        (* Lane 80 r2 (review r1 B1): consult the cell under the
+           exact binding this read resolves to — the name
+           [lookup_var] returns, i.e. the variable the emitted term
+           references — never a normalised spelling. A write
+           through another spelling binds a different variable, so
+           its fact must not answer here; the miss falls to
+           [Lane76_unknown] (main's decision byte-for-byte). Lane
+           80 r3 (review r2 B1): the SELECT arms below additionally
+           require the resolved binding to BE the SELECT binder's
+           binding (exact emitted name); otherwise the cell (or
+           Unknown here) answers. *)
+        let resolved = Transform_context.lookup_var ctx id in
+        match Transform_context.lane76_lookup_repr ctx resolved with
+        | Transform_context.Lane76_unknown -> (
+            (* Nothing proves the reaching write: only read-only
+               bindings answer. A SELECT name keeps its live binder
+               fact (program-wide scope) — but only when the read
+               actually binds the SELECT TLet (exact name); a
+               differently cased read binds another variable and
+               stays Unknown. *)
+            match resolve_bare_decl ctx id with
+            | R_select _ as rd when select_binds_exact ctx resolved ->
+                of_binder_fact id (D_bare rd)
+            | R_select _ -> Transform_context.Lane76_unknown
+            | R_script_param _ -> Transform_context.Lane76_data
+            | R_linkage _ as rd ->
+                of_linkage_leaf
+                  (lane37_linkage_leaf_of_decl ctx (OpIdentifier id)
+                     (D_bare rd))
+            | R_unknown -> (
+                match ctx.script_purpose with
+                | Named Spending when id = "CURRENT-SPENDING-UTXO" ->
+                    let dropped =
+                      List.exists
+                        (fun d ->
+                          String.uppercase_ascii d
+                          = String.uppercase_ascii id)
+                        ctx.lane38_builtin_dropped
+                    in
+                    if dropped then Transform_context.Lane76_unknown
+                    else Transform_context.Lane76_data
+                | _ -> Transform_context.Lane76_unknown)
+            | _ -> Transform_context.Lane76_unknown)
+        | r -> (
+            (* Lane 80: a SELECT-bound scalar never consults the
+               cell — when the read actually binds the SELECT
+               scalar (exact emitted name, lane 80 r3 review r2
+               B1). The environment-installed SELECT binding
+               shadows any VALUE initialiser (and any other cell
+               entry recorded under the spelling) at every
+               procedure read — the read binds the SELECT scalar,
+               not the WORKING-STORAGE storage — so a VALUE-init
+               cell (e.g. Int from VALUE 7) is stale by
+               construction, exactly like a REDEFINES alias cell
+               above. The live binder fact answers (Data, or Data
+               for a UTXO-REFERENCE TxOutRef term); a
+               written/re-bound SELECT name falls to Unknown, i.e.
+               main's behaviour byte-for-byte. A differently cased
+               read binds another variable (the WORKING-STORAGE
+               TLet), so the cell fact for the resolved binding
+               answers. *)
+            match resolve_bare_decl ctx id with
+            | R_select _ as rd when select_binds_exact ctx resolved ->
+                of_binder_fact id (D_bare rd)
+            | R_select _ -> r
+            | _ -> r))
+  in
+  match op with
+  | Cabol_common.Ast.OpIdentifier id -> bare_repr id
+  | Cabol_common.Ast.OpQualified (field, _)
+  | Cabol_common.Ast.OpQualifiedMulti (field, _) -> (
+      match resolve_operand_decl ctx op with
+      | D_linkage_qual result ->
+          of_linkage_leaf
+            (lane37_linkage_leaf_of_decl ctx op
+               (D_linkage_qual result))
+      | D_ws_qual chain -> (
+          (* The read binds the top's qualified binding (see the
+             D_ws_qual arm of the qualified read): the preamble
+             installed its init representation under that internal
+             name, and qualified destinations are unimplemented so
+             no write can change it. *)
+          match chain with
+          | top :: _ -> (
+              match List.rev chain with
+              | last :: _ ->
+                  Transform_context.lane76_lookup_repr ctx
+                    (Transform_perf.qualified_field_name top.name
+                       last.name)
+              | [] -> Transform_context.Lane76_unknown)
+          | [] -> Transform_context.Lane76_unknown)
+      | D_bare _ -> bare_repr field
+      | D_fault_field_not_found _ | D_fault_unresolved _ ->
+          Transform_context.Lane76_unknown)
+  | Cabol_common.Ast.OpArrayAccess _
+  | Cabol_common.Ast.OpQualifiedArray _ ->
+      Transform_context.Lane76_data
+  | Cabol_common.Ast.OpLiteral _ -> Transform_context.Lane76_bytes
+  | Cabol_common.Ast.OpInteger _ -> Transform_context.Lane76_int
+  | Cabol_common.Ast.OpBool _ -> Transform_context.Lane76_unknown
+  | Cabol_common.Ast.OpFunctionCall (fname, _) -> (
+      match
+        Cabol_validation.Type_checker.function_result_kind
+          (Cabol_validation.Type_checker.normalise_function_name fname)
+      with
+      | Cabol_validation.Type_checker.RData -> Transform_context.Lane76_data
+      | Cabol_validation.Type_checker.RBytes ->
+          Transform_context.Lane76_bytes
+      | Cabol_validation.Type_checker.RInt -> Transform_context.Lane76_int
+      | _ -> Transform_context.Lane76_unknown)
+
+(** Lane 80: read-lift by the reaching representation. [Some `Raw]
+    passes the read through unwrapped (the reaching value is already
+    Data); [Some (`Wrap primop)] wraps the native reaching value with
+    the constructor of its own kind ([iData] for a native integer,
+    [bData] for a native bytestring); [None] keeps main's lift
+    byte-for-byte (the reaching representation is unproven). Total:
+    [lane76_reaching_repr] only consults raise-free classifiers, so
+    this never refuses where main compiled. *)
+let lane76_read_lift ctx op =
+  match lane76_reaching_repr ctx op with
+  | Transform_context.Lane76_data -> Some `Raw
+  | Transform_context.Lane76_int -> Some (`Wrap PIData)
+  | Transform_context.Lane76_bytes -> Some (`Wrap PBData)
+  | Transform_context.Lane76_unknown -> None
 
 (** Lane 45 R1/R2/R4: true iff [d] declares a scalar WS USAGE
     BINARY/DATA numeric item — the shape a CBL-79 character-role
@@ -11671,6 +11954,20 @@ and transform_operand ?(whole = None) ?loc ctx op =
                      name for [OpQualifiedArray], matching
                      [operand_type] in validation), including its
                      integer fallback for a missing PIC. *)
+                  | OpArrayAccess (arr, [OpInteger n]) as arr_op -> (
+                      (* Lane 80: unwrap a proven element by its own
+                         representation; anything unproven keeps main's
+                         element unwrap byte-for-byte. *)
+                      match
+                        Transform_context.lane76_lookup_elem_repr ctx arr
+                          n
+                      with
+                      | Transform_context.Lane76_bytes -> true
+                      | Transform_context.Lane76_int -> false
+                      | _ -> (
+                          match array_elem_unwrap_primop ctx arr_op with
+                          | Some PUnBData -> true
+                          | _ -> false))
                   | OpArrayAccess _ as arr_op ->
                       (match array_elem_unwrap_primop ctx arr_op with
                        | Some PUnBData -> true
@@ -11743,14 +12040,28 @@ and transform_operand ?(whole = None) ?loc ctx op =
           | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
           | _ -> false
         in
-        if already_data then raw
-        else if whole <> None && whole_read_is_ws_list ctx op then
-          (* A whole-table WORKING-STORAGE read: the term is a UPLC
-             [list data], so it takes [listData] (one Data list), not
-             the scalar lift. *)
-          let listed = fresh_var "whole_list" in
-          bind_primop PListData [raw] listed (TVar listed)
-        else
+        (* Lane 80: the reaching representation decides the lift. A
+             proven Data value passes through; a proven native integer
+             or bytestring wraps with its own constructor; anything
+             unproven, and every whole-table list read, keeps main's
+             lift byte-for-byte. *)
+        (match
+           (if whole <> None && whole_read_is_ws_list ctx op then None
+            else lane76_read_lift ctx op)
+         with
+        | Some `Raw -> raw
+        | Some (`Wrap primop) ->
+            let lifted = fresh_var "lift" in
+            bind_primop primop [raw] lifted (TVar lifted)
+        | None -> (
+            if already_data then raw
+            else if whole <> None && whole_read_is_ws_list ctx op then
+              (* A whole-table WORKING-STORAGE read: the term is a UPLC
+                 [list data], so it takes [listData] (one Data list), not
+                 the scalar lift. *)
+              let listed = fresh_var "whole_list" in
+              bind_primop PListData [raw] listed (TVar listed)
+            else
           (* CBL-77/A3: the PIC is the declaration the shared
              resolution finds for the whole operand
              ([cbl77_dispatch_pic]), so a qualified reference lifts by
@@ -11784,7 +12095,7 @@ and transform_operand ?(whole = None) ?loc ctx op =
             if is_bytestring then PBData else PIData
           in
           let lifted = fresh_var "lift" in
-          bind_primop primop [raw] lifted (TVar lifted)
+          bind_primop primop [raw] lifted (TVar lifted)))
       in
       let build_data_list ?(whole = None) args body_with_list =
         let unit_var = fresh_var "list_data_unit" in
@@ -13454,6 +13765,21 @@ let redefines_splice_write ctx id value_term =
                          (TLet (base_field, TVar sum, mk_value VUnit)))))))))
       end
 
+(** Lane 76 r7: record a write through a REDEFINES alias. The
+    splice stores into the base field, not the alias: a whole
+    window stores the value verbatim (the caller's representation
+    of it), a partial window stores digit arithmetic (a native
+    integer). Inert until the r7 consumers read the cell. *)
+let lane76_record_splice_write ctx id stored_repr =
+  match List.assoc_opt id ctx.Transform_context.redefines with
+  | Some (base_field, info) ->
+      if redefines_window_is_whole info then
+        Transform_context.lane76_record_repr ctx base_field stored_repr
+      else
+        Transform_context.lane76_record_repr ctx base_field
+          Transform_context.Lane76_int
+  | None -> ()
+
 (** Lift a CABOL operand into a Plutus [Data] value, deciding the
     correct wrapping based on what the operand is. Used by the
     Value-Map lookup callers (CALL and FUNCTION surfaces) where
@@ -13527,18 +13853,32 @@ let lift_operand_to_data ?(whole = None) ctx op =
         true
     | _ -> false
   in
-  if already_data then raw
-  else if whole <> None && whole_read_is_ws_list ctx op then
-    (* A whole-table WORKING-STORAGE read: the term is a UPLC
-       [list data], so it takes [listData] (one Data list), not the
-       scalar lift. *)
-    let listed = fresh_var "whole_list" in
-    bind_primop PListData [raw] listed (TVar listed)
-  else
-    let bs = is_bytestring_expr ctx op_node in
-    let primop = if bs then PBData else PIData in
-    let lifted = fresh_var "lift" in
-    bind_primop primop [raw] lifted (TVar lifted)
+  (* Lane 80: the reaching representation decides the lift. A
+     proven Data value passes through; a proven native integer or
+     bytestring wraps with its own constructor; anything unproven,
+     and every whole-table list read, keeps main's lift
+     byte-for-byte. *)
+  (match
+     (if whole <> None && whole_read_is_ws_list ctx op then None
+      else lane76_read_lift ctx op)
+   with
+  | Some `Raw -> raw
+  | Some (`Wrap primop) ->
+      let lifted = fresh_var "lift" in
+      bind_primop primop [raw] lifted (TVar lifted)
+  | None -> (
+      if already_data then raw
+      else if whole <> None && whole_read_is_ws_list ctx op then
+        (* A whole-table WORKING-STORAGE read: the term is a UPLC
+           [list data], so it takes [listData] (one Data list), not the
+           scalar lift. *)
+        let listed = fresh_var "whole_list" in
+        bind_primop PListData [raw] listed (TVar listed)
+      else
+        let bs = is_bytestring_expr ctx op_node in
+        let primop = if bs then PBData else PIData in
+        let lifted = fresh_var "lift" in
+        bind_primop primop [raw] lifted (TVar lifted)))
 
 
 (** Transform arithmetic expression.

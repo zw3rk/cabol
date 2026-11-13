@@ -821,11 +821,12 @@ and inline_clause scope ?(owned_reader = false) (span : Builder.span)
 (* {1 Assembly} *)
 
 (* Lower one entry clause to a boolean term over the context. *)
-let lower_entry_clause scope (clause : T.clause) =
+let lower_entry_clause scope ?(head_tx_check = false) (clause : T.clause) =
   let span = loc_of_span clause.T.span in
   match clause.T.head with
   | [ pattern ] ->
-      lower_pattern scope pattern ~scrutinee:(Builder.var span context_var)
+      lower_pattern scope ~head_tx_check ~head_si_check:true pattern
+        ~scrutinee:(Builder.var span context_var)
         StringMap.empty (fun bound -> lower_goals scope clause.T.body bound (fun _ ->
             Ok (true_term span)))
   | _ -> lower_error clause.T.span "cannot lower: the entry takes one argument"
@@ -1157,10 +1158,24 @@ let compile_program ~policy ~filename (program : T.program) =
           libraries = program.T.libraries;
           filename;
           decoded = Hashtbl.create 16;
+          si_proven = Hashtbl.create 8;
           policy;
           terminal = ref false;
         }
       in
+      (* Lane 77r6 (review r5 B1): the purpose gate (emitted below when
+         every entry clause agrees on a named purpose) unwraps the
+         entry parameter's ScriptInfo on every path before dispatch,
+         rejecting a non-Constr there under every policy. Mark only
+         that value — the entry parameter [context_var] — as proven;
+         [unify_var] propagates the mark to the aliases the lowering
+         establishes for that same value (whole-value entry variables,
+         [context/1] results). Any other context value (datum-derived,
+         or a [context/1] result that is not such an alias) starts
+         unmarked and keeps its own check at its first match. *)
+      (match backend_purpose program with
+      | Some _ -> Hashtbl.add scope.si_proven context_var ()
+      | None -> ());
       (* The assembly below tries the entries in source order: the fold
          above conses, so [clauses] is reverse source order, and folding
          that list nests the source-first clause outermost. The last entry
@@ -1169,13 +1184,33 @@ let compile_program ~policy ~filename (program : T.program) =
          continuations stay recoverable, so a miss can still select a
          later entry. *)
       let entry_count = List.length program.T.entry_clauses in
+      (* Lane 77r3 (user decision 2026-11-12; ruling 18): one skip-analysis
+         memo for the whole program, shared by every entry clause exactly
+         as [txinfo_envelope_skip] shares it. *)
+      let tx_memo = Hashtbl.create 32 in
       let* clauses =
         List.fold_left
           (fun result (idx, clause) ->
             let* collected = result in
+            (* An R2 (variable-head) [script_context] clause whose body
+               never decodes the transaction proves the TxInfo envelope in
+               the head itself (see [lower_tx] in locked_lower_common.ml).
+               The flag is false exactly when the lane-71 skip analysis
+               proves a body read decodes the transaction (then the
+               body's own walk proves it and the two never double-walk),
+               when the head already matches the envelope inline, and on
+               every non-R2 clause: named heads in single-purpose programs
+               keep the gate, and R1 ([main(_)]) has no context to check. *)
+            let head_tx_check =
+              match clause.T.head, clause.T.purpose with
+              | [ T.P_constr { ctor; _ } ], Some Locked_schema.Purpose_any
+                when String.equal ctor "script_context" ->
+                  not (txinfo_skip_entry_clause tx_memo program clause)
+              | _ -> false
+            in
             let* lowered =
               with_terminal scope (idx = entry_count - 1) (fun () ->
-                  lower_entry_clause scope clause)
+                  lower_entry_clause scope ~head_tx_check clause)
             in
             Ok (lowered :: collected))
           (Ok [])

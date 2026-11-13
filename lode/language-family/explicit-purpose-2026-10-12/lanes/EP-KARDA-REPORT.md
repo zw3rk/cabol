@@ -14,7 +14,7 @@ Status: DONE
 - New tests: test/karda/ep_karda_purpose.ml (matrix helper; shapes copied from test/pascard/test_gen10_context_purpose.ml:99-171, bases built locally) + test/karda/test_ep_karda_m1.ml (29 tests: R1/R2 matrices, refusals, fixture matrix, locked eval incl. CLI).
 - Wrong-name fixes: duplicate combinator now names first+second kinds at second span; duplicate export located at second. No test asserted the old text.
 - eval/cost: new Teaching_locked route ([FIXTURE-LOCKED] spending context, declared-shape datum) for validator/anyValidator/spendingValidator; other four purposes stay Unsupported (exit 3). Changed: test_gen9_cli_honesty string_of_honesty_route gains the new arm (mechanical).
-- Choices: redeemer is raw Data usable in byte equality; `ctx[`tx;`signatories]` accepted; TTx/TDatum/TCtx/TScriptInfo cannot be bound (KARD-E2904, was an unlocated crash); R2+malformed-scriptInfo accepts (scriptInfo never read).
+- Choices: redeemer is raw Data usable in byte equality; `ctx[`tx;`signatories]` accepted; TTx/TDatum/TCtx/TScriptInfo cannot be bound (KARD-E2904, was an unlocated crash); R2+malformed-scriptInfo accepts (scriptInfo never read). [2026-11-12 correction, history kept: R2 `anyValidator` now requires the ScriptInfo to be a constructor (user decision 2026-11-12, ruling 18); lane 77 pin `test_ep_karda_m1.ml` r2-rejects-nonconstr-script-info.]
 - Lane suite: green (OUNIT_RUNNER=sequential dune build -j 1 @test/karda/runtest --force, exit 0). Baseline diff: unchanged (all 310 runs). Fixture UPLC 30435 -> 31395 bytes (redeemer cell in bind_context); verdicts unchanged.
 
 ## M2 — Lambdas that can be called, and smaller modules

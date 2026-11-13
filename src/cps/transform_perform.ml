@@ -2681,9 +2681,33 @@ let parent_of_condition condition_values id =
       ERROR handler is dropped at lowering and never binds);
     - [include_arm_binders]: EVALUATE MATCHING arm binds (the arm
       [TLet] binds the raw name);
-    - [include_search_indices]: SEARCH/SEARCH ALL explicit VARYING
-      and generated TABLE_IDX indices (the unrolled [TLet] binds the
-      index per position, with no prior read of the name).
+    - [include_search_indices]: every name the SEARCH lowering steps
+      ([Transform_expr.search_stepped_indices], the same function the
+      lowering uses: explicit VARYING, first INDEXED BY index and the
+      implicit TABLE_IDX alias), wherever [ctx] is present so the
+      table's entries are known; without [ctx] the historical
+      spelling (VARYING or TABLE_IDX / TABLE_IDX) is kept, which is
+      what the non-representation feeds (threading, refusal
+      exemption) already consume;
+    - [include_string_aux]: STRING WITH POINTER and UNSTRING
+      WITH POINTER / TALLYING IN auxiliaries (the lowering rebinds
+      them alongside the target, lane 76 records their native
+      representations, so a performed paragraph observably writes
+      them). Exemption-only like the three above: loop accumulators
+      keep the defaults, so a name written solely by an auxiliary
+      stays a free variable on MAIN too (BE-CPS-WF).
+    - [include_redefines_bases]: the REDEFINES base of every
+      collected alias spelling (the lowering splices alias writes
+      into the base field, so the base is what the body binds).
+      Representation-only: threading keeps the historical spelling,
+      so loop accumulators and BASE semantics are unchanged.
+    - [include_nested_loop_bodies]: descend into nested inline
+      PERFORM bodies (default true: threading, the refusal
+      exemption, paragraph invalidation and the loop-exit R set
+      keep the recursive set). Lane 76 r11 (review r10 B1): the R
+      set must descend — the lowering splices the outer
+      continuation into nested loop exits, so a nested fix term is
+      NOT a scope barrier for the outer exit.
     STRING/UNSTRING auxiliaries (WITH POINTER, TALLYING IN) are
     deliberately NOT collected: the lowering reads the current
     pointer/tally BEFORE rebinding it (transform_string_stmt's
@@ -2706,6 +2730,8 @@ let parent_of_condition condition_values id =
 let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
     ?(include_map_binders = false) ?(include_handler_bodies = false)
     ?(include_arm_binders = false) ?(include_search_indices = false)
+    ?(include_string_aux = false) ?(include_redefines_bases = false)
+    ?(include_nested_loop_bodies = true)
     stmts =
   (* G3.3: loop accumulators thread the SET write's storage binding
      (via [Transform_expr.set_condition_write_name]), not the bare
@@ -2837,6 +2863,12 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
          | Some stmts -> List.fold_left collect acc stmts
          | None -> acc)
     | PerformStmt (PerformVarying { varying; body; _ }) ->
+        (* Lane 76 r11 (review r10 B1): the no-descent R-set reading
+           is withdrawn — when descent is on, the nested loop's
+           counter and body writes are collected like any other
+           writes, because the lowering may splice the outer
+           continuation into the nested exits. *)
+        if not include_nested_loop_bodies then acc else (
         (* Lane 44 r3 (A4/P1): the inner loop's counter is written by
            the loop machinery, not by body statements — thread it so
            the counter's final value survives the inner loop
@@ -2871,12 +2903,14 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
               | None -> []
               | Some _ -> [ varying ])
         in
-        List.fold_left collect (inner_acc @ acc) body
+        List.fold_left collect (inner_acc @ acc) body)
     | PerformStmt (PerformTimes { body; _ }) ->
         (* Lane 44 r7 (G1): the TIMES counter is internal (fresh);
            only the body writes thread. The count operand is a read. *)
-        List.fold_left collect acc body
-    | PerformStmt (PerformTestAfter inner) -> (
+        if not include_nested_loop_bodies then acc
+        else List.fold_left collect acc body
+    | PerformStmt (PerformTestAfter inner) ->
+        if not include_nested_loop_bodies then acc else (
         (* Lane 44 r7 (G1): the wrapper is transparent to the write
            set — the wrapped loop's own rule applies. *)
         match inner with
@@ -2895,7 +2929,8 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
             List.fold_left collect acc body
         | PerformTestAfter _ | PerformParagraph _ | PerformThru _ -> acc)
     | PerformStmt (PerformUntil { body; _ }) ->
-        List.fold_left collect acc body
+        if not include_nested_loop_bodies then acc
+        else List.fold_left collect acc body
     | PerformStmt (PerformVaryingMap { key_var; value_var; body; _ }) ->
         (* Lane 44 r5 (F2/Z2b): MAP key/value binders are iteration
            rebinds, not counters — never threaded as accumulators
@@ -2904,10 +2939,13 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
            they count as bound, so the undeclared-comparison refusal
            exempts them exactly as main/HEAD3 compile them (a MAP
            binder read inside a performed paragraph). *)
-        let acc =
-          if include_map_binders then value_var :: key_var :: acc else acc
-        in
-        List.fold_left collect acc body
+        if not include_nested_loop_bodies then acc
+        else
+          let acc =
+            if include_map_binders then value_var :: key_var :: acc
+            else acc
+          in
+          List.fold_left collect acc body
     | PerformStmt (PerformParagraph name) ->
         if expand_paragraphs then collect_named acc name else acc
     | PerformStmt (PerformThru { from_para; to_para }) ->
@@ -2944,22 +2982,55 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
          | None -> acc)
     | SetStmt (SetIndex (id, _)) -> id :: acc
     | SetStmt (SetCondition (id, _)) -> set_parent id :: acc
-    | StringStmt { target; _ } -> target :: acc
-    | UnstringStmt { targets; _ } -> targets @ acc
+    | StringStmt { target; string_pointer; _ } ->
+        (* Lane 76 r9 (review r8 B1): the lowering rebinds the target
+           and the pointer ([TLet] per position-chain;
+           transform.ml records Bytes/Int). Exemption-only, as
+           above: loop accumulators keep the historical target-only
+           threading. *)
+        let acc = target :: acc in
+        if include_string_aux then
+          (match string_pointer with Some p -> p :: acc | None -> acc)
+        else acc
+    | UnstringStmt { targets; unstring_pointer; tallying; _ } ->
+        (* Lane 76 r9 (review r8 B1): the lowering rebinds every
+           target and, when present, the pointer and the tallying
+           counter (transform.ml records Unknown/Int/Int).
+           Exemption-only, as above. *)
+        let acc = targets @ acc in
+        let acc =
+          if include_string_aux then
+            (match unstring_pointer with
+            | Some p -> p :: acc
+            | None -> acc)
+          else acc
+        in
+        if include_string_aux then
+          (match tallying with Some t -> t :: acc | None -> acc)
+        else acc
     | InspectStmt { tallying; _ } -> tallying :: acc
     | InspectReplacingStmt { target; _ } -> target :: acc
     | SearchStmt
         (SearchBasic { table_name; varying; at_end; when_clauses; _ }) ->
-        (* Lane 44 r6 (B3): the unrolled [TLet] binds the index per
-           position — the explicit VARYING binder or the generated
-           TABLE_IDX (transform_search_unrolled). Exemption-only:
-           indices are iteration rebinds, never accumulators. *)
+        (* Lane 76 r9 (review r8 B1): the write set is whatever the
+           lowering steps — [Transform_expr.search_stepped_indices],
+           the same function [transform_search_unrolled] uses — not a
+           parallel spelling. Without [ctx] the table's entries are
+           unknown, so the historical spelling stands (threading and
+           the refusal exemption consume it unchanged).
+           Exemption-only: indices are iteration rebinds, never
+           accumulators. *)
         let acc =
           if include_search_indices then
-            (match varying with
-            | Some v -> v
-            | None -> table_name ^ "_IDX")
-            :: acc
+            (match ctx with
+            | Some c ->
+                Transform_expr.search_stepped_indices c table_name
+                  varying
+            | None -> (
+                match varying with
+                | Some v -> [ v ]
+                | None -> [ table_name ^ "_IDX" ]))
+            @ acc
           else acc
         in
         let acc = List.fold_left collect acc at_end in
@@ -2967,10 +3038,15 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
           (fun acc (_, stmts) -> List.fold_left collect acc stmts)
           acc when_clauses
     | SearchStmt (SearchAll { table_name; at_end; when_clause = (_, stmts); _ }) ->
-        (* Lane 44 r6 (B3): SEARCH ALL always uses the generated
-           index. Exemption-only, as above. *)
+        (* Lane 76 r9 (review r8 B1): as above for SEARCH ALL (the
+           lowering calls [search_stepped_indices] with no VARYING). *)
         let acc =
-          if include_search_indices then (table_name ^ "_IDX") :: acc
+          if include_search_indices then
+            (match ctx with
+            | Some c ->
+                Transform_expr.search_stepped_indices c table_name None
+            | None -> [ table_name ^ "_IDX" ])
+            @ acc
           else acc
         in
         let acc = List.fold_left collect acc at_end in
@@ -3045,7 +3121,30 @@ let collect_body_mutations ?(condition_values = []) ?set_parent ?ctx
       | Some pstmts -> List.fold_left collect acc pstmts
     end
   in
-  List.sort_uniq String.compare (List.fold_left collect [] stmts)
+  let writes = List.fold_left collect [] stmts in
+  (* Lane 76 r10 (review r9 B1/REDEFINES exception): a write through
+     a REDEFINES alias splices into the base field — MOVE, ADD,
+     SUBTRACT and single-target COMPUTE bind the base
+     ([Transform_expr.redefines_splice_write], the same function the
+     lowering uses), never the alias spelling — so the R feed also
+     carries the base. Representation only ([include_redefines_bases]
+     defaults off): threading keeps the historical spelling, so loop
+     accumulators and BASE semantics are unchanged. Without [ctx]
+     there is no redefines table and the spelling stands. *)
+  let writes =
+    if include_redefines_bases then
+      match ctx with
+      | None -> writes
+      | Some c ->
+          List.concat_map
+            (fun v ->
+              match List.assoc_opt v c.Transform_context.redefines with
+              | Some (base, _) -> [ v; base ]
+              | None -> [ v ])
+            writes
+    else writes
+  in
+  List.sort_uniq String.compare writes
 
 (** Lane 65 r2 (B4): every SEARCH-stepped name that stays readable
     after an inline loop — the INDEXED BY indices of searched tables
@@ -3355,6 +3454,77 @@ let prepare_cycle_join ?(cbl84_binder_seqs = []) ~cycle_params ~on_cycle
     exit continuation at once with the current state, so no later
     statement of the iteration runs — COBOL semantics, including for
     code that places work after EXIT PERFORM. *)
+
+(** Lane 76 r8 (rule 3): the representation a VARYING counter has
+    inside the body — its FROM value, unless the body may write
+    the counter (then the backedge carries a previous write, not
+    FROM, and only [Lane76_unknown] is sound; review r7 B4). *)
+let lane76_counter_body_repr ctx ~counter_var ~from_op ~mutated =
+  if List.exists (Transform_expr.same_ident counter_var) mutated then
+    Transform_context.Lane76_unknown
+  else Transform_expr.lane76_reaching_repr ctx from_op
+
+(** Lane 76 r8 (rule 3): the representation the loop leaves in its
+    VARYING counter for the code after the loop — the join of FROM,
+    the BY backedge step and every body write. The step preserves a
+    native integer only when both FROM and BY prove native
+    integers; any body write to the counter makes the backedge
+    unproven. *)
+let lane76_counter_exit_repr ctx ~counter_var ~from_op ~by_op ~mutated =
+  if List.exists (Transform_expr.same_ident counter_var) mutated then
+    Transform_context.Lane76_unknown
+  else if
+    Transform_expr.lane76_reaching_repr ctx from_op
+    = Transform_context.Lane76_int
+    && Transform_expr.lane76_reaching_repr ctx by_op
+       = Transform_context.Lane76_int
+  then Transform_context.Lane76_int
+  else Transform_context.Lane76_unknown
+
+(** Lane 76 r11 (review r10 B1): the FULL-DESCENT representation
+    write set of an inline loop body — every name the body may bind
+    at the exit, including nested inline loops (all forms), nested
+    PERFORMed paragraphs (transitively) and their handlers, arm
+    binders, STRING/UNSTRING auxiliaries, SEARCH indices and
+    REDEFINES bases. The r10 no-descent claim (a nested loop lowers
+    to a closed fix term whose internal bindings never scope over
+    the outer exit) is false: the lowering splices the outer
+    continuation into nested loop exits ([loop_push_needed],
+    [extend_body_with_recurse]/[append_after_loop_exits],
+    [append_tracked], [splice_kernel]), so a nested write reaches
+    the outer TEST AFTER exit with a stale entry fact (BASE-success
+    to HEAD fault, false CBL-85). Safety over precision: the exit
+    invalidates this whole set (Unknown is main's behaviour), never
+    trying to prove some nested term closed. Threading never uses
+    this set: loop accumulators keep T, so BASE semantics are
+    unchanged. *)
+let collect_repr_exit_writes ctx body =
+  let widened =
+    collect_body_mutations
+      ~condition_values:ctx.Transform_context.condition_values
+      ~set_parent:(Transform_expr.set_condition_write_name ctx)
+      ~ctx body
+      ~include_map_binders:true ~include_handler_bodies:true
+      ~include_arm_binders:true ~include_search_indices:true
+      ~include_string_aux:true ~include_redefines_bases:true
+      ~include_nested_loop_bodies:true
+  in
+  List.sort_uniq String.compare
+    (widened @ function_writes_in_body ctx body
+     @ collect_search_stepped_indices ctx body)
+
+(** Lane 76 r11 (review r10 B1): the invalidation set for EVERY loop
+    exit (VARYING, UNTIL, TIMES, MAP; TEST BEFORE and TEST AFTER;
+    explicit EXIT and CYCLE joins) — the union of the historical
+    threading set T ([mutated]: defaults descent, function writes,
+    SEARCH-stepped indices) and the FULL-DESCENT R set above. Either
+    side alone is unsound: T omits the R channels, R-full without T
+    would drop the threaded names. Over-invalidation falls back to
+    main's behaviour, never to a new fault. *)
+let lane76_loop_exit_writes ctx body mutated =
+  List.sort_uniq String.compare
+    (mutated @ collect_repr_exit_writes ctx body)
+
 let transform_perform_varying (transform_stmts : transform_stmts_fn)
     ?(tail_stmts : transform_stmts_fn option)
     ?(test_after = false)
@@ -3437,6 +3607,10 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
   let same_name = String.uppercase_ascii in
   let accumulators =
     List.filter (fun v -> same_name v <> same_name counter_var) mutated in
+  (* Lane 76 r11 (review r10 B1): the exit/body-entry invalidation
+     set for this loop — T union full-descent R (pure in ctx; safe
+     to fix before the snapshots below). *)
+  let lane76_exit_writes = lane76_loop_exit_writes ctx body mutated in
 
   (* Lane 69 r9 FIX-3: a counter introduction denoting a
      declaration only by case shadows it with a flow-local for the
@@ -3484,14 +3658,50 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     lane34_binder_stack =
       (counter_var, B_counter) :: ctx.lane34_binder_stack;
   } in
+  (* Lane 76 r7: install the loop parameters' reaching
+     representations. Each accumulator binds its entry storage
+     value (the lambda holds the initializer). Body writes
+     overwrite these in program order; the rest/body maps below
+     join explicitly. Inert until the r7 consumers read the cell.
+     Lane 76 r8 (rule 3): the counter binds its FROM value only
+     when the body cannot write it; a body-written counter is
+     Unknown in the body (the backedge carries a previous write,
+     review r7 B4). *)
+  let lane76_entry = Transform_context.lane76_snapshot_repr ctx in
+  Transform_context.lane76_record_repr ctx counter_var
+    (lane76_counter_body_repr ctx ~counter_var ~from_op:from.node
+       ~mutated:lane76_exit_writes);
+  List.iter
+    (fun acc ->
+      Transform_context.lane76_record_repr ctx acc
+        (Transform_context.lane76_lookup_repr ctx acc))
+    accumulators;
+  let lane76_body = Transform_context.lane76_snapshot_repr ctx in
   (* Transform rest_stmts in body_ctx so references to loop-mutated
      names resolve via the override to the lambda parameter. Empty
      list yields VUnit, matching the pre-#157 behaviour for PERFORMs
      that are the last statement of their enclosing list. *)
-  (* DEBT-D9 hybrid: a function-body tail loop exits through the
-     caller's return application instead of VUnit. Only the top tail
-     loop of a function body passes [cps_rest]; every nested list
-     uses the default, so mid-function exits keep sequencing. *)
+  (* Lane 76 r8 (rule 3): the rest after the loop observes the
+     loop-exit state — the join of the entry state and the body's
+     end state for every name the body may write (plain entry for
+     untouched names, Unknown for body-written ones), with the
+     counter holding the join of FROM, BY and every body write.
+     Whatever the rest lowering records is the caller's state.
+     Lane 76 r11 (review r10 B1): the exit — and the EXIT join that
+     shares this rest — invalidates T union full-descent R at every
+     form (VARYING, UNTIL, TIMES, MAP; TEST BEFORE and TEST AFTER):
+     the lowering splices this continuation into nested loop exits,
+     so nested writes reach it. The CYCLE join re-enters the body,
+     so the body entry below invalidates the same union. An explicit
+     EXIT PERFORM transfers here with no repr operation of its own.
+     Threading ([mutated]/[accumulators]) is unchanged. *)
+  Transform_context.lane76_restore_repr ctx lane76_entry;
+  List.iter
+    (Transform_context.lane76_invalidate_name_for_writes ctx)
+    (lane76_exit_writes @ accumulators);
+  Transform_context.lane76_record_repr ctx counter_var
+    (lane76_counter_exit_repr ctx ~counter_var ~from_op:from.node
+       ~by_op:by.node ~mutated:lane76_exit_writes);
   let rest_term =
     if rest_stmts = [] then
       match cps_rest with Some t -> t | None -> mk_value VUnit
@@ -3501,6 +3711,26 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
          is at the end of [Transform.transform_program_unlocked]. *)
       rest_stmts_fn body_ctx_pre rest_stmts
   in
+  (* Lane 76 r8 (rule 3): the rest chain lowered above establishes
+     the caller's post-loop facts; snapshot them now — no later
+     restore may erase them (review r7 B3). Whatever order the
+     lowering visits (rest before body here), no fact recorded
+     while lowering the rest chain is erased by a later restore. *)
+  let lane76_rest_end = Transform_context.lane76_snapshot_repr ctx in
+  (* Lane 76 r7: the body observes the loop parameters with every
+     body-written name unproven (a later iteration observes the
+     previous iteration's write, not the entry value). The counter
+     exemption is gone: a body-written counter is Unknown here too
+     (rule 3, review r7 B4). Inert until the r7 consumers read the
+     cell.
+     Lane 76 r11 (review r10 B1): the CYCLE join re-enters the body,
+     so this entry invalidates the exit union (T union full-descent
+     R), not just T — a nested write spliced into the exits reaches
+     the next iteration. *)
+  Transform_context.lane76_restore_repr ctx lane76_body;
+  List.iter
+    (Transform_context.lane76_invalidate_name_for_writes ctx)
+    lane76_exit_writes;
   (* Lane 68: a non-final loop of a shared-function body runs the
      chunk's tail continuation after its rest (see
      [thread_tail_kapp]). Pasted and entry lowerings pass
@@ -3619,6 +3849,13 @@ let transform_perform_varying (transform_stmts : transform_stmts_fn)
     List.map (make_accumulator_init ctx) accumulators
   in
   let body_term = transform_stmts body_ctx body in
+  (* Lane 76 r8 (rule 3): leave the rest chain's end state for
+     the code after the loop (review r7 B3) — the join of the entry
+     state and the body's end state for every name the body may
+     write, with the counter holding the join of FROM, BY and every
+     body write. Restoring the entry map here would erase facts the
+     already-lowered rest chain established. *)
+  Transform_context.lane76_restore_repr ctx lane76_rest_end;
 
   let recurse_self =
     TApp (mk_var self_v,
@@ -3727,6 +3964,34 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     ctx with
     local_overrides = inner_overrides;
   } in
+  (* Lane 76 r7: install every accumulator's entry storage value
+     (the lambda holds the initializer; UNTIL has no counter).
+     Body writes overwrite straight-line; the rest/body maps below
+     join explicitly. Inert until the r7 consumers read the cell. *)
+  let lane76_entry = Transform_context.lane76_snapshot_repr ctx in
+  List.iter
+    (fun acc ->
+      Transform_context.lane76_record_repr ctx acc
+        (Transform_context.lane76_lookup_repr ctx acc))
+    mutated;
+  let lane76_body = Transform_context.lane76_snapshot_repr ctx in
+  (* Lane 76 r8 (rule 3): the rest after the loop observes the
+     loop-exit state — the entry map minus every body-written name
+     (the loop leaves every written accumulator holding its last
+     body value). Whatever the rest lowering records is the
+     caller's state.
+     Lane 76 r11 (review r10 B1): the exit — and the EXIT join that
+     shares this rest — invalidates T union full-descent R (see the
+     VARYING exit), at TEST BEFORE as well as TEST AFTER. UNTIL
+     also invalidates its accumulators ([mutated]), as VARYING does:
+     the loop leaves every written accumulator holding its last
+     body value, and a nested write spliced into the exits reaches
+     this continuation. Threading ([mutated]) is unchanged. *)
+  let lane76_exit_writes = lane76_loop_exit_writes ctx body mutated in
+  Transform_context.lane76_restore_repr ctx lane76_entry;
+  List.iter
+    (Transform_context.lane76_invalidate_name_for_writes ctx)
+    (lane76_exit_writes @ mutated);
   (* DEBT-D9 hybrid: function-body tail loop exits (see above). *)
   let rest_term =
     if rest_stmts = [] then
@@ -3737,6 +4002,21 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
          is at the end of [Transform.transform_program_unlocked]. *)
       rest_stmts_fn body_ctx_pre rest_stmts
   in
+  (* Lane 76 r8 (rule 3): the rest chain lowered above establishes
+     the caller's post-loop facts; snapshot them now — no later
+     restore may erase them (review r7 B3). *)
+  let lane76_rest_end = Transform_context.lane76_snapshot_repr ctx in
+  (* Lane 76 r7: the body observes the entry installs with every
+     body-written name unproven (a later iteration observes the
+     previous iteration's write). Inert until the r7 consumers read
+     the cell.
+     Lane 76 r11 (review r10 B1): the CYCLE join re-enters the body,
+     so this entry invalidates the exit union (T union full-descent
+     R), not just T. *)
+  Transform_context.lane76_restore_repr ctx lane76_body;
+  List.iter
+    (Transform_context.lane76_invalidate_name_for_writes ctx)
+    lane76_exit_writes;
   (* Lane 68: a non-final loop of a shared-function body runs the
      chunk's tail continuation after its rest (see
      [thread_tail_kapp]). Pasted and entry lowerings pass
@@ -3819,6 +4099,12 @@ let transform_perform_until (transform_stmts : transform_stmts_fn)
     List.map (make_accumulator_init ctx) mutated
   in
   let body_term = transform_stmts body_ctx body in
+  (* Lane 76 r8 (rule 3): leave the rest chain's end state for the
+     code after the loop — the join of the entry state and the
+     body's end state for every name the body may write.
+     Restoring the entry map here would erase facts the
+     already-lowered rest chain established (review r7 B3). *)
+  Transform_context.lane76_restore_repr ctx lane76_rest_end;
 
   (* Lane 44 r7 (G1): the continue join wraps the kernel body
      inside the lambdas (see [prepare_cycle_join]). *)
@@ -4032,7 +4318,41 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     current_loop_exits = outer_exits;
     current_loop_cycles = outer_cycles;
   } in
+  (* Lane 76 r7: install the MAP loop parameters. Key/value bind
+     the map's declared value kind every iteration (voided or
+     re-bound names stay unproven); accumulators bind their entry
+     storage value. Body writes overwrite straight-line; the
+     rest/body maps below join explicitly. Inert until the r7
+     consumers read the cell. *)
+  let lane76_entry = Transform_context.lane76_snapshot_repr ctx in
+  Transform_context.lane76_record_repr ctx key_var
+    (Transform_expr.lane76_map_binder_repr body_ctx_pre key_var);
+  Transform_context.lane76_record_repr ctx value_var
+    (Transform_expr.lane76_map_binder_repr body_ctx_pre value_var);
+  List.iter
+    (fun acc ->
+      Transform_context.lane76_record_repr ctx acc
+        (Transform_context.lane76_lookup_repr ctx acc))
+    accumulators;
+  let lane76_body = Transform_context.lane76_snapshot_repr ctx in
   (* DEBT-D9 hybrid: function-body tail loop exits (see above). *)
+  (* Lane 76 r8 (rule 3): the rest sits outside the per-iteration
+     key/value TLets (outer binder scope): restore the entry map
+     minus every body-written name and the loop-local key/value
+     binders. Whatever the rest lowering records is the caller's
+     state.
+     Lane 76 r11 (review r10 B1): the r9 no-descent reading is
+     withdrawn (nested-MAP repairs that kept an entry fact revert
+     to BASE behaviour — listed in the r11 report): the exit
+     invalidates T union full-descent R plus the loop-local
+     key/value binders. MAP has no TEST AFTER shape (the dispatcher
+     refuses it), and the EXIT join shares this rest. Threading is
+     unchanged. *)
+  Transform_context.lane76_restore_repr ctx lane76_entry;
+  List.iter
+    (Transform_context.lane76_invalidate_name_for_writes ctx)
+    (key_var :: value_var :: lane76_loop_exit_writes ctx body mutated
+     @ accumulators);
   let rest_term =
     if rest_stmts = [] then
       match cps_rest with Some t -> t | None -> mk_value VUnit
@@ -4053,6 +4373,27 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
       } in
       rest_stmts_fn rest_ctx rest_stmts
   in
+  (* Lane 76 r8 (rule 3): the rest chain lowered above establishes
+     the caller's post-loop facts; snapshot them now — no later
+     restore may erase them (review r7 B3). *)
+  let lane76_rest_end = Transform_context.lane76_snapshot_repr ctx in
+  (* Lane 76 r7: the body observes the iteration-fresh key/value
+     binders with every other body-written name unproven (a later
+     iteration observes the previous iteration's write). The
+     key/value exemption stays: the per-iteration TLets rebind both
+     names fresh outside the body, so a body write cannot leak into
+     a later iteration's pre-write read. Inert until the r7
+     consumers read the cell.
+     Lane 76 r11 (review r10 B1): the union covers nested writes
+     spliced into the exits (the key/value exemption above is the
+     only carve-out). *)
+  Transform_context.lane76_restore_repr ctx lane76_body;
+  List.iter
+    (fun v ->
+      if Transform_expr.same_ident v key_var
+         || Transform_expr.same_ident v value_var then ()
+      else Transform_context.lane76_invalidate_name_for_writes ctx v)
+    (lane76_loop_exit_writes ctx body mutated);
   (* Lane 68: a non-final loop of a shared-function body runs the
      chunk's tail continuation after its rest (see
      [thread_tail_kapp]). Pasted and entry lowerings pass
@@ -4103,6 +4444,12 @@ let transform_perform_varying_map (transform_stmts : transform_stmts_fn)
     List.map (make_accumulator_init ctx) accumulators
   in
   let body_term = transform_stmts body_ctx body in
+  (* Lane 76 r8 (rule 3): leave the rest chain's end state for
+     the code after the loop (review r7 B3) — the join of the entry
+     state and the body's end state for every name the body may
+     write. Restoring the entry map here would erase facts the
+     already-lowered rest chain established. *)
+  Transform_context.lane76_restore_repr ctx lane76_rest_end;
 
   let loop_var = fresh_var "mloop"   in
   let lst_var  = fresh_var "mlst"    in
@@ -4316,12 +4663,52 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
       count_int_var :: count_raw_var :: counter_var
       :: ctx.program_bound_names;
   } in
+  (* Lane 76 r7: install every accumulator's entry storage value
+     (the TIMES counter is a fresh variable no body can utter, so
+     it needs no record). Body writes overwrite straight-line;
+     the rest/body maps below join explicitly. Inert until the r7
+     consumers read the cell. *)
+  let lane76_entry = Transform_context.lane76_snapshot_repr ctx in
+  List.iter
+    (fun acc ->
+      Transform_context.lane76_record_repr ctx acc
+        (Transform_context.lane76_lookup_repr ctx acc))
+    accumulators;
+  let lane76_body = Transform_context.lane76_snapshot_repr ctx in
+  (* Lane 76 r8 (rule 3): the rest after the loop observes the
+     loop-exit state — the entry map minus every body-written name
+     and accumulator. Whatever the rest lowering records is the
+     caller's state.
+     Lane 76 r11 (review r10 B1): the no-descent reading is
+     withdrawn — the exit (and the EXIT join sharing this rest)
+     invalidates T union full-descent R plus the accumulators, at
+     every form. A nested write reaches this continuation through
+     the spliced exits. Threading is unchanged. *)
+  Transform_context.lane76_restore_repr ctx lane76_entry;
+  List.iter
+    (Transform_context.lane76_invalidate_name_for_writes ctx)
+    (lane76_loop_exit_writes ctx body mutated @ accumulators);
   let rest_term =
     if rest_stmts = [] then
       match cps_rest with Some t -> t | None -> mk_value VUnit
     else
       rest_stmts_fn body_ctx_pre rest_stmts
   in
+  (* Lane 76 r8 (rule 3): the rest chain lowered above establishes
+     the caller's post-loop facts; snapshot them now — no later
+     restore may erase them (review r7 B3). *)
+  let lane76_rest_end = Transform_context.lane76_snapshot_repr ctx in
+  (* Lane 76 r7: the body observes the entry installs with every
+     body-written name unproven (a later iteration observes the
+     previous iteration's write). Inert until the r7 consumers read
+     the cell.
+     Lane 76 r11 (review r10 B1): the CYCLE join re-enters the body,
+     so this entry invalidates the exit union (T union full-descent
+     R), not just T. *)
+  Transform_context.lane76_restore_repr ctx lane76_body;
+  List.iter
+    (Transform_context.lane76_invalidate_name_for_writes ctx)
+    (lane76_loop_exit_writes ctx body mutated);
   (* Lane 68: a non-final loop of a shared-function body runs the
      chunk's tail continuation after its rest (see
      [thread_tail_kapp]). Pasted and entry lowerings pass
@@ -4402,6 +4789,12 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
     List.map (make_accumulator_init ctx) accumulators
   in
   let body_term = transform_stmts body_ctx body in
+  (* Lane 76 r8 (rule 3): leave the rest chain's end state for the
+     code after the loop — the join of the entry state and the
+     body's end state for every name the body may write.
+     Restoring the entry map here would erase facts the
+     already-lowered rest chain established (review r7 B3). *)
+  Transform_context.lane76_restore_repr ctx lane76_rest_end;
 
   let recurse_self =
     TApp (mk_var self_v,
@@ -4442,13 +4835,39 @@ let transform_perform_times (transform_stmts : transform_stmts_fn)
          count_int_var loop_term
      else loop_term))
 
+(** Lane 76 r8 (rule 2): a PERFORM of paragraphs applies the
+    performed code's effect to the caller's state. Every name the
+    performed paragraphs may write (transitively through nested
+    PERFORMs, THRU ranges included) becomes [Lane76_unknown] here
+    — single, THRU, nested, pasted or shared, TIMES/UNTIL/VARYING
+    wrappers all lower through this path. The widened collection
+    flags mirror the paragraph-entry guard: over-invalidation falls
+    back to main's behaviour, never to a new fault. Inside a
+    shared paragraph lowered once, the entry state stays the
+    join-safe fallback (every program-wide write [Lane76_unknown]),
+    which over-approximates the join over all its call sites. *)
+let lane76_invalidate_perform_writes ctx ?site perform =
+  let loc = match site with Some l -> l | None -> dummy_loc in
+  let writes =
+    collect_body_mutations
+      ~condition_values:ctx.condition_values
+      ~set_parent:(Transform_expr.set_condition_write_name ctx)
+      ~ctx ~include_map_binders:true ~include_handler_bodies:true
+      ~include_arm_binders:true ~include_search_indices:true
+      ~include_string_aux:true ~include_redefines_bases:true
+      [ { node = PerformStmt perform; loc } ]
+  in
+  List.iter (Transform_context.lane76_invalidate_name_for_writes ctx) writes
+
 (** Top-level PERFORM dispatcher (no rest threading — used when the
     PERFORM is the only / final statement of its enclosing list). *)
 let transform_perform_stmt (transform_stmts : transform_stmts_fn)
     ?site ctx = function
-  | PerformParagraph para ->
+  | PerformParagraph para as perform ->
+      lane76_invalidate_perform_writes ctx ?site perform;
       locate_marker site para
-  | PerformThru { from_para; to_para } ->
+  | PerformThru { from_para; to_para } as perform ->
+      lane76_invalidate_perform_writes ctx ?site perform;
       transform_perform_thru ctx ?site from_para to_para
   | PerformVarying { varying; from; by; until; body } ->
       transform_perform_varying transform_stmts ctx ~rest_stmts:[] varying from by until body
@@ -4695,10 +5114,14 @@ let maybe_report_paragraph_sizes ~paragraph_names ~raw_bodies ~entry_stmts =
 let transform_perform_stmt_with_rest (transform_stmts : transform_stmts_fn)
     ?(tail_stmts : transform_stmts_fn option) ?(cps_rest : term option)
     ?site ctx ~rest_stmts = function
-  | PerformParagraph para ->
+  | (PerformParagraph para as perform) ->
       (* Mutations inside the paragraph splice through
          [replace_terminal_unit] when the marker is resolved. So
-         sequencing the marker with the rest preserves persistence. *)
+         sequencing the marker with the rest preserves persistence.
+         Lane 76 r8 (rule 2): the performed code's effect applies to
+         the caller's state before the rest lowers — every name it
+         may write (transitively) is Unknown for the rest. *)
+      lane76_invalidate_perform_writes ctx ?site perform;
       let rest_term =
         if rest_stmts = [] then mk_value VUnit
         else
@@ -4707,7 +5130,9 @@ let transform_perform_stmt_with_rest (transform_stmts : transform_stmts_fn)
             ctx rest_stmts
       in
       Utils.CpsPatterns.sequence [locate_marker site para; rest_term]
-  | PerformThru { from_para; to_para } ->
+  | (PerformThru { from_para; to_para } as perform) ->
+      (* Lane 76 r8 (rule 2): as above, for the whole THRU range. *)
+      lane76_invalidate_perform_writes ctx ?site perform;
       let thru_term = transform_perform_thru ctx ?site from_para to_para in
       let rest_term =
         if rest_stmts = [] then mk_value VUnit

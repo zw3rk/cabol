@@ -959,9 +959,13 @@ module ListUpdate = struct
       (DEBT-CBL-DATA-ARRAY-REMAINDER G3): [PBData] when the
       destination array holds bytestrings (PIC X/A), [PIData]
       otherwise. Defaults to [PIData] so integer-producing callers
-      (ADD/SUBTRACT) are unchanged. *)
+      (ADD/SUBTRACT) are unchanged. [~raw:true] stores [new_value]
+      unchanged (lane 76 ITEM B: the value is already Data — a
+      USAGE DATA value written into a USAGE DATA table element copies
+      raw, like the scalar DATA-item write). [bind_tag] stamps the
+      destination binder (lane 69 r10 R9-B3). *)
   let build_update ?(wrap_data = PIData) ?(bind_tag = fun _ _ -> ())
-      list_term cobol_idx new_value dest_name body =
+      ?(raw = false) list_term cobol_idx new_value dest_name body =
     let static_idx = max 0 (cobol_idx - 1) in
     if cobol_idx < 1 then
       TError (Printf.sprintf "Array index %d is not 1-based" cobol_idx)
@@ -997,11 +1001,15 @@ module ListUpdate = struct
            [PHeadList] / [PTailList] which require [List Data]). The
            caller passes [new_value] as a raw scalar (e.g. integer 42
            from a MOVE, or the result of a PAdd), so we wrap it via
-           [wrap_data] before cons-ing. *)
+           [wrap_data] before cons-ing — unless [raw], when the value
+           is already Data and cons-es unchanged. [new_data] is
+           allocated before [cons_new] in both modes (unused in [raw]
+           mode) so the global fresh-variable numbering of existing
+           programs is unchanged. *)
         let new_data = fresh_var "lu_newd" in
         let cons_new = fresh_var "lu_acc" in
-        bind_primop wrap_data [new_value] new_data
-          (bind_primop PMkCons [TVar new_data; TVar suffix_var] cons_new
+        let store data_term =
+          bind_primop PMkCons [data_term; TVar suffix_var] cons_new
             (let rec prepend_heads heads carry_var =
                match heads with
                | [] ->
@@ -1015,17 +1023,24 @@ module ListUpdate = struct
                    bind_primop PMkCons [TVar h; TVar carry_var] next
                      (prepend_heads rest next)
              in
-             prepend_heads heads_acc cons_new))
+             prepend_heads heads_acc cons_new)
+        in
+        if raw then store new_value
+        else
+          bind_primop wrap_data [new_value] new_data
+            (store (TVar new_data))
       in
       bind_list
         (collect list_var 0 [] build_result_with_new_at_position)
 
   (** Continuation-style array update: produces a CPS term that binds
       [dest_name] to the updated list, then runs [body]. [wrap_data]
-      selects the element constructor (G3; defaults to [PIData]). *)
-  let update_at_index ?wrap_data ?(bind_tag = fun _ _ -> ()) list_term
-      static_idx new_value dest_name body =
-    build_update ?wrap_data ~bind_tag list_term static_idx new_value
+      selects the element constructor (G3; defaults to [PIData]).
+      [~raw:true] conses [new_value] unchanged (already Data).
+      [bind_tag] stamps the destination binder (lane 69 r10 R9-B3). *)
+  let update_at_index ?wrap_data ?(bind_tag = fun _ _ -> ())
+      ?(raw = false) list_term static_idx new_value dest_name body =
+    build_update ?wrap_data ~bind_tag ~raw list_term static_idx new_value
       dest_name body
 
   (** Update at a runtime (non-literal) COBOL 1-based index.
@@ -1044,10 +1059,12 @@ module ListUpdate = struct
       contract as the existing array READ path.
 
       [wrap_data] selects the element constructor (G3; defaults to
-      [PIData]). *)
+      [PIData]). [~raw:true] conses [new_value] unchanged (already
+      Data). [bind_tag] stamps the destination binder (lane 69 r10
+      R9-B3). *)
   let update_at_dynamic_index ?(wrap_data = PIData)
-      ?(bind_tag = fun _ _ -> ()) list_term idx_term new_value dest_name
-      body =
+      ?(bind_tag = fun _ _ -> ()) ?(raw = false) list_term idx_term
+      new_value dest_name body =
     (* This operand is consumed by the destination's one-based index
        conversion, even though that conversion follows internal continuations.
        Pin it when this update is built, before later statements are appended.
@@ -1062,9 +1079,15 @@ module ListUpdate = struct
     let self = fresh_var "self" in
     let lst_param = fresh_var "upd_lst" in
     let idx_param = fresh_var "upd_idx" in
-    let new_data = fresh_var "upd_newd" in
-    (* Lift new_value to Data once, outside the loop. *)
-    bind_primop wrap_data [new_value] new_data
+    (* Lift new_value to Data once, outside the loop — unless [raw],
+       when the value is already Data and cons-es unchanged. *)
+    let with_new_data body =
+      if raw then body new_value
+      else
+        let new_data = fresh_var "upd_newd" in
+        bind_primop wrap_data [new_value] new_data (body (TVar new_data))
+    in
+    with_new_data (fun new_data_term ->
       (let zero_check = fresh_var "upd_iz" in
        let head_var = fresh_var "upd_h" in
        let tail_var = fresh_var "upd_t" in
@@ -1072,7 +1095,7 @@ module ListUpdate = struct
          (* Index hit: result = mkCons new_data (tailList lst). *)
          let r = fresh_var "upd_r0" in
          bind_primop PTailList [TVar lst_param] tail_var
-           (bind_primop PMkCons [TVar new_data; TVar tail_var] r (TVar r))
+           (bind_primop PMkCons [new_data_term; TVar tail_var] r (TVar r))
        in
        let recurse_branch =
          (* Skip current head, recurse with idx-1, cons head onto result. *)

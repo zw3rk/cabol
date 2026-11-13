@@ -66,6 +66,19 @@ let compile_artifact_or_fail ~label src =
         ^ String.concat "; "
             (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
 
+let compile_artifact_o1_or_fail ~label src =
+  let out =
+    Cabol_pascard.Pascard.compile_source_with
+      ~requested_optimization:Cabol_common.Optimization_level.O1 src
+  in
+  match out.Cabol_backend.Compile.artifacts with
+  | Some artifact -> artifact
+  | None ->
+      assert_failure
+        (label ^ " did not compile: "
+        ^ String.concat "; "
+            (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
+
 let accept artifact label data =
   try Ctx.require_accept artifact label data
   with Ctx.Verdict_mismatch msg -> assert_failure msg
@@ -395,7 +408,20 @@ let test_m2_r2_any_purpose_matrix _test_ctxt =
   reject artifact "spending below bound" early;
   reject artifact "minting below bound"
     (Ctx.with_script_info ~base:early
-       (Ctx.script_info_of_purpose Purpose.Minting))
+       (Ctx.script_info_of_purpose Purpose.Minting));
+  (* R2 SI kind (user decision 2026-11-12; ruling 18): a non-Constr
+     ScriptInfo rejects on the accept-only R2 route, at default and -O1.
+     The time bound passes here, so only the Constr-kind check can
+     reject. *)
+  let nonconstr_si =
+    Ctx.with_script_info ~base (U.I Z.zero)
+  in
+  reject artifact "R2 timelock rejects a non-Constr ScriptInfo" nonconstr_si;
+  let artifact_o1 =
+    compile_artifact_o1_or_fail ~label:"R2 timelock o1" r2_timelock_src
+  in
+  reject artifact_o1 "R2 timelock o1 rejects a non-Constr ScriptInfo"
+    nonconstr_si
 
 (* ------------------------------------------------------------------ *)
 (* R2 with an LD-P3 const: no datum legs, any purpose with a signer.  *)
@@ -680,19 +706,6 @@ let require_fault ~fault artifact label data =
   | `Non_unit -> assert_failure (label ^ " returned non-unit success")
   | `Unsupported message ->
       assert_failure (label ^ " unsupported: " ^ message)
-
-let compile_artifact_o1_or_fail ~label src =
-  let out =
-    Cabol_pascard.Pascard.compile_source_with
-      ~requested_optimization:Cabol_common.Optimization_level.O1 src
-  in
-  match out.Cabol_backend.Compile.artifacts with
-  | Some artifact -> artifact
-  | None ->
-      assert_failure
-        (label ^ " did not compile: "
-        ^ String.concat "; "
-            (List.map Diag.to_string out.Cabol_backend.Compile.diagnostics))
 
 let test_m2_governance_index_kind _test_ctxt =
   let cert_artifact =

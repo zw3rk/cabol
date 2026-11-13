@@ -2116,12 +2116,23 @@ and transform_stmt_body ctx stmt =
           TIf (test, TError (reject_message reason), mk_value VUnit))
   | IfStmt { condition; then_stmts; else_stmts } ->
       let test = Transform_expr.transform_condition ~position:"IF" ctx condition in
+      (* Lane 76 r7: each arm lowers under the entry record; the
+         code after the IF observes the join of the two arm-end
+         states (any disagreement is Unknown). Inert until the r7
+         consumers read the cell. *)
+      let lane76_entry = Transform_context.lane76_snapshot_repr ctx in
       let then_branch = transform_stmts ctx then_stmts in
+      let lane76_then = Transform_context.lane76_snapshot_repr ctx in
+      Transform_context.lane76_restore_repr ctx lane76_entry;
       let else_branch =
         match else_stmts with
         | Some stmts -> transform_stmts ctx stmts
         | None -> mk_value VUnit
       in
+      let lane76_else = Transform_context.lane76_snapshot_repr ctx in
+      Transform_context.lane76_restore_repr ctx lane76_entry;
+      Transform_context.lane76_join_branches ctx lane76_entry lane76_then
+        lane76_else;
       TIf (test, then_branch, else_branch)
   | MoveDisclosureStmt _ ->
       Error.raise (UnsupportedPattern
@@ -2242,13 +2253,21 @@ and transform_stmt_body ctx stmt =
               | None -> PUnIData)
         | _ -> PUnIData
       in
-      let bind_scalar id value =
+      let bind_scalar stored_repr id value =
         (* DEF-B-03: a REDEFINES destination must splice into its base
            field's digits — rebinding the shadow name is invisible to
            the extraction reads. *)
         match Transform_expr.redefines_splice_write ctx id value with
-        | Some splice -> splice
+        | Some splice ->
+            (* Lane 76 r7: the splice writes the REDEFINES base. *)
+            Transform_expr.lane76_record_splice_write ctx id
+              stored_repr;
+            splice
         | None ->
+            (* Lane 76 r7: record the representation this write
+               stores, so later reads observe the reaching write
+               (inert until the r7 consumers read the cell). *)
+            Transform_context.lane76_record_repr ctx id stored_repr;
             let t = TLet (id, value, mk_value VUnit) in
             (* Lane 69 r10 (R9-B3): the MOVE destination binds under
                its own installation. *)
@@ -2258,8 +2277,16 @@ and transform_stmt_body ctx stmt =
       let unwrap_with primop id =
         let unwrapped = Utils.fresh_var (id ^ "_uw") in
         let k = Utils.fresh_cont (id ^ "_unwrap") in
+        (* Lane 76 r7: the unwrap binds a native of the primop's
+           kind (PUnIData an integer, PUnBData a bytestring). *)
+        let stored_repr =
+          match primop with
+          | PUnBData -> Transform_context.Lane76_bytes
+          | PUnIData -> Transform_context.Lane76_int
+          | _ -> Transform_context.Lane76_unknown
+        in
         TLetCont (k, [unwrapped],
-          bind_scalar id (TVar unwrapped),
+          bind_scalar stored_repr id (TVar unwrapped),
           TPrimApp (primop, [src_term], k))
       in
       (* M2: a linkage group (a Constr) or a USAGE DATA leaf holds raw
@@ -2428,42 +2455,92 @@ and transform_stmt_body ctx stmt =
         in
         desc_of src.node
       in
+      (* Lane 76 (ITEM A: CBL-85 for every Data value; ITEM B: the
+         DATA-table-element write wrap below): whether this MOVE's
+         source denotes a Data value at this MOVE. Since lane 76 r6
+         (controller ruling, review r5 B1/B2/B3) this is the
+         representation of the value the lowering actually produces
+         for the source operand
+         ([Transform_expr.lane76_reaching_repr], the lowering's own
+         program-order record — one entry per binding the lowering
+         itself made). Everything else keeps BASE's
+         behaviour byte-for-byte — including any name written by a
+         CALL RETURNING (declared PIC or undeclared: a CALL is a
+         statement, not a MOVE source; recorded leniency,
+         DEBT-CBL85-MARK-FLOW-LENIENCY).
+         CURRENT-POLICY-ID answers Bytes (never Data), so it keeps
+         the alphanumeric-to-group behaviour. Groups, tables and
+         MAP-OF items never count (CBL-62 refuses a bare table
+         source before this runs; group-to-group MOVE and
+         group-into-DATA are out of scope). Term-free. *)
+      (* Lane 76 r6 (controller ruling, review r5 B1/B2/B3): the
+         separate declaration/binder/kind models are REMOVED
+         ([decl_is_active_binding], the rule-(a)/(b)/(c) disjunction).
+         Data-ness for both consumers (the CBL-85 group refusal in
+         [bind_src] and [raw_store] below) is the representation of
+         the value the lowering actually produces for the source
+         operand at this MOVE
+         ([Transform_expr.lane76_reaching_repr], the lowering's own
+         program-order record of what each binding holds).
+         An accumulator override holding a
+         DATA item's storage is Data (B1 keeps the BASE refusal); a
+         VARYING counter is a native integer (B2 stores BASE's
+         wrapper); a MAP binder has its map's value kind and a
+         qualified fallback takes what the fallback reads (B3 stores
+         BASE's wrapper); an array Data read is raw Data (N1 stores
+         raw). [ReprUnknown] is BASE behaviour byte-for-byte. *)
+      (* Lane 76 r7: the reaching representation of the value that
+         actually reaches this MOVE — the lowering's own
+         program-order record, not the declaration's or binder's
+         initial role (reviews r6 B1/B2). *)
+      let src_reaching = Transform_expr.lane76_reaching_repr ctx src.node in
+      (* Lane 76 r7: the stored-term record classifies the source
+         operand's reaching representation (B1/B2 sources record
+         correctly here). *)
+      let stored_of_src_repr = src_reaching in
+      (* Lane 76 r7: raw Data reaching this MOVE (ITEM A). Every
+         BASE refusal stays: the CBL-85 check in [bind_src] below
+         additionally keeps main's declaration rule for group
+         destinations, even when the reaching value is provably
+         native (conservative; any such case is a controller
+         decision). *)
+      let src_is_data = src_reaching = Transform_context.Lane76_data in
+      let src_is_data_value = src_is_data in
       let bind_src id =
-        match src_raw_data_desc with
-        | None ->
-            if src_needs_unwrap then unwrap_with src_unwrap_primop id
-            else bind_scalar id src_term
-        | Some src_desc -> (
-            let dest_desc = Transform_expr.find_data_desc ctx id in
-            let dest_keeps_data =
-              match dest_desc with
-              | Some d -> d.usage = Some Data || has_data_children d
-              | None -> false
-            in
-            (* CBL-85 (user decision 2026-11-11): a USAGE DATA value
-               (scalar or table element, LINKAGE or WS, qualified or
-               not) into a group is a located compile error — before,
-               the members kept their VALUE defaults (scalar silent
-               no-op) or the transaction faulted (element). A group
-               source keeps the historical path below (group-to-group
-               MOVE and group-into-DATA are out of scope). *)
-            let src_is_data_leaf =
-              src_desc.usage = Some Data && not (has_data_children src_desc)
-            in
-            let dest_is_group =
-              match dest_desc with
-              | Some d -> has_data_children d
-              | None -> false
-            in
-            if src_is_data_leaf && dest_is_group then
-              Error.raise_located !Utils.current_stmt_loc
-                (Printf.sprintf
-                   "error: [CBL-85] cannot MOVE a USAGE DATA value into \
-                    the group %s; MOVE it into a USAGE DATA item or a PIC \
-                    field."
-                   id)
-            else if dest_keeps_data then bind_scalar id src_term
-            else if has_data_children src_desc then
+        let dest_desc = Transform_expr.find_data_desc ctx id in
+        let dest_is_group =
+          match dest_desc with
+          | Some d -> has_data_children d
+          | None -> false
+        in
+        (* CBL-85 (user decision 2026-11-11, lane 76 ITEM A): a Data
+           value into a group is a located compile error — before,
+           the members kept their VALUE defaults (scalar silent
+           no-op) or the transaction faulted (element). Lane 76 r7:
+           the refusal fires for a reaching Data value, or when
+           main's declaration rule fires (a DATA-declared source
+           into a group) — every BASE refusal stays byte-for-byte. *)
+        if (src_is_data_value || src_raw_data_desc <> None)
+           && dest_is_group then
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "error: [CBL-85] cannot MOVE a USAGE DATA value into \
+                the group %s; MOVE it into a USAGE DATA item or a PIC \
+                field."
+               id)
+        else
+          match src_raw_data_desc with
+          | None ->
+              if src_needs_unwrap then unwrap_with src_unwrap_primop id
+              else bind_scalar stored_of_src_repr id src_term
+          | Some src_desc -> (
+              let dest_keeps_data =
+                match dest_desc with
+                | Some d -> d.usage = Some Data || has_data_children d
+                | None -> false
+              in
+              if dest_keeps_data then bind_scalar stored_of_src_repr id src_term
+              else if has_data_children src_desc then
               Error.raise_located !Utils.current_stmt_loc
                 (Printf.sprintf
                    "Cannot MOVE group item %s to scalar %s: a group holds a \
@@ -2488,7 +2565,7 @@ and transform_stmt_body ctx stmt =
                  qualified WS scalar keeps its own unwrap below. *)
               (match src.node with
               | OpIdentifier _ when not src_needs_unwrap ->
-                  bind_scalar id src_term
+                  bind_scalar stored_of_src_repr id src_term
               | _ ->
                   unwrap_with
                     (if dest_pic_is_alphanumeric then PUnBData else PUnIData)
@@ -2580,12 +2657,70 @@ and transform_stmt_body ctx stmt =
               apart. Term-free ([array_elem_wrap_primop] never raises),
               so computing it before the lowering does not affect
               precedence. *)
+           (* Lane 76 ITEM B: a PIC-less USAGE DATA table element takes
+              its writes' kind (USAGE.md CBL-85/CBL-67: a written DATA
+              item takes the kind of its writes) — a bytes literal is
+              stored with [bData], an integer with [iData], and a value
+              that is already Data is stored raw (like the scalar
+              DATA-item write, which copies raw). Before, every value
+              wrapped with the destination fallback ([iData]), so a
+              bytestring write faulted [Expected integer] at run time.
+              Term-free like the G3 decision above. *)
+           let dest_is_data_table =
+             match Transform_expr.find_data_desc ctx arr with
+             | Some d ->
+                 d.usage = Some Data && d.picture = None && d.map_of = None
+                 && not (has_data_children d)
+             | None -> false
+           in
+           (* Lane 76 r6 (controller ruling, review r5 N1): the
+              wrapper matches the term actually passed to the store —
+              [bData] only for a native bytestring term ([ReprBytes]),
+              [iData] only for a native integer ([ReprInt]), raw only
+              for a Data term ([ReprData], via [raw_store] below: an
+              array Data read is raw Data). [ReprUnknown] keeps the
+              historical selection byte-for-byte (the literal,
+              FUNCTION and proven-bytes PIC arms, else BASE's
+              [PIData]): the [PUnBData]-keyed array arm is REMOVED —
+              the stored term is the raw array Data read, never a
+              proven-bytestring term. *)
+           let raw_store = dest_is_data_table && src_is_data_value in
+           let data_table_wrap =
+             match src.node with
+             | OpLiteral _ -> PBData
+               | OpInteger _ | OpBool _ -> PIData
+               | OpFunctionCall (fname, _) -> (
+                   match
+                     Cabol_validation.Type_checker.function_result_kind
+                       (Cabol_validation.Type_checker.normalise_function_name
+                          fname)
+                   with
+                   | Cabol_validation.Type_checker.RBytes -> PBData
+                   | _ -> PIData)
+               | _ ->
+                   (* Lane 76 r7: an unproven name keeps main's
+                      destination-driven wrap (a DATA table with no
+                      proven element type wraps integers). The old
+                      bytes-proof helper is subsumed: a proven
+                      bytestring reaching value answers Bytes above. *)
+                   PIData
+           in
            let wrap_data =
-             (* Multiply-bound arrays keep the base [iData] default via
-                the shared helper's single-binding rule. *)
-             match Transform_expr.array_elem_wrap_primop ctx dest with
-             | Some p -> p
-             | None -> PIData
+             if dest_is_data_table && not raw_store then
+               (* Lane 76 r7: a proven native reaching value wraps as
+                  itself (ITEM B); anything unproven keeps main's
+                  destination-driven wrap byte-for-byte. *)
+               (match src_reaching with
+               | Transform_context.Lane76_bytes -> PBData
+               | Transform_context.Lane76_int -> PIData
+               | Transform_context.Lane76_data
+               | Transform_context.Lane76_unknown -> data_table_wrap)
+             else
+               (* Multiply-bound arrays keep the base [iData] default via
+                  the shared helper's single-binding rule. *)
+               (match Transform_expr.array_elem_wrap_primop ctx dest with
+               | Some p -> p
+               | None -> PIData)
            in
            (match indices with
             | [idx] ->
@@ -2600,14 +2735,48 @@ and transform_stmt_body ctx stmt =
                    | OpInteger n ->
                        ListUpdate.update_at_index ~wrap_data
                          ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                         ~raw:raw_store
                          arr_term n
                          src_term arr (mk_value VUnit)
                    | _ ->
                        ListUpdate.update_at_dynamic_index ~wrap_data
                          ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
+                         ~raw:raw_store
                          arr_term
                          idx_term src_term arr (mk_value VUnit))
                 in
+                (* Lane 80: record the stored element's
+                   representation for the typed-FUNCTION-argument
+                   read. A literal index records the stored kind (the
+                   wrap constructor determines the held value: [bData]
+                   holds bytes, [iData] an integer); a verbatim Data
+                   store chains a proven source-element kind, else the
+                   held value is Data of unproven inner kind. A dynamic
+                   index may write any element, so it invalidates the
+                   whole array. *)
+                (match idx with
+                 | OpInteger n ->
+                     let stored_elem_repr =
+                       if raw_store then
+                         (match src.node with
+                          | OpArrayAccess (arr2, [OpInteger m]) -> (
+                              match
+                                Transform_context.lane76_lookup_elem_repr
+                                  ctx arr2 m
+                              with
+                              | Transform_context.Lane76_bytes
+                              | Transform_context.Lane76_int as r -> r
+                              | _ -> Transform_context.Lane76_data)
+                          | _ -> Transform_context.Lane76_data)
+                       else if wrap_data = PBData then
+                         Transform_context.Lane76_bytes
+                       else Transform_context.Lane76_int
+                     in
+                     Transform_context.lane76_record_elem_repr ctx arr n
+                       stored_elem_repr
+                 | _ ->
+                     Transform_context.lane76_invalidate_array_elems ctx
+                       arr);
                 Transform_expr.check_move_literal_width ctx src dest;
                 t
             | _ ->
@@ -2681,8 +2850,14 @@ and transform_stmt_body ctx stmt =
               (fun src_val ->
                 (match Transform_expr.redefines_splice_write ctx id (TVar sum) with
                  | Some splice ->
+                     (* Lane 76 r7: the splice stores a native sum
+                        into the base. *)
+                     Transform_expr.lane76_record_splice_write ctx id
+                       Transform_context.Lane76_int;
                      TLetCont (k, [sum], splice, TPrimApp (PAdd, [current; src_val], k))
                  | None ->
+                     Transform_context.lane76_record_repr ctx id
+                       Transform_context.Lane76_int;
                      Utils.CpsPatterns.binary_op_assign
                        ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
                        PAdd current src_val id "add"))
@@ -2693,6 +2868,9 @@ and transform_stmt_body ctx stmt =
             let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             with_unwrapped_element_operand ctx src.node src_raw
               (fun src_val ->
+                (* Lane 76 r7: arithmetic stores a native integer. *)
+                Transform_context.lane76_record_repr ctx id
+                  Transform_context.Lane76_int;
                 Utils.CpsPatterns.binary_op_assign
                   ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
                   PAdd current src_val
@@ -2709,6 +2887,17 @@ and transform_stmt_body ctx stmt =
                  let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
+                   (* Lane 80: arithmetic stores [iData] of the native
+                      sum, so a literal index records Int; a dynamic
+                      index may write any element, so it invalidates the
+                      whole array. *)
+                   (match idx with
+                    | OpInteger n ->
+                        Transform_context.lane76_record_elem_repr ctx arr
+                          n Transform_context.Lane76_int
+                    | _ ->
+                        Transform_context.lane76_invalidate_array_elems
+                          ctx arr);
                    match idx with
                    | OpInteger n ->
                        ListUpdate.update_at_index
@@ -2787,8 +2976,14 @@ and transform_stmt_body ctx stmt =
               (fun src_val ->
                 (match Transform_expr.redefines_splice_write ctx id (TVar diff) with
                  | Some splice ->
+                     (* Lane 76 r7: the splice stores a native
+                        difference into the base. *)
+                     Transform_expr.lane76_record_splice_write ctx id
+                       Transform_context.Lane76_int;
                      TLetCont (k, [diff], splice, TPrimApp (PSub, [current; src_val], k))
                  | None ->
+                     Transform_context.lane76_record_repr ctx id
+                       Transform_context.Lane76_int;
                      Utils.CpsPatterns.binary_op_assign
                        ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
                        PSub current src_val id "sub"))
@@ -2799,6 +2994,9 @@ and transform_stmt_body ctx stmt =
             let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
             with_unwrapped_element_operand ctx src.node src_raw
               (fun src_val ->
+                (* Lane 76 r7: arithmetic stores a native integer. *)
+                Transform_context.lane76_record_repr ctx id
+                  Transform_context.Lane76_int;
                 Utils.CpsPatterns.binary_op_assign
                   ~bind_tag:(Transform_expr.tag_plain_write_binder ctx ~target:0)
                   PSub current src_val
@@ -2815,6 +3013,17 @@ and transform_stmt_body ctx stmt =
                  let src_raw = Transform_expr.transform_operand ~loc:src.loc ctx src.node in
                  let cont_body =
                    let idx_term = Transform_expr.transform_operand ctx idx in
+                   (* Lane 80: arithmetic stores [iData] of the native
+                      difference, so a literal index records Int; a
+                      dynamic index may write any element, so it
+                      invalidates the whole array. *)
+                   (match idx with
+                    | OpInteger n ->
+                        Transform_context.lane76_record_elem_repr ctx arr
+                          n Transform_context.Lane76_int
+                    | _ ->
+                        Transform_context.lane76_invalidate_array_elems
+                          ctx arr);
                    match idx with
                    | OpInteger n ->
                        ListUpdate.update_at_index
@@ -2889,20 +3098,31 @@ and transform_stmt_body ctx stmt =
          the `COMPUTE WS = 0 + LINKAGE-INT` workaround that
          surfaced in QW3 (crowdsale_pool) and QW4
          (multisig_rotation). *)
-      let expr_term =
+      let expr_is_bytes = Transform_expr.is_bytestring_expr ctx expr in
+      let expr_term, expr_is_unwrapped_linkage =
         match expr.node with
         | AEOperand _
           when Transform_expr.is_linkage_field_expr ctx expr ->
             let bound = fresh_var "compute_raw" in
             let unwrap_op =
-              if Transform_expr.is_bytestring_expr ctx expr
-              then PUnBData else PUnIData
+              if expr_is_bytes then PUnBData else PUnIData
             in
             let unwrapped = fresh_var "compute_unwrap" in
-            TLet (bound, raw_term,
-              bind_primop unwrap_op [TVar bound] unwrapped
-                (TVar unwrapped))
-        | _ -> raw_term
+            (TLet (bound, raw_term,
+               bind_primop unwrap_op [TVar bound] unwrapped
+                 (TVar unwrapped)),
+             true)
+        | _ -> (raw_term, false)
+      in
+      (* Lane 76 r7: the destination stores the expression's value —
+         the linkage-operand case stores the unwrap's native kind,
+         anything else stores the built term's representation.
+         Inert until the r7 consumers read the cell. *)
+      let stored =
+        if expr_is_unwrapped_linkage then
+          if expr_is_bytes then Transform_context.Lane76_bytes
+          else Transform_context.Lane76_int
+        else Transform_expr.lane76_repr_of_term ctx expr_term
       in
       (* U1 (lane 38, R8, review R5 blocker): no bare-COMPUTE
          refusal. A program-wide "written somewhere" flag cannot
@@ -2930,8 +3150,15 @@ and transform_stmt_body ctx stmt =
            shadow chain — the extras read [dest] directly, which the
            splice path does not bind. *)
         match extra_dests, Transform_expr.redefines_splice_write ctx dest expr_term with
-        | [], Some splice -> splice
+        | [], Some splice ->
+            Transform_expr.lane76_record_splice_write ctx dest stored;
+            splice
         | _ ->
+            Transform_context.lane76_record_repr ctx dest stored;
+            List.iter
+              (fun extra ->
+                Transform_context.lane76_record_repr ctx extra stored)
+              extra_dests;
             let t = TLet (dest, expr_term, chain) in
             (* Lane 69 r10 (R9-B3): the primary destination binds
                under its own installation (see
@@ -2995,7 +3222,18 @@ and transform_stmt_body ctx stmt =
   | SearchStmt s ->
       transform_search_stmt ctx s
   | CallStmt c ->
-      transform_call_stmt ctx c
+      (* Lane 76 r7: a CALL RETURNING write is unproven (the
+         CALL-name proof stays deleted, controller ruling) — a
+         name it writes no longer proves its old representation
+         for later reads. Invalidated after lowering so the
+         USING reads (lowered inside) still see the pre-call
+         state. Inert until the r7 consumers read the cell. *)
+      let t = transform_call_stmt ctx c in
+      (match c with
+       | { Cabol_common.Ast.returning = Some result; _ } ->
+           Transform_context.lane76_invalidate_repr ctx result
+       | _ -> ());
+      t
   | ExitPerformStmt ->
       (* Lane 44: transfer to the enclosing loop's exit join
          continuation at once (installed by
@@ -4399,6 +4637,15 @@ and transform_string_stmt ctx s =
          (fun new_bytes ->
            let p_end = fresh_var "str_pend" in
            let kpend = fresh_cont "str_pend" in
+           (* Lane 76 r7: STRING stores concatenated bytes in the
+              target and the native end position in the pointer. *)
+           Transform_context.lane76_record_repr ctx s.target
+             Transform_context.Lane76_bytes;
+           (match s.string_pointer with
+            | None -> ()
+            | Some ptr ->
+                Transform_context.lane76_record_repr ctx ptr
+                  Transform_context.Lane76_int);
            (let t = TLet (s.target, new_bytes,
              match s.string_pointer with
              | None -> mk_value VUnit
@@ -4467,6 +4714,24 @@ and transform_unstring_stmt ctx u =
     (fun i target ->
       check_string_target ctx ~target:i target "UNSTRING receiver")
     u.targets;
+  (* Lane 76 r7: UNSTRING stores split pieces (receiver-kind
+     dependent) and native end positions/counts. Receivers are
+     unproven for the reaching record; the pointer and tallying
+     counter store native integers. Inert until the r7 consumers
+     read the cell. *)
+  List.iter
+    (fun target -> Transform_context.lane76_invalidate_repr ctx target)
+    u.targets;
+  (match u.unstring_pointer with
+   | None -> ()
+   | Some ptr ->
+       Transform_context.lane76_record_repr ctx ptr
+         Transform_context.Lane76_int);
+  (match u.tallying with
+   | None -> ()
+   | Some tally ->
+       Transform_context.lane76_record_repr ctx tally
+         Transform_context.Lane76_int);
   let src_size = unstring_source_size ctx u.source in
   let pointer_need =
     match src_size with Some n -> Some (n + 1) | None -> None
@@ -4874,6 +5139,10 @@ and transform_set_stmt ctx = function
         id
         (Transform_expr.binding_kind_of ctx id);
       let value_term = Transform_expr.transform_operand ctx value in
+      (* Lane 76 r7: a SET index stores its value operand's
+         representation (usually a native integer literal). *)
+      Transform_context.lane76_record_repr ctx id
+        (Transform_expr.lane76_repr_of_term ctx value_term);
       let t = TLet (id, value_term, mk_value VUnit) in
       (* Lane 69 r11 (review r10 B2): a SET destination is an
          installation and a write like any other value write — tag it
@@ -4981,6 +5250,9 @@ and transform_set_stmt ctx = function
                         last.name
                 | _ -> var_name)
           in
+          (* Lane 76 r7: an 88 write merges into its parent flag —
+             unproven for the reaching record. *)
+          Transform_context.lane76_invalidate_repr ctx write_name;
           let t = TLet (write_name, value_term, mk_value VUnit) in
           (* Lane 69 r10 (R9-B3): the 88 write binds under the 88
              occurrence's installation (the binder tag matches only
@@ -4990,6 +5262,9 @@ and transform_set_stmt ctx = function
           t
       | None ->
           let bool_term = if bool_val then mk_value (VBool true) else mk_value (VBool false) in
+          (* Lane 76 r7: a bare 88 write stores a boolean — outside
+             the Data/Int/Bytes record. *)
+          Transform_context.lane76_invalidate_repr ctx id;
           let t = TLet (id, bool_term, mk_value VUnit) in
           Transform_expr.tag_plain_write_binder ctx ~target:0 id t;
           t
@@ -5181,7 +5456,25 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
         List.map (fun v -> (v, B_search)) stepped
         @ ctx.lane34_binder_stack }
   in
+  (* Lane 76 r7: every stepped index binds a native position at
+     each unrolled position (and the found position after) — the
+     offset VARYING binds native arithmetic. WHEN bodies are
+     alternatives (only one runs); the code after the SEARCH
+     observes the join of at_end and every WHEN-body end state.
+     Inert until the r7 consumers read the cell. *)
+  let lane76_entry_search = Transform_context.lane76_snapshot_repr ctx in
+  let install_stepped () =
+    List.iter
+      (fun v ->
+        Transform_context.lane76_record_repr ctx v
+          Transform_context.Lane76_int)
+      stepped
+  in
+  install_stepped ();
+  let lane76_search_snaps = ref [] in
   let not_found_branch = transform_stmts inner_ctx at_end in
+  let lane76_search_def = Transform_context.lane76_snapshot_repr ctx in
+  Transform_context.lane76_restore_repr ctx lane76_entry_search;
   (* Lane 65 (ITEM A): [guard_le var bound yes no] runs [yes] iff
      [var] holds a value [<= bound]. The start binder is minted
      lazily below: minting it unconditionally would renumber
@@ -5241,7 +5534,15 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
             Transform_expr.transform_condition ~position:"SEARCH WHEN"
               body_ctx cond
           in
+          (* Lane 76 r7: each WHEN body runs in the entry state
+             with the stepped installs; alternatives join after
+             the SEARCH. *)
+          Transform_context.lane76_restore_repr ctx lane76_entry_search;
+          install_stepped ();
           let then_branch = transform_stmts body_ctx stmts in
+          lane76_search_snaps :=
+            Transform_context.lane76_snapshot_repr ctx
+            :: !lane76_search_snaps;
           TIf (cond_term, then_branch, test_clauses rest)
     in
     let at_position =
@@ -5281,7 +5582,7 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
     in
     TLet (start_var, TVar first_idx, after_index)
   in
-  let term =
+  let lane76_search_term =
     match indexed_by with
     | None ->
         let rec build i =
@@ -5323,15 +5624,24 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
       in
       with_entry start_var first_idx (rebuild 1)
   in
+  (* Lane 76 r7: install the join of at_end and every WHEN-body end
+     state, seeded from the at_end state (which carries the stepped
+     installs). Inert until the r7 consumers read the cell. *)
+  Transform_context.lane76_restore_repr ctx lane76_search_def;
+  List.iter
+    (fun s ->
+      let cur = Transform_context.lane76_snapshot_repr ctx in
+      Transform_context.lane76_join_branches ctx lane76_entry_search cur s)
+    !lane76_search_snaps;
   (* Lane 69 r11 (review r10 B1): tag the SEARCH top node with its
      searchref sequence. The post-splice walk evaluates exactly this
      record at the anchor — selection by lowered occurrence
      identity, never by anchor-span matching across COPY
      expansions. *)
   (match search_anchor_seq with
-  | Some q -> Utils.cbl84_tag_search_anchor term q
+  | Some q -> Utils.cbl84_tag_search_anchor lane76_search_term q
   | None -> ());
-  term
+  lane76_search_term
 
 (** Look up the OCCURS count for a table identifier — first in
     working_storage_entries, then in linkage_records. Defaults to 0
@@ -8040,6 +8350,20 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
       | name :: rest ->
         let head_var = fresh_var "em_head" in
         let tail_var = fresh_var "em_tail" in
+        (* Lane 76 r7: the arm binds this name to the unwrapped
+           leaf (raw Data, or a native of the unwrap's kind) —
+           shadowing any same-named declaration for the arm body.
+           Inert until the r7 consumers read the cell. *)
+        (match unwrap_for_bind name with
+         | None ->
+             Transform_context.lane76_record_repr body_ctx name
+               Transform_context.Lane76_data
+         | Some PUnBData ->
+             Transform_context.lane76_record_repr body_ctx name
+               Transform_context.Lane76_bytes
+         | Some _ ->
+             Transform_context.lane76_record_repr body_ctx name
+               Transform_context.Lane76_int);
         bind_primop PHeadList [TVar current_var] head_var (
           (match unwrap_for_bind name with
            | None ->
@@ -8066,23 +8390,48 @@ and transform_evaluate_matching ctx scrutinee arms when_other =
     walk fields_var binds
   in
 
+  (* Lane 76 r7: WHEN OTHER and every WHEN arm run in the entry
+     state (only one arm's writes happen); the code after the
+     EVALUATE observes the join of all arm-end states. The arm
+     binder installs above never leak to siblings or WHEN OTHER.
+     Inert until the r7 consumers read the cell.
+     Lane 76 r8 (rule N1): with an explicit WHEN OTHER the arms are
+     exhaustive, so the entry state is not a post state and is not
+     joined in; without OTHER the no-match arm faults and the entry
+     join stays (conservative). *)
+  let lane76_entry = Transform_context.lane76_snapshot_repr ctx in
   let other_body =
     match when_other with
     | Some stmts -> transform_stmts ctx stmts
     | None ->
         TError "EVALUATE MATCHING: no arm matched (no WHEN OTHER)"
   in
-
+  let lane76_snaps = ref [Transform_context.lane76_snapshot_repr ctx] in
+  Transform_context.lane76_restore_repr ctx lane76_entry;
   let arm_chain =
     List.fold_right (fun arm rest ->
       let cmp_result = fresh_var "em_iseq" in
+      Transform_context.lane76_restore_repr ctx lane76_entry;
+      let arm_term =
+        build_arm_body (arm_ctx_of arm) arm.arm_binds arm.arm_stmts
+      in
+      lane76_snaps :=
+        Transform_context.lane76_snapshot_repr ctx :: !lane76_snaps;
+      Transform_context.lane76_restore_repr ctx lane76_entry;
       bind_primop PEq
         [TVar tag_var; mk_value (VInt arm.arm_tag)] cmp_result
-        (TIf (TVar cmp_result,
-              build_arm_body (arm_ctx_of arm) arm.arm_binds arm.arm_stmts,
-              rest))
+        (TIf (TVar cmp_result, arm_term, rest))
     ) arms other_body
   in
+  (match List.rev !lane76_snaps with
+   | [] -> ()
+   | lane76_first :: lane76_rest_snaps ->
+       Transform_context.lane76_restore_repr ctx lane76_first;
+       List.iter
+         (fun s ->
+           let cur = Transform_context.lane76_snapshot_repr ctx in
+           Transform_context.lane76_join_branches ctx lane76_entry cur s)
+         lane76_rest_snaps);
 
   bind_primop PUnConstrData [scrutinee_term] pair_var (
     bind_primop PFstPair [TVar pair_var] tag_var (
@@ -8234,6 +8583,19 @@ and transform_group_move_bytes ctx
             with
             | [] -> split src_bytes (off + w) rest body
             | name :: names ->
+                (* Lane 76 r7: the byte path stores the parsed slice
+                   (bytes for alphanumeric leaves, a native integer
+                   for numeric ones) through every storage binding.
+                   Inert until the r7 consumers read the cell. *)
+                let stored =
+                  match leaf.Transform_expr.gm_kind with
+                  | `Alpha _ -> Transform_context.Lane76_bytes
+                  | `Num _ -> Transform_context.Lane76_int
+                in
+                List.iter
+                  (fun n ->
+                    Transform_context.lane76_record_repr ctx n stored)
+                  (name :: names);
                 TLet
                   ( name,
                     value,
@@ -8361,6 +8723,13 @@ and transform_move_corresponding ctx src_record dest_record =
       let qdst =
         Transform_expr.corr_storage_binding dst_top dest_record dest_name
       in
+      (* Lane 76 r7: a corresponding leaf copies its source leaf's
+         value, so the destination binding keeps the source
+         binding's reaching representation (Unknown when the source
+         binding proves nothing, e.g. LINKAGE). Inert until the r7
+         consumers read the cell. *)
+      Transform_context.lane76_record_repr ctx qdst
+        (Transform_context.lane76_lookup_repr ctx qsrc);
       TLet (qdst, mk_var qsrc, mk_value VUnit)
     ) matching_fields in
     Utils.CpsPatterns.sequence moves)
@@ -8577,6 +8946,14 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
          is a single shared value, so its cell would otherwise leak a
          previous program's helper into this one. *)
       string_digits_use = ref None;
+      (* Lane 76 r8 (rule 5): a fresh reaching-representation cell per
+         compilation, exactly as [string_digits_use] above.
+         [empty_context] is a singleton, so without this a
+         successful compilation's facts leak into the next program
+         compiled in the same process (whose SELECT/REDEFINES reads
+         consult the cell before their binder facts; review r7
+         B6). *)
+      lane76_value_repr = ref [];
     }
   in
 
@@ -9046,6 +9423,46 @@ let transform_procedure ctx proc_div =
          lowering. *)
       unmark_native_ws_leaves ctx
         (List.map (fun (_, stmts) -> stmts) ctx.paragraph_stmts);
+      (* Lane 76 r7: paragraphs lower once each, in source order,
+         but execute in PERFORM order from any site — a paragraph
+         body must not observe another paragraph's writes (that
+         would claim a value no execution at that site sees). Drop
+         every program-wide write — including internal _q_ leaf
+         bindings (the CORRESPONDING, group-byte and SET-parent
+         paths record them under the same keys the qualified reads
+         consult) — every loop/binder spelling and every REDEFINES
+         base before lowering each paragraph or the entry;
+         straight-line writes inside re-record. The cross-site join
+         is Unknown (main's behaviour); the snapshot returns
+         afterwards so paragraphs never leak into each other. Inert
+         until the r7 consumers read the cell. *)
+      let lane76_para_drop =
+        let all_stmts =
+          List.concat_map (fun (_, stmts) -> stmts) ctx.paragraph_stmts
+        in
+        let writes =
+          Transform_perform.collect_body_mutations
+            ~condition_values:ctx.Transform_context.condition_values
+            ~set_parent:(Transform_expr.set_condition_write_name ctx)
+            ~ctx ~include_map_binders:true ~include_handler_bodies:true
+            ~include_arm_binders:true ~include_search_indices:true
+            ~include_string_aux:true all_stmts
+        in
+        let binders = List.map fst ctx.lane34_rebind_counts in
+        let bases =
+          List.map (fun (_, (base, _)) -> base) ctx.redefines
+        in
+        List.sort_uniq String.compare (writes @ binders @ bases)
+      in
+      let lane76_guard_para lower =
+        let saved = Transform_context.lane76_snapshot_repr ctx in
+        List.iter
+          (Transform_context.lane76_invalidate_name_for_writes ctx)
+          lane76_para_drop;
+        let result = lower () in
+        Transform_context.lane76_restore_repr ctx saved;
+        result
+      in
       (* Stage 1: transform every non-entry paragraph body in
          source order. Each body may contain unresolved
          [perform_marker name] sentinels. *)
@@ -9053,7 +9470,8 @@ let transform_procedure ctx proc_div =
         List.map (fun (para : paragraph node) ->
           let stmts = List.concat para.node.sentences in
           (* Z2: a paragraph body is a top-level statement list. *)
-          (para.node.name, transform_stmts ctx stmts)
+          (para.node.name,
+           lane76_guard_para (fun () -> transform_stmts ctx stmts))
         ) rest
       in
       (* DEBT-D9 step 1: default-off per-paragraph size diagnostic.
@@ -9182,6 +9600,15 @@ let transform_procedure ctx proc_div =
           (* Stage 3: transform the entry paragraph and substitute its
              markers using the fully-resolved body map. *)
           (* Z2: the entry paragraph is a top-level statement list. *)
+          (* Lane 76 r8 (rule 2): the entry lowers under the preamble
+             state, NOT the paragraph guard. The program starts here,
+             so the preamble facts are exact (nothing ran before
+             them); the invalidate-all guard would shadow them with
+             Unknown for the whole entry and kill one-armed joins
+             (a name kept on the untaken path would lose its proven
+             preamble fact). Paragraph bodies keep the guard: they
+             are callable from anywhere, so Unknown stays their
+             join-safe entry fallback. *)
           let entry_body = transform_stmts ctx entry_stmts in
           let final_body, _ = Transform_perform.substitute_paragraph_markers resolved_bodies entry_body in
           (* Lane 41 r10, K4: always-on H1 guard on the final body. *)
@@ -9237,7 +9664,9 @@ let transform_procedure ctx proc_div =
                   if Transform_perform.paragraph_needs_retransform
                        ~paragraph_names:ctx.paragraph_names
                        ~func_names ~para_callees stmts
-                  then Some (name, transform_stmts ctx_ext stmts)
+                  then Some (name,
+                    lane76_guard_para
+                      (fun () -> transform_stmts ctx_ext stmts))
                   else Some (name, List.assoc name raw_bodies))
               rest
           in
@@ -9280,6 +9709,14 @@ let transform_procedure ctx proc_div =
                 in
                 (* One resolved chunk body ending in [kapp]. *)
                 let build_chunk chunk_stmts =
+                  lane76_guard_para (fun () ->
+                  (* Lane 76 r7: function parameters hold their
+                     argument values, which vary by call site — a
+                     shared chunk binds no site's representation. *)
+                  List.iter
+                    (Transform_context.lane76_invalidate_name_for_writes
+                       ctx)
+                    spec.overrides;
                   let body =
                     transform_stmts_with_tail ~cps_tail:kapp
                       fn_ctx chunk_stmts
@@ -9292,7 +9729,7 @@ let transform_procedure ctx proc_div =
                     Utils.replace_terminal_unit body kapp
                   in
                   Transform_perform.resolve_function_markers ~ctx:ctx_ext
-                    ~funcs:(entry :: tab) ~top_hole:(Some kapp) body
+                    ~funcs:(entry :: tab) ~top_hole:(Some kapp) body)
                 in
                 (* Split a statement list into chunk bodies of at most
                    [function_body_chunk_nodes] CPS nodes each. Every
@@ -9403,6 +9840,9 @@ let transform_procedure ctx proc_div =
              with the pasted map, Phase B to calls, then one TLet
              per function (callees outermost). *)
           (* Z2: the entry paragraph is a top-level statement list. *)
+          (* Lane 76 r8 (rule 2): as in the pasted path, the entry
+             lowers under the exact preamble state, not the
+             paragraph guard (which stays for bodies and chunks). *)
           let entry_body = transform_stmts ctx_ext entry_stmts in
           let entry_resolved, _ =
             Transform_perform.substitute_paragraph_markers
@@ -11515,6 +11955,43 @@ let transform_program_unlocked
      bindings are wrapped outside the V3 preamble below so synthesized
      preamble code (notably filtered REFERENCE-INPUT walkers) can use
      named constants such as REF-POLICY / REF-NAME. *)
+  (* Lane 76 r7: install the representation of every WORKING-STORAGE
+     preamble binding before any procedure statement lowers, so every
+     read observes the reaching write in program order (the shared
+     cell is visible to the whole lowering; straight-line order is
+     program order). The term mirror
+     [Transform_expr.lane76_repr_of_init_term] classifies exactly
+     what the preamble binds — in particular a VALUE integer under
+     USAGE DATA binds a native integer (B1). INDEXED BY positions
+     bind native 1; SCRIPT-PARAMETERS binders receive raw Plutus
+     Data from the deployment sidecar. Inert until the r7 consumers
+     read the cell.
+     Lane 76 r8 (rule 4): REDEFINES aliases record nothing — the
+     alias initializer describes dead storage no read extracts
+     (the read resolves to the base or the numeric extraction;
+     review r7 B5). *)
+  (List.iter
+     (fun (name, init_val) ->
+       if
+         List.exists
+           (fun (alias, _) -> same_ident alias name)
+           ctx.redefines
+       then ()
+       else
+         Transform_context.lane76_record_repr ctx name
+           (Transform_expr.lane76_repr_of_init_term init_val))
+     ws_vars;
+   List.iter
+     (fun idx_name ->
+       Transform_context.lane76_record_repr ctx idx_name
+         Transform_context.Lane76_int)
+     (List.sort_uniq String.compare
+        (Transform_expr.collect_data_index_names ctx));
+   List.iter
+     (fun (name, _) ->
+       Transform_context.lane76_record_repr ctx name
+         Transform_context.Lane76_data)
+     ctx.script_params);
   let body = transform_procedure ctx prog.procedure in
   (* Lane 37 (S1): bind the shared COBOL-digits formatter around the
      lowered body — inside the WS/SELECT wrappers below, so every

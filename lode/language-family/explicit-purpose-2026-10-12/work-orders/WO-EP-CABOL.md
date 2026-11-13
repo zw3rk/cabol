@@ -174,7 +174,9 @@ new fixture text in the report for the controller.
   transaction, binds the redeemer, and binds the script-info item raw. A
   purpose-specific name is a located error unless it sits inside an
   `EVALUATE MATCHING <script-info item> WHEN CONSTR n (…)` arm
-  (`src/common/ast.mli:188-196`).
+  (`src/common/ast.mli:188-196`). "Raw" keeps the S-02A rule: the item must
+  still be a constructor (user decision 2026-11-12 extends this family-wide);
+  only tag, arity and payload stay unchecked.
 
 Check: always-accept and the time lock of the decision record on all six
 purposes; R1 also on an argument that is not a constructor. CU-161 compiles

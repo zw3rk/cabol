@@ -378,7 +378,10 @@ after the evaluator defect was found, rulings 15 to 17 later the same day):
    all five languages) compiles to `(lam ctx (con unit ()))` and accepts
    any argument, unchecked, under every flag; the `ledger-context`
    checks are not emitted for it because there is no ledger shape for
-   the script to read.
+   the script to read. R2 (purpose-agnostic but context-reading, user
+   decision 2026-11-12) keeps the envelope checks and additionally
+   requires the ScriptInfo to be a constructor; its tag, arity and
+   payload stay raw by design.
 19. **Spelling: `--unchecked=CLASS[,CLASS...]`**, the same in all five
    compilers, independent of `-O`; an unknown class is an error that lists
    the known ones.

@@ -32,6 +32,14 @@ purpose by what it unifies the third field with.
    accepts this today (`purpose_walk`, around `src/cardalog/locked_surface.ml:1056`).
    Add tests that pin it, and make sure the body may read the transaction and
    the redeemer and nothing purpose-specific.
+   A variable or ignored third field still requires the `ScriptInfo` to be a
+   constructor (user decision 2026-11-12); its tag, arity and payload stay
+   raw, and `--unchecked=ledger-context` keeps the old raw bind. When no
+   body read decodes the transaction, the head itself proves the `TxInfo`
+   envelope (tag 0, exactly 16 fields; user decision 2026-11-12, ruling
+   18); a body read keeps the lane-71 skip so the walk runs once. A clause
+   list mixing such R2 clauses with `main(_)` clauses is accept-any (R1
+   semantics, user decision 2026-11-11).
 3. **Named purpose by head pattern.** Today only
    `spending_script(TxOutRef, MaybeDatum)` is accepted in the head; every
    other compound is refused with `CLOG-E3007`. Add the other five schema

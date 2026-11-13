@@ -698,7 +698,7 @@
 (test
  (name test_locked_purpose)
  (modules test_locked_purpose)
- (libraries cabol.cardalog cabol.backend cabol.kernel cabol.uplc ounit2 zarith)
+ (libraries cabol.cardalog cabol.backend cabol.common cabol.kernel cabol.uplc ounit2 zarith)
  (action (setenv OUNIT_RUNNER sequential (run %{test}))))
 
 ; -O LEVEL / --no-optimize on `cardalog compile` (CLI option test).
@@ -729,11 +729,38 @@
    (run %{test}))))
 
 ; Check-class directives on the locked route.
+; Every file the suite reads at runtime is a stanza dep: dune runs the
+; action from _build/default/test/cardalog with CARDALOG_WORKSPACE_ROOT
+; pointing at the build tree, so an undeclared read resolves against
+; materialized deps only (same class as the test/karda source_tree fix).
 (test
  (name test_check_policy)
  (modules test_check_policy)
  (libraries cabol.cardalog cabol.backend cabol.common ounit2)
- (deps ../../test/family/locked_fc01/family_vesting_claim.clog)
+ (deps ../../test/family/locked_fc01/family_vesting_claim.clog
+       ../../examples/cardalog/shared_valid_from.clog
+       ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog
+       fixtures/lc2_bounded_auth.clog)
+ (package cabol)
+ (action
+  (setenv CARDALOG_WORKSPACE_ROOT %{workspace_root}
+   (setenv OUNIT_RUNNER sequential
+    (run %{test})))))
+
+; Lane 87 item 2: source-map audit — every mapped original position must
+; exist in the source file it names (Karda locked-route class), and the
+; line-surface always-accept leg must map its own construct line. Every
+; file the suite reads is a stanza dep (see the check-policy note above).
+(test
+ (name test_source_map_audit)
+ (modules test_source_map_audit)
+ (libraries cabol.cardalog cabol.backend cabol.common ounit2)
+ (deps ../../test/family/locked_fc01/family_vesting_claim.clog
+       fixtures/lc2_bounded_auth.clog
+       ../../examples/cardalog/shared_valid_from.clog
+       ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog
+       ../../examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog
+       ../../examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog)
  (package cabol)
  (action
   (setenv CARDALOG_WORKSPACE_ROOT %{workspace_root}

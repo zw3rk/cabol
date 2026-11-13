@@ -6378,25 +6378,41 @@ let test_r4_whole_static_batch =
       "01 A PIC 9 OCCURS 3 TIMES VALUE 1." ]
   in
   let arg = spending_arg "Constr 0 [List [I 7, I 7, I 7]]" in
-  (* accepts?: eq/call-eq ACCEPT on both; serialise/list/constr-data
-     fault identically on both (pre-existing whole-read behavior —
-     the reviewer runs record the same rc on base and head). *)
+  (* accepts?: eq/call-eq ACCEPT on both; serialise still faults
+     identically on both (pre-existing whole-read behavior).
+     Lane 80 r4 repairs list-data and constr-data: HEAD evaluates the
+     source-correct ACCEPT (pluc rc 0, [(con unit ())], at -O1 and
+     default) while base faults (pluc rc 6, "Type mismatch: Expected
+     integer constant", at both levels on 02e6dc552 and on main
+     4768927c5). Base wraps the whole-static Data-list constructions
+     in bogus [iData] (its o1 UPLC carries two); HEAD's
+     reaching-representation lift drops them (proven Data passes
+     through), so LIST-DATA wraps the whole table as one Data item,
+     HEAD-LIST unwraps it, TAIL-LIST(D) compares equal to itself, and
+     self-equality ACCEPTs. The comparison is live, not vacuous:
+     false twins REJECT on HEAD (EQ-DATA(HEAD-LIST(LIST-DATA(D)),
+     D(1)) and EQ-DATA(TAIL-LIST(D), D) both hit the REJECT error
+     term at both levels). Base stays pinned at its exact fault;
+     HEAD at ACCEPT. *)
+  (* [base_pin]: [None] keeps the base/HEAD parity comparison;
+     [Some rc] pins an exact base fault for a lane-80 repair cell
+     (HEAD expectation is [accepts]). *)
   let cases =
-    [ ("serialise", false, [ "MOVE FUNCTION SERIALISE-DATA(D) TO B.";
-                             "IF FUNCTION EQUALS-BYTES(B, X\"83070707\") \
-                              ACCEPT ELSE REJECT END-IF." ]);
-      ("eq", true, [ "IF FUNCTION EQ-DATA(D, D) ACCEPT ELSE REJECT END-IF." ]);
-      ("list-data", false, [ "IF FUNCTION EQ-DATA(FUNCTION \
-                              HEAD-LIST(FUNCTION LIST-DATA(D)), D) ACCEPT \
-                              ELSE REJECT END-IF." ]);
-      ("constr-data", false, [ "IF FUNCTION EQ-DATA(FUNCTION \
-                                TAIL-LIST(D), FUNCTION TAIL-LIST(D)) ACCEPT \
-                                ELSE REJECT END-IF." ]);
-      ("call-eq", true, [ "CALL \"data-equals\" USING D D RETURNING N.";
-                           "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ]) ]
+    [ ("serialise", false, None, [ "MOVE FUNCTION SERIALISE-DATA(D) TO B.";
+                                   "IF FUNCTION EQUALS-BYTES(B, X\"83070707\") \
+                                    ACCEPT ELSE REJECT END-IF." ]);
+      ("eq", true, None, [ "IF FUNCTION EQ-DATA(D, D) ACCEPT ELSE REJECT END-IF." ]);
+      ("list-data", true, Some 6, [ "IF FUNCTION EQ-DATA(FUNCTION \
+                                    HEAD-LIST(FUNCTION LIST-DATA(D)), D) ACCEPT \
+                                    ELSE REJECT END-IF." ]);
+      ("constr-data", true, Some 6, [ "IF FUNCTION EQ-DATA(FUNCTION \
+                                      TAIL-LIST(D), FUNCTION TAIL-LIST(D)) ACCEPT \
+                                      ELSE REJECT END-IF." ]);
+      ("call-eq", true, None, [ "CALL \"data-equals\" USING D D RETURNING N.";
+                                 "IF N IS EQUAL TO 1 ACCEPT ELSE REJECT END-IF." ]) ]
   in
   List.map
-    (fun (nm, accepts, body) ->
+    (fun (nm, accepts, base_pin, body) ->
       ("r4-whole-static-" ^ nm) >:: fun _ ->
         require_pluc ();
         let base_exe = require_base () in
@@ -6411,8 +6427,13 @@ let test_r4_whole_static_batch =
         assert_equal ~msg:("r4 wholes-" ^ nm ^ " base compiles") 0 base_rc;
         let new_eval, _ = eval_uplc new_out arg in
         let base_eval, _ = eval_uplc base_out arg in
-        assert_equal ~msg:("r4 wholes-" ^ nm ^ " pluc rc") base_eval
-          new_eval;
+        (match base_pin with
+        | None ->
+            assert_equal ~msg:("r4 wholes-" ^ nm ^ " pluc rc") base_eval
+              new_eval
+        | Some pinned ->
+            assert_equal ~msg:("r4 wholes-" ^ nm ^ " base pluc rc") pinned
+              base_eval);
         if accepts then
           assert_equal ~msg:("r4 wholes-" ^ nm ^ " ACCEPTs") 0 new_eval
         else ())
@@ -6985,7 +7006,22 @@ type inv_cell = {
           ACCEPT rest that R13 threaded as dead code after the halt;
           compile/eval pins still hold and pluc values agree with the
           round-4 exe on match and non-match datums at both levels
-          (lane-41 r5 report). *)
+          (lane-41 r5 report). Round 80 r4: false on 5 cells whose bytes
+          lane 80's decided representation changes deliberately move —
+          r12-ex-cond88-mvdstb, r12-ex-match-mvdstb,
+          r12-ex-select-mvdstb, r12-ex-map-mvdstb (bytes literal moved
+          into an exempt bytes element, then read by a typed bytes
+          function: the exempt-array store keeps main's PIData default,
+          the lane-80 element record mirrors it as Int, so the read
+          unwraps with unIData where base unwraps with unBData — one
+          primop, same size) and r12-r8-dup-linkage-tag (the
+          reaching-representation lift drops a redundant iData wrap
+          around the CONSTR-DATA argument; the rest is alpha
+          renumbering). Compile and pluc pins still hold on all five
+          (rc 0 / eval 6 with the identical fault text on base-main
+          and HEAD at both levels); evaluation matches by the pinned
+          verdicts, not by byte construction here (lane-80 r4
+          report). *)
   ibase : bool;
       (** Live-check the base exe against the pins. False for cells
           whose HEAD behavior intentionally differs from base: the
@@ -10730,7 +10766,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -12588,7 +12624,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -13478,7 +13514,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -14397,7 +14433,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     {
@@ -17927,7 +17963,7 @@ let inv_cells_r12 = [
       ibytes = false;
       ibase = true;
     };
-    (* r12-r8-dup-linkage-tag: exempt array under a linkage tag group: base fault identical, bytes identical *)
+    (* r12-r8-dup-linkage-tag: exempt array under a linkage tag group: base fault identical; bytes differ by the decided lane-80 lift (ibytes false, round-80 r4 note) *)
     {
       iname = "r12-r8-dup-linkage-tag";
       iws = [
@@ -17959,7 +17995,7 @@ let inv_cells_r12 = [
       ipin_o1 = (0, 6);
       ipin_dflt = (0, 6);
       izero = false;
-      ibytes = true;
+      ibytes = false;
       ibase = true;
     };
     (* r12-r8-dup-alias-single: mixed (A single): identical fault to base; bytes differ by the intended G1 list *)

@@ -1356,6 +1356,27 @@ and emit_cmp_int ~(path : string) ~(env : lenv)
     | LValidityFrom | LValidityTo -> true
     | _ -> false
   in
+  (* A [count = 1] test needs no fixpoint walk: a list is a singleton iff
+     it is non-empty with an empty tail. The verdict matches the general
+     count on every list (empty and multi-element both fail the equality;
+     a non-list faults the nullList probe either way), and the enclosing
+     require keeps its message, so the named check where it is kept is
+     unchanged. Only the equality with the literal one fuses; every other
+     count comparison keeps the general walk. The fusion fires only where
+     the O3 backend realizes its saving (the D2 bit is set exactly at
+     O3): below O3 the general walk is byte-stable, so -O0/-O1/-O2
+     artifacts — and their fees — cannot move. *)
+  let fuse_singleton_count () =
+    Cabol_common.Check_policy.d2_on !active_policy
+  in
+  let singleton_subject =
+    if not (fuse_singleton_count ()) then None
+    else
+      match op, left, right with
+      | IEq, LCount subject, LInt one when Z.equal one Z.one -> Some subject
+      | IEq, LInt one, LCount subject when Z.equal one Z.one -> Some subject
+      | _ -> None
+  in
   match is_validity left, is_validity right with
   | true, false ->
       let upper = (left = LValidityTo) in
@@ -1371,10 +1392,38 @@ and emit_cmp_int ~(path : string) ~(env : lenv)
           validity_endpoint ~upper ~txinfo
             ~finite:(fun endpoint -> int_cmp_k op bound endpoint ~k)
             ~infinite:(fun () -> fence_infinite ~upper ~k))
-  | false, false ->
-      emit_as_int ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
-          emit_as_int ~path ~env ~txinfo ~own_policy right
-            ~k:(fun rv -> int_cmp_k op lv rv ~k))
+  | false, false -> (
+      match singleton_subject with
+      | Some subject ->
+          (* A single join continuation carries the result: the rest of the
+             program is bound once, not once per branch (the unjoined shape
+             tripled the continuation and grew -O1 artifacts). *)
+          emit_as_list ~path ~env ~txinfo ~own_policy subject
+            ~k:(fun lst ->
+              let is_empty = H.fresh_var "lk_sg_empty" in
+              let tail = H.fresh_var "lk_sg_tail" in
+              let tail_empty = H.fresh_var "lk_sg_tail_empty" in
+              let result = H.fresh_var "lk_sg_result" in
+              let k_join = H.fresh_cont "lk_sg_join" in
+              C.TLetCont (k_join, [ result ], k result,
+                H.bind_primop C.PNullList [ C.TVar lst ] is_empty
+                  (C.TIf
+                     ( C.TVar is_empty,
+                       C.TContApp (k_join, [ C.TValue (C.VBool false) ]),
+                       H.bind_primop C.PTailList [ C.TVar lst ] tail
+                         (H.bind_primop C.PNullList [ C.TVar tail ]
+                            tail_empty
+                            (C.TIf
+                               ( C.TVar tail_empty,
+                                 C.TContApp
+                                   (k_join, [ C.TValue (C.VBool true) ]),
+                                 C.TContApp
+                                   (k_join, [ C.TValue (C.VBool false) ])
+                               )))))))
+      | None ->
+          emit_as_int ~path ~env ~txinfo ~own_policy left ~k:(fun lv ->
+              emit_as_int ~path ~env ~txinfo ~own_policy right
+                ~k:(fun rv -> int_cmp_k op lv rv ~k)))
   | true, true -> invalid_arg "locked_surface: two validity fence operands"
 
 (** Integer-value normalization: Data-carrying operands (datum fields,
@@ -1587,19 +1636,25 @@ let rec derive_own_policy ~(txinfo : C.var) ~(scriptinfo : C.var)
   let k_found = H.fresh_cont "lk_op_k_found" in
   (* Minting: the currency symbol at field 0 IS the script's own policy id. *)
   let own_policy = H.fresh_var "lk_op_own" in
-  let minting_branch =
-    H.access_field_at si_fields Schema.ScriptInfo.Minting.currency_symbol_idx
-      own_policy (C.TContApp (k_found, [ C.TVar own_policy ]))
-  in
-  let spending_branch =
-    let own_ref = H.fresh_var "lk_op_own_ref" in
-    H.access_field_at si_fields Schema.ScriptInfo.Spending.tx_out_ref_idx own_ref
-      (find_own_input ~txinfo ~own_ref
-         ~with_payload:(fun payload ->
-            C.TContApp (k_found, [ C.TVar payload ])))
-  in
-  (* k_found scopes the WHOLE dispatch: both branches converge on it. *)
-  let dispatch =
+  (* Lane 79 (DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA): the tag and field variables
+     are parameters. A recorded opening reuses its own variables directly, so
+     the reuse adds no alias lets (at -O0 an alias would stay live across
+     the dispatch and raise the fee); otherwise the fresh ones below are
+     bound by the unwrap. *)
+  let dispatch_on ~si_tag ~si_fields =
+    let minting_branch =
+      H.access_field_at si_fields Schema.ScriptInfo.Minting.currency_symbol_idx
+        own_policy (C.TContApp (k_found, [ C.TVar own_policy ]))
+    in
+    let spending_branch =
+      let own_ref = H.fresh_var "lk_op_own_ref" in
+      H.access_field_at si_fields Schema.ScriptInfo.Spending.tx_out_ref_idx
+        own_ref
+        (find_own_input ~txinfo ~own_ref
+           ~with_payload:(fun payload ->
+              C.TContApp (k_found, [ C.TVar payload ])))
+    in
+    (* k_found scopes the WHOLE dispatch: both branches converge on it. *)
     H.bind_primop
       C.PEq
       [ C.TVar si_tag; C.TValue (C.VInt Schema.ScriptInfo.spending_tag) ]
@@ -1615,13 +1670,12 @@ let rec derive_own_policy ~(txinfo : C.var) ~(scriptinfo : C.var)
                  a derivable own policy id (minting does; this purpose does \
                  not)"))))
   in
-  let converge () =
-    C.TLetCont (k_found, [ own_policy ], found own_policy, dispatch)
+  let converge ~si_tag ~si_fields () =
+    C.TLetCont
+      (k_found, [ own_policy ], found own_policy, dispatch_on ~si_tag ~si_fields)
   in
   match lookup_opening scriptinfo with
-  | Some o ->
-      C.TLet (si_tag, C.TVar o.o_tag,
-        C.TLet (si_fields, C.TVar o.o_fields, converge ()))
+  | Some o -> converge ~si_tag:o.o_tag ~si_fields:o.o_fields ()
   | None ->
       (* Record the tag and the fields before [found] emits the rest, so a
          later constrTag or cast of this ScriptInfo reuses them. No kind
@@ -1635,7 +1689,8 @@ let rec derive_own_policy ~(txinfo : C.var) ~(scriptinfo : C.var)
           o_shaped = false };
       H.bind_primop C.PUnConstrData [ C.TVar scriptinfo ] si_pair
         (H.bind_primop C.PFstPair [ C.TVar si_pair ] si_tag
-           (H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields (converge ())))
+           (H.bind_primop C.PSndPair [ C.TVar si_pair ] si_fields
+              (converge ~si_tag ~si_fields ())))
 
 (** The spending branch's own-reference resolution: walk TxInfo.inputs
     (complete, no cap — KRD-10's law) for the TxInInfo whose TxOutRef is
@@ -1759,13 +1814,38 @@ let check_txinfo_cell ~(txinfo : C.var) ~(tag : int) ~(arity : int)
         continue ())
   else continue ()
 
+(** Source-map validity (DEBT-RC-SOURCE-MAPS-LOCKED): the line inventory of
+    the compiled user source. Positions are 1-based lines and columns; a
+    column one past the line length is the end-exclusive edge and still
+    names the line. *)
+let source_line_lengths (source : string) : int array =
+  Array.of_list (List.map String.length (String.split_on_char '\n' source))
+
+let position_in_source (lines : int array) ~line ~col =
+  line >= 1
+  && line <= Array.length lines
+  && col >= 1
+  && col <= lines.(line - 1) + 1
+
+let span_in_source (lines : int array) (span : S.span) =
+  position_in_source lines ~line:span.S.start_pos.S.line
+    ~col:span.S.start_pos.S.column
+  && position_in_source lines ~line:span.S.end_pos.S.line
+       ~col:span.S.end_pos.S.column
+
 (** Emit the checked statements in order, then the Boolean result through
     the policy boundary: require aborts on false with its own message
     (KRD-07); 1b accepts as the V3 Unit, 0b rejects.  [own_policy] carries
     the context-derived own policy id when (and only when) the policy body
-    reads a mint view — programs without one lower exactly as before. *)
-let rec emit_stmts ~(path : string) ~(env : lenv)
-    ~(txinfo : C.var) ~(own_policy : C.var option)
+    reads a mint view — programs without one lower exactly as before.
+    [source_lines] is the compiled source's line inventory and
+    [anchor_span] the user's combinator span: a require's CPS provenance
+    must name a real position of the compiled source, so an inlined library
+    guard (a library-text span) is attributed to the combinator application
+    that fixed it (see the CRequire arm). *)
+let rec emit_stmts ~(path : string) ~(source_lines : int array)
+    ~(anchor_span : S.span) ~(env : lenv)
+    ~(txinfo : C.var) ~(own_policy : C.var option) ~(is_r2 : bool)
     (stmts : checked_stmt list) (final : lexpr option)
     ~(k_result : C.var -> C.term) : C.term =
   match stmts with
@@ -1783,24 +1863,43 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
         && origin = Adapter_require
         && purpose_require message
       then
-        emit_stmts ~path ~env ~txinfo ~own_policy rest final ~k_result
+        emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
+          ~is_r2 rest final ~k_result
       else
+        (* DEBT-RC-SOURCE-MAPS-LOCKED: CPS provenance must name a real
+           position of the compiled source. An inlined library guard carries
+           a library-text span, so it is attributed to the user's combinator
+           application that fixed it; a user guard keeps its own span (the
+           existence check is belt and braces). Locations are provenance
+           only: the emitted UPLC is unchanged. *)
+        let map_span =
+          match origin with
+          | Adapter_require -> anchor_span
+          | User_require ->
+              if span_in_source source_lines span then span else anchor_span
+        in
         emit_expr ~path ~env ~txinfo ~own_policy cond ~k:(fun b ->
-            located ~path span
+            located ~path map_span
               (C.TIf (C.TVar b,
-                 emit_stmts ~path ~env ~txinfo ~own_policy rest
-                   final ~k_result,
+                 emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo
+                   ~own_policy ~is_r2 rest final ~k_result,
                  C.TError message)))
   | CExpr (value, _) :: rest ->
       (* M2: a bare statement evaluates for effects; its value is dropped. *)
       emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun _ ->
-          emit_stmts ~path ~env ~txinfo ~own_policy rest final
-            ~k_result)
+          emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
+            ~is_r2 rest final ~k_result)
   | CBind (name, (LCast { cctx = Some cx; _ } as value), _) :: rest ->
       (* A cast whose target carries the checked TxInfo (the
          ScriptContext): after the cell check, that field is checked and
          becomes the ambient transaction; the own policy id derives from
-         the script-info field when the rest reads a mint view. *)
+         the script-info field when the rest reads a mint view. R2
+         (user decision 2026-11-12): the ScriptInfo must be a
+         constructor; tag, arity and payload stay raw. D2 is the
+         helper's own: a named check at -O0/-O1, the guarded unwrap's
+         fault at default/O3. Ledger-context off keeps the MAIN raw
+         bind. Named walks already prove this through their purpose
+         gate, so only the R2 walk adds it here. *)
       emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun d ->
           let env = (name, d, RData) :: env in
           let needed = tx_fields_needed rest final in
@@ -1809,23 +1908,58 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
           project_field ~cell:d ~idx:cx.tx_idx (fun tx ->
               check_txinfo_cell ~txinfo:tx ~tag:cx.tx_tag ~arity:cx.tx_arity
                 ~needed (fun () ->
+                  let continue si_opt =
+                    match si_opt with
+                    | Some si when body_mentions_mint rest final ->
+                        derive_own_policy ~txinfo:tx ~scriptinfo:si
+                          ~found:(fun own ->
+                            emit_stmts ~path ~source_lines ~anchor_span ~env
+                              ~txinfo:tx ~is_r2 ~own_policy:(Some own) rest
+                              final ~k_result)
+                    | _ ->
+                        emit_stmts ~path ~source_lines ~anchor_span ~env
+                          ~txinfo:tx ~is_r2 ~own_policy:None rest final
+                          ~k_result
+                  in
                   match cx.si_idx with
+                  | Some idx when is_r2 && ledger_on () ->
+                      project_field ~cell:d ~idx (fun si ->
+                          (* Lane 79 (DEBT-R2-KARDA-DOUBLE-UNCONSTRDATA):
+                             only bodies that read an own-policy mint view
+                             need the opening: register this unwrap as the
+                             cell's opening so [derive_own_policy] reuses
+                             its tag and fields instead of unwrapping the
+                             same cell again. Bodies without a mint view
+                             keep the BASE expect_data_kind term, so their
+                             output is byte-identical to MAIN at every
+                             level. The fault set is unchanged on both
+                             arms: one checked unwrap with the same reject,
+                             named at -O0/-O1 and a guarded builtin fault
+                             at default/O3. *)
+                          if body_mentions_mint rest final then
+                            open_cell ~cell:si ~guard:true
+                              ~reject:
+                                "karda locked surface: the ScriptInfo is not \
+                                 a constructor"
+                              (fun _ -> continue (Some si))
+                          else
+                            let unwrapped = H.fresh_var "lk_si_constr" in
+                            expect_data_kind ~cell:si ~want:0
+                              ~reject:
+                                "karda locked surface: the ScriptInfo is not \
+                                 a constructor"
+                              ~unwrapped (continue (Some si)))
                   | Some idx when body_mentions_mint rest final ->
                       project_field ~cell:d ~idx (fun si ->
-                          derive_own_policy ~txinfo:tx ~scriptinfo:si
-                            ~found:(fun own ->
-                              emit_stmts ~path ~env ~txinfo:tx
-                                ~own_policy:(Some own) rest final ~k_result))
-                  | _ ->
-                      emit_stmts ~path ~env ~txinfo:tx ~own_policy:None rest
-                        final ~k_result)))
+                          continue (Some si))
+                  | _ -> continue None)))
   | CBind (name, value, vty) :: rest ->
       if vty = TBoolVec || vty = TStatic then
         (* A vector binding materializes nothing: its only consumers are
            reductions, which fused through the checker to the underlying
            LInVec (KRD-08). A static binding (M2) likewise never lowers. *)
-        emit_stmts ~path ~env ~txinfo ~own_policy rest final
-          ~k_result
+        emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
+          ~is_r2 rest final ~k_result
       else begin
         let repr =
           match value with
@@ -1833,6 +1967,7 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
           | other -> preferred_repr other
         in
         emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun v ->
-            emit_stmts ~path ~env:((name, v, repr) :: env)
-              ~txinfo ~own_policy rest final ~k_result)
+            emit_stmts ~path ~source_lines ~anchor_span
+              ~env:((name, v, repr) :: env)
+              ~txinfo ~own_policy ~is_r2 rest final ~k_result)
       end
