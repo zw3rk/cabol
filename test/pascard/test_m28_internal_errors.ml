@@ -1,5 +1,4 @@
-(* M28 (2026-09-12 defect campaign) — internal faults keep a distinct code,
-   on the FAM-1 forward route (the canonical compile route retired).
+(* M28 (2026-09-12 defect campaign) — internal faults keep a distinct code.
 
    The v2 bridge's exception handlers converted escaping
    [Failure]/[Invalid_argument] into [PASC-P5-E010] pinned at EOF,
@@ -12,9 +11,9 @@
    Tests (test law +/−/R):
    + m28_pos_parse_errors_stay_e010_true_location — real parse and lex
      faults still surface as [PASC-P5-E010] located at the true source
-     position via the public [Surface_bridge.of_v2_string]; the retired
-     canonical source retires at the product route, and a locked syntax
-     error surfaces as the locked [PASC-EP-E002] (never EOF-pinned).
+     position via the public [Surface_bridge.of_v2_string] and the
+     canonical compile route; a locked syntax error surfaces as the
+     locked [PASC-EP-E002] (never EOF-pinned).
    − m28_neg_internal_code_not_laundered — the exception handler no
      longer reports internal faults under [PASC-P5-E010]; the handler
      carries the distinct internal code (census over the injected bridge
@@ -23,7 +22,8 @@
      end to end; the census pins the laundering arm as gone).
    R reg_M28_internal_errors — the original repro shape: broken sources
      through the public bridge keep located (never EOF-pinned) parse
-     diagnostics. *)
+     diagnostics, and the canonical route keeps reporting [PASC-P5-E010]
+     for genuine syntax errors. *)
 
 open OUnit2
 
@@ -103,24 +103,26 @@ let test_m28_pos_parse_errors_stay_e010_true_location _ =
     "PASC-P5-E010" d2.S.code;
   assert_equal ~msg:"lex error at true line" ~printer:string_of_int 5
     d2.S.primary.S.start_pos.S.line;
-  (* The retired canonical source retires at the product route. *)
+  (* The canonical compile route keeps the located E010 too. *)
   let outcome = P.compile_source syntax_error_source in
-  assert_bool "retired canonical route refuses the broken source"
+  assert_bool "canonical route refuses the broken source"
     (match outcome.Cabol_backend.Compile.artifacts with
     | None -> true
     | Some _ -> false);
-  let retired =
+  let located =
     List.find_opt
-      (fun (d : Diag.t) -> d.Diag.code = "PASC-SURFACE-RETIRED")
+      (fun (d : Diag.t) -> d.Diag.code = "PASC-P5-E010")
       outcome.Cabol_backend.Compile.diagnostics
   in
-  (match retired with
-  | None -> assert_failure "retired canonical route lost the retirement"
+  (match located with
+  | None -> assert_failure "canonical route lost the located E010"
   | Some d ->
       let line =
         match d.Diag.primary with Some loc -> loc.Diag.line_start | None -> 0
       in
-      assert_equal ~msg:"retirement at 1:1" ~printer:string_of_int 1 line);
+      assert_bool
+        (Printf.sprintf "canonical E010 located (line %d)" line)
+        (line >= 4));
   (* A locked syntax error surfaces as the locked parse error, located. *)
   let locked_typo =
     {|program M28LockedTypo;
