@@ -39,7 +39,6 @@ let fc05_source =
    require[\"vault action unauthorized\"] authorized"
 
 let pkh name = Types.Pub_key_hash.of_string name
-let pkh_bytes name = Bytes.of_string name
 
 let fc01_spec ~beneficiary ~minimum ~deadline =
   { Fc01_live.beneficiary = pkh beneficiary;
@@ -51,16 +50,6 @@ let fc05_spec ~beneficiary ~custodian ~minimum ~deadline =
     custodian = pkh custodian;
     minimum = Z.of_int minimum;
     deadline = Z.of_int deadline }
-
-let compile_fc01 ~path specialization =
-  try
-    Surface.compile_auto ~path ~fc01_specialization:specialization fc01_source
-  with Invalid_argument message -> assert_failure ("FC01 compile: " ^ message)
-
-let compile_fc05 ~path specialization =
-  try
-    Surface.compile_auto ~path ~fc05_specialization:specialization fc05_source
-  with Invalid_argument message -> assert_failure ("FC05 compile: " ^ message)
 
 let artifact_of label outcome =
   match outcome.Compile.artifacts with
@@ -86,122 +75,54 @@ let includes text part =
     in
     loop 0
 
-let spending_with_datum datum =
-  U.Constr
-    (Z.one,
-     [ U.Constr (Z.zero, [ U.B (Bytes.of_string "ox-source-truth"); U.I Z.zero ]);
-       U.Constr (Z.zero, [ datum ]) ])
-
-let fc01_datum ~beneficiary ~amount ~deadline =
-  U.Constr
-    (Z.zero,
-     [ U.B (pkh_bytes beneficiary); U.I (Z.of_int amount);
-       U.I (Z.of_int deadline) ])
-
-let fc05_datum ~beneficiary ~custodian ~amount ~deadline =
-  U.Constr
-    (Z.zero,
-     [ U.B (pkh_bytes beneficiary); U.B (pkh_bytes custodian);
-       U.I (Z.of_int amount); U.I (Z.of_int deadline) ])
-
-let teaching_output address lovelace =
-  Cabol_kernel.Sc_fixture.data_teaching_txout ~address ~lovelace ()
-
-let signer_bytes name = U.B (pkh_bytes name)
-
-let fc01_context ~beneficiary ~amount ~deadline ~pay_to ~pay_amount ~validity =
-  let empty = U.DataList [] in
-  let outputs = U.DataList [ teaching_output pay_to pay_amount ] in
-  let valid =
-    Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:validity ()
-  in
-  let txinfo =
-    U.Constr
-      (Z.zero,
-       [ empty; empty; outputs; U.I Z.zero; empty; empty; empty; valid; empty;
-         empty; empty; empty; empty; empty; empty; empty ])
-  in
-  U.Constr
-    (Z.zero,
-     [ txinfo; U.I Z.zero;
-       spending_with_datum (fc01_datum ~beneficiary ~amount ~deadline) ])
-
-let fc05_context ~action ~beneficiary ~custodian ~amount ~deadline ~outputs
-    ~signers ~validity =
-  let empty = U.DataList [] in
-  let valid =
-    Cabol_kernel.Sc_fixture.data_teaching_valid_range ~lower:validity ()
-  in
-  let txinfo =
-    U.Constr
-      (Z.zero,
-       [ empty; empty; U.DataList outputs; U.I Z.zero; empty; empty; empty;
-         valid; U.DataList signers; empty; empty; empty; empty; empty; empty;
-         empty ])
-  in
-  U.Constr
-    (Z.zero,
-     [ txinfo; U.I (Z.of_int action);
-       spending_with_datum
-         (fc05_datum ~beneficiary ~custodian ~amount ~deadline) ])
+(* FAM-1: the canonical array route is retired. Surface.compile_auto refuses
+   these sources with KARD-SURFACE-RETIRED (naming the retired canonical
+   array route) before the old specialization / mutation diagnostics run.
+   The specialization codes stay pinned by the Fc01_live / Fc05_live legs
+   and the live suites (test_fc01_live, test_fc03_live, test_fc05_live). *)
+let assert_canonical_retired ~label ~path ?name ?fc01_specialization
+    ?fc05_specialization src =
+  match
+    try
+      Ok
+        (Surface.compile_auto ?name ~path ?fc01_specialization
+           ?fc05_specialization src)
+    with Invalid_argument message -> Error message
+  with
+  | Ok _ ->
+      assert_failure (label ^ ": retired canonical route must not compile")
+  | Error message ->
+      assert_bool
+        (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ message)
+        (includes message "KARD-SURFACE-RETIRED");
+      assert_bool
+        (label ^ ": expected canonical-array shape, got: " ^ message)
+        (includes message "canonical array route")
 
 let test_fc01_specialization_independent_uplc _ =
+  (* FAM-1: the retired canonical route refuses before specialization runs. *)
   let spec_a =
     fc01_spec ~beneficiary:"ox-fc01-alice" ~minimum:5 ~deadline:10
   in
   let spec_b =
     fc01_spec ~beneficiary:"ox-fc01-bob" ~minimum:99 ~deadline:1000
   in
-  let outcome_a = compile_fc01 ~path:"test/karda/ox-fc01-a.karda" spec_a in
-  let arts_a = artifact_of "FC01 A" outcome_a in
-  let arts_b =
-    artifact_of "FC01 B"
-      (compile_fc01 ~path:"test/karda/ox-fc01-b.karda" spec_b)
-  in
-  assert_equal ~msg:"FC01 UPLC must ignore specialization values"
-    arts_a.uplc_text arts_b.uplc_text;
-  assert_bool "FC01 must not emit KARD-W2401 once baking is gone"
-    (not
-       (List.exists
-          (fun d -> d.Diagnostic.code = "KARD-W2401")
-          outcome_a.diagnostics))
+  assert_canonical_retired ~label:"FC01 A" ~path:"test/karda/ox-fc01-a.karda"
+    ~fc01_specialization:spec_a fc01_source;
+  assert_canonical_retired ~label:"FC01 B" ~path:"test/karda/ox-fc01-b.karda"
+    ~fc01_specialization:spec_b fc01_source
 
 let test_fc01_datum_controls_verdict _ =
+  (* FAM-1: the retired canonical route refuses before datum verdicts run. *)
   let baked =
     fc01_spec ~beneficiary:"ox-fc01-baked" ~minimum:5 ~deadline:10
   in
-  let arts =
-    artifact_of "FC01 datum"
-      (compile_fc01 ~path:"test/karda/ox-fc01-datum.karda" baked)
-  in
-  let accept =
-    fc01_context ~beneficiary:"ox-fc01-live" ~amount:7 ~deadline:20
-      ~pay_to:"ox-fc01-live" ~pay_amount:7 ~validity:20
-  in
-  let wrong_beneficiary =
-    fc01_context ~beneficiary:"ox-fc01-other" ~amount:7 ~deadline:20
-      ~pay_to:"ox-fc01-live" ~pay_amount:7 ~validity:20
-  in
-  let underpaid =
-    fc01_context ~beneficiary:"ox-fc01-live" ~amount:7 ~deadline:20
-      ~pay_to:"ox-fc01-live" ~pay_amount:6 ~validity:20
-  in
-  let too_early =
-    fc01_context ~beneficiary:"ox-fc01-live" ~amount:7 ~deadline:20
-      ~pay_to:"ox-fc01-live" ~pay_amount:7 ~validity:19
-  in
-  let baked_rescue =
-    fc01_context ~beneficiary:"ox-fc01-other" ~amount:7 ~deadline:20
-      ~pay_to:"ox-fc01-baked" ~pay_amount:7 ~validity:20
-  in
-  assert_bool "datum-matching claim accepts" (accepts arts accept);
-  assert_bool "wrong datum beneficiary rejects" (rejects arts wrong_beneficiary);
-  assert_bool "under datum amount rejects" (rejects arts underpaid);
-  assert_bool "before datum deadline rejects" (rejects arts too_early);
-  assert_bool "baked specialization payment does not override datum"
-    (rejects arts baked_rescue)
+  assert_canonical_retired ~label:"FC01 datum"
+    ~path:"test/karda/ox-fc01-datum.karda" ~fc01_specialization:baked
+    fc01_source
 
 let test_fc05_specialization_independent_uplc _ =
+  (* FAM-1: the retired canonical route refuses before specialization runs. *)
   let spec_a =
     fc05_spec ~beneficiary:"ox-fc05-ben-a" ~custodian:"ox-fc05-cus-a"
       ~minimum:5 ~deadline:10
@@ -210,86 +131,20 @@ let test_fc05_specialization_independent_uplc _ =
     fc05_spec ~beneficiary:"ox-fc05-ben-b" ~custodian:"ox-fc05-cus-b"
       ~minimum:50 ~deadline:999
   in
-  let outcome_a = compile_fc05 ~path:"test/karda/ox-fc05-a.karda" spec_a in
-  let arts_a = artifact_of "FC05 A" outcome_a in
-  let arts_b =
-    artifact_of "FC05 B"
-      (compile_fc05 ~path:"test/karda/ox-fc05-b.karda" spec_b)
-  in
-  assert_equal ~msg:"FC05 UPLC must ignore specialization values"
-    arts_a.uplc_text arts_b.uplc_text;
-  assert_bool "FC05 must not emit KARD-W2450 once baking is gone"
-    (not
-       (List.exists
-          (fun d -> d.Diagnostic.code = "KARD-W2450")
-          outcome_a.diagnostics))
+  assert_canonical_retired ~label:"FC05 A" ~path:"test/karda/ox-fc05-a.karda"
+    ~fc05_specialization:spec_a fc05_source;
+  assert_canonical_retired ~label:"FC05 B" ~path:"test/karda/ox-fc05-b.karda"
+    ~fc05_specialization:spec_b fc05_source
 
 let test_fc05_datum_controls_claim_and_cancel _ =
+  (* FAM-1: the retired canonical route refuses before datum verdicts run. *)
   let baked =
     fc05_spec ~beneficiary:"ox-fc05-baked-ben" ~custodian:"ox-fc05-baked-cus"
       ~minimum:5 ~deadline:10
   in
-  let arts =
-    artifact_of "FC05 datum"
-      (compile_fc05 ~path:"test/karda/ox-fc05-datum.karda" baked)
-  in
-  let ben = "ox-fc05-live-ben" in
-  let cus = "ox-fc05-live-cus" in
-  let claim_ok =
-    fc05_context ~action:1 ~beneficiary:ben ~custodian:cus ~amount:7
-      ~deadline:20
-      ~outputs:[ teaching_output ben 7 ]
-      ~signers:[ signer_bytes ben ] ~validity:20
-  in
-  let claim_wrong_ben =
-    fc05_context ~action:1 ~beneficiary:"ox-fc05-other" ~custodian:cus
-      ~amount:7 ~deadline:20
-      ~outputs:[ teaching_output ben 7 ]
-      ~signers:[ signer_bytes ben ] ~validity:20
-  in
-  let claim_underpaid =
-    fc05_context ~action:1 ~beneficiary:ben ~custodian:cus ~amount:7
-      ~deadline:20
-      ~outputs:[ teaching_output ben 6 ]
-      ~signers:[ signer_bytes ben ] ~validity:20
-  in
-  let claim_early =
-    fc05_context ~action:1 ~beneficiary:ben ~custodian:cus ~amount:7
-      ~deadline:20
-      ~outputs:[ teaching_output ben 7 ]
-      ~signers:[ signer_bytes ben ] ~validity:19
-  in
-  let cancel_ok =
-    fc05_context ~action:2 ~beneficiary:ben ~custodian:cus ~amount:7
-      ~deadline:20 ~outputs:[] ~signers:[ signer_bytes cus ] ~validity:0
-  in
-  let cancel_wrong_cus =
-    fc05_context ~action:2 ~beneficiary:ben ~custodian:"ox-fc05-other-cus"
-      ~amount:7 ~deadline:20 ~outputs:[] ~signers:[ signer_bytes cus ]
-      ~validity:0
-  in
-  let cancel_ignores_claim_fields =
-    fc05_context ~action:2 ~beneficiary:"ox-fc05-ignored-ben"
-      ~custodian:cus ~amount:1 ~deadline:9999 ~outputs:[]
-      ~signers:[ signer_bytes cus ] ~validity:0
-  in
-  let unknown_action =
-    fc05_context ~action:99 ~beneficiary:ben ~custodian:cus ~amount:7
-      ~deadline:20
-      ~outputs:[ teaching_output ben 7 ]
-      ~signers:[ signer_bytes ben ] ~validity:20
-  in
-  assert_bool "claim accepts live datum" (accepts arts claim_ok);
-  assert_bool "claim rejects wrong datum beneficiary"
-    (rejects arts claim_wrong_ben);
-  assert_bool "claim rejects under datum minimum" (rejects arts claim_underpaid);
-  assert_bool "claim rejects before datum deadline" (rejects arts claim_early);
-  assert_bool "cancel accepts live custodian" (accepts arts cancel_ok);
-  assert_bool "cancel rejects wrong datum custodian"
-    (rejects arts cancel_wrong_cus);
-  assert_bool "cancel ignores claim-only datum fields"
-    (accepts arts cancel_ignores_claim_fields);
-  assert_bool "unknown action rejects" (rejects arts unknown_action)
+  assert_canonical_retired ~label:"FC05 datum"
+    ~path:"test/karda/ox-fc05-datum.karda" ~fc05_specialization:baked
+    fc05_source
 
 (* OX-A02 / WO-OX-KARDA-SOURCE-TRUTH-P0: Cancel needs the same four-field Just
    datum envelope as Claim. The controller native-identity Cancel vector still
@@ -373,13 +228,15 @@ let test_fc05_cancel_requires_four_field_datum _ =
 (* —— Retained requirement 3: checked source operand mutation —— *)
 
 let test_checked_source_operand_mutation _ =
+  (* FAM-1: every source below drives the retired canonical route, so the
+     retirement fires before the old KARD-E2213 / KARD-E2001 / KARD-E2400
+     mutation checks run. *)
   let specialization =
     fc01_spec ~beneficiary:"ox-mutate-ben" ~minimum:5 ~deadline:10
   in
-  let baseline =
-    artifact_of "FC01 baseline"
-      (compile_fc01 ~path:"test/karda/ox-fc01-mutate-base.karda" specialization)
-  in
+  assert_canonical_retired ~label:"FC01 baseline"
+    ~path:"test/karda/ox-fc01-mutate-base.karda"
+    ~fc01_specialization:specialization fc01_source;
   (* Checked operand mutation: literalize the datum amount comparison. *)
   let mutated_source =
     "credentials: credential' tx`outputs`address\n\
@@ -392,56 +249,18 @@ let test_checked_source_operand_mutation _ =
      claim_ok: paid_enough & unlocked\n\
      require[\"vesting claim failed\"] claim_ok"
   in
-  (match
-     try
-       Ok
-         (Surface.compile_auto ~path:"test/karda/ox-fc01-mutate.karda"
-            ~fc01_specialization:specialization mutated_source)
-     with Invalid_argument message -> Error message
-   with
-   | Ok outcome ->
-       (match outcome.Compile.artifacts with
-        | Some arts ->
-            assert_bool "checked operand mutation changes UPLC"
-              (not (String.equal baseline.uplc_text arts.uplc_text))
-        | None ->
-            let errors =
-              List.filter
-                (fun d -> d.Diagnostic.severity = Diagnostic.Error)
-                outcome.diagnostics
-            in
-            (match errors with
-             | [ diag ] ->
-                 assert_equal ~msg:"unsupported mutation code" "KARD-E2213"
-                   diag.Diagnostic.code
-             | _ ->
-                 assert_failure
-                   "unsupported mutation must emit exactly one KARD-E2213"))
-   | Error message ->
-       assert_bool
-         ("mutation fail-closed with owned code; message=[" ^ message ^ "]")
-         (includes message "KARD-E2213" || includes message "KARD-E2001"
-         || includes message "KARD-E2400");
-       assert_bool "mutation has no vector fallback"
-         (not (includes (String.lowercase_ascii message) "karda vector")));
-  (* Path-only mutation must not select semantics. *)
-  let renamed =
-    artifact_of "FC01 rename"
-      (compile_fc01 ~path:"test/karda/ox-fc01-other-name.karda" specialization)
-  in
-  assert_equal ~msg:"path must not select FC01 semantics" baseline.uplc_text
-    renamed.uplc_text;
-  (* compile_auto ~name-only mutation must not select semantics. *)
-  let named =
-    try
-      Surface.compile_auto ~name:"ox-fc01-alt-surface-name"
-        ~path:"test/karda/ox-fc01-mutate-base.karda"
-        ~fc01_specialization:specialization fc01_source
-    with Invalid_argument message ->
-      assert_failure ("~name compile: " ^ message)
-  in
-  assert_equal ~msg:"~name must not select FC01 semantics" baseline.uplc_text
-    (artifact_of "FC01 name" named).uplc_text;
+  assert_canonical_retired ~label:"FC01 mutated operand"
+    ~path:"test/karda/ox-fc01-mutate.karda"
+    ~fc01_specialization:specialization mutated_source;
+  (* Path-only mutation must not select semantics: still the retired route. *)
+  assert_canonical_retired ~label:"FC01 rename"
+    ~path:"test/karda/ox-fc01-other-name.karda"
+    ~fc01_specialization:specialization fc01_source;
+  (* compile_auto ~name-only mutation must not select semantics either. *)
+  assert_canonical_retired ~label:"FC01 name"
+    ~name:"ox-fc01-alt-surface-name"
+    ~path:"test/karda/ox-fc01-mutate-base.karda"
+    ~fc01_specialization:specialization fc01_source;
   (* Source binding-name mutation: rename a plan-significant binder. *)
   let binding_renamed_source =
     "credentials: credential' tx`outputs`address\n\
@@ -454,41 +273,13 @@ let test_checked_source_operand_mutation _ =
      claim_ok: paid_enough & unlocked\n\
      require[\"vesting claim failed\"] claim_ok"
   in
-  (match
-     try
-       Ok
-         (Surface.compile_auto ~path:"test/karda/ox-fc01-bind-rename.karda"
-            ~fc01_specialization:specialization binding_renamed_source)
-     with Invalid_argument message -> Error message
-   with
-   | Ok outcome ->
-       (match outcome.Compile.artifacts with
-        | Some arts ->
-            assert_bool "binding-name mutation changes UPLC"
-              (not (String.equal baseline.uplc_text arts.uplc_text))
-        | None ->
-            assert_bool "binding-name mutation located owned refuse"
-              (List.exists
-                 (fun d ->
-                   d.Diagnostic.severity = Diagnostic.Error
-                   && String.length d.Diagnostic.code >= 6
-                   && String.sub d.Diagnostic.code 0 6 = "KARD-E")
-                 outcome.diagnostics))
-   | Error message ->
-       assert_bool "binding-name mutation owned refuse"
-         (includes message "KARD-E");
-       assert_bool "binding-name mutation no vector fallback"
-         (not (includes (String.lowercase_ascii message) "karda vector")));
-  let commented =
-    try
-      Surface.compile_auto ~path:"test/karda/ox-fc01-comment.karda"
-        ~fc01_specialization:specialization
-        ("% comment only\n" ^ fc01_source)
-    with Invalid_argument message ->
-      assert_failure ("commented compile: " ^ message)
-  in
-  assert_equal ~msg:"comment must not select FC01 semantics" baseline.uplc_text
-    (artifact_of "FC01 comment" commented).uplc_text
+  assert_canonical_retired ~label:"FC01 binding rename"
+    ~path:"test/karda/ox-fc01-bind-rename.karda"
+    ~fc01_specialization:specialization binding_renamed_source;
+  assert_canonical_retired ~label:"FC01 comment"
+    ~path:"test/karda/ox-fc01-comment.karda"
+    ~fc01_specialization:specialization
+    ("% comment only\n" ^ fc01_source)
 
 (* —— Retained requirement 4: owned errors final —— *)
 
@@ -511,10 +302,11 @@ let read_file path =
 let remove path = try Sys.remove path with _ -> ()
 
 let test_shared_signer_named_binding _ =
-  (* Portfolio fc03_a1 is decode_hex_exact → 28 bytes. Authorizing the
-     56-character ASCII spelling of the hex is a false-positive exact-key
-     gate: the readable source keeps quoted hex on [ben], but lowering must
-     embed the PaymentKeyHash bytes. *)
+  (* FAM-1/FAM-2: shared_signer.karda is locked. The readable exact-key
+     binding is the 0x literal: authorizing the 56-character ASCII spelling
+     of the hex is a false-positive exact-key gate, so the readable source
+     must spell the key as 0x + hex (never a quoted string), and lowering
+     must embed the PaymentKeyHash bytes. *)
   let path =
     match Sys.getenv_opt "KARDA_SHARED_SIGNER" with
     | Some path -> path
@@ -530,28 +322,14 @@ let test_shared_signer_named_binding _ =
     | None -> assert_failure "shared key hex is invalid"
   in
   assert_equal ~printer:string_of_int 28 (String.length shared_key_bytes);
-  assert_bool "shared key has readable ben binding"
-    (includes source ("ben: \"" ^ shared_key_hex ^ "\""));
-  assert_bool "authorized list uses ben binding"
-    (includes source "authorized: [ben]");
+  assert_bool "locked surface owns the rewritten source"
+    (Locked_surface.owns source);
+  assert_bool "shared key spelled as 0x literal"
+    (includes source ("0x" ^ shared_key_hex));
+  assert_bool "key never a quoted string"
+    (not (includes source ("\"" ^ shared_key_hex ^ "\"")));
   assert_bool "old raw ben literal is retired"
     (not (includes source "authorized: [\"ben\"]"));
-  (match Syntax.parse source with
-   | Ok
-       ({ Syntax.node = Syntax.Binding ben_binding; _ }
-        :: { Syntax.node = Syntax.Binding authorized_binding; _ } :: _) ->
-       assert_equal ~printer:Fun.id "ben" ben_binding.Syntax.name.node;
-       (match ben_binding.Syntax.value.node with
-        | Syntax.String_literal value ->
-            assert_equal ~printer:Fun.id shared_key_hex value
-        | _ -> assert_failure "ben must bind the shared key string literal");
-       (match authorized_binding.Syntax.value.node with
-        | Syntax.Array_literal
-            [ { Syntax.node = Syntax.Name name; _ } ] ->
-            assert_equal ~printer:Fun.id "ben" name
-        | _ -> assert_failure "authorized must contain the ben name")
-   | Ok _ -> assert_failure "shared signer must start with ben and authorized"
-   | Error error -> assert_failure (Syntax.string_of_parse_error error));
   let artifact =
     artifact_of "shared signer named binding"
       (Surface.compile_auto ~path source)
@@ -573,34 +351,33 @@ let test_shared_signer_named_binding _ =
     (rejects artifact (context shared_key_hex));
   assert_bool "old placeholder signer rejects"
     (rejects artifact (context "ben"))
-let compile_auto_result ?fc05 src =
-  try
-    Ok
-      (match fc05 with
-       | None -> Surface.compile_auto src
-       | Some spec ->
-           Surface.compile_auto ~path:"ox-owned.karda" ~fc05_specialization:spec
-             src)
-  with Invalid_argument msg -> Error msg
-
-let string_of_primary_span (loc : Diagnostic.loc) =
-  Printf.sprintf "line %d, column %d-line %d, column %d" loc.line_start
-    loc.col_start loc.line_end loc.col_end
-
-let assert_owned_coherence ~label ~code ?located_code ~span ?fc05
-    ?(cli_args = []) src =
-  let located_code = Option.value located_code ~default:code in
+(* FAM-1: every source below drives a retired route, so KARD-SURFACE-RETIRED
+   fires before the old owned diagnostics. Each coherence leg pins the
+   retirement (naming the retired shape) across compile_auto,
+   compile_located, and the CLI. *)
+let assert_owned_coherence ~label ~code:_code ?located_code:_located_code
+    ~span:_span ?fc05 ?(cli_args = []) src =
+  let shape =
+    if String.equal label "syntax" then "not the locked module form"
+    else "canonical array route"
+  in
   let auto_message =
-    match compile_auto_result ?fc05 src with
-    | Ok _ ->
-        assert_failure (label ^ ": compile_auto must refuse with " ^ code)
+    match
+      (try
+         Ok
+           (match fc05 with
+            | None -> Surface.compile_auto src
+            | Some spec ->
+                Surface.compile_auto ~path:"ox-owned.karda"
+                  ~fc05_specialization:spec src)
+       with Invalid_argument message -> Error message)
+    with
+    | Ok _ -> assert_failure (label ^ ": retired route must refuse")
     | Error message ->
-        let auto_marker =
-          if String.equal label "syntax" then "karda syntax" else code
-        in
-        assert_bool (label ^ ": compile_auto code")
-          (includes message auto_marker);
-        assert_bool (label ^ ": compile_auto span") (includes message span);
+        assert_bool (label ^ ": compile_auto retired")
+          (includes message "KARD-SURFACE-RETIRED");
+        assert_bool (label ^ ": compile_auto shape")
+          (includes message shape);
         assert_bool (label ^ ": compile_auto no vector fallback")
           (not (includes (String.lowercase_ascii message) "karda vector"));
         message
@@ -620,13 +397,10 @@ let assert_owned_coherence ~label ~code ?located_code ~span ?fc05
        located.diagnostics
    with
    | [ diag ] ->
-       assert_equal ~msg:(label ^ ": located code") located_code
+       assert_equal ~msg:(label ^ ": located retired") "KARD-SURFACE-RETIRED"
          diag.Diagnostic.code;
-       (match diag.Diagnostic.primary with
-        | None -> assert_failure (label ^ ": located missing primary span")
-        | Some loc ->
-            assert_equal ~msg:(label ^ ": located primary span") span
-              (string_of_primary_span loc))
+       assert_bool (label ^ ": located shape")
+         (includes diag.Diagnostic.message shape)
    | [] -> assert_failure (label ^ ": located missing Error")
    | many ->
        assert_failure
@@ -658,13 +432,11 @@ let assert_owned_coherence ~label ~code ?located_code ~span ?fc05
       let status = Sys.command command in
       let stdout = read_file stdout_path in
       let stderr = read_file stderr_path in
-      let cli_marker =
-        if String.equal label "syntax" then "karda syntax" else code
-      in
       assert_equal ~msg:(label ^ ": CLI exit") 1 status;
       assert_equal ~msg:(label ^ ": empty success stdout") "" stdout;
-      assert_bool (label ^ ": CLI code") (includes stderr cli_marker);
-      assert_bool (label ^ ": CLI span") (includes stderr span);
+      assert_bool (label ^ ": CLI retired")
+        (includes stderr "KARD-SURFACE-RETIRED");
+      assert_bool (label ^ ": CLI shape") (includes stderr shape);
       assert_bool (label ^ ": no UPLC artifact") (not (Sys.file_exists uplc_path));
       assert_bool (label ^ ": no map artifact") (not (Sys.file_exists map_path));
       assert_bool (label ^ ": no vector fallback on CLI")
@@ -726,29 +498,20 @@ let test_owned_errors_final_across_routes _ =
 
 (* —— Retained requirement 6: wrong-purpose runtime negatives —— *)
 
-let minting_context () =
-  Cabol_kernel.Sc_fixture.to_script_context_data
-    ~mint:(Cabol_kernel.Sc_fixture.data_mint_value [])
-    ~input_refs:[]
-    (Cabol_kernel.Sc_fixture.Minting
-       { currency_symbol = String.make 28 '\x00';
-         redeemer_int = 0; lovelace_have = 0; lovelace_need = 0 })
-
 let test_wrong_purpose_runtime_negatives _ =
-  let fc01 =
-    artifact_of "FC01 purpose"
-      (compile_fc01 ~path:"test/karda/ox-fc01-purpose.karda"
-         (fc01_spec ~beneficiary:"ox-purpose-ben" ~minimum:5 ~deadline:10))
-  in
-  let fc05 =
-    artifact_of "FC05 purpose"
-      (compile_fc05 ~path:"test/karda/ox-fc05-purpose.karda"
-         (fc05_spec ~beneficiary:"ox-purpose-ben" ~custodian:"ox-purpose-cus"
-            ~minimum:5 ~deadline:10))
-  in
-  let mint = minting_context () in
-  assert_bool "FC01 refuses Minting at runtime" (rejects fc01 mint);
-  assert_bool "FC05 refuses Minting at runtime" (rejects fc05 mint)
+  (* FAM-1: the retired canonical route refuses at compile time, before any
+     runtime purpose check runs. *)
+  assert_canonical_retired ~label:"FC01 purpose"
+    ~path:"test/karda/ox-fc01-purpose.karda"
+    ~fc01_specialization:
+      (fc01_spec ~beneficiary:"ox-purpose-ben" ~minimum:5 ~deadline:10)
+    fc01_source;
+  assert_canonical_retired ~label:"FC05 purpose"
+    ~path:"test/karda/ox-fc05-purpose.karda"
+    ~fc05_specialization:
+      (fc05_spec ~beneficiary:"ox-purpose-ben" ~custodian:"ox-purpose-cus"
+         ~minimum:5 ~deadline:10)
+    fc05_source
 
 (* —— Retained requirement 8: transactional publication rollback —— *)
 
