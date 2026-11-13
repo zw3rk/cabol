@@ -96,29 +96,51 @@ let assert_named_check label (code, stdout, stderr) =
     && contains blob "Encountered error term"
     && not (contains blob "Type mismatch"))
 
-let dispatch_path =
+(** Pre-rewrite FC05 dispatch (one Constr claim/cancel Horn program). The
+    shipped dispatch.clog is a locked module since the FAM-1 rewrite; this
+    older-route program is byte-identical to the pre-rewrite source (verified
+    against d76427e0d^) and keeps the ledger-shape cells on the public
+    [cardalog compile] older route until parity. CARDALOG_FC05_DISPATCH
+    still overrides the source for ad-hoc runs. *)
+let legacy_dispatch_source =
+  "% FC05 vault \xe2\x80\x94 one Constr claim/cancel Horn program (marker: selected_claim/selected_cancel).\n"
+  ^ "% Redeemer: Constr 0 [] Claim, Constr 1 [] Cancel. Spending Just-datum:\n"
+  ^ "% Constr 0 [beneficiary bytes, custodian bytes, deadline int, minimum int].\n"
+  ^ "% Claim reads beneficiary/deadline/minimum; Cancel reads custodian only.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred tx_redeemer_constr(integer::out) is semidet.\n"
+  ^ "pred claim_tag(integer::in) is semidet.\n"
+  ^ "pred cancel_tag(integer::in) is semidet.\n"
+  ^ "pred vault_datum(payment_key_hash::out, payment_key_hash::out, integer::out, integer::out) is semidet.\n"
+  ^ "pred tx_validity_lower(integer::out) is semidet.\n"
+  ^ "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n"
+  ^ "pred selected_claim(integer::out) is semidet.\n"
+  ^ "pred selected_cancel(integer::out) is semidet.\n"
+  ^ "pred fc05_claim(integer::out, integer::out) is semidet.\n"
+  ^ "pred fc05_cancel(payment_key_hash::out) is semidet.\n"
+  ^ "\n"
+  ^ "claim_tag(0).\n"
+  ^ "cancel_tag(1).\n"
+  ^ "\n"
+  ^ "selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).\n"
+  ^ "selected_cancel(Action) :- tx_redeemer_constr(Action), cancel_tag(Action).\n"
+  ^ "fc05_claim(Paid, Lower) :- selected_claim(Action), vault_datum(Ben, Cust, Deadline, Minimum), tx_signatory(Ben), sum(tx_output(Ben, Amount), Amount, Paid), Paid >= Minimum, tx_validity_lower(Lower), Lower >= Deadline.\n"
+  ^ "fc05_cancel(Pkh) :- selected_cancel(Action), vault_datum(Ben, Pkh, Deadline, Minimum), tx_signatory(Pkh).\n"
+
+let dispatch_source =
   match Sys.getenv_opt "CARDALOG_FC05_DISPATCH" with
-  | Some path when Sys.file_exists path -> path
-  | _ ->
-      let rel =
-        "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog"
-      in
-      let from_cwd = Filename.concat (Sys.getcwd ()) rel in
-      if Sys.file_exists from_cwd then from_cwd
-      else
-        Filename.concat
-          (Filename.dirname Sys.argv.(0))
-          (Filename.concat "../../../../" rel)
+  | Some path when Sys.file_exists path -> read_file path
+  | _ -> legacy_dispatch_source
 
 let compile_dispatch () =
-  let source = read_file dispatch_path in
+  let source = dispatch_source in
   let out = Surface.compile ~name:"ledgershape-fc05" source in
   match out.Compile.artifacts with
   | Some arts when not (Diagnostic.has_error out.diagnostics) ->
       arts.Backend_artifacts.uplc_text
   | _ ->
       assert_failure
-        (Printf.sprintf "dispatch %s: compile failed: %s" dispatch_path
+        (Printf.sprintf "dispatch legacy: compile failed: %s"
            (String.concat "; "
               (List.map Diagnostic.to_string out.diagnostics)))
 

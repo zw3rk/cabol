@@ -100,24 +100,75 @@ let audit_bounded () =
         ~uplc_text:artifact.Tooling.uplc_text
         artifact.Tooling.source_map
 
-let audit_typed ~label rel =
-  let path = Filename.concat root rel in
-  let source = read path in
-  match FP.try_typed_residual_with ~filename:rel source with
-  | None -> assert_failure (label ^ ": no route claimed " ^ rel)
+let audit_typed_source ~label ~source_name source =
+  match FP.try_typed_residual_with ~filename:source_name source with
+  | None -> assert_failure (label ^ ": no route claimed " ^ source_name)
   | Some outcome ->
       let uplc_text, map_text = backend_artifact ~label outcome in
-      check_artifact ~label ~source_name:rel ~source_content:source ~uplc_text
+      check_artifact ~label ~source_name ~source_content:source ~uplc_text
         map_text
 
+let audit_typed ~label rel =
+  let path = Filename.concat root rel in
+  audit_typed_source ~label ~source_name:rel (read path)
+
+(** Pre-rewrite older-route programs. The shipped fc05-claim, fc05-dispatch
+    and shared_valid_from files are locked modules since the FAM-1 rewrite;
+    these inlines keep the typed-port position pins on the older canonical
+    route until parity. The claim's key atom is spelled as the validated
+    56-hex key (bare atoms in key slots are E2013); the sources are otherwise
+    byte-identical to the pre-rewrite files (d76427e0d^, 4349fc7ea^). *)
+let legacy_fc05_claim =
+  "% FC05 claim \xe2\x80\x94 typed family port (marker: fc05_claim).\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred beneficiary(payment_key_hash::in) is semidet.\n"
+  ^ "pred tx_validity_lower(integer::out) is semidet.\n"
+  ^ "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n"
+  ^ "pred fc05_claim(integer::out, integer::out) is semidet.\n" ^ "\n"
+  ^ "beneficiary(\"62656e5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f\").\n"
+  ^ "\n" ^ "fc05_claim(Paid, Lower) :-\n" ^ "  beneficiary(Ben),\n"
+  ^ "  tx_signatory(Ben),\n"
+  ^ "  sum(tx_output(Ben, Amount), Amount, Paid),\n"
+  ^ "  Paid >= 40,\n" ^ "  tx_validity_lower(Lower),\n"
+  ^ "  Lower >= 1000.\n"
+
+let legacy_fc05_dispatch =
+  "% FC05 vault \xe2\x80\x94 one Constr claim/cancel Horn program (marker: selected_claim/selected_cancel).\n"
+  ^ "% Redeemer: Constr 0 [] Claim, Constr 1 [] Cancel. Spending Just-datum:\n"
+  ^ "% Constr 0 [beneficiary bytes, custodian bytes, deadline int, minimum int].\n"
+  ^ "% Claim reads beneficiary/deadline/minimum; Cancel reads custodian only.\n"
+  ^ "pred tx_signatory(payment_key_hash::out) is nondet.\n"
+  ^ "pred tx_redeemer_constr(integer::out) is semidet.\n"
+  ^ "pred claim_tag(integer::in) is semidet.\n"
+  ^ "pred cancel_tag(integer::in) is semidet.\n"
+  ^ "pred vault_datum(payment_key_hash::out, payment_key_hash::out, integer::out, integer::out) is semidet.\n"
+  ^ "pred tx_validity_lower(integer::out) is semidet.\n"
+  ^ "pred tx_output(payment_key_hash::out, integer::out) is nondet.\n"
+  ^ "pred selected_claim(integer::out) is semidet.\n"
+  ^ "pred selected_cancel(integer::out) is semidet.\n"
+  ^ "pred fc05_claim(integer::out, integer::out) is semidet.\n"
+  ^ "pred fc05_cancel(payment_key_hash::out) is semidet.\n" ^ "\n"
+  ^ "claim_tag(0).\n" ^ "cancel_tag(1).\n" ^ "\n"
+  ^ "selected_claim(Action) :- tx_redeemer_constr(Action), claim_tag(Action).\n"
+  ^ "selected_cancel(Action) :- tx_redeemer_constr(Action), cancel_tag(Action).\n"
+  ^ "fc05_claim(Paid, Lower) :- selected_claim(Action), vault_datum(Ben, Cust, Deadline, Minimum), tx_signatory(Ben), sum(tx_output(Ben, Amount), Amount, Paid), Paid >= Minimum, tx_validity_lower(Lower), Lower >= Deadline.\n"
+  ^ "fc05_cancel(Pkh) :- selected_cancel(Action), vault_datum(Ben, Pkh, Deadline, Minimum), tx_signatory(Pkh).\n"
+
+let legacy_shared_valid_from =
+  "% shared_valid_from.clog \xe2\x80\x94 typed family port (marker: shared_valid_from).\n"
+  ^ "pred tx_validity_lower(integer::out) is semidet.\n"
+  ^ "pred shared_valid_from() is semidet.\n" ^ "\n"
+  ^ "shared_valid_from() :- tx_validity_lower(L), L >= 1000.\n"
+
 let test_typed_ports _ =
-  audit_typed ~label:"fc05-claim"
-    "examples/family/contracts/FC05-vault-claim-cancel/cardalog/claim.clog";
-  audit_typed ~label:"fc05-dispatch"
-    "examples/family/contracts/FC05-vault-claim-cancel/cardalog/dispatch.clog";
+  audit_typed_source ~label:"fc05-claim"
+    ~source_name:"fc05-claim-legacy.clog" legacy_fc05_claim;
+  audit_typed_source ~label:"fc05-dispatch"
+    ~source_name:"fc05-dispatch-legacy.clog" legacy_fc05_dispatch;
   audit_typed ~label:"fc06-dispatch"
     "examples/family/contracts/FC06-htlc-hashlock/cardalog/dispatch.clog";
-  audit_typed ~label:"validity-only" "examples/cardalog/shared_valid_from.clog"
+  audit_typed_source ~label:"validity-only"
+    ~source_name:"shared_valid_from-legacy.clog" legacy_shared_valid_from
 
 (* The line-surface always-accept leg's site is the statement's own source
    line. The construct sits on line 4 here, so every located segment must
