@@ -154,12 +154,12 @@ and [M2 evidence](critical-review/midnight-membership-reverse-eng-2026-10-04/EVI
 M1, M2a, M2b and the testable M3 scope have landed. Per-generation insert wires
 and DATA field widening are fixed. Slice 3b (`2ee245ef2c`) landed the
 wide-value transcript builder check
-(`test_midnight_map_wide_value_transcript_builder_accepted` in
+(`test_midnight_map_lookup_builder_wide_claim` in
 `test/test_midnight.ml` for an 8-byte `Uint<64>` map value with
 `byte_length = 8`), the M4 positive replay-input bundle
 (`test/golden/midnight/map_insert_abi/replay.valid.json` validated through
 `Backend.official_replay_input_validation_json` in
-`test_midnight_m4_map_insert_abi_replay_valid_bundle`, covering replay-input
+`test_midnight_map_insert_positive_bundle`, covering replay-input
 validation rather than proof-output verification), unrolled `PERFORM`
 map-insert key-policy coverage
 (`test_midnight_map_insert_unrolled_perform_key_policy`), and retired the 7
@@ -241,17 +241,19 @@ proof-runner profile remains `ledger-v8` (`8.0.3`) + `zkir` `2.1.0`.
 **What now works opt-in (`--ir-major 3` / `--zkir-version 3.0` /
 `CABOL_MIDNIGHT_IR_MAJOR=3` / `CABOL_MIDNIGHT_ZKIR_VERSION=3.0` /
 `?ir_major:3`):** `IrSource` v3 JSON envelope (`version: {major: 3,
-minor: 0}`, typed `inputs: [{name, type}]` across the 5 `Midnight_ir.zkir_v3_type`
-constructors and 7 serialized `IrType` spellings — `NativeField`, `Bit`,
-`NativePoint`, `Scalar<BLS12-381>`, `Scalar<Jubjub>`, `Point<BLS12-381>`,
-`Point<Jubjub>` — plus `do_communications_commitment`), `declare_pub_input` +
-`pi_skip` fused into `impact {guard, inputs}`, the 7 v3-only opcodes in
-`src/midnight/direct_zkir_emit.ml` and `src/midnight/zkir_binary_emit.ml`
-(`div_mod_power_of_two`, `reconstitute_field`, `ec_add`, `ec_mul`,
-`ec_mul_generator`, `hash_to_curve`, `transient_hash`), authentic
-`ir-source[v3-generic]` postcard binary `.bzkir` emission in
-`src/midnight/zkir_binary_emit.ml` (`Zkir_binary_emit.serialize_json_text`),
-and the v9 / ZKIR v3 toolchain profile fixture
+minor: 0}`, typed `inputs: [{name, type}]` and `outputs`, `Midnight_ir.zkir_v3_type`
+with 15 IR type constructors in `src/midnight/midnight_ir.ml`, and
+`do_communications_commitment`), `declare_pub_input` + `pi_skip` fused into
+`impact {guard, inputs}`, authentic `ir-source[v3-generic]` binary `.bzkir`
+emission in `src/midnight/zkir_binary_emit.ml`
+(`Zkir_binary_emit.serialize_json_text`, encoding the 7 upstream `zkir-v3`
+`IrType` discriminants — `Scalar<BLS12-381>`, `Bytes<32>`, `Point<Jubjub>`,
+`Scalar<Jubjub>`, `Point<Secp256k1>`, `Base<Secp256k1>`, `Scalar<Secp256k1>` —
+and all 33 `zkir-v3` `Instruction` discriminants `0..32`, including the 9
+v3-specific opcodes `encode`, `impact`, `into_coordinates`,
+`from_coordinates`, `into_bytes32`, `from_bytes32`, `bytes32_into_low_high`,
+`bytes32_from_low_high`, and `jubjub_scalar_from_native`), and the v9 / ZKIR
+v3 toolchain profile fixture
 `test/midnight_product/fixtures/profile-v9-zkir-v3.json` with
 `Backend.compile_to_directory` key-generation lifecycle wiring (verified with
 a mock 3.x CLI in `test/test_midnight_zkir_v3_ledger_v9.ml`, 45/45 tests;
