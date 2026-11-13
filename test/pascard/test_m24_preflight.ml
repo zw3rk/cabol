@@ -1,4 +1,6 @@
-(* M24 (2026-09-12 defect campaign) — route-preflight token fold.
+(* M24 (2026-09-12 defect campaign) — route-preflight token fold, on the
+   locked surface (FAM-1 forward form; the retired script-record and
+   canonical subjects retire at the product route).
 
    The old fold ended in [try … with _ -> init]: any unexpected preflight
    exception was swallowed and route selection silently degraded to the
@@ -8,8 +10,8 @@
 
    Tests (test law +/−/R):
    + m24_pos_preflight_routes_both_families — corrected behavior end to end:
-     both current v2 families still classify and compile through the public
-     route after the fix.
+     locked subjects still classify and compile through the public route
+     after the fix.
    − m24_neg_no_blanket_preflight_catch — the swallow shape
      ([with _ -> init] around the preflight fold) is gone from the route
      owner source; the fold's only intended failure is the narrowed
@@ -17,11 +19,11 @@
      construction (census assertion over the injected source dep — the
      blanket catch was unreachable from any real input because the lexer
      only raises [Lexer.Error], so no CLI/library input can inject it).
-   R reg_M24_preflight_fold — the original repro: a clean script-record and
-     canonical pair keep their classifications and compile, and a
-     script-record source with a mid-body lex error is still owned by the
-     script-record route (located parse refusal), never silently
-     reclassified to the canonical family. *)
+   R reg_M24_preflight_fold — the original repro on locked subjects: clean
+     locked sources compile, and a locked source with a mid-body lex error
+     is loudly refused (the locked lexer cannot tokenize it, so the
+     chooser fallback retires it at 1:1 with no artifact) — never silently
+     reclassified to a compiling family. *)
 
 open OUnit2
 
@@ -29,59 +31,82 @@ module Diag = Cabol_backend.Diagnostic
 module Compile = Cabol_backend.Compile
 module P = Cabol_pascard.Pascard
 
-let script_record_source =
-  {|program M24ScriptRecord;
-plutus v3
-purpose spending
-type GiftDatum record beneficiary:PubKeyHash
-params Context: ScriptContext of GiftDatum
-redeemer _
+let locked_datum_source =
+  {|program M24LockedDatum;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  D = record
+    beneficiary: PaymentKeyHash;
+  end;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+  Dd: D;
+
 begin
-  require Context.Tx.SignedBy(Context.Datum.beneficiary);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  Dd :=
+    SpendScript.Datum as D;
+
+  require(SignedBy(ctx.TxInfo, Dd.beneficiary));
   accept
 end.|}
 
-let script_record_lex_error_source =
-  (* Lex error (`) partway through the body: the preflight fold must stop at
-     the intended [Lexer.Error] with the tokens seen so far — the [params …
-     : ScriptContext] header already classifies the source — and the refusal
-     stays a parse-family diagnostic. The removed blanket catch would have
-     reset even a genuinely unexpected exception to "no tokens" (canonical
-     family), silently misrouting. *)
-  {|program M24ScriptRecordLexError;
-plutus v3
-purpose spending
-type GiftDatum record beneficiary:PubKeyHash
-params Context: ScriptContext of GiftDatum
-redeemer _
+let locked_lex_error_source =
+  (* Lex error (`) partway through the body: the locked lexer cannot
+     tokenize it, so the chooser fallback loudly retires the source at
+     1:1 with no artifact. The removed blanket catch would have reset
+     even a genuinely unexpected exception to "no tokens", silently
+     misrouting. *)
+  {|program M24LockedLexError;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
 begin
-  require Context.Tx.SignedBy(Context.Datum.beneficiary);
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
   `
-end.|}
-
-let canonical_source =
-  {|program M24Canonical;
-params Context
-const ben: PaymentKeyHash = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3";
-begin
-  require Context.Tx.SignedBy(ben);
   accept
 end.|}
+
+let locked_minimal_source =
+  {|program M24LockedMinimal;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  SpendScript: PlutusV3.SpendingScript;
+
+begin
+  SpendScript :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+
+  accept
+end.|}
+
+let assert_compiles_clean ~label src =
+  let out = P.compile_source src in
+  assert_bool (label ^ " compiles")
+    (match out.Compile.artifacts with Some _ -> true | None -> false);
+  assert_bool (label ^ ": no error diagnostics")
+    (not (Diag.has_error out.Compile.diagnostics))
 
 let test_m24_pos_preflight_routes_both_families _ =
-  (* Canonical family: no script-record tokens → canonical owner compiles. *)
-  let canonical = P.compile_source canonical_source in
-  assert_bool "canonical family compiles"
-    (match canonical.Compile.artifacts with Some _ -> true | None -> false);
-  assert_bool "canonical family: no error diagnostics"
-    (not (Diag.has_error canonical.Compile.diagnostics));
-  (* Script-record family: [params … : ScriptContext] tokens → Menhir owner
-     compiles. Both legs prove the cons+rev preflight fold still classifies. *)
-  let script_record = P.compile_source script_record_source in
-  assert_bool "script-record family compiles"
-    (match script_record.Compile.artifacts with Some _ -> true | None -> false);
-  assert_bool "script-record family: no error diagnostics"
-    (not (Diag.has_error script_record.Compile.diagnostics))
+  (* Locked subjects: datum and minimal shapes both classify and compile.
+     Both legs prove the cons+rev preflight fold still classifies. *)
+  assert_compiles_clean ~label:"locked datum family" locked_datum_source;
+  assert_compiles_clean ~label:"locked minimal family" locked_minimal_source
 
 (* Injected by the dune stanza — absence is a hard failure, not a skip. *)
 let route_owner_source =
@@ -118,35 +143,27 @@ let test_m24_neg_no_blanket_preflight_catch _ =
     (contains ~sub:"exception Lexer.Error _ -> acc" route_owner_source)
 
 let test_reg_M24_preflight_fold _ =
-  (* Original repro, kept passing: clean sources classify oppositely and
-     both compile. *)
-  assert_bool "script-record source compiles"
-    (match (P.compile_source script_record_source).Compile.artifacts with
-    | Some _ -> true
-    | None -> false);
-  assert_bool "canonical source compiles"
-    (match (P.compile_source canonical_source).Compile.artifacts with
-    | Some _ -> true
-    | None -> false);
-  (* … and a mid-body lex error in a script-record source is owned by the
-     script-record route (located parse refusal), never silently
-     reclassified to the canonical family by a swallowed preflight
-     exception. *)
-  let outcome = P.compile_source script_record_lex_error_source in
-  assert_bool "lex-broken script-record source refuses"
+  (* Original repro on locked subjects: clean sources compile. *)
+  assert_compiles_clean ~label:"locked datum" locked_datum_source;
+  assert_compiles_clean ~label:"locked minimal" locked_minimal_source;
+  (* … and a mid-body lex error in a locked source is loudly refused with
+     no artifact — never silently reclassified to a compiling family by a
+     swallowed preflight exception. *)
+  let outcome = P.compile_source locked_lex_error_source in
+  assert_bool "lex-broken locked source refuses"
     (match outcome.Compile.artifacts with None -> true | Some _ -> false);
-  assert_bool "lex-broken script-record source reports an error"
+  assert_bool "lex-broken locked source reports an error"
     (Diag.has_error outcome.Compile.diagnostics);
-  let codes =
-    List.map (fun (d : Diag.t) -> d.Diag.code) outcome.Compile.diagnostics
+  let errors =
+    List.filter
+      (fun (d : Diag.t) -> d.Diag.severity = Diag.Error)
+      outcome.Compile.diagnostics
   in
-  assert_bool
-    ("refusal stays in the parse diagnostic family, got: "
-    ^ String.concat ", " codes)
-    (List.exists
-       (fun code ->
-         code = "PASC-P5-E010" || code = "PC-PARSE" || code = "PASC-E1001")
-       codes)
+  assert_equal ~msg:"lex-broken locked source: exactly one error" 1
+    (List.length errors);
+  let diag = List.hd errors in
+  assert_equal ~msg:"lex-broken locked source: chooser fallback retires"
+    "PASC-SURFACE-RETIRED" diag.Diag.code
 
 let () =
   run_test_tt_main
