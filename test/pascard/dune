@@ -155,7 +155,7 @@
 (copy_files# ../family/family_frozen_data.ml)
 (copy_files# ../family/family_strict_json.ml)
 
-; Test-local bound accept vectors + FC04/FC05 public compile profile.
+; Locked-port bound accept vectors + FC04/FC05 public compile profile.
 (test
  (name test_family_public_blockers)
  (modules test_family_public_blockers family_frozen_data family_strict_json)
@@ -163,14 +163,26 @@
    ounit2 unix yojson)
  (deps
   ../../src/pascard/pascard_main.exe
-  ../../test/family/frozen_semantic_cases.json)
+  ../../test/family/frozen_semantic_cases.json
+  ../../examples/family/contracts/FC01-vesting/pascard/claim.pascard
+  ../../examples/family/contracts/FC01-vesting/pascard/port.pascard
+  ../../examples/family/contracts/FC01-vesting/pascard/refund.pascard
+  ../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard)
  (package cabol)
  (action
   (setenv PASCARD_PUBLIC_CLI %{dep:../../src/pascard/pascard_main.exe}
    (setenv PASCARD_FROZEN_SEMANTIC
     %{dep:../../test/family/frozen_semantic_cases.json}
-    (setenv OUNIT_RUNNER sequential
-     (run %{test}))))))
+    (setenv PASCARD_FC01_CLAIM
+     %{dep:../../examples/family/contracts/FC01-vesting/pascard/claim.pascard}
+     (setenv PASCARD_FC01_PORT
+      %{dep:../../examples/family/contracts/FC01-vesting/pascard/port.pascard}
+      (setenv PASCARD_FC01_REFUND
+       %{dep:../../examples/family/contracts/FC01-vesting/pascard/refund.pascard}
+       (setenv PASCARD_FC07_PORT
+        %{dep:../../examples/family/contracts/FC07-gift-simple/pascard/port.pascard}
+        (setenv OUNIT_RUNNER sequential
+         (run %{test}))))))))))
 
 ; Enrolled FC00 public compile vs exact frozen ABI bytes (regression).
 (test

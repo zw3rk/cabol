@@ -1,8 +1,9 @@
 (* FE-only family public gates.
-   Accept cases compile test-local sources with explicit typed
-   PaymentKeyHash consts (no implicit name hashing, no enrolled-source
-   assertions). FC04/FC05 public-profile compiles must write empty stderr
-   and a real non-stub CIP-57 blueprint. *)
+   Accept cases compile the enrolled locked-surface ports (FAM-1 forward
+   surface; single source of truth with the rewrite batches). FC02/FC04/FC05
+   still pin the retired canonical route and stay red until the controller
+   picks their decision-draft options. FC04/FC05 public-profile compiles
+   must write empty stderr and a real non-stub CIP-57 blueprint. *)
 
 open OUnit2
 open Cabol_pascard
@@ -28,56 +29,30 @@ let frozen_path =
   port_path "PASCARD_FROZEN_SEMANTIC"
     "test/family/frozen_semantic_cases.json"
 
-(* Census identities as quoted 56-hex PaymentKeyHash consts. The frontend
-   must not invent this mapping from a bare name. *)
-let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
-let cust_hex = "08b1ca5b493e2d4ef6ae737a9e518d17db494d82f1718016436459f4"
+(* Census identity as quoted 56-hex PaymentKeyHash consts. The frontend
+   must not invent this mapping from a bare name. The ben/cust census
+   identities now live in the enrolled locked ports (FAM-2 typed consts). *)
 let owner_hex = "0ee8ca78eff349572602f0a40c7937d8e4f8af60d8d039aeb3dcf898"
 
 let pkh_const name hex =
   Printf.sprintf "const %s: PaymentKeyHash = \"%s\";" name hex
 
+(* Locked-surface accept vectors: the enrolled b1 rewrite ports. Their
+   frozen accept verdicts are pinned by the pairs-1a verdict battery. *)
 let fc01_claim_bound =
-  Printf.sprintf
-    {|program FamilyVestingClaim;
-params Context
-%s
-begin
-  require Context.Tx.SignedBy(ben);
-  require Context.Validity.StartsAtOrAfter(1000);
-  accept
-end.
-|}
-    (pkh_const "ben" ben_hex)
+  read_file
+    (port_path "PASCARD_FC01_CLAIM"
+       "examples/family/contracts/FC01-vesting/pascard/claim.pascard")
 
 let fc01_port_bound =
-  Printf.sprintf
-    {|program FamilyVesting;
-params Context
-type VestingDatum record
-  beneficiary: PaymentKeyHash;
-  deadline: Integer;
-end;
-%s
-begin
-  require Context.Tx.SignedBy(ben);
-  require Context.Validity.StartsAtOrAfter(Datum.deadline);
-  accept
-end.
-|}
-    (pkh_const "ben" ben_hex)
+  read_file
+    (port_path "PASCARD_FC01_PORT"
+       "examples/family/contracts/FC01-vesting/pascard/port.pascard")
 
 let fc01_refund_bound =
-  Printf.sprintf
-    {|program FamilyVestingRefund;
-params Context
-%s
-begin
-  require Context.Tx.SignedBy(cust);
-  accept
-end.
-|}
-    (pkh_const "cust" cust_hex)
+  read_file
+    (port_path "PASCARD_FC01_REFUND"
+       "examples/family/contracts/FC01-vesting/pascard/refund.pascard")
 
 let fc02_bound =
   Printf.sprintf
@@ -93,16 +68,9 @@ end.
     (pkh_const "owner" owner_hex)
 
 let fc07_bound =
-  Printf.sprintf
-    {|program FamilyGiftSimple;
-params Context
-%s
-begin
-  require Context.Tx.SignedBy(ben);
-  accept
-end.
-|}
-    (pkh_const "ben" ben_hex)
+  read_file
+    (port_path "PASCARD_FC07_PORT"
+       "examples/family/contracts/FC07-gift-simple/pascard/port.pascard")
 
 let fc04_local =
   {|program FamilyOneShotMint;
