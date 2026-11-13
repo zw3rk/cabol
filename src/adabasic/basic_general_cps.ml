@@ -311,7 +311,8 @@ let try_compile_with ?requested_optimization
               let supply = Pure.make_supply () in
               let info =
                 { Pure.supply = supply;
-                  Pure.enum_index = Pure.enum_index_of contract }
+                  Pure.enum_index = Pure.enum_index_of contract;
+                  Pure.policy = check_policy }
               in
               let span = validator.Core.span in
               let with_datum decoded body_of =
