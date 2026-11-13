@@ -289,14 +289,22 @@ ACCEPT|}
             assert_equal [] else_block.items
         | _ -> assert_failure "expected IF")
    | _ -> assert_failure "expected IF then ACCEPT");
+  (* LD-A2 (lane 89): the omitted-ELSE check half runs as a CONTRACT with
+     a SPENDING CONTEXT so the general route owns the IF body; the
+     context-free PROGRAM shape has no lowering and check refuses it. *)
   (match
      A.Basic_check.check_source ~filename
-       {|PROGRAM NoElseCheck
+       {|CONTRACT NoElseCheck
+TARGET Cardano.PlutusV3
+VALIDATOR V
+SPENDING CONTEXT Ctx
 DIM X AS INTEGER
 IF TRUE THEN
 X = 1
 END IF
-ACCEPT|}
+ACCEPT
+END VALIDATOR
+END CONTRACT|}
    with
    | Ok _ -> ()
    | Error error -> assert_failure (A.Syntax.error_to_string error));
@@ -322,10 +330,15 @@ ACCEPT|}
    | Error error ->
        assert_equal ~msg:"no-ELSE use-before-assign code" "ABAS-E2205"
          error.code);
-  (* The explicit-ELSE twin assigning on both paths still checks. *)
+  (* The explicit-ELSE twin assigning on both paths still checks — as a
+     CONTRACT with a SPENDING CONTEXT so the general route owns the
+     DIM/IF body (LD-A2: the context-free shape has no lowering). *)
   (match
      A.Basic_check.check_source ~filename
-       {|PROGRAM BothBranchesFlow
+       {|CONTRACT BothBranchesFlow
+TARGET Cardano.PlutusV3
+VALIDATOR V
+SPENDING CONTEXT Ctx
 DIM X AS INTEGER
 IF TRUE THEN
 X = 1
@@ -333,7 +346,9 @@ ELSE
 X = 2
 END IF
 REQUIRE X = 1
-ACCEPT|}
+ACCEPT
+END VALIDATOR
+END CONTRACT|}
    with
    | Ok _ -> ()
    | Error error -> assert_failure (A.Syntax.error_to_string error))

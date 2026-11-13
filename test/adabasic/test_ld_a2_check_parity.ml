@@ -1,0 +1,410 @@
+(* LD-A2 (lane 89): check/compile parity.
+
+   - R1 (no purpose): only SHA2_256_EQ lacks lowering; it is refused at
+     check, at its span. Everything else that checks still compiles.
+   - R2 (ANY CONTEXT): transaction reads, the redeemer read, SHA2, bare
+     context-field reads and MATCH have no lowering; check refuses each
+     at the construct's span (ABAS-E2401), including through FUNCTION
+     callees (which inline at lowering). Validity reads, IN-membership,
+     control flow and user FUNCTIONs still check and compile.
+   - SPENDING without CONTEXT: only ACCEPT and a single signer/validity
+     REQUIRE before ACCEPT lower; anything else is refused at check at
+     the first statement's span. Parameterized validators are exempt
+     (factory command hint and MA-arithmetic plan territory).
+   - CONTEXT validators keep their route: bare reads and bare MATCH fail
+     at compile, but ABAS-CTX-CORE now carries the construct's position
+     instead of 1:1. *)
+
+open OUnit2
+
+module Canonical = Cabol_adabasic.Adabasic_canonical_cli
+module Check = Cabol_adabasic.Basic_check
+module Compile = Cabol_backend.Compile
+module Diagnostic = Cabol_backend.Diagnostic
+module Syntax = Cabol_adabasic.Syntax
+
+let key_hex = "070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3"
+
+let contains ~needle text =
+  let needle_length = String.length needle in
+  let rec loop index =
+    index + needle_length <= String.length text
+    && (String.sub text index needle_length = needle || loop (index + 1))
+  in
+  needle_length = 0 || loop 0
+let digest_hex = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+
+let source heads body =
+  String.concat "\n"
+    ([ "CONTRACT T"; "TARGET PlutusV3" ] @ heads @ body
+    @ [ "END VALIDATOR"; "END CONTRACT"; "" ])
+
+let r1_source = source [ "VALIDATOR Main" ]
+let r2_source = source [ "VALIDATOR V"; "  ANY CONTEXT Ctx" ]
+let spn_source = source [ "VALIDATOR V SPENDING" ]
+
+let spc_source =
+  source [ "VALIDATOR V SPENDING"; "CONTEXT Ctx AS SCRIPTCONTEXT" ]
+
+let check_error ~filename src =
+  match Check.check_source ~filename src with
+  | Ok _ -> assert_failure (filename ^ ": check unexpectedly succeeded")
+  | Error error -> error
+
+let check_ok ~filename src =
+  match Check.check_source ~filename src with
+  | Ok contract -> contract
+  | Error error ->
+      assert_failure
+        (filename ^ ": check failed: " ^ Syntax.error_to_string error)
+
+let compile_ok ~filename src =
+  let out = Canonical.compile_source ~filename src in
+  assert_bool
+    (filename ^ ": expected artifacts")
+    (Option.is_some out.Compile.artifacts);
+  out
+
+let compile_none ~filename src =
+  let out = Canonical.compile_source ~filename src in
+  assert_bool
+    (filename ^ ": expected no artifacts")
+    (Option.is_none out.Compile.artifacts);
+  String.concat "; " (List.map Diagnostic.to_string out.Compile.diagnostics)
+
+let expect_refusal ~label ~code ~line ~needle src =
+  let error = check_error ~filename:"ld-a2.abas" src in
+  assert_equal ~msg:(label ^ ": code") code error.Syntax.code;
+  assert_equal ~msg:(label ^ ": line") line error.Syntax.span.start.line;
+  assert_bool
+    (label ^ ": message names " ^ needle)
+    (contains ~needle error.Syntax.message);
+  (* The same refusal surfaces through compile (check runs first). *)
+  let text = compile_none ~filename:"ld-a2.abas" src in
+  assert_bool
+    (label ^ ": compile surfaces " ^ code)
+    (contains ~needle:code text)
+
+(* ------------------------------------------------------------------ *)
+(* R1: only SHA2 lacks lowering                                        *)
+
+let test_r1_sha2_refused _ =
+  expect_refusal ~label:"R1 sha2" ~code:"ABAS-E2401" ~line:4
+    ~needle:"SHA2_256_EQ"
+    (r1_source
+       [ Printf.sprintf "REQUIRE SHA2_256_EQ(\"%s\", \"%s\")" digest_hex
+           digest_hex;
+         "ACCEPT" ])
+
+let test_r1_parity_ok _ =
+  let src = r1_source [ "REQUIRE 1 = 2"; "ACCEPT" ] in
+  ignore (check_ok ~filename:"ld-a2.abas" src);
+  ignore (compile_ok ~filename:"ld-a2.abas" src)
+
+(* ------------------------------------------------------------------ *)
+(* R2: transaction reads, redeemer, sha2, bare fields, MATCH           *)
+
+let test_r2_signed_by_refused _ =
+  expect_refusal ~label:"R2 signed_by" ~code:"ABAS-E2401" ~line:5
+    ~needle:"TRANSACTION_SIGNED_BY"
+    (r2_source
+       [ Printf.sprintf "  REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\"))"
+           key_hex;
+         "  ACCEPT" ])
+
+let test_r2_validity_after_refused _ =
+  expect_refusal ~label:"R2 validity_after" ~code:"ABAS-E2401" ~line:5
+    ~needle:"TRANSACTION_VALIDITY_STARTS_AFTER"
+    (r2_source [ "  REQUIRE TRANSACTION_VALIDITY_STARTS_AFTER(1000)"; "  ACCEPT" ])
+
+let test_r2_validity_at_or_after_refused _ =
+  expect_refusal ~label:"R2 validity_at_or_after" ~code:"ABAS-E2401" ~line:5
+    ~needle:"TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER"
+    (r2_source
+       [ "  REQUIRE TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER(1000)"; "  ACCEPT" ])
+
+let test_r2_redeemer_refused _ =
+  expect_refusal ~label:"R2 redeemer" ~code:"ABAS-E2401" ~line:5
+    ~needle:"TRANSACTION_REDEEMER_MESSAGE"
+    (r2_source [ "  REQUIRE TRANSACTION_REDEEMER_MESSAGE(\"hi\")"; "  ACCEPT" ])
+
+let test_r2_sha2_refused _ =
+  expect_refusal ~label:"R2 sha2" ~code:"ABAS-E2401" ~line:5 ~needle:"SHA2_256_EQ"
+    (r2_source
+       [ Printf.sprintf "  REQUIRE SHA2_256_EQ(\"%s\", \"%s\")" digest_hex
+           digest_hex;
+         "  ACCEPT" ])
+
+let test_r2_ctx_field_refused _ =
+  expect_refusal ~label:"R2 ctx field" ~code:"ABAS-E2401" ~line:5
+    ~needle:"Ctx.Script"
+    (r2_source [ "  REQUIRE Ctx.Script = Ctx.Script"; "  ACCEPT" ])
+
+let test_r2_match_refused _ =
+  expect_refusal ~label:"R2 match" ~code:"ABAS-E2401" ~line:6 ~needle:"MATCH"
+    (source
+       [ "TYPE Claim AS CONSTR 0 ()"; "VALIDATOR V"; "  ANY CONTEXT Ctx" ]
+       [
+         "  MATCH Ctx.REDEEMER";
+         "  WHEN AS Claim";
+         "  ACCEPT";
+         "  WHEN OTHER";
+         "  REJECT \"no\"";
+         "  END MATCH";
+       ])
+
+let test_r2_callee_refused _ =
+  expect_refusal ~label:"R2 callee" ~code:"ABAS-E2401" ~line:4
+    ~needle:"through FUNCTION Signed"
+    (source
+       [
+         "FUNCTION Signed(Who AS PaymentKeyHash) AS Boolean";
+         "  RETURN TRANSACTION_SIGNED_BY(Who)";
+         "END FUNCTION";
+         "VALIDATOR V";
+         "  ANY CONTEXT Ctx";
+       ]
+       [
+         Printf.sprintf "  REQUIRE Signed(PaymentKeyHash(\"%s\"))" key_hex;
+         "  ACCEPT";
+       ])
+
+let test_r2_still_checks_and_compiles _ =
+  let srcs =
+    [
+      ("validity compare", [ "  REQUIRE Ctx.ValidityStart >= 10"; "  ACCEPT" ]);
+      ( "signer IN list",
+        [
+          Printf.sprintf "  REQUIRE PaymentKeyHash(\"%s\") IN Ctx.Signers"
+            key_hex;
+          "  ACCEPT";
+        ] );
+      ( "control flow",
+        [
+          "  IF 1 < 2 THEN";
+          "  ACCEPT";
+          "  ELSE";
+          "  REJECT \"no\"";
+          "  END IF";
+        ] );
+      ("lone accept", [ "  ACCEPT" ]);
+    ]
+  in
+  List.iter
+    (fun (label, body) ->
+      let src = r2_source body in
+      ignore (check_ok ~filename:"ld-a2.abas" src);
+      ignore (compile_ok ~filename:"ld-a2.abas" src);
+      ignore label)
+    srcs
+
+(* ------------------------------------------------------------------ *)
+(* SPENDING with CONTEXT: plain bodies the context-free route cannot
+   lower (DIM/assign, arithmetic REQUIREs, IF control flow) check and
+   compile through the general route. Parity holds in both directions:
+   what the general route owns, check admits. *)
+
+let spending_ctx_source = source [ "VALIDATOR V"; "  SPENDING CONTEXT Ctx" ]
+
+let test_spc_plain_bodies_check_and_compile _ =
+  let srcs =
+    [
+      ( "dim assign require",
+        [ "  DIM X AS INTEGER"; "  X = 1"; "  REQUIRE X = 1"; "  ACCEPT" ] );
+      ( "control flow",
+        [
+          "  IF 1 < 2 THEN";
+          "  ACCEPT";
+          "  ELSE";
+          "  REJECT \"no\"";
+          "  END IF";
+        ] );
+    ]
+  in
+  List.iter
+    (fun (label, body) ->
+      let src = spending_ctx_source body in
+      ignore (check_ok ~filename:"ld-a2-spc.abas" src);
+      ignore (compile_ok ~filename:"ld-a2-spc.abas" src);
+      ignore label)
+    srcs
+
+(* ------------------------------------------------------------------ *)
+(* SPENDING without CONTEXT: the structural allowlist                 *)
+
+let test_spn_enrolled_still_compiles _ =
+  let srcs =
+    [
+      ("lone accept", [ "ACCEPT" ]);
+      ( "signer leg",
+        [
+          Printf.sprintf "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\"))"
+            key_hex;
+          "ACCEPT";
+        ] );
+    ]
+  in
+  List.iter
+    (fun (label, body) ->
+      let src = spn_source body in
+      ignore (check_ok ~filename:"ld-a2.abas" src);
+      ignore (compile_ok ~filename:"ld-a2.abas" src);
+      ignore label)
+    srcs
+
+let test_spn_unowned_refused _ =
+  let bodies =
+    [
+      ( "strict validity",
+        [
+          "REQUIRE TRANSACTION_VALIDITY_STARTS_AFTER(1000)";
+          "ACCEPT";
+        ] );
+      ( "if",
+        [
+          "IF 1 < 2 THEN";
+          "REQUIRE TRUE";
+          "ELSE";
+          "REQUIRE TRUE";
+          "END IF";
+          "ACCEPT";
+        ] );
+      ("lone reject", [ "REJECT \"no\"" ]);
+      ("binding", [ "LET A = 3"; "REQUIRE A = 3"; "ACCEPT" ]);
+      ( "call",
+        [
+          "FUNCTION Positive(X AS Integer) AS Boolean";
+          "  RETURN X > 0";
+          "END FUNCTION";
+          "REQUIRE Positive(3)";
+          "ACCEPT";
+        ] );
+    ]
+  in
+  List.iter
+    (fun (label, body) ->
+      (* FUNCTION prefaces sit above the VALIDATOR line; the body starts
+         at line 4 for the rest. *)
+      let src =
+        match label with
+        | "call" ->
+            String.concat "\n"
+              ([
+                 "CONTRACT T";
+                 "TARGET PlutusV3";
+                 "FUNCTION Positive(X AS Integer) AS Boolean";
+                 "  RETURN X > 0";
+                 "END FUNCTION";
+                 "VALIDATOR V SPENDING";
+                 "REQUIRE Positive(3)";
+                 "ACCEPT";
+                 "END VALIDATOR";
+                 "END CONTRACT";
+                 "";
+               ])
+        | _ -> spn_source body
+      in
+      let error = check_error ~filename:"ld-a2.abas" src in
+      assert_equal ~msg:(label ^ ": code") "ABAS-E2401" error.Syntax.code;
+      (match label with
+      | "call" ->
+          assert_equal ~msg:"call refusal line" 7 error.Syntax.span.start.line
+      | _ ->
+          assert_equal ~msg:(label ^ ": refusal line") 4
+            error.Syntax.span.start.line);
+      assert_bool
+        (label ^ ": message names the route shape")
+        (contains ~needle:"without CONTEXT" error.Syntax.message))
+    bodies
+
+let test_spn_parameterized_exempt _ =
+  (* A factory-shape validator still checks: the contract command hint and
+     the MA-arithmetic plan own parameterized bodies, not this post-pass. *)
+  let src =
+    String.concat "\n"
+      [
+        "CONTRACT T";
+        "TARGET PlutusV3";
+        "VALIDATOR V SPENDING";
+        "PARAMETER K AS PaymentKeyHash";
+        "REQUIRE TRANSACTION_SIGNED_BY(K)";
+        "ACCEPT";
+        "END VALIDATOR";
+        "END CONTRACT";
+        "";
+      ]
+  in
+  ignore (check_ok ~filename:"ld-a2.abas" src)
+
+(* ------------------------------------------------------------------ *)
+(* CONTEXT route: real positions at compile (ABAS-CTX-CORE)            *)
+
+let compile_text ~filename src =
+  let out = Canonical.compile_source ~filename src in
+  assert_bool (filename ^ ": expected no artifacts")
+    (Option.is_none out.Compile.artifacts);
+  String.concat "; " (List.map Diagnostic.to_string out.Compile.diagnostics)
+
+let expect_ctx_core ~label ~line src =
+  let text = compile_text ~filename:"ld-a2.abas" src in
+  assert_bool (label ^ ": CTX-CORE code")
+    (contains ~needle:"ABAS-CTX-CORE" text);
+  assert_bool
+    (label ^ ": position at line " ^ string_of_int line ^ ", not 1:1")
+    (contains ~needle:("ld-a2.abas:" ^ string_of_int line ^ ":") text);
+  assert_bool (label ^ ": no 1:1 position")
+    (not (contains ~needle:"ld-a2.abas:1:1:" text))
+
+let test_ctx_core_bare_read_position _ =
+  expect_ctx_core ~label:"bare read" ~line:5
+    (spc_source
+       [
+         Printf.sprintf "REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash(\"%s\"))"
+           key_hex;
+         "ACCEPT";
+       ])
+
+let test_ctx_core_bare_match_position _ =
+  expect_ctx_core ~label:"bare match" ~line:6
+    (source
+       [
+         "TYPE Claim AS CONSTR 0 ()";
+         "VALIDATOR V SPENDING";
+         "CONTEXT Ctx AS SCRIPTCONTEXT";
+       ]
+       [
+         "MATCH Ctx.REDEEMER";
+         "WHEN AS Claim";
+         "ACCEPT";
+         "WHEN OTHER";
+         "REJECT \"no\"";
+         "END MATCH";
+       ])
+
+(* ------------------------------------------------------------------ *)
+
+let suite =
+  "LD-A2 check-compile parity"
+  >::: [
+         "R1 sha2 refused" >:: test_r1_sha2_refused;
+         "R1 parity ok" >:: test_r1_parity_ok;
+         "R2 signed_by refused" >:: test_r2_signed_by_refused;
+         "R2 validity_after refused" >:: test_r2_validity_after_refused;
+         "R2 validity_at_or_after refused"
+         >:: test_r2_validity_at_or_after_refused;
+         "R2 redeemer refused" >:: test_r2_redeemer_refused;
+         "R2 sha2 refused" >:: test_r2_sha2_refused;
+         "R2 ctx field refused" >:: test_r2_ctx_field_refused;
+         "R2 match refused" >:: test_r2_match_refused;
+         "R2 callee refused" >:: test_r2_callee_refused;
+         "R2 still checks and compiles" >:: test_r2_still_checks_and_compiles;
+         "SPC plain bodies check and compile"
+         >:: test_spc_plain_bodies_check_and_compile;
+         "SPN enrolled still compiles" >:: test_spn_enrolled_still_compiles;
+         "SPN unowned refused" >:: test_spn_unowned_refused;
+         "SPN parameterized exempt" >:: test_spn_parameterized_exempt;
+         "CTX-CORE bare read position" >:: test_ctx_core_bare_read_position;
+         "CTX-CORE bare match position" >:: test_ctx_core_bare_match_position;
+       ]
+
+let () = run_test_tt_main suite

@@ -133,7 +133,9 @@ let () =
         fail "surface ACCEPT has Error diagnostics"
       else print_endline "surface ACCEPT artifacts ok");
 
-  (* 3. Hostile SharedPaidTo REJECT: no artifacts + lowering error. *)
+  (* 3. Hostile SharedPaidTo REJECT: no artifacts + check-time error.
+     LD-A2 (lane 89): the context-free SPENDING REJECT is refused at
+     check time (ABAS-E2401, Typing origin), not by the lowering wrapper. *)
   let hostile =
     Adabasic_canonical_cli.compile_source ~filename:"hostile-shared-paid-to.abas"
       hostile_shared_paid_to
@@ -144,19 +146,21 @@ let () =
       if not (Diagnostic.has_error hostile.diagnostics) then
         fail "hostile SharedPaidTo missing Error diagnostics"
       else
-        let has_lower =
+        let has_check_refusal =
           List.exists
             (fun d ->
-              String.equal d.Diagnostic.code "ABAS-LOWER"
-              && includes d.message "ABAS-E2401")
+              String.equal d.Diagnostic.code "ABAS-E2401"
+              && includes d.message
+                   "has no supported lowering for a SPENDING validator \
+                    without CONTEXT")
             hostile.diagnostics
         in
-        if not has_lower then
+        if not has_check_refusal then
           fail
-            ("hostile SharedPaidTo missing ABAS-LOWER/E2401: "
+            ("hostile SharedPaidTo missing check-time ABAS-E2401: "
             ^ String.concat "\n"
                 (List.map Diagnostic.to_string hostile.diagnostics))
-        else print_endline "hostile SharedPaidTo lowering ok");
+        else print_endline "hostile SharedPaidTo check refusal ok");
 
   (* 4. Adabasic_contract_install remains callable with its public shape. *)
   let directory = Filename.temp_file "adabasic-install-client-" ".directory" in
@@ -241,7 +245,7 @@ let test_installed_source_truth_client _ =
         [
           "canonical ACCEPT artifacts ok";
           "surface ACCEPT artifacts ok";
-          "hostile SharedPaidTo lowering ok";
+          "hostile SharedPaidTo check refusal ok";
           "contract install api ok";
           "installed source-truth client ok";
         ])

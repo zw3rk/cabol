@@ -93,7 +93,8 @@ let test_sequential_second_assignment_fails_cli_check _ =
 let single_assign =
   {|CONTRACT SingleAssign
 TARGET Cardano.PlutusV3
-VALIDATOR V SPENDING
+VALIDATOR V
+SPENDING CONTEXT Ctx
 DIM X AS INTEGER
 X = 1
 REQUIRE X = 1
@@ -111,7 +112,8 @@ let test_single_assign_then_require_checks _ =
 let both_branches =
   {|CONTRACT Branches
 TARGET Cardano.PlutusV3
-VALIDATOR V SPENDING
+VALIDATOR V
+SPENDING CONTEXT Ctx
 DIM Value AS INTEGER
 IF TRUE THEN
 Value = 1

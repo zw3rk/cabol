@@ -475,6 +475,313 @@ let refuse_bare_validity_end (body : Core.statement list) : error option =
   walk_stmts body;
   !failure
 
+(* EP-ADABASIC M2, LD-A2 (lane 89): check/compile parity. A checked body no
+   lowering route owns is refused here, at the construct's span, with
+   ABAS-E2401 — the compile-time validator-span refusal never fires for
+   these shapes. Applies only to parameter-free validators: parameterized
+   validators belong to the contract route (the factory command hint and
+   the MA-arithmetic plan own them). FUNCTION callees are walked
+   transitively (recursion is rejected before this runs); a callee's
+   unlowerable construct is refused at the construct's own span and names
+   the FUNCTION it comes through. Lowering keeps its defensive raises for
+   internal callers. *)
+let unlowered_code = "ABAS-E2401"
+
+let refuse_unlowered ~(validator : Core.validator)
+    ~(functions_bodies : Core.function_definition list) : error option =
+  let purpose = validator.Core.purpose in
+  let has_context = Option.is_some validator.Core.context in
+  let has_parameters = validator.Core.parameters <> [] in
+  if has_parameters then None
+  else
+    (* See the lowering exactly what it sees: CONST binds are folded by
+       normalization and FUNCTION calls are unfolded by inlining (both run
+       before every route). Spans survive both, so refusals stay located
+       — including constructs that come from an inlined FUNCTION body. *)
+    let normalized = Basic_core_residual.normalize_validator validator in
+    let inlined =
+      Basic_core_residual.inline_validator functions_bodies normalized
+    in
+    let body = inlined.Core.body in
+    let failure = ref None in
+    let fail span message =
+      if Option.is_none !failure then
+        failure := Some { Syntax.code = unlowered_code; span; message }
+    in
+    let r1_sha2 span =
+      fail span
+        "SHA2_256_EQ has no supported lowering for a purposeless \
+         validator; name a SPENDING purpose with CONTEXT"
+    in
+    let r2_node node span =
+      let name, hint =
+        match node with
+        | Core.Transaction_signed_by _ ->
+            ( "TRANSACTION_SIGNED_BY",
+              "read Ctx.Signers (REQUIRE key IN Ctx.Signers) or name a \
+               SPENDING CONTEXT" )
+        | Core.Transaction_validity_starts_after _ ->
+            ( "TRANSACTION_VALIDITY_STARTS_AFTER",
+              "compare Ctx.ValidityStart or fence Ctx.ValidityEnd, or name a \
+               SPENDING CONTEXT" )
+        | Core.Transaction_validity_starts_at_or_after _ ->
+            ( "TRANSACTION_VALIDITY_STARTS_AT_OR_AFTER",
+              "compare Ctx.ValidityStart or fence Ctx.ValidityEnd, or name a \
+               SPENDING CONTEXT" )
+        | Core.Transaction_redeemer_message _ ->
+            ("TRANSACTION_REDEEMER_MESSAGE", "name a SPENDING CONTEXT")
+        | Core.Sha2_256_equals _ -> ("SHA2_256_EQ", "name a SPENDING CONTEXT")
+        | Core.Output_paid_to _ -> ("OUTPUT_PAID_TO", "name a SPENDING CONTEXT")
+        | Core.Transaction_authority_spent _ ->
+            ("TRANSACTION_AUTHORITY_SPENT", "name a SPENDING CONTEXT")
+        | Core.Transaction_mints_exactly_one ->
+            ("TRANSACTION_MINTS_EXACTLY_ONE", "name a SPENDING CONTEXT")
+        | Core.Transaction_outputs _ ->
+            ("TRANSACTION_OUTPUTS", "name a SPENDING CONTEXT")
+        | Core.Field_projection (_, field) ->
+            ("Ctx." ^ field.Core.field_name, "name a SPENDING CONTEXT")
+        | _ -> ("", "")
+      in
+      if not (String.equal name "") then
+        fail span
+          (Printf.sprintf "%s has no supported lowering under ANY CONTEXT; \
+                           %s"
+             name hint)
+    in
+    let spn_body first_span =
+      fail first_span
+        "this body has no supported lowering for a SPENDING validator \
+         without CONTEXT (only ACCEPT, single or enrolled multi-leg \
+         signer/validity REQUIREs before ACCEPT, and their boolean \
+         combinations lower here); add a CONTEXT line"
+    in
+    let structural_ok body =
+      match body with
+      | [ { Core.node = Core.Accept; _ } ] -> true
+      | [ require; { Core.node = Core.Accept; _ } ] -> (
+          match require.Core.node with
+          | Core.Require expr -> (
+              match expr.Core.node with
+              | Core.Transaction_signed_by _
+              | Core.Signer_present _
+              | Core.Transaction_validity_starts_at_or_after _
+              | Core.Validity_starts_at_or_after _ ->
+                  true
+              | _ -> false)
+          | _ -> false)
+      | _ -> false
+    in
+    (* The core residual owns enrolled multi-leg bodies (GEN-5/GEN-6/GEN-11:
+       signer, redeemer, authority, mint and hashlock legs, no CONTEXT, no
+       parameters), boolean signer combinations (2-of-3 threshold
+       OR-of-ANDs) and single enrolled-leg IFs. Ask the routes' own
+       predicates on the validator the routes see — normalized, then
+       inlined (the residual inlines before routing, GEN-11 unfolds
+       there) — instead of mirroring their tables: anything they own
+       compiles. *)
+    let routed_validator = inlined in
+    let enrolled_ok =
+      Option.is_some
+        (Basic_core_residual.enrolled_requirement_body routed_validator)
+    in
+    let boolean_ok =
+      Option.is_some (Basic_core_residual.boolean_body routed_validator)
+    in
+    let if_ok =
+      match Basic_core_residual.if_body routed_validator with
+      | Some (_, condition, then_body, else_body) -> (
+          match
+            ( Basic_core_residual.enrolled_leg condition,
+              Basic_core_residual.accept_arm then_body,
+              Basic_core_residual.reject_only else_body )
+          with
+          | Some _, Some _, Some _ -> true
+          | _ -> false)
+      | None -> false
+    in
+    let rec walk_e report (expr : Core.expr) =
+      let node = expr.Core.node in
+      report node expr.Core.span;
+      match node with
+      | Core.Signer_present { signers; signer } ->
+          walk_e report signers;
+          walk_e report signer
+      | Core.Validity_starts_at_or_after { validity_lower; deadline } ->
+          walk_e report validity_lower;
+          walk_e report deadline
+      | Core.Output_paid_to { output; beneficiary } ->
+          walk_e report output;
+          walk_e report beneficiary
+      | Core.Transaction_signed_by { signer } -> walk_e report signer
+      | Core.Transaction_redeemer_message { message } -> walk_e report message
+      | Core.Transaction_authority_spent { tx_id; index } ->
+          walk_e report tx_id;
+          walk_e report index
+      | Core.Transaction_validity_starts_at_or_after { deadline }
+      | Core.Transaction_validity_starts_after { deadline } ->
+          walk_e report deadline
+      | Core.Validity_ends_at_or_before { bound }
+      | Core.Validity_ends_before { bound }
+      | Core.Reward_withdrawn_at_least { bound } ->
+          walk_e report bound
+      | Core.Value_paid_to_at_least { beneficiary; minimum } ->
+          walk_e report beneficiary;
+          walk_e report minimum
+      | Core.Sha2_256_equals { preimage; digest } ->
+          walk_e report preimage;
+          walk_e report digest
+      | Core.Outputs_pay_asset_at_least { beneficiary; policy; name; bound }
+        ->
+          List.iter (walk_e report) [ beneficiary; policy; name; bound ]
+      | Core.Inputs_pay_asset_at_least { policy; name; bound }
+      | Core.Mints_asset_at_least { policy; name; bound } ->
+          List.iter (walk_e report) [ policy; name; bound ]
+      | Core.Mints_asset_exactly { policy; name; quantity } ->
+          List.iter (walk_e report) [ policy; name; quantity ]
+      | Core.Output_paid_any_asset { beneficiary; policy; name } ->
+          List.iter (walk_e report) [ beneficiary; policy; name ]
+      | Core.Continuation_datum_int_at_least { party; bound; _ } ->
+          walk_e report party;
+          walk_e report bound
+      | Core.Continuation_datum_bytes_equal { party; own; _ } ->
+          walk_e report party;
+          walk_e report own
+      | Core.Own_script_credential_eq { credential }
+      | Core.Cert_credential_is { credential }
+      | Core.Voter_credential_is { credential } ->
+          walk_e report credential
+      | Core.Outputs_pay_asset_at_least_own_script { policy; name; bound } ->
+          List.iter (walk_e report) [ policy; name; bound ]
+      | Core.Output_paid_any_asset_own_script { policy; name } ->
+          walk_e report policy;
+          walk_e report name
+      | Core.Reward_credential_eq { credential } -> walk_e report credential
+      | Core.Reward_pays_to_key { key } -> walk_e report key
+      | Core.Mints_own_asset_at_least { name; bound } ->
+          walk_e report name;
+          walk_e report bound
+      | Core.Mints_own_asset_present { name } -> walk_e report name
+      | Core.Mints_own_assets_exactly { count } -> walk_e report count
+      | Core.Cert_at_index { index } -> walk_e report index
+      | Core.Proposal_deposit_at_least { bound } -> walk_e report bound
+      | Core.Field_projection (receiver, _) -> walk_e report receiver
+      | Core.Parenthesized inner | Core.Unary (_, inner) ->
+          walk_e report inner
+      | Core.Binary (_, left, right) ->
+          walk_e report left;
+          walk_e report right
+      | Core.Call (_, arguments) -> List.iter (walk_e report) arguments
+      | Core.Int _ | Core.Bool _ | Core.Bytes_literal _ | Core.Name _
+      | Core.Enum_constructor _ | Core.Time _ | Core.Keyhash _
+      | Core.Transaction_mints_exactly_one | Core.Context_validity_end
+      | Core.Context_signers | Core.Context_validity_start
+      | Core.Redeemer_constr_tag
+      | Core.Transaction_outputs _ | Core.Reward_withdrawn_present
+      | Core.Voter_is_committee | Core.Voter_is_drep
+      | Core.Voter_is_stake_pool | Core.Proposal_action_is _ ->
+          ()
+    in
+    let rec walk_s stmt_report expr_report statements =
+      List.iter
+        (fun (statement : Core.statement) ->
+          match statement.Core.node with
+          | Core.Match_as _ | Core.With_as _ ->
+              stmt_report statement.Core.span
+          | Core.Declare _ | Core.Accept | Core.Reject _ -> ()
+          | Core.Require expr
+          | Core.Assign (_, expr)
+          | Core.Bind (_, expr) ->
+              walk_e expr_report expr
+          | Core.If (condition, then_arm, else_arm) ->
+              walk_e expr_report condition;
+              walk_s stmt_report expr_report then_arm;
+              walk_s stmt_report expr_report else_arm
+          | Core.Select (scrutinee, cases, otherwise) ->
+              walk_e expr_report scrutinee;
+              List.iter
+                (fun (arm : Core.case) ->
+                  walk_e expr_report arm.Core.pattern;
+                  walk_s stmt_report expr_report arm.Core.body)
+                cases;
+              Option.iter (walk_s stmt_report expr_report) otherwise
+          | Core.For_each (_, iterable, loop_body) ->
+              walk_e expr_report iterable;
+              walk_s stmt_report expr_report loop_body
+          | Core.Reduce_transaction_outputs { predicate; contribution; _ } ->
+              walk_e expr_report predicate;
+              walk_e expr_report contribution)
+        statements
+    in
+    let ignore_stmt _ = () in
+    (match purpose with
+     | None ->
+         walk_s ignore_stmt
+           (fun node span ->
+             match node with
+             | Core.Sha2_256_equals _ -> r1_sha2 span
+             | _ -> ())
+           body
+     | Some Core.Any ->
+         walk_s
+           (fun span ->
+             fail span
+               "MATCH and WITH have no supported lowering under ANY \
+                CONTEXT; name a SPENDING CONTEXT")
+           (fun node span -> r2_node node span)
+           body
+     | Some Core.Spending when not has_context ->
+         if
+           (not (structural_ok body))
+           && not enrolled_ok && not boolean_ok && not if_ok
+         then
+           (* The refusal lands on the first surviving statement: spans
+              survive normalization and inlining, so this is exactly
+              where the lowering chain would point too. *)
+           (match body with
+            | first :: _ -> spn_body first.Core.span
+            | [] -> ())
+     | _ -> ());
+    (* Inlining preserves source spans, so a construct that reached the
+       validator through a FUNCTION call still carries the span it had in
+       the FUNCTION body — a line far from the validator. Name that
+       FUNCTION so the diagnostic shows the indirection. FUNCTION ranges
+       never overlap, so at most one contains the span; the fold keeps
+       the innermost on general principle. *)
+    let attribute (failure : error) =
+      let leq a b =
+        a.Syntax.line < b.Syntax.line
+        || (a.Syntax.line = b.Syntax.line && a.Syntax.column <= b.Syntax.column)
+      in
+      let within outer inner =
+        String.equal outer.Syntax.start.filename inner.Syntax.start.filename
+        && leq outer.Syntax.start inner.Syntax.start
+        && leq inner.Syntax.stop outer.Syntax.stop
+      in
+      let through =
+        List.fold_left
+          (fun acc (definition : Core.function_definition) ->
+            if within definition.Core.span failure.span then
+              match acc with
+              | None -> Some definition
+              | Some best ->
+                  if within best.Core.span definition.Core.span then
+                    Some definition
+                  else Some best
+            else acc)
+          None functions_bodies
+      in
+      match through with
+      | None -> failure
+      | Some definition ->
+          {
+            failure with
+            Syntax.message =
+              Printf.sprintf "%s (through FUNCTION %s)" failure.Syntax.message
+                definition.Core.signature.Core.name;
+          }
+    in
+    Option.map attribute !failure
+
 (* Enforce the table at every FUNCTION call in a checked validator body.
    Direct reads are enforced during checking; calls are enforced here so
    FUNCTION bodies can stay purpose-free templates. *)

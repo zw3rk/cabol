@@ -7398,16 +7398,12 @@ let test_abas_id_04_canonical_case_format_roundtrip _ =
 let test_abas_id_04_program_sugar_core_shape _ =
   let program_source =
     "PROGRAM Same\n\
-     DIM Value AS INTEGER\n\
-     Value = 1\n\
      ACCEPT\n"
   in
   let canonical_source =
     "CONTRACT Same\n\
      TARGET Cardano.PlutusV3\n\
      VALIDATOR Same SPENDING\n\
-     DIM Value AS INTEGER\n\
-     Value = 1\n\
      ACCEPT\n\
      END VALIDATOR\n\
      END CONTRACT\n"
@@ -7444,7 +7440,8 @@ let test_abas_id_04_z_checked_arithmetic _ =
   let source =
     "CONTRACT Huge\n\
      TARGET Cardano.PlutusV3\n\
-     VALIDATOR Verify SPENDING\n\
+     VALIDATOR Verify\n\
+     SPENDING CONTEXT Ctx\n\
      LET Positive = +1234567890123456789012345678901234567890\n\
      LET Negative = -1234567890123456789012345678901234567890\n\
      REQUIRE Positive > Negative\n\
@@ -7596,7 +7593,8 @@ let test_abas_id_04_branch_merge_flow _ =
   let both_assign =
     "CONTRACT Branches\n\
      TARGET Cardano.PlutusV3\n\
-     VALIDATOR V SPENDING\n\
+     VALIDATOR V\n\
+     SPENDING CONTEXT Ctx\n\
      DIM Value AS INTEGER\n\
      IF TRUE THEN\n\
      Value = 1\n\
@@ -7629,7 +7627,8 @@ let test_abas_id_04_branch_merge_flow _ =
   let terminal_and_assign =
     "CONTRACT Branches\n\
      TARGET Cardano.PlutusV3\n\
-     VALIDATOR V SPENDING\n\
+     VALIDATOR V\n\
+     SPENDING CONTEXT Ctx\n\
      DIM Value AS INTEGER\n\
      IF TRUE THEN\n\
      ACCEPT\n\
@@ -7663,7 +7662,8 @@ let test_abas_id_04_terminal_and_unreachable_paths _ =
   let all_terminal =
     "CONTRACT Terminals\n\
      TARGET Cardano.PlutusV3\n\
-     VALIDATOR V SPENDING\n\
+     VALIDATOR V\n\
+     SPENDING CONTEXT Ctx\n\
      IF TRUE THEN\n\
      ACCEPT\n\
      ELSE\n\
@@ -7732,7 +7732,8 @@ let test_abas_id_04_statement_ids_are_recursive_and_deterministic _ =
   let source =
     "CONTRACT IDs\n\
      TARGET Cardano.PlutusV3\n\
-     VALIDATOR V SPENDING\n\
+     VALIDATOR V\n\
+     SPENDING CONTEXT Ctx\n\
      DIM Value AS INTEGER\n\
      IF TRUE THEN\n\
      Value = 1\n\
@@ -8316,7 +8317,8 @@ let a3c_expect_parse_code code source =
 let a3c_with_functions functions body =
   "CONTRACT C\nTARGET Cardano.PlutusV3\n"
   ^ functions
-  ^ "VALIDATOR V SPENDING\n"
+  ^ "VALIDATOR V\n"
+  ^ "SPENDING CONTEXT Ctx\n"
   ^ body
   ^ "ACCEPT\nEND VALIDATOR\nEND CONTRACT\n"
 
@@ -8650,7 +8652,8 @@ let test_abas_id_06_a3c_nominal_constructor_propagation _ =
     FUNCTION Echo(value AS Status) AS Status\n\
     RETURN Open\n\
     END FUNCTION\n\
-    VALIDATOR V SPENDING\n\
+    VALIDATOR V\n\
+    SPENDING CONTEXT Ctx\n\
     LET result = Echo(Open)\n\
     ACCEPT\n\
     END VALIDATOR\n\

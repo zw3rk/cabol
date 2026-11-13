@@ -2187,6 +2187,7 @@ let source_validator (program : Syntax_ast.program) =
 let check_validator resolver
     ?(functions : function_environment = String_map.empty)
     ~(function_reads : Basic_purpose_read.reads Basic_purpose_read.String_map.t)
+    ~(functions_bodies : Basic_core.function_definition list)
     (validator : Syntax_ast.validator) =
   match purpose validator.purpose with
   | Error error -> Error error
@@ -2306,7 +2307,12 @@ let check_validator resolver
                           body = flow.statements;
                           span = validator.span }
                       in
-                      Ok checked_validator)))))
+                      (match
+                         Basic_purpose_read.refuse_unlowered
+                           ~validator:checked_validator ~functions_bodies
+                       with
+                      | Some error -> Error error
+                      | None -> Ok checked_validator))))))
 
 let source_type_names (program : Syntax_ast.program) =
   List.fold_left
@@ -2458,7 +2464,7 @@ and check_expanded program =
                  else
                    (match
                       check_validator resolver ~functions ~function_reads
-                        validator
+                        ~functions_bodies:checked_functions validator
                     with
                     | Error error -> Error error
                     | Ok checked ->
