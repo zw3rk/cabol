@@ -1765,12 +1765,37 @@ let check_txinfo_cell ~(txinfo : C.var) ~(tag : int) ~(arity : int)
         continue ())
   else continue ()
 
+(** Source-map validity (DEBT-RC-SOURCE-MAPS-LOCKED): the line inventory of
+    the compiled user source. Positions are 1-based lines and columns; a
+    column one past the line length is the end-exclusive edge and still
+    names the line. *)
+let source_line_lengths (source : string) : int array =
+  Array.of_list (List.map String.length (String.split_on_char '\n' source))
+
+let position_in_source (lines : int array) ~line ~col =
+  line >= 1
+  && line <= Array.length lines
+  && col >= 1
+  && col <= lines.(line - 1) + 1
+
+let span_in_source (lines : int array) (span : S.span) =
+  position_in_source lines ~line:span.S.start_pos.S.line
+    ~col:span.S.start_pos.S.column
+  && position_in_source lines ~line:span.S.end_pos.S.line
+       ~col:span.S.end_pos.S.column
+
 (** Emit the checked statements in order, then the Boolean result through
     the policy boundary: require aborts on false with its own message
     (KRD-07); 1b accepts as the V3 Unit, 0b rejects.  [own_policy] carries
     the context-derived own policy id when (and only when) the policy body
-    reads a mint view — programs without one lower exactly as before. *)
-let rec emit_stmts ~(path : string) ~(env : lenv)
+    reads a mint view — programs without one lower exactly as before.
+    [source_lines] is the compiled source's line inventory and
+    [anchor_span] the user's combinator span: a require's CPS provenance
+    must name a real position of the compiled source, so an inlined library
+    guard (a library-text span) is attributed to the combinator application
+    that fixed it (see the CRequire arm). *)
+let rec emit_stmts ~(path : string) ~(source_lines : int array)
+    ~(anchor_span : S.span) ~(env : lenv)
     ~(txinfo : C.var) ~(own_policy : C.var option) ~(is_r2 : bool)
     (stmts : checked_stmt list) (final : lexpr option)
     ~(k_result : C.var -> C.term) : C.term =
@@ -1789,19 +1814,32 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
         && origin = Adapter_require
         && purpose_require message
       then
-        emit_stmts ~path ~env ~txinfo ~own_policy ~is_r2 rest final ~k_result
+        emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
+          ~is_r2 rest final ~k_result
       else
+        (* DEBT-RC-SOURCE-MAPS-LOCKED: CPS provenance must name a real
+           position of the compiled source. An inlined library guard carries
+           a library-text span, so it is attributed to the user's combinator
+           application that fixed it; a user guard keeps its own span (the
+           existence check is belt and braces). Locations are provenance
+           only: the emitted UPLC is unchanged. *)
+        let map_span =
+          match origin with
+          | Adapter_require -> anchor_span
+          | User_require ->
+              if span_in_source source_lines span then span else anchor_span
+        in
         emit_expr ~path ~env ~txinfo ~own_policy cond ~k:(fun b ->
-            located ~path span
+            located ~path map_span
               (C.TIf (C.TVar b,
-                 emit_stmts ~path ~env ~txinfo ~own_policy ~is_r2 rest
-                   final ~k_result,
+                 emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo
+                   ~own_policy ~is_r2 rest final ~k_result,
                  C.TError message)))
   | CExpr (value, _) :: rest ->
       (* M2: a bare statement evaluates for effects; its value is dropped. *)
       emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun _ ->
-          emit_stmts ~path ~env ~txinfo ~own_policy ~is_r2 rest final
-            ~k_result)
+          emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
+            ~is_r2 rest final ~k_result)
   | CBind (name, (LCast { cctx = Some cx; _ } as value), _) :: rest ->
       (* A cast whose target carries the checked TxInfo (the
          ScriptContext): after the cell check, that field is checked and
@@ -1826,11 +1864,13 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
                     | Some si when body_mentions_mint rest final ->
                         derive_own_policy ~txinfo:tx ~scriptinfo:si
                           ~found:(fun own ->
-                            emit_stmts ~path ~env ~txinfo:tx ~is_r2
-                              ~own_policy:(Some own) rest final ~k_result)
+                            emit_stmts ~path ~source_lines ~anchor_span ~env
+                              ~txinfo:tx ~is_r2 ~own_policy:(Some own) rest
+                              final ~k_result)
                     | _ ->
-                        emit_stmts ~path ~env ~txinfo:tx ~is_r2
-                          ~own_policy:None rest final ~k_result
+                        emit_stmts ~path ~source_lines ~anchor_span ~env
+                          ~txinfo:tx ~is_r2 ~own_policy:None rest final
+                          ~k_result
                   in
                   match cx.si_idx with
                   | Some idx when is_r2 && ledger_on () ->
@@ -1869,8 +1909,8 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
         (* A vector binding materializes nothing: its only consumers are
            reductions, which fused through the checker to the underlying
            LInVec (KRD-08). A static binding (M2) likewise never lowers. *)
-        emit_stmts ~path ~env ~txinfo ~own_policy ~is_r2 rest final
-          ~k_result
+        emit_stmts ~path ~source_lines ~anchor_span ~env ~txinfo ~own_policy
+          ~is_r2 rest final ~k_result
       else begin
         let repr =
           match value with
@@ -1878,6 +1918,7 @@ let rec emit_stmts ~(path : string) ~(env : lenv)
           | other -> preferred_repr other
         in
         emit_expr ~path ~env ~txinfo ~own_policy value ~k:(fun v ->
-            emit_stmts ~path ~env:((name, v, repr) :: env)
+            emit_stmts ~path ~source_lines ~anchor_span
+              ~env:((name, v, repr) :: env)
               ~txinfo ~own_policy ~is_r2 rest final ~k_result)
       end
