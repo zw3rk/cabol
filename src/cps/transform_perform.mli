@@ -211,6 +211,11 @@ val select_functions :
   selection
 val nest_lambdas : Cps_ast.var list -> Cps_ast.term -> Cps_ast.term
 val return_app : Cps_ast.var -> Cps_ast.var list -> Cps_ast.term
+val cbl84_collect_body_occs :
+  kname:Cps_ast.var ->
+  results:Cps_ast.var list ->
+  Cps_ast.term ->
+  Transform_utils.cbl84_body_occs
 val build_call :
   ctx:Transform_context.context ->
   ?site:Cabol_common.Ast.loc ->

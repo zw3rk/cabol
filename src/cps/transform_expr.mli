@@ -440,9 +440,11 @@ val search_varying_is_undeclared :
   Transform_context.context -> string -> string -> bool
 
 (** Lane 65 r3 (N1): located CBL-83 refusal for an undeclared
-    [SEARCH ... VARYING] name on an INDEXED BY table. *)
+    [SEARCH ... VARYING] name on an INDEXED BY table. Returns the
+    recorded flow searchref sequence ([None] when the VARYING
+    occurrence is declaration-bound or unrecorded). *)
 val refuse_undeclared_search_varying :
-  Transform_context.context -> string -> string -> unit
+  Transform_context.context -> string -> string -> int option
 
 (** The declared picture an [EVALUATE MATCHING] arm bind converts by
     (round 12, F3): the picture of the declaration the shared bare

@@ -5058,9 +5058,17 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
      COBOL rejects it. Located CBL-83 refusal (no-op on tables
      without INDEXED BY, for groups/alphanumeric items, for declared
      and bound names, and off the Cardano target). *)
-  (match varying with
-  | Some v -> Transform_expr.refuse_undeclared_search_varying ctx table_name v
-  | None -> ());
+  (* Lane 69 r11 (review r10 B1): the recorded searchref sequence
+     for this SEARCH's VARYING occurrence ([None] when the VARYING
+     is declaration-bound or unrecorded). The built term's top node
+     is tagged below so the post-splice walk evaluates exactly this
+     record at its anchor — never by anchor-span matching. *)
+  let search_anchor_seq =
+    match varying with
+    | Some v ->
+        Transform_expr.refuse_undeclared_search_varying ctx table_name v
+    | None -> None
+  in
   let stepped =
     Transform_expr.search_stepped_indices ctx table_name varying
   in
@@ -5273,13 +5281,14 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
     in
     TLet (start_var, TVar first_idx, after_index)
   in
-  match indexed_by with
-  | None ->
-      let rec build i =
-        if i > occurs_count then not_found_branch
-        else test_at None i (build (i + 1))
-      in
-      build 1
+  let term =
+    match indexed_by with
+    | None ->
+        let rec build i =
+          if i > occurs_count then not_found_branch
+          else test_at None i (build (i + 1))
+        in
+        build 1
   | Some _ when ignore_entry ->
       (* Lane 65 r2 (B1): the entry index is ignored — the scan
          always runs positions 1..occurs. A hit binds the found
@@ -5313,6 +5322,16 @@ and transform_search_unrolled ?(ignore_entry = false) ctx table_name
         else test_at (Some start_var) i (rebuild (i + 1))
       in
       with_entry start_var first_idx (rebuild 1)
+  in
+  (* Lane 69 r11 (review r10 B1): tag the SEARCH top node with its
+     searchref sequence. The post-splice walk evaluates exactly this
+     record at the anchor — selection by lowered occurrence
+     identity, never by anchor-span matching across COPY
+     expansions. *)
+  (match search_anchor_seq with
+  | Some q -> Utils.cbl84_tag_search_anchor term q
+  | None -> ());
+  term
 
 (** Look up the OCCURS count for a table identifier — first in
     working_storage_entries, then in linkage_records. Defaults to 0
@@ -9313,6 +9332,13 @@ let transform_procedure ctx proc_div =
                         (spec.params @ [ spec.kname ])
                         body
                     in
+                    (* Lane 69 r11: store this chunk's
+                       body-occurrence sets under its generated
+                       name; call sites plant arguments and SEARCH
+                       copies from them. *)
+                    Hashtbl.replace Utils.cbl84_func_body_occs spec.fname
+                      (Transform_perform.cbl84_collect_body_occs
+                         ~kname:spec.kname ~results:spec.results lam);
                     (entry :: tab, (spec, lam) :: lams)
                 | bodies ->
                     (* Sequential helpers with the same parameters and
@@ -9337,6 +9363,14 @@ let transform_procedure ctx proc_div =
                               (spec.params @ [ spec.kname ])
                               chunk_body
                           in
+                          (* Lane 69 r11: store each helper chunk's
+                             body-occurrence sets under its generated
+                             name. *)
+                          Hashtbl.replace Utils.cbl84_func_body_occs
+                            hname
+                            (Transform_perform.cbl84_collect_body_occs
+                               ~kname:spec.kname ~results:hspec.results
+                               hlam);
                           (hspec, hlam))
                         bodies
                     in
@@ -9352,6 +9386,14 @@ let transform_procedure ctx proc_div =
                         (spec.params @ [ spec.kname ])
                         main_body
                     in
+                    (* Lane 69 r11: the main chunk threads the helper
+                       calls; the traversal unions their stored sets
+                       (nested-callee structure) under the main
+                       generated name. *)
+                    Hashtbl.replace Utils.cbl84_func_body_occs spec.fname
+                      (Transform_perform.cbl84_collect_body_occs
+                         ~kname:spec.kname ~results:spec.results
+                         main_lam);
                     ( entry :: tab,
                       (spec, main_lam)
                       :: List.rev helper_pairs @ lams )))

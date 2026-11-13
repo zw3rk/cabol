@@ -2149,8 +2149,27 @@ let check_cbl84_flow_scope ctx body =
         if not (List.exists same !free_cands) then
           free_cands := cand :: !free_cands
       in
+      (* Lane 69 r11 (review r10 ruling 5): plumbing without a parser
+         occurrence id never decides a verdict for a user name. A
+         plumbing occurrence or installation sequence is a coverage
+         gap, never a candidate — no matter what the scope holds. *)
+      let plumbed_occ occ_seq name op =
+        if Utils.cbl84_is_plumbing_seq occ_seq then (
+          gap "plumbing" op
+            (Printf.sprintf "%s occurrence %d" name occ_seq);
+          true)
+        else false
+      in
+      let plumbed_inst name op iseq =
+        if Utils.cbl84_is_plumbing_seq iseq then (
+          gap "plumbing" op
+            (Printf.sprintf "%s install %d" name iseq);
+          true)
+        else false
+      in
       let consider occ_seq name op scope =
         if List.exists (fun (n, _, _) -> n = name) scope then true
+        else if plumbed_occ occ_seq name op then true
         else
           match resolve_bare_decl ctx name with
           | R_unknown -> (
@@ -2162,25 +2181,39 @@ let check_cbl84_flow_scope ctx body =
                       gap "binder" op
                         (Printf.sprintf "%s under untagged %s" name b);
                       true
-                  | Some iseq -> (
-                      match find_install iseq with
-                      | None ->
-                          gap "install" op
-                            (Printf.sprintf "%s install %d" name iseq);
-                          true
-                      | Some (_, def, _, _) ->
-                          add_cand (occ_seq, iseq, name, op, b, def);
-                          true)))
+                  | Some iseq ->
+                      if plumbed_inst name op iseq then true
+                      else (
+                        match find_install iseq with
+                        | None ->
+                            gap "install" op
+                              (Printf.sprintf "%s install %d" name iseq);
+                            true
+                        | Some (_, def, _, _) ->
+                            add_cand (occ_seq, iseq, name, op, b, def);
+                            true)))
           | _ -> true
       in
-      (* Lane 69 r9 FIX-1/FIX-4: scope at every tagged leaf, keyed by
-         occurrence identity. A shared call-site argument is evaluated
-         in its body occurrence's own scope (found here by the body
-         sequence the copy site carried) when the call-site scope
-         settles nothing. *)
-      let occ_scopes : (int, (string * int option * bool) list) Hashtbl.t =
+      (* Lane 69 r11 (review r10 ruling 4) FIX-1/FIX-4: scopes at
+         every tagged leaf, keyed by occurrence identity. A shared
+         call-site argument is evaluated in its body occurrence's own
+         scope (found here by the body sequence the copy site
+         carried) when the call-site scope settles nothing. Every
+         scope is kept per occurrence, in walk order — never
+         overwritten — and the deferred check reads the first
+         recorded scope for its specific occurrence, so the verdict
+         is deterministic even when a shared leaf is reached twice. *)
+      let occ_scopes : (int, (string * int option * bool) list list) Hashtbl.t
+          =
         Hashtbl.create 64
       in
+      (* Lane 69 r11 (review r10 B1): SEARCH sequences evaluated at
+         anchor tags during this walk, and every source span the walk
+         visits. A recorded user SEARCH reference whose anchor span
+         occurs in the final term but was never evaluated lost its
+         tag in plumbing — a coverage gap, never a silent miss. *)
+      let evaluated_search = ref [] in
+      let visited_spans = ref [] in
       let deferred = ref [] in
       (* Lane 69 r9 FIX-4: the innermost scope binding denoting this
          use case-insensitively but NOT exactly. At a shared body
@@ -2193,9 +2226,21 @@ let check_cbl84_flow_scope ctx body =
       let innermost_case_diff scope x =
         List.find_opt (fun (n, _, _) -> same_ident n x && n <> x) scope
       in
-      let rec walk scope cur = function
+      (* Lane 69 r11: whether a lowering sequence is a SEARCH
+         record sequence (anchor tags only — occurrence tags are
+         uses, arguments and writes). *)
+      let is_search_seq q =
+        List.exists (fun (_, _, _, qq, _) -> qq = q) searchrefs
+      in
+      let rec walk scope cur term =
+        (* Lane 69 r11 (review r10 B1): evaluate exactly the SEARCH
+           records tagged on this node, with the incoming scope —
+           selection by lowered occurrence identity, never by
+           anchor-span matching. *)
+        eval_search_anchors scope term;
+        (match term with
         | TLocated (loc, t) ->
-            walk_search_here scope loc;
+            visited_spans := loc :: !visited_spans;
             walk scope (Some loc) t
         | TValue _ | TError _ -> ()
         | (TVar x as node) -> (
@@ -2223,32 +2268,40 @@ let check_cbl84_flow_scope ctx body =
                    identity with no copy step. The scope at each
                    identity is indexed so a shared call-site
                    argument the call-site scope cannot settle falls
-                   through to its body occurrence's own scope. *)
+                   through to its body occurrence's own scope.
+                   SEARCH anchor tags are evaluated at node entry
+                   above, never here. *)
                 List.iter
                   (fun q ->
-                    Hashtbl.replace occ_scopes q scope;
-                    match find_use q with
-                    | Some (name, op, _, _) ->
-                        ignore (consider q name op scope)
-                    | None -> (
-                        match find_callarg q with
-                        | Some (name, body_op, _, _, _, body_seq, _) ->
-                            (* Lane 69 r10 (R9-B2): a call-site
-                               argument copy carries the body
-                               occurrence's identity and is never
-                               settled against the caller scope —
-                               always deferred to the body's own
-                               scope plus the caller scope captured
-                               here. *)
-                            deferred :=
-                              (name, body_seq, body_op, scope)
-                              :: !deferred
-                        | None ->
-                            gap "occurrence"
-                              (match cur with
-                              | Some l -> l
-                              | None -> dummy_loc)
-                              (Printf.sprintf "%s seq %d" x q)))
+                    if is_search_seq q then ()
+                    else (
+                      (match Hashtbl.find_opt occ_scopes q with
+                      | None -> Hashtbl.replace occ_scopes q [ scope ]
+                      | Some scopes ->
+                          Hashtbl.replace occ_scopes q
+                            (scopes @ [ scope ]));
+                      match find_use q with
+                      | Some (name, op, _, _) ->
+                          ignore (consider q name op scope)
+                      | None -> (
+                          match find_callarg q with
+                          | Some (name, body_op, _, _, _, body_seq, _) ->
+                              (* Lane 69 r10 (R9-B2): a call-site
+                                 argument copy carries the body
+                                 occurrence's identity and is never
+                                 settled against the caller scope —
+                                 always deferred to the body's own
+                                 scope plus the caller scope captured
+                                 here. *)
+                              deferred :=
+                                (name, body_seq, body_op, scope)
+                                :: !deferred
+                          | None ->
+                              gap "occurrence"
+                                (match cur with
+                                | Some l -> l
+                                | None -> dummy_loc)
+                                (Printf.sprintf "%s seq %d" x q))))
                   qs)
         | (TLet (x, e, rest) as node) ->
             walk scope cur e;
@@ -2270,21 +2323,27 @@ let check_cbl84_flow_scope ctx body =
                not a reference and is never self-considered. *)
             List.iter
               (fun wq ->
-                match
-                  List.find_opt (fun (_, _, _, q) -> q = wq) writes
-                with
-                | Some (name, op, _, _) ->
-                    ignore (consider wq name op scope)
-                | None ->
-                    gap "write-emission"
-                      (match cur with
-                      | Some l -> l
-                      | None -> dummy_loc)
-                      (Printf.sprintf "%s seq %d" x wq))
+                (* Lane 69 r11: SEARCH anchor tags are evaluated at
+                   node entry above — a searchref sequence here is
+                   never a write emission. *)
+                if is_search_seq wq then ()
+                else
+                  match
+                    List.find_opt (fun (_, _, _, q) -> q = wq) writes
+                  with
+                  | Some (name, op, _, _) ->
+                      ignore (consider wq name op scope)
+                  | None ->
+                      gap "write-emission"
+                        (match cur with
+                        | Some l -> l
+                        | None -> dummy_loc)
+                        (Printf.sprintf "%s seq %d" x wq))
               (Utils.cbl84_occ_tagged node);
             (* A plain TLet binds the body for real (real-binder
-               flag true), tagged or not — an untagged SET index
-               destination still denotes the body's own binding. *)
+               flag true), tagged or not — e.g. a generated
+               introduction with no source occurrence still denotes
+               the body's own binding. *)
             walk ((x, inst, true) :: scope) cur rest
         | (TLetCont (_, params, b, rest) as node) ->
             let tags = Utils.cbl84_binder_tagged node in
@@ -2352,39 +2411,86 @@ let check_cbl84_flow_scope ctx body =
             walk scope cur t;
             walk scope cur e
         | TSelect (e, _) -> walk scope cur e
-        | THalt t -> walk scope cur t
-      and walk_search_here scope loc =
-        (* Lane 69 r9, rule FIX-4: every SEARCH VARYING reference is
-           evaluated in the scope at its own anchor — the callee's
-           own scope (inner binders first) as lowered in the shared
-           function, then the captured caller binders — never by
-           re-anchoring at the PERFORM. *)
+        | THalt t -> walk scope cur t)
+      and eval_search_anchors scope node =
+        (* Lane 69 r11 (review r10 B1, rule FIX-4): every SEARCH
+           VARYING reference is evaluated in the scope at its own
+           anchor — the callee's own scope (inner binders first) as
+           lowered in the shared function, then the captured caller
+           binders — never by re-anchoring at the PERFORM. The
+           records are selected by the anchor tags the lowering set
+           on this node — occurrence identity only, never
+           anchor-span matching across COPY expansions. *)
         List.iter
-          (fun (v, op, anchor, seq, _) ->
-            if not (loc_equal anchor loc) then ()
-            else if List.exists (fun (n, _, _) -> n = v) scope then ()
-            else
-              match resolve_bare_decl ctx v with
-              | R_unknown -> (
-                match innermost_case scope v with
-                | None -> ()
-                | Some (b, inst_opt, _) -> (
-                  match inst_opt with
-                  | None ->
-                      gap "search-binder" op
-                        (Printf.sprintf "%s under untagged %s" v b)
-                  | Some iseq -> (
-                    match find_install iseq with
-                    | None ->
-                        gap "search-install" op
-                          (Printf.sprintf "%s install %d" v iseq)
-                    | Some (_, def, _, _) ->
-                        free_cands :=
-                          (seq, iseq, v, op, b, def) :: !free_cands)))
-              | _ -> ())
-          searchrefs
+          (fun seq ->
+            if not (List.mem seq !evaluated_search) then
+              evaluated_search := seq :: !evaluated_search;
+            match
+              List.find_opt (fun (_, _, _, qq, _) -> qq = seq) searchrefs
+            with
+            | None -> ()
+            | Some (v, op, _, _, occ) -> (
+              match occ with
+              | None ->
+                  (* Generated plumbing without a parser occurrence
+                     never decides a verdict for a user name. *)
+                  gap "plumbing" op
+                    (Printf.sprintf "%s search anchor" v)
+              | Some _ ->
+                  if Utils.cbl84_is_plumbing_seq seq then
+                    gap "plumbing" op
+                      (Printf.sprintf "%s search anchor" v)
+                  else if List.exists (fun (n, _, _) -> n = v) scope then
+                    ()
+                  else
+                    match resolve_bare_decl ctx v with
+                    | R_unknown -> (
+                      match innermost_case scope v with
+                      | None -> ()
+                      | Some (b, inst_opt, _) -> (
+                        match inst_opt with
+                        | None ->
+                            gap "search-binder" op
+                              (Printf.sprintf "%s under untagged %s" v b)
+                        | Some iseq ->
+                            if plumbed_inst v op iseq then ()
+                            else (
+                              match find_install iseq with
+                              | None ->
+                                  gap "search-install" op
+                                    (Printf.sprintf "%s install %d" v
+                                       iseq)
+                              | Some (_, def, _, _) ->
+                                  free_cands :=
+                                    (seq, iseq, v, op, b, def)
+                                    :: !free_cands)))
+                    | _ -> ()))
+          (Utils.cbl84_search_anchor_tagged node)
       in
       walk [] None body;
+      (* Lane 69 r11 (review r10 B1): a recorded user SEARCH reference
+         whose anchor span occurs in the final term but was never
+         evaluated at a tagged anchor lost its tag in plumbing. The
+         walk has no scope evidence for it — a coverage gap, never a
+         refusal and never silence. Anchors absent from the term
+         (unperformed paragraphs) stay silent. *)
+      List.iter
+        (fun (v, op, anchor, seq, occ) ->
+          match occ with
+          | None -> ()
+          | Some _ ->
+              if
+                Utils.cbl84_is_plumbing_seq seq
+                || List.mem seq !evaluated_search
+                || not
+                     (List.exists
+                        (fun l -> loc_equal anchor l)
+                        !visited_spans)
+              then ()
+              else
+                gap "searchref-unlinked" op
+                  (Printf.sprintf "%s seq %d" v seq))
+        searchrefs;
       (* Lane 69 r10 (R9-B2): shared call-site argument copies are
          never settled against the caller scope — every copy defers
          here carrying the caller scope it was planted in. Each copy
@@ -2401,79 +2507,89 @@ let check_cbl84_flow_scope ctx body =
          a refusal. *)
       List.iter
         (fun (name, body_seq, body_op, caller_scope) ->
-          let bscope_opt = Hashtbl.find_opt occ_scopes body_seq in
-          (* Lane 69 r10 FIX-C (idx_search_varying.shared b0,
-             CALLED-* refusal pins): an exact REAL binder in the
-             body scope settles the occurrence — tagged or not —
-             matching the direct walk ([consider] settles on any
-             exact scope entry). The tagged-only gate it replaces
-             looked past a real untagged exact binder (a SET index
-             destination, untagged since FIX-B because index updates
-             are never value installations) to a case-differing
-             SEARCH VARYING stepper, manufacturing a refusal for a
-             program the base compiler accepts. Sharing conduits
-             (real-binder flag false) stay transparent: the look-past
-             to the body's own case-differing binder — the CALLED-*
-             refusal pins — is preserved, and an occurrence with no
-             body binder at all still falls through to the caller
-             scope below; R9-B2's plant refusal is unaffected (it
-             carries no deferred entry). *)
-          let body_real_exact =
-            match bscope_opt with
-            | None -> false
-            | Some bscope ->
-                List.exists (fun (n, _, real) -> n = name && real) bscope
-          in
-          if body_real_exact then ()
+          (* Lane 69 r11 (review r10 ruling 5): a plumbing body
+             occurrence never decides a verdict. *)
+          if plumbed_occ body_seq name body_op then ()
           else
-            match find_use body_seq with
-            | Some _ ->
-                let () =
-                  match bscope_opt with
+            let bscope_opt =
+              match Hashtbl.find_opt occ_scopes body_seq with
+              | None -> None
+              | Some [] -> None
+              | Some (bscope :: _) -> Some bscope
+            in
+            (* Lane 69 r10 FIX-C (idx_search_varying.shared b0,
+               CALLED-* refusal pins): an exact REAL binder in the
+               body scope settles the occurrence — tagged or not —
+               matching the direct walk ([consider] settles on any
+               exact scope entry). The tagged-only gate it replaces
+               looked past a real binder to a case-differing SEARCH
+               VARYING stepper, manufacturing a refusal for a
+               program the base compiler accepts. Sharing conduits
+               (real-binder flag false) stay transparent: the look-past
+               to the body's own case-differing binder — the CALLED-*
+               refusal pins — is preserved, and an occurrence with no
+               body binder at all still falls through to the caller
+               scope below; R9-B2's plant refusal is unaffected (it
+               carries no deferred entry). *)
+            let body_real_exact =
+              match bscope_opt with
+              | None -> false
+              | Some bscope ->
+                  List.exists (fun (n, _, real) -> n = name && real) bscope
+            in
+            if body_real_exact then ()
+            else
+              match find_use body_seq with
+              | Some _ ->
+                  let () =
+                    match bscope_opt with
+                    | None ->
+                        gap "callarg-body" body_op
+                          (Printf.sprintf "%s seq %d" name body_seq)
+                    | Some bscope -> (
+                        match resolve_bare_decl ctx name with
+                        | R_unknown -> (
+                            match innermost_case_diff bscope name with
+                            | None -> ()
+                            | Some (b, inst_opt, _) -> (
+                                match inst_opt with
+                                | None ->
+                                    gap "binder" body_op
+                                      (Printf.sprintf "%s under untagged %s"
+                                         name b)
+                                | Some iseq ->
+                                    if plumbed_inst name body_op iseq then
+                                      ()
+                                    else (
+                                      match find_install iseq with
+                                      | None ->
+                                          gap "install" body_op
+                                            (Printf.sprintf "%s install %d"
+                                               name iseq)
+                                      | Some (_, def, _, _) ->
+                                          add_cand
+                                            ( body_seq,
+                                              iseq,
+                                              name,
+                                              body_op,
+                                              b,
+                                              def ))))
+                        | _ -> ())
+                  in
+                  (* The captured caller scope: a body-free occurrence
+                     reads the caller's value at the call. *)
+                  ignore (consider body_seq name body_op caller_scope)
+              | None -> (
+                  match find_write body_seq with
+                  | Some _ ->
+                      (* A body write emission has no body-scope use to
+                         check; only the captured caller scope below
+                         decides. *)
+                      ignore
+                        (consider body_seq name body_op caller_scope)
                   | None ->
-                      gap "callarg-body" body_op
-                        (Printf.sprintf "%s seq %d" name body_seq)
-                  | Some bscope -> (
-                      match resolve_bare_decl ctx name with
-                      | R_unknown -> (
-                          match innermost_case_diff bscope name with
-                          | None -> ()
-                          | Some (b, inst_opt, _) -> (
-                              match inst_opt with
-                              | None ->
-                                  gap "binder" body_op
-                                    (Printf.sprintf "%s under untagged %s"
-                                       name b)
-                              | Some iseq -> (
-                                  match find_install iseq with
-                                  | None ->
-                                      gap "install" body_op
-                                        (Printf.sprintf "%s install %d" name
-                                           iseq)
-                                  | Some (_, def, _, _) ->
-                                      add_cand
-                                        ( body_seq,
-                                          iseq,
-                                          name,
-                                          body_op,
-                                          b,
-                                          def ))))
-                      | _ -> ())
-                in
-                (* The captured caller scope: a body-free occurrence
-                   reads the caller's value at the call. *)
-                ignore (consider body_seq name body_op caller_scope)
-            | None -> (
-                match find_write body_seq with
-                | Some _ ->
-                    (* A body write emission has no body-scope use to
-                       check; only the captured caller scope below
-                       decides. *)
-                    ignore
-                      (consider body_seq name body_op caller_scope)
-                | None ->
-                    gap "callarg-use" body_op
-                      (Printf.sprintf "%s seq %d" name body_seq)))
+                      gap "callarg-use" body_op
+                        (Printf.sprintf "%s seq %d" name body_seq)))
         !deferred;
       (* Lane 69 r9, rules 1-4: every candidate above carries its
          own occurrence identity and its scope binder's own
@@ -13816,22 +13932,29 @@ let refuse_undeclared_search_varying ctx table_name v =
      flow record is allocated for it. A case-differing flow-local
      binder can no longer collide with it once SET destinations carry
      their installation identity. *)
-  (if ctx.cbl57_active then
-     match resolve_bare_decl ctx v with
-     | R_unknown -> (
-       match first_indexed_by_name ctx table_name with
-       | Some idx when same_ident v idx -> ()
-       | _ -> (
-         match !Utils.current_stmt_loc with
-         | Some stmt_loc ->
-             ignore
-               (Utils.cbl84_record_searchref
-                  ~occ:(Utils.occ_id_of ctx.occ_identities v)
-                  v
-                  (write_operand_loc ctx ~target:0)
-                  stmt_loc)
-         | None -> ()))
-     | _ -> ());
+  (* Lane 69 r11: return the recorded searchref sequence for the
+     SEARCH anchor tag ([None] when declaration-bound or
+     unrecorded). The legacy dedup hit reuses the existing record's
+     sequence. *)
+  let recorded =
+    if ctx.cbl57_active then
+      match resolve_bare_decl ctx v with
+      | R_unknown -> (
+        match first_indexed_by_name ctx table_name with
+        | Some idx when same_ident v idx -> None
+        | _ -> (
+          match !Utils.current_stmt_loc with
+          | Some stmt_loc ->
+              Some
+                (Utils.cbl84_record_searchref
+                   ~occ:(Utils.occ_id_of ctx.occ_identities v)
+                   v
+                   (write_operand_loc ctx ~target:0)
+                   stmt_loc)
+          | None -> None))
+      | _ -> None
+    else None
+  in
   if search_varying_is_undeclared ctx table_name v then
     Error.raise
       (Error.StringRule
@@ -13841,7 +13964,8 @@ let refuse_undeclared_search_varying ctx table_name v =
              "%s is not declared (no DATA DIVISION item, INDEXED BY \
               index, or flow-local binder spells it); SEARCH VARYING \
               needs a declared data item or index name."
-             v ))
+             v ));
+  recorded
 
 let rec transform_condition ?(position = "IF") ctx cond =
   TLocated (cond.loc, transform_condition_body ~position ctx cond)

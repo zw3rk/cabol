@@ -286,6 +286,19 @@ let cbl84_use_by_occ : (int, int) Hashtbl.t = Hashtbl.create 64
 let cbl84_write_by_occ : (int, int) Hashtbl.t = Hashtbl.create 64
 let cbl84_search_by_occ : (int, int) Hashtbl.t = Hashtbl.create 64
 
+(** Lane 69 r11 (review r10 ruling 5): lowering sequences allocated
+    for plumbing without a parser occurrence id — desugared or
+    synthesized identifiers with no source occurrence. A plumbing
+    sequence never decides a verdict for a user name: when such a
+    node is the only evidence, the walk records a coverage gap and
+    never refuses. Marked at allocation in every [None]-occurrence
+    branch below; consulted by the post-splice scope check. *)
+let cbl84_plumbing_seqs : (int, unit) Hashtbl.t = Hashtbl.create 64
+
+let cbl84_mark_plumbing q = Hashtbl.replace cbl84_plumbing_seqs q ()
+
+let cbl84_is_plumbing_seq q = Hashtbl.mem cbl84_plumbing_seqs q
+
 let cbl84_record_searchref ?(occ = None) name vary_op_loc anchor_loc =
   match occ with
   | Some q0 -> (
@@ -307,6 +320,7 @@ let cbl84_record_searchref ?(occ = None) name vary_op_loc anchor_loc =
       | Some (_, _, _, q, _) -> q
       | None ->
           let q = next_cbl84_seq () in
+          cbl84_mark_plumbing q;
           cbl84_search_refs :=
             !cbl84_search_refs
             @ [ (name, vary_op_loc, anchor_loc, q, occ) ];
@@ -333,6 +347,83 @@ let cbl84_record_searchref_copy occ name vary_op_loc site_loc =
         !cbl84_search_refs @ [ (name, vary_op_loc, site_loc, q, Some occ) ];
       q
 
+(** Lane 69 r11 (review r10 B1): SEARCH anchor tags. The lowering
+    tags the SEARCH statement's own top term node with its searchref
+    record sequence; the post-splice walk evaluates exactly the
+    tagged records at each node — selection by lowered identity,
+    never by anchor-span matching. Distinct COPY expansions of one
+    SEARCH line lower distinct nodes, so each anchor evaluates only
+    its own occurrence. Carried through spine rebuilds together with
+    the binder and occurrence tags (see [cbl84_carry_binder]). *)
+let cbl84_search_anchor_tags : (Cps_ast.term * int list) list ref =
+  ref []
+
+let cbl84_tag_search_anchor node seq =
+  cbl84_search_anchor_tags := (node, [ seq ]) :: !cbl84_search_anchor_tags
+
+let cbl84_search_anchor_tagged node =
+  List.concat_map
+    (fun (n, qs) -> if n == node then qs else [])
+    !cbl84_search_anchor_tags
+
+(** Lane 69 r11 (review r10 B3): a shared function's body-occurrence
+    sets, keyed by generated function name. Computed once per built
+    chunk by traversing the built body term — every set member is
+    physically present in the body, never selected by spelling or
+    source containment:
+    - [searches]: body SEARCH record sequences with a flag telling
+      whether the VARYING occurrence is bound by the body's own
+      installation (scope-resolved at traversal time), in which case
+      no call-site copy is planted for it;
+    - [uses]/[writes]: body unbound-use/write record sequences, for
+      call-site argument planting;
+    - [result_installs]: per result name, the installation sequences
+      dominating the body's return points (all of them when there
+      are several, as a set).
+    A missing entry (a paragraph lowered with no shared body, or a
+    unit-tested call) plants nothing: the walk then has no
+    body-occurrence evidence and records gaps instead of refusing. *)
+type cbl84_body_occs = {
+  searches : (int * bool) list;
+  uses : int list;
+  writes : int list;
+  result_installs : (string * int list) list;
+}
+
+let cbl84_empty_body_occs =
+  { searches = []; uses = []; writes = []; result_installs = [] }
+
+let cbl84_func_body_occs : (string, cbl84_body_occs) Hashtbl.t =
+  Hashtbl.create 64
+
+(** Lane 69 r11: SEARCH copy sequences planted at nested shared
+    calls. A built outer body physically contains its nested calls'
+    linkage; the outer traversal must not reclaim nested copies as
+    the outer body's own occurrences. Marked at planting;
+    the traversal filters them out (the walk still evaluates each
+    copy once, at its own call node). *)
+let cbl84_call_owned_search : (int, unit) Hashtbl.t = Hashtbl.create 64
+
+let cbl84_mark_call_owned_search q =
+  Hashtbl.replace cbl84_call_owned_search q ()
+
+let cbl84_is_call_owned_search q = Hashtbl.mem cbl84_call_owned_search q
+
+(** Lane 69 r11: the installation sequence allocated for the same
+    source occurrence as write-emission sequence [wq] — the
+    occurrence-id link between a body write and the installation it
+    performs. [None] when either side has no parser occurrence
+    (plumbing) or the occurrence recorded no installation. *)
+let cbl84_install_of_write_seq wq =
+  let occ_of tbl =
+    Hashtbl.fold
+      (fun occ q acc -> if q = wq then Some occ else acc)
+      tbl None
+  in
+  match occ_of cbl84_write_by_occ with
+  | None -> None
+  | Some occ -> Hashtbl.find_opt cbl84_install_by_occ occ
+
 let cbl84_record_install ?(occ = None) name def_loc stmt_loc =
   match occ with
   | Some q0 -> (
@@ -353,6 +444,7 @@ let cbl84_record_install ?(occ = None) name def_loc stmt_loc =
       | Some (_, _, _, q) -> q
       | None ->
           let q = next_cbl84_seq () in
+          cbl84_mark_plumbing q;
           cbl84_flow_installs :=
             !cbl84_flow_installs @ [ (name, def_loc, stmt_loc, q) ];
           q)
@@ -377,6 +469,7 @@ let cbl84_record_use ?(occ = None) name op_loc stmt_loc =
       | Some (_, _, _, q) -> q
       | None ->
           let q = next_cbl84_seq () in
+          cbl84_mark_plumbing q;
           cbl84_unbound_uses :=
             !cbl84_unbound_uses @ [ (name, op_loc, stmt_loc, q) ];
           q)
@@ -401,6 +494,7 @@ let cbl84_record_write ?(occ = None) name op_loc stmt_loc =
       | Some (_, _, _, q) -> q
       | None ->
           let q = next_cbl84_seq () in
+          cbl84_mark_plumbing q;
           cbl84_unbound_writes :=
             !cbl84_unbound_writes @ [ (name, op_loc, stmt_loc, q) ];
           q)
@@ -464,16 +558,22 @@ let cbl84_occ_tagged node =
    identity — binder stamps and occurrence tags together. Rebuilt
    nodes denote the same source occurrence as their source; dropping
    either half hides installations (unlocated gaps) or write
-   emissions (silent case-only writes). *)
+   emissions (silent case-only writes). Lane 69 r11: SEARCH anchor
+   tags ride along — an anchor is occurrence identity too, and the
+   rebuilt node evaluates the same search record as its source. *)
 let cbl84_carry_binder ~from ~to_ =
   if from == to_ then ()
   else (
     (match cbl84_binder_tagged from with
     | [] -> ()
     | ps -> cbl84_binder_tags := (to_, ps) :: !cbl84_binder_tags);
-    match cbl84_occ_tagged from with
+    (match cbl84_occ_tagged from with
     | [] -> ()
-    | qs -> cbl84_occ_tags := (to_, qs) :: !cbl84_occ_tags)
+    | qs -> cbl84_occ_tags := (to_, qs) :: !cbl84_occ_tags);
+    match cbl84_search_anchor_tagged from with
+    | [] -> ()
+    | qs ->
+        cbl84_search_anchor_tags := (to_, qs) :: !cbl84_search_anchor_tags)
 
 let cbl84_carry_occ ~from ~to_ =
   if from == to_ then ()
@@ -501,6 +601,9 @@ let cbl84_tables_clear () =
   Hashtbl.reset cbl84_use_by_occ;
   Hashtbl.reset cbl84_write_by_occ;
   Hashtbl.reset cbl84_search_by_occ;
+  Hashtbl.reset cbl84_plumbing_seqs;
+  Hashtbl.reset cbl84_func_body_occs;
+  Hashtbl.reset cbl84_call_owned_search;
   cbl84_seq := 0;
   cbl84_flow_installs := [];
   cbl84_unbound_uses := [];
@@ -509,6 +612,7 @@ let cbl84_tables_clear () =
   cbl84_search_refs := [];
   cbl84_binder_tags := [];
   cbl84_occ_tags := [];
+  cbl84_search_anchor_tags := [];
   cbl84_coverage_gaps := []
 
 let reset_var_counter () =

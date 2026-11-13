@@ -2765,6 +2765,529 @@ let r7_review_exact_compile_cells =
         [ ("", None); ("-b0", Some 0) ])
     r7_review_exact_compile_specs
 
+(** Lane 69 r11 (review r10 B1/B2/B3: the identity-design completion).
+    SET destinations are installations/writes like any other write, so
+    a case-only SET destination refuses and an exact SET no longer
+    hides provenance from later references (B2); SEARCH records are
+    selected by occurrence identity only, so two COPY REPLACING
+    expansions of one SEARCH line never cross — exact programs compile
+    (B1); every shared-paragraph result binder carries the
+    installation sequences of the body installations it returns,
+    assigned when the shared function is built, so two ordinary
+    COMPUTE writes (or two copybook expansions) keep provenance (B3).
+    Refusal pins derive both positions from the source text itself
+    (the reference needle and the genuine binder needle), so a wrong
+    binding or a silent compile fails. *)
+
+let r11_key_set_dest =
+  "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "           SET qq TO 99\n" ^ "           END-PERFORM.\n"
+
+let r11_key_set_read =
+  "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "               SET QQ TO 99\n" ^ "               COMPUTE L = qq\n"
+  ^ "           END-PERFORM.\n"
+
+let r11_key_set_write =
+  "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "               SET QQ TO 99\n" ^ "               MOVE 1 TO qq\n"
+  ^ "           END-PERFORM.\n"
+
+let r11_key_set_read_exact =
+  "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "               SET QQ TO 99\n" ^ "               COMPUTE L = QQ\n"
+  ^ "           END-PERFORM.\n"
+
+let r11_key_mw_read =
+  "           COMPUTE QQ = 1.\n" ^ "           COMPUTE QQ = 2.\n"
+  ^ "           COMPUTE L = qq.\n"
+
+let r11_key_mw_write =
+  "           COMPUTE QQ = 1.\n" ^ "           COMPUTE QQ = 2.\n"
+  ^ "           MOVE 1 TO qq.\n"
+
+let r11_key_mw_read_exact =
+  "           COMPUTE QQ = 1.\n" ^ "           COMPUTE QQ = 2.\n"
+  ^ "           COMPUTE L = QQ.\n"
+
+(** Four cells per class on the [prog] builder: pasted/shared x
+    default/budget-0. Both positions are derived from the built
+    source: the reference needle (the case-only use) and the binder
+    needle (the genuine installation the diagnostic must name —
+    [decl_last] selects the last occurrence for the two-COMPUTE
+    classes, where the live installation is the second write). *)
+let r11_refusal ~tag ~key ~ref_needle ~ref_offset ~decl_needle ~decl_last
+    ~decl_offset =
+  let goback = "           GOBACK RETURNING L.\n" in
+  List.map
+    (fun (suffix, which, budget) ->
+      let main_body, extra_paras =
+        match which with
+        | `Pasted -> (key ^ goback, "")
+        | `Shared -> shared_of ~main_tail:goback key
+      in
+      let id = "REG-C84-" ^ tag ^ suffix in
+      let source = prog ~id ~main_body ~extra_paras () in
+      let label = id in
+      (tag ^ suffix) >:: (fun _ ->
+          let text =
+            refusal_text_isolated ~label ~source ~budget
+          in
+          let ref_idx = index_of ~label source ref_needle + ref_offset in
+          let rline, rcol0 = line_col_of_index source ref_idx in
+          let didx =
+            (if decl_last then index_of_last ~label source decl_needle
+             else index_of ~label source decl_needle)
+            + decl_offset
+          in
+          let dline, dcol0 = line_col_of_index source didx in
+          let expected =
+            Printf.sprintf
+              "%s.cabol:%d:%d: error: [CBL-84] qq is not declared; did \
+               you mean QQ (declared at %d:%d)? Names are \
+               case-sensitive."
+              label rline (rcol0 + 1) dline (dcol0 + 1)
+          in
+          assert_equal expected text
+            ~msg:(Printf.sprintf "%s: refusal text and location" label)))
+    [
+      ("-pasted", `Pasted, None);
+      ("-pasted-b0", `Pasted, Some 0);
+      ("-shared", `Shared, None);
+      ("-shared-b0", `Shared, Some 0);
+    ]
+
+let r11_refusal_cells =
+  List.concat
+    [
+      r11_refusal ~tag:"R11-SET-DEST" ~key:r11_key_set_dest
+        ~ref_needle:"SET qq TO" ~ref_offset:4 ~decl_needle:"VARYING QQ"
+        ~decl_last:false ~decl_offset:8;
+      r11_refusal ~tag:"R11-SET-READ" ~key:r11_key_set_read
+        ~ref_needle:"COMPUTE L = qq" ~ref_offset:12
+        ~decl_needle:"SET QQ TO" ~decl_last:false ~decl_offset:4;
+      r11_refusal ~tag:"R11-SET-WRITE" ~key:r11_key_set_write
+        ~ref_needle:"MOVE 1 TO qq" ~ref_offset:10
+        ~decl_needle:"SET QQ TO" ~decl_last:false ~decl_offset:4;
+      r11_refusal ~tag:"R11-MW-READ" ~key:r11_key_mw_read
+        ~ref_needle:"COMPUTE L = qq" ~ref_offset:12
+        ~decl_needle:"COMPUTE QQ" ~decl_last:true ~decl_offset:8;
+      r11_refusal ~tag:"R11-MW-WRITE" ~key:r11_key_mw_write
+        ~ref_needle:"MOVE 1 TO qq" ~ref_offset:10
+        ~decl_needle:"COMPUTE QQ" ~decl_last:true ~decl_offset:8;
+    ]
+
+(** Exact twins compile and evaluate: the SET loop reads back 99, the
+    two-COMPUTE body reads back 2. Pasted/shared x default/budget-0.
+    [legacy_var] documents a BASE-identical backend limitation: the
+    twice-pasted two-COMPUTE exact twin dies with the same unlocated
+    BE-CPS-WF on BASE and HEAD (no CBL-84 on either), so the cell pins
+    the absence of a case verdict rather than a value. *)
+let r11_exact_specs =
+  [
+    ("R11-SET-READ-EXACT", r11_key_set_read_exact, "(con integer 99)", None);
+    ( "R11-MW-READ-EXACT",
+      r11_key_mw_read_exact,
+      "(con integer 2)",
+      Some "QQ" );
+  ]
+
+let r11_exact_cells =
+  List.concat_map
+    (fun (tag, key, value, legacy_var) ->
+      List.map
+        (fun (suffix, which, budget) ->
+          let goback = "           GOBACK RETURNING L.\n" in
+          let main_body, extra_paras =
+            match which with
+            | `Pasted -> (key ^ goback, "")
+            | `Shared -> shared_of ~main_tail:goback key
+          in
+          let id = "REG-C84-" ^ tag ^ suffix in
+          let source = prog ~id ~main_body ~extra_paras () in
+          (tag ^ suffix) >:: (fun _ ->
+              require_pluc ();
+              let text =
+                refusal_text_isolated ~label:id ~source ~budget
+              in
+              if text = "COMPILED" then (
+                let uplc = compile_isolated ~label:id ~source ~budget in
+                let status, out = eval_uplc uplc datum0 in
+                assert_bool
+                  (Printf.sprintf "%s: expected ACCEPT, got %d out %s" id
+                     status
+                     (String.sub out 0 (min 200 (String.length out))))
+                  (status = 0);
+                assert_equal
+                  (Printf.sprintf "(program 1.1.0 %s)" value)
+                  (first_line out) ~msg:(id ^ ": value"))
+              else
+                match legacy_var with
+                | Some v when which = `Shared && budget = Some 0 ->
+                    let core =
+                      Printf.sprintf
+                        "[BE-CPS-WF] Free variable in CPS (compiler \
+                         bug): %s"
+                        v
+                    in
+                    assert_bool
+                      (Printf.sprintf
+                         "%s: expected BASE-identical legacy %s, got %s"
+                         id v text)
+                      (contains_sub core text)
+                | _ ->
+                    assert_equal "COMPILED" text
+                      ~msg:(id ^ ": exact twin must compile")))
+        [
+          ("-pasted", `Pasted, None);
+          ("-pasted-b0", `Pasted, Some 0);
+          ("-shared", `Shared, None);
+          ("-shared-b0", `Shared, Some 0);
+        ])
+    r11_exact_specs
+
+(** File-based COPY cells: [parse_file] with a copybook directory, so
+    two expansions of one copybook line share a span but keep distinct
+    parser occurrence identities. *)
+
+let r11_write_temp ~label ~name ~content =
+  let dir_base = Filename.temp_file label "" in
+  (try Sys.remove dir_base with Sys_error _ -> ());
+  Unix.mkdir dir_base 0o700;
+  let path = Filename.concat dir_base name in
+  let oc = open_out_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr oc)
+    (fun () -> output_string oc content);
+  (dir_base, path)
+
+let r11_backend_compile ~label ~program ~source_files =
+  let cps, _synthetic_locs =
+    Transform.transform_program_with_locations program
+  in
+  let field_info = Field_analysis.analyze_program program cps in
+  let input : Backend.Backend_input.t =
+    {
+      program = cps;
+      source_files;
+      field_strategy = Backend.Backend_input.Cabol_fields field_info;
+      language_id = "cabol";
+      language_version = "0.0.0";
+      purpose = None;
+      source_map_locs = None;
+    }
+  in
+  let config =
+    { (Backend.Backend_config.default ()) with optimization = Opt.O3 }
+  in
+  let outcome = Backend.Compile.compile_from_cps config input in
+  match outcome.artifacts with
+  | Some arts -> arts.Backend.Backend_artifacts.uplc_text
+  | None ->
+      raise
+        (Failure
+           (Printf.sprintf "%s: compile failed: %s" label
+              (String.concat "; "
+                 (List.map Backend.Diagnostic.to_string
+                    outcome.diagnostics))))
+
+let r11_parse_file ~label ~copy_dirs ~main_path =
+  match Parse.parse_file ~copy_dirs main_path with
+  | Error err ->
+      assert_failure
+        (Printf.sprintf "%s: parse error: %s" label
+           (Parse.format_error err))
+  | Ok program -> program
+
+(** Forked compile of a file-based source: the refusal text (or
+    "COMPILED"), mirroring [refusal_text_isolated]. *)
+let r11_file_text_isolated ~label ~copy_dirs ~main_path ~main_content
+    ~extra_sources ~budget =
+  let out_path = Filename.temp_file "reg_c84_file_" ".txt" in
+  match Unix.fork () with
+  | 0 -> (
+      (try
+         (match budget with
+         | Some n ->
+             Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
+               (string_of_int n)
+         | None -> ())
+       with _ -> ());
+      (try
+         let program = r11_parse_file ~label ~copy_dirs ~main_path in
+         let source_files =
+           ( Backend.Backend_input.
+             { path = main_path; content = Some main_content }
+           :: extra_sources )
+         in
+         let _ = r11_backend_compile ~label ~program ~source_files in
+         let oc = open_out_bin out_path in
+         Fun.protect
+           ~finally:(fun () -> close_out_noerr oc)
+           (fun () -> output_string oc "COMPILED");
+         exit 0
+       with
+       | Cabol_cps.Transform_error.Error err ->
+           let oc = open_out_bin out_path in
+           Fun.protect
+             ~finally:(fun () -> close_out_noerr oc)
+             (fun () ->
+               output_string oc
+                 (Cabol_cps.Transform_error.to_string err));
+           exit 0
+       | exn ->
+           let oc = open_out_bin out_path in
+           Fun.protect
+             ~finally:(fun () -> close_out_noerr oc)
+             (fun () -> output_string oc ("OTHER: " ^ Printexc.to_string exn));
+           exit 0))
+  | pid -> (
+      let _, status = Unix.waitpid [] pid in
+      let text = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ -> assert_failure (label ^ ": fork child failed"));
+      text)
+  | exception _ -> assert_failure (label ^ ": fork failed")
+
+(** Forked file-based compile returning the UPLC text, mirroring
+    [compile_isolated]. *)
+let r11_file_uplc_isolated ~label ~copy_dirs ~main_path ~main_content
+    ~extra_sources ~budget =
+  let out_path = Filename.temp_file "reg_c84_file_uplc_" ".uplc" in
+  let err_path = Filename.temp_file "reg_c84_file_err_" ".txt" in
+  match Unix.fork () with
+  | 0 -> (
+      (try
+         (match budget with
+         | Some n ->
+             Unix.putenv "CABOL_DEBUG_PERFORM_CALL_BUDGET"
+               (string_of_int n)
+         | None -> ())
+       with _ -> ());
+      (try
+         let program = r11_parse_file ~label ~copy_dirs ~main_path in
+         let source_files =
+           ( Backend.Backend_input.
+             { path = main_path; content = Some main_content }
+           :: extra_sources )
+         in
+         let uplc =
+           r11_backend_compile ~label ~program ~source_files
+         in
+         let oc = open_out_bin out_path in
+         Fun.protect
+           ~finally:(fun () -> close_out_noerr oc)
+           (fun () -> output_string oc uplc);
+         exit 0
+       with exn ->
+         (try
+            let oc = open_out_bin err_path in
+            Fun.protect
+              ~finally:(fun () -> close_out_noerr oc)
+              (fun () -> output_string oc (Printexc.to_string exn))
+          with Sys_error _ -> ());
+         exit 1))
+  | pid -> (
+      let _, status = Unix.waitpid [] pid in
+      (match status with
+      | Unix.WEXITED 0 -> ()
+      | _ ->
+          let msg =
+            try read_file err_path with Sys_error _ -> "child failed"
+          in
+          (try Sys.remove out_path with Sys_error _ -> ());
+          (try Sys.remove err_path with Sys_error _ -> ());
+          assert_failure
+            (Printf.sprintf "%s: isolated compile failed: %s" label msg));
+      let uplc = read_file out_path in
+      (try Sys.remove out_path with Sys_error _ -> ());
+      (try Sys.remove err_path with Sys_error _ -> ());
+      uplc)
+  | exception _ -> assert_failure (label ^ ": fork failed")
+
+let r11_cpsrch_copybook =
+  "           SEARCH T VARYING qQ\n"
+  ^ "               AT END CONTINUE\n"
+  ^ "               WHEN 1 = 1 CONTINUE\n"
+  ^ "           END-SEARCH\n"
+
+(** Lane 69 r11 B1: two COPY REPLACING expansions of the one SEARCH
+    line spell their own loop counters exactly. The exact program
+    compiles (the r10 false refusal) and evaluates to 0. *)
+let r11_b1_main ~loop1 ~repl1 ~loop2 ~repl2 =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ "       CONTRACT-ID. PROBE.\n" ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n" ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n"
+  ^ "       01 T PIC 9 OCCURS 2 TIMES VALUE 7.\n"
+  ^ "       PROCEDURE DIVISION.\n" ^ "       MAIN-LOGIC.\n"
+  ^ "           IF 1 = 1\n"
+  ^ Printf.sprintf
+      "           PERFORM VARYING %s FROM 1 BY 1 UNTIL %s > 1\n" loop1
+      loop1
+  ^ Printf.sprintf "           COPY cpsrch REPLACING ==qQ== BY ==%s==.\n"
+      repl1
+  ^ "           END-PERFORM\n" ^ "           END-IF.\n"
+  ^ "           IF 1 = 1\n"
+  ^ Printf.sprintf
+      "           PERFORM VARYING %s FROM 1 BY 1 UNTIL %s > 1\n" loop2
+      loop2
+  ^ Printf.sprintf "           COPY cpsrch REPLACING ==qQ== BY ==%s==.\n"
+      repl2
+  ^ "           END-PERFORM\n" ^ "           END-IF.\n"
+  ^ "           GOBACK RETURNING L.\n" ^ "       END CONTRACT PROBE.\n"
+
+let r11_b1_exact_main =
+  r11_b1_main ~loop1:"QQ" ~repl1:"QQ" ~loop2:"qq" ~repl2:"qq"
+
+let test_r11_b1_exact ~suffix ~budget _ =
+  require_pluc ();
+  let id = "REG-C84-R11-B1-EXACT" ^ suffix in
+  let dir, copy_path =
+    r11_write_temp ~label:id ~name:"cpsrch.cpy"
+      ~content:r11_cpsrch_copybook
+  in
+  let _, main_path =
+    r11_write_temp ~label:(id ^ "-main") ~name:"main.cbl"
+      ~content:r11_b1_exact_main
+  in
+  let copy_dirs = [ dir ] in
+  let extra_sources =
+    [
+      Backend.Backend_input.
+        { path = copy_path; content = Some r11_cpsrch_copybook };
+    ]
+  in
+  let text =
+    r11_file_text_isolated ~label:id ~copy_dirs ~main_path
+      ~main_content:r11_b1_exact_main ~extra_sources ~budget
+  in
+  assert_equal "COMPILED" text ~msg:(id ^ ": exact twin must compile");
+  let uplc =
+    r11_file_uplc_isolated ~label:id ~copy_dirs ~main_path
+      ~main_content:r11_b1_exact_main ~extra_sources ~budget
+  in
+  let status, out = eval_uplc uplc "(con unit ())" in
+  assert_bool
+    (Printf.sprintf "%s: expected ACCEPT, got %d out %s" id status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status = 0);
+  assert_equal "(program 1.1.0 (con integer 0))" (first_line out)
+    ~msg:(id ^ ": value")
+
+let r11_loopr10_copybook =
+  "           PERFORM VARYING QQ FROM 1 BY 1 UNTIL QQ > 3\n"
+  ^ "           ADD 1 TO L\n" ^ "           END-PERFORM.\n"
+
+let r11_b3copy_main ~tail_read =
+  "       IDENTIFICATION DIVISION.\n"
+  ^ "       CONTRACT-ID. PROBE.\n" ^ "       ENVIRONMENT DIVISION.\n"
+  ^ "       CONFIGURATION SECTION.\n"
+  ^ "       COMPILER-TARGET. CARDANO-UPLC-V3.\n"
+  ^ "       DATA DIVISION.\n" ^ "       WORKING-STORAGE SECTION.\n"
+  ^ "       01 L PIC 9(3) VALUE 0.\n" ^ "       PROCEDURE DIVISION.\n"
+  ^ "       MAIN-LOGIC.\n" ^ "           COMPUTE QQ = 0.\n"
+  ^ "           PERFORM P.\n" ^ "           PERFORM P.\n" ^ tail_read
+  ^ "           PERFORM R.\n" ^ "           GOBACK RETURNING L.\n"
+  ^ "       P.\n" ^ "           COPY loopr10.\n" ^ "       R.\n"
+  ^ "           COPY loopr10.\n" ^ "       END CONTRACT PROBE.\n"
+
+let r11_b3copy_bad_main = r11_b3copy_main ~tail_read:"           COMPUTE L = qq.\n"
+
+let r11_b3copy_exact_main =
+  r11_b3copy_main ~tail_read:"           COMPUTE L = QQ.\n"
+
+(** Lane 69 r11 B3 (COPY/shared path): two paragraphs expanding one
+    loop copybook keep provenance — the case-only read after two
+    shared calls refuses naming the copybook VARYING installation,
+    and the exact twin evaluates to 7. *)
+let test_r11_b3copy_bad ~suffix ~budget _ =
+  let id = "REG-C84-R11-B3COPY-READ" ^ suffix in
+  let dir, copy_path =
+    r11_write_temp ~label:id ~name:"loopr10.cpy"
+      ~content:r11_loopr10_copybook
+  in
+  let _, main_path =
+    r11_write_temp ~label:(id ^ "-main") ~name:"main.cbl"
+      ~content:r11_b3copy_bad_main
+  in
+  let copy_dirs = [ dir ] in
+  let extra_sources =
+    [
+      Backend.Backend_input.
+        { path = copy_path; content = Some r11_loopr10_copybook };
+    ]
+  in
+  let text =
+    r11_file_text_isolated ~label:id ~copy_dirs ~main_path
+      ~main_content:r11_b3copy_bad_main ~extra_sources ~budget
+  in
+  let ref_idx =
+    index_of ~label:id r11_b3copy_bad_main "COMPUTE L = qq" + 12
+  in
+  let rline, rcol0 = line_col_of_index r11_b3copy_bad_main ref_idx in
+  let didx = index_of ~label:id r11_loopr10_copybook "VARYING QQ" + 8 in
+  let dline, dcol0 = line_col_of_index r11_loopr10_copybook didx in
+  let expected =
+    Printf.sprintf
+      "%s:%d:%d: error: [CBL-84] qq is not declared; did you mean QQ \
+       (declared at %s:%d:%d)? Names are case-sensitive."
+      main_path rline (rcol0 + 1) copy_path dline (dcol0 + 1)
+  in
+  assert_equal expected text ~msg:(id ^ ": refusal text and location")
+
+let test_r11_b3copy_exact ~suffix ~budget _ =
+  require_pluc ();
+  let id = "REG-C84-R11-B3COPY-EXACT" ^ suffix in
+  let dir, copy_path =
+    r11_write_temp ~label:id ~name:"loopr10.cpy"
+      ~content:r11_loopr10_copybook
+  in
+  let _, main_path =
+    r11_write_temp ~label:(id ^ "-main") ~name:"main.cbl"
+      ~content:r11_b3copy_exact_main
+  in
+  let copy_dirs = [ dir ] in
+  let extra_sources =
+    [
+      Backend.Backend_input.
+        { path = copy_path; content = Some r11_loopr10_copybook };
+    ]
+  in
+  let text =
+    r11_file_text_isolated ~label:id ~copy_dirs ~main_path
+      ~main_content:r11_b3copy_exact_main ~extra_sources ~budget
+  in
+  assert_equal "COMPILED" text ~msg:(id ^ ": exact twin must compile");
+  let uplc =
+    r11_file_uplc_isolated ~label:id ~copy_dirs ~main_path
+      ~main_content:r11_b3copy_exact_main ~extra_sources ~budget
+  in
+  let status, out = eval_uplc uplc "(con unit ())" in
+  assert_bool
+    (Printf.sprintf "%s: expected ACCEPT, got %d out %s" id status
+       (String.sub out 0 (min 200 (String.length out))))
+    (status = 0);
+  assert_equal "(program 1.1.0 (con integer 7))" (first_line out)
+    ~msg:(id ^ ": value")
+
+let r11_file_cells =
+  List.concat_map
+    (fun (suffix, budget) ->
+      [
+        ("R11-B1-EXACT" ^ suffix)
+        >:: test_r11_b1_exact ~suffix ~budget;
+        ("R11-B3COPY-READ" ^ suffix)
+        >:: test_r11_b3copy_bad ~suffix ~budget;
+        ("R11-B3COPY-EXACT" ^ suffix)
+        >:: test_r11_b3copy_exact ~suffix ~budget;
+      ])
+    [ ("", None); ("-b0", Some 0) ]
+
 let suite =
   "reg_CBL84_case_sensitive_names"
   >::: List.concat
@@ -2785,6 +3308,9 @@ let suite =
          r7_search_shared_split;
            r7_review_exact_value_cells;
            r7_review_exact_compile_cells;
+           r11_refusal_cells;
+           r11_exact_cells;
+           r11_file_cells;
            List.concat using_clause_suite;
            [ "using-clause-exact" >:: test_using_clause_exact ];
            r2_exact_cells;

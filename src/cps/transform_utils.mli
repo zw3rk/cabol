@@ -146,6 +146,29 @@ val cbl84_binder_tagged : Cps_ast.term -> (string * int) list
 
 val cbl84_occ_tagged : Cps_ast.term -> int list
 
+val cbl84_is_plumbing_seq : int -> bool
+
+val cbl84_tag_search_anchor : Cps_ast.term -> int -> unit
+
+val cbl84_search_anchor_tagged : Cps_ast.term -> int list
+
+type cbl84_body_occs = {
+  searches : (int * bool) list;
+  uses : int list;
+  writes : int list;
+  result_installs : (string * int list) list;
+}
+
+val cbl84_empty_body_occs : cbl84_body_occs
+
+val cbl84_func_body_occs : (string, cbl84_body_occs) Hashtbl.t
+
+val cbl84_mark_call_owned_search : int -> unit
+
+val cbl84_is_call_owned_search : int -> bool
+
+val cbl84_install_of_write_seq : int -> int option
+
 val cbl84_carry_binder : from:Cps_ast.term -> to_:Cps_ast.term -> unit
 
 val cbl84_carry_occ : from:Cps_ast.term -> to_:Cps_ast.term -> unit

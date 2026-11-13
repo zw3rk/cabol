@@ -6300,6 +6300,232 @@ let select_functions ~ctx ~para_stmts ~raw_bodies ~entry_stmts =
 
 (* {2 Call construction and resolution} *)
 
+(** Lane 69 r11: collect a built shared-function body's own
+    occurrence sets by traversing the built body term. Every set
+    member is physically present in the body: SEARCH anchor tags on
+    the body's own SEARCH tops, unbound-use/write occurrence tags on
+    its leaves and plain-write binders, and — per result name — the
+    installation sequences dominating the body's return points (the
+    union over all return points when there are several, as a set).
+    Nothing is selected by spelling or source containment; the
+    transitive body (pasted callees spliced in) is included exactly
+    as built, while nested shared calls' linkage is excluded (their
+    copy sequences are call-owned, their argument sequences are
+    callarg records, neither is a body occurrence). The binder scope
+    mirrors the post-splice walk's scope exactly (case-sensitive
+    shadowing, conduits transparent to the walk's deferred check),
+    so the body-bound determination agrees with the walk's own
+    anchor evaluation: a VARYING occurrence the body binds exactly
+    needs no call-site copy, and a result's installation set names
+    the installations the body actually returns. *)
+let cbl84_collect_body_occs ~kname ~results body =
+  let find_use q =
+    List.find_opt (fun (_, _, _, qq) -> qq = q) !Utils.cbl84_unbound_uses
+  in
+  let find_write q =
+    List.find_opt (fun (_, _, _, qq) -> qq = q) !Utils.cbl84_unbound_writes
+  in
+  let find_search q =
+    List.find_opt
+      (fun (_, _, _, qq, _) -> qq = q)
+      !Utils.cbl84_search_refs
+  in
+  let uses = ref [] in
+  let writes = ref [] in
+  let searches = ref [] in
+  let callees = ref [] in
+  let result_sets : (string, int list) Hashtbl.t = Hashtbl.create 8 in
+  List.iter (fun r -> Hashtbl.replace result_sets r []) results;
+  let add_result r q =
+    match Hashtbl.find_opt result_sets r with
+    | None -> ()
+    | Some qs ->
+        if List.mem q qs then () else Hashtbl.replace result_sets r (q :: qs)
+  in
+  (* Innermost tagged installation resolving [name]: transparent
+     sharing conduits are looked past; a genuine unknown binder
+     shadows (no installation). *)
+  let rec resolve scope name =
+    match scope with
+    | [] -> None
+    | (n, inst, real) :: rest ->
+        if n <> name then resolve rest name
+        else (
+          match inst with
+          | Some q -> Some q
+          | None -> if real then None else resolve rest name)
+  in
+  let rec go scope node =
+    (* Location wrappers are transparent: the walk descends through
+       them and reads every tag from the wrapped node. Bind the
+       stripped node once so tag reads and matching agree. *)
+    let s = strip_located_term node in
+    (* The body's own SEARCH anchors, evaluated with the incoming
+       scope exactly like the walk evaluates them. *)
+    List.iter
+      (fun q ->
+        if Utils.cbl84_is_call_owned_search q then ()
+        else if List.exists (fun (sq, _) -> sq = q) !searches then ()
+        else
+          match find_search q with
+          | None -> ()
+          | Some (v, _, _, _, _) ->
+              let bound =
+                List.exists (fun (n, _, _) -> n = v) scope
+              in
+              searches := (q, bound) :: !searches)
+      (Utils.cbl84_search_anchor_tagged s);
+    (* Body use/write occurrences (callarg sequences are nested-call
+       linkage, never body occurrences). *)
+    List.iter
+      (fun q ->
+        if find_use q <> None then (
+          if not (List.mem q !uses) then uses := q :: !uses)
+        else if find_write q <> None then (
+          if not (List.mem q !writes) then writes := q :: !writes)
+        else ())
+      (Utils.cbl84_occ_tagged s);
+    (* Return points: the return continuation applied to the results.
+       Each result's installation is resolved through the dominating
+       scope; several return points union into a set. *)
+    (match s with
+    | TApp (TVar k, args) when k = kname ->
+        (let rec pair rs vs =
+          match (rs, vs) with
+          | r :: rt, (TVar v) :: vt ->
+              (match resolve scope v with
+              | None -> ()
+              | Some q -> add_result r q);
+              pair rt vt
+          | _ :: rt, _ :: vt -> pair rt vt
+          | _, _ -> ()
+        in
+        pair results args)
+    | _ -> ());
+    match s with
+    | TLet (x, e, rest) ->
+        go scope e;
+        let inst =
+          match List.assoc_opt x (Utils.cbl84_binder_tagged s) with
+          | Some q -> Some q
+          | None -> None
+        in
+        go ((x, inst, true) :: scope) rest
+    | TLetCont (_, params, cont_body, arg) ->
+        let tags = Utils.cbl84_binder_tagged s in
+        let scope' =
+          List.map
+            (fun p ->
+              ( p,
+                (match List.assoc_opt p tags with
+                | Some q -> Some q
+                | None -> None),
+                true ))
+            params
+          @ scope
+        in
+        go scope' cont_body;
+        go scope arg
+    | TApp (TValue (VBuiltin "lambda"), args) -> (
+        match List.rev args with
+        | b :: rev_params ->
+            let scope' =
+              List.fold_left
+                (fun sc arg ->
+                  match arg with
+                  | (TVar p as leaf) ->
+                      let inst =
+                        match
+                          List.find_opt
+                            (fun (n, _) ->
+                              Transform_expr.same_ident n p)
+                            (Utils.cbl84_binder_tagged leaf)
+                        with
+                        | Some (_, q) -> Some q
+                        | None -> None
+                      in
+                      (p, inst, false) :: sc
+                  | _ -> sc)
+                scope rev_params
+            in
+            go scope' b;
+            List.iter
+              (function
+                | TVar _ -> () | a -> go scope a)
+              rev_params
+        | [] -> ())
+    | TApp (f, args) ->
+        (* A call to a nested shared function: its stored
+           body-occurrence sets belong to this body transitively
+           (the callee is built before its callers, so its sets are
+           stored already). The call's own linkage stays excluded
+           (call-owned copies, callarg arguments). *)
+        (match f with
+        | TVar g ->
+            if Hashtbl.mem Utils.cbl84_func_body_occs g then (
+              if not (List.mem g !callees) then callees := g :: !callees)
+        | _ -> ());
+        go scope f;
+        List.iter (go scope) args
+    | TContApp (_, args) -> List.iter (go scope) args
+    | TPrimApp (_, args, _) -> List.iter (go scope) args
+    | TIf (c, t, e) ->
+        go scope c;
+        go scope t;
+        go scope e
+    | TSelect (e, _) -> go scope e
+    | THalt t -> go scope t
+    | TVar _ | TValue _ | TError _ -> ()
+    | TLocated _ -> ()
+    (* [s] is already location-stripped; the arm is for exhaustiveness. *)
+  in
+  go [] body;
+  let result_installs =
+    List.filter_map
+      (fun r ->
+        match Hashtbl.find_opt result_sets r with
+        | None | Some [] -> None
+        | Some qs -> Some (r, List.sort_uniq compare qs))
+      results
+  in
+  (* Lane 69 r11: union each nested callee's stored sets — the
+     transitive body, by generated-name structure, never by
+     spelling or source containment. A result's own resolved
+     installations stay first (largest-first); callee installs for
+     the same result extend the set. *)
+  let union_lists own get =
+    List.sort_uniq compare
+      (own
+      @ List.concat_map
+          (fun g ->
+            match Hashtbl.find_opt Utils.cbl84_func_body_occs g with
+            | Some o -> get o
+            | None -> [])
+          !callees)
+  in
+  let result_installs =
+    List.map
+      (fun (r, qs) ->
+        let extra =
+          List.concat_map
+            (fun g ->
+              match Hashtbl.find_opt Utils.cbl84_func_body_occs g with
+              | Some (o : Utils.cbl84_body_occs) -> (
+                  match List.assoc_opt r o.result_installs with
+                  | Some qs -> qs
+                  | None -> [])
+              | None -> [])
+            !callees
+        in
+        (r, List.sort_uniq compare (qs @ extra)))
+      result_installs
+  in
+  { Utils.searches = union_lists (List.rev !searches) (fun o -> o.searches);
+    uses = union_lists (List.rev !uses) (fun o -> o.uses);
+    writes = union_lists (List.rev !writes) (fun o -> o.writes);
+    result_installs
+  }
+
 (** Nest single-param value lambdas: [lambda v1 (lambda v2 ... body)],
     the same encoding the fix-combinator loops use. *)
 let nest_lambdas vars body =
@@ -6347,79 +6573,31 @@ let build_call ~ctx ?site spec rest =
         (String.concat ";" spec.params)
   | _ -> ());
   let kc = fresh_var "__cabol_perf_ret" in
-  (* Lane 69 r9 FIX-1: membership of a span in the callee's
-     transitive body — shared by the call-site argument records and
-     the result-rebinder identities below. *)
-  let callee_in_body () =
-    match site with
-    | None -> ((fun _ -> false), (fun _ -> false))
-    | Some _ ->
-        let para_stmts = ctx.paragraph_stmts in
-        let rec closure seen name =
-          if List.mem name seen then seen
-          else
-            let seen = name :: seen in
-            match List.assoc_opt name para_stmts with
-            | None -> seen
-            | Some stmts ->
-                List.fold_left closure seen
-                  (direct_callees ctx.paragraph_names stmts)
-        in
-        let body_names = closure [] spec.pname in
-        let body_stmts =
-          List.concat_map
-            (fun n ->
-              match List.assoc_opt n para_stmts with
-              | Some ss -> ss
-              | None -> [])
-            body_names
-        in
-        let within_stmt inner outer =
-          inner.Cabol_common.Ast.filename
-          = outer.Cabol_common.Ast.filename
-          && (outer.Cabol_common.Ast.line_start,
-              outer.Cabol_common.Ast.col_start)
-             <= (inner.Cabol_common.Ast.line_start,
-                 inner.Cabol_common.Ast.col_start)
-          && (inner.Cabol_common.Ast.line_end,
-              inner.Cabol_common.Ast.col_end)
-             <= (outer.Cabol_common.Ast.line_end,
-                 outer.Cabol_common.Ast.col_end)
-        in
-        ( (fun s ->
-            List.exists
-              (fun (st : Cabol_common.Ast.statement Cabol_common.Ast.node) ->
-                within_stmt s st.Cabol_common.Ast.loc)
-              body_stmts),
-          fun (l : Cabol_common.Ast.loc) ->
-            List.exists
-              (fun (st : Cabol_common.Ast.statement Cabol_common.Ast.node) ->
-                within_stmt l st.Cabol_common.Ast.loc)
-              body_stmts)
+  (* Lane 69 r11 (review r10 B3): the callee's body-occurrence sets,
+     collected by traversing the built body term when the shared
+     function was built ([cbl84_collect_body_occs]) — never selected
+     by spelling or source containment. A call without a stored body
+     (no shared body was built for this generated name) plants
+     nothing; the walk then has no body-occurrence evidence at this
+     site and records gaps instead of refusing. *)
+  let body_occs =
+    match Hashtbl.find_opt Utils.cbl84_func_body_occs spec.fname with
+    | Some o -> o
+    | None ->
+        (match site with
+        | Some loc ->
+            Utils.cbl84_record_gap "func-body-occs-missing" loc spec.pname
+        | None -> ());
+        Utils.cbl84_empty_body_occs
   in
-  (* Lane 69 r9 FIX-1 (after-paragraph-twice-lower b0): a call-site
-     result rebinder denotes the callee body's own installation
-     (e.g. a VARYING counter's post-loop value), so it carries that
-     installation's identity when the body holds exactly one
-     exact-spelling installation — set where the rebinder is made,
-     never looked up by spelling. Zero or several installs leave
-     the rebinder untagged (a coverage gap downstream, never a
-     refusal). *)
-  let result_installs =
-    let in_body, _ = callee_in_body () in
-    List.filter_map
-      (fun r ->
-        match
-          List.sort_uniq compare
-            (List.filter_map
-               (fun (n, _o, st, q) ->
-                 if n = r && in_body st then Some q else None)
-               !Utils.cbl84_flow_installs)
-        with
-        | [ q ] -> Some (r, q)
-        | _ -> None)
-      spec.results
-  in
+  (* Lane 69 r11 (review r10 B3): every result rebinder carries the
+     installation sequences of the body installations it returns
+     (all of them when there are several, as a set), assigned when
+     the shared function was built — never recovered by spelling or
+     containment. Pairs are tagged largest-first so the walk's
+     first-match resolution names the latest installation. A result
+     with no stored installation stays untagged (a coverage gap
+     downstream, never a refusal). *)
   let rhs =
     match spec.results with
     | [] ->
@@ -6429,15 +6607,15 @@ let build_call ~ctx ?site spec rest =
         | None -> ());
         TApp (mk_value (VBuiltin "lambda"), [ mk_var unit; rest ])
     | _ ->
-        (* Lane 69 r9 FIX-1: result rebinders carry their
-           installation identity (see record_cbl84_call_site
-           above), so the post-splice walk resolves references
-           through them exactly. *)
         List.fold_right
           (fun v inner ->
             let leaf = mk_var v in
-            (match List.assoc_opt v result_installs with
-            | Some q -> Utils.cbl84_tag_binder leaf [ (v, q) ]
+            (match List.assoc_opt v body_occs.Utils.result_installs with
+            | Some qs ->
+                Utils.cbl84_tag_binder leaf
+                  (List.map
+                     (fun q -> (v, q))
+                     (List.rev (List.sort compare qs)))
             | None -> ());
             TApp (mk_value (VBuiltin "lambda"), [ leaf; inner ]))
           spec.results rest
@@ -6488,106 +6666,96 @@ let build_call ~ctx ?site spec rest =
     tag site v;
     TLetCont (kk, [ v ], k (mk_var v), TPrimApp (primop, [ chain ], kk))
   in
-  (* Lane 69 r8, rules 1+5: anchor this call site for the
-     post-splice check (no CPS effect). Every non-linkage parameter
-     — and every result rebinding — carries its OWN source operand
-     span: one argument per body read (resp. write) occurrence
-     for that spelling within the called paragraph's transitive
-     body (pasted callees included); exact/bound names have no
-     body emission and produce no argument. Each argument carries
-     its body occurrence's identity (rule 1). SEARCH VARYING
-     references stay in the callee: the walk evaluates them in
-     the callee's own scope (rule 5). *)
+  (* Lane 69 r11 (review r10 B1/B3): anchor this call site for
+     the post-splice check (no CPS effect). One call-site argument
+     per body read (resp. write) occurrence in the stored
+     body-occurrence sets — each carrying its body occurrence's
+     identity; one call-site SEARCH copy per body SEARCH record the
+     body does not bind itself. The sets were collected by
+     traversing the built body term, never by spelling or source
+     containment. Exact/bound names have no body emission and
+     produce no argument. The walk evaluates the copies in the
+     caller scope at this site, while the callee's own anchor keeps
+     its check (skipped under the sharing conduit) for the inline
+     and pasted routes. *)
   let record_cbl84_call_site () =
     match site with
-    | None -> []
+    | None -> ([], [])
     | Some call_site ->
-        let in_body, in_body_loc = callee_in_body () in
-        (* The body's own operand spans and statements for this
-           parameter or result (empty when the body has no
-           unbound-name emission for it — an exact or bound name,
-           which never produces a candidate, so nothing is
-           recorded). One call-site argument per body occurrence,
-           each carrying its own occurrence identity (rule 1); the
-           post-splice walk orders them by lowering sequence
-           (rule 4). *)
-        let body_spans table name =
-          List.filter_map
-            (fun (n, o, st, q) ->
-              if n = name && in_body st then Some (o, st, q) else None)
-            table
+        let find_use q =
+          List.find_opt
+            (fun (_, _, _, qq) -> qq = q)
+            !Utils.cbl84_unbound_uses
+        in
+        let find_write q =
+          List.find_opt
+            (fun (_, _, _, qq) -> qq = q)
+            !Utils.cbl84_unbound_writes
+        in
+        let find_search q =
+          List.find_opt
+            (fun (_, _, _, qq, _) -> qq = q)
+            !Utils.cbl84_search_refs
         in
         let arg_seqs = ref [] in
+        let search_seqs = ref [] in
+        (* Body reads: one argument per body occurrence. The
+           argument carries the record's own name — the same name
+           the body occurrence records, never matched by
+           spelling. *)
         List.iter
-          (fun p ->
-            if not (is_linkage_param p) then
-              List.iter
-                (fun (o, st, bq) ->
+          (fun bq ->
+            match find_use bq with
+            | None -> ()
+            | Some (n, o, st, _) ->
+                if not (is_linkage_param n) then
                   let aq =
-                    Utils.cbl84_record_callarg p o st call_site
+                    Utils.cbl84_record_callarg n o st call_site
                       spec.pname bq
                   in
-                  arg_seqs := (p, aq) :: !arg_seqs)
-                (body_spans !Utils.cbl84_unbound_uses p))
-          spec.params;
+                  arg_seqs := (n, aq) :: !arg_seqs)
+          body_occs.Utils.uses;
+        (* Body writes: one result argument per body occurrence. *)
         List.iter
-          (fun r ->
-            List.iter
-              (fun (o, st, bq) ->
+          (fun bq ->
+            match find_write bq with
+            | None -> ()
+            | Some (n, o, st, _) ->
                 let aq =
-                  Utils.cbl84_record_callarg r o st call_site spec.pname
+                  Utils.cbl84_record_callarg n o st call_site spec.pname
                     bq
                 in
-                arg_seqs := (r, aq) :: !arg_seqs)
-              (body_spans !Utils.cbl84_unbound_writes r))
-          spec.results;
-        (* Lane 69 r10 (R9-B1): a SEARCH reference free in the
-           callee is planted at the call site as well (r8 rule,
-           restoring the retained r4/r8 refusal on the shared b0
-           route that FIX-4 dropped). Each body SEARCH emission
-           whose anchor lies in the called paragraph's transitive
-           body plants one call-site searchref anchored at the call
-           site; the post-splice walk evaluates it in the caller
-           scope there, while the callee's own anchor keeps its
-           check (skipped under the sharing conduit) for the inline
-           and pasted routes. The call-site copy reuses the body's
-           operand span (its occurrence identity) under a fresh
+                arg_seqs := (n, aq) :: !arg_seqs)
+          body_occs.Utils.writes;
+        (* Body SEARCH references: one call-site copy per record the
+           body does not bind itself (scope-resolved at function
+           build). A body-bound VARYING — e.g. an inner counter
+           stepping its own SEARCH — is settled exactly by the
+           callee's own check and no caller verdict is due. The copy
+           carries the body occurrence's identity under a fresh
            sequence — keyed by (body occurrence, call site), never
-           merged with the body emission or a same-spelled copy. *)
+           merged with the body emission or a same-spelled copy.
+           Generated plumbing (no occurrence) keeps the legacy
+           record. *)
         List.iter
-          (fun (v, op, anchor, sq, bocc) ->
-            if in_body_loc anchor then (
-              (* No copy when the body really binds the name before
-                 the SEARCH (an exact-spelling installation in the
-                 transitive body recorded before the emission, e.g.
-                 an inner VARYING counter stepping its own SEARCH):
-                 the callee's own check then settles it exactly and
-                 no caller verdict is due. *)
-              let bound_before =
-                List.exists
-                  (fun (n, def, _, q) ->
-                    n = v && q < sq && in_body_loc def)
-                  !Utils.cbl84_flow_installs
-              in
-              if not bound_before then
-                match bocc with
-                (* Lane 69 r10 (R9-B1): the copy carries the body
-                   occurrence's identity under a fresh sequence —
-                   keyed by (body occurrence, call site), never
-                   merged with the body emission or a
-                   same-spelled copy. Generated plumbing (no
-                   occurrence) keeps the legacy anchor-keyed
-                   record. *)
-                | Some occ ->
-                    ignore
-                      (Utils.cbl84_record_searchref_copy occ v op
-                         call_site)
-                | None ->
-                    ignore (Utils.cbl84_record_searchref v op call_site)))
-          !Utils.cbl84_search_refs;
-        !arg_seqs
+          (fun (sq, body_bound) ->
+            if not body_bound then
+              match find_search sq with
+              | None -> ()
+              | Some (v, op, _, _, bocc) -> (
+                  let q =
+                    match bocc with
+                    | Some occ ->
+                        Utils.cbl84_record_searchref_copy occ v op
+                          call_site
+                    | None -> Utils.cbl84_record_searchref v op call_site
+                  in
+                  Utils.cbl84_mark_call_owned_search q;
+                  search_seqs := q :: !search_seqs))
+          body_occs.Utils.searches;
+        (!arg_seqs, !search_seqs)
   in
-  let callarg_seqs = record_cbl84_call_site () in
+  let callarg_seqs, search_copy_seqs = record_cbl84_call_site () in
   let arg_seqs_for p =
     List.filter_map
       (fun (n, q) -> if n = p then Some q else None)
@@ -6625,8 +6793,17 @@ let build_call ~ctx ?site spec rest =
           Printf.eprintf "PERFORM-CALL %s args=[%s]\n%!" spec.pname
             (String.concat ";" (List.map show_arg arg_terms))
       | _ -> ());
-      TLet
-        (kc, rhs, TApp (mk_var spec.fname, arg_terms @ [ mk_var kc ])))
+      (* Lane 69 r11 (review r10 B1): the call node carries the
+         planted SEARCH copy sequences as anchor tags, so the
+         post-splice walk evaluates exactly these records in the
+         caller scope — selection by lowered identity, never by
+         anchor-span matching. *)
+      let call =
+        TLet
+          (kc, rhs, TApp (mk_var spec.fname, arg_terms @ [ mk_var kc ]))
+      in
+      List.iter (Utils.cbl84_tag_search_anchor call) search_copy_seqs;
+      call)
 
 (** True iff some loop in [stmts] (at any depth) has a function
     paragraph in its transitive callee set. Such paragraphs must be
