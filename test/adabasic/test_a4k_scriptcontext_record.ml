@@ -67,6 +67,12 @@ let accepted artifacts data =
 
 let rejected artifacts data = not (accepted artifacts data)
 
+(* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals. The pair
+   below stands in for any literal key: the "ab" hex decodes to 28 0xab
+   bytes, matching the eval-route parity test. *)
+let cust_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
+let cust_bytes = String.make 28 '\xab'
+
 let contains haystack needle =
   let rec loop index =
     if index + String.length needle > String.length haystack then false
@@ -233,13 +239,15 @@ let test_purpose_narrows_scriptinfo _ =
   (* A minting source that declares a datum record: the declaration itself is
      the offence. *)
   expect_error_line 3
-    "PLUTUS V3\n\
-     PURPOSE MINTING\n\
-     DATUM TYPE VestingDatum beneficiary AS KEYHASH\n\
-     CONTEXT AS SCRIPTCONTEXT OF VestingDatum\n\
-     REDEEMER IGNORED\n\
-     REQUIRE HAS_SIGNER ben\n\
-     ACCEPT\n";
+    (Printf.sprintf
+       "PLUTUS V3\n\
+        PURPOSE MINTING\n\
+        DATUM TYPE VestingDatum beneficiary AS KEYHASH\n\
+        CONTEXT AS SCRIPTCONTEXT OF VestingDatum\n\
+        REDEEMER IGNORED\n\
+        REQUIRE HAS_SIGNER %s\n\
+        ACCEPT\n"
+       cust_hex);
   (* A minting source that reads a datum field without declaring the record:
      the REQUIRE is the offence. *)
   expect_error_line 6
@@ -253,24 +261,28 @@ let test_purpose_narrows_scriptinfo _ =
   (* The four purposes with no backend gate yet are refused by name, not
      lowered under a borrowed gate. *)
   expect_error_line 2
-    "PLUTUS V3\n\
-     PURPOSE VOTING\n\
-     CONTEXT AS SCRIPTCONTEXT\n\
-     REDEEMER IGNORED\n\
-     DATUM IGNORED\n\
-     REQUIRE HAS_SIGNER ben\n\
-     ACCEPT\n";
+    (Printf.sprintf
+       "PLUTUS V3\n\
+        PURPOSE VOTING\n\
+        CONTEXT AS SCRIPTCONTEXT\n\
+        REDEEMER IGNORED\n\
+        DATUM IGNORED\n\
+        REQUIRE HAS_SIGNER %s\n\
+        ACCEPT\n"
+       cust_hex);
   (* DATUM IGNORED under a non-spending purpose addresses an argument that
      purpose does not have — Minting's ScriptInfo carries only a
      CurrencySymbol — so the line itself is refused, at its own line. *)
   expect_error_line 5
-    "PLUTUS V3\n\
-     PURPOSE MINTING\n\
-     CONTEXT AS SCRIPTCONTEXT\n\
-     REDEEMER IGNORED\n\
-     DATUM IGNORED\n\
-     REQUIRE HAS_SIGNER ben\n\
-     ACCEPT\n"
+    (Printf.sprintf
+       "PLUTUS V3\n\
+        PURPOSE MINTING\n\
+        CONTEXT AS SCRIPTCONTEXT\n\
+        REDEEMER IGNORED\n\
+        DATUM IGNORED\n\
+        REQUIRE HAS_SIGNER %s\n\
+        ACCEPT\n"
+       cust_hex)
 
 (** Every argument is bound or explicitly ignored, and a declared binding no
     leg reads is reported at its declaration. *)
@@ -349,13 +361,15 @@ let test_explicit_ignore_and_unused_bindings _ =
      ACCEPT\n";
   (* OF names a record the source then ignores. *)
   expect_error_line 4
-    "PLUTUS V3\n\
-     PURPOSE SPENDING\n\
-     DATUM IGNORED\n\
-     CONTEXT AS SCRIPTCONTEXT OF VestingDatum\n\
-     REDEEMER IGNORED\n\
-     REQUIRE HAS_SIGNER ben\n\
-     ACCEPT\n";
+    (Printf.sprintf
+       "PLUTUS V3\n\
+        PURPOSE SPENDING\n\
+        DATUM IGNORED\n\
+        CONTEXT AS SCRIPTCONTEXT OF VestingDatum\n\
+        REDEEMER IGNORED\n\
+        REQUIRE HAS_SIGNER %s\n\
+        ACCEPT\n"
+       cust_hex);
   (* A declared record the context does not tie. *)
   expect_error_line 4
     "PLUTUS V3\n\
@@ -482,20 +496,22 @@ let test_minting_redeemer_signer _ =
     literal custodian and the datum's beneficiary must sign. *)
 let test_literal_legs_compose _ =
   let mixed =
-    "PLUTUS V3\n\
-     PURPOSE SPENDING\n\
-     DATUM TYPE VestingDatum beneficiary AS KEYHASH\n\
-     CONTEXT AS SCRIPTCONTEXT OF VestingDatum\n\
-     REDEEMER IGNORED\n\
-     REQUIRE HAS_SIGNER cust\n\
-     REQUIRE HAS_SIGNER CONTEXT.DATUM.beneficiary\n\
-     ACCEPT\n"
+    Printf.sprintf
+      "PLUTUS V3\n\
+       PURPOSE SPENDING\n\
+       DATUM TYPE VestingDatum beneficiary AS KEYHASH\n\
+       CONTEXT AS SCRIPTCONTEXT OF VestingDatum\n\
+       REDEEMER IGNORED\n\
+       REQUIRE HAS_SIGNER %s\n\
+       REQUIRE HAS_SIGNER CONTEXT.DATUM.beneficiary\n\
+       ACCEPT\n"
+      cust_hex
   in
   let artifacts = compile_of mixed in
   assert_bool "literal and datum signers both present: accept"
     (accepted artifacts
        (vesting_context ~beneficiary:"ben" ~deadline:1000
-          ~signatories:[ "ben"; "cust" ] ~validity_lower:2000));
+          ~signatories:[ "ben"; cust_bytes ] ~validity_lower:2000));
   assert_bool "literal signer missing: reject"
     (rejected artifacts
        (vesting_context ~beneficiary:"ben" ~deadline:1000
@@ -503,21 +519,23 @@ let test_literal_legs_compose _ =
   (* A literal-only record source carries its declared purpose gate too: the
      minting context fails closed even though no datum or redeemer is read. *)
   let literal_only =
-    "PLUTUS V3\n\
-     PURPOSE SPENDING\n\
-     DATUM IGNORED\n\
-     CONTEXT AS SCRIPTCONTEXT\n\
-     REDEEMER IGNORED\n\
-     REQUIRE HAS_SIGNER ben\n\
-     ACCEPT\n"
+    Printf.sprintf
+      "PLUTUS V3\n\
+       PURPOSE SPENDING\n\
+       DATUM IGNORED\n\
+       CONTEXT AS SCRIPTCONTEXT\n\
+       REDEEMER IGNORED\n\
+       REQUIRE HAS_SIGNER %s\n\
+       ACCEPT\n"
+      cust_hex
   in
   let literal_artifacts = compile_of literal_only in
-  assert_bool "literal-only: ben signs on a spending context: accept"
+  assert_bool "literal-only: custodian signs on a spending context: accept"
     (accepted literal_artifacts
        (vesting_context ~beneficiary:"ben" ~deadline:1000
-          ~signatories:[ "ben" ] ~validity_lower:2000));
+          ~signatories:[ cust_bytes ] ~validity_lower:2000));
   assert_bool "literal-only: a minting context fails the spending gate"
-    (rejected literal_artifacts (minting_context ~signatories:[ "ben" ]))
+    (rejected literal_artifacts (minting_context ~signatories:[ cust_bytes ]))
 
 (** The previous round's DATUM-line route still compiles unchanged: the
     record route is additive, not a replacement. *)

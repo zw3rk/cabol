@@ -5968,10 +5968,22 @@ let test_nb_w1_examples_compile _ =
 
 
 
+(* Lane 89 B4 (FAM-2): legs/facade key slots take exact 56-hex
+   literals. Distinct teaching keys; each "xy" hex decodes to 28 0xXY
+   bytes. *)
+let key_ab_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
+let key_cd_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'c' else 'd')
+let key_ef_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'e' else 'f')
+let key_ab_bytes = String.make 28 '\xab'
+let key_cd_bytes = String.make 28 '\xcd'
+let key_ef_bytes = String.make 28 '\xef'
+
 (** W11-D010: residual SC REJECT must not compile as accept residual. *)
 let test_w11_residual_sc_reject_error _ =
   let src =
-    "PROGRAM U\nREQUIRE HAS_SIGNER alice\nREQUIRE HAS_SIGNER bob\nREJECT\n"
+    Printf.sprintf
+      "PROGRAM U\nREQUIRE HAS_SIGNER %s\nREQUIRE HAS_SIGNER %s\nREJECT\n"
+      key_ab_hex key_cd_hex
   in
   let out = Surface.parse_and_compile src in
   match out.artifacts with
@@ -5981,7 +5993,9 @@ let test_w11_residual_sc_reject_error _ =
 
 let test_w11_residual_sc_multi_signer _ =
   let src =
-    "PROGRAM U\nREQUIRE HAS_SIGNER alice\nREQUIRE HAS_SIGNER bob\nACCEPT\n"
+    Printf.sprintf
+      "PROGRAM U\nREQUIRE HAS_SIGNER %s\nREQUIRE HAS_SIGNER %s\nACCEPT\n"
+      key_ab_hex key_cd_hex
   in
   let out = Surface.parse_and_compile src in
   match out.artifacts with
@@ -5990,12 +6004,12 @@ let test_w11_residual_sc_multi_signer _ =
       let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
       let sc_both =
         Cabol_kernel.Sc_fixture.to_script_context_data
-          ~signatories:[ "alice"; "bob" ] ~validity_lower:1
+          ~signatories:[ key_ab_bytes; key_cd_bytes ] ~validity_lower:1
           ~output_addrs:[ ("x", 1) ] fx
       in
       let sc_one =
         Cabol_kernel.Sc_fixture.to_script_context_data
-          ~signatories:[ "alice" ] ~validity_lower:1
+          ~signatories:[ key_ab_bytes ] ~validity_lower:1
           ~output_addrs:[ ("x", 1) ] fx
       in
       assert_bool "W11 ab multi +"
@@ -6140,7 +6154,9 @@ let test_w8_001_residual_sc_wrappers _ =
 (** W8-001: AdaBasic surface HAS_SIGNER / VALUE_PAID_TO compile + BE-009. *)
 let test_w8_001_surface_source_residual_sc _ =
   let src =
-    "PROGRAM S3\nREQUIRE HAS_SIGNER ben\nREQUIRE TX_LOWER_BOUND >= 1000\nREQUIRE VALUE_PAID_TO ben >= 40\nACCEPT\n"
+    (Printf.sprintf
+       "PROGRAM S3\nREQUIRE HAS_SIGNER %s\nREQUIRE TX_LOWER_BOUND >= 1000\nREQUIRE VALUE_PAID_TO ben >= 40\nACCEPT\n"
+       key_ab_hex)
   in
   let out = Surface.parse_and_compile src in
   match out.artifacts with
@@ -6154,12 +6170,12 @@ let test_w8_001_surface_source_residual_sc _ =
       (* S1 ABI migration: the shared paid walk decodes real Map Values. *)
       let sc_ok =
         Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
-          ~signatories:[ "ben" ] ~validity_lower:2000
+          ~signatories:[ key_ab_bytes ] ~validity_lower:2000
           ~output_addrs:[ ("ben", 50) ] fx
       in
       let sc_bad =
         Cabol_kernel.Sc_fixture.to_script_context_data ~value_encoding:Map_ada
-          ~signatories:[ "ben" ] ~validity_lower:2000
+          ~signatories:[ key_ab_bytes ] ~validity_lower:2000
           ~output_addrs:[ ("ben", 5) ] fx
       in
       let ev_ok = Eval_reference.evaluate_validator_with_data a sc_ok in
@@ -6590,7 +6606,9 @@ let assert_residual_sc_error ~label src =
 
 let test_w11_b_surface_signer_count _ =
   let src =
-    "PROGRAM NOfM\nREQUIRE SIGNER_COUNT 2 OF a1 a2 other\nACCEPT\n"
+    Printf.sprintf
+      "PROGRAM NOfM\nREQUIRE SIGNER_COUNT 2 OF %s %s %s\nACCEPT\n"
+      key_ab_hex key_cd_hex key_ef_hex
   in
   let out = Surface.parse_and_compile src in
   match out.artifacts with
@@ -6605,12 +6623,14 @@ let test_w11_b_surface_signer_count _ =
       let fx = Cabol_kernel.Sc_fixture.c01_accept_fixture () in
       let sc_ok =
         Cabol_kernel.Sc_fixture.to_script_context_data
-          ~signatories:[ "a1"; "a2"; "unrelated" ] ~validity_lower:1
+          ~signatories:[ key_ab_bytes; key_cd_bytes; "unrelated" ]
+          ~validity_lower:1
           ~output_addrs:[ ("x", 1) ] fx
       in
       let sc_bad =
         Cabol_kernel.Sc_fixture.to_script_context_data
-          ~signatories:[ "a1"; "unrelated"; "another" ] ~validity_lower:1
+          ~signatories:[ key_ab_bytes; "unrelated"; "another" ]
+          ~validity_lower:1
           ~output_addrs:[ ("x", 1) ] fx
       in
       assert_bool "W11-B N-of-M accepts two authorized signers"
@@ -6674,12 +6694,20 @@ let test_w11_b_surface_signer_count_rejects _ =
     ]
   in
   List.iter (fun (label, src) -> assert_residual_sc_error ~label src) cases;
+  (* Lane 89 B4 (FAM-2): a quoted short label is a located refusal, not
+     raw bytes — quoting no longer smuggles a short name past the key
+     slot. *)
   let quoted_name =
     Surface.parse_and_compile
       "PROGRAM Quoted\nREQUIRE SIGNER_COUNT 1 OF \"quoted-a1\"\nACCEPT\n"
   in
-  assert_bool "balanced quoted authorized name remains valid"
-    (quoted_name.artifacts <> None)
+  assert_bool "quoted short label has no artifacts"
+    (quoted_name.artifacts = None);
+  assert_bool "quoted short label names the key law"
+    (List.exists
+       (fun (d : Diagnostic.t) ->
+         contains ~affix:"are not keys" d.Diagnostic.message)
+       quoted_name.diagnostics)
 
 let test_w11_b_residual_order_independent_fail_closed _ =
   let candidates =
@@ -6754,7 +6782,9 @@ let test_a1a_residual_sc_terminal_integrity _ =
         cases)
     candidates;
   let valid_with_noise =
-    "PROGRAM Integrity\nREQUIRE HAS_SIGNER alice\nACCEPT\n' trailing comment\nREM noise\n"
+    Printf.sprintf
+      "PROGRAM Integrity\nREQUIRE HAS_SIGNER %s\nACCEPT\n' trailing comment\nREM noise\n"
+      key_ab_hex
   in
   let out = Surface.parse_and_compile valid_with_noise in
   assert_bool "A1a comments after final ACCEPT remain noise"

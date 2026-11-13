@@ -22,7 +22,14 @@ let narrowing_source =
    END WITH\n"
 
 let legacy_always = "PROGRAM Fwd-Always\nREQUIRE ALWAYS_ACCEPT\nACCEPT\n"
-let legacy_signer = "PROGRAM Fwd-Signer\nREQUIRE HAS_SIGNER \"alice\"\nACCEPT\n"
+(* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals; the "ab"
+   hex decodes to 28 0xab bytes. The forwarding subject is the
+   optimization level, not the key. *)
+let fwd_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
+
+let legacy_signer =
+  Printf.sprintf "PROGRAM Fwd-Signer\nREQUIRE HAS_SIGNER \"%s\"\nACCEPT\n"
+    fwd_hex
 let legacy_host = "PROGRAM Fwd-Host\nACCEPT\n"
 
 let levels = [ Level.O0; Level.O1; Level.O2; Level.O3 ]

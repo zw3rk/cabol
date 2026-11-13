@@ -58,6 +58,12 @@ let compile_of src =
       in
       assert_failure ("narrowing source failed to compile: " ^ rendered)
 
+(* Lane 89 B4 (FAM-2): key slots take exact 56-hex literals. The pair
+   below stands in for any literal key: the "ab" hex decodes to 28 0xab
+   bytes, matching the eval-route parity test. *)
+let cust_hex = String.init 56 (fun i -> if i mod 2 = 0 then 'a' else 'b')
+let cust_bytes = String.make 28 '\xab'
+
 let accepted artifacts data =
   Backend.Eval_reference.is_unit_success
     (Backend.Eval_reference.evaluate_validator_with_data artifacts data)
@@ -246,18 +252,20 @@ let test_maybe_honesty_both_directions _ =
              ~signatories:[ "ben" ] ~validity_lower:2000)));
   let unnarrowed =
     compile_of
-      "PLUTUS V3\n\
-       CONTEXT CTX AS SCRIPTCONTEXT\n\
-       WITH CTX.SCRIPT AS SPENDING\n\
-       \032 REQUIRE \"ben\" IN CTX.TX.SIGNATORIES\n\
-       \032 ACCEPT\n\
-       END WITH\n"
+      (Printf.sprintf
+         "PLUTUS V3\n\
+          CONTEXT CTX AS SCRIPTCONTEXT\n\
+          WITH CTX.SCRIPT AS SPENDING\n\
+          \032 REQUIRE \"%s\" IN CTX.TX.SIGNATORIES\n\
+          \032 ACCEPT\n\
+          END WITH\n"
+         cust_hex)
   in
   assert_bool "an unnarrowed datum accepts a Nothing ScriptInfo"
     (accepted unnarrowed
        (with_no_datum
           (vesting_context ~beneficiary:"ben" ~deadline:1000
-             ~signatories:[ "ben" ] ~validity_lower:2000)));
+             ~signatories:[ cust_bytes ] ~validity_lower:2000)));
   assert_bool "the signer still gates the unnarrowed program"
     (rejected unnarrowed
        (with_no_datum
@@ -273,12 +281,14 @@ let test_purpose_from_narrowing_gates _ =
     (rejected vesting (minting_context ~signatories:[ "ben" ]));
   let rewarding =
     compile_of
-      "PLUTUS V3\n\
-       CONTEXT CTX AS SCRIPTCONTEXT\n\
-       WITH CTX.SCRIPT AS REWARDING\n\
-       \032 REQUIRE \"ben\" IN CTX.TX.SIGNATORIES\n\
-       \032 ACCEPT\n\
-       END WITH\n"
+      (Printf.sprintf
+         "PLUTUS V3\n\
+          CONTEXT CTX AS SCRIPTCONTEXT\n\
+          WITH CTX.SCRIPT AS REWARDING\n\
+          \032 REQUIRE \"%s\" IN CTX.TX.SIGNATORIES\n\
+          \032 ACCEPT\n\
+          END WITH\n"
+         cust_hex)
   in
   let spending_ctx ~signatories =
     vesting_context ~beneficiary:"unused" ~deadline:0 ~signatories
@@ -286,7 +296,7 @@ let test_purpose_from_narrowing_gates _ =
   in
   assert_bool "a rewarding program accepts a rewarding context"
     (accepted rewarding
-       (as_rewarding (spending_ctx ~signatories:[ "ben" ])));
+       (as_rewarding (spending_ctx ~signatories:[ cust_bytes ])));
   assert_bool "a rewarding program rejects a spending context"
     (rejected rewarding (spending_ctx ~signatories:[ "ben" ]));
   assert_bool "the signer still gates under rewarding"
@@ -545,11 +555,13 @@ let test_variant_fields_reachable _ =
     or unknown version is ours to report, located. *)
 let test_version_seam _ =
   let rest =
-    "CONTEXT CTX AS SCRIPTCONTEXT\n\
-     WITH CTX.SCRIPT AS SPENDING\n\
-     \032 REQUIRE \"ben\" IN CTX.TX.SIGNATORIES\n\
-     \032 ACCEPT\n\
-     END WITH\n"
+    Printf.sprintf
+      "CONTEXT CTX AS SCRIPTCONTEXT\n\
+       WITH CTX.SCRIPT AS SPENDING\n\
+       \032 REQUIRE \"%s\" IN CTX.TX.SIGNATORIES\n\
+       \032 ACCEPT\n\
+       END WITH\n"
+      cust_hex
   in
   List.iter
     (fun version ->
