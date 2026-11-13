@@ -8713,6 +8713,11 @@ let transform_data_division ?(script_params = []) ?(cbl62_exempt = []) data_div 
          is a single shared value, so its cell would otherwise leak a
          previous program's helper into this one. *)
       string_digits_use = ref None;
+      (* Lane 95: a fresh datum-presence-probe cell per compilation,
+         exactly as [string_digits_use] above. [empty_context] is a
+         singleton, so without this a previous program's probe would
+         leak into the next program compiled in the same process. *)
+      datum_presence_probed = ref false;
       (* Lane 76 r8 (rule 5): a fresh reaching-representation cell per
          compilation, exactly as [string_digits_use] above.
          [empty_context] is a singleton, so without this a
@@ -10245,6 +10250,74 @@ let generate_v3_preamble ctx (purpose : program_purpose)
       ~fields_var ~omitted_flags:ctx.omitted_flags positioned_children body
   in
 
+  (* Lane 95 (user decision 2026-11-13: "ignorers accept, readers
+     reject"): whether this SPENDING body reads the datum. The datum
+     variable is free in the lowered body iff some path — any
+     statement, including PERFORMed paragraphs — references a datum
+     LINKAGE item, its children, or a FUNCTION read of the spending
+     datum; a FILLER-only datum group binds nothing, so it never
+     counts. A datum-root presence probe ([ctx.datum_presence_probed],
+     set by [transform_omitted_probe]) counts too: its constant
+     NOT-omitted answer is only truthful while the preamble
+     guarantees presence. No fresh names are allocated here, so the
+     reader path below keeps its historical numbering bit-for-bit. *)
+  let spending_body_reads_datum =
+    Optimize.SSet.mem datum_var (Optimize.free_vars_cps body)
+    || !(ctx.datum_presence_probed)
+  in
+  (* Lane 95: Maybe-datum dispatch for a datum-ignoring SPENDING
+     program. Just keeps the arity-1 proof (binding nothing: the body
+     cannot name the payload) and Nothing takes the arity-0 proof; any
+     other Data kind, tag, or arity rejects exactly as the reader's
+     Just check — same [`User] D2/policy gating (kind probe, tag
+     compare, arity walks) and the same error texts. The body is bound
+     once under a unit-parameter join continuation entered from both
+     accept branches, so the CPS tree (and every structural count over
+     it) holds the body once: the CardaLog purpose-gate join
+     ([src/cardalog/purpose_shape_gate.ml]) is the precedent, and the
+     binder carries the sweep's [shared_k_] prefix on purpose so
+     codegen emits a multi-use continuation once as a UPLC lambda
+     (lane-42 W4, [src/uplc/codegen_textual.ml]); tiny bodies keep the
+     historical freshened-copy-per-use shape there, which is small
+     either way. *)
+  let validate_maybe_datum_ignored ~data_var ~pair_var ~tag_var ~fields_var
+      ~tag_error ~body =
+    let d2 = Cabol_common.Check_policy.d2_on policy in
+    let check_kind = fault_on || d2 in
+    let join_k = fresh_var "shared_k_l95_maybe_join" in
+    let join_u = fresh_var "v3_maybe_join_unit" in
+    let enter_join = TContApp (join_k, [ mk_value VUnit ]) in
+    let is_just = fresh_var "v3_shape_maybe_tag_equal" in
+    let is_nothing = fresh_var "v3_shape_maybe_tag_equal" in
+    let dispatch =
+      bind_primop PEq [TVar tag_var; mk_value (VInt P.Maybe.just_tag)]
+        is_just
+        (TIf (TVar is_just,
+          bind_primop PSndPair [TVar pair_var] fields_var
+            (bind_fields ~ledger:false ~family:`Payload
+               ~from_var:fields_var ~expected:1 ~fields:[]
+               ~reject:"S-02A: invalid Spending Just arity" enter_join),
+          bind_primop PEq
+            [TVar tag_var; mk_value (VInt P.Maybe.nothing_tag)] is_nothing
+            (TIf (TVar is_nothing,
+              bind_primop PSndPair [TVar pair_var] fields_var
+                (bind_fields ~ledger:false ~family:`Payload
+                   ~from_var:fields_var ~expected:0 ~fields:[]
+                   ~reject:"S-02A: invalid Spending Nothing arity"
+                   enter_join),
+              TError tag_error))))
+    in
+    let opened =
+      if check_kind then
+        H.require_kind ~policy ~kind:H.KConstr ~reject:tag_error data_var (
+        bind_primop PUnConstrData [TVar data_var] pair_var (
+          bind_primop PFstPair [TVar pair_var] tag_var dispatch))
+      else
+        bind_primop PUnConstrData [TVar data_var] pair_var (
+          bind_primop PFstPair [TVar pair_var] tag_var dispatch)
+    in
+    TLetCont (join_k, [ join_u ], body, opened)
+  in
   (* ScriptInfo destructuring (purpose-specific).  Each branch validates the
      selected purpose tag and exact field count before decoding its fields.
      The CURRENT-* names stay as aliases. Declared-children bindings
@@ -10253,9 +10326,12 @@ let generate_v3_preamble ctx (purpose : program_purpose)
   let with_scriptinfo body =
     match lowering with
     | Spending ->
-      (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)].  The
-         canonical preamble requires Just and deliberately keeps Nothing
-         unsupported in this slice. *)
+      (* SpendingScript = Constr 1 [TxOutRef(0), MaybeDatum(1)].  Lane
+         95 (user decision 2026-11-13): a program that never reads its
+         datum accepts both Just and Nothing (Nothing is a legitimate
+         ledger shape, CIP-69); a program that reads a datum field
+         still requires Just, fail-closed with the named check. The
+         tagged M4 walker path is unchanged. *)
       validate_constr ~tag_kind:`Purpose ~data_var:si_var ~pair_var:"v3_si_pair"
         ~tag_var:"v3_si_tag" ~fields_var:"v3_si_fields"
         ~tag:P.ScriptInfo.spending_tag
@@ -10273,7 +10349,7 @@ let generate_v3_preamble ctx (purpose : program_purpose)
           (if si_is_tagged then
              walk_si_children ~purpose_name:"Spending"
                ~fields_var:"v3_si_fields" body
-           else
+           else if spending_body_reads_datum then
              validate_constr ~tag_kind:`User ~data_var:"v3_maybeDatum" ~pair_var:"v3_md_pair"
                ~tag_var:"v3_md_tag" ~fields_var:"v3_md_fields"
                ~tag:P.Maybe.just_tag
@@ -10281,7 +10357,12 @@ let generate_v3_preamble ctx (purpose : program_purpose)
                ~body:(bind_fields ~ledger:false ~family:`Payload
                  ~from_var:"v3_md_fields" ~expected:1
                  ~fields:[(0, datum_var)]
-                 ~reject:"S-02A: invalid Spending Just arity" body))))
+                 ~reject:"S-02A: invalid Spending Just arity" body)
+           else
+             validate_maybe_datum_ignored ~data_var:"v3_maybeDatum"
+               ~pair_var:"v3_md_pair" ~tag_var:"v3_md_tag"
+               ~fields_var:"v3_md_fields"
+               ~tag_error:"S-02A: Spending datum is not Just" ~body)))
     | Minting ->
       (* MintingScript = Constr 0 [CurrencySymbol].  Keep the public role as
          Data, but check its required bytestring payload before binding

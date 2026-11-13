@@ -13640,7 +13640,19 @@ and transform_omitted_probe ctx var_name =
           | Some d -> d.optional_item
           | None -> false
         in
-        if not is_optional then mk_value (VBool false)
+        (* Lane 95 (user decision 2026-11-13): the constant answer is
+           only truthful while the preamble guarantees presence. A
+           datum-ignoring spending program now reaches the body on
+           Nothing, where the constant would lie — so asking about
+           the datum root's presence counts as reading the datum, and
+           the spending preamble keeps such a program on the
+           Just-requiring path (fail-closed). The lowered term is
+           unchanged (the cell is observed, never emitted). *)
+        let const_not_omitted () =
+          ctx.datum_presence_probed := true;
+          mk_value (VBool false)
+        in
+        if not is_optional then const_not_omitted ()
         else
           (* Flags allocate exactly for tagged records, and the
              walker (or the ANY tail above it) binds every allocated
@@ -13652,7 +13664,7 @@ and transform_omitted_probe ctx var_name =
               ctx.omitted_flags
           with
           | Some flag -> TVar flag
-          | None -> mk_value (VBool false)
+          | None -> const_not_omitted ()
       else
         refuse
           (Printf.sprintf
