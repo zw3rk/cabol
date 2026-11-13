@@ -15058,7 +15058,10 @@ let test_r10_subhandler_after_group _ =
    program (IF C = 0 MOVE 42 TO MV with C = 1, same Data-valued MV
    into the same table move) faults identically on BASE 669fbce92.
    True COBOL value would be ACCEPT (con data (I 7)); pinned to the
-   fault until the owning lane fixes Unknown-repr table stores. *)
+   fault until the owning lane fixes Unknown-repr table stores.
+   Lane 86 r2 (review r1 B2) fixes it: the loop selects the per-arm
+   rest via the arm flag with pre-loop refinement, so the preserved
+   Data I7 stores. Updated to the true value. *)
 let test_r10_subhandler_after_table _ =
   require_pluc ();
   let src = {|       IDENTIFICATION DIVISION.
@@ -15091,10 +15094,10 @@ let test_r10_subhandler_after_table _ =
     | `Child_failed msg ->
         assert_failure ("r10-subhandler-after-table: child failed: " ^ msg)
   in
-  check_fault ~label:"r10-subhandler-after-table" ~uplc:(compile None)
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant";
-  check_fault ~label:"r10-subhandler-after-table-b0" ~uplc:(compile (Some 0))
-    ~arg:(spending_arg d_mm) ~head:"Type mismatch: Expected integer constant"
+  check_accept_value ~label:"r10-subhandler-after-table" ~uplc:(compile None)
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))";
+  check_accept_value ~label:"r10-subhandler-after-table-b0" ~uplc:(compile (Some 0))
+    ~arg:(spending_arg d_mm) ~want:"(program 1.1.0 (con data (I 7)))"
 
 (* Lane 76 r10 probe r10-subhandler-before-direct: HEAD == BASE (program 1.1.0 (con data (I 7))) *)
 let test_r10_subhandler_before_direct _ =

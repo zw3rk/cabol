@@ -2353,6 +2353,21 @@ let lane86_addsub_can_stash dest src_node =
    | OpArrayAccess _ -> false
    | _ -> true)
 
+(** Lane 86 r2 (CBL85 r10 loop rests): true iff [op] is a
+    WORKING-STORAGE PIC-declared scalar (not linkage, not an array
+    access, not a declared USAGE DATA item which carries no PIC).
+    Such a source holding a Data value converts (via unwrap) for
+    group destinations instead of tripping CBL-85; every other
+    Data-valued source still refuses. *)
+let lane86_ws_pic_data_source ctx op =
+  match op with
+  | OpIdentifier id ->
+      Field_resolver.find_field_hierarchical ctx.linkage_records
+        ctx.linkage_param_names id
+      = None
+      && Transform_expr.cbl77_dispatch_pic ctx op <> None
+  | _ -> false
+
 (** Lane 86 r2 (review r1 B2): after a single-receiver checked
     ADD/SUBTRACT body is built, stash per-arm rest data when the
     size-join is ambiguous. [outer] rebuilds the statement skeleton
@@ -2962,9 +2977,26 @@ and transform_stmt_body ctx stmt =
            no-op) or the transaction faulted (element). Lane 76 r7:
            the refusal fires for a reaching Data value, or when
            main's declaration rule fires (a DATA-declared source
-           into a group) — every BASE refusal stays byte-for-byte. *)
-        if (src_is_data_value || src_raw_data_desc <> None)
-           && dest_is_group then
+           into a group). Lane 86 r2 narrows one arm: a
+           WORKING-STORAGE PIC-declared scalar holding a Data value
+           (e.g. I-DATA into PIC 9) converts via unwrap for group
+           members (COBOL numeric move; unIData faults fail-safe on
+           non-integers) instead of refusing, so checked-arithmetic
+           loop rests that preserve Data keep compiling. Linkage,
+           SELECT, MAP, array and declared-DATA sources still refuse;
+           every BASE refusal stays byte-for-byte. *)
+        if src_raw_data_desc <> None && dest_is_group then
+          Error.raise_located !Utils.current_stmt_loc
+            (Printf.sprintf
+               "error: [CBL-85] cannot MOVE a USAGE DATA value into \
+                the group %s; MOVE it into a USAGE DATA item or a PIC \
+                field."
+               id)
+        else if
+          src_is_data_value && dest_is_group
+          && lane86_ws_pic_data_source ctx src.node
+        then unwrap_with src_unwrap_primop id
+        else if src_is_data_value && dest_is_group then
           Error.raise_located !Utils.current_stmt_loc
             (Printf.sprintf
                "error: [CBL-85] cannot MOVE a USAGE DATA value into \
