@@ -46,6 +46,11 @@ val canonical_filename : string
 val canonical_source : string
 val default_bounds : bounds
 
+(** FAM-2 canonical custodian: validated 28-byte key bytes and its
+    56-hex source spelling. *)
+val custodian_key : string
+val custodian_hex : string
+
 val build : unit -> (candidate, error) result
 val validate_candidate : candidate -> (unit, error) result
 val validate : candidate -> (unit, error) result

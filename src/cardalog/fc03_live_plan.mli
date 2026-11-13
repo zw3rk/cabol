@@ -60,6 +60,12 @@ val canonical_filename : string
 val canonical_source : string
 val default_bounds : bounds
 
+(** FAM-2 canonical signers: printable 28-byte keys (short name padded
+    with '_'), their 56-hex spelling, and the quoted literal form. *)
+val padded_key : string -> string
+val key_hex : string -> string
+val key_lit : string -> string
+
 val build : unit -> (candidate, error) result
 val validate_candidate : candidate -> (unit, error) result
 val validate : candidate -> (unit, error) result
