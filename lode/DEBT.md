@@ -908,7 +908,23 @@ CardaLog-lane edit: either port it to the shared fragment core or re-encode it
 onto the Map Value walk. Until then it is fenced: it rejects chain-shaped
 Values rather than mis-reading them.
 
-### DEBT-S1-FE-CEILINGS — PasCard flagship FC01 ceilings need an FE re-pin
+### DEBT-S1-FE-CEILINGS — PasCard flagship FC01 ceilings need an FE re-pin (closed)
+
+**CLOSED 2026-11-13, lane 82.** Was OPEN: the FC01 artifact exceeds the
+four historical ceilings. Re-measured at HEAD and session base
+669fbce92 (identical bytes): pretty 32087, compact 25083, flat 686,
+double_cbor 692 — exactly the pinned observations
+(test_flagship_envelope green, 16 tests), so no observation re-pin is
+needed. The ceilings stay as historical ledger-budget probes by design
+(ceiling_for: metrics exceed them on purpose; tests pin the measured
+exceedance, not the ceiling itself), so no ceiling re-pin either:
+raising them would erase the probe and bless current sizes without a
+budget justification. The flagship FC01 path already shares the single
+decoded context (bounded_value_paid_to_at_least_in_context inside
+with_decoded_context); the remaining cost is required checks, and
+lane-82's walk sharing does not move the flagship artifact (BASE==HEAD
+bytes). The size-reduction alternative (bounded-variant gate) remains a
+separate optimization, not a re-pin.
 
 The S1 real-shape paid walk roughly doubles the FC01 flagship artifact
 (measured native pretty 36,678 bytes, compact 6,457, flat 821,
