@@ -299,6 +299,7 @@ val error_outcome :
   ?line:int ->
   ?code:string ->
   ?filename:string -> string -> Cabol_backend.Compile.compile_outcome
+val narrowing_retired_message : string
 val try_compile_with :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?residual_mode:Arts.residual_mode ->

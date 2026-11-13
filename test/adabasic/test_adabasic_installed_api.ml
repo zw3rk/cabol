@@ -144,8 +144,11 @@ let baseline_interfaces =
        Additive only; digest re-pinned.
        Guard-flags 2026-10-13 lane: compile_source_with and
        compile_source_for_output_with gain the optional check-policy
-       argument (?check_policy). Additive only; digest re-pinned. *)
-    ("adabasic_canonical_cli.mli", "0f12b1fea781119e6284100a269a0058");
+       argument (?check_policy). Additive only; digest re-pinned.
+       FAM-1 2026-11-13 lane l89: narrowing retirement diagnostics
+       ([narrowing_retire_message], [narrowing_retire_outcome]) join the
+       interface. Additive only; digest re-pinned. *)
+    ("adabasic_canonical_cli.mli", "36e2cc3c15f480e076f031e716ea2cd5");
     ("adabasic_contract_install.mli", "c517148d2dc08b5e48393971a05a6212");
     (* EP-ADABASIC M3: check_with_filename joins the interface
        (USES sibling lookup needs the importing file). Additive only;
