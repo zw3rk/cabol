@@ -183,19 +183,18 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
           D.proj_field_held b ~fields:datum_fields_var ~holders:datum_holders
             ~index (fun d -> D.expect_bytes28 b ~d ~reject:reject_malformed k)
       | _ -> failwith "ep_lower: integer operand where bytes are required"
-    (* A boolean condition with success/failure continuations.
-       Polarity keeps predicate messages honest under [not]: a directly
-       required predicate reports its own failure; under negation the
-       generic failure applies. Malformed-shape rejects are not
-       polarity-sensitive. *)
-    and with_bool ~cond ~ok ~fail ~pol : C.term =
+    (* A boolean condition with success/failure continuations. [top] is
+       true only for the direct child of a [require]: there a false
+       predicate reports its own located failure. Everywhere else
+       (under [and]/[or]/[not]/[if]) false runs the [fail] continuation
+       so compound conditions compose; under negation the generic
+       failure applies. Malformed-shape rejects are not top-sensitive. *)
+    and with_bool ~cond ~ok ~fail ~top : C.term =
       match cond with
       | Chk.E_signed_by { signer; sigs_field; sigs_name; at } ->
           let fail_absent =
-            match pol with
-            | `Pos ->
-                rej at "pascard locked: datum beneficiary did not sign"
-            | `Neg -> fail
+            if top then rej at "pascard locked: datum beneficiary did not sign"
+            else fail
           in
           D.proj_field_held b ~fields:ti_fields_var ~holders:ti_holders
             ~index:sigs_field (fun sigs_d ->
@@ -221,13 +220,12 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
       | Chk.E_starts_after
           { deadline; range_field; range_name; interval; at } ->
           let fail_early =
-            match pol with
-            | `Pos ->
-                rej at
-                  (Printf.sprintf
-                     "pascard locked: %s starts before the datum deadline"
-                     range_name)
-            | `Neg -> fail
+            if top then
+              rej at
+                (Printf.sprintf
+                   "pascard locked: %s starts before the datum deadline"
+                   range_name)
+            else fail
           in
           D.proj_field_held b ~fields:ti_fields_var ~holders:ti_holders
             ~index:range_field (fun range_d ->
@@ -250,15 +248,15 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
                       compare_vars b ~op:Chk.Cmp_le ~left:ddl ~right:eff
                         ~reject:fail_early ok)))
       | Chk.E_and { left; right; at = _ } ->
-          with_bool ~cond:left ~ok:(with_bool ~cond:right ~ok ~fail ~pol)
-            ~fail ~pol
+          with_bool ~cond:left
+            ~ok:(with_bool ~cond:right ~ok ~fail ~top:false)
+            ~fail ~top:false
       | Chk.E_or { left; right; at = _ } ->
           with_bool ~cond:left ~ok
-            ~fail:(with_bool ~cond:right ~ok ~fail ~pol)
-            ~pol
+            ~fail:(with_bool ~cond:right ~ok ~fail ~top:false)
+            ~top:false
       | Chk.E_not { inner; at = _ } ->
-          let pol = match pol with `Pos -> `Neg | `Neg -> `Pos in
-          with_bool ~cond:inner ~ok:fail ~fail:ok ~pol
+          with_bool ~cond:inner ~ok:fail ~fail:ok ~top:false
       | Chk.E_cmp { op; left; right; at } ->
           with_int_operand ~operand:left ~at
             ~reject_malformed:
@@ -275,7 +273,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
       | Chk.P_require { cond; at } ->
           with_bool ~cond ~ok:(next ())
             ~fail:(rej at "pascard locked: requirement failed")
-            ~pol:`Pos
+            ~top:true
       | Chk.P_if { cond; then_p; else_p; at = _ } ->
           with_bool ~cond
             ~ok:(with_single ~stmt:then_p)
@@ -283,7 +281,7 @@ let lower ?(policy = Cabol_common.Check_policy.all_on) ~filename
               (match else_p with
               | Some else_p -> with_single ~stmt:else_p
               | None -> next ())
-            ~pol:`Pos
+            ~top:false
       | Chk.P_case { redeemer_field; redeemer_name = _; arms; at } ->
           (* Redeemer dispatch over the context: project the redeemer
              field, unConstrData it, compare the tag arm by arm in
