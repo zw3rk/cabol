@@ -41,12 +41,12 @@ let legacy_fc03_source =
   ^ "present(Signer) :- authorized_signer(Signer), tx_signatory(Signer).\n"
   ^ "threshold_met(Count) :- count(present(_), Count), 2 <= Count.\n"
 
+let read_file path = In_channel.with_open_text path In_channel.input_all
+
 let fc03_source () =
   match Sys.getenv_opt "CARDALOG_FC03_PORT" with
   | Some path -> read_file path
   | None -> legacy_fc03_source
-
-let read_file path = In_channel.with_open_text path In_channel.input_all
 
 let includes text part =
   let n = String.length part in

@@ -379,10 +379,10 @@ let test_ledger _ =
     (with_reference (integer 42) good);
   assert_fault ~label:"integer reference default (D2)" program
     (with_reference (integer 42) good);
-  assert_check ~label:"short reference" program (with_reference short good);
-  assert_check ~label:"wrong reference tag" program
+  assert_check ~label:"short reference O1" program_o1 (with_reference short good);
+  assert_check ~label:"wrong reference tag O1" program_o1
     (with_reference (constr 1 [ bytes "tx"; integer 0 ]) good);
-  assert_check ~label:"wrong reference field" program
+  assert_check ~label:"wrong reference field O1" program_o1
     (with_reference (constr 0 [ integer 42; integer 0 ]) good);
   assert_accept ~label:"legal mint" mint_only (with_mint legal_mint good);
   assert_check ~label:"empty mint" mint_only (with_mint (U.Map []) good);
