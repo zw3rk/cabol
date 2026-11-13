@@ -20,6 +20,7 @@
 
 open OUnit2
 open Cabol_karda
+open Cabol_backend
 
 module Diag = Cabol_backend.Diagnostic
 
@@ -49,25 +50,18 @@ let read_project_file rel =
   close_in ic;
   data
 
-(** FAM-1: every non-locked route is retired. A retired source produces no
-    artifact; the outcome carries the located KARD-SURFACE-RETIRED refusal
-    naming the retired shape and the locked forward surface. *)
-let assert_retired ~shape label source =
-  let outcome = Surface.compile_located ~path:label source in
-  assert_bool (label ^ ": retired source must not compile")
+let sole_error_code message_map (outcome : Compile.compile_outcome) =
+  assert_bool "no artifacts on refusal"
     (match outcome.artifacts with None -> true | Some _ -> false);
   match outcome.diagnostics with
-  | [ diagnostic ] when diagnostic.Diag.severity = Diag.Error ->
-      assert_equal ~msg:(label ^ ": retirement code") "KARD-SURFACE-RETIRED"
-        diagnostic.Diag.code;
+  | [ diagnostic ] when diagnostic.severity = Diag.Error ->
       assert_bool
-        (label ^ ": retirement names the retired shape (" ^ shape ^ "): "
-       ^ diagnostic.Diag.message)
-        (contains_sub ~sub:shape diagnostic.Diag.message)
+        ("message matches the shared wording: " ^ diagnostic.message)
+        (message_map diagnostic.message);
+      diagnostic.code
   | diagnostics ->
       assert_failure
-        (Printf.sprintf "%s: expected exactly one Error diagnostic, got %d (%s)"
-           label
+        (Printf.sprintf "expected exactly one Error diagnostic, got %d (%s)"
            (List.length diagnostics)
            (String.concat "; " (List.map Diag.to_string diagnostics)))
 
@@ -92,37 +86,84 @@ let narrowing_refuse_src =
 let script_argument_refuse_src =
   "plutus: v3\npurpose: spending\ndatum: _\nredeemer: _\nrequire[\"x\"] 1\n"
 
-(** + M41: both retired surfaces refuse at the shared front door — each
-    source pins KARD-SURFACE-RETIRED naming its retired shape. *)
+(** + M41: both surfaces recognize the same legs. *)
 let test_M41_leg_parity _ =
-  assert_retired ~shape:"narrowing surface" "m41-narrowing.karda"
-    narrowing_success_src;
-  assert_retired ~shape:"script-argument surface" "m41-script-arg.karda"
-    script_argument_success_src;
-  (* And an unrecognised conjunct on a retired route is retired before the
-     skeleton's leg refusal runs — no KARD-E2615/KARD-E2511. *)
-  assert_retired ~shape:"narrowing surface" "m41-narrowing-refuse.karda"
-    narrowing_refuse_src;
-  assert_retired ~shape:"script-argument surface" "m41-script-arg-refuse.karda"
-    script_argument_refuse_src
+  let compile label source =
+    Surface.compile_located ~path:label source
+  in
+  List.iter
+    (fun (label, source) ->
+      let outcome = compile label source in
+      match outcome.artifacts with
+      | Some _ -> ()
+      | None ->
+          assert_failure
+            (label ^ ": expected artifacts, got "
+            ^ String.concat "; "
+                (List.map Diag.to_string outcome.diagnostics)))
+    [ ("m41-narrowing.karda", narrowing_success_src);
+      ("m41-script-arg.karda", script_argument_success_src) ];
+  (* And an unrecognised conjunct refuses per route with the skeleton's
+     shape wording (route-specific code, shared message shape). *)
+  let narrowing_outcome =
+    compile "m41-narrowing-refuse.karda" narrowing_refuse_src
+  in
+  let narrowing_code =
+    sole_error_code
+      (fun message ->
+        contains_sub
+          ~sub:"the conjunct is not one of them"
+          message)
+      narrowing_outcome
+  in
+  assert_equal "KARD-E2615" narrowing_code;
+  let script_argument_outcome =
+    compile "m41-script-arg-refuse.karda" script_argument_refuse_src
+  in
+  let script_argument_code =
+    sole_error_code
+      (fun message -> contains_sub ~sub:"the conjunct is not one of them" message)
+      script_argument_outcome
+  in
+  assert_equal "KARD-E2511" script_argument_code
 
-(** R reg_M41_shared_terminal_require — both retired routes refuse a
-    two-require program at the shared front door, each naming its retired
-    shape. *)
+(** R reg_M41_shared_terminal_require — both routes refuse a two-require
+    program with the same shared wording (their own codes), proving the
+    shared terminal_require runs on both. *)
 let reg_M41_shared_terminal_require _ =
   let two_requires (route_header, signatories) =
     route_header ^ Printf.sprintf
         "require[\"a\"] \"ben\" in %s\n\
          require[\"b\"] \"amy\" in %s\n" signatories signatories
   in
-  assert_retired ~shape:"narrowing surface" "m41-two-requires-na.karda"
-    (two_requires
-       ("plutus: v3\nctx: ScriptContext\ns: Spending $ ctx`script\n",
-        "ctx`tx`signatories"));
-  assert_retired ~shape:"script-argument surface" "m41-two-requires-sa.karda"
-    (two_requires
-       ("plutus: v3\npurpose: spending\ndatum: _\nredeemer: _\n",
-        "tx`signatories"))
+  let outcome_a =
+    Surface.compile_located ~path:"m41-two-requires-na.karda"
+      (two_requires
+         ("plutus: v3\nctx: ScriptContext\ns: Spending $ ctx`script\n",
+          "ctx`tx`signatories"))
+  in
+  assert_equal "KARD-E2615"
+    (sole_error_code
+       (fun message ->
+         contains_sub
+           ~sub:"this route lowers exactly one require; several stated \
+                 policies is a different program"
+           message)
+       outcome_a);
+  let outcome_b =
+    Surface.compile_located ~path:"m41-two-requires-sa.karda"
+      (two_requires
+         ("plutus: v3\npurpose: spending\ndatum: _\nredeemer: _\n",
+          "tx`signatories"))
+  in
+  assert_equal "KARD-E2511"
+    (sole_error_code
+       (fun message ->
+         contains_sub
+           ~sub:"this route lowers exactly one require; several stated \
+                 policies is a different program"
+           message)
+       outcome_b)
 
 (** Shape: both impls delegate to the shared module. *)
 let test_M41_delegation_shape _ =
