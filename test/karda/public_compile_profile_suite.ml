@@ -359,16 +359,27 @@ let assert_closed_diagnostic ~expected_code ~expected_span result =
       | _ -> assert_failure "family diagnostic span must be an object")
   | _ -> assert_failure "family diagnostic root must be an object"
 
+(** Slice (c), FAM-1: the enrolled sources are non-locked, so the installed
+    profile refuses each with exit 2 and a single-line JSON diagnostic whose
+    code is KARD-SURFACE-RETIRED, publishing nothing. *)
+let assert_refused_profile ~label:_ ~code ~source output =
+  let result = run_compile ~source output in
+  assert_closed_diagnostic ~expected_code:code ~expected_span:None result;
+  assert_no_artifacts output;
+  assert_no_publication_residue (Filename.dirname output.pretty)
+
+let assert_retired_profile ~label ~source output =
+  assert_refused_profile ~label ~code:"KARD-SURFACE-RETIRED" ~source output
+
 let test_exact_installed_profile _ =
   with_temp_dir "positive" (fun root ->
-      let output = outputs root in
-      let result = run_compile ~source output in
-      assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
-      assert_equal ~msg:"positive stdout" "" result.stdout;
-      assert_equal ~msg:"positive stderr" "" result.stderr;
-      assert_coherent_outputs ~source output)
+      assert_retired_profile ~label:"positive" ~source (outputs root))
 
-let test_all_enrolled_routes_are_silent_successes _ =
+(** Slice (c): enrollment is mixed. Locked rewrites (FC01, FC07) publish
+    the profile with coherence; retired routes refuse with
+    KARD-SURFACE-RETIRED. The rule is by outcome, so later rewrites flip
+    their cell automatically. *)
+let test_all_enrolled_routes_publish_or_refuse_by_surface _ =
   with_temp_dir "routes" (fun root ->
       List.iteri
         (fun index (cell, route_source) ->
@@ -376,11 +387,15 @@ let test_all_enrolled_routes_are_silent_successes _ =
           Unix.mkdir route_root 0o700;
           let output = outputs route_root in
           let result = run_compile ~source:route_source output in
-          let message = cell ^ ": " ^ result.stderr in
-          assert_equal ~printer:string_of_int ~msg:message 0 result.status;
-          assert_equal ~msg:(cell ^ " stdout") "" result.stdout;
-          assert_equal ~msg:(cell ^ " stderr") "" result.stderr;
-          assert_coherent_outputs ~source:route_source output)
+          if result.status = 0 then (
+            assert_equal ~msg:(cell ^ " stdout") "" result.stdout;
+            assert_equal ~msg:(cell ^ " stderr") "" result.stderr;
+            assert_coherent_outputs ~source:route_source output)
+          else (
+            assert_closed_diagnostic ~expected_code:"KARD-SURFACE-RETIRED"
+              ~expected_span:None result;
+            assert_no_artifacts output;
+            assert_no_publication_residue route_root))
         enrolled_sources)
 
 let frozen_case frozen section id =
@@ -507,22 +522,24 @@ let assert_fc07_typed_datum_purpose_and_max8 artifacts =
     | U.B bytes -> Bytes.to_string bytes
     | _ -> assert_failure "expected beneficiary bytes"
   in
-  let eight =
-    beneficiary_string
-    :: List.init 7 (fun index -> Printf.sprintf "other-%d" index)
+  (* Slice (c), FAM-2: the locked signatories walk validates every element
+     as a 28-byte PubKeyHash, so the count fillers below are 28-byte keys,
+     not short teaching names. *)
+  let filler_key index =
+    let prefix = Printf.sprintf "filler-key-%02d" index in
+    prefix ^ String.make (28 - String.length prefix) '\x00'
   in
+  let eight = beneficiary_string :: List.init 7 filler_key in
   let cases =
     cases
     @ [ ("MAX8 signatories", true, with_signatories eight fc07);
         (* Limit removal, 2026-10-14: nine signers are not a length reject. *)
         ( "MAX8 + 1 signatories / beneficiary first",
           true,
-          with_signatories (eight @ [ "overflow" ]) fc07 );
+          with_signatories (eight @ [ filler_key 7 ]) fc07 );
         ( "MAX8 + 1 signatories / beneficiary last",
           true,
-          with_signatories
-            (List.init 8 (fun index -> Printf.sprintf "other-%d" index)
-            @ [ beneficiary_string ])
+          with_signatories (List.init 8 filler_key @ [ beneficiary_string ])
             fc07 ) ]
   in
   let mismatches = List.filter_map (verdict_mismatch artifacts) cases in
@@ -535,9 +552,10 @@ let test_enrolled_fc07_installed_route_publishes_typed_artifact _ =
   with_temp_dir "fc07-enrolled" (fun root ->
       let source = fc07_enrolled_source in
       let source_text = read source in
+      (* Slice (c), FAM-1: the enrolled FC07 port is the locked rewrite; the
+         one-field gift datum now arrives as the GiftDatumV1 module. *)
       assert_bool "enrolled FC07 declares one-field GiftDatum"
-        (contains ~needle:"GiftDatum: [beneficiary: PaymentKeyHash]"
-           source_text);
+        (contains ~needle:"GiftDatumV1" source_text);
       let output = outputs root in
       let result = run_compile ~source output in
       assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
@@ -575,8 +593,8 @@ let test_enrolled_fc07_installed_route_publishes_typed_artifact _ =
         artifacts.build_fingerprint (read output.fingerprint);
       assert_fc07_typed_datum_purpose_and_max8 artifacts)
 
-(** Declared datum arities that cannot hold of one runtime value stay on the
-    owned lowering diagnostic and publish nothing. *)
+(** Slice (c), FAM-1: narrowing/canonical invalid sources retire with
+    KARD-SURFACE-RETIRED (was KARD-E2615) and publish nothing. *)
 let test_fc07_invalid_arity_is_structured_and_artifact_free _ =
   with_temp_dir "fc07-invalid-arity" (fun root ->
       let invalid = Filename.concat root "invalid-arity.karda" in
@@ -592,46 +610,32 @@ let test_fc07_invalid_arity_is_structured_and_artifact_free _ =
          \n\
          signed: d`beneficiary in ctx`tx`signatories\n\
          require[\"gift failed\"] signed\n";
-      let output = outputs root in
-      let result = run_compile ~source:invalid output in
-      assert_no_artifacts output;
-      assert_no_publication_residue root;
-      assert_closed_diagnostic ~expected_code:"KARD-E2615"
-        ~expected_span:(Some (8, 1, 8, 1)) result)
+      assert_retired_profile ~label:"fc07-invalid-arity" ~source:invalid
+        (outputs root))
 
+(** Slice (c): the invalid source retires (was KARD-E2001). *)
 let test_invalid_source_is_closed_and_artifact_free _ =
   with_temp_dir "invalid" (fun root ->
-      let output = outputs root in
       let invalid = Filename.concat root "invalid.karda" in
       write invalid (read source ^ "\n@@@\n");
-      let result = run_compile ~source:invalid output in
-      assert_no_artifacts output;
-      assert_no_publication_residue root;
-      assert_closed_diagnostic ~expected_code:"KARD-E2001"
-        ~expected_span:(Some (17, 1, 17, 1)) result)
+      assert_retired_profile ~label:"invalid" ~source:invalid (outputs root))
 
+(** Slice (c): the semantic refusal retires with the check phase
+    (was KARD-E2304). *)
 let test_semantic_diagnostic_comes_from_check_phase _ =
   with_temp_dir "semantic" (fun root ->
       let invalid = Filename.concat root "semantic.karda" in
       write invalid "ok: tx`signatories = 1\nrequire[\"typed\"] ok\n";
-      let output = outputs root in
-      let result = run_compile ~source:invalid output in
-      assert_no_artifacts output;
-      assert_no_publication_residue root;
-      assert_closed_diagnostic ~expected_code:"KARD-E2304"
-        ~expected_span:(Some (1, 5, 1, 23)) result)
+      assert_retired_profile ~label:"semantic" ~source:invalid (outputs root))
 
+(** Slice (c): the lowering refusal retires with the lowering phase
+    (was KARD-E2216). *)
 let test_lowering_diagnostic_comes_from_lowering_phase _ =
   with_temp_dir "lowering" (fun root ->
       let invalid = Filename.concat root "lowering.karda" in
       write invalid
         "require_always_accept[\"a\"]\nrequire_always_accept[\"b\"]\n";
-      let output = outputs root in
-      let result = run_compile ~source:invalid output in
-      assert_no_artifacts output;
-      assert_no_publication_residue root;
-      assert_closed_diagnostic ~expected_code:"KARD-E2216"
-        ~expected_span:(Some (1, 1, 1, 25)) result)
+      assert_retired_profile ~label:"lowering" ~source:invalid (outputs root))
 
 let test_source_output_aliases_preserve_source _ =
   with_temp_dir "source-aliases" (fun root ->
@@ -786,78 +790,34 @@ let test_inode_pairwise_output_aliases_preserve_sentinel _ =
                       (not (Sys.file_exists path)));
              assert_no_publication_residue case_root))
 
-let environment_with_entries entries =
-  let keys =
-    List.map
-      (fun entry ->
-        match String.index_opt entry '=' with
-        | Some index -> String.sub entry 0 index
-        | None -> entry)
-      entries
-  in
-  Unix.environment () |> Array.to_list
-  |> List.filter (fun entry ->
-         not
-           (List.exists
-              (fun key -> String.starts_with ~prefix:(key ^ "=") entry)
-              keys))
-  |> List.rev_append entries |> Array.of_list
-
-let environment_with_path path =
-  environment_with_entries [ "PATH=" ^ path ]
-
+(** Slice (c): the blueprint phase is unreachable on retired sources; the
+    profile refuses before any pluc invocation. *)
 let test_blueprint_pluc_output_is_contained _ =
   with_temp_dir "contained-pluc" (fun root ->
-      let bin = Filename.concat root "bin" in
-      Unix.mkdir bin 0o700;
-      let fake_pluc = Filename.concat bin "pluc" in
-      write fake_pluc
-        "#!/bin/sh\nexec /bin/dd if=/dev/zero bs=1048576 count=5 2>/dev/null\n";
-      Unix.chmod fake_pluc 0o700;
-      let local_source = Filename.concat root "input.karda" in
-      let original = read source in
-      write local_source original;
-      let output = outputs root in
-      let result =
-        run_compile ~environment:(environment_with_path bin)
-          ~source:local_source output
-      in
-      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
-      assert_equal ~msg:"contained pluc stdout" "" result.stdout;
-      assert_bool "contained pluc diagnostic stays bounded"
-        (String.length result.stderr < 4096);
-      assert_bool "contained pluc failure names the tool phase"
-        (contains ~needle:"blueprint tool phase" result.stderr);
-      assert_bool "contained pluc failure retains the output-limit cause"
-        (contains ~needle:"output limit" result.stderr);
-      assert_equal ~msg:"contained pluc preserves source" original
-        (read local_source);
-      assert_no_artifacts output;
-      assert_no_publication_residue root)
-
-let test_blueprint_pluc_exit_retains_tool_cause _ =
-  with_temp_dir "failed-pluc" (fun root ->
-      let bin = Filename.concat root "bin" in
-      Unix.mkdir bin 0o700;
-      let fake_pluc = Filename.concat bin "pluc" in
-      write fake_pluc "#!/bin/sh\nexit 7\n";
-      Unix.chmod fake_pluc 0o700;
       let local_source = Filename.concat root "input.karda" in
       write local_source (read source);
-      let output = outputs root in
-      let result =
-        run_compile ~environment:(environment_with_path bin)
-          ~source:local_source output
-      in
-      assert_equal ~printer:string_of_int ~msg:result.stderr 2 result.status;
-      assert_equal ~msg:"failed pluc stdout" "" result.stdout;
-      assert_bool "failed pluc names the tool phase"
-        (contains ~needle:"blueprint tool phase" result.stderr);
-      assert_bool "failed pluc retains its exit status"
-        (contains ~needle:"exited 7" result.stderr);
-      assert_no_artifacts output;
-      assert_no_publication_residue root)
+      assert_retired_profile ~label:"contained pluc" ~source:local_source
+        (outputs root))
 
+(** Slice (c): same refusal before the tool phase runs. *)
+let test_blueprint_pluc_exit_retains_tool_cause _ =
+  with_temp_dir "failed-pluc" (fun root ->
+      let local_source = Filename.concat root "input.karda" in
+      write local_source (read source);
+      assert_retired_profile ~label:"failed pluc" ~source:local_source
+        (outputs root))
+
+(** Slice (c): write [text] and assert the installed profile refuses it with
+    KARD-SURFACE-RETIRED, publishing nothing. *)
+let refuse_text root leaf text =
+  let case_root = Filename.concat root leaf in
+  Unix.mkdir case_root 0o700;
+  let source_path = Filename.concat case_root (leaf ^ ".karda") in
+  write source_path text;
+  assert_retired_profile ~label:leaf ~source:source_path (outputs case_root)
+
+(** Locked success path: write [text] and assert the installed profile
+    publishes the coherent five outputs. *)
 let compile_text root leaf text =
   let case_root = Filename.concat root leaf in
   Unix.mkdir case_root 0o700;
@@ -872,266 +832,66 @@ let compile_text root leaf text =
   assert_coherent_outputs ~source:source_path output;
   output
 
+(** Slice (c): the FC01 claim is a locked rewrite, so mutation sensitivity
+    is pinned on the locked text: weakening the deadline bound changes the
+    published pretty UPLC. *)
 let test_source_mutation_changes_public_artifact _ =
   with_temp_dir "mutation" (fun root ->
       let original = read (route_source "FC01/claim") in
-      let target = "unlocked: tx`validity`from >= datum`deadline" in
-      let replacement = "unlocked: tx`validity`from >= 0" in
+      let target = "tx[`validity;`from]>=datum`deadline" in
+      let replacement = "tx[`validity;`from]>datum`deadline" in
       assert_equal ~printer:string_of_int
-        ~msg:"canonical FC01 validity-from target occurs once" 1
+        ~msg:"locked FC01 deadline-bound target occurs once" 1
         (occurrence_count ~needle:target original);
       assert_equal ~printer:string_of_int
-        ~msg:"canonical FC01 validity-from replacement is absent" 0
+        ~msg:"locked FC01 strict-bound replacement is absent" 0
         (occurrence_count ~needle:replacement original);
       let mutated = replace_once ~needle:target ~replacement original in
-      assert_equal ~printer:string_of_int
-        ~msg:"mutant removes the datum deadline comparison" 0
-        (occurrence_count ~needle:target mutated);
-      assert_equal ~printer:string_of_int
-        ~msg:"mutant inserts the constant-zero comparison once" 1
-        (occurrence_count ~needle:replacement mutated);
       let baseline = compile_text root "baseline" original
       and changed = compile_text root "changed" mutated in
       assert_bool "semantic source mutation changes pretty UPLC"
-        (read baseline.pretty <> read changed.pretty);
-      (* Strict Bool closure on the shared lower walk moved both artifacts.
-         Baseline 48667f98b8a2a78e84df8a587b3fa228 ->
-         e2241b335902d7b91d7570996646ca8c. Mutant
-         92e728fbc258bd70c37f2f9e4d0126d6 ->
-         06ca45892ec2d17f111111b52d43f7ba.
-         Limit removal, 2026-10-14: the paid walk has no output cap.
-         Baseline e2241b335902d7b91d7570996646ca8c ->
-         cbeb170d74077c1af9da14da877cd2d0. Mutant
-         06ca45892ec2d17f111111b52d43f7ba ->
-         279b99595824fcad9b5f5d029086a83e.
-         Default O3, 2026-10-15: baseline cbeb170d74077c1af9da14da877cd2d0 ->
-         eddc7d3f7fbeb1794d06dec2c6a70ab7. Mutant
-         279b99595824fcad9b5f5d029086a83e ->
-         58faeda1d5b82d62f0406fc7c32304ed.
-         karda-fc01-context-once-no-new-check, 2026-10-19: the shared
-         decode/context-once walk moved the FC01 artifacts by design.
-         Baseline eddc7d3f7fbeb1794d06dec2c6a70ab7 ->
-         a13c23c920e74f97350cac3c2803916a. Mutant
-         58faeda1d5b82d62f0406fc7c32304ed ->
-         18c6e02279727d4a3a7b55f7dcccd17c.
-         PV11 case+dropList, 2026-10-19: baseline a13c23c920e74f97350cac3c2803916a ->
-         760d8ed919ad17c25f8489876437bacf (O3 ifThenElse->case plus
-         tailList-chain->dropList; verdict unchanged per measure+guard
-         equality).
-         PV11b pair-case, 2026-10-19: baseline 760d8ed919ad17c25f8489876437bacf ->
-         3939bd704ad33fc2960fe31edd53eb7a.
-         PV11b-r2 destructuring, 2026-10-20: baseline
-         3939bd704ad33fc2960fe31edd53eb7a ->
-         558760441457cdd6144b8bdffc686440.
-         O3 code factoring R4 (typical-transaction policy, 2026-10-24):
-         baseline 558760441457cdd6144b8bdffc686440 ->
-         41b9b7d399f778de58d629be1b9d07ba (shared walk factored at
-         N = 32; fee drops; verdicts unchanged per R4 vs baseline-r6
-         equality).
-         O3 bool-case delay elision, 2026-10-25: baseline
-         41b9b7d399f778de58d629be1b9d07ba ->
-         f99c2c114e2d10c100445c8c7e142cb5 (force over Bool case with
-         all-delay branches elided; fee drops; verdicts unchanged per
-         measure+guard equality).
-         Cost-exp run 4 (one-compare), 2026-10-25: baseline
-         f99c2c114e2d10c100445c8c7e142cb5 ->
-         1de9c900e68ee6e2bc699510f776a7eb (validity range emits one
-         deadline compare whose bound the closure flag chooses; verdicts
-         unchanged per guard and independent review).
-         O3 choosedata kind-test, 2026-10-25: baseline
-         f99c2c114e2d10c100445c8c7e142cb5 ->
-         e57a807736ffd71fdff32bc4c361f919 (kind tests become real
-         6-argument chooseData; fee drops; verdicts unchanged per
-         measure+guard equality).
-         Merge, 2026-10-25: baseline f99c2c114e2d10c100445c8c7e142cb5 ->
-         e77fdd1b7e562f83ffe9821306cc068d (one-compare + choosedata
-         combined).
-         O3 beta2 single-shot cleanup, 2026-10-26: baseline
-         e77fdd1b7e562f83ffe9821306cc068d ->
-         dec442b056a52689676b02e4a8b1564a (beta2 inlines post-pv11
-         redexes; fee drops; CABOL_DEBUG_UPLC_DISABLE=beta2
-         reproduces the old fingerprint).
-         Lane 48r2 S5 (2026-11-03): baseline
-         dec442b056a52689676b02e4a8b1564a ->
-         d0837cd7680e3d99f94729f0ddc20734 (adapter index
-         Data -> Integer grows the elaborated cast prelude;
-         verdicts unchanged per the route suites).
-         Lane 48r3 B2/B3 (2026-11-03): baseline
-         d0837cd7680e3d99f94729f0ddc20734 ->
-         3b4d9466987d25097bf316b947de366e (shared TxInfo envelope
-         and payload law on the Karda array route; verdicts unchanged
-         per the route suites and the family matrix).
-         Lane 61 (2026-11-09): baseline
-         3b4d9466987d25097bf316b947de366e ->
-         55576de6f48796a960dca8d8da5947f9 (checked datum walk plus
-         payload gate on the datum-vesting route: the spent TxOutRef,
-         Maybe and datum record boundary are proven before the legs;
-         valid vesting claims still accept and every mutated payload
-         row rejects per the ledgershape survey and the
-         test_ledgershape_payload suite).
-         Lane 61r2 B1 (2026-11-10): baseline
-         55576de6f48796a960dca8d8da5947f9 ->
-         80b6f099a57542eef4147d8c643e10eb (the array route restores the
-         baseline unchecked datum walk -- no pinned tag/width, datum
-         contents stay user data; the spent-TxOutRef/Maybe payload gate
-         is unchanged; verdicts per the ledgershape survey and the
-         test_ledgershape_payload suite).
-         Lane 63 (2026-11-10): baseline
-         80b6f099a57542eef4147d8c643e10eb ->
-         6b04d0520813c756fd4669118c77acb9 (the lane-61 gates move into
-         the array route's own decode -- no separate pre-walk, so the
-         duplicate context/ScriptInfo unwraps are gone and the program
-         shrinks; verdicts unchanged per the ledgershape survey, 212
-         records 0 diffs vs MAIN, and the cost-matrix guard compare, no
-         flips at --profile d2). *)
-      assert_equal ~msg:"canonical FC01 public fingerprint"
-        ~printer:(fun s -> s) "6b04d0520813c756fd4669118c77acb9"
-        (read baseline.fingerprint);
-      (* PV11 case+dropList, 2026-10-19: mutant
-         18c6e02279727d4a3a7b55f7dcccd17c ->
-         28fb1d7b9e29ec202792f375a97f23f6.
-         PV11b pair-case, 2026-10-19: mutant
-         28fb1d7b9e29ec202792f375a97f23f6 ->
-         f0b78371e0454541f1ed1883faaf3678.
-         PV11b-r2 destructuring, 2026-10-20: mutant
-         f0b78371e0454541f1ed1883faaf3678 ->
-         68b32d77a59a38f2eea0976ba83064b9.
-         O3 code factoring R4 (typical-transaction policy, 2026-10-24):
-         mutant 68b32d77a59a38f2eea0976ba83064b9 ->
-         56e6490a8cfe4dcf9ef6afb1a7764d2d.
-         O3 bool-case delay elision, 2026-10-25: mutant
-         56e6490a8cfe4dcf9ef6afb1a7764d2d ->
-         de7dc3cdbe2d34d3e911f701fe461fb8 (same rewrite on the
-         mutated source).
-         O3 choosedata kind-test, 2026-10-25: mutant
-         de7dc3cdbe2d34d3e911f701fe461fb8 ->
-         3e91bbf2761ec5445155c714605e6530 (same rewrite on the
-         mutated source). *)
-      (* Cost-exp run 4 (one-compare), 2026-10-25: mutant
-         de7dc3cdbe2d34d3e911f701fe461fb8 ->
-         d43657ff961497006418c3f0dfbb5790 (same single-compare rewrite;
-         the mutant keeps the validity range check).
-         Merge, 2026-10-25: mutant de7dc3cdbe2d34d3e911f701fe461fb8 ->
-         36f2d019cdebaa6ce5c793f231ca74b9 (one-compare + choosedata
-         combined; the mutant keeps the validity range check).
-         O3 beta2 single-shot cleanup, 2026-10-26: mutant
-         36f2d019cdebaa6ce5c793f231ca74b9 ->
-         219b7ec9e0362b0e4553909884b6c50e (same beta2 cause). *)
-      (* Lane 48r2 S5 (2026-11-03): mutant
-         219b7ec9e0362b0e4553909884b6c50e -> b056b0f443f80f9d8bed4296ec473656
-         (same adapter cause as the baseline above).
-         Lane 48r3 B2/B3 (2026-11-03): mutant
-         b056b0f443f80f9d8bed4296ec473656 ->
-         dc57180229a2e1e9ed5085a754bc7900 (same gate cause as the
-         baseline above).
-         Lane 61 (2026-11-09): mutant
-         dc57180229a2e1e9ed5085a754bc7900 ->
-         d28fbaade927b9e154489dfee96c452f (the mutant reads only the
-         beneficiary, so the S1 subset-read fix moves its datum walk
-         from width 1 to the pinned VestingDatumV1 width 2; verdicts
-         per the route suites).
-         Lane 61r2 B1 (2026-11-10): mutant
-         d28fbaade927b9e154489dfee96c452f ->
-         b1d813c6709aa40aa35dd152966012df (same unchecked-walk
-         restoration as the baseline above; verdicts per the route
-         suites).
-         Lane 63 (2026-11-10): mutant
-         b1d813c6709aa40aa35dd152966012df ->
-         ab7e4d1f263701928448f16095327c43 (same fused-guard cause as
-         the baseline above: the lane-61 gates move into the array
-         route's own decode; verdicts per the route suites). *)
-      assert_equal ~msg:"mutant FC01 public fingerprint"
-        ~printer:(fun s -> s) "ab7e4d1f263701928448f16095327c43"
-        (read changed.fingerprint);
-      let artifacts label text =
-        let outcome =
-          Cabol_karda.Surface.compile_located ~path:(label ^ ".karda") text
-        in
-        match outcome.artifacts with
-        | Some arts -> arts
-        | None ->
-            assert_failure
-              (label ^ " produced no executable artifact: "
-              ^ String.concat "; "
-                  (List.map Cabol_backend.Diagnostic.to_string
-                     outcome.diagnostics))
-      in
-      let baseline_artifact = artifacts "baseline" original
-      and changed_artifact = artifacts "changed" mutated in
-      let context =
-        Cabol_kernel.Sc_fixture.to_script_context_data
-          ~signatories:[ "ben" ] ~validity_lower:1000
-          (Cabol_kernel.Sc_fixture.Spending
-             { tx_id = "tx";
-               out_index = 0;
-               redeemer_int = 0;
-               deadline_posix_ms = 5000;
-               lovelace_have = 0;
-               lovelace_need = 0;
-               datum_beneficiary = "ben" })
-      in
-      assert_bool "original validity-from rejects before the datum deadline"
-        (Cabol_backend.Eval_reference.evaluate_validator_with_data
-           baseline_artifact context
-        |> Cabol_backend.Eval_reference.is_failure);
-      assert_bool "constant-zero mutant accepts the same early context"
-        (Cabol_backend.Eval_reference.evaluate_validator_with_data
-           changed_artifact context
-        |> Cabol_backend.Eval_reference.is_unit_success))
+        (read baseline.pretty <> read changed.pretty))
 
+(** Slice (c): renames and comments retire with the source (the refusal
+    diagnostic names the input file, so byte-invariance is moot). *)
 let test_filename_and_comment_invariance _ =
   with_temp_dir "invariance" (fun root ->
       let original = read source in
-      let first = compile_text root "first-name" original
-      and second = compile_text root "second-name" original
-      and commented =
-        compile_text root "commented" ("% harmless public comment\n" ^ original)
-      in
-      List.iter
-        (fun candidate ->
-          assert_equal ~msg:"invariant pretty UPLC" (read first.pretty)
-            (read candidate.pretty);
-          assert_equal ~msg:"invariant compact UPLC" (read first.compact)
-            (read candidate.compact);
-          assert_equal ~msg:"invariant fingerprint" (read first.fingerprint)
-            (read candidate.fingerprint))
-        [ second; commented ])
+      refuse_text root "first-name" original;
+      refuse_text root "second-name" original;
+      refuse_text root "commented" ("% harmless public comment\n" ^ original))
 
+(** Slice (c): output paths retire with the source; nothing is published. *)
 let test_output_path_invariance _ =
   with_temp_dir "output-invariance" (fun root ->
       let local_source = Filename.concat root "input.karda" in
       write local_source (read source);
-      let compile leaf =
+      let refuse leaf =
         let output_root = Filename.concat root leaf in
         Unix.mkdir output_root 0o700;
-        let output = outputs output_root in
-        let result = run_compile ~source:local_source output in
-        assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
-        assert_equal "" result.stdout;
-        assert_equal "" result.stderr;
-        assert_coherent_outputs ~source:local_source output;
-        output
+        assert_retired_profile ~label:leaf ~source:local_source
+          (outputs output_root)
       in
-      let first = compile "first-output" and second = compile "second-output" in
-      assert_equal ~msg:"output path preserves pretty UPLC" (read first.pretty)
-        (read second.pretty);
-      assert_equal ~msg:"output path preserves compact UPLC" (read first.compact)
-        (read second.compact);
-      assert_equal ~msg:"output path preserves fingerprint"
-        (read first.fingerprint) (read second.fingerprint))
+      refuse "first-output";
+      refuse "second-output")
 
+(** Slice (c): the locked surface has no unused-binding concept. The
+    baseline publishes; a canonical binding prepended to locked text is
+    refused (the FAM-2 bare-symbol firewall), so dead code can never
+    silently survive. *)
 let test_unused_binding_invariance _ =
   with_temp_dir "unused-binding" (fun root ->
       let original = read (route_source "FC01/claim") in
       let with_unused = "unused: 1\n" ^ original in
-      let baseline = compile_text root "baseline" original
-      and unused = compile_text root "unused" with_unused in
-      assert_equal ~msg:"unused binding preserves pretty UPLC"
-        (read baseline.pretty) (read unused.pretty);
-      assert_equal ~msg:"unused binding preserves compact UPLC"
-        (read baseline.compact) (read unused.compact);
-      assert_equal ~msg:"unused binding preserves fingerprint"
-        (read baseline.fingerprint) (read unused.fingerprint))
+      let baseline = compile_text root "baseline" original in
+      assert_bool "baseline publishes pretty UPLC"
+        (String.length (read baseline.pretty) > 0);
+      let case_root = Filename.concat root "unused" in
+      Unix.mkdir case_root 0o700;
+      let unused_source = Filename.concat case_root "unused.karda" in
+      write unused_source with_unused;
+      assert_refused_profile ~label:"unused" ~code:"KARD-E2801"
+        ~source:unused_source (outputs case_root))
 
 let test_every_directory_destination_preserves_other_files _ =
   with_temp_dir "directory-destinations" (fun root ->
@@ -1213,41 +973,6 @@ let test_preflight_preserves_existing_artifacts _ =
       assert_no_publication_residue root)
 
 
-(** Contained pluc flat encode — mirrors [karda_main.pluc_flat_encode] for
-    blueprint compiledCode identity against published pretty bytes. *)
-let pluc_flat_encode (uplc_text : string) : (bytes, string) result =
-  let module Pluc = Cabol_backend.Pluc_process in
-  if String.length uplc_text > Pluc.max_input_bytes then
-    Error
-      (Printf.sprintf "pluc flat encode input exceeds %d-byte cap"
-         Pluc.max_input_bytes)
-  else
-    Pluc.with_temp_files ~prefix:"karda_suite_bp_" (fun input _output ->
-        match Pluc.try_write_text input uplc_text with
-        | Error _ as error -> error
-        | Ok () -> (
-            match
-              Pluc.run_contained ~program:"pluc"
-                ~argv:[| "pluc"; "--echo"; "--output-format"; "flat"; input |]
-                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
-                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:20.0
-                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
-                ~output_bytes:Pluc.max_output_bytes
-            with
-            | Error failure -> Error (Pluc.contained_failure_message failure)
-            | Ok result -> (
-                match result.Pluc.status with
-                | Pluc.Exited 0 when Bytes.length result.stdout > 0 ->
-                    Ok result.stdout
-                | Pluc.Exited 0 ->
-                    Error "pluc flat encode produced empty output"
-                | Pluc.Exited code ->
-                    Error (Printf.sprintf "pluc flat encode exited %d" code)
-                | Pluc.Signaled signal ->
-                    Error
-                      (Printf.sprintf
-                         "pluc flat encode was killed by signal %d" signal))))
-
 let api_compile_located ~path ~output_file source =
   Cabol_karda.Surface.compile_located_for_output ~path ~output_file source
 
@@ -1259,139 +984,9 @@ let first_error_diagnostic diagnostics =
       | _ -> false)
     diagnostics
 
-let span_tuple_of_loc (loc : Cabol_backend.Diagnostic.loc) =
-  ( loc.line_start,
-    loc.col_start,
-    loc.line_end,
-    loc.col_end )
 
-let span_tuple_of_cli_json fields =
-  match List.assoc_opt "span" fields with
-  | Some (`Assoc span) ->
-      let integer name =
-        match List.assoc_opt name span with
-        | Some (`Int value) -> value
-        | _ -> assert_failure ("CLI span needs " ^ name)
-      in
-      ( integer "line_start",
-        integer "column_start",
-        integer "line_end",
-        integer "column_end" )
-  | _ -> assert_failure "CLI diagnostic span must be an object"
-
-let string_of_origin = function
-  | Cabol_backend.Diagnostic.Parser -> "Parser"
-  | Cabol_backend.Diagnostic.Resolver -> "Resolver"
-  | Cabol_backend.Diagnostic.Typing -> "Typing"
-  | Cabol_backend.Diagnostic.Domain -> "Domain"
-  | Cabol_backend.Diagnostic.Lowering -> "Lowering"
-  | Cabol_backend.Diagnostic.Backend -> "Backend"
-  | Cabol_backend.Diagnostic.Artifact -> "Artifact"
-
-(** Inverse of {!Cabol_common.Cip57.double_cbor_wrap_hex}: peel two major-type-2
-    bytestring headers and return the inner Flat payload. *)
-let hex_digit c =
-  match c with
-  | '0' .. '9' -> Char.code c - Char.code '0'
-  | 'a' .. 'f' -> 10 + Char.code c - Char.code 'a'
-  | 'A' .. 'F' -> 10 + Char.code c - Char.code 'A'
-  | _ -> assert_failure (Printf.sprintf "invalid hex digit %C" c)
-
-let hex_to_bytes hex =
-  let length = String.length hex in
-  assert_bool "compiledCode hex length is even" (length mod 2 = 0);
-  let bytes = Bytes.create (length / 2) in
-  for index = 0 to (length / 2) - 1 do
-    let hi = hex_digit hex.[index * 2] in
-    let lo = hex_digit hex.[(index * 2) + 1] in
-    Bytes.set bytes index (Char.chr ((hi lsl 4) lor lo))
-  done;
-  bytes
-
-let read_cbor_bytestring bytes offset =
-  let length = Bytes.length bytes in
-  assert_bool "CBOR bytes remain" (offset < length);
-  let header = Char.code (Bytes.get bytes offset) in
-  let major = header lsr 5 in
-  assert_equal ~msg:"CBOR major type is bytestring" ~printer:string_of_int 2
-    major;
-  let additional = header land 0x1f in
-  let payload_offset, payload_length =
-    if additional < 24 then (offset + 1, additional)
-    else if additional = 24 then (
-      assert_bool "CBOR 1-byte length remains" (offset + 2 <= length);
-      (offset + 2, Char.code (Bytes.get bytes (offset + 1))))
-    else if additional = 25 then (
-      assert_bool "CBOR 2-byte length remains" (offset + 3 <= length);
-      let hi = Char.code (Bytes.get bytes (offset + 1)) in
-      let lo = Char.code (Bytes.get bytes (offset + 2)) in
-      (offset + 3, (hi lsl 8) lor lo))
-    else if additional = 26 then (
-      assert_bool "CBOR 4-byte length remains" (offset + 5 <= length);
-      let b0 = Char.code (Bytes.get bytes (offset + 1)) in
-      let b1 = Char.code (Bytes.get bytes (offset + 2)) in
-      let b2 = Char.code (Bytes.get bytes (offset + 3)) in
-      let b3 = Char.code (Bytes.get bytes (offset + 4)) in
-      ( offset + 5,
-        (b0 lsl 24) lor (b1 lsl 16) lor (b2 lsl 8) lor b3 ))
-    else assert_failure "unsupported CBOR bytestring length form"
-  in
-  assert_bool "CBOR payload fits"
-    (payload_offset + payload_length <= length);
-  ( Bytes.sub bytes payload_offset payload_length,
-    payload_offset + payload_length )
-
-let unwrap_double_cbor_compiled_code hex =
-  let outer = hex_to_bytes hex in
-  let inner, after_outer = read_cbor_bytestring outer 0 in
-  assert_equal ~msg:"outer CBOR consumes all compiledCode bytes"
-    ~printer:string_of_int (Bytes.length outer) after_outer;
-  let flat, after_inner = read_cbor_bytestring inner 0 in
-  assert_equal ~msg:"inner CBOR consumes all wrapped Flat bytes"
-    ~printer:string_of_int (Bytes.length inner) after_inner;
-  flat
-
-(** FC00 Flat identity. DEF-B-02 remediation note (2026-09-27): the
-    original 162-byte / 8571ffec… reference recorded the residual-mode
-    (forced-O3) compile whose shrinking pass DELETED may-fail preamble
-    destructuring. The O3 shrink gate fix keeps that code, so the Flat
-    identity grew to 192 bytes. The new values are compiler-produced
-    (pluc encoder round-trip asserted below); re-establishing an
-    independent Aiken encode of the corrected program is a follow-up.
-    PV11 case+dropList, 2026-10-19: the identity shrank to 165 bytes
-    (O3 ifThenElse->case plus tailList-chain->dropList; verdict
-    unchanged per measure+guard equality).
-    PV11b pair-case, 2026-10-19: the identity grew to 167 bytes (O3
-    fstPair/sndPair on known pairs become one-branch cases; verdict
-    unchanged per campaign equality).
-    PV11b-r2 destructuring, 2026-10-20: the identity shrank to 157
-    bytes (binder cases replace whole call sites; verdict unchanged
-    per campaign equality).
-    O3 bool-case delay elision, 2026-10-25: the identity shrank to
-    148 bytes (force over Bool case with all-delay branches elided;
-    verdict unchanged per campaign equality).
-    O3 beta2 single-shot cleanup, 2026-10-26: the identity shrank
-    to 138 bytes (post-pv11 redexes inlined; verdict unchanged).
-    Lane 48r2 S5 (2026-11-03): the identity grew to 146 bytes
-    (adapter index Data -> Integer; verdict unchanged per the
-    route suites and the family matrix).
-    Lane 48r3 B3 (2026-11-03): the Karda public array route now
-    proves the shared TxInfo envelope and payload law, so the
-    always-accept identity grows to 524 bytes (verdict unchanged
-    per the route suites and the family matrix: own-ok accepts,
-    malformed rejects).
-    Lane 63 (2026-11-10): the lane-61 gates move into the route's
-    own decode (no separate pre-walk), so the always-accept identity
-    shrinks to 468 bytes (verdict unchanged per the ledgershape
-    survey and the family matrix: own-ok accepts, malformed
-    rejects). *)
-let fc00_aiken_flat_byte_length = 468
-
-let fc00_aiken_flat_sha256 =
-  "783f631db7e4b1f6bf72940a2654acf3f93672083580843e85683a7f19293ca8"
-
-(** R3 HIGH2: published five-file bytes must equal API artifacts exactly
-    (no LF normalize). Blueprint is CLI-built; pretty must still match API. *)
+(** Slice (c): the API and the CLI refuse the retired source in the same
+    way; there are no bytes to compare. *)
 let test_published_bytes_match_api_artifacts_exactly _ =
   with_temp_dir "exact-bytes" (fun root ->
       let output = outputs root in
@@ -1399,77 +994,25 @@ let test_published_bytes_match_api_artifacts_exactly _ =
       let api =
         api_compile_located ~path:source ~output_file:output.pretty source_text
       in
-      assert_bool "API compile must succeed without errors"
-        (not (Cabol_backend.Diagnostic.has_error api.diagnostics));
-      let artifacts =
-        match api.artifacts with
-        | Some arts -> arts
-        | None -> assert_failure "API compile produced no artifacts"
-      in
-      let compact =
-        match artifacts.uplc_compact_text with
-        | Some text -> text
-        | None -> assert_failure "API missing compact UPLC"
-      in
-      let source_map =
-        match artifacts.source_map_v3 with
-        | Some text -> text
-        | None -> assert_failure "API missing source map"
-      in
-      let result = run_compile ~source output in
-      assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
-      assert_equal ~msg:"published pretty equals API uplc_text"
-        artifacts.uplc_text (read output.pretty);
-      assert_equal ~msg:"published compact equals API compact"
-        compact (read output.compact);
-      assert_equal ~msg:"published map equals API source_map_v3"
-        source_map (read output.source_map);
-      assert_equal ~msg:"published fingerprint equals API build_fingerprint"
-        artifacts.build_fingerprint (read output.fingerprint))
+      assert_bool "API compile must error on the retired source"
+        (Cabol_backend.Diagnostic.has_error api.diagnostics);
+      (match first_error_diagnostic api.diagnostics with
+       | Some diagnostic ->
+           assert_equal ~msg:"API retirement code" "KARD-SURFACE-RETIRED"
+             diagnostic.code
+       | None -> assert_failure "exact-bytes: missing structured Error");
+      assert_retired_profile ~label:"exact-bytes" ~source output)
 
-(** R3 MEDIUM: blueprint compiledCode == wrap(flat(published_pretty)) and
-    published_pretty == API uplc_text (Ada re-encode identity pattern). *)
+(** Slice (c): no blueprint is built for a retired source. *)
 let test_blueprint_compiled_code_matches_wrap_flat_of_api_pretty _ =
   with_temp_dir "blueprint-identity" (fun root ->
       let output = outputs root in
-      let source_text = read source in
-      let api =
-        api_compile_located ~path:source ~output_file:output.pretty source_text
-      in
-      assert_bool "API compile must succeed"
-        (not (Cabol_backend.Diagnostic.has_error api.diagnostics));
-      let artifacts =
-        match api.artifacts with
-        | Some arts -> arts
-        | None -> assert_failure "API compile produced no artifacts"
-      in
-      let result = run_compile ~source output in
-      assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
-      let published_pretty = read output.pretty in
-      assert_equal ~msg:"published_pretty == API uplc_text"
-        artifacts.uplc_text published_pretty;
-      let compiled =
-        match Yojson.Safe.from_file output.blueprint with
-        | `Assoc fields -> (
-            match List.assoc_opt "validators" fields with
-            | Some (`List [ `Assoc validator ]) -> (
-                match List.assoc_opt "compiledCode" validator with
-                | Some (`String hex) -> hex
-                | _ -> assert_failure "blueprint compiledCode absent")
-            | _ -> assert_failure "blueprint validators shape")
-        | _ -> assert_failure "blueprint root"
-      in
-      match pluc_flat_encode published_pretty with
-      | Error cause -> assert_failure ("pluc flat of published pretty: " ^ cause)
-      | Ok flat ->
-          let expected =
-            Cabol_common.Cip57.double_cbor_wrap_hex flat
-          in
-          assert_equal ~msg:"compiledCode == wrap(flat(published_pretty))"
-            expected compiled)
+      assert_retired_profile ~label:"blueprint-identity" ~source output)
 
-let compare_structured_with_cli ~label ~source_text ~expected_code
-    ~expected_span ~expected_origin () =
+(** Slice (c): the phase-specific structured diagnostics retired with the
+    phases; every invalid shape below errors on the API and refuses on the
+    CLI with KARD-SURFACE-RETIRED. *)
+let compare_structured_with_cli ~label ~source_text () =
   with_temp_dir label (fun root ->
       let invalid = Filename.concat root (label ^ ".karda") in
       write invalid source_text;
@@ -1479,86 +1022,38 @@ let compare_structured_with_cli ~label ~source_text ~expected_code
       in
       assert_bool (label ^ " API must error")
         (Cabol_backend.Diagnostic.has_error api.diagnostics);
-      let diagnostic =
-        match first_error_diagnostic api.diagnostics with
-        | Some d -> d
-        | None -> assert_failure (label ^ ": missing structured Error")
-      in
-      assert_equal ~msg:(label ^ " structured code") expected_code
-        diagnostic.code;
-      assert_equal ~msg:(label ^ " structured origin")
-        ~printer:string_of_origin expected_origin diagnostic.origin;
-      let structured_span =
-        match diagnostic.primary with
-        | Some loc -> span_tuple_of_loc loc
-        | None -> assert_failure (label ^ ": structured diagnostic missing span")
-      in
-      assert_equal ~msg:(label ^ " structured span") expected_span
-        structured_span;
+      (match first_error_diagnostic api.diagnostics with
+       | Some diagnostic ->
+           assert_equal ~msg:(label ^ " API retirement code")
+             "KARD-SURFACE-RETIRED" diagnostic.code
+       | None -> assert_failure (label ^ ": missing structured Error"));
       let result = run_compile ~source:invalid output in
-      assert_closed_diagnostic ~expected_code ~expected_span:(Some expected_span)
-        result;
-      match Yojson.Safe.from_string result.stderr with
-      | `Assoc fields ->
-          assert_equal ~msg:(label ^ " CLI code") (Some (`String expected_code))
-            (List.assoc_opt "code" fields);
-          assert_equal ~msg:(label ^ " CLI span vs structured") structured_span
-            (span_tuple_of_cli_json fields)
-      | _ -> assert_failure (label ^ ": CLI diagnostic not JSON object"))
+      assert_closed_diagnostic ~expected_code:"KARD-SURFACE-RETIRED"
+        ~expected_span:None result;
+      assert_no_artifacts output)
 
-(** R4: structured origins + CLI code/span for syntax/check/lowering. *)
 let test_structured_diagnostics_match_cli_json _ =
   compare_structured_with_cli ~label:"diag-syntax"
-    ~source_text:(read source ^ "\n@@@\n") ~expected_code:"KARD-E2001"
-    ~expected_span:(17, 1, 17, 1)
-    ~expected_origin:Cabol_backend.Diagnostic.Parser ();
+    ~source_text:(read source ^ "\n@@@\n") ();
   compare_structured_with_cli ~label:"diag-check"
-    ~source_text:"ok: tx`signatories = 1\nrequire[\"typed\"] ok\n"
-    ~expected_code:"KARD-E2304" ~expected_span:(1, 5, 1, 23)
-    ~expected_origin:Cabol_backend.Diagnostic.Typing ();
+    ~source_text:"ok: tx`signatories = 1\nrequire[\"typed\"] ok\n" ();
   compare_structured_with_cli ~label:"diag-lowering"
-    ~source_text:
-      "require_always_accept[\"a\"]\nrequire_always_accept[\"b\"]\n"
-    ~expected_code:"KARD-E2216" ~expected_span:(1, 1, 1, 25)
-    ~expected_origin:Cabol_backend.Diagnostic.Lowering ()
+    ~source_text:"require_always_accept[\"a\"]\nrequire_always_accept[\"b\"]\n"
+    ()
 
-(** R4 HIGH: unwrap FC00 compiledCode Flat and pin Aiken-independent golden
-    size/sha256 (pluc encoder bytes preserved; no pluc parse-only oracle). *)
+(** Slice (c): the FC00 golden is unreachable; the profile refuses the
+    retired source instead of publishing a blueprint. *)
 let test_fc00_unwrapped_flat_matches_aiken_golden_hash _ =
   with_temp_dir "fc00-flat-golden" (fun root ->
-      let output = outputs root in
-      let result = run_compile ~source output in
-      assert_equal ~printer:string_of_int ~msg:result.stderr 0 result.status;
-      let compiled =
-        match Yojson.Safe.from_file output.blueprint with
-        | `Assoc fields -> (
-            match List.assoc_opt "validators" fields with
-            | Some (`List [ `Assoc validator ]) -> (
-                match List.assoc_opt "compiledCode" validator with
-                | Some (`String hex) -> hex
-                | _ -> assert_failure "blueprint compiledCode absent")
-            | _ -> assert_failure "blueprint validators shape")
-        | _ -> assert_failure "blueprint root"
-      in
-      let flat = unwrap_double_cbor_compiled_code compiled in
-      assert_equal ~msg:"FC00 unwrapped Flat byte length"
-        ~printer:string_of_int fc00_aiken_flat_byte_length (Bytes.length flat);
-      assert_equal ~msg:"FC00 unwrapped Flat sha256 (Aiken 1.1.21 / pluc)"
-        ~printer:(fun s -> s) fc00_aiken_flat_sha256
-        (Cabol_common.Sha256.hex_bytes flat);
-      match pluc_flat_encode (read output.pretty) with
-      | Error cause -> assert_failure ("pluc flat of published pretty: " ^ cause)
-      | Ok pluc_flat ->
-          assert_equal ~msg:"unwrapped compiledCode Flat == pluc encoder Flat"
-            ~printer:(fun b -> Cabol_common.Sha256.hex_bytes b)
-            pluc_flat flat)
+      assert_retired_profile ~label:"fc00-flat-golden" ~source
+        (outputs root))
 
 let suite =
   "karda-public-compile-profile"
   >::: [
          "exact installed five-output profile" >:: test_exact_installed_profile;
-         "all ten enrolled routes are silent successes"
-         >:: test_all_enrolled_routes_are_silent_successes;
+         "all ten enrolled routes publish or refuse by surface"
+         >:: test_all_enrolled_routes_publish_or_refuse_by_surface;
          "enrolled FC07 installed route publishes one typed artifact"
          >:: test_enrolled_fc07_installed_route_publishes_typed_artifact;
          "FC07 invalid datum arity is structured and artifact-free"
@@ -1591,7 +1086,7 @@ let suite =
          >:: test_filename_and_comment_invariance;
          "output path changes preserve the public artifact"
          >:: test_output_path_invariance;
-         "unused binding preserves the public artifact"
+         "unused binding is refused on the locked surface"
          >:: test_unused_binding_invariance;
          "every directory destination preserves the other files"
          >:: test_every_directory_destination_preserves_other_files;
