@@ -24,27 +24,26 @@ let compile_auto ~path src =
   try Ok (Surface.compile_auto ~path src) with
   | Invalid_argument message -> Error message
 
-let artifacts_of ~label = function
-  | Error message ->
-      assert_failure (label ^ ": compile_auto refused: " ^ message)
-  | Ok (outcome : Compile.compile_outcome) -> (
-      match outcome.artifacts with
-      | Some arts ->
-          assert_bool (label ^ ": no Error diagnostics")
-            (not (Diagnostic.has_error outcome.diagnostics));
-          arts
-      | None ->
-          assert_failure
-            (label ^ ": no artifacts: "
-            ^ String.concat "; "
-                (List.map Diagnostic.to_string outcome.diagnostics)))
-
 let contains text needle =
   let rec find i =
     i + String.length needle <= String.length text
     && (String.sub text i (String.length needle) = needle || find (i + 1))
   in
   find 0
+
+(** FAM-1: every non-locked route is retired. A retired source raises
+    Invalid_argument whose message carries the KARD-SURFACE-RETIRED refusal
+    naming the retired shape and the locked forward surface. *)
+let assert_retired ~label src =
+  match compile_auto ~path:label src with
+  | Ok _ -> assert_failure (label ^ ": retired source must not compile")
+  | Error message ->
+      assert_bool
+        (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ message)
+        (contains message "KARD-SURFACE-RETIRED");
+      assert_bool
+        (label ^ ": retirement names the retired shape, got: " ^ message)
+        (contains message "canonical array route")
 
 let parse src =
   match Syntax.parse src with
@@ -68,31 +67,7 @@ let spending ?(signatories = []) ?(output_addrs = []) ?(validity_lower = 0) ()
   Fixture.to_script_context_data ~signatories ~output_addrs ~validity_lower
     (Fixture.c01_accept_fixture ())
 
-let policy = "deadbeef"
-
-let minting ~entries =
-  Fixture.to_script_context_data
-    ~mint:(Fixture.data_mint_value entries)
-    (Fixture.Minting
-       {
-         currency_symbol = policy;
-         redeemer_int = 0;
-         lovelace_have = 0;
-         lovelace_need = 0;
-       })
-
-let one_token = minting ~entries:[ (policy, [ ("tok", 1) ]) ]
-let zero_mint = minting ~entries:[]
-let two_tokens = minting ~entries:[ (policy, [ ("tok", 2) ]) ]
-
 let eval arts ctx = Eval.evaluate_validator_with_data arts ctx
-
-let assert_accept ~label arts ctx =
-  let outcome = eval arts ctx in
-  assert_bool
-    (Printf.sprintf "%s: expected accept, got %s" label
-       (Eval.string_of_outcome outcome))
-    (Eval.is_unit_success outcome)
 
 let assert_reject ~label arts ctx =
   let outcome = eval arts ctx in
@@ -100,18 +75,6 @@ let assert_reject ~label arts ctx =
     (Printf.sprintf "%s: expected reject, got %s" label
        (Eval.string_of_outcome outcome))
     (Eval.is_failure outcome)
-
-let assert_minting_residual ~label arts =
-  (match arts.Backend_artifacts.residual_mode with
-   | Some Backend_artifacts.Residual -> ()
-   | Some mode ->
-       assert_failure
-         (label ^ ": residual_mode is "
-         ^ Backend_artifacts.string_of_residual_mode mode)
-   | None -> assert_failure (label ^ ": residual_mode is missing"));
-  assert_bool
-    (label ^ ": UPLC must walk the mint Value (unMapData)")
-    (contains arts.Backend_artifacts.uplc_text "unMapData")
 
 let assert_mints_one ~label src =
   match Family_policy.recognise (parse src) with
@@ -166,38 +129,23 @@ let cyclic_helpers =
    ok: minted\n\
    require[\"mint\"] ok\n"
 
-let compile_mint_and_eval ~label src =
+let assert_recognised_then_retired ~label src =
   assert_no_catalog ~label src;
   assert_mints_one ~label src;
-  let arts = artifacts_of ~label (compile_auto ~path:label src) in
-  assert_minting_residual ~label arts;
-  assert_accept ~label:(label ^ ": one-token mint") arts one_token;
-  assert_reject ~label:(label ^ ": zero mint") arts zero_mint;
-  assert_reject ~label:(label ^ ": quantity 2") arts two_tokens;
-  assert_reject ~label:(label ^ ": spending purpose") arts
-    (spending ~signatories:[ "ben" ] ());
-  arts
+  assert_retired ~label src
 
 let test_nested_ok_minted_compiles_and_evals _ =
-  let _arts =
-    compile_mint_and_eval ~label:"test/karda/gen5-nested-ok-minted.karda"
-      nested_mint_source
-  in
-  ()
+  assert_recognised_then_retired
+    ~label:"test/karda/gen5-nested-ok-minted.karda"
+    nested_mint_source
 
 let test_nested_qty_then_ok_compiles_and_evals _ =
-  let _arts =
-    compile_mint_and_eval ~label:"test/karda/gen5-nested-qty-ok.karda"
-      nested_qty_mint_source
-  in
-  ()
+  assert_recognised_then_retired ~label:"test/karda/gen5-nested-qty-ok.karda"
+    nested_qty_mint_source
 
 let test_direct_mint_equality_still_compiles _ =
-  let _arts =
-    compile_mint_and_eval ~label:"test/karda/gen5-direct-mint.karda"
-      direct_mint_source
-  in
-  ()
+  assert_recognised_then_retired ~label:"test/karda/gen5-direct-mint.karda"
+    direct_mint_source
 
 let test_renamed_signer_only_still_compiles _ =
   assert_no_catalog ~label:"gen5-signer-only" renamed_signer_only;
@@ -208,13 +156,8 @@ let test_renamed_signer_only_still_compiles _ =
        assert_equal ~printer:(String.concat ",") [ "ben" ] legs.authorized;
        assert_equal 1 legs.threshold;
        assert_bool "signer-only is not minting" (not legs.mints_one));
-  let arts =
-    artifacts_of ~label:"gen5-renamed-signer-only"
-      (compile_auto ~path:"test/karda/gen5-renamed-signer-only.karda"
-         renamed_signer_only)
-  in
-  assert_accept ~label:"ben signed" arts (spending ~signatories:[ "ben" ] ());
-  assert_reject ~label:"unsigned" arts (spending ~signatories:[ "other" ] ())
+  assert_retired ~label:"test/karda/gen5-renamed-signer-only.karda"
+    renamed_signer_only
 
 let test_mixed_spending_mint_fail_closes _ =
   assert_no_catalog ~label:"gen5-mixed" mixed_spending_mint;
@@ -243,31 +186,14 @@ let test_mixed_spending_mint_fail_closes _ =
              spending residual that ignores mint")
 
 let test_tautology_still_e2213 _ =
-  match
-    compile_auto ~path:"test/karda/gen5-tautology.karda" tautology_source
-  with
-  | Ok _ -> assert_failure "well-typed x >= 1 must fail closed"
-  | Error message ->
-      assert_bool ("library expected KARD-E2213, got: " ^ message)
-        (contains message "KARD-E2213");
-      assert_bool "library keeps the canonical unsupported message"
-        (contains message
-           "canonical lowering through Surface.compile_auto is not yet supported")
+  (* FAM-1: a malformed retired-route source is retired before leg
+     diagnostics run — it pins KARD-SURFACE-RETIRED, not KARD-E2213. *)
+  assert_retired ~label:"test/karda/gen5-tautology.karda" tautology_source
 
 let test_cyclic_helpers_fail_close _ =
-  match
-    compile_auto ~path:"test/karda/gen5-cyclic-helpers.karda" cyclic_helpers
-  with
-  | Error message ->
-      assert_bool ("cyclic helpers must fail closed, got: " ^ message)
-        (contains message "KARD-E2008" || contains message "KARD-E2213"
-         || contains message "cycle")
-  | Ok (outcome : Compile.compile_outcome) -> (
-      match outcome.artifacts with
-      | Some _ -> assert_failure "cyclic helpers must not produce UPLC"
-      | None ->
-          assert_bool "cyclic helpers refused with a diagnostic"
-            (Diagnostic.has_error outcome.diagnostics))
+  (* FAM-1: retired before leg diagnostics run — it pins
+     KARD-SURFACE-RETIRED, not the old cycle diagnostic. *)
+  assert_retired ~label:"test/karda/gen5-cyclic-helpers.karda" cyclic_helpers
 
 let suite =
   "karda_gen5_nested_mint"

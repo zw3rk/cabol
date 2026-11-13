@@ -22,7 +22,6 @@ module T = Karda.Typed
 module R = Reference
 module Types = Cabol_kernel.Types
 module F = Cabol_backend.Residual_sc_fragment
-module Uplc_pp = Cabol_uplc.Uplc_pp
 
 let contains ~(sub : string) (text : string) : bool =
   let rec find index =
@@ -77,23 +76,22 @@ let compile_message (src : string) : (Compile.compile_outcome, string) result =
              (List.map Diagnostic.to_string out.diagnostics))
       else Ok out
 
-let assert_message_bytes label src expected_bytes =
-  match compile_message (src ^ "ASSERT \"ben\" IN SIGNERS\n") with
-  | Error msg -> assert_failure (label ^ ": must compile: " ^ msg)
-  | Ok outcome -> (
-      match outcome.artifacts with
-      | None -> assert_failure (label ^ ": expected artifacts")
-      | Some artifact ->
-          let needle =
-            "#" ^ Uplc_pp.hex_of_bytes (Bytes.of_string expected_bytes)
-          in
-          assert_bool
-            (label ^ ": canonical message bytes must be baked into the UPLC, expected "
-           ^ needle)
-            (contains ~sub:needle artifact.uplc_text))
+(** FAM-1: every non-locked route is retired. A retired source raises
+    Invalid_argument whose message carries the KARD-SURFACE-RETIRED refusal
+    naming the retired shape and the locked forward surface. *)
+let assert_retired label src =
+  match compile_message src with
+  | Ok _ -> assert_failure (label ^ ": retired source must not compile")
+  | Error msg ->
+      assert_bool (label ^ ": expected KARD-SURFACE-RETIRED, got: " ^ msg)
+        (contains ~sub:"KARD-SURFACE-RETIRED" msg);
+      assert_bool
+        (label ^ ": retirement names the retired shape, got: " ^ msg)
+        (contains ~sub:"residual-vector route" msg)
 
 let test_j01_compile_escaped_message_with_comment _ =
-  assert_message_bytes "J-01" "REDEEMER-IS \"a\\\"b\" % note\n" "a\"b"
+  assert_retired "J-01"
+    "REDEEMER-IS \"a\\\"b\" % note\nASSERT \"ben\" IN SIGNERS\n"
 
 (** {1 J-02 — REDEEMER-IS records canonical bytes} *)
 
@@ -126,19 +124,8 @@ let test_j02_redeemer_is_unescaped_bytes _ =
          (contains ~sub:"escape" message))
 
 let test_j02_compile_canonical_bytes _ =
-  assert_message_bytes "J-02" "REDEEMER-IS \"a\\\"b\"\n" "a\"b";
-  (* And the raw escape bytes must NOT be baked anywhere. *)
-  match compile_message "REDEEMER-IS \"a\\\"b\"\nASSERT \"ben\" IN SIGNERS\n" with
-  | Error msg -> assert_failure ("J-02: must compile: " ^ msg)
-  | Ok outcome -> (
-      match outcome.artifacts with
-      | None -> assert_failure "J-02: expected artifacts"
-      | Some artifact ->
-          let raw =
-            "#" ^ Uplc_pp.hex_of_bytes (Bytes.of_string "a\\\"b")
-          in
-          assert_bool "J-02: raw escape bytes must not survive into the UPLC"
-            (not (contains ~sub:raw artifact.uplc_text)))
+  assert_retired "J-02"
+    "REDEEMER-IS \"a\\\"b\"\nASSERT \"ben\" IN SIGNERS\n"
 
 (** {1 J-03 — internal field invariants raise instead of defaulting} *)
 
