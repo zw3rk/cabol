@@ -2220,8 +2220,11 @@ let policy_now ~filename source =
           Ok policy)
 
 let product_route source =
-  if legacy_line_surface source then "legacy"
-  else if Locked_surface.has_module_skeleton source then "locked"
+  (* A :- module skeleton is unambiguous: locked modules whose entry head
+     starts with a legacy keyword (e.g. threshold_met/1) must not be
+     sniffed as the legacy line surface. *)
+  if Locked_surface.has_module_skeleton source then "locked"
+  else if legacy_line_surface source then "legacy"
   else if Surface.has_narrowing_header source then "narrowing"
   else if Family_ports.typed_shape source then "typed"
   else "surface"
@@ -2321,7 +2324,12 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
           message = Printf.sprintf "cannot read %S: %s" input_file message;
         }
   | Ok source ->
-      if legacy_line_surface source then
+      if Locked_surface.has_module_skeleton source then
+        (* EP-F1 M2: locked modules lower on the default route. The
+           skeleton check comes first: a locked entry head starting with
+           a legacy keyword (e.g. threshold_met/1) is not legacy. *)
+        compile_locked_structured ~requested_optimization ~input_file ~source
+      else if legacy_line_surface source then
         match guard_route ~where:`Product ~filename:input_file ~route:"legacy" source with
         | Error _ as error -> error
         | Ok () ->
@@ -2335,9 +2343,6 @@ let compile_bounded_auth_structured_with ~requested_optimization ~(params_sideca
                    route (use cardalog compile with --flagship or a typed/residual \
                    family port)";
               }
-      else if Locked_surface.has_module_skeleton source then
-        (* EP-F1 M2: locked modules lower on the default route. *)
-        compile_locked_structured ~requested_optimization ~input_file ~source
       else
         match guard_route ~where:`Product ~filename:input_file ~route:(product_route source) source with
         | Error _ as error -> error
