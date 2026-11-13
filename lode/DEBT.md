@@ -1506,6 +1506,18 @@ in ANSI bold without the quotes and the text does not match. With
 `OCAML_COLOR=never` in the test's child environment, or strip ANSI
 sequences before matching. The assertion itself stays.
 
+**RESOLVED 2026-11-13 (lane 83, item 2).** Both halves of the fix direction
+were already in the harness (commits `070c99b32`, `4c835880f`) and are now
+verified, not just present: every child compiler command carries
+`OCAML_COLOR=never` in its own command string (never `putenv`, which would
+trip OUnit's environment check) and every captured stream passes through
+`strip_ansi`; all exact-match pins are unchanged. Proof: the full
+`adabasic-installed-api` suite (34 tests) passes with `OCAML_COLOR=always`
+and `TERM=xterm-256color` in the parent environment, and raw
+`OCAML_COLOR=always` output was shown to exhibit exactly the reported
+failure mode (bold without quotes: `Error: Unbound module Cabol_adabasic…`
+does not match the pinned `Error: Unbound module "Cabol_adabasic…"`).
+
 ## Default-O3 lane: follow-ups (2026-10-17)
 
 ### DEBT-O3-COMPILE-LATENCY: O3 compiler latency is ~8x O1 on the example corpus
